@@ -32,7 +32,7 @@
   --cell-measure: 5ch;
   --stage-inset: 28px;
   --split: 50%;
-  --panel-w: 296px;
+  --tweaks-w: 276px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -93,19 +93,21 @@ button {
   height: 100%;
 }
 
+/* The tweaks card floats over this, not beside it — which is what gives the
+   exploration grid the full width. Positioned relative so a dragged card is
+   bounded by the work area rather than by the window. */
 .at-body {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
 }
 
-.at-body[data-panel='shown'] {
-  grid-template-columns: minmax(0, 1fr) var(--panel-w);
-}
-
 /* ---------- header ---------- */
 
 .at-header {
+  position: relative;
+  z-index: 20; /* owns the stacking context its dropdowns hang out of */
   display: flex;
   align-items: stretch;
   height: var(--header-h);
@@ -188,12 +190,6 @@ button.at-cell[data-on]:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* The header owns the stacking context its dropdowns hang out of. */
-.at-header {
-  position: relative;
-  z-index: 20;
-}
-
 .at-cell__slot {
   position: relative;
   display: flex;
@@ -273,9 +269,6 @@ button.at-cell[data-on]:hover {
 
 .at-brand b {
   color: var(--ink);
-}
-
-.at-brand b {
   font-family: var(--mono);
   font-size: 0.94em;
   font-weight: 600;
@@ -614,54 +607,94 @@ button.at-cell[data-on]:hover {
   color: var(--ink);
 }
 
-/* ---------- control panel ---------- */
+/* ---------- the floating tweaks card ---------- */
 
-.at-panel {
+.at-tweaks {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 15;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  border-left: var(--rule) solid var(--line);
+  width: var(--tweaks-w);
+  max-height: 456px;
+  border: var(--rule) solid var(--line);
   background: var(--panel);
+  box-shadow: 0 18px 46px rgb(31 30 27 / 0.17);
 }
 
-.at-panel__head {
-  padding: 12px 14px;
+.at-tweaks[data-collapsed] {
+  max-height: none;
+}
+
+.at-tweaks[data-dragging] {
+  /* Nothing under the cursor should select or hover mid-drag. */
+  user-select: none;
+  box-shadow: 0 24px 60px rgb(31 30 27 / 0.24);
+}
+
+.at-tweaks__handle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
   border-bottom: var(--rule) solid var(--line);
+  background: var(--sunk);
+  cursor: grab;
+  touch-action: none;
 }
 
-.at-panel__head b {
-  display: block;
-  font-size: 1.15em;
+.at-tweaks[data-collapsed] .at-tweaks__handle {
+  border-bottom: 0;
+}
+
+.at-tweaks[data-dragging] .at-tweaks__handle {
+  cursor: grabbing;
+}
+
+.at-tweaks__handle b {
+  font-size: 1.1em;
   font-weight: 600;
 }
 
-.at-panel__head span {
-  font-family: var(--mono);
-  font-size: 0.8em;
+.at-tweaks__grip {
+  display: flex;
   color: var(--ink-faint);
 }
 
-.at-panel__body {
+.at-tweaks__fold {
+  display: flex;
+  padding: 3px;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+}
+
+.at-tweaks[data-collapsed] .at-tweaks__fold {
+  transform: rotate(180deg);
+}
+
+.at-tweaks__body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 16px;
+  padding-bottom: 12px;
 }
 
-.at-panel__foot {
+.at-tweaks__foot {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  padding: 11px 14px;
+  padding: 11px 12px;
   border-top: var(--rule) solid var(--line);
 }
 
-.at-panel__row {
+.at-tweaks__row {
   display: flex;
   gap: 7px;
 }
 
-.at-panel__row .at-btn {
+.at-tweaks__row .at-btn {
   flex: 1;
   text-align: center;
 }

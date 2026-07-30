@@ -32,19 +32,34 @@ export function clearValues(variantId: string): void {
  * to a variant, so they live under one key and survive reloads. Losing them on
  * every hot reload is the single most annoying thing this tool can do.
  */
-export type Prefs = { theme: 'light' | 'dark'; viewport: number; zoom: number }
+export type Prefs = {
+  theme: 'light' | 'dark'
+  viewport: number
+  zoom: number
+  /** Where you left the floating tweaks card, and whether it was folded away. */
+  tweaks: { x: number; y: number; collapsed: boolean }
+}
 
 const PREFS_KEY = PREFIX + 'prefs'
+
+const finite = (value: unknown, fallback: number) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback
 
 export function loadPrefs(fallback: Prefs): Prefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY)
     if (!raw) return fallback
     const stored = JSON.parse(raw) as Partial<Prefs>
+    const tweaks = stored.tweaks ?? {}
     return {
       theme: stored.theme === 'dark' ? 'dark' : 'light',
-      viewport: typeof stored.viewport === 'number' ? stored.viewport : fallback.viewport,
-      zoom: typeof stored.zoom === 'number' ? stored.zoom : fallback.zoom,
+      viewport: finite(stored.viewport, fallback.viewport),
+      zoom: finite(stored.zoom, fallback.zoom),
+      tweaks: {
+        x: finite((tweaks as Prefs['tweaks']).x, fallback.tweaks.x),
+        y: finite((tweaks as Prefs['tweaks']).y, fallback.tweaks.y),
+        collapsed: Boolean((tweaks as Prefs['tweaks']).collapsed),
+      },
     }
   } catch {
     return fallback

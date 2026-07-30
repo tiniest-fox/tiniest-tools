@@ -7,8 +7,8 @@ import { useElementSize } from './lib/useElementSize'
 import { Exploration } from './ui/Exploration'
 import { Header, type Screen } from './ui/Header'
 import { ExplorationsIndex } from './ui/Index'
-import { Panel } from './ui/Panel'
 import { TabRail } from './ui/TabRail'
+import { Tweaks } from './ui/Tweaks'
 import { VariantFrame } from './ui/VariantFrame'
 import './chrome.css'
 
@@ -63,12 +63,15 @@ function App() {
   // going up and reloading would drop you straight back down into it.
   const [atIndex, setAtIndex] = useState(url.up || projects.length === 0)
 
-  const [prefs] = useState(() => loadPrefs({ theme: 'light', viewport: 0, zoom: 0 }))
+  const [prefs] = useState(() =>
+    loadPrefs({ theme: 'light', viewport: 0, zoom: 0, tweaks: { x: 0, y: 0, collapsed: false } }),
+  )
   const [theme, setTheme] = useState<Theme>(prefs.theme)
   const [viewport, setViewport] = useState<number>(
     VIEWPORTS.some((v) => v.width === prefs.viewport) ? prefs.viewport : 0,
   )
   const [zoom, setZoom] = useState<number>(ZOOMS.some((z) => z.value === prefs.zoom) ? prefs.zoom : 0)
+  const [tweaks, setTweaks] = useState(prefs.tweaks)
 
   const [controlsMap, setControlsMap] = useState<Record<string, Controls>>({})
   const [valuesMap, setValuesMap] = useState<Record<string, Values>>({})
@@ -78,8 +81,8 @@ function App() {
   const [stageRef, stageSize] = useElementSize<HTMLDivElement>()
 
   useEffect(() => {
-    storePrefs({ theme, viewport, zoom })
-  }, [theme, viewport, zoom])
+    storePrefs({ theme, viewport, zoom, tweaks })
+  }, [theme, viewport, zoom, tweaks])
 
   // Read each variant's control manifest up front so previews render with the
   // user's stored tweaks rather than flashing defaults first.
@@ -223,7 +226,7 @@ function App() {
         onZoom={setZoom}
         onIndex={goIndex}
         onExploration={goExploration}
-        onTweaks={() => {}}
+        onTweaks={() => setTweaks((prev) => ({ ...prev, collapsed: !prev.collapsed }))}
       />
 
       {screen === 'focus' && project && (
@@ -238,7 +241,7 @@ function App() {
         />
       )}
 
-      <div className="at-body" data-panel={screen === 'focus' ? 'shown' : undefined}>
+      <div className="at-body">
         <div className="at-canvas" ref={stageRef}>
           {screen === 'index' && (
             <ExplorationsIndex projects={projects} activeId={projectId} onOpen={openProject} />
@@ -274,13 +277,19 @@ function App() {
           )}
         </div>
 
+        {/* Tweaks belong to a design, and you only have a design in focus. */}
         {screen === 'focus' && focusVariant && (
-          <Panel
+          <Tweaks
+            key={focusVariant.id}
             variantId={focusVariant.id}
             title={describe(focusVariant.name, metaMap[focusVariant.id]).name}
             controls={controlsMap[focusVariant.id] ?? {}}
             values={valuesMap[focusVariant.id] ?? {}}
             onChange={(values) => setValues(focusVariant.id, values)}
+            offset={{ x: tweaks.x, y: tweaks.y }}
+            collapsed={tweaks.collapsed}
+            onMove={(offset) => setTweaks((prev) => ({ ...prev, ...offset }))}
+            onCollapsed={(collapsed) => setTweaks((prev) => ({ ...prev, collapsed }))}
           />
         )}
       </div>
