@@ -64,7 +64,7 @@ function App() {
   const [atIndex, setAtIndex] = useState(url.up || projects.length === 0)
 
   const [prefs] = useState(() =>
-    loadPrefs({ theme: 'light', viewport: 0, zoom: 0, tweaks: { x: 0, y: 0, collapsed: false } }),
+    loadPrefs({ theme: 'light', viewport: 0, zoom: 0, tweaks: { x: 0, y: 0, hidden: false } }),
   )
   const [theme, setTheme] = useState<Theme>(prefs.theme)
   const [viewport, setViewport] = useState<number>(
@@ -226,7 +226,8 @@ function App() {
         onZoom={setZoom}
         onIndex={goIndex}
         onExploration={goExploration}
-        onTweaks={() => setTweaks((prev) => ({ ...prev, collapsed: !prev.collapsed }))}
+        tweaksOpen={!tweaks.hidden}
+        onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
       />
 
       {screen === 'focus' && project && (
@@ -278,19 +279,20 @@ function App() {
         </div>
 
         {/* Tweaks belong to a design, and you only have a design in focus. */}
-        {screen === 'focus' && focusVariant && (
-          <Tweaks
-            key={focusVariant.id}
-            variantId={focusVariant.id}
-            title={describe(focusVariant.name, metaMap[focusVariant.id]).name}
-            controls={controlsMap[focusVariant.id] ?? {}}
-            values={valuesMap[focusVariant.id] ?? {}}
-            onChange={(values) => setValues(focusVariant.id, values)}
-            offset={{ x: tweaks.x, y: tweaks.y }}
-            collapsed={tweaks.collapsed}
-            onMove={(offset) => setTweaks((prev) => ({ ...prev, ...offset }))}
-            onCollapsed={(collapsed) => setTweaks((prev) => ({ ...prev, collapsed }))}
-          />
+        {screen === 'focus' && focusVariant && !tweaks.hidden && (
+          <div className="at-tweaks__anchor">
+            <Tweaks
+              key={focusVariant.id}
+              variantId={focusVariant.id}
+              title={describe(focusVariant.name, metaMap[focusVariant.id]).name}
+              controls={controlsMap[focusVariant.id] ?? {}}
+              values={valuesMap[focusVariant.id] ?? {}}
+              onChange={(values) => setValues(focusVariant.id, values)}
+              offset={{ x: tweaks.x, y: tweaks.y }}
+              onMove={(offset) => setTweaks((prev) => ({ ...prev, ...offset }))}
+              onClose={() => setTweaks((prev) => ({ ...prev, hidden: true }))}
+            />
+          </div>
         )}
       </div>
     </div>

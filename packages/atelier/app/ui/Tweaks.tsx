@@ -11,7 +11,7 @@ import {
   type Values,
 } from '../lib/controls'
 import { encodeValues } from '../lib/state'
-import { Chevron, Glyph } from './Glyph'
+import { Glyph } from './Glyph'
 
 type Props = {
   variantId: string
@@ -21,9 +21,8 @@ type Props = {
   values: Values
   onChange: (values: Values) => void
   offset: Offset
-  collapsed: boolean
   onMove: (offset: Offset) => void
-  onCollapsed: (collapsed: boolean) => void
+  onClose: () => void
 }
 
 function Field({
@@ -133,36 +132,30 @@ function Field({
 /** Keep at least this much of the card on screen, whatever it is dragged at. */
 const KEEP_VISIBLE = 80
 
-export function Tweaks({
-  variantId,
-  title,
-  controls,
-  values,
-  onChange,
-  offset,
-  collapsed,
-  onMove,
-  onCollapsed,
-}: Props) {
+export function Tweaks({ variantId, title, controls, values, onChange, offset, onMove, onClose }: Props) {
   const [status, setStatus] = useState<{ text: string; tone?: 'error' } | null>(null)
   const [saving, setSaving] = useState(false)
   const cardRef = useRef<HTMLElement>(null)
 
+  /*
+   * offsetLeft/offsetTop report the *laid out* position, excluding transforms —
+   * so they give the card's resting place regardless of how it is anchored, and
+   * the drag offset stays a pure delta on top. Reading getBoundingClientRect
+   * instead would fold the current transform back into the measurement.
+   */
   const clamp = useCallback((next: Offset): Offset => {
     const el = cardRef.current
     const parent = el?.offsetParent as HTMLElement | null
     if (!el || !parent) return next
-    const card = el.getBoundingClientRect()
-    const area = parent.getBoundingClientRect()
 
-    // Anchored bottom-right, so x runs negative leftwards and y negative upwards.
-    const minX = -(area.width - card.width)
-    const maxX = 0
-    const minY = -(area.height - card.height)
-    const maxY = Math.max(0, card.height - KEEP_VISIBLE)
+    const left = el.offsetLeft + next.x
+    const top = el.offsetTop + next.y
+    const maxLeft = Math.max(0, parent.clientWidth - el.offsetWidth)
+    const maxTop = Math.max(0, parent.clientHeight - KEEP_VISIBLE)
+
     return {
-      x: Math.min(maxX, Math.max(minX, next.x)),
-      y: Math.min(maxY, Math.max(minY, next.y)),
+      x: Math.min(maxLeft, Math.max(0, left)) - el.offsetLeft,
+      y: Math.min(maxTop, Math.max(0, top)) - el.offsetTop,
     }
   }, [])
 
@@ -171,7 +164,7 @@ export function Tweaks({
   // The stored offset was clamped against whatever window it was saved from.
   useLayoutEffect(() => {
     drag.reclamp()
-  }, [drag.reclamp, collapsed])
+  }, [drag.reclamp])
 
   const groups = groupsOf(controls)
 
@@ -207,7 +200,6 @@ export function Tweaks({
     <aside
       ref={cardRef}
       className="at-tweaks"
-      data-collapsed={collapsed || undefined}
       data-dragging={drag.dragging || undefined}
       style={{ transform: `translate(${drag.offset.x}px, ${drag.offset.y}px)` }}
     >
@@ -215,9 +207,9 @@ export function Tweaks({
         className="at-tweaks__handle"
         {...drag.handleProps}
         onPointerDown={(event) => {
-          // The fold button lives inside the drag handle, and the handle calls
+          // The close button lives inside the drag handle, and the handle calls
           // preventDefault to start a drag — which swallows the button's click.
-          if ((event.target as HTMLElement).closest('.at-tweaks__fold')) return
+          if ((event.target as HTMLElement).closest('.at-tweaks__close')) return
           drag.handleProps.onPointerDown(event)
         }}
       >
@@ -226,85 +218,79 @@ export function Tweaks({
         </span>
         <b>{title}</b>
         <span className="at-spacer" />
-        <button
-          type="button"
-          className="at-tweaks__fold"
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expand tweaks' : 'Collapse tweaks'}
-          onClick={() => onCollapsed(!collapsed)}
-        >
-          <Chevron size={11} />
+        <button type="button" className="at-tweaks__close" aria-label="Close tweaks" onClick={onClose}>
+          <Glyph name="close" size={12} />
         </button>
       </div>
 
-      {!collapsed && (
-        <>
-          <div className="at-tweaks__body">
-            {groups.length === 0 && (
-              <div className="at-group">
-                <div className="at-field__hint">
-                  This variant exports no <code>controls</code>, so there is nothing to tweak.
-                </div>
-              </div>
-            )}
-            {groups.map(([group, entries]) => (
-              <div className="at-group" key={group}>
-                <div className="at-group__title">{group}</div>
-                {entries.map(([key, control]) => (
-                  <Field
-                    key={key}
-                    name={key}
-                    control={control}
-                    value={values[key]}
-                    onChange={(v) => onChange({ ...values, [key]: v })}
-                  />
-                ))}
-              </div>
+      <div className="at-tweaks__body">
+        {groups.length === 0 && (
+          <div className="at-group">
+            <div className="at-field__hint">
+              This variant exports no <code>controls</code>, so there is nothing to tweak.
+            </div>
+          </div>
+        )}
+        {groups.map(([group, entries]) => (
+          <div className="at-group" key={group}>
+            <div className="at-group__title">{group}</div>
+            {entries.map(([key, control]) => (
+              <Field
+                key={key}
+                name={key}
+                control={control}
+                value={values[key]}
+                onChange={(v) => onChange({ ...values, [key]: v })}
+              />
             ))}
           </div>
+        ))}
+      </div>
 
-          <div className="at-tweaks__foot">
-            <div className="at-tweaks__row">
-              <button className="at-btn at-btn--primary" onClick={save} disabled={saving}>
-                Save
-              </button>
-              <button
-                className="at-btn"
-                onClick={() => {
-                  onChange(defaults(controls))
-                  setStatus({ text: 'reset to defaults' })
-                }}
-              >
-                Reset
-              </button>
-            </div>
-            {/* The mockup drew only Save and Reset. Copy link encodes the entire
-                tuned state into a URL and has no other home in this design. */}
-            <div className="at-tweaks__row">
-              <button
-                className="at-btn"
-                onClick={() => copy(JSON.stringify({ variant: variantId, values }, null, 2), 'JSON')}
-              >
-                Copy JSON
-              </button>
-              <button
-                className="at-btn"
-                onClick={() =>
-                  copy(
-                    `${location.origin}${location.pathname}?v=${encodeURIComponent(variantId)}&s=${encodeValues(values)}`,
-                    'link',
-                  )
-                }
-              >
-                Copy link
-              </button>
-            </div>
-            <div className="at-status" data-tone={status?.tone}>
-              {status?.text ?? ''}
-            </div>
+      <div className="at-tweaks__foot">
+        <div className="at-tweaks__row">
+          <button className="at-btn at-btn--primary" onClick={save} disabled={saving}>
+            Save
+          </button>
+          <button
+            className="at-btn"
+            onClick={() => {
+              onChange(defaults(controls))
+              setStatus({ text: 'reset to defaults' })
+            }}
+          >
+            Reset
+          </button>
+        </div>
+        {/* The mockup drew only Save and Reset. Copy link encodes the entire
+            tuned state into a URL and has no other home in this design. */}
+        <div className="at-tweaks__row">
+          <button
+            className="at-btn"
+            onClick={() => copy(JSON.stringify({ variant: variantId, values }, null, 2), 'JSON')}
+          >
+            Copy JSON
+          </button>
+          <button
+            className="at-btn"
+            onClick={() =>
+              copy(
+                `${location.origin}${location.pathname}?v=${encodeURIComponent(variantId)}&s=${encodeValues(values)}`,
+                'link',
+              )
+            }
+          >
+            Copy link
+          </button>
+        </div>
+        {/* Only present when there is something to say — reserving a line for it
+            leaves dead space under the buttons the rest of the time. */}
+        {status && (
+          <div className="at-status" data-tone={status.tone}>
+            {status.text}
           </div>
-        </>
-      )}
+        )}
+      </div>
     </aside>
   )
 }

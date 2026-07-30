@@ -609,22 +609,31 @@ button.at-cell[data-on]:hover {
 
 /* ---------- the floating tweaks card ---------- */
 
-.at-tweaks {
+/*
+ * The card rests flush against the right edge, vertically centred. It is laid
+ * out by this flex wrapper rather than by `right`/`bottom` offsets, so the drag
+ * transform stays a pure delta and offsetLeft/offsetTop report a resting place
+ * the clamp can reason about.
+ */
+.at-tweaks__anchor {
   position: absolute;
-  right: 18px;
-  bottom: 18px;
+  inset: 0;
   z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.at-tweaks {
   display: flex;
   flex-direction: column;
   width: var(--tweaks-w);
-  max-height: 456px;
+  max-height: min(456px, 100%);
   border: var(--rule) solid var(--line);
   background: var(--panel);
   box-shadow: 0 18px 46px rgb(31 30 27 / 0.17);
-}
-
-.at-tweaks[data-collapsed] {
-  max-height: none;
+  pointer-events: auto;
 }
 
 .at-tweaks[data-dragging] {
@@ -644,10 +653,6 @@ button.at-cell[data-on]:hover {
   touch-action: none;
 }
 
-.at-tweaks[data-collapsed] .at-tweaks__handle {
-  border-bottom: 0;
-}
-
 .at-tweaks[data-dragging] .at-tweaks__handle {
   cursor: grabbing;
 }
@@ -662,16 +667,16 @@ button.at-cell[data-on]:hover {
   color: var(--ink-faint);
 }
 
-.at-tweaks__fold {
+.at-tweaks__close {
   display: flex;
   padding: 3px;
   border: 0;
   background: none;
-  color: var(--ink-dim);
+  color: var(--ink-faint);
 }
 
-.at-tweaks[data-collapsed] .at-tweaks__fold {
-  transform: rotate(180deg);
+.at-tweaks__close:hover {
+  color: var(--ink);
 }
 
 .at-tweaks__body {
@@ -685,7 +690,7 @@ button.at-cell[data-on]:hover {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  padding: 11px 12px;
+  padding: 11px 12px 12px;
   border-top: var(--rule) solid var(--line);
 }
 
@@ -725,7 +730,6 @@ button.at-cell[data-on]:hover {
 }
 
 .at-status {
-  min-height: 15px;
   font-family: var(--mono);
   font-size: 0.8em;
   line-height: 1.5;

@@ -99,6 +99,7 @@ export type HeaderProps = {
   onZoom: (zoom: number) => void
   onIndex: () => void
   onExploration: () => void
+  tweaksOpen: boolean
   onTweaks: () => void
 }
 
@@ -119,6 +120,7 @@ export function Header({
   onZoom,
   onIndex,
   onExploration,
+  tweaksOpen,
   onTweaks,
 }: HeaderProps) {
   const menu = useMenu()
@@ -194,7 +196,7 @@ export function Header({
         {menu.open === 'zoom' && <Dropdown options={zooms} value={zoom} onSelect={pick('zoom', onZoom)} />}
       </Cell>
 
-      {inFocus && <Cell label="Panel" value="Tweaks" icon="sliders" onClick={onTweaks} />}
+      {inFocus && <Cell label="Panel" value="Tweaks" icon="sliders" on={tweaksOpen} onClick={onTweaks} />}
     </header>
   )
 }

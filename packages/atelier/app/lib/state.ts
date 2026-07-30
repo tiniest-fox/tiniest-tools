@@ -36,8 +36,8 @@ export type Prefs = {
   theme: 'light' | 'dark'
   viewport: number
   zoom: number
-  /** Where you left the floating tweaks card, and whether it was folded away. */
-  tweaks: { x: number; y: number; collapsed: boolean }
+  /** Where you left the floating tweaks card, and whether you closed it. */
+  tweaks: { x: number; y: number; hidden: boolean }
 }
 
 const PREFS_KEY = PREFIX + 'prefs'
@@ -58,7 +58,7 @@ export function loadPrefs(fallback: Prefs): Prefs {
       tweaks: {
         x: finite((tweaks as Prefs['tweaks']).x, fallback.tweaks.x),
         y: finite((tweaks as Prefs['tweaks']).y, fallback.tweaks.y),
-        collapsed: Boolean((tweaks as Prefs['tweaks']).collapsed),
+        hidden: Boolean((tweaks as Prefs['tweaks']).hidden),
       },
     }
   } catch {

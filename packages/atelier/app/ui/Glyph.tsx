@@ -31,7 +31,7 @@ export function Mark({ size = 15 }: { size?: number }) {
   )
 }
 
-export type GlyphName = 'sun' | 'moon' | 'frame' | 'zoom' | 'sliders' | 'grip' | 'home'
+export type GlyphName = 'sun' | 'moon' | 'frame' | 'zoom' | 'sliders' | 'grip' | 'home' | 'close'
 
 export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
   return (
@@ -64,6 +64,7 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
         </g>
       )}
       {name === 'home' && <path d="M2 7.2 8 2.5l6 4.7V13a.8.8 0 0 1-.8.8H2.8A.8.8 0 0 1 2 13Z" {...stroke} />}
+      {name === 'close' && <path d="M4 4l8 8M12 4l-8 8" {...stroke} />}
       {name === 'grip' && (
         <g fill="currentColor">
           {[4, 8, 12].map((y) => [5.5, 10.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1" />))}
