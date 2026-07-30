@@ -8,7 +8,7 @@ The point is that nobody rebuilds the viewer. The agent spends its tokens on the
 design; the harness handles display, controls, saving, and screenshots.
 
 ```
-atelier new checkout-flow --count 3    # scaffolds 3 variant files
+atelier new checkout-flow --names "Quiet Ledger,Split Rail"   # named variant files
 atelier dev                            # gallery + control panel at :4321
 atelier shot checkout-flow             # headless PNGs, for the agent to review
 ```
@@ -45,10 +45,17 @@ and the viewer all stay in this package.
 
 ## The variant format
 
-Two exports:
+Three exports — `meta` says what the design *is*, `controls` says what can be tweaked,
+and the component renders it:
 
 ```tsx
-import { defineControls, palette, spacing, typography, type Props } from '../../atelier'
+import { defineControls, defineMeta, palette, spacing, typography, type Props } from 'atelier'
+
+export const meta = defineMeta({
+  name: 'Quiet Ledger',
+  claim: 'One column, receipt-like',
+  why: 'Totals are the only thing anyone checks twice. Costs you side-by-side comparison.',
+})
 
 export const controls = defineControls({
   layout: { type: 'select', options: ['stack', 'split'], default: 'split' },
@@ -72,7 +79,8 @@ Control types: `range`, `number`, `color`, `select`, `toggle`, `text`. All accep
 
 ## Viewing
 
-- **Gallery** — every variant of a project side by side. Click to focus.
+- **Gallery** — every variant of a project side by side, each under its name and the
+  claim it makes. Click to focus.
 - **Focus** — one variant full size, with the control panel. `←` / `→` swap variants,
   `Esc` returns to the gallery.
 - Viewport presets (390 / 768 / 1280 / full), zoom, and a light/dark toggle.

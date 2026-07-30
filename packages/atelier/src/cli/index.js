@@ -7,7 +7,8 @@ import { shot } from './shot.js'
 const HELP = `
   atelier — design scaffold
 
-  atelier new <name> [--count 3] [--empty]   start a project, seeded with variant files
+  atelier new <name> [--names a,b|--count 3] [--empty]
+                                             start a project, seeded with variant files
   atelier dev [--port 4321] [--open]         serve the gallery + control panel
   atelier shot [ref] [--all] [--set k=v]     headless PNGs (for the agent's own eyes)
   atelier list                               what exists

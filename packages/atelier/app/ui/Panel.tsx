@@ -13,6 +13,8 @@ import { encodeValues } from '../lib/state'
 
 type Props = {
   variantId: string
+  /** What the design calls itself, from its `meta` export. */
+  title: string
   controls: Controls
   values: Values
   onChange: (values: Values) => void
@@ -130,12 +132,11 @@ function Field({
   )
 }
 
-export function Panel({ variantId, controls, values, onChange }: Props) {
+export function Panel({ variantId, title, controls, values, onChange }: Props) {
   const [status, setStatus] = useState<{ text: string; tone?: 'error' } | null>(null)
   const [saving, setSaving] = useState(false)
 
   const groups = groupsOf(controls)
-  const [, , name] = variantId.split('/')
 
   async function save() {
     setSaving(true)
@@ -168,7 +169,7 @@ export function Panel({ variantId, controls, values, onChange }: Props) {
   return (
     <aside className="at-panel">
       <div className="at-panel__head">
-        <b>{name}</b>
+        <b>{title}</b>
         <span>{variantId}</span>
       </div>
 

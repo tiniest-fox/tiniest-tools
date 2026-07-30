@@ -66,13 +66,24 @@ export function defineControls<const T extends Controls>(controls: T): T {
 }
 
 /**
- * A variant's optional `meta` export — what the design is *for*, as opposed to
- * what it can be tweaked to. Without it the harness assumes every viewport is
- * fair game; with it, presets the design was never drawn for are disabled.
+ * A variant's `meta` export — what the design *is*, as opposed to what it can be
+ * tweaked to. The gallery is built around it: the name titles the tile, the
+ * claim sits under it, and the reasoning fills the rest of the cell.
  *
- *   export const meta = defineMeta({ desktopOnly: true })
+ *   export const meta = defineMeta({
+ *     name: 'Quiet Ledger',
+ *     claim: 'One column, receipt-like',
+ *     why: 'Totals are the only thing anyone checks twice, so nothing competes with them. Costs you the at-a-glance comparison a table would give.',
+ *     desktopOnly: true,
+ *   })
  */
 export type Meta = {
+  /** What the design is called — "Bureau", not "Option A". Defaults to the filename. */
+  name?: string
+  /** One line: the position this design takes. A headline, not a sentence. */
+  claim?: string
+  /** Two or three sentences arguing for it, including what it gives up. */
+  why?: string
   /** Narrowest viewport this design is meant for. Presets below it are disabled. */
   minWidth?: number
   /** Shorthand for `minWidth: 1024`. */

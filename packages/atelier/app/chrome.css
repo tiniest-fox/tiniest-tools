@@ -339,6 +339,22 @@ button {
 .at-tile__label span {
   font-size: 10px;
   color: var(--ink-faint);
+  font-family: var(--mono);
+}
+
+.at-tile__claim {
+  max-width: 400px;
+  padding-left: 2px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+/* A design with nothing to say for itself should look like an omission, not
+   like a design with a short label. */
+.at-tile__claim--missing {
+  color: var(--ink-faint);
+  font-style: italic;
 }
 
 .at-stage {

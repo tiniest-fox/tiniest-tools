@@ -1,22 +1,31 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { parseArgs } from '../lib/args.js'
+import { asList, parseArgs } from '../lib/args.js'
 import { currentMonth, findAtelierDir, slugify, TEMPLATES } from '../lib/paths.js'
 import { ensureInit } from './init.js'
 
 const NAMES = 'abcdefghijklmnopqrstuvwxyz'
 
+/** "quiet-ledger" → "Quiet ledger". Mirrors titleCase in app/lib/controls.ts. */
+function titleCase(text) {
+  return text.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase())
+}
+
 export async function newProject(argv, cwd) {
   const { flags, positional } = parseArgs(argv, { booleans: ['empty'] })
   const raw = positional[0]
-  if (!raw) throw new Error('usage: atelier new <project-name> [--count 3] [--empty]')
+  if (!raw) {
+    throw new Error('usage: atelier new <project-name> [--count 3 | --names a,b,c] [--empty]')
+  }
 
   const slug = slugify(raw)
   if (!slug) throw new Error(`"${raw}" does not reduce to a usable name`)
 
-  // Init is idempotent, so `atelier new` in a fresh repo is a single step.
+  // Init is idempotent, so `atelier new` in a fresh repo is a single step — and
+  // running it unconditionally means an existing repo also picks up a newer
+  // atelier.ts and SKILL.md rather than keeping whatever it was set up with.
   const existing = findAtelierDir(cwd)
-  const { dir } = existing ? { dir: existing } : ensureInit(cwd)
+  const { dir } = ensureInit(existing ? path.dirname(existing) : cwd)
 
   const month = currentMonth()
   const projectDir = path.join(dir, month, slug)
@@ -25,14 +34,35 @@ export async function newProject(argv, cwd) {
   }
   fs.mkdirSync(projectDir, { recursive: true })
 
+  // Designs have names now, so their files should too. `--names` supersedes
+  // `--count`; without it the a/b/c behaviour is unchanged. The filename gets
+  // slugified, but `meta.name` keeps whatever capitalisation was typed —
+  // "Quiet Ledger" is the design's name, quiet-ledger.tsx is just where it lives.
+  const named = asList(flags.names)
+    .flatMap((entry) => String(entry).split(','))
+    .map((entry) => ({ stem: slugify(entry), display: String(entry).trim() }))
+    .filter((entry) => entry.stem)
+
   const count = Math.max(1, Math.min(NAMES.length, Number(flags.count ?? 1)))
+  const seeds =
+    named.length > 0
+      ? named
+      : NAMES.slice(0, count)
+          .split('')
+          .map((letter) => ({ stem: letter, display: titleCase(letter) }))
   const created = []
 
   if (!flags.empty) {
     const template = fs.readFileSync(path.join(TEMPLATES, 'variant.tsx'), 'utf8')
-    for (let i = 0; i < count; i++) {
-      const file = path.join(projectDir, `${NAMES[i]}.tsx`)
-      fs.writeFileSync(file, template.replaceAll('__VARIANT__', NAMES[i]).replaceAll('__PROJECT__', raw))
+    for (const { stem, display } of seeds) {
+      const file = path.join(projectDir, `${stem}.tsx`)
+      fs.writeFileSync(
+        file,
+        template
+          .replaceAll('__NAME__', display)
+          .replaceAll('__VARIANT__', stem)
+          .replaceAll('__PROJECT__', raw),
+      )
       created.push(file)
     }
   }

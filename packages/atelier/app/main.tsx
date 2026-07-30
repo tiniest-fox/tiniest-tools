@@ -1,7 +1,7 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { loaders, projects, type ManifestProject } from 'virtual:atelier-manifest'
-import { minWidthOf, reconcile, type Controls, type Meta, type Values } from './lib/controls'
+import { describe, minWidthOf, reconcile, type Controls, type Meta, type Values } from './lib/controls'
 import { decodeValues, loadPrefs, loadValues, storePrefs, storeValues } from './lib/state'
 import { Panel } from './ui/Panel'
 import { VariantFrame } from './ui/VariantFrame'
@@ -270,7 +270,10 @@ function App() {
                 ← All
               </button>
               <Segmented
-                options={project.variants.map((v) => ({ label: v.name, value: v.id }))}
+                options={project.variants.map((v) => ({
+                  label: describe(v.name, metaMap[v.id]).name,
+                  value: v.id,
+                }))}
                 value={focusVariant.id}
                 onChange={setFocusId}
               />
@@ -302,7 +305,9 @@ function App() {
                     label: v.label,
                     value: v.width,
                     disabled: blocked,
-                    title: blocked ? `${focusVariant.name} is not designed below ${focusMinWidth}px` : undefined,
+                    title: blocked
+                      ? `${describe(focusVariant.name, metaMap[focusVariant.id]).name} is not designed below ${focusMinWidth}px`
+                      : undefined,
                   }
                 })}
                 value={viewport}
@@ -337,29 +342,39 @@ function App() {
             </div>
           ) : (
             <div className="at-gallery">
-              {project.variants.map((variant) => (
-                <button
-                  key={variant.id}
-                  className="at-tile"
-                  onClick={() => setFocusId(variant.id)}
-                >
-                  <div className="at-tile__surface">
-                    <VariantFrame
-                      variantId={variant.id}
-                      values={valuesMap[variant.id] ?? {}}
-                      theme={theme}
-                      width={TILE_RENDER_WIDTH}
-                      height={TILE_RENDER_HEIGHT}
-                      scale={tileScale}
-                      interactive={false}
-                    />
-                  </div>
-                  <div className="at-tile__label">
-                    <b>{variant.name}</b>
-                    <span>{TILE_RENDER_WIDTH}px</span>
-                  </div>
-                </button>
-              ))}
+              {project.variants.map((variant) => {
+                const about = describe(variant.name, metaMap[variant.id])
+                return (
+                  <button
+                    key={variant.id}
+                    className="at-tile"
+                    onClick={() => setFocusId(variant.id)}
+                  >
+                    <div className="at-tile__surface">
+                      <VariantFrame
+                        variantId={variant.id}
+                        values={valuesMap[variant.id] ?? {}}
+                        theme={theme}
+                        width={TILE_RENDER_WIDTH}
+                        height={TILE_RENDER_HEIGHT}
+                        scale={tileScale}
+                        interactive={false}
+                      />
+                    </div>
+                    <div className="at-tile__label">
+                      <b>{about.name}</b>
+                      <span>{variant.basename}</span>
+                    </div>
+                    {about.claim ? (
+                      <div className="at-tile__claim">{about.claim}</div>
+                    ) : (
+                      <div className="at-tile__claim at-tile__claim--missing">
+                        no claim — add meta.claim to {variant.basename}
+                      </div>
+                    )}
+                  </button>
+                )
+              })}
             </div>
           )}
         </div>
@@ -368,6 +383,7 @@ function App() {
       {focusVariant && (
         <Panel
           variantId={focusVariant.id}
+          title={describe(focusVariant.name, metaMap[focusVariant.id]).name}
           controls={controlsMap[focusVariant.id] ?? {}}
           values={valuesMap[focusVariant.id] ?? {}}
           onChange={(values) => setValues(focusVariant.id, values)}

@@ -2,6 +2,7 @@ import path from 'node:path'
 import { parseArgs } from '../lib/args.js'
 import { discover, requireAtelierDir } from '../lib/paths.js'
 import { startServer } from '../lib/server.js'
+import { ensureInit } from './init.js'
 import { captureVariant } from './shot.js'
 
 /** One browser for the whole session; started on the first Save, not before. */
@@ -24,6 +25,14 @@ function lazyBrowser() {
 export async function dev(argv, cwd) {
   const { flags } = parseArgs(argv, { booleans: ['open', 'no-shot'], alias: { p: 'port' } })
   const dir = requireAtelierDir(cwd)
+
+  // Refresh the generated helper and the skill doc on the command you run every
+  // session. Both used to update only on `init`, so a repo that had already been
+  // set up quietly kept an atelier.ts predating whatever the package now ships —
+  // and variants written against the newer contract would not typecheck.
+  // ensureInit compares contents and only writes on a difference.
+  ensureInit(path.dirname(dir))
+
   const projects = discover(dir)
 
   const browser = lazyBrowser()

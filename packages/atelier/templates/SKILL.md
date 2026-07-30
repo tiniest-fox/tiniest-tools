@@ -12,20 +12,26 @@ Spend your effort on the design. The harness handles display, controls, and savi
 
 ## Workflow
 
-1. **Create a project** — one project per design question.
+1. **Create a project** — one project per design question. Name the designs as you
+   create them; a file called `b.tsx` is a design nobody can talk about.
 
    ```
-   atelier new checkout-flow --count 3
+   atelier new checkout-flow --names "Quiet Ledger,Split Rail,One Sheet"
    ```
 
-   Creates `.atelier/<YYYY-MM>/checkout-flow/{a,b,c}.tsx`, each seeded with a working
-   example. It also sets up `.atelier/` and this skill on first run, so it is safe to
-   run in a repo that has never used atelier.
+   Creates `.atelier/<YYYY-MM>/checkout-flow/{quiet-ledger,split-rail,one-sheet}.tsx`,
+   each seeded with a working example and its `meta.name` filled in. `--count 3` still
+   gives you `a/b/c` if you genuinely do not know yet. It also sets up `.atelier/` and
+   this skill on first run, so it is safe to run in a repo that has never used atelier.
 
 2. **Write the variants.** Replace each seeded file with a real design. Make them
    *genuinely different directions*, not the same layout with different padding — the
    panel already covers padding. Vary the structural idea: information hierarchy,
    navigation model, density, what gets emphasis.
+
+   Fill in `meta.claim` and `meta.why` as you go, not at the end. If you cannot say
+   what a design argues for, it is not a direction — it is a nudge, and it should
+   probably be a knob on another design instead.
 
 3. **Look at your own work before showing it.**
 
@@ -42,8 +48,10 @@ Spend your effort on the design. The harness handles display, controls, and savi
    atelier dev
    ```
 
-   This blocks, so run it in the background. It prints `http://localhost:4321`. Tell
-   the user what each variant is going for, in one line each.
+   This blocks, so run it in the background. It prints `http://localhost:4321`. The
+   gallery already shows each design's name, claim and reasoning, so your handover
+   message does not need to repeat them — say what is worth looking at first, and what
+   you are unsure about.
 
 5. **When they pick one**, read `.atelier/<month>/<project>/saved/<variant>.json` for
    the exact values they landed on, and implement the real thing in the actual source
@@ -51,10 +59,16 @@ Spend your effort on the design. The harness handles display, controls, and savi
 
 ## The variant format
 
-Two exports. That is the entire contract.
+Three exports. That is the entire contract.
 
 ```tsx
-import { defineControls, palette, spacing, typography, type Props } from '../../atelier'
+import { defineControls, defineMeta, palette, spacing, typography, type Props } from 'atelier'
+
+export const meta = defineMeta({
+  name: 'Quiet Ledger',
+  claim: 'One column, receipt-like',
+  why: 'Totals are the only thing anyone checks twice, so nothing competes with them. Costs you the side-by-side comparison a table would give.',
+})
 
 export const controls = defineControls({
   // Put design-specific knobs first — the panel preserves this order.
@@ -82,21 +96,41 @@ Every control value reaches the component **twice**:
 Prefer CSS variables for styling and props for branching. Deep children then respond
 to the knobs without prop drilling.
 
-### Saying what a design is for
+### Naming a design, and saying why
 
-A third export, `meta`, is optional. Without it the harness assumes every viewport
-preset is fair game. Use it when a design is deliberately not responsive — a
-dashboard, a tool, anything you drew for a desk — so the panel disables the presets
-it was never meant for instead of showing a layout nobody designed.
+`meta` is how a design introduces itself. The gallery is built around it — the name
+titles the tile, the claim sits underneath, and the reasoning fills the rest of the
+cell. A design with no `meta` shows as an unnamed tile with a visible gap where its
+argument should be, which is deliberate: it should look like an omission.
+
+| field | what it is |
+|---|---|
+| `name` | What the design is called. **"Bureau", not "Option A".** Defaults to the filename. |
+| `claim` | One line: the position it takes. A headline, not a sentence. |
+| `why` | Two or three sentences arguing for it — **including what it gives up**. |
+
+Named designs can be argued about; `a`, `b` and `c` can only be pointed at. The claim
+is what the user repeats back to you when they choose one, so make it the thing you
+would defend, not a description of the layout.
+
+`why` is the field that earns its keep. Anyone can see *what* a design looks like from
+the preview beside it; what they cannot see is what you were trading away. Write the
+cost down. If a design has no cost, you have not made a choice.
+
+`meta` also carries what the design is *for*:
 
 ```tsx
-import { defineMeta } from '../../atelier'
-
-export const meta = defineMeta({ desktopOnly: true })   // or { minWidth: 768 }
+export const meta = defineMeta({
+  name: 'Console',
+  claim: 'Machine readout, dense by default',
+  why: 'Every value is on screen as text, so the state of the tool is something you can read aloud or diff. Unreadable at a glance, and hostile on a phone — hence the floor below.',
+  desktopOnly: true,   // or { minWidth: 768 }
+})
 ```
 
-Declaring this is better than quietly letting a 390px preview look broken. Say it
-out loud when you hand the work over: "these three are desktop-only".
+`desktopOnly` disables the viewport presets the design was never drawn for, instead of
+letting a 390px preview look broken. Say it out loud at handover too: "these three are
+desktop-only".
 
 ### Control types
 
@@ -117,7 +151,14 @@ decide. That is the entire point of the tool.
 
 ## Rules
 
-- Tailwind v4 is available inside variants. So is any plain CSS. No config needed.
+- **Tailwind v4 is available inside variants, and there is a division of labour.**
+  Use Tailwind for structure — `flex`, `grid`, `gap-4`, `items-baseline`, `min-h-screen`
+  — and inline styles for anything a knob drives, because those come through as CSS
+  variables and `style={{ color: 'var(--ink)' }}` reads better than a bracketed
+  arbitrary value. Reaching for inline styles on *everything* is the failure mode:
+  it works, but it buries the layout in noise and makes the file twice as long as the
+  design it describes. The seeded variant models the split; follow it.
+- Imports use the bare specifier: `from 'atelier'`. It resolves from any depth.
 - Files named `shared.*` or prefixed with `_` are **not** treated as variants. Put mock
   data and helpers the options have in common in `shared.tsx` and import it relatively,
   so the variants differ in design rather than in fixtures.
@@ -137,7 +178,7 @@ decide. That is the entire point of the tool.
 ## Commands
 
 ```
-atelier new <name> [--count 3] [--empty]   start a project
+atelier new <name> [--names a,b] [--count 3] [--empty]   start a project
 atelier dev [--port 4321] [--open]         serve gallery + panel (blocks; run in background)
 atelier shot [ref] [--all]                 headless PNGs for your own review
 atelier shot <ref> --set fontSize=32       render a specific knob combination

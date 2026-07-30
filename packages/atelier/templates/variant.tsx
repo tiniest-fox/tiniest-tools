@@ -1,15 +1,25 @@
-import { defineControls, palette, spacing, typography, type Props } from '../../atelier'
+import { defineControls, defineMeta, palette, spacing, typography, type Props } from 'atelier'
 
 /**
- * Variant __VARIANT__ of "__PROJECT__".
+ * __NAME__ — a direction for "__PROJECT__".
  *
- * Two rules, and that's the whole format:
- *   1. `export const controls` — every key becomes a knob in the side panel.
- *   2. `export default` a component — it receives those knobs as props.
+ * Three rules, and that's the whole format:
+ *   1. `export const meta` — what this design is called and why it exists.
+ *   2. `export const controls` — every key becomes a knob in the side panel.
+ *   3. `export default` a component — it receives those knobs as props.
  *
  * Values also arrive as CSS variables of the same name (`var(--fontSize)`),
  * so you can drive styles without threading props through every child.
  */
+export const meta = defineMeta({
+  name: '__NAME__',
+  // One line. The position this design takes, not a description of the page.
+  claim: 'Say what this design argues for',
+  // Two or three sentences. Name the trade-off — what it gives up, not only
+  // what it wins. This is what the gallery shows next to the preview.
+  why: 'Replace this with the reasoning behind the design: what it optimises for, and what it deliberately costs you.',
+})
+
 export const controls = defineControls({
   // Design-specific knobs first — the panel keeps this order, and these are the
   // ones worth reaching for.

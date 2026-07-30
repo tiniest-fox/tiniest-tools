@@ -67,10 +67,32 @@ export type Values = Record<string, string | number | boolean>
  * is meant to survive a 390px phone.
  */
 export type Meta = {
+  /** What the design is called — "Bureau", not "Option A". Defaults to the filename. */
+  name?: string
+  /** One line: the position this design takes. A headline, not a sentence. */
+  claim?: string
+  /** Two or three sentences arguing for it, including what it gives up. */
+  why?: string
   /** Narrowest viewport this design is meant for. Presets below it are disabled. */
   minWidth?: number
   /** Shorthand for `minWidth: 1024`. */
   desktopOnly?: boolean
+}
+
+/**
+ * What the gallery shows for a design.
+ *
+ * `claim` and `why` come back null rather than empty when unset, because the UI
+ * treats a missing rationale as something to point at — a design nobody can
+ * argue with is the thing this export exists to prevent — rather than as a gap
+ * to quietly close up.
+ */
+export function describe(variantName: string, meta: Meta | null | undefined) {
+  return {
+    name: meta?.name?.trim() || titleCase(variantName),
+    claim: meta?.claim?.trim() || null,
+    why: meta?.why?.trim() || null,
+  }
 }
 
 /** Resolve a variant's declared floor, in px. Zero means "no claim, show everything". */
@@ -113,12 +135,16 @@ export function reconcile(controls: Controls, stored: Values | null | undefined)
   return base
 }
 
-export function labelFor(key: string, control: Control): string {
-  if (control.label) return control.label
-  return key
+/** "checkout-summary" / "checkoutSummary" → "Checkout summary". */
+export function titleCase(text: string): string {
+  return text
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[-_]+/g, ' ')
     .replace(/^./, (c) => c.toUpperCase())
+}
+
+export function labelFor(key: string, control: Control): string {
+  return control.label ?? titleCase(key)
 }
 
 /** Values are handed to variants twice: as props, and as CSS custom properties. */
