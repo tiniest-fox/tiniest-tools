@@ -188,16 +188,91 @@ button.at-cell[data-on]:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* The header owns the stacking context its dropdowns hang out of. */
+.at-header {
+  position: relative;
+  z-index: 20;
+}
+
+.at-cell__slot {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.at-cell__slot[data-grow] {
+  flex: 1;
+  overflow: hidden;
+}
+
+.at-menu {
+  position: absolute;
+  top: 100%;
+  right: calc(var(--rule) * -1);
+  z-index: 30;
+  min-width: 100%;
+  border: var(--rule) solid var(--line);
+  border-top: 0;
+  background: var(--panel);
+  box-shadow: 0 14px 34px rgb(31 30 27 / 0.16);
+}
+
+.at-menu__item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 14px 8px 10px;
+  border: 0;
+  border-bottom: var(--rule) solid var(--line);
+  background: none;
+  color: var(--ink-dim);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.at-menu__item:last-child {
+  border-bottom: 0;
+}
+
+.at-menu__item:hover:not(:disabled) {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.at-menu__item[data-on] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.at-menu__item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.at-menu__tick {
+  width: 8px;
+  color: var(--accent);
+}
+
+.at-menu__note {
+  margin-left: auto;
+  padding-left: 14px;
+  font-family: var(--mono);
+  font-size: 0.82em;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
 .at-brand {
   display: flex;
   align-items: center;
   gap: 9px;
+  color: var(--accent);
 }
 
-.at-brand__mark {
-  width: 14px;
-  height: 14px;
-  background: var(--accent);
+.at-brand b {
+  color: var(--ink);
 }
 
 .at-brand b {

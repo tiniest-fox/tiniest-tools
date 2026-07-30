@@ -11,6 +11,26 @@ const stroke = {
   fill: 'none',
 }
 
+/**
+ * The mark: a ruled grid of panes with one of them chosen.
+ *
+ * It is the gallery in miniature — which is the whole tool — and it echoes the
+ * one construction the chrome is built from. A half-filled square was the first
+ * try and had to go: that shape already means "toggle contrast" everywhere else.
+ */
+export function Mark({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden focusable="false" className="at-glyph">
+      <rect x="1" y="1" width="6.2" height="6.2" fill="currentColor" />
+      <g fill="none" stroke="currentColor" strokeWidth="1.3">
+        <rect x="8.8" y="1" width="6.2" height="6.2" />
+        <rect x="1" y="8.8" width="6.2" height="6.2" />
+        <rect x="8.8" y="8.8" width="6.2" height="6.2" />
+      </g>
+    </svg>
+  )
+}
+
 export type GlyphName = 'sun' | 'moon' | 'frame' | 'zoom' | 'sliders' | 'grip' | 'home'
 
 export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {

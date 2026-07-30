@@ -174,17 +174,17 @@ function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [project, focusId, focusVariant, atIndex, goExploration, goIndex])
 
-  // Cycling must step over presets the design declares it was never drawn for —
-  // a cycling cell has no disabled state to land on.
-  const allowedViewports = VIEWPORTS.filter((v) => v.width === 0 || v.width >= focusMinWidth)
-  const cycleViewport = () => {
-    const i = allowedViewports.findIndex((v) => v.width === viewport)
-    setViewport(allowedViewports[(i + 1) % allowedViewports.length].width)
-  }
-  const cycleZoom = () => {
-    const i = ZOOMS.findIndex((z) => z.value === zoom)
-    setZoom(ZOOMS[(i + 1) % ZOOMS.length].value)
-  }
+  // A menu has room to show a preset the design was never drawn for and say so,
+  // which teaches more than quietly skipping it the way a cycling cell had to.
+  const viewportOptions = VIEWPORTS.map((v) => {
+    const blocked = v.width > 0 && v.width < focusMinWidth
+    return {
+      label: v.width === 0 ? 'Full width' : `${v.label} · ${v.width}`,
+      value: v.width,
+      disabled: blocked,
+      note: blocked ? 'not designed for' : undefined,
+    }
+  })
 
   const totalDesigns = projects.reduce((n, p) => n + p.variants.length, 0)
   const summary =
@@ -208,17 +208,19 @@ function App() {
         projectTitle={project?.title ?? null}
         summary={summary}
         theme={theme}
+        themes={[
+          { label: 'Light', value: 'light' },
+          { label: 'Dark', value: 'dark' },
+        ]}
         onTheme={setTheme}
         viewport={viewport}
+        viewports={viewportOptions}
         viewportLabel={viewport === 0 ? 'Full' : String(viewport)}
-        viewportBlocked={
-          focusMinWidth && focusVariant
-            ? `${describe(focusVariant.name, metaMap[focusVariant.id]).name} is not designed below ${focusMinWidth}px`
-            : null
-        }
-        onViewport={cycleViewport}
-        zoom={ZOOMS.find((z) => z.value === zoom)?.label ?? 'Fit'}
-        onZoom={cycleZoom}
+        onViewport={setViewport}
+        zoom={zoom}
+        zooms={ZOOMS.map((z) => ({ label: z.label, value: z.value }))}
+        zoomLabel={ZOOMS.find((z) => z.value === zoom)?.label ?? 'Fit'}
+        onZoom={setZoom}
         onIndex={goIndex}
         onExploration={goExploration}
         onTweaks={() => {}}
