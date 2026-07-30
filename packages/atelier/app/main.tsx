@@ -1,17 +1,21 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { loaders, projects, type ManifestProject } from 'virtual:atelier-manifest'
+import { loaders, projects } from 'virtual:atelier-manifest'
 import { describe, minWidthOf, reconcile, type Controls, type Meta, type Values } from './lib/controls'
 import { decodeValues, loadPrefs, loadValues, storePrefs, storeValues } from './lib/state'
+import { useElementSize } from './lib/useElementSize'
+import { Exploration } from './ui/Exploration'
+import { Header, type Screen } from './ui/Header'
+import { ExplorationsIndex } from './ui/Index'
 import { Panel } from './ui/Panel'
+import { TabRail } from './ui/TabRail'
 import { VariantFrame } from './ui/VariantFrame'
 import './chrome.css'
 
-const TILE_WIDTH = 400
-const TILE_RENDER_WIDTH = 1280
-const TILE_RENDER_HEIGHT = 850
-/** .at-stage padding (22px) plus the .at-stage__surface border (1px), both sides. */
-const STAGE_INSET = 46
+/** .at-stage padding (28px) plus the surface border (1px), both sides. */
+const STAGE_INSET = 58
+const GRID_COLUMNS = 2
+
 const VIEWPORTS = [
   { label: 'Phone', width: 390 },
   { label: 'Tablet', width: 768 },
@@ -32,110 +36,33 @@ function useUrlState() {
   return {
     project: params.get('p'),
     variant: params.get('v'),
+    up: params.get('up') === '1',
     seed: params.get('s') ? decodeValues(params.get('s')!) : null,
   }
-}
-
-function useElementSize<T extends HTMLElement>() {
-  const ref = useRef<T>(null)
-  const [size, setSize] = useState({ width: 0, height: 0 })
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const observer = new ResizeObserver(([entry]) => {
-      setSize({ width: entry.contentRect.width, height: entry.contentRect.height })
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-  return [ref, size] as const
-}
-
-function Rail({
-  active,
-  onSelect,
-}: {
-  active: string | null
-  onSelect: (id: string) => void
-}) {
-  const byMonth = useMemo(() => {
-    const map = new Map<string, ManifestProject[]>()
-    for (const project of projects) {
-      if (!map.has(project.month)) map.set(project.month, [])
-      map.get(project.month)!.push(project)
-    }
-    return [...map.entries()]
-  }, [])
-
-  return (
-    <nav className="at-rail">
-      <div className="at-rail__brand">
-        <b>atelier</b>
-        <span>design scaffold</span>
-      </div>
-      <div className="at-rail__list">
-        {byMonth.map(([month, list]) => (
-          <div key={month}>
-            <div className="at-rail__month">{month}</div>
-            {list.map((project) => (
-              <button
-                key={project.id}
-                className="at-rail__item"
-                aria-current={project.id === active}
-                onClick={() => onSelect(project.id)}
-              >
-                <span>{project.title}</span>
-                <span className="at-rail__count">{project.variants.length}</span>
-              </button>
-            ))}
-          </div>
-        ))}
-      </div>
-    </nav>
-  )
-}
-
-function Segmented<T extends string | number>({
-  options,
-  value,
-  onChange,
-}: {
-  options: readonly { label: string; value: T; disabled?: boolean; title?: string }[]
-  value: T
-  onChange: (v: T) => void
-}) {
-  return (
-    <div className="at-seg">
-      {options.map((option) => (
-        <button
-          key={String(option.value)}
-          aria-pressed={option.value === value}
-          disabled={option.disabled}
-          title={option.title}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 function App() {
   const url = useUrlState()
   const seeded = useRef(false)
 
+  // Open where you left off. Newest-month-then-alphabetical would land on
+  // whatever happens to sort first, which is rarely what you were doing.
+  const mostRecent = useMemo(
+    () => [...projects].sort((a, b) => b.updated - a.updated)[0] ?? null,
+    [],
+  )
+
   const initialProject =
     projects.find((p) => p.id === url.project) ??
     projects.find((p) => p.variants.some((v) => v.id === url.variant)) ??
-    projects[0] ??
-    null
+    mostRecent
 
   const [projectId, setProjectId] = useState<string | null>(initialProject?.id ?? null)
   const [focusId, setFocusId] = useState<string | null>(url.variant)
+  // The index has to be representable while a project is still selected, or
+  // going up and reloading would drop you straight back down into it.
+  const [atIndex, setAtIndex] = useState(url.up || projects.length === 0)
 
-  // Theme, viewport and zoom are how *you* like to look at things, so they are
-  // restored on load rather than snapping back to the defaults every reload.
   const [prefs] = useState(() => loadPrefs({ theme: 'light', viewport: 0, zoom: 0 }))
   const [theme, setTheme] = useState<Theme>(prefs.theme)
   const [viewport, setViewport] = useState<number>(
@@ -143,9 +70,6 @@ function App() {
   )
   const [zoom, setZoom] = useState<number>(ZOOMS.some((z) => z.value === prefs.zoom) ? prefs.zoom : 0)
 
-  useEffect(() => {
-    storePrefs({ theme, viewport, zoom })
-  }, [theme, viewport, zoom])
   const [controlsMap, setControlsMap] = useState<Record<string, Controls>>({})
   const [valuesMap, setValuesMap] = useState<Record<string, Values>>({})
   const [metaMap, setMetaMap] = useState<Record<string, Meta>>({})
@@ -153,7 +77,11 @@ function App() {
   const project = projects.find((p) => p.id === projectId) ?? null
   const [stageRef, stageSize] = useElementSize<HTMLDivElement>()
 
-  // Read each variant's control manifest up front so tiles render with the
+  useEffect(() => {
+    storePrefs({ theme, viewport, zoom })
+  }, [theme, viewport, zoom])
+
+  // Read each variant's control manifest up front so previews render with the
   // user's stored tweaks rather than flashing defaults first.
   useEffect(() => {
     if (!project) return
@@ -182,14 +110,13 @@ function App() {
     }
   }, [project])
 
-  // Keep the URL in step so a reload — or a link you paste to yourself — lands
-  // back on the same screen.
   useEffect(() => {
     const params = new URLSearchParams()
     if (projectId) params.set('p', projectId)
     if (focusId) params.set('v', focusId)
+    if (atIndex) params.set('up', '1')
     history.replaceState(null, '', `${location.pathname}?${params}`)
-  }, [projectId, focusId])
+  }, [projectId, focusId, atIndex])
 
   const setValues = useCallback((variantId: string, values: Values) => {
     setValuesMap((prev) => ({ ...prev, [variantId]: values }))
@@ -197,26 +124,46 @@ function App() {
   }, [])
 
   const focusVariant = project?.variants.find((v) => v.id === focusId) ?? null
+  const screen: Screen = atIndex ? 'index' : focusVariant ? 'focus' : 'exploration'
 
-  // A design may declare the narrowest viewport it is meant for. Presets below
-  // that are disabled rather than silently rendering a layout nobody designed.
   const focusMinWidth = minWidthOf(focusVariant ? metaMap[focusVariant.id] : null)
 
   useEffect(() => {
     if (focusMinWidth && viewport !== 0 && viewport < focusMinWidth) setViewport(0)
   }, [focusMinWidth, viewport])
 
+  const goIndex = useCallback(() => {
+    setAtIndex(true)
+    setFocusId(null)
+  }, [])
+
+  const goExploration = useCallback(() => {
+    setAtIndex(false)
+    setFocusId(null)
+  }, [])
+
+  const openProject = useCallback((id: string) => {
+    setProjectId(id)
+    setFocusId(null)
+    setAtIndex(false)
+  }, [])
+
+  const openFocus = useCallback((id: string) => {
+    setFocusId(id)
+    setAtIndex(false)
+  }, [])
+
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (!project) return
       const target = event.target as HTMLElement | null
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
 
-      if (event.key === 'Escape' && focusId) {
-        setFocusId(null)
+      if (event.key === 'Escape') {
+        if (focusId) goExploration()
+        else if (!atIndex) goIndex()
         return
       }
-      if (!focusVariant) return
+      if (!project || !focusVariant) return
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
       const index = project.variants.findIndex((v) => v.id === focusVariant.id)
       const next = event.key === 'ArrowLeft' ? index - 1 : index + 1
@@ -225,109 +172,91 @@ function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [project, focusId, focusVariant])
+  }, [project, focusId, focusVariant, atIndex, goExploration, goIndex])
 
-  if (!project) {
-    return (
-      <div className="at-empty">
-        <p>No variants yet.</p>
-        <p>
-          Create one with <code>atelier new &lt;project&gt;</code>, then drop{' '}
-          <code>.tsx</code> files beside it. This page picks them up automatically.
-        </p>
-      </div>
-    )
+  // Cycling must step over presets the design declares it was never drawn for —
+  // a cycling cell has no disabled state to land on.
+  const allowedViewports = VIEWPORTS.filter((v) => v.width === 0 || v.width >= focusMinWidth)
+  const cycleViewport = () => {
+    const i = allowedViewports.findIndex((v) => v.width === viewport)
+    setViewport(allowedViewports[(i + 1) % allowedViewports.length].width)
+  }
+  const cycleZoom = () => {
+    const i = ZOOMS.findIndex((z) => z.value === zoom)
+    setZoom(ZOOMS[(i + 1) % ZOOMS.length].value)
   }
 
-  // The frame sits inside .at-stage, so the space it can actually occupy is the
-  // canvas minus that stage's padding and the surface border. Measuring against
-  // the raw canvas makes "Full" overflow by exactly this much and clips the
-  // design on both sides.
+  const totalDesigns = projects.reduce((n, p) => n + p.variants.length, 0)
+  const summary =
+    screen === 'index'
+      ? `${projects.length} exploration${projects.length === 1 ? '' : 's'} · ${totalDesigns} designs`
+      : screen === 'exploration' && project
+        ? `${project.variants.length} design${project.variants.length === 1 ? '' : 's'} · v1`
+        : ''
+
   const stageWidth = Math.max(320, stageSize.width - STAGE_INSET)
   const stageHeight = Math.max(320, (stageSize.height || 800) - STAGE_INSET)
-
   const frameWidth = viewport === 0 ? Math.floor(stageWidth) : viewport
   const fitScale = stageSize.width ? Math.min(1, stageWidth / frameWidth) : 1
   const scale = zoom === 0 ? fitScale : zoom
   const frameHeight = Math.max(400, Math.floor(stageHeight / scale))
-  const tileScale = TILE_WIDTH / TILE_RENDER_WIDTH
 
   return (
-    <div className="at-shell" data-panel={focusVariant ? 'shown' : 'hidden'}>
-      <Rail
-        active={projectId}
-        onSelect={(id) => {
-          setProjectId(id)
-          setFocusId(null)
-        }}
+    <div className="at-app">
+      <Header
+        screen={screen}
+        projectTitle={project?.title ?? null}
+        summary={summary}
+        theme={theme}
+        onTheme={setTheme}
+        viewport={viewport}
+        viewportLabel={viewport === 0 ? 'Full' : String(viewport)}
+        viewportBlocked={
+          focusMinWidth && focusVariant
+            ? `${describe(focusVariant.name, metaMap[focusVariant.id]).name} is not designed below ${focusMinWidth}px`
+            : null
+        }
+        onViewport={cycleViewport}
+        zoom={ZOOMS.find((z) => z.value === zoom)?.label ?? 'Fit'}
+        onZoom={cycleZoom}
+        onIndex={goIndex}
+        onExploration={goExploration}
+        onTweaks={() => {}}
       />
 
-      <main className="at-main">
-        <div className="at-toolbar">
-          {focusVariant ? (
-            <>
-              <button className="at-btn" onClick={() => setFocusId(null)}>
-                ← All
-              </button>
-              <Segmented
-                options={project.variants.map((v) => ({
-                  label: describe(v.name, metaMap[v.id]).name,
-                  value: v.id,
-                }))}
-                value={focusVariant.id}
-                onChange={setFocusId}
-              />
-              <span className="at-kbd">← →</span>
-              {focusMinWidth > 0 && (
-                <span className="at-note" title={`This design declares a floor of ${focusMinWidth}px`}>
-                  {focusMinWidth >= 1024 ? 'desktop only' : `≥ ${focusMinWidth}px`}
-                </span>
-              )}
-            </>
-          ) : (
-            <div className="at-toolbar__title">
-              <b>{project.title}</b>
-              <span>
-                {project.variants.length} option{project.variants.length === 1 ? '' : 's'} · click to
-                focus
-              </span>
-            </div>
-          )}
+      {screen === 'focus' && project && (
+        <TabRail
+          label="Designs"
+          activeId={focusId}
+          onSelect={openFocus}
+          items={project.variants.map((v) => {
+            const about = describe(v.name, metaMap[v.id])
+            return { id: v.id, primary: about.name, secondary: about.claim, title: '← / → to step' }
+          })}
+        />
+      )}
 
-          <div className="at-spacer" />
-
-          {focusVariant && (
-            <>
-              <Segmented
-                options={VIEWPORTS.map((v) => {
-                  const blocked = v.width > 0 && v.width < focusMinWidth
-                  return {
-                    label: v.label,
-                    value: v.width,
-                    disabled: blocked,
-                    title: blocked
-                      ? `${describe(focusVariant.name, metaMap[focusVariant.id]).name} is not designed below ${focusMinWidth}px`
-                      : undefined,
-                  }
-                })}
-                value={viewport}
-                onChange={setViewport}
-              />
-              <Segmented options={ZOOMS} value={zoom} onChange={setZoom} />
-            </>
-          )}
-          <Segmented
-            options={[
-              { label: 'Light', value: 'light' as Theme },
-              { label: 'Dark', value: 'dark' as Theme },
-            ]}
-            value={theme}
-            onChange={setTheme}
-          />
-        </div>
-
+      <div className="at-body" data-panel={screen === 'focus' ? 'shown' : undefined}>
         <div className="at-canvas" ref={stageRef}>
-          {focusVariant ? (
+          {screen === 'index' && (
+            <ExplorationsIndex projects={projects} activeId={projectId} onOpen={openProject} />
+          )}
+
+          {screen === 'exploration' && project && (
+            <Exploration
+              variants={project.variants}
+              metaMap={metaMap}
+              controlsMap={controlsMap}
+              valuesMap={valuesMap}
+              theme={theme}
+              activeId={focusId}
+              versionLabel="v1"
+              columns={GRID_COLUMNS}
+              onFocus={openFocus}
+            />
+          )}
+
+          {screen === 'focus' && focusVariant && (
             <div className="at-stage">
               <div className="at-stage__surface">
                 <VariantFrame
@@ -340,55 +269,19 @@ function App() {
                 />
               </div>
             </div>
-          ) : (
-            <div className="at-gallery">
-              {project.variants.map((variant) => {
-                const about = describe(variant.name, metaMap[variant.id])
-                return (
-                  <button
-                    key={variant.id}
-                    className="at-tile"
-                    onClick={() => setFocusId(variant.id)}
-                  >
-                    <div className="at-tile__surface">
-                      <VariantFrame
-                        variantId={variant.id}
-                        values={valuesMap[variant.id] ?? {}}
-                        theme={theme}
-                        width={TILE_RENDER_WIDTH}
-                        height={TILE_RENDER_HEIGHT}
-                        scale={tileScale}
-                        interactive={false}
-                      />
-                    </div>
-                    <div className="at-tile__label">
-                      <b>{about.name}</b>
-                      <span>{variant.basename}</span>
-                    </div>
-                    {about.claim ? (
-                      <div className="at-tile__claim">{about.claim}</div>
-                    ) : (
-                      <div className="at-tile__claim at-tile__claim--missing">
-                        no claim — add meta.claim to {variant.basename}
-                      </div>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
           )}
         </div>
-      </main>
 
-      {focusVariant && (
-        <Panel
-          variantId={focusVariant.id}
-          title={describe(focusVariant.name, metaMap[focusVariant.id]).name}
-          controls={controlsMap[focusVariant.id] ?? {}}
-          values={valuesMap[focusVariant.id] ?? {}}
-          onChange={(values) => setValues(focusVariant.id, values)}
-        />
-      )}
+        {screen === 'focus' && focusVariant && (
+          <Panel
+            variantId={focusVariant.id}
+            title={describe(focusVariant.name, metaMap[focusVariant.id]).name}
+            controls={controlsMap[focusVariant.id] ?? {}}
+            values={valuesMap[focusVariant.id] ?? {}}
+            onChange={(values) => setValues(focusVariant.id, values)}
+          />
+        )}
+      </div>
     </div>
   )
 }

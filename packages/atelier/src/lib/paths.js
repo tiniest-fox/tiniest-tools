@@ -101,7 +101,7 @@ export function discover(dir) {
         id: `${month}/${slug}`,
         month,
         slug,
-        title: slug.replace(/-/g, ' '),
+        title: slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()),
         dir: projectDir,
         savedDir: path.join(projectDir, 'saved'),
         // When you open the tool you almost always want what you were last
