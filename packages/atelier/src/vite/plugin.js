@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { discover } from '../lib/paths.js'
+import { discover, findVariant } from '../lib/paths.js'
 
 const VIRTUAL_ID = 'virtual:atelier-manifest'
 const RESOLVED_ID = '\0' + VIRTUAL_ID
@@ -100,10 +100,16 @@ export function atelierPlugin({ dir, cssEntry, onSaved }) {
         if (req.method !== 'POST') return next()
         try {
           const { variantId, values, shot = true } = await readJsonBody(req)
-          const [month, slug, name] = String(variantId).split('/')
-          if (!month || !slug || !name) throw new Error(`bad variant id: ${variantId}`)
 
-          const savedDir = path.join(dir, month, slug, 'saved')
+          // Ask the thing that builds ids where this one lives, rather than
+          // rebuilding the path from string surgery — a wrong path here writes
+          // the user's chosen state somewhere else and still reports success.
+          const found = findVariant(discover(dir), String(variantId))
+          if (!found) throw new Error(`unknown variant: ${variantId}`)
+          const { project, variant } = found
+          const name = variant.name
+
+          const savedDir = project.savedDir
           fs.mkdirSync(savedDir, { recursive: true })
 
           const jsonPath = path.join(savedDir, `${name}.json`)

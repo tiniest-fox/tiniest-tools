@@ -111,6 +111,21 @@ export function discover(dir) {
   return projects.sort((a, b) => b.month.localeCompare(a.month) || a.slug.localeCompare(b.slug))
 }
 
+/**
+ * Look up a variant by its exact id.
+ *
+ * Ids are constructed in exactly one place — `discover` — so they should be
+ * resolved in exactly one place too. Rebuilding a path by splitting the string
+ * is how a save ends up in the wrong directory and still reports success.
+ */
+export function findVariant(projects, id) {
+  for (const project of projects) {
+    const variant = project.variants.find((v) => v.id === id)
+    if (variant) return { project, variant }
+  }
+  return null
+}
+
 /** Resolve a loose user reference ("checkout", "checkout/b", "2026-07/checkout/b"). */
 export function resolveRef(projects, ref) {
   if (!ref) return null
