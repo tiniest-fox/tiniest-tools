@@ -1,0 +1,28 @@
+{
+  "name": "atelier",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A plug-and-play design scaffold: an agent writes screen variants, you tweak them in a live side panel, and the chosen state saves as JSON.",
+  "bin": {
+    "atelier": "./bin/atelier.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin",
+    "src",
+    "app",
+    "templates"
+  ],
+  "dependencies": {
+    "@tailwindcss/vite": "^4.1.11",
+    "@vitejs/plugin-react": "^4.6.0",
+    "playwright": "^1.54.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwindcss": "^4.1.11",
+    "vite": "^7.0.0"
+  }
+}

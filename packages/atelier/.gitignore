@@ -1,0 +1,6 @@
+node_modules
+.atelier
+.DS_Store
+
+# dogfooding this repo regenerates a copy of templates/SKILL.md
+.claude/skills/atelier
