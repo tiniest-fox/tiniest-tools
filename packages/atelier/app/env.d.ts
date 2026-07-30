@@ -1,12 +1,14 @@
 /// <reference types="vite/client" />
 
 declare module 'virtual:atelier-manifest' {
-  export type ManifestVariant = { id: string; name: string }
+  export type ManifestVariant = { id: string; name: string; basename: string }
   export type ManifestProject = {
     id: string
     month: string
     slug: string
     title: string
+    /** Newest mtime across the project's variant files, in ms. */
+    updated: number
     variants: ManifestVariant[]
   }
   export const projects: ManifestProject[]

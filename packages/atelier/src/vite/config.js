@@ -85,7 +85,15 @@ export function createViteConfig({ dir, port, onSaved }) {
       tailwind(),
     ],
     resolve: {
-      alias: [...userAlias, ...reactAlias()],
+      alias: [
+        // Variants sit at whatever depth .atelier happens to nest them at, so a
+        // bare specifier saves the import line from counting directory levels —
+        // `../../atelier` today, `../../../atelier` once rounds are a directory.
+        // The relative form keeps working; this is an addition, not a swap.
+        { find: /^atelier$/, replacement: path.join(dir, 'atelier.ts') },
+        ...userAlias,
+        ...reactAlias(),
+      ],
     },
     server: {
       port,

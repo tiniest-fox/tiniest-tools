@@ -88,6 +88,7 @@ export function discover(dir) {
           const name = f.name.replace(/\.tsx$/, '')
           return {
             name,
+            basename: f.name,
             id: `${month}/${slug}/${name}`,
             file: path.join(projectDir, f.name),
           }
@@ -103,6 +104,16 @@ export function discover(dir) {
         title: slug.replace(/-/g, ' '),
         dir: projectDir,
         savedDir: path.join(projectDir, 'saved'),
+        // When you open the tool you almost always want what you were last
+        // working on, which is a question about mtime rather than about the
+        // alphabet. Missing stats sort oldest rather than throwing.
+        updated: variants.reduce((newest, v) => {
+          try {
+            return Math.max(newest, fs.statSync(v.file).mtimeMs)
+          } catch {
+            return newest
+          }
+        }, 0),
         variants,
       })
     }

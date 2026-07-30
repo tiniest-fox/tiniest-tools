@@ -19,7 +19,8 @@ function buildManifest(dir) {
     month: p.month,
     slug: p.slug,
     title: p.title,
-    variants: p.variants.map((v) => ({ id: v.id, name: v.name })),
+    updated: p.updated,
+    variants: p.variants.map((v) => ({ id: v.id, name: v.name, basename: v.basename })),
   }))
 
   const entries = projects
