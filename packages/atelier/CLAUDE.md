@@ -31,7 +31,10 @@ So when using atelier here:
   cannot know about this repo: it defaults to branded Chrome, which is not installed
   here, so `.playwright/cli.config.json` pins it to the bundled chromium, and its
   artifacts land in a gitignored `.playwright-cli/`. For a single picture of a design,
-  `atelier shot` is still shorter than any of it.
+  `atelier shot` is still shorter than any of it. `playwright init-skills` also ships a
+  component-testing skill, deliberately not kept: there is no test suite here, and a
+  skill arguing for one is a decision nobody has made. Do not re-add it by re-running
+  that command without saying so.
 - **Navigate by URL — the chrome is addressable.** `?up=1` is the index, `?p=<round>`
   an exploration, `?v=<variant>` a design in focus, `?s=` a specific set of knob
   values. Every screen has an address, so reaching one is a `goto` rather than a
