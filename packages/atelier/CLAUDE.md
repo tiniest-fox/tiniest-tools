@@ -25,16 +25,17 @@ So when using atelier here:
   ambiguous, or you can see a cheaper or better route than the one asked for, raise it
   then and there. Silent compliance is the failure mode being guarded against; an
   invented objection is the same failure pointing the other way.
-- **Reach for a command before a file.** Verification usually wants a CLI, not a
-  script: `atelier shot` for a rendering, `npx playwright screenshot <url> <file>` for
-  anything else on screen, `node --input-type=module -e '…'` for a one-off assertion.
-  A scratch file written into the repo has to be remembered and deleted, and the turn
-  it is forgotten it becomes something a reader has to work out.
-- **When a script really is warranted, it goes in the scratchpad.** Not the repo. Run
-  it as `node --input-type=module -e "$(cat <scratchpad>/check.mjs)"` from the repo
-  directory — the file stays outside the tree, and `playwright` still resolves, because
-  resolution follows the working directory rather than the file. Nothing to clean up
-  means nothing left behind when the turn ends early.
+- **Verify with a command, not a script.** `atelier shot` renders a design;
+  `npx playwright screenshot <url> <file>` renders anything else, with
+  `--color-scheme dark`, `--viewport-size`, `--wait-for-selector` and `--full-page`
+  covering what a check normally needs. Neither leaves a file behind to remember to
+  delete, and the turn a throwaway script is forgotten it becomes something the next
+  reader has to work out.
+- **Navigate by URL — the chrome is addressable.** `?up=1` is the index, `?p=<round>`
+  an exploration, `?v=<variant>` a design in focus, `?s=` a specific set of knob
+  values. Every screen has an address, so reaching one is a `goto`, never a sequence
+  of clicks, and a screenshot CLI can go straight there. If some state turns out to
+  have no URL, that is the finding — say so rather than writing a script around it.
 - **Gaps in the skill are findings.** Catching yourself doing something the skill never
   told you to do means a line is missing from `templates/SKILL.md`. Surface it rather
   than silently absorbing it — the templates are the thing being built here.
