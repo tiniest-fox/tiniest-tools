@@ -26,6 +26,14 @@ function applyTheme(theme: string) {
  */
 function report(message: string, fatal: boolean) {
   parent.postMessage({ type: 'atelier:error', variantId, message, fatal }, '*')
+  /*
+   * Parked on the window as well, because `atelier shot` cannot see this any
+   * other way: Playwright's `pageerror` never fires for an error a boundary
+   * caught, so a variant that renders nothing but a stack trace would otherwise
+   * be photographed and reported as a success.
+   */
+  const win = window as { __atelierErrors?: string[] }
+  ;(win.__atelierErrors ??= []).push(fatal ? `not rendering — ${message}` : `threw — ${message}`)
 }
 
 const styles = {

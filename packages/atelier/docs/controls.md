@@ -136,6 +136,12 @@ reload of your attention.** Expose generously. Scope is what keeps that survivab
     was: a tag inside a branch that never renders is the same problem as no tag at all.
     `atelier shot` reads the result off the page and prints it beside the page errors.
 
+    **A caught error has to be parked on the window too.** Playwright's `pageerror` never
+    fires for an error a boundary handled, so `atelier shot` photographed eight variants
+    showing nothing but a stack trace and reported all eight as fine. The frame now
+    records every error it reports, and `shot` reads both lists. Worth stating plainly:
+    the self-review step is only worth having if it can see the failure it exists for.
+
     Alongside it, the checks that are pure manifest: `default` not in `options`, empty
     `options`, `min > max`, `step: 0`, scope nested past one level, a `color` option that
     is not a parseable colour.
@@ -189,10 +195,23 @@ reload of your attention.** Expose generously. Scope is what keeps that survivab
 | `templates/SKILL.md` | the 2×2, the layer rule, copy-vs-import, scoping, the Tailwind fork, specimen sheets, fixtures |
 | `README.md` | the variant format section |
 
-**`.atelier/` was left alone.** The 12 designs from the old contract no longer render, and
-that is where they stay: `.atelier/CLAUDE.md` says not to refactor old explorations to
-match the app, because once the tool moves on the mockup is the only record of what things
-looked like when the decision was made. (16) is what makes that affordable — on the grid
-they read as *"Foundry · not rendering"* in the chrome's own voice, and the gallery still
-looks like a gallery. `2026-07/manifest-check` is the worked example in the new contract:
-`v1` open space, `v2` closed.
+**`.atelier/` was left alone**, and that is where the 12 old designs stay:
+`.atelier/CLAUDE.md` says not to refactor old explorations to match the app, because once
+the tool moves on the mockup is the only record of what things looked like when the
+decision was made. (16) is what makes that affordable — on the grid they read as
+*"Foundry · not rendering"* in the chrome's own voice, and the gallery still looks like a
+gallery. `2026-07/manifest-check` is the worked example in the new contract: `v1` open
+space, `v2` closed.
+
+How they actually fail, which is not uniform:
+
+| | |
+|---|---|
+| `runs-list` a·b·c | import fails — `palette` is no longer exported |
+| the eight `scaffold-chrome*` designs | render throws — a `select` reads as a scope, so its value arrives as `{}` and the design indexes a lookup with it |
+| `chrome-menus` | **still renders**, degraded: same `{}` values, plus every `var(--…)` now resolving to nothing |
+
+The third row is the one worth keeping in view. A contract change that leaves a design
+*drawing* is more dangerous than one that stops it, because nothing announces it — which
+is why the manifest checks (15) report `"select" is not a control type` whether or not
+anything crashed.

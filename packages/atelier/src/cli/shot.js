@@ -50,8 +50,10 @@ export async function captureVariant(browser, { baseUrl, variantId, values, widt
   // The frame checked its own manifest against what it rendered. Reported here
   // alongside page errors so it lands in the agent's own review of its work,
   // rather than waiting for the user to move a knob that does nothing.
-  const lint = await page.evaluate(() => window.__atelierLint ?? []).catch(() => [])
-  errors.push(...lint)
+  const found = await page
+    .evaluate(() => [...(window.__atelierErrors ?? []), ...(window.__atelierLint ?? [])])
+    .catch(() => [])
+  errors.push(...found)
 
   fs.mkdirSync(path.dirname(out), { recursive: true })
   await page.screenshot({ path: out, fullPage: Boolean(fullPage) })
