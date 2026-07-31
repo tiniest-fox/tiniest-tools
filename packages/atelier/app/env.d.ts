@@ -1,7 +1,13 @@
 /// <reference types="vite/client" />
 
 declare module 'virtual:atelier-manifest' {
-  export type ManifestVariant = { id: string; name: string; basename: string }
+  export type ManifestVariant = {
+    id: string
+    name: string
+    basename: string
+    /** A PNG exists and is newer than the variant, so the index can show it. */
+    preview: boolean
+  }
   export type ManifestProject = {
     id: string
     month: string

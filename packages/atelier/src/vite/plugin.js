@@ -11,6 +11,36 @@ function fsUrl(abs) {
   return '/@fs' + abs.split(path.sep).join('/')
 }
 
+/**
+ * The newest PNG that still depicts the variant, or null.
+ *
+ * An image older than the design it depicts is a lie, and a quiet one — so an
+ * outdated shot counts as no shot, and the caller falls back to a live frame.
+ * Both the manifest and the preview route ask this, so they cannot disagree.
+ */
+function currentShot(project, variant) {
+  let drawn = 0
+  try {
+    drawn = fs.statSync(variant.file).mtimeMs
+  } catch {
+    /* the variant vanished; treat every image as current */
+  }
+
+  // The user's own saved state first, the agent's review shot second.
+  for (const file of [
+    path.join(project.savedDir, `${variant.name}.png`),
+    path.join(project.dir, '.shots', `${variant.name}.png`),
+  ]) {
+    try {
+      const stat = fs.statSync(file)
+      if (stat.mtimeMs >= drawn) return { file, size: stat.size }
+    } catch {
+      /* not there */
+    }
+  }
+  return null
+}
+
 function buildManifest(dir) {
   const projects = discover(dir)
 
@@ -20,7 +50,15 @@ function buildManifest(dir) {
     slug: p.slug,
     title: p.title,
     updated: p.updated,
-    variants: p.variants.map((v) => ({ id: v.id, name: v.name, basename: v.basename })),
+    variants: p.variants.map((v) => ({
+      id: v.id,
+      name: v.name,
+      basename: v.basename,
+      // Answered here so the index never has to probe and take a 404 to find
+      // out. A stale `false` costs a live frame, which is always correct; a
+      // stale `true` is caught by the image's own error handler.
+      preview: Boolean(currentShot(p, v)),
+    })),
   }))
 
   const entries = projects
@@ -44,6 +82,18 @@ function sendJson(res, status, body) {
   res.statusCode = status
   res.setHeader('content-type', 'application/json')
   res.end(JSON.stringify(body))
+}
+
+/**
+ * A real 404, not `next()`. The app is served with `appType: 'mpa'`, so falling
+ * through hands the request to the HTML fallback: an `<img>` would receive
+ * `index.html` with a 200 and fail as a broken image rather than as a miss the
+ * card can recover from.
+ */
+function sendMissing(res) {
+  res.statusCode = 404
+  res.setHeader('content-type', 'text/plain')
+  res.end('no preview')
 }
 
 /**
@@ -96,6 +146,28 @@ export function atelierPlugin({ dir, cssEntry, onSaved }) {
       server.watcher.on('unlink', (file) => isVariant(file) && invalidate())
       server.watcher.on('addDir', (d) => tracked(d) && invalidate())
       server.watcher.on('unlinkDir', (d) => tracked(d) && invalidate())
+
+      // Thumbnails for the Explorations index. Rendering every card as a live
+      // iframe would boot the whole app once per thumb; a PNG already exists for
+      // anything that has been saved or shot, and the miss is what mounts a frame.
+      server.middlewares.use('/__atelier/preview', (req, res, next) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+
+        const id = new URL(req.url, 'http://localhost').searchParams.get('v') ?? ''
+        const found = findVariant(discover(dir), id)
+        if (!found) return sendMissing(res)
+
+        const shot = currentShot(found.project, found.variant)
+        if (!shot) return sendMissing(res)
+
+        res.statusCode = 200
+        res.setHeader('content-type', 'image/png')
+        res.setHeader('content-length', shot.size)
+        // The file is rewritten in place on every save, and the URL never changes.
+        res.setHeader('cache-control', 'no-cache')
+        if (req.method === 'HEAD') return res.end()
+        fs.createReadStream(shot.file).pipe(res)
+      })
 
       server.middlewares.use('/__atelier/save', async (req, res, next) => {
         if (req.method !== 'POST') return next()

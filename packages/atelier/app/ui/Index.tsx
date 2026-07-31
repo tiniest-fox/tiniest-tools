@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { ManifestProject } from 'virtual:atelier-manifest'
+import { Thumb } from './Thumb'
 
 /** "3 days ago" reads better than a timestamp for something you touched yourself. */
 function ago(ms: number): string {
@@ -22,10 +23,12 @@ function monthLabel(month: string): string {
 export function ExplorationsIndex({
   projects,
   activeId,
+  theme,
   onOpen,
 }: {
   projects: ManifestProject[]
   activeId: string | null
+  theme: 'light' | 'dark'
   onOpen: (projectId: string) => void
 }) {
   // The one thing the deleted sidebar was good for.
@@ -71,9 +74,11 @@ export function ExplorationsIndex({
                 data-on={project.id === activeId || undefined}
                 onClick={() => onOpen(project.id)}
               >
+                {/* Three is what the strip has room for; the count below says
+                    how many there really are. */}
                 <div className="at-card__strip">
                   {project.variants.slice(0, 3).map((variant) => (
-                    <div key={variant.id} className="at-card__thumb" />
+                    <Thumb key={variant.id} variant={variant} theme={theme} />
                   ))}
                 </div>
 

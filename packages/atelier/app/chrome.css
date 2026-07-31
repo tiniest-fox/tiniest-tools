@@ -550,9 +550,22 @@ button.at-cell[data-on]:hover {
 }
 
 .at-card__thumb {
+  position: relative;
+  overflow: hidden;
   aspect-ratio: 16 / 10;
   border: var(--rule) solid var(--line);
+  /* Also the placeholder: it shows through until the PNG decodes. */
   background: var(--sunk);
+}
+
+/* Saved shots are full-page and so much taller than the box. Anchoring to the
+   top shows the design's head rather than a slice of its middle. */
+.at-card__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
 }
 
 .at-card__title {

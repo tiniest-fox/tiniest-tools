@@ -3,7 +3,8 @@ import type { Values } from '../lib/controls'
 
 type Props = {
   variantId: string
-  values: Values
+  /** Null means "keep your own defaults" — the index has no tweaks loaded to send. */
+  values: Values | null
   theme: 'light' | 'dark'
   width: number
   height: number
@@ -49,7 +50,11 @@ export function VariantFrame({
       if (data.type === 'atelier:ready' && data.variantId === variantId) {
         setReady(true)
         const target = ref.current?.contentWindow
-        target?.postMessage({ type: 'atelier:values', variantId, values: latest.current.values }, '*')
+        // Answering with an empty object would overwrite the frame's reconciled
+        // defaults with nothing, so silence is the way to say "you decide".
+        if (latest.current.values) {
+          target?.postMessage({ type: 'atelier:values', variantId, values: latest.current.values }, '*')
+        }
         target?.postMessage({ type: 'atelier:theme', theme: latest.current.theme }, '*')
       }
       if (data.type === 'atelier:error' && data.variantId === variantId) onError?.(data.message)
@@ -59,7 +64,7 @@ export function VariantFrame({
   }, [variantId, onError])
 
   useEffect(() => {
-    if (!ready) return
+    if (!ready || !values) return
     ref.current?.contentWindow?.postMessage({ type: 'atelier:values', variantId, values }, '*')
   }, [ready, variantId, values])
 
@@ -75,6 +80,9 @@ export function VariantFrame({
         className="at-frame"
         title={variantId}
         src={`/frame.html?v=${encodeURIComponent(variantId)}&theme=${theme}`}
+        // A preview is a picture. Without this, Tab walks into every frame on the
+        // grid before it reaches the next thing you can actually operate.
+        tabIndex={interactive ? undefined : -1}
         style={{
           width,
           height,

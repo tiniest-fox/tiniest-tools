@@ -243,7 +243,12 @@ function App() {
       <div className="at-body">
         <div className="at-canvas" ref={stageRef}>
           {screen === 'index' && (
-            <ExplorationsIndex projects={projects} activeId={projectId} onOpen={openProject} />
+            <ExplorationsIndex
+              projects={projects}
+              activeId={projectId}
+              theme={theme}
+              onOpen={openProject}
+            />
           )}
 
           {screen === 'exploration' && project && (
