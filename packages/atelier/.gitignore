@@ -4,3 +4,6 @@ node_modules
 
 # dogfooding this repo regenerates a copy of templates/SKILL.md
 .claude/skills/atelier
+
+# playwright cli sessions — snapshots, console logs, screenshots
+.playwright-cli/

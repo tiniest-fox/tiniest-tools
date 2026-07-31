@@ -25,17 +25,33 @@ So when using atelier here:
   ambiguous, or you can see a cheaper or better route than the one asked for, raise it
   then and there. Silent compliance is the failure mode being guarded against; an
   invented objection is the same failure pointing the other way.
-- **Verify with a command, not a script.** `atelier shot` renders a design;
-  `npx playwright screenshot <url> <file>` renders anything else, with
-  `--color-scheme dark`, `--viewport-size`, `--wait-for-selector` and `--full-page`
-  covering what a check normally needs. Neither leaves a file behind to remember to
-  delete, and the turn a throwaway script is forgotten it becomes something the next
-  reader has to work out.
+- **Drive the browser with `playwright cli`. Never write a Playwright script.** It
+  holds a named session open across commands, so a check is a sequence of shell
+  calls with nothing to write and nothing to delete:
+
+  ```
+  npx playwright cli -s=atelier open "http://localhost:4321/?up=1"
+  npx playwright cli -s=atelier eval "() => document.querySelectorAll('.at-card__thumb').length"
+  npx playwright cli -s=atelier click "the Checkout card"
+  npx playwright cli -s=atelier screenshot
+  npx playwright cli -s=atelier close
+  ```
+
+  `eval` returns its value under `### Result` — that is the assertion. `find <text>`
+  searches the accessibility snapshot, `snapshot` dumps it, and every command reports
+  new console errors, so a broken page announces itself without being asked. It
+  defaults to branded Chrome, which is not installed; `.playwright/cli.config.json`
+  pins it to the bundled chromium. Artifacts land in `.playwright-cli/`, gitignored.
+
+  `npx playwright screenshot <url> <file>` is the one-shot form when a single picture
+  is all you need — it takes `--color-scheme dark`, `--viewport-size` and
+  `--wait-for-selector`. `atelier shot` still beats both for rendering a design.
+
 - **Navigate by URL — the chrome is addressable.** `?up=1` is the index, `?p=<round>`
   an exploration, `?v=<variant>` a design in focus, `?s=` a specific set of knob
-  values. Every screen has an address, so reaching one is a `goto`, never a sequence
-  of clicks, and a screenshot CLI can go straight there. If some state turns out to
-  have no URL, that is the finding — say so rather than writing a script around it.
+  values. Every screen has an address, so reaching one is a `goto` rather than a
+  sequence of clicks. If some state turns out to have no URL, that is the finding —
+  say so rather than clicking around it.
 - **Gaps in the skill are findings.** Catching yourself doing something the skill never
   told you to do means a line is missing from `templates/SKILL.md`. Surface it rather
   than silently absorbing it — the templates are the thing being built here.
