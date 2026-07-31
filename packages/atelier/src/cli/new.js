@@ -8,6 +8,7 @@ import {
   nextVersion,
   slugify,
   TEMPLATES,
+  writeCreated,
 } from '../lib/paths.js'
 import { ensureInit } from './init.js'
 
@@ -46,6 +47,11 @@ export async function newProject(argv, cwd) {
     throw new Error(`${month}/${slug}/${version} already exists — add files to it directly`)
   }
   fs.mkdirSync(versionDir, { recursive: true })
+
+  // Before the variants, so the round has a creation time even if writing the
+  // designs fails halfway — a round that exists and cannot say when it was made
+  // falls back to guessing at mtimes.
+  writeCreated(versionDir)
 
   // Designs have names now, so their files should too. `--names` supersedes
   // `--count`; without it the a/b/c behaviour is unchanged. The filename gets

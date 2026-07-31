@@ -45,6 +45,9 @@ const MONTH_RE = /^\d{4}-\d{2}$/
 const VERSION_RE = /^v(\d+)$/
 const IGNORED_VARIANT = /^(_|shared\.|\.)/
 
+/** Written into a round when it is scaffolded; see `readCreated`. */
+export const ROUND_META = 'round.json'
+
 export function currentMonth(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
@@ -65,15 +68,34 @@ function safeReaddir(dir) {
   }
 }
 
-/** Newest mtime across a set of variants; unstattable files count as oldest. */
-function newestOf(variants) {
-  return variants.reduce((newest, v) => {
-    try {
-      return Math.max(newest, fs.statSync(v.file).mtimeMs)
-    } catch {
-      return newest
-    }
-  }, 0)
+/**
+ * When a round was made, in ms, or 0 if it never said.
+ *
+ * `atelier new` records this at scaffold time because mtime cannot answer the
+ * question: git rewrites files it checks out, so switching branches silently
+ * restamps every design in the round as if you had just drawn it. The record is
+ * the only creation time that survives the repo being used normally.
+ *
+ * There is deliberately no mtime fallback. Guessing from mtime is the behaviour
+ * this replaced, and leaving it in as a backstop would mean a round quietly
+ * drifts up the index instead of visibly having no date.
+ */
+function readCreated(versionDir) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(versionDir, ROUND_META), 'utf8'))
+    const at = Date.parse(raw?.created)
+    if (Number.isFinite(at)) return at
+  } catch {
+    /* absent, unreadable or malformed all mean the same thing: no record */
+  }
+  return 0
+}
+
+/** Record a round's creation time. Called once, when the round is scaffolded. */
+export function writeCreated(versionDir, when = new Date()) {
+  const file = path.join(versionDir, ROUND_META)
+  fs.writeFileSync(file, JSON.stringify({ created: when.toISOString() }, null, 2) + '\n')
+  return file
 }
 
 /**
@@ -133,7 +155,7 @@ export function discover(dir) {
           dir: versionDir,
           savedDir: path.join(versionDir, 'saved'),
           shotsDir: path.join(versionDir, '.shots'),
-          updated: newestOf(variants),
+          created: readCreated(versionDir),
           variants,
         })
       }
@@ -147,16 +169,19 @@ export function discover(dir) {
         slug,
         title: slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()),
         dir: projectDir,
-        // When you open the tool you almost always want what you were last
-        // working on, which is a question about mtime rather than the alphabet.
-        updated: versions.reduce((newest, v) => Math.max(newest, v.updated), 0),
+        // An exploration is filed by its newest round, not its first: opening
+        // another round is the gesture that says you are working on this again,
+        // so it belongs with today's work rather than with the day it began.
+        created: versions.reduce((newest, v) => Math.max(newest, v.created), 0),
         versions,
         latest: versions[versions.length - 1],
       })
     }
   }
 
-  return projects.sort((a, b) => b.month.localeCompare(a.month) || a.slug.localeCompare(b.slug))
+  // Newest first, because the thing you just made is the thing you came back
+  // for. Slug only breaks ties — two rounds scaffolded in the same millisecond.
+  return projects.sort((a, b) => b.created - a.created || a.slug.localeCompare(b.slug))
 }
 
 /**
@@ -197,7 +222,7 @@ export function resolveRef(projects, ref) {
   const slug = parts.shift()
   if (!slug) return null
 
-  // discover() sorts newest month first, so the most recent reuse of a slug wins.
+  // discover() sorts newest first, so the most recent reuse of a slug wins.
   const project = projects.find((p) => p.slug === slug && (!month || p.month === month))
   if (!project) return null
 

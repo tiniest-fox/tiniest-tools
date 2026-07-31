@@ -13,16 +13,18 @@ declare module 'virtual:atelier-manifest' {
     id: string
     /** "v1", "v2" — also the directory name. */
     name: string
-    updated: number
+    /** When `atelier new` scaffolded this round, in ms. */
+    created: number
     variants: ManifestVariant[]
   }
   export type ManifestProject = {
     id: string
+    /** The `YYYY-MM` directory it lives in. Storage, not ordering. */
     month: string
     slug: string
     title: string
-    /** Newest mtime across every round's variant files, in ms. */
-    updated: number
+    /** When its newest round was made, in ms — what the index sorts and groups by. */
+    created: number
     /** Oldest round first, so the last entry is the current one. */
     versions: ManifestVersion[]
   }

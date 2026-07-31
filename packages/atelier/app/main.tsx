@@ -51,10 +51,10 @@ function App() {
   const url = useUrlState()
   const seeded = useRef(false)
 
-  // Open where you left off. Newest-month-then-alphabetical would land on
-  // whatever happens to sort first, which is rarely what you were doing.
+  // Open where you left off — the same exploration the index puts first, so
+  // what the tool opens and what the page leads with cannot disagree.
   const mostRecent = useMemo(
-    () => [...projects].sort((a, b) => b.updated - a.updated)[0] ?? null,
+    () => [...projects].sort((a, b) => b.created - a.created)[0] ?? null,
     [],
   )
 

@@ -49,11 +49,11 @@ function buildManifest(dir) {
     month: p.month,
     slug: p.slug,
     title: p.title,
-    updated: p.updated,
+    created: p.created,
     versions: p.versions.map((ver) => ({
       id: ver.id,
       name: ver.name,
-      updated: ver.updated,
+      created: ver.created,
       variants: ver.variants.map((v) => ({
         id: v.id,
         name: v.name,

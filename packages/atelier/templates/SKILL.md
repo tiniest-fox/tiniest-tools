@@ -29,6 +29,11 @@ something already decided is not generosity, it is a fourth thing to read. See
    gives you `a/b/c` if you genuinely do not know yet. It also sets up `.atelier/` and
    this skill on first run, so it is safe to run in a repo that has never used atelier.
 
+   It also writes a `round.json` recording when the round was made. That is the only
+   record of it — the index sorts and groups by it, and nothing reconstructs it from
+   mtimes, because git rewrites those on checkout. Leave it alone: a round that loses
+   its `round.json` files itself under "Undated" rather than guessing.
+
    **Rounds.** Designs live in a numbered round. Running `new` again on a name that
    already exists opens the next one:
 
