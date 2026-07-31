@@ -179,6 +179,115 @@ reload of your attention.** Expose generously. Scope is what keeps that survivab
   hover or behind a toggle — never a permanent affordance, since looking at the design
   cleanly is the product.
 
+### Found while designing the panel's own inputs
+
+`2026-07/tweak-inputs` set out to design the five control types and turned up three
+things about the harness on the way. All three come from the same root: a variant that
+holds several *candidates* has a manifest that is the union of several designs.
+
+- **Saved state cannot carry a rule.** `saved/*.json` records knob values. Every decision
+  taken in that project was structural and therefore unrecordable: *list to four then
+  dropdown*, *flush with a hanging handle*, *grow rather than scroll*, *centre the switch
+  against the label*. Each one had to arrive as a sentence alongside the JSON. (7) says
+  the saved file is the artifact you implement from; four times out of four it was not
+  sufficient on its own. This is the gap worth closing, and it is not the one that is
+  most obvious from the outside.
+
+- **`pick` — a convention, not a feature.** The visible symptom is that pasted state
+  carries knobs belonging to treatments that lost: `mark.radius` drove a checkbox next to
+  the switch that won. The instinct is to filter, and both mechanical filters fail.
+  **Read-tracking** (dead knobs, above) cannot help — the losing knob *was* read, by a
+  design rendering two inches away. **Diffing against defaults** actively misleads: it
+  would have dropped `flush` and `hanging` from the range handoff for agreeing with their
+  defaults, and those were the decisions.
+
+  Both fail because brevity was never the problem. The saved file was not too long, it
+  was **ambiguous** — it did not say which candidate the values belonged to. A single
+  field fixes that, and the reader does the filtering:
+
+  ```json
+  { "pick": "gauge", "gauge": { … }, "track": { … } }
+  ```
+
+  The handoff becomes the JSON plus a sentence — *"pick is gauge, and also centre the
+  handle against the label"* — which is the shape every settle in that project took.
+
+  **Two scales of choice, and only one of them needs this.**
+
+  | | unit of choice | how the winner is recorded |
+  |---|---|---|
+  | between variants — two page designs | the variant | already works: you save the one you want |
+  | within a variant — treatments of one control | a scope group | needs `pick` |
+
+  So `pick` is not "for when the options are small". It is for when **the unit of choice
+  is smaller than a variant** — when the candidates share one file and therefore one
+  saved state, so the state cannot say which one you meant. A page design wants one too
+  if it offers two header treatments inside itself.
+
+  **If the UI is to filter, `pick` needs a real type.** A note the reader filters needs
+  nothing. A *Copy JSON* that emits the winner's scopes and drops the losers' has to know
+  which scopes belong to which candidate, and that cannot be inferred — `gauge` and
+  `handle` being one candidate's two parts is not visible from any render.
+
+  ```tsx
+  pick: {
+    type: 'pick',
+    options: { gauge: ['gauge', 'handle'], track: ['track'], stepper: [] },
+    default: 'gauge',
+  }
+  ```
+
+  Its own type, not an `enum`, because everywhere else an option's *value* is what the
+  component receives; overloading it to mean "a list of scopes" would make `propsOf` lie.
+
+  Three rules make the filtering safe, all of them silently wrong if guessed:
+
+  1. **Unscoped root controls are never filtered.** They are the globals — they applied to
+     every candidate, which is what made the comparison fair.
+  2. **A scope no candidate claims is kept.** Shared parts (`label`, `field`, `value`)
+     belong to everyone. The rule is *drop scopes claimed by a losing candidate*, so the
+     failure mode is including too much rather than too little.
+  3. **Panel filtering is not render filtering.** The panel may hide the losers' knob
+     sections; the design keeps drawing every candidate. Hiding the columns themselves
+     turns a specimen sheet into the knobbed state machine (12) exists to prevent, and
+     spends the side-by-side, which is the only thing this tool has.
+
+  Cost: a type in `templates/atelier.ts` and `app/lib/controls.ts`, a branch in
+  `Tweaks.tsx` rendering it above the unscoped section — *which of these* precedes *how
+  should this be* — a filter in the save and copy paths, and three checks in (15): every
+  named scope exists and is a scope, no scope is claimed twice, `default` is a candidate.
+  Filtering the saved file is safe: it is written and never read back, since the panel
+  restores from localStorage and the URL.
+
+  It answers *which candidate* and not *what rule*, so it closes half of the entry above.
+  It implies **nothing** about where a design is in its life — see below.
+
+- **"Settled" is a separate question, and it is open.** Four of the five designs in that
+  project ended with their losers deleted, their tuning hard-coded, and a manifest of
+  `defineControls({})` — the panel says there is nothing to tweak, which is the answer
+  rather than a gap. The index cannot say so; you find out by opening one.
+
+  Two markers suggest themselves and neither works alone:
+
+  - **A saved file exists.** But *Copy JSON* is a legitimate handoff that writes nothing
+    to disk. Every decision in that project was taken that way, and not one of them left
+    a saved file.
+  - **The manifest is empty.** But that means *nothing left to tune*, which a settled
+    design has and so does a static specimen nobody ever put a knob on.
+
+  Absence of `pick` is not a third signal: a page design being compared against another
+  page design has no `pick` and is not settled in any sense — the comparison is simply
+  happening one level up.
+
+  So do not smuggle a lifecycle in as a side effect of something else. If the concept is
+  worth having it should be designed on its own, and the first question is whether
+  "settled" is a property of a *variant* at all or of the *round* it sits in.
+
+  **Do not automate the settle itself.** The mechanical half is deleting files; the half
+  that matters is moving each loser's argument into the winner's `meta.why`, so the
+  design still says what was rejected and why. That is judgement, and it is the only
+  reason the record survives deletion.
+
 ## What changed
 
 | | |
@@ -215,3 +324,20 @@ The third row is the one worth keeping in view. A contract change that leaves a 
 *drawing* is more dangerous than one that stops it, because nothing announces it — which
 is why the manifest checks (15) report `"select" is not a control type` whether or not
 anything crashed.
+
+## What using it turned up
+
+`2026-07/tweak-inputs` is the first project written entirely against this contract — the
+panel's own five control types, each explored as three candidates on one sheet, then
+settled. Four of the five are decided; `colour` is still open. What it confirmed:
+
+| | |
+|---|---|
+| (15) both directions | earned its keep in the direction that seemed least likely. Locking the shared knobs deleted the `label`/`field`/`value` scopes, and the check immediately failed all five sheets on tags that had outlived them |
+| (12) states rendered | held for four of five. `colour` is the exception the decision allows: the question there is what happens when you reach for the control, so the sheet is clickable |
+| (5) options-present | the whole open/closed distinction, expressed once, still reads correctly — settling the palette turned free `color` pickers into named options and then into constants, with nothing else to change |
+| (11) hand-written tags | the cost is real and the check is what makes it survivable. Every scope removed left a tag behind, and the tag was found the same minute |
+
+The one thing it argues against is a habit rather than a decision: **several candidates in
+one variant** makes the manifest a union, the panel a catalogue, and the saved JSON a
+document you have to read past. See the three entries under Open.

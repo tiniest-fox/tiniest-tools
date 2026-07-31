@@ -11,7 +11,9 @@ tweaks knobs in a side panel, and saves the state they like as JSON.
 Spend your effort on the design. The harness handles display, controls, and saving.
 
 **A knob is one line; a round trip is a message, a rebuild, and a reload of the user's
-attention.** Expose knobs generously. Scope is what keeps that survivable.
+attention.** So expose generously — but only within the question being asked. A knob on
+something already decided is not generosity, it is a fourth thing to read. See
+[Expose what the question needs](#expose-what-the-question-needs-not-everything-possible).
 
 ## Workflow
 
@@ -98,6 +100,62 @@ Designing the button? `pad`, `radius`, `text` are knobs. Designing a modal that
 *contains* a button? The button is `variant="outline"`, and its padding is a different
 project. This is the rule that decides what belongs in the manifest.
 
+### Expose what the question needs, not everything possible
+
+A knob is cheap to write and not cheap to read. **Every knob is a question you are
+putting to the user**, and they have to answer it or decide it does not matter — so a
+manifest of forty is a manifest that hides the three that count.
+
+The test is not "could this vary". It is **"is this under consideration"**. Ask what the
+user is trying to learn, and expose that. Adding a knob later costs one line and a
+reload; un-asking a question you already asked costs their attention, and you cannot get
+it back.
+
+The number of knobs is not the measure — the design space is:
+
+**Open space — a greenfield page.** Nothing is settled, so almost everything is a
+question. Twenty knobs is right here, because the user is deciding what the thing *is*.
+What you still owe them is thought in the options and the defaults: bounds that are
+plausible rather than `0` to `100`, and a default that is your actual recommendation.
+
+```tsx
+export const controls = defineControls({
+  layout: { type: 'enum', options: { stack: '1fr', split: 'repeat(2, minmax(0, 1fr))' }, default: 'split' },
+  measure: { type: 'range', min: 480, max: 1200, step: 20, unit: 'px', default: 880 },
+  bg: { type: 'color', default: '#ffffff' },
+  accent: { type: 'color', default: '#4f46e5' },
+  heading: {
+    size: { type: 'range', min: 24, max: 64, step: 1, unit: 'px', default: 38 },
+    tracking: { type: 'range', min: -0.04, max: 0.02, step: 0.005, unit: 'em', default: -0.02 },
+  },
+  body: { size: { type: 'range', min: 12, max: 20, step: 1, unit: 'px', default: 15 } },
+})
+```
+
+**Closed space — a change to one component.** The system already answered nearly every
+question, so re-asking is not generosity, it is an invitation to unsettle something
+nobody was unsettling. *"Make the destructive button read as more serious"* is this
+manifest, and no more:
+
+```tsx
+export const controls = defineControls({
+  weight: { type: 'enum', options: { medium: 'font-medium', semibold: 'font-semibold' }, default: 'semibold' },
+  danger: {
+    bg: { type: 'color', options: { '600': { value: 'bg-red-600', swatch: '#dc2626' }, '700': { value: 'bg-red-700', swatch: '#b91c1c' } }, default: '700' },
+    ring: { type: 'toggle', default: true },
+  },
+})
+```
+
+No `radius`, no `pad`, no `fontFamily` — the system decided those, and a slider on a
+decided value is a bug report waiting to be filed. **Hard-code them from the real
+tokens** and let them show up in the design without showing up in the panel. If the user
+wants one of them open, they will say so, and it is one line.
+
+The same applies inside an open-space project once something gets decided. When the
+palette is settled, the accent stops being a `color` picker and becomes a constant; what
+survives as a knob is only what is still in the air.
+
 ## The variant format
 
 Three exports. That is the entire contract.
@@ -170,7 +228,7 @@ It is not an id. A scope appearing in four cells of a specimen grid tags all fou
 | `color` | `options?`, `default` | string |
 | `enum` | `options`, `default?` | string |
 | `toggle` | `default` | boolean |
-| `text` | `default`, `placeholder?`, `multiline?` | string |
+| `text` | `default`, `placeholder?` | string |
 
 All accept `label` and `hint`.
 
@@ -200,9 +258,41 @@ Without options, `color` is a free picker and `default` is a colour. There is no
 type: the chrome cannot render markup a design authored, so use `enum` — `arrow-right`
 reads perfectly well in a dropdown.
 
-**Declare a control for anything you were tempted to guess at.** If you find yourself
-picking between two spacings or two accent colours, make it a knob. That is the entire
-point of the tool.
+**Declare a control for anything you were tempted to guess at** — *within the question
+being asked*. If you catch yourself picking between two spacings and neither is settled,
+that is a knob, and it is the entire point of the tool. If the system already picked, it
+is a constant. See "Expose what the question needs" above; the difference between the
+two is the whole skill.
+
+### When one design holds several candidates
+
+Sometimes a variant is a specimen sheet with two or three treatments of the same control
+side by side. Its manifest is then the union of their knobs, and the saved JSON comes
+back carrying values for the ones that lost — which reads as noise, but is really an
+ambiguity: nothing says which candidate the values belong to.
+
+Add a `pick`, whose options are the candidates:
+
+```tsx
+pick: { type: 'enum', options: { gauge: 'gauge', track: 'track', stepper: 'stepper' }, default: 'gauge' },
+```
+
+`saved/<variant>.json` then opens with `"pick": "gauge"`, and the handoff is that file
+plus a sentence — *"pick is gauge, and centre the handle against the label"*. You read
+past the losing scopes; nothing filters them for you today.
+
+This only applies when the candidates share one file. **Choosing between two page designs
+needs no `pick`** — they are separate variants, and choosing one is what the gallery is
+for. Reach for `pick` when the unit of choice is smaller than a variant.
+
+**`pick` must not change what is on screen.** Hiding the treatments that lost costs the
+side-by-side, which is the only thing this tool has that a component explorer does not.
+
+When a candidate wins, **delete the others** — and move each one's argument into the
+winner's `meta.why`, so the design still says what it rejected. What is usually left is a
+variant with no knobs at all, `defineControls({})`, because nothing about it is still in
+question. That is a correct end state rather than an empty one: the panel says there is
+nothing to tweak, and it is right.
 
 ### Naming a design, and saying why
 

@@ -64,11 +64,11 @@ export type EnumControl = ControlBase & {
 
 export type ToggleControl = ControlBase & { type: 'toggle'; default: boolean }
 
+/** The panel's text field is always two lines, growing to fit what you type. */
 export type TextControl = ControlBase & {
   type: 'text'
   default: string
   placeholder?: string
-  multiline?: boolean
 }
 
 export type Control = RangeControl | ColorControl | EnumControl | ToggleControl | TextControl

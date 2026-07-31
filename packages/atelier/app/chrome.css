@@ -11,7 +11,23 @@
  * routinely want to check a light design while working in a dark editor.
  */
 
+/*
+ * The system everything below pulls from.
+ *
+ * Nothing outside this block should carry a colour, a type size, a spacing step,
+ * a shadow or a duration of its own. What stays literal is deliberate and of two
+ * kinds: a *measure* that exists once and is not part of any scale (the 460px an
+ * empty state is centred in, the 5ch reserved in a header cell), and a *rule
+ * width*, which is 1px because it is a hairline rather than because it is the
+ * smallest step in a scale.
+ *
+ * These do not leak into the designs. A variant renders in an iframe, and custom
+ * properties do not cross a document boundary — the frame gets its own stylesheet
+ * (Tailwind, from src/vite/config.js) and never sees this one. That is also why
+ * the names need no prefix: there is nothing on the other side to collide with.
+ */
 :root {
+  /* ---- palette ---- */
   --bg: #f7f6f3;
   --panel: #ffffff;
   --sunk: #efeee9;
@@ -22,19 +38,113 @@
   --accent: #6d2f56;
   --accent-hover: #501f3e;
   --accent-ink: #ffffff;
+  --danger: #b3261e;
+  /* The ground a design paints on. White whatever the chrome is wearing, because
+     it is the design's page and not ours. */
+  --frame-bg: #ffffff;
 
+  /*
+   * Derived: a chosen option's ground; the hairline over a swatch, so a white one
+   * is a block rather than a hole; the ring on an unchosen dot. Each is a
+   * fraction of a colour the theme already sets, so they follow it rather than
+   * needing a second set of numbers. The thumb cannot be — see the dark block.
+   */
+  --wash: color-mix(in srgb, var(--accent) 8%, transparent);
+  --hairline: color-mix(in srgb, var(--ink) 14%, transparent);
+  --dot-rest: color-mix(in srgb, var(--ink) 25%, transparent);
+  --thumb: #ffffff;
+
+  /* ---- type ---- */
   --font: 'Iowan Old Style', Charter, Georgia, serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
-  --ui-size: 13px;
-  --name-size: 32px;
 
+  /*
+   * One size, and a scale cut from it — so the whole chrome still resizes from a
+   * single number. Absolute rather than `em` on purpose: a step has to mean the
+   * same thing wherever it lands, and `0.86em` inside `0.86em` is 9.2px, which is
+   * how a hex code inside a token row ended up smaller than the scale had any
+   * step for.
+   */
+  --ui-size: 13px;
+  --text-2xs: calc(var(--ui-size) * 0.72);
+  --text-xs: calc(var(--ui-size) * 0.78);
+  --text-sm: calc(var(--ui-size) * 0.86);
+  --text-md: calc(var(--ui-size) * 0.92);
+  --text-base: var(--ui-size);
+  --text-lg: calc(var(--ui-size) * 1.1);
+  /* Display sizes: set, not scaled — they are the two headlines in the gallery. */
+  --text-title: 20px;
+  --text-name: 32px;
+
+  --track-tight: -0.015em;
+  --track: 0.08em;
+  --track-wide: 0.11em;
+
+  --leading-display: 1.04;
+  --leading-tight: 1.3;
+  --leading: 1.45;
+  --leading-loose: 1.62;
+  /* Load-bearing: the text knob's floor is cut from it, so the two cannot drift. */
+  --leading-field: 1.5;
+
+  /* ---- space ---- */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+
+  /* ---- line and shape ---- */
   --rule: 1px;
+  --focus: 2px;
+  --focus-offset: 1px;
+  /*
+   * The one rounded thing in a square chrome, and deliberately so: the panel is
+   * ruled, and 2px is the least that says a knob is a thing you reach into rather
+   * than another cell of the grid. Buttons, cells and the card itself stay square
+   * — this is for what you type and pick in.
+   */
+  --radius-field: 2px;
+  --radius-pill: 999px;
+
+  /* ---- shadow ---- */
+  --shadow-menu: 0 6px 19px rgb(31 30 27 / 0.16);
+  --shadow-card: 0 10px 34px rgb(31 30 27 / 0.09);
+  --shadow-float: 0 18px 46px rgb(31 30 27 / 0.17);
+  --shadow-drag: 0 24px 60px rgb(31 30 27 / 0.24);
+  --shadow-thumb: 0 1px 2px color-mix(in srgb, var(--ink) 30%, transparent);
+  --shadow-pointer: drop-shadow(0 1px 1px color-mix(in srgb, var(--ink) 18%, transparent));
+
+  /* ---- motion ---- */
+  --tempo: 120ms;
+
+  /* ---- stacking ---- */
+  --z-panel: 15;
+  --z-header: 20;
+  --z-menu: 30;
+
+  /*
+   * ---- measured objects ----
+   * Not scale values: things with a size because of what they are. A field is 26px
+   * because that is a comfortable target; the switch is 28×16 because that is the
+   * proportion that reads as a switch.
+   */
   --header-h: 56px;
-  --menu-shadow: 0 6px 19px rgb(31 30 27 / 0.16);
+  --field-h: 26px;
+  --option-h: 22px;
+  --dot-size: 6px;
+  --switch-w: 28px;
+  --switch-h: 16px;
+  --tweaks-w: 276px;
+  --tweaks-max-h: 456px;
   --cell-measure: 5ch;
   --stage-inset: 28px;
   --split: 50%;
-  --tweaks-w: 276px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -54,8 +164,19 @@
     --accent-hover: #c26ea2;
     --accent-ink: #16100f;
     /* A shadow tinted with the page's own ink vanishes on a dark ground; it has
-       to be black, and heavier, to read as lift at all. */
-    --menu-shadow: 0 6px 19px rgb(0 0 0 / 0.55);
+       to be black, and heavier, to read as lift at all. All four, not only the
+       menu — the card and the stage were carrying a light-mode grey into the
+       dark, where it did nothing. */
+    --shadow-menu: 0 6px 19px rgb(0 0 0 / 0.55);
+    --shadow-card: 0 10px 34px rgb(0 0 0 / 0.4);
+    --shadow-float: 0 18px 46px rgb(0 0 0 / 0.55);
+    --shadow-drag: 0 24px 60px rgb(0 0 0 / 0.66);
+    /* Eight per cent of a colour is a tint on white and nothing at all on near
+       black, so the chosen option's ground is doubled rather than inherited. */
+    --wash: color-mix(in srgb, var(--accent) 18%, transparent);
+    /* The panel is the darkest thing here, so a thumb cut from it would vanish
+       into its own track. The switch reads by being the lighter of the two. */
+    --thumb: #d9d6ce;
   }
 }
 
@@ -115,7 +236,7 @@ button {
 
 .at-header {
   position: relative;
-  z-index: 20; /* owns the stacking context its dropdowns hang out of */
+  z-index: var(--z-header); /* owns the stacking context its dropdowns hang out of */
   display: flex;
   align-items: stretch;
   height: var(--header-h);
@@ -128,9 +249,9 @@ button {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 4px;
+  gap: var(--space-4);
   min-width: 0;
-  padding: 0 20px;
+  padding: 0 var(--space-20);
   border: 0;
   border-right: var(--rule) solid var(--line);
   background: none;
@@ -165,8 +286,8 @@ button.at-cell[data-on]:hover {
 
 .at-cell__label {
   font-family: var(--mono);
-  font-size: 0.78em;
-  letter-spacing: 0.11em;
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   color: var(--ink-faint);
 }
@@ -178,7 +299,7 @@ button.at-cell[data-on]:hover {
 .at-cell__value {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-8);
   color: var(--ink);
 }
 
@@ -217,26 +338,26 @@ button.at-cell[data-on]:hover {
   position: absolute;
   top: 100%;
   left: 0;
-  z-index: 30;
+  z-index: var(--z-menu);
   min-width: 100%;
   border: var(--rule) solid var(--line);
   border-top: 0;
   background: var(--panel);
-  box-shadow: var(--menu-shadow);
+  box-shadow: var(--shadow-menu);
 }
 
 .at-menu__item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   width: 100%;
-  padding: 10px 16px;
+  padding: var(--space-10) var(--space-16);
   border: 0;
   border-bottom: var(--rule) solid var(--line);
   background: none;
   font-family: var(--mono);
-  font-size: 0.88em;
-  letter-spacing: 0.08em;
+  font-size: var(--text-sm);
+  letter-spacing: var(--track);
   text-transform: uppercase;
   color: var(--ink-dim);
   text-align: left;
@@ -265,7 +386,7 @@ button.at-cell[data-on]:hover {
 /* Reserved whether or not it is filled, so the labels hold one column. */
 .at-menu__tick {
   flex: 0 0 auto;
-  width: 10px;
+  width: var(--space-10);
   color: var(--accent);
 }
 
@@ -278,22 +399,22 @@ button.at-cell[data-on]:hover {
 .at-brand {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-8);
   color: var(--accent);
 }
 
 .at-brand b {
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 0.94em;
+  font-size: var(--text-md);
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--track);
   text-transform: uppercase;
 }
 
 .at-summary {
   font-family: var(--mono);
-  font-size: 0.9em;
+  font-size: var(--text-sm);
   color: var(--ink-faint);
 }
 
@@ -310,11 +431,11 @@ button.at-cell[data-on]:hover {
 .at-tabs__label {
   display: flex;
   align-items: center;
-  padding: 0 18px;
+  padding: 0 var(--space-20);
   border-right: var(--rule) solid var(--line);
   font-family: var(--mono);
-  font-size: 0.78em;
-  letter-spacing: 0.11em;
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   color: var(--ink-faint);
   white-space: nowrap;
@@ -322,14 +443,14 @@ button.at-cell[data-on]:hover {
 
 .at-tabs__fill {
   flex: 1;
-  min-width: 18px;
+  min-width: var(--space-20);
 }
 
 .at-tab {
   display: flex;
   align-items: baseline;
-  gap: 9px;
-  padding: 10px 18px;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-20);
   border: 0;
   border-right: var(--rule) solid var(--line);
   border-top: 2px solid transparent;
@@ -365,7 +486,7 @@ button.at-cell[data-on]:hover {
 
 .at-tab__trailing {
   font-family: var(--mono);
-  font-size: 0.86em;
+  font-size: var(--text-sm);
   color: var(--ink-faint);
 }
 
@@ -416,15 +537,15 @@ button.at-cell[data-on]:hover {
 .at-design__text {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-10);
   min-width: 0;
-  padding: 22px 24px;
+  padding: var(--space-20) var(--space-24);
 }
 
 .at-design__eyebrow {
   font-family: var(--mono);
-  font-size: 0.78em;
-  letter-spacing: 0.11em;
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   color: var(--ink-faint);
 }
@@ -435,22 +556,22 @@ button.at-cell[data-on]:hover {
 
 .at-design__name {
   margin: 0;
-  font-size: var(--name-size);
+  font-size: var(--text-name);
   font-weight: 600;
-  line-height: 1.04;
-  letter-spacing: -0.015em;
+  line-height: var(--leading-display);
+  letter-spacing: var(--track-tight);
 }
 
 .at-design__claim {
   margin: 0;
   color: var(--ink-dim);
-  line-height: 1.4;
+  line-height: var(--leading);
 }
 
 .at-design__why {
   margin: 0;
   color: var(--ink-faint);
-  line-height: 1.62;
+  line-height: var(--leading-loose);
 }
 
 /* A design with nothing to say for itself should read as an omission, not as
@@ -463,19 +584,19 @@ button.at-cell[data-on]:hover {
 
 .at-design__meta {
   display: flex;
-  gap: 12px;
+  gap: var(--space-12);
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: var(--space-12);
   border-top: var(--rule) dashed var(--line);
   font-family: var(--mono);
-  font-size: 0.86em;
+  font-size: var(--text-sm);
   color: var(--ink-faint);
 }
 
 .at-design__preview {
   overflow: hidden;
   border-left: var(--rule) solid var(--line);
-  background: #fff;
+  background: var(--frame-bg);
 }
 
 /* ---------- the explorations index ---------- */
@@ -483,8 +604,8 @@ button.at-cell[data-on]:hover {
 .at-index__month {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 13px 22px;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-24);
   border-top: var(--rule) solid var(--line);
   border-bottom: var(--rule) solid var(--line);
   background: var(--sunk);
@@ -492,16 +613,16 @@ button.at-cell[data-on]:hover {
 
 .at-index__month b {
   font-family: var(--mono);
-  font-size: 0.8em;
+  font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.11em;
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   color: var(--ink-dim);
 }
 
 .at-index__count {
   font-family: var(--mono);
-  font-size: 0.9em;
+  font-size: var(--text-sm);
   color: var(--ink-faint);
 }
 
@@ -514,8 +635,8 @@ button.at-cell[data-on]:hover {
 .at-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 22px;
+  gap: var(--space-12);
+  padding: var(--space-24);
   border: 0;
   border-right: var(--rule) solid var(--line);
   border-bottom: var(--rule) solid var(--line);
@@ -546,7 +667,7 @@ button.at-cell[data-on]:hover {
 .at-card__strip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--space-6);
 }
 
 .at-card__thumb {
@@ -571,27 +692,27 @@ button.at-cell[data-on]:hover {
 .at-card__title {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .at-card__title b {
-  font-size: calc(var(--name-size) - 12px);
+  font-size: var(--text-title);
   font-weight: 600;
 }
 
 .at-card__meta {
   display: flex;
-  gap: 12px;
+  gap: var(--space-12);
   font-family: var(--mono);
-  font-size: 0.9em;
+  font-size: var(--text-sm);
   color: var(--ink-faint);
 }
 
 .at-chip {
-  padding: 1px 7px;
+  padding: var(--space-2) var(--space-8);
   border: var(--rule) solid var(--accent);
   font-family: var(--mono);
-  font-size: 0.84em;
+  font-size: var(--text-sm);
   color: var(--accent);
 }
 
@@ -609,14 +730,14 @@ button.at-cell[data-on]:hover {
   flex-shrink: 0;
   overflow: hidden;
   border: var(--rule) solid var(--line);
-  background: #fff;
-  box-shadow: 0 10px 34px rgb(31 30 27 / 0.09);
+  background: var(--frame-bg);
+  box-shadow: var(--shadow-card);
 }
 
 .at-frame {
   display: block;
   border: 0;
-  background: #fff;
+  background: var(--frame-bg);
 }
 
 /* A design that will not render, said in the chrome's own voice. Not red: this
@@ -627,12 +748,12 @@ button.at-cell[data-on]:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 12px;
+  gap: var(--space-4);
+  padding: var(--space-12);
   background: var(--sunk);
   text-align: center;
   font-family: var(--mono);
-  font-size: 0.82em;
+  font-size: var(--text-xs);
   color: var(--ink-faint);
 }
 
@@ -646,14 +767,14 @@ button.at-cell[data-on]:hover {
   margin: 72px auto;
   text-align: center;
   color: var(--ink-dim);
-  line-height: 1.65;
+  line-height: var(--leading-loose);
 }
 
 .at-empty code {
-  padding: 2px 6px;
+  padding: var(--space-2) var(--space-6);
   background: var(--sunk);
   font-family: var(--mono);
-  font-size: 0.9em;
+  font-size: var(--text-sm);
   color: var(--ink);
 }
 
@@ -668,7 +789,7 @@ button.at-cell[data-on]:hover {
 .at-tweaks__anchor {
   position: absolute;
   inset: 0;
-  z-index: 15;
+  z-index: var(--z-panel);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -679,24 +800,24 @@ button.at-cell[data-on]:hover {
   display: flex;
   flex-direction: column;
   width: var(--tweaks-w);
-  max-height: min(456px, 100%);
+  max-height: min(var(--tweaks-max-h), 100%);
   border: var(--rule) solid var(--line);
   background: var(--panel);
-  box-shadow: 0 18px 46px rgb(31 30 27 / 0.17);
+  box-shadow: var(--shadow-float);
   pointer-events: auto;
 }
 
 .at-tweaks[data-dragging] {
   /* Nothing under the cursor should select or hover mid-drag. */
   user-select: none;
-  box-shadow: 0 24px 60px rgb(31 30 27 / 0.24);
+  box-shadow: var(--shadow-drag);
 }
 
 .at-tweaks__handle {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 10px 12px;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-12);
   border-bottom: var(--rule) solid var(--line);
   background: var(--sunk);
   cursor: grab;
@@ -708,7 +829,7 @@ button.at-cell[data-on]:hover {
 }
 
 .at-tweaks__handle b {
-  font-size: 1.1em;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
@@ -719,7 +840,7 @@ button.at-cell[data-on]:hover {
 
 .at-tweaks__close {
   display: flex;
-  padding: 3px;
+  padding: var(--space-4);
   border: 0;
   background: none;
   color: var(--ink-faint);
@@ -733,20 +854,20 @@ button.at-cell[data-on]:hover {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 12px;
+  padding-bottom: var(--space-12);
 }
 
 .at-tweaks__foot {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 11px 12px 12px;
+  gap: var(--space-8);
+  padding: var(--space-12);
   border-top: var(--rule) solid var(--line);
 }
 
 .at-tweaks__row {
   display: flex;
-  gap: 7px;
+  gap: var(--space-8);
 }
 
 .at-tweaks__row .at-btn {
@@ -755,11 +876,11 @@ button.at-cell[data-on]:hover {
 }
 
 .at-btn {
-  padding: 6px 12px;
+  padding: var(--space-6) var(--space-12);
   border: var(--rule) solid var(--line);
   background: var(--bg);
   color: var(--ink);
-  font-size: 0.92em;
+  font-size: var(--text-md);
   white-space: nowrap;
 }
 
@@ -787,161 +908,556 @@ button.at-cell[data-on]:hover {
 
 .at-status {
   font-family: var(--mono);
-  font-size: 0.8em;
-  line-height: 1.5;
+  font-size: var(--text-xs);
+  line-height: var(--leading);
   color: var(--ink-faint);
   word-break: break-all;
 }
 
 .at-status[data-tone='error'] {
-  color: #b3261e;
+  color: var(--danger);
 }
 
 .at-group {
-  padding: 12px 14px 4px;
+  padding: var(--space-12) var(--space-12) var(--space-4);
 }
 
 .at-group__title {
-  margin-bottom: 9px;
+  margin-bottom: var(--space-8);
   font-family: var(--mono);
-  font-size: 0.78em;
+  font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.11em;
+  letter-spacing: var(--track-wide);
   text-transform: uppercase;
   color: var(--ink-faint);
 }
 
 .at-field {
-  margin-bottom: 13px;
+  margin-bottom: var(--space-12);
 }
 
+/*
+ * Baseline, not centre: a readout is text, and it wants to sit on the same line
+ * the label sits on. The one control that lives up here — the switch — is an
+ * object rather than a word, and centres itself instead.
+ */
 .at-field__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 5px;
+  gap: var(--space-8);
+  margin-bottom: var(--space-4);
 }
 
+/*
+ * Small, uppercase and tracked, in the chrome's own small-label face — the same
+ * treatment the header cells and the scope headings use. It is a caption for the
+ * knob under it, and at the panel's reading size it competed with the value it
+ * was labelling. Ink-dim rather than the headings' ink-faint, because a label
+ * you have to read outranks a heading you only have to notice.
+ */
 .at-field__label {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
   color: var(--ink-dim);
+  line-height: var(--leading-tight);
 }
 
+/* Quieter and smaller than the label: it is what the knob currently says, which
+   the control underneath is already showing you. */
 .at-field__value {
   font-family: var(--mono);
-  font-size: 0.86em;
-  color: var(--ink);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .at-field__hint {
-  margin-top: 4px;
-  font-size: 0.86em;
-  line-height: 1.45;
+  margin-top: var(--space-4);
+  font-size: var(--text-xs);
+  line-height: var(--leading);
   color: var(--ink-faint);
 }
 
-.at-field input[type='range'] {
-  width: 100%;
-  margin: 0;
-  accent-color: var(--accent);
+/* ---------- the five controls ---------- */
+
+/*
+ * Ported from .atelier/2026-07/tweak-inputs/v1/. The argument for each design is
+ * at the top of its component in app/ui/fields/; what is here is only how it is
+ * drawn.
+ *
+ * One thing changed on the way in that the mockups did not decide: every colour
+ * that was a fraction of ink or accent is a color-mix on the variable now, so
+ * all five follow the dark theme rather than carrying a second set of numbers
+ * that would have to be kept in step.
+ *
+ * The mockups' 2px radius is kept, against a chrome that is otherwise square —
+ * see --radius-field. So is their split of typefaces, with one correction: a
+ * value you picked is set in mono, because it is a word the design system chose
+ * and the readout above it already says it that way. The panel's own words —
+ * labels, hints, and the copy inside a text knob — stay in the chrome's face.
+ */
+
+/* A boolean has no value to read out, so the switch takes the readout's place —
+   centred against the label rather than sitting on its baseline. */
+.at-field[data-kind='toggle'] .at-field__head {
+  align-items: center;
+  margin-bottom: 0;
 }
 
-.at-field select,
-.at-field input[type='text'],
-.at-field input[type='number'],
-.at-field textarea {
-  width: 100%;
-  padding: 5px 8px;
-  border: var(--rule) solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.92em;
+/* One ring for every control. Rows draw it inside their own edge, where a ring
+   sitting proud of a 4px gap would touch the row above. */
+.at-field :focus-visible {
+  outline: var(--focus) solid var(--accent);
+  outline-offset: var(--focus-offset);
 }
 
-.at-field textarea {
-  resize: vertical;
-  min-height: 58px;
-  line-height: 1.5;
+.at-option:focus-visible,
+.at-token:focus-visible {
+  outline-offset: calc(var(--focus-offset) * -1);
 }
 
-.at-swatch {
+/* ---------- range ---------- */
+
+.at-gauge {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Flush with the gauge: no gap and no bottom border, so the field and the bar
+   read as one object rather than two stacked. */
+.at-gauge__field {
   display: flex;
   align-items: center;
-  gap: 7px;
+  height: var(--field-h);
+  border: var(--rule) solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--radius-field) var(--radius-field) 0 0;
+  background: var(--bg);
 }
 
-.at-swatch input[type='color'] {
-  width: 30px;
-  height: 26px;
-  padding: 0;
+.at-gauge:hover .at-gauge__field {
+  border-color: var(--ink-faint);
+}
+
+.at-gauge__step {
+  flex: none;
+  width: var(--field-h);
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  font-size: var(--text-base);
+  line-height: 1;
+}
+
+.at-gauge__step:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.at-gauge__value {
+  flex: 1;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.at-gauge__track {
+  position: relative;
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* Rounded along the bottom only: the top edge is where the field sits down on
+   it, and a curve there would open a gap in what has to read as one object. */
+.at-gauge__bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-radius: 0 0 var(--radius-field) var(--radius-field);
+  background: var(--line);
+}
+
+.at-gauge__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.at-gauge__handle {
+  position: absolute;
+  cursor: ew-resize;
+  filter: var(--shadow-pointer);
+}
+
+.at-gauge__handle polygon {
+  fill: var(--panel);
+  stroke: var(--accent);
+}
+
+.at-gauge__track:hover .at-gauge__handle polygon {
+  stroke: var(--accent-hover);
+}
+
+/* ---------- enum, and the colour list that borrows it ---------- */
+
+.at-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/*
+ * The name is set in mono, not the chrome's face. It is a word the design system
+ * chose — `lg`, `soft`, `deprecated teal` — and the readout on the label line
+ * above already says it that way; two typefaces for one word a centimetre apart
+ * read as two different things. Slightly smaller, because mono at the same size
+ * sits heavier than the serif beside it.
+ */
+.at-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: var(--option-h);
+  padding: 0 var(--space-8);
+  border: var(--rule) solid transparent;
+  border-radius: var(--radius-field);
+  background: none;
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.at-option:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+/* Written after the hover so it wins the tie: a chosen row that greys out under
+   the cursor reads as having switched off under it. */
+.at-option[data-on],
+.at-option[data-on]:hover {
+  border-color: var(--accent);
+  background: var(--wash);
+  color: var(--accent);
+}
+
+.at-option__dot {
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--rule) var(--dot-rest);
+}
+
+.at-option[data-on] .at-option__dot,
+.at-token[data-on] .at-option__dot {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.at-option__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-select {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.at-select__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  height: var(--field-h);
+  padding: 0 var(--space-8);
   border: var(--rule) solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.at-select__trigger:hover {
+  border-color: var(--ink-faint);
+}
+
+.at-select__trigger[data-on] {
+  border-color: var(--accent);
+}
+
+.at-select__trigger .at-glyph {
+  flex: none;
+  color: var(--ink-faint);
+}
+
+.at-select__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-select__value[data-empty] {
+  color: var(--ink-faint);
+}
+
+/*
+ * The open menu, in the flow rather than over the field — see the note on
+ * `Menu` in app/ui/fields/Options.tsx. It keeps the shadow anyway: the card is
+ * flat, and the lift is what says this layer is temporary.
+ */
+.at-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: var(--rule) solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--panel);
+  box-shadow: var(--shadow-menu);
+}
+
+/* ---------- colour ---------- */
+
+/* The radius is on the wrapper and clipped, because the swatch the browser draws
+   inside the input will not take one. */
+.at-bar {
+  position: relative;
+  display: block;
+  height: var(--field-h);
+  border-radius: var(--radius-field);
+  overflow: hidden;
+}
+
+.at-bar input[type='color'] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
   background: none;
   cursor: pointer;
 }
 
-.at-swatch input[type='text'] {
-  flex: 1;
-  font-family: var(--mono);
+/* Without these the bar is a chip inside a bevelled box drawn by the browser. */
+.at-bar input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
 }
 
-/* Named options — a fixed set the design system already decided on. They read
-   as a row of things to pick from rather than a field to fill in, which is the
-   whole difference between a closed design space and an open one. */
-.at-chips {
+.at-bar input[type='color']::-webkit-color-swatch {
+  border: 0;
+}
+
+.at-bar input[type='color']::-moz-color-swatch {
+  border: 0;
+}
+
+/* Over the input rather than on it: an inset shadow paints under an element's
+   own children, and the swatch the browser draws is one. */
+.at-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 var(--rule) var(--hairline);
+}
+
+.at-bar:hover::after {
+  box-shadow: inset 0 0 0 var(--rule) var(--ink-faint);
+}
+
+.at-token {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.at-chips__item {
-  padding: 3px 9px;
-  border: var(--rule) solid var(--line);
-  background: var(--bg);
+  align-items: stretch;
+  height: var(--option-h);
+  /* So the swatch never shares an edge with the row's own border: flush, the two
+     read as one thick rule in a colour that belongs to neither. */
+  padding: var(--space-2);
+  border: var(--rule) solid transparent;
+  border-radius: var(--radius-field);
+  background: none;
   color: var(--ink-dim);
   font-family: var(--mono);
-  font-size: 0.86em;
+  font-size: var(--text-sm);
 }
 
-.at-chips__item:hover {
-  color: var(--ink);
+.at-token:hover {
+  background: var(--sunk);
 }
 
-.at-chips__item[data-on] {
+.at-token[data-on],
+.at-token[data-on]:hover {
   border-color: var(--accent);
+  background: var(--wash);
   color: var(--accent);
 }
 
-.at-chips__swatch {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: var(--rule) solid var(--line);
-  cursor: pointer;
+/* The closed select: the field's own border, no dot, and a chevron in the hex
+   cell. It is the value, not an option in a list. */
+.at-token[data-trigger] {
+  height: var(--field-h);
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--ink);
 }
 
-/* Outside the chip, so a swatch the same colour as the panel still reads as
-   selected — and the colour itself stays undisturbed. */
-.at-chips__swatch[data-on] {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+.at-token[data-trigger]:hover {
+  border-color: var(--ink-faint);
 }
 
-.at-switch {
+.at-select[data-open] .at-token[data-trigger] {
+  border-color: var(--accent);
+}
+
+.at-token .at-option__dot {
+  align-self: center;
+  margin: 0 var(--space-6) 0 var(--space-4);
+}
+
+/* A quarter to the swatch, a half to the name, a quarter to the hex — divided
+   after the dot, so the swatch is a shade under a quarter of an option row. */
+.at-token__swatch {
+  flex: 1;
+  /* A shade tighter than the row's, so the two curves nest rather than argue. */
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 var(--rule) var(--hairline);
+}
+
+.at-token__name {
+  flex: 2;
+  min-width: 0;
+  align-self: center;
+  padding: 0 var(--space-8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+/* On every row rather than only the chosen one: it is what tells you that two
+   greys a token apart are nearly the same grey, which the names never do. */
+.at-token__hex {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  cursor: pointer;
+  justify-content: flex-end;
+  gap: var(--space-6);
+  padding-right: var(--space-6);
+  /* Relative to the row, which is already mono and already down a step. */
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
 }
 
-.at-switch input {
-  width: 34px;
-  height: 19px;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
+.at-token__hex span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- toggle ---------- */
+
+/*
+ * The only control in the panel that is a pill. Everything else is square, and
+ * this is the deliberate exception: the switch earns its keep by being
+ * recognised instantly, and a squared-off track is the one change that would
+ * cost it that.
+ */
+.at-switch {
+  position: relative;
+  flex: none;
+  width: var(--switch-w);
+  height: var(--switch-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+  transition: background var(--tempo);
+}
+
+.at-switch:hover {
+  background: var(--ink-faint);
+}
+
+/* After the plain hover so it wins the tie, or an on switch would grey out under
+   the cursor and read as having already been turned off. */
+.at-switch[data-on] {
+  background: var(--accent);
+}
+
+.at-switch[data-on]:hover {
+  background: var(--accent-hover);
+}
+
+.at-switch__thumb {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  width: calc(var(--switch-h) - var(--space-2) * 2);
+  height: calc(var(--switch-h) - var(--space-2) * 2);
+  border-radius: var(--radius-pill);
+  background: var(--thumb);
+  box-shadow: var(--shadow-thumb);
+  transition: left var(--tempo);
+}
+
+.at-switch[data-on] .at-switch__thumb {
+  left: calc(var(--switch-w) - var(--switch-h) + var(--space-2));
+}
+
+/* ---------- text ---------- */
+
+/*
+ * Two lines to start — the floor, below which the field would bob about as you
+ * type the first line — and it grows from there rather than scrolling, so the
+ * panel never hides a word you wrote.
+ */
+.at-paper {
+  display: block;
+  width: 100%;
+  min-height: calc(2 * var(--leading-field) * 1em + var(--space-6) * 2 + var(--rule) * 2);
+  padding: var(--space-6);
+  border: var(--rule) solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: var(--leading-field);
+  /* Nothing to scroll once it grows, and a scrollbar appearing mid-keystroke
+     would shift the text under the cursor. */
+  overflow: hidden;
+  resize: none;
+}
+
+.at-paper::placeholder {
+  color: var(--ink-faint);
+}
+
+.at-paper:hover {
+  border-color: var(--ink-faint);
 }
 
 /* ---------- narrow ---------- */

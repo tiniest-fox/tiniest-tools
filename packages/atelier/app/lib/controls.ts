@@ -55,12 +55,17 @@ export type EnumControl = ControlBase & {
 
 export type ToggleControl = ControlBase & { type: 'toggle'; default: boolean }
 
+/**
+ * There is no `multiline` here any more.
+ *
+ * The settled text control is one shape — two lines, growing to fit — and it is
+ * that shape for a one-word button label as much as for a paragraph, so the flag
+ * had nothing left to switch. See `app/ui/fields/Text.tsx`.
+ */
 export type TextControl = ControlBase & {
   type: 'text'
   default: string
   placeholder?: string
-  /** Render as a textarea instead of a single-line input. */
-  multiline?: boolean
 }
 
 export type Control = RangeControl | ColorControl | EnumControl | ToggleControl | TextControl

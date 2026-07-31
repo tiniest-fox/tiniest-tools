@@ -1,16 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useDrag, type Offset } from '../lib/drag'
-import {
-  colorSwatch,
-  defaults,
-  labelFor,
-  sectionsOf,
-  type Control,
-  type Controls,
-  type Primitive,
-  type Values,
-} from '../lib/controls'
+import { useMenu } from '../lib/useMenu'
+import { defaults, sectionsOf, type Controls, type Primitive, type Values } from '../lib/controls'
 import { encodeValues } from '../lib/state'
+import { Field } from './Field'
 import { Glyph } from './Glyph'
 
 type Props = {
@@ -25,139 +18,6 @@ type Props = {
   onClose: () => void
 }
 
-/** Beyond this a row of buttons stops reading as a set and starts wrapping. */
-const SEGMENTED_MAX = 4
-
-function Field({
-  name,
-  control,
-  value,
-  onChange,
-}: {
-  name: string
-  control: Control
-  value: Primitive
-  onChange: (v: Primitive) => void
-}) {
-  const label = labelFor(name, control)
-
-  if (control.type === 'toggle') {
-    return (
-      <div className="at-field">
-        <label className="at-switch">
-          <span className="at-field__label">{label}</span>
-          <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />
-        </label>
-        {control.hint && <div className="at-field__hint">{control.hint}</div>}
-      </div>
-    )
-  }
-
-  const unit = control.type === 'range' && control.unit ? control.unit : ''
-  // Options are named, and the name is what gets recorded — so it is also what
-  // the panel shows. `lg` is the word the handoff will use; `1.5rem` is not.
-  const named = control.type === 'enum' || (control.type === 'color' && control.options)
-
-  return (
-    <div className="at-field">
-      <div className="at-field__head">
-        <span className="at-field__label">{label}</span>
-        {control.type === 'range' && (
-          <span className="at-field__value">
-            {value}
-            {unit}
-          </span>
-        )}
-        {named && <span className="at-field__value">{String(value)}</span>}
-      </div>
-
-      {control.type === 'range' && (
-        <input
-          type="range"
-          min={control.min}
-          max={control.max}
-          step={control.step ?? 1}
-          value={Number(value)}
-          onChange={(e) => onChange(Number(e.target.value))}
-        />
-      )}
-
-      {control.type === 'color' &&
-        (control.options ? (
-          <div className="at-chips">
-            {Object.entries(control.options).map(([option, spec]) => (
-              <button
-                key={option}
-                type="button"
-                className="at-chips__swatch"
-                title={option}
-                aria-label={option}
-                aria-pressed={String(value) === option}
-                data-on={String(value) === option || undefined}
-                style={{ background: colorSwatch(spec) }}
-                onClick={() => onChange(option)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="at-swatch">
-            <input type="color" value={String(value)} onChange={(e) => onChange(e.target.value)} />
-            <input
-              type="text"
-              value={String(value)}
-              spellCheck={false}
-              onChange={(e) => onChange(e.target.value)}
-            />
-          </div>
-        ))}
-
-      {control.type === 'enum' &&
-        (Object.keys(control.options).length <= SEGMENTED_MAX ? (
-          <div className="at-chips">
-            {Object.keys(control.options).map((option) => (
-              <button
-                key={option}
-                type="button"
-                className="at-chips__item"
-                aria-pressed={String(value) === option}
-                data-on={String(value) === option || undefined}
-                onClick={() => onChange(option)}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <select value={String(value)} onChange={(e) => onChange(e.target.value)}>
-            {Object.keys(control.options).map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        ))}
-
-      {control.type === 'text' &&
-        (control.multiline ? (
-          <textarea
-            value={String(value)}
-            placeholder={control.placeholder}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        ) : (
-          <input
-            type="text"
-            value={String(value)}
-            placeholder={control.placeholder}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        ))}
-
-      {control.hint && <div className="at-field__hint">{control.hint}</div>}
-    </div>
-  )
-}
-
 /** Keep at least this much of the card on screen, whatever it is dragged at. */
 const KEEP_VISIBLE = 80
 
@@ -165,6 +25,21 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
   const [status, setStatus] = useState<{ text: string; tone?: 'error' } | null>(null)
   const [saving, setSaving] = useState(false)
   const cardRef = useRef<HTMLElement>(null)
+
+  /*
+   * One open menu at a time, for the whole card rather than per field — two
+   * dropdowns open at once in a 276px panel is two menus arguing for the same
+   * room. `useMenu` is the header's, unchanged: it closes on Escape and on a
+   * click outside whatever its ref is on, which here is the card.
+   */
+  const menu = useMenu()
+  const holdCard = useCallback(
+    (el: HTMLElement | null) => {
+      cardRef.current = el
+      menu.ref.current = el
+    },
+    [menu.ref],
+  )
 
   /*
    * offsetLeft/offsetTop report the *laid out* position, excluding transforms —
@@ -199,6 +74,9 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
 
   /** One knob, in the subject or in a scope. Scopes are one level, so this is too. */
   const set = (scope: string | null, key: string, next: Primitive) => {
+    // A pick is the end of the choice, so the menu it came from goes away. Lists
+    // never opened one, and closing what is already closed costs nothing.
+    menu.close()
     if (!scope) return onChange({ ...values, [key]: next })
     const current = (values[scope] ?? {}) as Record<string, Primitive>
     onChange({ ...values, [scope]: { ...current, [key]: next } })
@@ -234,7 +112,7 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
 
   return (
     <aside
-      ref={cardRef}
+      ref={holdCard}
       className="at-tweaks"
       data-dragging={drag.dragging || undefined}
       style={{ transform: `translate(${drag.offset.x}px, ${drag.offset.y}px)` }}
@@ -246,6 +124,9 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
           // The close button lives inside the drag handle, and the handle calls
           // preventDefault to start a drag — which swallows the button's click.
           if ((event.target as HTMLElement).closest('.at-tweaks__close')) return
+          // An open menu is laid out inside the body it belongs to, so it travels
+          // with the card — but a menu you are dragging is one you are done with.
+          menu.close()
           drag.handleProps.onPointerDown(event)
         }}
       >
@@ -277,6 +158,8 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
               const scoped = section.scope
                 ? ((values[section.scope] ?? {}) as Record<string, Primitive>)[key]
                 : (values[key] as Primitive)
+              // Scoped, because two scopes may each declare a `radius`.
+              const id = section.scope ? `${section.scope}.${key}` : key
               return (
                 <Field
                   key={key}
@@ -284,6 +167,8 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
                   control={control}
                   value={scoped}
                   onChange={(v) => set(section.scope, key, v)}
+                  open={menu.open === id}
+                  onToggle={() => menu.toggle(id)}
                 />
               )
             })}
