@@ -24,15 +24,17 @@ something already decided is not generosity, it is a fourth thing to read. See
    atelier new checkout-flow --names "Quiet Ledger,Split Rail,One Sheet"
    ```
 
-   Creates `.atelier/<YYYY-MM>/checkout-flow/v1/{quiet-ledger,split-rail,one-sheet}.tsx`,
+   Creates `.atelier/<YYYY-MM>/checkout-flow/<today>-v1/{quiet-ledger,split-rail,one-sheet}.tsx`,
    each seeded with a working example and its `meta.name` filled in. `--count 3` still
    gives you `a/b/c` if you genuinely do not know yet. It also sets up `.atelier/` and
    this skill on first run, so it is safe to run in a repo that has never used atelier.
 
-   It also writes a `round.json` recording when the round was made. That is the only
-   record of it — the index sorts and groups by it, and nothing reconstructs it from
-   mtimes, because git rewrites those on checkout. Leave it alone: a round that loses
-   its `round.json` files itself under "Undated" rather than guessing.
+   The round directory is dated — `2026-07-30-v1` — and that name is the only record of
+   when the round was made. The index groups and sorts by it, and nothing reconstructs it
+   from mtimes, because git rewrites those on checkout. Call the round `v1` everywhere
+   else: refs, URLs and saved JSON all use the undated name, so re-dating a round by
+   renaming its directory strands nothing. A round directory with no date still loads,
+   and files under "Undated" rather than being guessed at.
 
    **Rounds.** Designs live in a numbered round. Running `new` again on a name that
    already exists opens the next one:

@@ -42,14 +42,25 @@ export function hostRoot(dir) {
 }
 
 const MONTH_RE = /^\d{4}-\d{2}$/
-const VERSION_RE = /^v(\d+)$/
+/**
+ * `2026-07-30-v2` — a round, and the day it was made.
+ *
+ * The directory name is the record. Nothing has to be kept in step with it,
+ * nothing can be force-added out of step with it, and git cannot rewrite it the
+ * way it rewrites the mtimes this replaced.
+ *
+ * The date is optional so that rounds from before it was recorded still load.
+ * They file under "Undated" rather than vanishing from the tool.
+ */
+const VERSION_RE = /^(?:(\d{4}-\d{2}-\d{2})-)?v(\d+)$/
 const IGNORED_VARIANT = /^(_|shared\.|\.)/
-
-/** Written into a round when it is scaffolded; see `readCreated`. */
-export const ROUND_META = 'round.json'
 
 export function currentMonth(now = new Date()) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
+
+export function currentDay(now = new Date()) {
+  return `${currentMonth(now)}-${String(now.getDate()).padStart(2, '0')}`
 }
 
 export function slugify(name) {
@@ -69,33 +80,19 @@ function safeReaddir(dir) {
 }
 
 /**
- * When a round was made, in ms, or 0 if it never said.
+ * Local midnight of a `YYYY-MM-DD` directory stamp, in ms, or 0 for a round
+ * whose directory carries no date.
  *
- * `atelier new` records this at scaffold time because mtime cannot answer the
- * question: git rewrites files it checks out, so switching branches silently
- * restamps every design in the round as if you had just drawn it. The record is
- * the only creation time that survives the repo being used normally.
- *
- * There is deliberately no mtime fallback. Guessing from mtime is the behaviour
- * this replaced, and leaving it in as a backstop would mean a round quietly
- * drifts up the index instead of visibly having no date.
+ * Midnight, not a time of day: the directory only claims a day, so every round
+ * made on one day compares equal and the index falls through to sorting them by
+ * name. There is deliberately no mtime fallback — guessing from mtime is the
+ * behaviour this replaced.
  */
-function readCreated(versionDir) {
-  try {
-    const raw = JSON.parse(fs.readFileSync(path.join(versionDir, ROUND_META), 'utf8'))
-    const at = Date.parse(raw?.created)
-    if (Number.isFinite(at)) return at
-  } catch {
-    /* absent, unreadable or malformed all mean the same thing: no record */
-  }
-  return 0
-}
-
-/** Record a round's creation time. Called once, when the round is scaffolded. */
-export function writeCreated(versionDir, when = new Date()) {
-  const file = path.join(versionDir, ROUND_META)
-  fs.writeFileSync(file, JSON.stringify({ created: when.toISOString() }, null, 2) + '\n')
-  return file
+function createdFrom(stamp) {
+  if (!stamp) return 0
+  const [year, month, day] = stamp.split('-').map(Number)
+  const at = new Date(year, month - 1, day).getTime()
+  return Number.isFinite(at) ? at : 0
 }
 
 /**
@@ -127,9 +124,14 @@ export function discover(dir) {
         if (!verEnt.isDirectory()) continue
         const match = VERSION_RE.exec(verEnt.name)
         if (!match) continue
+        const [, stamp, digits] = match
+        const n = Number(digits)
 
         const versionDir = path.join(projectDir, verEnt.name)
-        const versionId = `${projectId}/${verEnt.name}`
+        // The id names the round, not the directory holding it. A dated id
+        // would put the date in every URL and every saved JSON, and re-dating a
+        // round by renaming its directory would strand both.
+        const versionId = `${projectId}/v${n}`
 
         const variants = safeReaddir(versionDir)
           .filter((f) => f.isFile() && f.name.endsWith('.tsx') && !IGNORED_VARIANT.test(f.name))
@@ -148,14 +150,14 @@ export function discover(dir) {
 
         versions.push({
           id: versionId,
-          name: verEnt.name,
-          n: Number(match[1]),
+          name: `v${n}`,
+          n,
           // A round is self-contained: its own designs, its own saved state,
           // its own shots. Nothing at the project level to keep in step.
           dir: versionDir,
           savedDir: path.join(versionDir, 'saved'),
           shotsDir: path.join(versionDir, '.shots'),
-          created: readCreated(versionDir),
+          created: createdFrom(stamp),
           variants,
         })
       }
@@ -240,7 +242,12 @@ export function resolveRef(projects, ref) {
   return { project, version, variant }
 }
 
-/** The directory the next round of a project would live in. */
-export function nextVersion(project) {
-  return project ? `v${project.latest.n + 1}` : 'v1'
+/**
+ * The next round of a project: `name` is what it is called, `dir` is where it
+ * goes. They differ because the directory carries the day it was made, and only
+ * the directory should — see VERSION_RE.
+ */
+export function nextVersion(project, now = new Date()) {
+  const name = `v${project ? project.latest.n + 1 : 1}`
+  return { name, dir: `${currentDay(now)}-${name}` }
 }

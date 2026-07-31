@@ -8,7 +8,6 @@ import {
   nextVersion,
   slugify,
   TEMPLATES,
-  writeCreated,
 } from '../lib/paths.js'
 import { ensureInit } from './init.js'
 
@@ -41,17 +40,12 @@ export async function newProject(argv, cwd) {
   const existingProject = discover(dir).find((p) => p.slug === slug)
   const month = existingProject?.month ?? currentMonth()
   const version = nextVersion(existingProject)
-  const versionDir = path.join(dir, month, slug, version)
+  const versionDir = path.join(dir, month, slug, version.dir)
 
   if (fs.existsSync(versionDir)) {
-    throw new Error(`${month}/${slug}/${version} already exists — add files to it directly`)
+    throw new Error(`${month}/${slug}/${version.dir} already exists — add files to it directly`)
   }
   fs.mkdirSync(versionDir, { recursive: true })
-
-  // Before the variants, so the round has a creation time even if writing the
-  // designs fails halfway — a round that exists and cannot say when it was made
-  // falls back to guessing at mtimes.
-  writeCreated(versionDir)
 
   // Designs have names now, so their files should too. `--names` supersedes
   // `--count`; without it the a/b/c behaviour is unchanged. The filename gets
@@ -87,8 +81,8 @@ export async function newProject(argv, cwd) {
   }
 
   const opening = existingProject
-    ? `round ${version} of ${slug}, alongside ${existingProject.versions.map((v) => v.name).join(', ')}`
-    : `${slug} ${version}`
+    ? `round ${version.name} of ${slug}, alongside ${existingProject.versions.map((v) => v.name).join(', ')}`
+    : `${slug} ${version.name}`
   console.log(`\n  ${opening}`)
   console.log(`  ${path.relative(path.dirname(dir), versionDir)}\n`)
   for (const file of created) console.log(`    ${path.basename(file)}`)
