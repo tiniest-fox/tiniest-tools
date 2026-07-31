@@ -25,28 +25,13 @@ So when using atelier here:
   ambiguous, or you can see a cheaper or better route than the one asked for, raise it
   then and there. Silent compliance is the failure mode being guarded against; an
   invented objection is the same failure pointing the other way.
-- **Drive the browser with `playwright cli`. Never write a Playwright script.** It
-  holds a named session open across commands, so a check is a sequence of shell
-  calls with nothing to write and nothing to delete:
-
-  ```
-  npx playwright cli -s=atelier open "http://localhost:4321/?up=1"
-  npx playwright cli -s=atelier eval "() => document.querySelectorAll('.at-card__thumb').length"
-  npx playwright cli -s=atelier click "the Checkout card"
-  npx playwright cli -s=atelier screenshot
-  npx playwright cli -s=atelier close
-  ```
-
-  `eval` returns its value under `### Result` — that is the assertion. `find <text>`
-  searches the accessibility snapshot, `snapshot` dumps it, and every command reports
-  new console errors, so a broken page announces itself without being asked. It
-  defaults to branded Chrome, which is not installed; `.playwright/cli.config.json`
-  pins it to the bundled chromium. Artifacts land in `.playwright-cli/`, gitignored.
-
-  `npx playwright screenshot <url> <file>` is the one-shot form when a single picture
-  is all you need — it takes `--color-scheme dark`, `--viewport-size` and
-  `--wait-for-selector`. `atelier shot` still beats both for rendering a design.
-
+- **Drive the browser with `playwright-cli`. Never write a Playwright script.** The
+  `playwright-cli` skill is installed and documents the whole command set — sessions,
+  snapshots, `eval`, tracing. Read it there rather than working from memory. What it
+  cannot know about this repo: it defaults to branded Chrome, which is not installed
+  here, so `.playwright/cli.config.json` pins it to the bundled chromium, and its
+  artifacts land in a gitignored `.playwright-cli/`. For a single picture of a design,
+  `atelier shot` is still shorter than any of it.
 - **Navigate by URL — the chrome is addressable.** `?up=1` is the index, `?p=<round>`
   an exploration, `?v=<variant>` a design in focus, `?s=` a specific set of knob
   values. Every screen has an address, so reaching one is a `goto` rather than a
