@@ -34,12 +34,18 @@ type Theme = 'light' | 'dark'
 function useUrlState() {
   const params = new URLSearchParams(location.search)
   return {
-    project: params.get('p'),
+    // A round id contains its project's, so one parameter locates both.
+    round: params.get('p'),
     variant: params.get('v'),
     up: params.get('up') === '1',
     seed: params.get('s') ? decodeValues(params.get('s')!) : null,
   }
 }
+
+/** Every round in the library, by id, with the project it belongs to. */
+const rounds = new Map(
+  projects.flatMap((p) => p.versions.map((v) => [v.id, { project: p, version: v }] as const)),
+)
 
 function App() {
   const url = useUrlState()
@@ -52,12 +58,15 @@ function App() {
     [],
   )
 
-  const initialProject =
-    projects.find((p) => p.id === url.project) ??
-    projects.find((p) => p.variants.some((v) => v.id === url.variant)) ??
-    mostRecent
+  const initialRound =
+    (url.round ? rounds.get(url.round) : null) ??
+    (url.variant
+      ? [...rounds.values()].find((r) => r.version.variants.some((v) => v.id === url.variant))
+      : null) ??
+    // The newest round of it: a project you return to, you return to the front of.
+    (mostRecent ? rounds.get(mostRecent.versions[mostRecent.versions.length - 1].id)! : null)
 
-  const [projectId, setProjectId] = useState<string | null>(initialProject?.id ?? null)
+  const [roundId, setRoundId] = useState<string | null>(initialRound?.version.id ?? null)
   const [focusId, setFocusId] = useState<string | null>(url.variant)
   // The index has to be representable while a project is still selected, or
   // going up and reloading would drop you straight back down into it.
@@ -77,7 +86,10 @@ function App() {
   const [valuesMap, setValuesMap] = useState<Record<string, Values>>({})
   const [metaMap, setMetaMap] = useState<Record<string, Meta>>({})
 
-  const project = projects.find((p) => p.id === projectId) ?? null
+  const current = roundId ? (rounds.get(roundId) ?? null) : null
+  const project = current?.project ?? null
+  const version = current?.version ?? null
+  const designs = version?.variants ?? []
   const [stageRef, stageSize] = useElementSize<HTMLDivElement>()
 
   useEffect(() => {
@@ -87,9 +99,9 @@ function App() {
   // Read each variant's control manifest up front so previews render with the
   // user's stored tweaks rather than flashing defaults first.
   useEffect(() => {
-    if (!project) return
+    if (!version) return
     let cancelled = false
-    for (const variant of project.variants) {
+    for (const variant of version.variants) {
       if (controlsMap[variant.id]) continue
       loaders[variant.id]?.()
         .then((mod) => {
@@ -111,22 +123,22 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [project])
+  }, [version])
 
   useEffect(() => {
     const params = new URLSearchParams()
-    if (projectId) params.set('p', projectId)
+    if (roundId) params.set('p', roundId)
     if (focusId) params.set('v', focusId)
     if (atIndex) params.set('up', '1')
     history.replaceState(null, '', `${location.pathname}?${params}`)
-  }, [projectId, focusId, atIndex])
+  }, [roundId, focusId, atIndex])
 
   const setValues = useCallback((variantId: string, values: Values) => {
     setValuesMap((prev) => ({ ...prev, [variantId]: values }))
     storeValues(variantId, values)
   }, [])
 
-  const focusVariant = project?.variants.find((v) => v.id === focusId) ?? null
+  const focusVariant = designs.find((v) => v.id === focusId) ?? null
   const screen: Screen = atIndex ? 'index' : focusVariant ? 'focus' : 'exploration'
 
   const focusMinWidth = minWidthOf(focusVariant ? metaMap[focusVariant.id] : null)
@@ -145,10 +157,18 @@ function App() {
     setFocusId(null)
   }, [])
 
+  // The index deals in projects; opening one means opening its newest round.
   const openProject = useCallback((id: string) => {
-    setProjectId(id)
+    const found = projects.find((p) => p.id === id)
+    if (!found) return
+    setRoundId(found.versions[found.versions.length - 1].id)
     setFocusId(null)
     setAtIndex(false)
+  }, [])
+
+  const openRound = useCallback((id: string) => {
+    setRoundId(id)
+    setFocusId(null)
   }, [])
 
   const openFocus = useCallback((id: string) => {
@@ -166,16 +186,15 @@ function App() {
         else if (!atIndex) goIndex()
         return
       }
-      if (!project || !focusVariant) return
+      if (!focusVariant) return
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-      const index = project.variants.findIndex((v) => v.id === focusVariant.id)
+      const index = designs.findIndex((v) => v.id === focusVariant.id)
       const next = event.key === 'ArrowLeft' ? index - 1 : index + 1
-      const wrapped = (next + project.variants.length) % project.variants.length
-      setFocusId(project.variants[wrapped].id)
+      setFocusId(designs[(next + designs.length) % designs.length].id)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [project, focusId, focusVariant, atIndex, goExploration, goIndex])
+  }, [designs, focusId, focusVariant, atIndex, goExploration, goIndex])
 
   // A menu has room to show a preset the design was never drawn for rather than
   // skipping it silently the way a cycling cell had to. It used to say why, in
@@ -187,12 +206,15 @@ function App() {
     disabled: v.width > 0 && v.width < focusMinWidth,
   }))
 
-  const totalDesigns = projects.reduce((n, p) => n + p.variants.length, 0)
+  const totalDesigns = projects.reduce(
+    (n, p) => n + p.versions.reduce((m, v) => m + v.variants.length, 0),
+    0,
+  )
   const summary =
     screen === 'index'
       ? `${projects.length} exploration${projects.length === 1 ? '' : 's'} · ${totalDesigns} designs`
-      : screen === 'exploration' && project
-        ? `${project.variants.length} design${project.variants.length === 1 ? '' : 's'} · v1`
+      : screen === 'exploration' && version
+        ? `${designs.length} design${designs.length === 1 ? '' : 's'} · ${version.name}`
         : ''
 
   const stageWidth = Math.max(320, stageSize.width - STAGE_INSET)
@@ -228,12 +250,27 @@ function App() {
         onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
       />
 
-      {screen === 'focus' && project && (
+      {/* Rounds are only worth a rail once there is more than one — a strip
+          holding a single "v1" tells you nothing you cannot read above. */}
+      {screen === 'exploration' && project && project.versions.length > 1 && (
+        <TabRail
+          label="Rounds"
+          activeId={roundId}
+          onSelect={openRound}
+          items={project.versions.map((v) => ({
+            id: v.id,
+            primary: v.name,
+            trailing: `${v.variants.length}`,
+          }))}
+        />
+      )}
+
+      {screen === 'focus' && (
         <TabRail
           label="Designs"
           activeId={focusId}
           onSelect={openFocus}
-          items={project.variants.map((v) => {
+          items={designs.map((v) => {
             const about = describe(v.name, metaMap[v.id])
             return { id: v.id, primary: about.name, secondary: about.claim, title: '← / → to step' }
           })}
@@ -245,21 +282,21 @@ function App() {
           {screen === 'index' && (
             <ExplorationsIndex
               projects={projects}
-              activeId={projectId}
+              activeId={project?.id ?? null}
               theme={theme}
               onOpen={openProject}
             />
           )}
 
-          {screen === 'exploration' && project && (
+          {screen === 'exploration' && version && (
             <Exploration
-              variants={project.variants}
+              variants={designs}
               metaMap={metaMap}
               controlsMap={controlsMap}
               valuesMap={valuesMap}
               theme={theme}
               activeId={focusId}
-              versionLabel="v1"
+              versionLabel={version.name}
               columns={GRID_COLUMNS}
               onFocus={openFocus}
             />

@@ -25,6 +25,16 @@ So when using atelier here:
   ambiguous, or you can see a cheaper or better route than the one asked for, raise it
   then and there. Silent compliance is the failure mode being guarded against; an
   invented objection is the same failure pointing the other way.
+- **Reach for a command before a file.** Verification usually wants a CLI, not a
+  script: `atelier shot` for a rendering, `npx playwright screenshot <url> <file>` for
+  anything else on screen, `node --input-type=module -e '…'` for a one-off assertion.
+  A scratch file written into the repo has to be remembered and deleted, and the turn
+  it is forgotten it becomes something a reader has to work out.
+- **When a script really is warranted, it goes in the scratchpad.** Not the repo. Run
+  it as `node --input-type=module -e "$(cat <scratchpad>/check.mjs)"` from the repo
+  directory — the file stays outside the tree, and `playwright` still resolves, because
+  resolution follows the working directory rather than the file. Nothing to clean up
+  means nothing left behind when the turn ends early.
 - **Gaps in the skill are findings.** Catching yourself doing something the skill never
   told you to do means a line is missing from `templates/SKILL.md`. Surface it rather
   than silently absorbing it — the templates are the thing being built here.

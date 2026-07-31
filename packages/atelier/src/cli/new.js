@@ -1,7 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { asList, parseArgs } from '../lib/args.js'
-import { currentMonth, findAtelierDir, slugify, TEMPLATES } from '../lib/paths.js'
+import {
+  currentMonth,
+  discover,
+  findAtelierDir,
+  nextVersion,
+  slugify,
+  TEMPLATES,
+} from '../lib/paths.js'
 import { ensureInit } from './init.js'
 
 const NAMES = 'abcdefghijklmnopqrstuvwxyz'
@@ -27,12 +34,18 @@ export async function newProject(argv, cwd) {
   const existing = findAtelierDir(cwd)
   const { dir } = ensureInit(existing ? path.dirname(existing) : cwd)
 
-  const month = currentMonth()
-  const projectDir = path.join(dir, month, slug)
-  if (fs.existsSync(projectDir)) {
-    throw new Error(`${month}/${slug} already exists — pick another name or add files to it directly`)
+  // Running `new` against a name that already exists *is* the "another round"
+  // gesture — there is nothing else it could sensibly mean, and a mistyped name
+  // makes a new project rather than colliding with one.
+  const existingProject = discover(dir).find((p) => p.slug === slug)
+  const month = existingProject?.month ?? currentMonth()
+  const version = nextVersion(existingProject)
+  const versionDir = path.join(dir, month, slug, version)
+
+  if (fs.existsSync(versionDir)) {
+    throw new Error(`${month}/${slug}/${version} already exists — add files to it directly`)
   }
-  fs.mkdirSync(projectDir, { recursive: true })
+  fs.mkdirSync(versionDir, { recursive: true })
 
   // Designs have names now, so their files should too. `--names` supersedes
   // `--count`; without it the a/b/c behaviour is unchanged. The filename gets
@@ -55,7 +68,7 @@ export async function newProject(argv, cwd) {
   if (!flags.empty) {
     const template = fs.readFileSync(path.join(TEMPLATES, 'variant.tsx'), 'utf8')
     for (const { stem, display } of seeds) {
-      const file = path.join(projectDir, `${stem}.tsx`)
+      const file = path.join(versionDir, `${stem}.tsx`)
       fs.writeFileSync(
         file,
         template
@@ -67,9 +80,13 @@ export async function newProject(argv, cwd) {
     }
   }
 
-  console.log(`\n  ${path.relative(path.dirname(dir), projectDir)}\n`)
+  const opening = existingProject
+    ? `round ${version} of ${slug}, alongside ${existingProject.versions.map((v) => v.name).join(', ')}`
+    : `${slug} ${version}`
+  console.log(`\n  ${opening}`)
+  console.log(`  ${path.relative(path.dirname(dir), versionDir)}\n`)
   for (const file of created) console.log(`    ${path.basename(file)}`)
   console.log(`\n  Edit those, then:  atelier dev\n`)
 
-  return { projectDir, created }
+  return { versionDir, created }
 }

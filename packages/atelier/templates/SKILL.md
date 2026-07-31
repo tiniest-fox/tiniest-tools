@@ -19,10 +19,21 @@ Spend your effort on the design. The harness handles display, controls, and savi
    atelier new checkout-flow --names "Quiet Ledger,Split Rail,One Sheet"
    ```
 
-   Creates `.atelier/<YYYY-MM>/checkout-flow/{quiet-ledger,split-rail,one-sheet}.tsx`,
+   Creates `.atelier/<YYYY-MM>/checkout-flow/v1/{quiet-ledger,split-rail,one-sheet}.tsx`,
    each seeded with a working example and its `meta.name` filled in. `--count 3` still
    gives you `a/b/c` if you genuinely do not know yet. It also sets up `.atelier/` and
    this skill on first run, so it is safe to run in a repo that has never used atelier.
+
+   **Rounds.** Designs live in a numbered round. Running `new` again on a name that
+   already exists opens the next one:
+
+   ```
+   atelier new checkout-flow --names "Quiet Ledger v2,Split Rail v2"
+   ```
+
+   That is the gesture for "the user has seen these and wants another pass". Do not
+   edit the previous round to incorporate feedback — v1 is the record of what was
+   shown and rejected, and overwriting it destroys the argument for whatever wins.
 
 2. **Write the variants.** Replace each seeded file with a real design. Make them
    *genuinely different directions*, not the same layout with different padding — the
@@ -39,8 +50,8 @@ Spend your effort on the design. The harness handles display, controls, and savi
    atelier shot checkout-flow
    ```
 
-   Writes PNGs to `.atelier/<month>/checkout-flow/.shots/`. Read them, critique them
-   honestly, and fix what is wrong. Do this before handing anything to the user.
+   Writes PNGs to `.atelier/<month>/checkout-flow/<round>/.shots/`. Read them, critique
+   them honestly, and fix what is wrong. Do this before handing anything to the user.
 
 4. **Serve it and hand over the URL.**
 
@@ -53,9 +64,9 @@ Spend your effort on the design. The harness handles display, controls, and savi
    message does not need to repeat them — say what is worth looking at first, and what
    you are unsure about.
 
-5. **When they pick one**, read `.atelier/<month>/<project>/saved/<variant>.json` for
-   the exact values they landed on, and implement the real thing in the actual source
-   tree. `.atelier/` is scratch space — production code never lives there.
+5. **When they pick one**, read `.atelier/<month>/<project>/<round>/saved/<variant>.json`
+   for the exact values they landed on, and implement the real thing in the actual
+   source tree. `.atelier/` is scratch space — production code never lives there.
 
 ## The variant format
 
@@ -173,7 +184,9 @@ decide. That is the entire point of the tool.
   behave like a real browser. Design responsively; the user has 390 / 768 / 1280 / full
   viewport presets.
 - Use realistic content. Lorem ipsum makes a design impossible to judge.
-- Never edit `.atelier/atelier.ts` — it is regenerated.
+- A round is self-contained. `shared.tsx`, `saved/` and `.shots/` all live inside it, so
+  a later round is free to change its fixtures without disturbing the earlier one.
+- Never edit `.atelier/atelier.ts` or `.atelier/CLAUDE.md` — both are regenerated.
 
 ## Commands
 
@@ -186,7 +199,13 @@ atelier shot <ref> --theme dark --full     dark mode / full-page capture
 atelier list                               what exists
 ```
 
-Refs are loose: `checkout-flow`, `checkout-flow/b`, or `2026-07/checkout-flow/b`.
+Refs are loose, and every part but the name is optional. A ref with no round means the
+latest one, which is almost always the round you are working in:
+
+```
+checkout-flow            checkout-flow/v1          2026-07/checkout-flow/b
+checkout-flow/b          checkout-flow/v1/b
+```
 
 Use `--set` to check the extremes of your own controls — if a range goes to 32px and
 the layout breaks at 30, tighten the `max` before the user finds it.

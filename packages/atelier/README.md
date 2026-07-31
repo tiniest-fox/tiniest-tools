@@ -33,11 +33,15 @@ orkestra/
   .claude/skills/atelier/SKILL.md     the agent's instructions
   .atelier/                           ignored — all exploration lives here
     atelier.ts                        control types + presets (generated)
+    CLAUDE.md                         what this directory is (generated)
     2026-07/
       checkout-flow/
-        a.tsx  b.tsx  c.tsx           the variants
-        saved/    a.json  a.png       what you chose
-        .shots/                       agent's review screenshots
+        v1/                           a round: everything a pass produced
+          quiet-ledger.tsx  ...       the designs
+          shared.tsx                  fixtures the round has in common
+          saved/    quiet-ledger.json  .png    what you chose
+          .shots/                     agent's review screenshots
+        v2/                           the next pass; v1 stays as it was
 ```
 
 Nothing else. No node_modules, no config files, no build step — Vite, React, Tailwind

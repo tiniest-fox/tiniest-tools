@@ -67,19 +67,28 @@ export async function shot(argv, cwd) {
     overrides[String(pair).slice(0, index)] = parseSetValue(String(pair).slice(index + 1))
   }
 
+  // --all sweeps every round; a bare ref means the latest one, which is almost
+  // always the round you are working in.
   let targets = []
   if (flags.all) {
-    targets = projects.flatMap((p) => p.variants.map((v) => ({ project: p, variant: v })))
+    targets = projects.flatMap((p) =>
+      p.versions.flatMap((ver) => ver.variants.map((v) => ({ version: ver, variant: v }))),
+    )
   } else if (positional[0]) {
     const found = resolveRef(projects, positional[0])
     if (!found) throw new Error(`no project or variant matching "${positional[0]}"`)
-    if (found.missing) throw new Error(`"${found.missing}" is not a variant of ${found.project.id}`)
+    // Name the round, not just the project: a bare ref silently means the
+    // latest one, so "not found" is confusing without saying where it looked.
+    if (found.missing) {
+      throw new Error(`"${found.missing}" is not in ${found.version?.id ?? found.project.id}`)
+    }
+    const version = found.version
     targets = found.variant
-      ? [{ project: found.project, variant: found.variant }]
-      : found.project.variants.map((v) => ({ project: found.project, variant: v }))
+      ? [{ version, variant: found.variant }]
+      : version.variants.map((v) => ({ version, variant: v }))
   } else {
-    const project = projects[0]
-    targets = project.variants.map((v) => ({ project, variant: v }))
+    const version = projects[0].latest
+    targets = version.variants.map((v) => ({ version, variant: v }))
   }
 
   const width = Number(flags.width ?? DEFAULTS.width)
@@ -92,8 +101,8 @@ export async function shot(argv, cwd) {
 
   try {
     browser = await launch()
-    for (const { project, variant } of targets) {
-      const outDir = flags.out ? path.resolve(cwd, String(flags.out)) : path.join(project.dir, '.shots')
+    for (const { version, variant } of targets) {
+      const outDir = flags.out ? path.resolve(cwd, String(flags.out)) : version.shotsDir
       const suffix = theme === 'dark' ? '.dark' : ''
       const out = path.join(outDir, `${variant.name}${suffix}.png`)
       const result = await captureVariant(browser, {

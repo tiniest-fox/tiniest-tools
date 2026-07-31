@@ -66,7 +66,12 @@ export function ExplorationsIndex({
           </div>
 
           <div className="at-index__grid">
-            {list.map((project) => (
+            {list.map((project) => {
+              // A card stands for the round you would land in — the newest one.
+              const latest = project.versions[project.versions.length - 1]
+              const rounds = project.versions.length
+
+              return (
               <button
                 key={project.id}
                 type="button"
@@ -77,7 +82,7 @@ export function ExplorationsIndex({
                 {/* Three is what the strip has room for; the count below says
                     how many there really are. */}
                 <div className="at-card__strip">
-                  {project.variants.slice(0, 3).map((variant) => (
+                  {latest.variants.slice(0, 3).map((variant) => (
                     <Thumb key={variant.id} variant={variant} theme={theme} />
                   ))}
                 </div>
@@ -85,18 +90,20 @@ export function ExplorationsIndex({
                 <div className="at-card__title">
                   <b>{project.title}</b>
                   <span className="at-spacer" />
-                  <span className="at-chip">v1</span>
+                  <span className="at-chip">{latest.name}</span>
                 </div>
 
                 <div className="at-card__meta">
                   <span>
-                    {project.variants.length} design{project.variants.length === 1 ? '' : 's'}
+                    {latest.variants.length} design{latest.variants.length === 1 ? '' : 's'}
                   </span>
+                  {rounds > 1 && <span>{rounds} rounds</span>}
                   <span className="at-spacer" />
                   <span>{ago(project.updated)}</span>
                 </div>
               </button>
-            ))}
+              )
+            })}
 
             {list.length % 2 === 1 && <div className="at-card at-card--ghost" />}
           </div>

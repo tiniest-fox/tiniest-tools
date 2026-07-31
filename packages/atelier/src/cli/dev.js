@@ -62,7 +62,10 @@ export async function dev(argv, cwd) {
         return out
       }
 
-  const variantCount = projects.reduce((n, p) => n + p.variants.length, 0)
+  const variantCount = projects.reduce(
+    (n, p) => n + p.versions.reduce((m, v) => m + v.variants.length, 0),
+    0,
+  )
 
   console.log(`\n  atelier  ${url}`)
   console.log(`  watching ${path.relative(cwd, dir) || dir}`)

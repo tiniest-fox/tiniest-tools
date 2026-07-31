@@ -23,10 +23,16 @@ export async function list(argv, cwd) {
       console.log(`  ${month}`)
     }
     console.log(`    ${project.slug}`)
-    for (const variant of project.variants) {
-      const saved = path.join(project.savedDir, `${variant.name}.json`)
-      const mark = fs.existsSync(saved) ? '  saved' : ''
-      console.log(`      ${variant.name}${mark}`)
+    for (const version of project.versions) {
+      // The round you would get from a bare ref, called out so the default is
+      // visible rather than something you have to know.
+      const latest = version === project.latest && project.versions.length > 1 ? '  ←' : ''
+      console.log(`      ${version.name}${latest}`)
+      for (const variant of version.variants) {
+        const saved = path.join(version.savedDir, `${variant.name}.json`)
+        const mark = fs.existsSync(saved) ? '  saved' : ''
+        console.log(`        ${variant.name}${mark}`)
+      }
     }
   }
   console.log()

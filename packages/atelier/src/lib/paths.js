@@ -42,6 +42,7 @@ export function hostRoot(dir) {
 }
 
 const MONTH_RE = /^\d{4}-\d{2}$/
+const VERSION_RE = /^v(\d+)$/
 const IGNORED_VARIANT = /^(_|shared\.|\.)/
 
 export function currentMonth(now = new Date()) {
@@ -64,11 +65,27 @@ function safeReaddir(dir) {
   }
 }
 
+/** Newest mtime across a set of variants; unstattable files count as oldest. */
+function newestOf(variants) {
+  return variants.reduce((newest, v) => {
+    try {
+      return Math.max(newest, fs.statSync(v.file).mtimeMs)
+    } catch {
+      return newest
+    }
+  }, 0)
+}
+
 /**
- * Discover every project and variant under .atelier.
+ * Discover every project, round and variant under .atelier.
  *
- * Shape: .atelier/<YYYY-MM>/<project>/<variant>.tsx
- * Returns projects newest-month-first, then alphabetical by project slug.
+ * Shape: .atelier/<YYYY-MM>/<project>/<vN>/<variant>.tsx
+ *
+ * The version level is always present, never inferred. A project that could
+ * hold loose variants *and* round directories has two answers to "what is in
+ * it", and every reader would have to agree on which one wins.
+ *
+ * Returns projects newest-month-first then alphabetical, rounds oldest-first.
  */
 export function discover(dir) {
   const projects = []
@@ -81,40 +98,60 @@ export function discover(dir) {
       if (!projEnt.isDirectory() || projEnt.name.startsWith('.')) continue
       const slug = projEnt.name
       const projectDir = path.join(dir, month, slug)
+      const projectId = `${month}/${slug}`
 
-      const variants = safeReaddir(projectDir)
-        .filter((f) => f.isFile() && f.name.endsWith('.tsx') && !IGNORED_VARIANT.test(f.name))
-        .map((f) => {
-          const name = f.name.replace(/\.tsx$/, '')
-          return {
-            name,
-            basename: f.name,
-            id: `${month}/${slug}/${name}`,
-            file: path.join(projectDir, f.name),
-          }
+      const versions = []
+      for (const verEnt of safeReaddir(projectDir)) {
+        if (!verEnt.isDirectory()) continue
+        const match = VERSION_RE.exec(verEnt.name)
+        if (!match) continue
+
+        const versionDir = path.join(projectDir, verEnt.name)
+        const versionId = `${projectId}/${verEnt.name}`
+
+        const variants = safeReaddir(versionDir)
+          .filter((f) => f.isFile() && f.name.endsWith('.tsx') && !IGNORED_VARIANT.test(f.name))
+          .map((f) => {
+            const name = f.name.replace(/\.tsx$/, '')
+            return {
+              name,
+              basename: f.name,
+              id: `${versionId}/${name}`,
+              file: path.join(versionDir, f.name),
+            }
+          })
+          .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
+
+        if (variants.length === 0) continue
+
+        versions.push({
+          id: versionId,
+          name: verEnt.name,
+          n: Number(match[1]),
+          // A round is self-contained: its own designs, its own saved state,
+          // its own shots. Nothing at the project level to keep in step.
+          dir: versionDir,
+          savedDir: path.join(versionDir, 'saved'),
+          shotsDir: path.join(versionDir, '.shots'),
+          updated: newestOf(variants),
+          variants,
         })
-        .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
+      }
 
-      if (variants.length === 0) continue
+      if (versions.length === 0) continue
+      versions.sort((a, b) => a.n - b.n)
 
       projects.push({
-        id: `${month}/${slug}`,
+        id: projectId,
         month,
         slug,
         title: slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()),
         dir: projectDir,
-        savedDir: path.join(projectDir, 'saved'),
         // When you open the tool you almost always want what you were last
-        // working on, which is a question about mtime rather than about the
-        // alphabet. Missing stats sort oldest rather than throwing.
-        updated: variants.reduce((newest, v) => {
-          try {
-            return Math.max(newest, fs.statSync(v.file).mtimeMs)
-          } catch {
-            return newest
-          }
-        }, 0),
-        variants,
+        // working on, which is a question about mtime rather than the alphabet.
+        updated: versions.reduce((newest, v) => Math.max(newest, v.updated), 0),
+        versions,
+        latest: versions[versions.length - 1],
       })
     }
   }
@@ -131,36 +168,54 @@ export function discover(dir) {
  */
 export function findVariant(projects, id) {
   for (const project of projects) {
-    const variant = project.variants.find((v) => v.id === id)
-    if (variant) return { project, variant }
+    for (const version of project.versions) {
+      const variant = version.variants.find((v) => v.id === id)
+      if (variant) return { project, version, variant }
+    }
   }
   return null
 }
 
-/** Resolve a loose user reference ("checkout", "checkout/b", "2026-07/checkout/b"). */
+/**
+ * Resolve a loose user reference. Each segment is optional except the slug:
+ *
+ *   checkout              latest round, no variant
+ *   checkout/b            latest round, variant b
+ *   checkout/v1           that round
+ *   checkout/v1/b         that round, variant b
+ *   2026-07/checkout/b    disambiguated by month
+ *
+ * A segment matching /^v\d+$/ is read as a round, so a variant may not be
+ * named `v2` — a cost worth paying for refs that never need punctuation.
+ */
 export function resolveRef(projects, ref) {
   if (!ref) return null
   const parts = ref.replace(/\.tsx$/, '').split('/').filter(Boolean)
+  if (parts.length === 0) return null
 
-  const matchProject = (p) => {
-    if (parts.length >= 3) return p.id === `${parts[0]}/${parts[1]}`
-    if (parts.length === 2 && MONTH_RE.test(parts[0])) return p.id === ref
-    return p.slug === parts[0]
+  const month = MONTH_RE.test(parts[0]) ? parts.shift() : null
+  const slug = parts.shift()
+  if (!slug) return null
+
+  // discover() sorts newest month first, so the most recent reuse of a slug wins.
+  const project = projects.find((p) => p.slug === slug && (!month || p.month === month))
+  if (!project) return null
+
+  let version = project.latest
+  if (parts[0] && VERSION_RE.test(parts[0])) {
+    const name = parts.shift()
+    version = project.versions.find((v) => v.name === name)
+    if (!version) return { project, version: null, variant: null, missing: name }
   }
 
-  const candidates = projects.filter(matchProject)
-  if (candidates.length === 0) return null
-  // Most recent month wins when a slug was reused across months.
-  const project = candidates[0]
+  const variantName = parts.shift() ?? null
+  const variant = variantName ? version.variants.find((v) => v.name === variantName) : null
+  if (variantName && !variant) return { project, version, variant: null, missing: variantName }
 
-  let variantName = null
-  if (parts.length >= 3) variantName = parts[2]
-  else if (parts.length === 2 && !MONTH_RE.test(parts[0])) variantName = parts[1]
+  return { project, version, variant }
+}
 
-  const variant = variantName
-    ? project.variants.find((v) => v.name === variantName)
-    : null
-
-  if (variantName && !variant) return { project, variant: null, missing: variantName }
-  return { project, variant }
+/** The directory the next round of a project would live in. */
+export function nextVersion(project) {
+  return project ? `v${project.latest.n + 1}` : 'v1'
 }

@@ -8,13 +8,19 @@ const HELP = `
   atelier — design scaffold
 
   atelier new <name> [--names a,b|--count 3] [--empty]
-                                             start a project, seeded with variant files
+                                             start a project; run it again on the same
+                                             name to open the next round
   atelier dev [--port 4321] [--open]         serve the gallery + control panel
   atelier shot [ref] [--all] [--set k=v]     headless PNGs (for the agent's own eyes)
   atelier list                               what exists
   atelier init                               set up .atelier/ without creating a project
 
-  Refs are loose: "checkout", "checkout/b", or "2026-07/checkout/b".
+  Designs live at .atelier/<month>/<project>/<round>/<design>.tsx
+
+  Refs are loose, and every part but the name is optional:
+    checkout            latest round        checkout/v1      that round
+    checkout/b          latest round, b     checkout/v1/b    that round, b
+    2026-07/checkout/b  pinned to a month
 
   shot options   --width 1280  --height 900  --theme dark  --full  --out <dir>
 `

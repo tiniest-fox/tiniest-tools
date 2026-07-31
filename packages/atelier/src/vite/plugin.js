@@ -18,7 +18,7 @@ function fsUrl(abs) {
  * outdated shot counts as no shot, and the caller falls back to a live frame.
  * Both the manifest and the preview route ask this, so they cannot disagree.
  */
-function currentShot(project, variant) {
+function currentShot(version, variant) {
   let drawn = 0
   try {
     drawn = fs.statSync(variant.file).mtimeMs
@@ -28,8 +28,8 @@ function currentShot(project, variant) {
 
   // The user's own saved state first, the agent's review shot second.
   for (const file of [
-    path.join(project.savedDir, `${variant.name}.png`),
-    path.join(project.dir, '.shots', `${variant.name}.png`),
+    path.join(version.savedDir, `${variant.name}.png`),
+    path.join(version.shotsDir, `${variant.name}.png`),
   ]) {
     try {
       const stat = fs.statSync(file)
@@ -50,19 +50,24 @@ function buildManifest(dir) {
     slug: p.slug,
     title: p.title,
     updated: p.updated,
-    variants: p.variants.map((v) => ({
-      id: v.id,
-      name: v.name,
-      basename: v.basename,
-      // Answered here so the index never has to probe and take a 404 to find
-      // out. A stale `false` costs a live frame, which is always correct; a
-      // stale `true` is caught by the image's own error handler.
-      preview: Boolean(currentShot(p, v)),
+    versions: p.versions.map((ver) => ({
+      id: ver.id,
+      name: ver.name,
+      updated: ver.updated,
+      variants: ver.variants.map((v) => ({
+        id: v.id,
+        name: v.name,
+        basename: v.basename,
+        // Answered here so the index never has to probe and take a 404 to find
+        // out. A stale `false` costs a live frame, which is always correct; a
+        // stale `true` is caught by the image's own error handler.
+        preview: Boolean(currentShot(ver, v)),
+      })),
     })),
   }))
 
   const entries = projects
-    .flatMap((p) => p.variants)
+    .flatMap((p) => p.versions.flatMap((ver) => ver.variants))
     .map((v) => `  ${JSON.stringify(v.id)}: () => import(${JSON.stringify(fsUrl(v.file))}),`)
     .join('\n')
 
@@ -157,7 +162,7 @@ export function atelierPlugin({ dir, cssEntry, onSaved }) {
         const found = findVariant(discover(dir), id)
         if (!found) return sendMissing(res)
 
-        const shot = currentShot(found.project, found.variant)
+        const shot = currentShot(found.version, found.variant)
         if (!shot) return sendMissing(res)
 
         res.statusCode = 200
@@ -179,10 +184,10 @@ export function atelierPlugin({ dir, cssEntry, onSaved }) {
           // the user's chosen state somewhere else and still reports success.
           const found = findVariant(discover(dir), String(variantId))
           if (!found) throw new Error(`unknown variant: ${variantId}`)
-          const { project, variant } = found
+          const { version, variant } = found
           const name = variant.name
 
-          const savedDir = project.savedDir
+          const savedDir = version.savedDir
           fs.mkdirSync(savedDir, { recursive: true })
 
           const jsonPath = path.join(savedDir, `${name}.json`)
