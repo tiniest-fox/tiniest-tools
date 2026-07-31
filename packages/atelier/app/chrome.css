@@ -210,18 +210,17 @@ button.at-cell[data-on]:hover {
 }
 
 /*
- * Anchored to the cell's left edge and dropped clear of the header rule by a
- * hair, so the menu reads as a thing laid on top of the page rather than as the
- * header growing taller. That 1px is why it carries a full border: at zero it
- * would double the rule it hangs from.
+ * Anchored to the cell's left edge and hung directly off the header rule, which
+ * it takes as its own top edge — hence no border-top, which would double it.
  */
 .at-menu {
   position: absolute;
-  top: calc(100% + 1px);
+  top: 100%;
   left: 0;
   z-index: 30;
   min-width: 100%;
   border: var(--rule) solid var(--line);
+  border-top: 0;
   background: var(--panel);
   box-shadow: var(--menu-shadow);
 }
