@@ -148,10 +148,8 @@ export function Header({
         <Cell label="Set" value={<b>{projectTitle}</b>} on={screen === 'exploration'} onClick={onExploration} />
       )}
 
-      {/* Focus adds one cell — the way back. Stepping between designs belongs to
-          the rail below, so the header stays quiet. */}
-      {inFocus && <Cell value="← All" onClick={onExploration} />}
-
+      {/* Focus adds no cell of its own: the Set cell is already the way back,
+          and stepping between designs belongs to the rail below. */}
       <Cell grow value={<span className="at-summary">{summary}</span>} />
 
       <Cell
