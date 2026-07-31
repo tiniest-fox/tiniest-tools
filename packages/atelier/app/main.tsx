@@ -17,16 +17,16 @@ const STAGE_INSET = 58
 const GRID_COLUMNS = 2
 
 const VIEWPORTS = [
-  { label: 'Phone', width: 390 },
-  { label: 'Tablet', width: 768 },
-  { label: 'Laptop', width: 1280 },
-  { label: 'Full', width: 0 },
+  { label: 'Phone', width: 390, icon: 'phone' },
+  { label: 'Tablet', width: 768, icon: 'tablet' },
+  { label: 'Laptop', width: 1280, icon: 'laptop' },
+  { label: 'Full', width: 0, icon: 'full' },
 ] as const
 const ZOOMS = [
-  { label: 'Fit', value: 0 },
-  { label: '50%', value: 0.5 },
-  { label: '75%', value: 0.75 },
-  { label: '100%', value: 1 },
+  { label: 'Fit', value: 0, icon: 'fit' },
+  { label: '50%', value: 0.5, icon: 'zoom' },
+  { label: '75%', value: 0.75, icon: 'zoom' },
+  { label: '100%', value: 1, icon: 'zoom' },
 ] as const
 
 type Theme = 'light' | 'dark'
@@ -177,17 +177,15 @@ function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [project, focusId, focusVariant, atIndex, goExploration, goIndex])
 
-  // A menu has room to show a preset the design was never drawn for and say so,
-  // which teaches more than quietly skipping it the way a cycling cell had to.
-  const viewportOptions = VIEWPORTS.map((v) => {
-    const blocked = v.width > 0 && v.width < focusMinWidth
-    return {
-      label: v.width === 0 ? 'Full width' : `${v.label} · ${v.width}`,
-      value: v.width,
-      disabled: blocked,
-      note: blocked ? 'not designed for' : undefined,
-    }
-  })
+  // A menu has room to show a preset the design was never drawn for rather than
+  // skipping it silently the way a cycling cell had to. It used to say why, in
+  // words, which cost the list ~170px of width on two greyed-out rows.
+  const viewportOptions = VIEWPORTS.map((v) => ({
+    label: v.width === 0 ? 'Full width' : `${v.label} · ${v.width}`,
+    value: v.width,
+    icon: v.icon,
+    disabled: v.width > 0 && v.width < focusMinWidth,
+  }))
 
   const totalDesigns = projects.reduce((n, p) => n + p.variants.length, 0)
   const summary =
@@ -212,8 +210,8 @@ function App() {
         summary={summary}
         theme={theme}
         themes={[
-          { label: 'Light', value: 'light' },
-          { label: 'Dark', value: 'dark' },
+          { label: 'Light', value: 'light', icon: 'sun' },
+          { label: 'Dark', value: 'dark', icon: 'moon' },
         ]}
         onTheme={setTheme}
         viewport={viewport}
@@ -221,7 +219,7 @@ function App() {
         viewportLabel={viewport === 0 ? 'Full' : String(viewport)}
         onViewport={setViewport}
         zoom={zoom}
-        zooms={ZOOMS.map((z) => ({ label: z.label, value: z.value }))}
+        zooms={ZOOMS.map((z) => ({ label: z.label, value: z.value, icon: z.icon }))}
         zoomLabel={ZOOMS.find((z) => z.value === zoom)?.label ?? 'Fit'}
         onZoom={setZoom}
         onIndex={goIndex}

@@ -7,8 +7,8 @@ export type MenuOption<T> = {
   label: string
   value: T
   disabled?: boolean
-  /** Why it is disabled — shown on the row, since a menu has room to explain. */
-  note?: string
+  /** Names the choice, so the list is scannable by shape as well as by word. */
+  icon?: GlyphName
 }
 
 type CellProps = {
@@ -74,8 +74,8 @@ function Dropdown<T extends string | number>({
           onClick={() => onSelect(option.value)}
         >
           <span className="at-menu__tick">{option.value === value ? '›' : ''}</span>
+          {option.icon && <Glyph name={option.icon} size={13} />}
           <span>{option.label}</span>
-          {option.note && <span className="at-menu__note">{option.note}</span>}
         </button>
       ))}
     </div>

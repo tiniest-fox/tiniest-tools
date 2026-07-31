@@ -29,7 +29,8 @@
   --name-size: 32px;
 
   --rule: 1px;
-  --header-h: 60px;
+  --header-h: 56px;
+  --menu-shadow: 0 6px 19px rgb(31 30 27 / 0.16);
   --cell-measure: 5ch;
   --stage-inset: 28px;
   --split: 50%;
@@ -52,6 +53,9 @@
        than darkens — darkening here would sink the button toward the page. */
     --accent-hover: #c26ea2;
     --accent-ink: #16100f;
+    /* A shadow tinted with the page's own ink vanishes on a dark ground; it has
+       to be black, and heavier, to read as lift at all. */
+    --menu-shadow: 0 6px 19px rgb(0 0 0 / 0.55);
   }
 }
 
@@ -126,7 +130,7 @@ button {
   justify-content: center;
   gap: 4px;
   min-width: 0;
-  padding: 0 18px;
+  padding: 0 20px;
   border: 0;
   border-right: var(--rule) solid var(--line);
   background: none;
@@ -205,27 +209,36 @@ button.at-cell[data-on]:hover {
   overflow: hidden;
 }
 
+/*
+ * Anchored to the cell's left edge and dropped clear of the header rule by a
+ * hair, so the menu reads as a thing laid on top of the page rather than as the
+ * header growing taller. That 1px is why it carries a full border: at zero it
+ * would double the rule it hangs from.
+ */
 .at-menu {
   position: absolute;
-  top: 100%;
-  right: calc(var(--rule) * -1);
+  top: calc(100% + 1px);
+  left: 0;
   z-index: 30;
   min-width: 100%;
   border: var(--rule) solid var(--line);
-  border-top: 0;
   background: var(--panel);
-  box-shadow: 0 14px 34px rgb(31 30 27 / 0.16);
+  box-shadow: var(--menu-shadow);
 }
 
 .at-menu__item {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 8px 14px 8px 10px;
+  padding: 10px 16px;
   border: 0;
   border-bottom: var(--rule) solid var(--line);
   background: none;
+  font-family: var(--mono);
+  font-size: 0.88em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--ink-dim);
   text-align: left;
   white-space: nowrap;
@@ -250,17 +263,16 @@ button.at-cell[data-on]:hover {
   cursor: not-allowed;
 }
 
+/* Reserved whether or not it is filled, so the labels hold one column. */
 .at-menu__tick {
-  width: 8px;
+  flex: 0 0 auto;
+  width: 10px;
   color: var(--accent);
 }
 
-.at-menu__note {
-  margin-left: auto;
-  padding-left: 14px;
-  font-family: var(--mono);
-  font-size: 0.82em;
-  font-weight: 400;
+/* Named by shape, not emphasised — the label is still what you read. */
+.at-menu__item .at-glyph {
+  flex: 0 0 auto;
   color: var(--ink-faint);
 }
 

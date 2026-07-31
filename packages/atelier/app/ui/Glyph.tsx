@@ -31,7 +31,22 @@ export function Mark({ size = 15 }: { size?: number }) {
   )
 }
 
-export type GlyphName = 'sun' | 'moon' | 'frame' | 'zoom' | 'sliders' | 'grip' | 'home' | 'close'
+export type GlyphName =
+  | 'sun'
+  | 'moon'
+  | 'frame'
+  | 'zoom'
+  | 'sliders'
+  | 'grip'
+  | 'home'
+  | 'close'
+  // Row glyphs, one per menu option. `frame` and `zoom` name the cells; these
+  // name the choices inside them, so a row is scannable by shape.
+  | 'phone'
+  | 'tablet'
+  | 'laptop'
+  | 'full'
+  | 'fit'
 
 export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
   return (
@@ -70,6 +85,31 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
           {[4, 8, 12].map((y) => [5.5, 10.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1" />))}
         </g>
       )}
+      {name === 'phone' && (
+        <g {...stroke}>
+          <rect x="5" y="2" width="6" height="12" rx="1" />
+          <path d="M7 12.2h2" />
+        </g>
+      )}
+      {name === 'tablet' && (
+        <g {...stroke}>
+          <rect x="3.5" y="2.5" width="9" height="11" rx="1" />
+          <path d="M7 11.6h2" />
+        </g>
+      )}
+      {name === 'laptop' && (
+        <g {...stroke}>
+          <rect x="3" y="3.5" width="10" height="7" rx="1" />
+          <path d="M1.6 12.6h12.8" />
+        </g>
+      )}
+      {name === 'full' && (
+        <g {...stroke}>
+          <rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1" />
+          <path d="M1.8 6h12.4" />
+        </g>
+      )}
+      {name === 'fit' && <path d="M2.6 6V3h3M13.4 6V3h-3M2.6 10v3h3M13.4 10v3h-3" {...stroke} />}
     </svg>
   )
 }
