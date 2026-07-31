@@ -14,7 +14,7 @@
  *   - **text** is the value, at length, immediately underneath
  */
 
-import { colorSwatch, labelFor, optionsOf, type Control, type Primitive } from '../lib/controls'
+import { colorSwatch, labelFor, type Control, type Primitive } from '../lib/controls'
 import { Colour } from './fields/Colour'
 import { Enum } from './fields/Enum'
 import { Gauge } from './fields/Range'
@@ -35,9 +35,9 @@ type Props = {
 function readout(control: Control, value: Primitive): string | null {
   if (control.type === 'enum') return String(value) || '—'
   if (control.type === 'color') {
-    const options = optionsOf(control)
-    if (!options) return String(value)
-    const option = options[String(value)]
+    // Read off the control rather than through `optionsOf`, which answers for
+    // both types and so cannot promise a colour's pair.
+    const option = control.options?.[String(value)]
     return option ? colorSwatch(option) : String(value)
   }
   return null

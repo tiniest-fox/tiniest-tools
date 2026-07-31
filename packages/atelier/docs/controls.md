@@ -167,6 +167,43 @@ reload of your attention.** Expose generously. Scope is what keeps that survivab
       name and "not rendering" in the card's own styling on the index. `VariantFrame`
       already receives `interactive` and can tell which it is.
 
+17. **An `enum` option may be fat.** One name carrying several values that travel
+    together — a typeface and its optical numbers, a density and the four spacings it
+    implies. The design receives the bundle; state still records the name, which
+    *strengthens* (7) rather than straining it: the handoff says `face: rockwell` and the
+    numbers stay in the manifest where the agent wrote them, the same argument that put
+    class strings there. Argued in full under the typeface section below, along with why
+    presets — the other reading — were left.
+
+    **Colour keeps its pair; bundles are `enum` only.** The collision that entry
+    anticipated does not need resolving, because the control's *type* answers it: a
+    record on a `color` is `{ value, swatch }`, a record on an `enum` is a bundle, and
+    `resolve` branches on the tag rather than on the shape. Unifying was the tidier-looking
+    option and is the wrong one — with `swatch` reserved and stripped, a colour option
+    would have to unwrap a lone `value` to stay a string, so adding a second field to one
+    would silently turn every `${solid.bg}` into `[object Object]`. That is a shape-
+    dependent rule with a silent failure at the end of it, which is what (15) exists to
+    prevent rather than something to introduce.
+
+    **The cost that looked worst did not arrive.** (1) said a record in state would stop
+    meaning one thing. It does not: state records the *name*, so a bundle exists only on
+    the props side, which was already `Record<string, unknown>`. `reconcile`, `propsOf`'s
+    scope walk, the panel's `set`, the URL codec and `--set` are all untouched, and
+    `Values` still means *a record here is a scope*. The feature is a branch in `resolve`
+    and a check.
+
+    **The check is the point.** Every option of a fat enum must carry the same keys,
+    anchored on the first declared option so a typo is one complaint rather than a
+    complaint against every sibling. An option missing `tracking` hands the design
+    `undefined` and the design draws — the failure class (15) exists for, and the reason
+    this was worth building rather than writing in a convention. Alongside it: a bundle
+    holding anything but strings, numbers and booleans; an enum mixing bundles with plain
+    values; an empty bundle; and — newly worth saying now that a record means two things
+    — a colour option missing `value` or `swatch`, which used to report as *cannot draw
+    "undefined"* and sent you looking at the colour.
+
+    What it does **not** do is nudging, and that is the whole difference from presets.
+
 ## Open
 
 - **Dead knobs.** A control declared and never read — the user moves a slider and nothing
@@ -294,7 +331,7 @@ holds several *candidates* has a manifest that is the union of several designs.
 decision on a knob. The second shape is the one that worked, and it turned up one thing
 the manifest cannot say.
 
-- **One name, several values.** Picking a face should bring its numbers with it. A
+- **One name, several values — now (17), and built.** Picking a face should bring its numbers with it. A
   typeface is not a drop-in: Baskerville at 13px reads two steps smaller than Iowan at
   13px, a slab at 600 is a shout where an old-style face at 600 is emphasis, and a fixed
   pitch wants positive tracking where a book face wants negative. So `face` is one choice
@@ -319,7 +356,8 @@ the manifest cannot say.
   handoff says the name and the numbers stay in the manifest where the agent wrote them,
   which is the same argument that put class strings there.
 
-  Three costs, and the first is the real one:
+  Three costs were expected, and the first — the one that made this look expensive —
+  turned out not to exist. See (17) for how each landed.
 
   1. **A record in state stops meaning one thing.** `Values` is
      `Primitive | Record<string, Primitive>` today, where the record means *scope*. After
@@ -360,12 +398,14 @@ the manifest cannot say.
   convenience and pay for it in a state model, in a saved file that means two things at
   once, and in the panel's clearest rule — a knob shows its value — acquiring a second mode.
 
-- **The answer that actually shipped was CSS, not a manifest feature.** Nothing above was
-  built, because the specific instance had a platform answer: `font-size-adjust`
-  normalises x-height across faces, so switching a face stops changing the apparent size
-  and none of the numbers have to move. Worth recording as the caution it is — the harness
-  feature would have been built for a problem the browser already solves, and the mockup
-  is where that surfaced.
+- **The answer for *this* instance was CSS, not a manifest feature.** The chrome's own
+  typography never needed fat values: `font-size-adjust` normalises x-height across faces,
+  so switching a face stops changing the apparent size and none of the numbers have to
+  move. Fat values were built afterwards, for the general case, and the caution survives
+  the build rather than being cancelled by it — the feature would have been built for a
+  problem the browser already solves, and the mockup is where that surfaced. It is in
+  SKILL.md as *check for a platform answer first*, next to the feature it argues against
+  reaching for.
 
 - **Settled, and one thing left open.** `saved/bench.json` is Rockwell for the chrome,
   Monaspace Neon for the labels and Verdana for the four reading places, at a 12px
@@ -409,6 +449,20 @@ decision was made. (16) is what makes that affordable — on the grid they read 
 *"Foundry · not rendering"* in the chrome's own voice, and the gallery still looks like a
 gallery. `2026-07/manifest-check` is the worked example in the new contract: `v1` open
 space, `v2` closed.
+
+### And then (17), the fat option
+
+| | |
+|---|---|
+| `templates/atelier.ts` | `Bundle`; `EnumOption`; `ValueOf` reads an enum's props type off its own options |
+| `app/lib/controls.ts` | `resolve` branches on the control type, so a record means a bundle or a swatch and never has to be guessed at; `Values` untouched, and the comment says why |
+| `app/lib/validate.ts` | `checkBundles` — same keys, primitives only, no mixing, not empty; `checkSwatches` now names a missing `value` or `swatch` rather than reporting an undrawable colour |
+| `app/ui/Field.tsx` | the colour readout reads `control.options`, since `optionsOf` answers for both types and cannot promise the pair |
+| `templates/SKILL.md` | *One name, several values*: when to reach for it, the two rules, and check for a platform answer first |
+
+Nothing in the panel changed, which is the shape of the feature: a bundle is invisible
+there. `2026-07/manifest-check/v3` is the worked example — one click moves four values,
+and `localStorage` holds `"face": "rockwell"`.
 
 How they actually fail, which is not uniform:
 

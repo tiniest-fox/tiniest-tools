@@ -14,6 +14,10 @@
  *     system uses and the word the handoff has to say.
  *   - **Props** — what the component is handed. `propsOf` resolves names through
  *     the options map, so the component receives `"rounded-lg"`.
+ *
+ * Keeping them apart is what makes a *fat* option cost almost nothing: a bundle
+ * lives on the props side only, so state stays one name per knob and every walk
+ * over it below is unchanged.
  */
 
 export type ControlBase = {
@@ -33,10 +37,34 @@ export type RangeControl = ControlBase & {
   default: number
 }
 
-/** `name: value` — the name is recorded, the value is what the component gets. */
-export type Options = Record<string, string>
+export type Primitive = string | number | boolean
 
-/** A colour whose value is not itself a colour has to say what it looks like. */
+/**
+ * A *fat* option: one name carrying several values that travel together.
+ *
+ * A typeface is not a drop-in — Baskerville at 13px reads two steps smaller than
+ * Iowan at 13px — so picking a face has to bring its size, weight and tracking
+ * with it. The bundle reaches the design whole; state still records only the
+ * name, which is the same argument that keeps class strings in the manifest.
+ *
+ * It locks what it carries: once `rockwell` means 34/400/−0.02 there is nothing
+ * left to nudge. Where a design needs to nudge afterwards it declares the
+ * override knob itself, which is one line and says out loud that it is one.
+ */
+export type Bundle = Record<string, Primitive>
+
+/** `name: value` — the name is recorded, the value is what the component gets. */
+export type EnumOption = string | Bundle
+export type Options = Record<string, EnumOption>
+
+/**
+ * A colour whose value is not itself a colour has to say what it looks like.
+ *
+ * This is *not* a fat option, and the difference is the control type rather than
+ * the shape: a record on a `color` is the panel's chip, and the design receives
+ * `value` alone. Colour is the one type with a preview, so it is the one type
+ * whose options have a field the chrome reads — see `resolve`.
+ */
 export type ColorOption = string | { value: string; swatch: string }
 export type ColorOptions = Record<string, ColorOption>
 
@@ -73,7 +101,11 @@ export type Control = RangeControl | ColorControl | EnumControl | ToggleControl 
 export type Scope = Record<string, Control>
 export type Controls = Record<string, Control | Scope>
 
-export type Primitive = string | number | boolean
+/**
+ * A record here means a *scope*, and only ever that — a fat option is resolved
+ * on the way to the props and never stored, so the shape still says which is
+ * which without consulting the manifest.
+ */
 export type Values = Record<string, Primitive | Record<string, Primitive>>
 
 export const CONTROL_TYPES = ['range', 'color', 'enum', 'toggle', 'text'] as const
@@ -142,8 +174,13 @@ export function colorSwatch(option: ColorOption): string {
   return typeof option === 'string' ? option : option.swatch
 }
 
-/** The options of a control, in a single shape, or null if it has none. */
-export function optionsOf(control: Control): ColorOptions | null {
+/**
+ * The names a control offers, or null if it offers a free value. Colour's pair
+ * is assignable to `EnumOption`, so both types fit one shape — but only as far
+ * as the *names*, which is all any caller of this wants. What an option resolves
+ * to differs by type, and `resolve` is where that is decided.
+ */
+export function optionsOf(control: Control): Options | null {
   if (control.type === 'enum') return control.options
   if (control.type === 'color') return control.options ?? null
   return null
@@ -211,13 +248,25 @@ export function reconcile(controls: Controls, stored: Values | null | undefined)
  * A name with no matching option falls through as itself — a URL or a saved file
  * can outlive the manifest that wrote it, and a stale knob should look wrong
  * rather than blank the design.
+ *
+ * The two types with options resolve differently, which is why this branches on
+ * the type rather than on the option's shape: a record on an `enum` is a bundle
+ * and goes to the design whole, a record on a `color` is `{ value, swatch }` and
+ * the swatch was only ever for the panel. Nothing has to guess between them.
+ *
+ * A bundle is handed on by reference, so its identity is stable across renders —
+ * a design may put it in a dependency array.
  */
-function resolve(control: Control, value: Primitive | undefined): Primitive {
+function resolve(control: Control, value: Primitive | undefined): Primitive | Bundle {
   const fallback = value ?? defaultValue(control)
-  const options = optionsOf(control)
-  if (!options) return fallback
-  const option = options[String(fallback)]
-  return option === undefined ? fallback : colorValue(option)
+
+  if (control.type === 'color') {
+    const option = control.options?.[String(fallback)]
+    return option === undefined ? fallback : colorValue(option)
+  }
+  if (control.type !== 'enum') return fallback
+
+  return control.options[String(fallback)] ?? fallback
 }
 
 export function propsOf(controls: Controls, values: Values): Record<string, unknown> {
@@ -231,7 +280,7 @@ export function propsOf(controls: Controls, values: Values): Record<string, unkn
       continue
     }
     const saved = isRecord(stored) ? stored : {}
-    const scope: Record<string, Primitive> = {}
+    const scope: Record<string, Primitive | Bundle> = {}
     for (const [inner, control] of Object.entries(node)) {
       if (isControl(control)) scope[inner] = resolve(control, saved[inner])
     }

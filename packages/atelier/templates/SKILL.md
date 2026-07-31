@@ -233,7 +233,7 @@ It is not an id. A scope appearing in four cells of a specimen grid tags all fou
 |---|---|---|
 | `range` | `min`, `max`, `step?`, `unit?`, `default` | number |
 | `color` | `options?`, `default` | string |
-| `enum` | `options`, `default?` | string |
+| `enum` | `options`, `default?` | string, or the bundle it names |
 | `toggle` | `default` | boolean |
 | `text` | `default`, `placeholder?` | string |
 
@@ -264,6 +264,48 @@ bg: { type: 'color', options: { brand: { value: 'bg-brand-600', swatch: '#4f46e5
 Without options, `color` is a free picker and `default` is a colour. There is no icon
 type: the chrome cannot render markup a design authored, so use `enum` — `arrow-right`
 reads perfectly well in a dropdown.
+
+#### One name, several values
+
+An `enum` option can carry a **bundle** — several values that travel together:
+
+```tsx
+face: {
+  type: 'enum',
+  options: {
+    rockwell: { family: 'Rockwell, Georgia, serif', size: 38, weight: 400, tracking: -0.01 },
+    iowan:    { family: "'Iowan Old Style', Georgia, serif", size: 36, weight: 600, tracking: -0.02 },
+  },
+  default: 'iowan',
+}
+```
+
+The design reads `face.family`, `face.size`; the saved file still says `"face": "iowan"`.
+
+Reach for it when picking one thing genuinely means picking the others. A typeface is
+the clearest case — it is not a drop-in, since Baskerville at 13px reads two steps
+smaller than Iowan at 13px, and a slab at 600 is a shout where an old-style face at 600
+is emphasis — so a `face` knob that moved only the family would hand the user a design
+that got worse when they chose correctly. A density and the four spacings it implies is
+the same shape.
+
+Two rules, and both are the same rule:
+
+- **Every option must carry the same keys.** One missing `tracking` hands the design
+  `undefined` and the design *draws* — one face untracked, nothing announced anywhere.
+  `atelier shot` says so; that check is why this is safe to use.
+- **A bundle locks what it carries.** Once `rockwell` means 38/400/−0.01, *yes but a
+  point bigger* has nowhere to go. If that question is live, declare the override as its
+  own knob — one line, and it says out loud that it is an override.
+
+Bundles are `enum` only. A record on a `color` option is always `{ value, swatch }`, and
+the design still receives the value alone.
+
+**Check for a platform answer first.** The bench that produced this feature ended up not
+needing it: `font-size-adjust` normalises x-height across faces, so switching a face
+stopped changing the apparent size and none of the numbers had to move. A knob that
+carries four values is worth having, and it is also worth thirty seconds asking whether
+the browser already solves the thing you are about to bundle.
 
 **Declare a control for anything you were tempted to guess at** — *within the question
 being asked*. If you catch yourself picking between two spacings and neither is settled,

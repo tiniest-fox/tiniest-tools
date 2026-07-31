@@ -12,12 +12,13 @@
 
 import {
   CONTROL_TYPES,
-  colorSwatch,
   isControl,
   optionsOf,
+  type Bundle,
   type ColorOptions,
   type Control,
   type Controls,
+  type Options,
 } from './controls'
 
 function isColor(value: string): boolean {
@@ -47,8 +48,9 @@ function checkControl(path: string, control: Control, issues: string[]) {
       issues.push(`${path}: step must be positive`)
   }
 
-  if (control.type === 'enum' && Object.keys(control.options).length === 0) {
-    issues.push(`${path}: enum has no options`)
+  if (control.type === 'enum') {
+    if (Object.keys(control.options).length === 0) issues.push(`${path}: enum has no options`)
+    else checkBundles(path, control.options, issues)
   }
 
   if (options) {
@@ -67,10 +69,73 @@ function checkControl(path: string, control: Control, issues: string[]) {
   }
 }
 
-/** Every colour option has to be something the panel can actually paint. */
+/**
+ * Fat options, checked against each other rather than against a schema: the
+ * first declared option is the shape, and the rest have to match it.
+ *
+ * This is the check the feature was worth building with. An option missing
+ * `tracking` hands the design `undefined` and the design *draws* — one face
+ * untracked, nothing said anywhere — which is the failure class this file exists
+ * for. Anchoring on the first option rather than the union of all keys keeps a
+ * typo to one complaint about the option that has it.
+ */
+function checkBundles(path: string, options: Options, issues: string[]) {
+  const entries = Object.entries(options)
+  const bundles = entries.filter((entry): entry is [string, Bundle] => typeof entry[1] !== 'string')
+  const first = bundles[0]
+  if (first === undefined) return
+
+  if (bundles.length !== entries.length) {
+    const plain = entries.filter(([, option]) => typeof option === 'string').map(([name]) => name)
+    issues.push(
+      `${path}: mixes bundles with plain values (${plain.join(', ')}) — an enum is one or the other`,
+    )
+  }
+
+  const [shape, reference] = first
+  const keys = Object.keys(reference)
+  if (keys.length === 0) issues.push(`${path}.${shape}: a bundle with no keys hands the design {}`)
+
+  for (const [name, bundle] of bundles) {
+    for (const key of Object.keys(bundle)) {
+      // `Primitive` is what the type says and `unknown` is what the file is, per
+      // the note at the top: a nested record would reach the design intact.
+      const value: unknown = bundle[key]
+      if (isObject(value)) {
+        issues.push(`${path}.${name}.${key}: a bundle holds strings, numbers and booleans`)
+      }
+      if (name !== shape && !(key in reference)) {
+        issues.push(`${path}.${name}: "${key}" is not in ${shape}, so only this option has it`)
+      }
+    }
+    if (name === shape) continue
+    for (const key of keys) {
+      if (key in bundle) continue
+      issues.push(`${path}.${name}: no "${key}" — the design gets undefined and draws anyway`)
+    }
+  }
+}
+
+/**
+ * Every colour option has to be something the panel can actually paint — and,
+ * now that a record can also mean a bundle, has to be the pair colour expects. A
+ * `{ value }` with no swatch used to report as *cannot draw "undefined"*, which
+ * sends you looking at the colour rather than at the missing field.
+ */
 function checkSwatches(path: string, options: ColorOptions, issues: string[]) {
   for (const [name, option] of Object.entries(options)) {
-    const swatch = colorSwatch(option)
+    if (typeof option !== 'string') {
+      const missing = (['value', 'swatch'] as const).filter(
+        (field) => typeof option[field] !== 'string',
+      )
+      if (missing.length > 0) {
+        issues.push(
+          `${path}.${name}: a colour option is { value, swatch } — no ${missing.join(' or ')} here. Bundles are enum-only`,
+        )
+        continue
+      }
+    }
+    const swatch = typeof option === 'string' ? option : option.swatch
     if (isColor(swatch)) continue
     issues.push(
       `${path}.${name}: the panel cannot draw "${swatch}" — give the option a swatch, as { value, swatch }`,

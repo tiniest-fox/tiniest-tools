@@ -29,6 +29,32 @@ export type RangeControl = ControlBase & {
   default: number
 }
 
+export type Primitive = string | number | boolean
+
+/**
+ * A *fat* option — one name carrying several values that travel together:
+ *
+ *   face: {
+ *     type: 'enum',
+ *     options: {
+ *       rockwell: { family: 'Rockwell, Georgia, serif', size: 34, tracking: -0.02 },
+ *       xenon:    { family: "'Monaspace Xenon', monospace", size: 30, tracking: 0.01 },
+ *     },
+ *     default: 'rockwell',
+ *   }
+ *
+ * The design receives the whole bundle — `face.family`, `face.size` — while
+ * saved state still records `"rockwell"`. Use it where the values genuinely
+ * travel together: a typeface and its optical numbers, a density and the four
+ * spacings it implies. It locks what it carries, so a design that needs to nudge
+ * one of them afterwards declares that override as its own knob.
+ *
+ * Every option of one enum must carry the same keys; `atelier shot` says so
+ * otherwise, because a bundle missing one hands the design `undefined` and the
+ * design draws anyway.
+ */
+export type Bundle = Record<string, Primitive>
+
 /**
  * `name: value` — the name is what saved JSON records and what the panel shows,
  * the value is what the component receives.
@@ -37,12 +63,16 @@ export type RangeControl = ControlBase & {
  * (`{ sm: 'text-sm', lg: 'text-lg' }`), which is why it must be written out in
  * full: Tailwind's scanner cannot see a class assembled at runtime.
  */
-export type Options = Record<string, string>
+export type EnumOption = string | Bundle
+export type Options = Record<string, EnumOption>
 
 /**
  * A colour option carries its own swatch when the value is not itself a colour.
  * The panel has no access to the host repo's theme, so `bg-brand-600` can only
  * be drawn if the design says what it looks like.
+ *
+ * A record here is that pair and never a bundle: colour is the one type with a
+ * preview, and the design receives `value` alone. Fat options are `enum` only.
  */
 export type ColorOption = string | { value: string; swatch: string }
 export type ColorOptions = Record<string, ColorOption>
@@ -116,12 +146,16 @@ export function defineMeta<const T extends Meta>(meta: T): T {
   return meta
 }
 
+/**
+ * An enum's props type is read off its own options, so a fat one arrives as the
+ * bundle it declared — `face.size` is a number because the manifest said so.
+ */
 type ValueOf<C> = C extends { type: 'range' }
   ? number
   : C extends { type: 'toggle' }
     ? boolean
     : C extends { type: 'enum'; options: infer O }
-      ? O[keyof O] & string
+      ? O[keyof O]
       : string
 
 /**
