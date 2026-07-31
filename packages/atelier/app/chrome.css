@@ -20,6 +20,7 @@
   --ink-dim: #5f5d56;
   --ink-faint: #96938a;
   --accent: #6d2f56;
+  --accent-hover: #501f3e;
   --accent-ink: #ffffff;
 
   --font: 'Iowan Old Style', Charter, Georgia, serif;
@@ -47,6 +48,9 @@
     /* Plum at its light-mode value reads as a bruise on a dark ground; the
        filled cells survive it but plum-as-text does not. Lifted, not swapped. */
     --accent: #a9548a;
+    /* Hover goes *away* from the ground, so on a dark ground it lifts rather
+       than darkens — darkening here would sink the button toward the page. */
+    --accent-hover: #c26ea2;
     --accent-ink: #16100f;
   }
 }
@@ -713,7 +717,7 @@ button.at-cell[data-on]:hover {
   white-space: nowrap;
 }
 
-.at-btn:hover {
+.at-btn:not(:disabled):hover {
   background: var(--sunk);
 }
 
@@ -722,6 +726,12 @@ button.at-cell[data-on]:hover {
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
+}
+
+/* Written after the plain hover so it wins the tie: otherwise Save loses its
+   fill to the grey and reads as if it had switched off. */
+.at-btn--primary:not(:disabled):hover {
+  background: var(--accent-hover);
 }
 
 .at-btn:disabled {
