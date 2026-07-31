@@ -373,6 +373,15 @@ button.at-cell[data-on]:hover {
   color: var(--ink);
 }
 
+/* The set name is marked up as <b> because it *is* the emphasised thing in the
+   header — but the emphasis is the plum fill behind it, not a second weight. Left
+   to the browser's default this is the one place the face still came out bold.
+   The wordmark is also a <b> inside this cell and is mono; it takes its 600 back
+   further down the file, where an equal-specificity rule wins on order. */
+.at-cell__value b {
+  font-weight: var(--weight-face);
+}
+
 /* Direct children only: the wordmark's mark is nested inside .at-brand, sits in
    a cell with no label, and is 15px because that is the size it was drawn at. */
 .at-cell__value > .at-glyph {
