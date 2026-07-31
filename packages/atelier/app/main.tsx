@@ -1,8 +1,16 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { loaders, projects } from 'virtual:atelier-manifest'
-import { describe, minWidthOf, reconcile, type Controls, type Meta, type Values } from './lib/controls'
+import {
+  describe,
+  minWidthOf,
+  reconcile,
+  type Controls,
+  type Meta,
+  type Values,
+} from './lib/controls'
 import { decodeValues, loadPrefs, loadValues, storePrefs, storeValues } from './lib/state'
+import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
 import { Exploration } from './ui/Exploration'
 import { Header, type Screen } from './ui/Header'
@@ -31,15 +39,24 @@ const ZOOMS = [
 
 type Theme = 'light' | 'dark'
 
+/**
+ * Read once, at mount. The URL is where a session starts; every change after
+ * that is written by the app itself through `history.replaceState`, so
+ * re-reading it per render would only ever return what the app just wrote — and
+ * a fresh `seed` object each time, which is enough to re-run an effect forever.
+ */
 function useUrlState() {
-  const params = new URLSearchParams(location.search)
-  return {
-    // A round id contains its project's, so one parameter locates both.
-    round: params.get('p'),
-    variant: params.get('v'),
-    up: params.get('up') === '1',
-    seed: params.get('s') ? decodeValues(params.get('s')!) : null,
-  }
+  return useState(() => {
+    const params = new URLSearchParams(location.search)
+    const seed = params.get('s')
+    return {
+      // A round id contains its project's, so one parameter locates both.
+      round: params.get('p'),
+      variant: params.get('v'),
+      up: params.get('up') === '1',
+      seed: seed === null ? null : decodeValues(seed),
+    }
+  })[0]
 }
 
 /** Every round in the library, by id, with the project it belongs to. */
@@ -47,6 +64,26 @@ const rounds = new Map(
   projects.flatMap((p) => p.versions.map((v) => [v.id, { project: p, version: v }] as const)),
 )
 
+/** A round by id, tolerating the id being absent — which is the usual case here. */
+function roundOf(id: string | null | undefined) {
+  if (id === null || id === undefined) return null
+  return rounds.get(id) ?? null
+}
+
+/** The round a design belongs to — `?v=` names a variant, not the round holding it. */
+function roundHolding(variantId: string | null) {
+  if (variantId === null) return null
+  const found = [...rounds.values()].find((r) => r.version.variants.some((v) => v.id === variantId))
+  return found ?? null
+}
+
+// Over the 100-line limit the rest of this directory holds to, and left that way
+// deliberately: this is the viewer's whole state machine — which round, which
+// design, which viewport, and the URL that has to agree with all three — and
+// every split so far has meant handing four setters to a child that then does
+// nothing else with them. Splitting it is worth doing when a piece of it becomes
+// separable, not to satisfy a line count. Nothing else here is exempt.
+// oxlint-disable-next-line eslint/max-lines-per-function
 function App() {
   const url = useUrlState()
   const seeded = useRef(false)
@@ -54,17 +91,15 @@ function App() {
   // Open where you left off — the same exploration the index puts first, so
   // what the tool opens and what the page leads with cannot disagree.
   const mostRecent = useMemo(
-    () => [...projects].sort((a, b) => b.created - a.created)[0] ?? null,
+    () => projects.toSorted((a, b) => b.created - a.created)[0] ?? null,
     [],
   )
 
   const initialRound =
-    (url.round ? rounds.get(url.round) : null) ??
-    (url.variant
-      ? [...rounds.values()].find((r) => r.version.variants.some((v) => v.id === url.variant))
-      : null) ??
+    roundOf(url.round) ??
+    roundHolding(url.variant) ??
     // The newest round of it: a project you return to, you return to the front of.
-    (mostRecent ? rounds.get(mostRecent.versions[mostRecent.versions.length - 1].id)! : null)
+    roundOf(mostRecent?.versions.at(-1)?.id)
 
   const [roundId, setRoundId] = useState<string | null>(initialRound?.version.id ?? null)
   const [focusId, setFocusId] = useState<string | null>(url.variant)
@@ -79,7 +114,9 @@ function App() {
   const [viewport, setViewport] = useState<number>(
     VIEWPORTS.some((v) => v.width === prefs.viewport) ? prefs.viewport : 0,
   )
-  const [zoom, setZoom] = useState<number>(ZOOMS.some((z) => z.value === prefs.zoom) ? prefs.zoom : 0)
+  const [zoom, setZoom] = useState<number>(
+    ZOOMS.some((z) => z.value === prefs.zoom) ? prefs.zoom : 0,
+  )
   const [tweaks, setTweaks] = useState(prefs.tweaks)
 
   const [controlsMap, setControlsMap] = useState<Record<string, Controls>>({})
@@ -89,7 +126,9 @@ function App() {
   const current = roundId ? (rounds.get(roundId) ?? null) : null
   const project = current?.project ?? null
   const version = current?.version ?? null
-  const designs = version?.variants ?? []
+  // Memoised because two effects list it: `version?.variants ?? []` is a new
+  // array on every render, and either effect would then re-subscribe on each one.
+  const designs = useMemo(() => version?.variants ?? [], [version])
   const [stageRef, stageSize] = useElementSize<HTMLDivElement>()
 
   useEffect(() => {
@@ -98,19 +137,23 @@ function App() {
 
   // Read each variant's control manifest up front so previews render with the
   // user's stored tweaks rather than flashing defaults first.
+  //
+  // `controlsMap` is both read and written here, so this re-enters once per load
+  // it finishes — and each pass then skips everything already in hand. The seed
+  // is applied at most once whatever happens, which is what `seeded` is for.
   useEffect(() => {
-    if (!version) return
+    if (!version) return undefined
     let cancelled = false
     for (const variant of version.variants) {
       if (controlsMap[variant.id]) continue
       loaders[variant.id]?.()
         .then((mod) => {
           if (cancelled) return
-          const controls = ((mod.controls as Controls) ?? {}) as Controls
+          const controls = (mod['controls'] ?? {}) as Controls
           const seed = !seeded.current && url.variant === variant.id ? url.seed : null
           if (seed) seeded.current = true
           setControlsMap((prev) => ({ ...prev, [variant.id]: controls }))
-          setMetaMap((prev) => ({ ...prev, [variant.id]: (mod.meta as Meta) ?? {} }))
+          setMetaMap((prev) => ({ ...prev, [variant.id]: mod['meta'] ?? {} }))
           setValuesMap((prev) => ({
             ...prev,
             [variant.id]: reconcile(controls, seed ?? loadValues(variant.id)),
@@ -123,7 +166,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [version])
+  }, [version, controlsMap, url.variant, url.seed])
 
   /*
    * Manifest problems the frame found — a default that is not one of its own
@@ -133,11 +176,11 @@ function App() {
    */
   useEffect(() => {
     function onMessage(event: MessageEvent) {
-      const data = event.data
-      if (!data || typeof data !== 'object' || data.type !== 'atelier:lint') return
-      const variant = designs.find((v) => v.id === data.variantId)
-      const name = variant ? describe(variant.name, metaMap[variant.id]).name : data.variantId
-      for (const issue of data.issues as string[]) console.warn(`atelier · ${name} — ${issue}`)
+      const message = parseMessage(event.data)
+      if (message === null || message.type !== 'atelier:lint') return
+      const variant = designs.find((v) => v.id === message.variantId)
+      const name = variant ? describe(variant.name, metaMap[variant.id]).name : message.variantId
+      for (const issue of message.issues) console.warn(`atelier · ${name} — ${issue}`)
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
@@ -177,9 +220,9 @@ function App() {
 
   // The index deals in projects; opening one means opening its newest round.
   const openProject = useCallback((id: string) => {
-    const found = projects.find((p) => p.id === id)
-    if (!found) return
-    setRoundId(found.versions[found.versions.length - 1].id)
+    const latest = projects.find((p) => p.id === id)?.versions.at(-1)
+    if (!latest) return
+    setRoundId(latest.id)
     setFocusId(null)
     setAtIndex(false)
   }, [])
@@ -208,7 +251,8 @@ function App() {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
       const index = designs.findIndex((v) => v.id === focusVariant.id)
       const next = event.key === 'ArrowLeft' ? index - 1 : index + 1
-      setFocusId(designs[(next + designs.length) % designs.length].id)
+      const wrapped = designs[(next + designs.length) % designs.length]
+      if (wrapped) setFocusId(wrapped.id)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -298,12 +342,7 @@ function App() {
       <div className="at-body">
         <div className="at-canvas" ref={stageRef}>
           {screen === 'index' && (
-            <ExplorationsIndex
-              projects={projects}
-              activeId={project?.id ?? null}
-              theme={theme}
-              onOpen={openProject}
-            />
+            <ExplorationsIndex projects={projects} theme={theme} onOpen={openProject} />
           )}
 
           {screen === 'exploration' && version && (
@@ -357,7 +396,10 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')
+if (!root) throw new Error('index.html has no #root to render into')
+
+createRoot(root).render(
   <StrictMode>
     <App />
   </StrictMode>,

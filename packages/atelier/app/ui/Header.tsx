@@ -20,14 +20,26 @@ type CellProps = {
   caret?: boolean
   /** Reserve a fixed measure for the value so changing it cannot shift the row. */
   steady?: boolean
-  /** Present but not actionable — viewport and zoom mean nothing outside focus. */
+  /** Present but not actionable — viewport, zoom and tweaks mean nothing outside focus. */
   inert?: boolean
   title?: string
   onClick?: () => void
   children?: React.ReactNode
 }
 
-function Cell({ label, value, icon, on, grow, caret, steady, inert, title, onClick, children }: CellProps) {
+function Cell({
+  label,
+  value,
+  icon,
+  on,
+  grow,
+  caret,
+  steady,
+  inert,
+  title,
+  onClick,
+  children,
+}: CellProps) {
   const Tag = onClick && !inert ? 'button' : 'div'
   return (
     <div className="at-cell__slot" data-grow={grow || undefined}>
@@ -37,7 +49,9 @@ function Cell({ label, value, icon, on, grow, caret, steady, inert, title, onCli
         data-grow={grow || undefined}
         data-inert={inert || undefined}
         title={title}
-        {...(Tag === 'button' ? { type: 'button' as const, onClick, 'aria-pressed': Boolean(on) } : {})}
+        {...(Tag === 'button'
+          ? { type: 'button' as const, onClick, 'aria-pressed': Boolean(on) }
+          : {})}
       >
         {label && <span className="at-cell__label">{label}</span>}
         <span className="at-cell__value">
@@ -126,13 +140,15 @@ export function Header({
   const menu = useMenu()
   const inFocus = screen === 'focus'
 
-  const pick = <T extends string | number>(id: string, onSelect: (value: T) => void) => (value: T) => {
-    onSelect(value)
-    menu.close()
-  }
+  const pick =
+    <T extends string | number>(id: string, onSelect: (value: T) => void) =>
+    (value: T) => {
+      onSelect(value)
+      menu.close()
+    }
 
   return (
-    <header className="at-header" ref={menu.ref as React.RefObject<HTMLElement>}>
+    <header className="at-header" ref={menu.ref}>
       <Cell
         value={
           <span className="at-brand">
@@ -142,10 +158,23 @@ export function Header({
         }
       />
 
-      <Cell label="Library" value="Explorations" icon="home" on={screen === 'index'} onClick={onIndex} />
+      <Cell
+        label="Library"
+        value="Explorations"
+        icon="home"
+        on={screen === 'index'}
+        onClick={onIndex}
+      />
 
-      {projectTitle && (
-        <Cell label="Set" value={<b>{projectTitle}</b>} on={screen === 'exploration'} onClick={onExploration} />
+      {/* Only inside a set. The library is a list of sets and you are in none of
+          them, so a Set cell there would name one the page has not singled out. */}
+      {screen !== 'index' && projectTitle && (
+        <Cell
+          label="Set"
+          value={<b>{projectTitle}</b>}
+          on={screen === 'exploration'}
+          onClick={onExploration}
+        />
       )}
 
       {/* Focus adds no cell of its own: the Set cell is already the way back,
@@ -191,10 +220,22 @@ export function Header({
         on={menu.open === 'zoom'}
         onClick={() => menu.toggle('zoom')}
       >
-        {menu.open === 'zoom' && <Dropdown options={zooms} value={zoom} onSelect={pick('zoom', onZoom)} />}
+        {menu.open === 'zoom' && (
+          <Dropdown options={zooms} value={zoom} onSelect={pick('zoom', onZoom)} />
+        )}
       </Cell>
 
-      {inFocus && <Cell label="Panel" value="Tweaks" icon="sliders" on={tweaksOpen} onClick={onTweaks} />}
+      {/* Held in place outside focus, like Viewport and Zoom: there are no knobs
+          to open from a list of designs, but the header should not resize on
+          the way in. */}
+      <Cell
+        label="Panel"
+        value="Tweaks"
+        icon="sliders"
+        inert={!inFocus}
+        on={inFocus && tweaksOpen}
+        onClick={onTweaks}
+      />
     </header>
   )
 }

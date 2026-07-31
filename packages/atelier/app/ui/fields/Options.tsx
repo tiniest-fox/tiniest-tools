@@ -43,7 +43,9 @@ export function optionKeys(names: string[], value: string, onChange: (next: stri
 
     event.preventDefault()
     const index = (to + names.length) % names.length
-    onChange(names[index])
+    const name = names[index]
+    if (name === undefined) return
+    onChange(name)
     event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[index]?.focus()
   }
 }
@@ -51,6 +53,30 @@ export function optionKeys(names: string[], value: string, onChange: (next: stri
 /** Which option holds the tab stop when the value is not one of them. */
 export function focusIndex(names: string[], value: string): number {
   return Math.max(0, names.indexOf(value))
+}
+
+/**
+ * Arrow keys inside an open menu. Reads the options off the DOM rather than a
+ * list, because the menu is handed `children` and never sees them.
+ */
+const menuKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'))
+  if (items.length === 0) return
+  const at = items.indexOf(document.activeElement as HTMLElement)
+  const to =
+    event.key === 'ArrowDown'
+      ? at + 1
+      : event.key === 'ArrowUp'
+        ? at - 1
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? items.length - 1
+            : null
+  if (to === null) return
+
+  event.preventDefault()
+  items[(to + items.length) % items.length]?.focus()
 }
 
 /**
@@ -69,7 +95,7 @@ export function Menu({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el) return undefined
 
     // Whatever was focused when the menu opened is the trigger that opened it.
     const opener = document.activeElement as HTMLElement | null
@@ -92,28 +118,8 @@ export function Menu({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'))
-    if (items.length === 0) return
-    const at = items.indexOf(document.activeElement as HTMLElement)
-    const to =
-      event.key === 'ArrowDown'
-        ? at + 1
-        : event.key === 'ArrowUp'
-          ? at - 1
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? items.length - 1
-              : null
-    if (to === null) return
-
-    event.preventDefault()
-    items[(to + items.length) % items.length]?.focus()
-  }
-
   return (
-    <div className="at-menu-list" role="listbox" ref={ref} onKeyDown={onKeyDown}>
+    <div className="at-menu-list" role="listbox" ref={ref} onKeyDown={menuKeys}>
       {children}
     </div>
   )

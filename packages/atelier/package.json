@@ -5,10 +5,10 @@
   "type": "module",
   "description": "A plug-and-play design scaffold: an agent writes screen variants, you tweak them in a live side panel, and the chosen state saves as JSON.",
   "bin": {
-    "atelier": "./bin/atelier.js"
+    "atelier": "./bin/atelier.ts"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   },
   "files": [
     "bin",
@@ -16,6 +16,15 @@
     "app",
     "templates"
   ],
+  "scripts": {
+    "check": "tsc --noEmit && tsc --noEmit -p app",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin src && oxlint --type-aware --tsconfig app/tsconfig.json app",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin src && oxlint --type-aware --tsconfig app/tsconfig.json --fix app",
+    "fmt": "oxfmt --write bin src app",
+    "fmt:check": "oxfmt --check bin src app",
+    "knip": "knip",
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip"
+  },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.11",
     "@vitejs/plugin-react": "^4.6.0",
@@ -24,5 +33,15 @@
     "react-dom": "^19.1.0",
     "tailwindcss": "^4.1.11",
     "vite": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "knip": "^6.29.0",
+    "oxfmt": "^0.60.0",
+    "oxlint": "1.75.0",
+    "oxlint-tsgolint": "^7.0.2001",
+    "typescript": "^7.0.2"
   }
 }

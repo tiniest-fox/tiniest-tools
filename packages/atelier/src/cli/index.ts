@@ -1,8 +1,8 @@
-import { dev } from './dev.js'
-import { init } from './init.js'
-import { list } from './list.js'
-import { newProject } from './new.js'
-import { shot } from './shot.js'
+import { dev } from './dev.ts'
+import { init } from './init.ts'
+import { list } from './list.ts'
+import { newProject } from './new.ts'
+import { shot } from './shot.ts'
 
 const HELP = `
   atelier — design scaffold
@@ -25,19 +25,25 @@ const HELP = `
   shot options   --width 1280  --height 900  --theme dark  --full  --out <dir>
 `
 
-const COMMANDS = { new: newProject, dev, shot, list, init }
+/**
+ * Every command takes the same two arguments and prints its own output. Some are
+ * synchronous — `run` awaits either.
+ */
+type Command = (argv: string[], cwd: string) => void | Promise<void>
 
-export async function run(argv) {
+const COMMANDS: Record<string, Command> = { new: newProject, dev, shot, list, init }
+
+export async function run(argv: string[]): Promise<void> {
   const [command, ...rest] = argv
   const cwd = process.cwd()
 
-  if (!command || command === 'help' || command === '--help' || command === '-h') {
+  if (command === undefined || command === 'help' || command === '--help' || command === '-h') {
     console.log(HELP)
     return
   }
 
   const handler = COMMANDS[command]
-  if (!handler) throw new Error(`unknown command "${command}"\n${HELP}`)
+  if (handler === undefined) throw new Error(`unknown command "${command}"\n${HELP}`)
 
   await handler(rest, cwd)
 }

@@ -754,13 +754,6 @@ button.at-cell[data-on]:hover {
   background: var(--panel);
 }
 
-/* The card you are currently inside. Background alone is nearly invisible
-   against the canvas, so the accent carries it. */
-.at-card[data-on] {
-  background: var(--panel);
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
 .at-card--ghost {
   cursor: default;
 }

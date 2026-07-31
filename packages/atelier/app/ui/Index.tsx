@@ -37,6 +37,8 @@ function dayLabel(key: string, today: string, yesterday: string, thisYear: numbe
   if (key === today) return 'Today'
   if (key === yesterday) return 'Yesterday'
   const [year, month, day] = key.split('-').map(Number)
+  // Anything that is not a `YYYY-MM-DD` key has no day to name, so it labels itself.
+  if (year === undefined || month === undefined || day === undefined) return key
   return new Date(year, month - 1, day).toLocaleDateString('en', {
     weekday: 'long',
     day: 'numeric',
@@ -48,12 +50,10 @@ function dayLabel(key: string, today: string, yesterday: string, thisYear: numbe
 
 export function ExplorationsIndex({
   projects,
-  activeId,
   theme,
   onOpen,
 }: {
   projects: ManifestProject[]
-  activeId: string | null
   theme: 'light' | 'dark'
   onOpen: (projectId: string) => void
 }) {
@@ -66,8 +66,9 @@ export function ExplorationsIndex({
     const map = new Map<string, ManifestProject[]>()
     for (const project of projects) {
       const key = dayKey(new Date(project.created))
-      if (!map.has(key)) map.set(key, [])
-      map.get(key)!.push(project)
+      const day = map.get(key) ?? []
+      day.push(project)
+      map.set(key, day)
     }
     return [...map.entries()]
   }, [projects])
@@ -81,8 +82,8 @@ export function ExplorationsIndex({
       <div className="at-empty">
         <p>No explorations yet.</p>
         <p>
-          Create one with <code>atelier new &lt;project&gt; --names "First,Second"</code>. This
-          page picks it up automatically.
+          Create one with <code>atelier new &lt;project&gt; --names "First,Second"</code>. This page
+          picks it up automatically.
         </p>
       </div>
     )
@@ -103,41 +104,41 @@ export function ExplorationsIndex({
           <div className="at-index__grid">
             {list.map((project) => {
               // A card stands for the round you would land in — the newest one.
-              const latest = project.versions[project.versions.length - 1]
+              const latest = project.versions.at(-1)
+              if (!latest) return null
               const rounds = project.versions.length
 
               return (
-              <button
-                key={project.id}
-                type="button"
-                className="at-card"
-                data-on={project.id === activeId || undefined}
-                onClick={() => onOpen(project.id)}
-              >
-                {/* Three is what the strip has room for; the count below says
+                <button
+                  key={project.id}
+                  type="button"
+                  className="at-card"
+                  onClick={() => onOpen(project.id)}
+                >
+                  {/* Three is what the strip has room for; the count below says
                     how many there really are. */}
-                <div className="at-card__strip">
-                  {latest.variants.slice(0, 3).map((variant) => (
-                    <Thumb key={variant.id} variant={variant} theme={theme} />
-                  ))}
-                </div>
+                  <div className="at-card__strip">
+                    {latest.variants.slice(0, 3).map((variant) => (
+                      <Thumb key={variant.id} variant={variant} theme={theme} />
+                    ))}
+                  </div>
 
-                <div className="at-card__title">
-                  <b>{project.title}</b>
-                  <span className="at-spacer" />
-                  <span className="at-chip">{latest.name}</span>
-                </div>
+                  <div className="at-card__title">
+                    <b>{project.title}</b>
+                    <span className="at-spacer" />
+                    <span className="at-chip">{latest.name}</span>
+                  </div>
 
-                {/* No date here any more: the heading above already says which
+                  {/* No date here any more: the heading above already says which
                     day this is filed under, and a per-card stamp could only
                     repeat it or contradict it. */}
-                <div className="at-card__meta">
-                  <span>
-                    {latest.variants.length} design{latest.variants.length === 1 ? '' : 's'}
-                  </span>
-                  {rounds > 1 && <span>{rounds} rounds</span>}
-                </div>
-              </button>
+                  <div className="at-card__meta">
+                    <span>
+                      {latest.variants.length} design{latest.variants.length === 1 ? '' : 's'}
+                    </span>
+                    {rounds > 1 && <span>{rounds} rounds</span>}
+                  </div>
+                </button>
               )
             })}
 

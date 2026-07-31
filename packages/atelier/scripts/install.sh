@@ -6,6 +6,11 @@
 # The launcher resolves Node itself rather than relying on `#!/usr/bin/env node`,
 # so it also works from non-interactive shells where mise/nvm are not active —
 # which is how an agent will invoke it.
+#
+# It runs `bin/atelier.ts` directly: Node strips the types and runs what is left,
+# which is why there is no build step here. That needs **Node 22.18 or newer**,
+# where type stripping is on without a flag. `node@22` below resolves to the
+# latest 22.x, which is well past it.
 
 set -e
 
@@ -37,14 +42,14 @@ cat > "$TARGET" <<EOF
 ATELIER_HOME="$HOME_DIR"
 
 if command -v node >/dev/null 2>&1; then
-  exec node "\$ATELIER_HOME/bin/atelier.js" "\$@"
+  exec node "\$ATELIER_HOME/bin/atelier.ts" "\$@"
 fi
 
 # Fall back to a version manager when node is not on PATH.
 if command -v mise >/dev/null 2>&1; then
-  exec mise exec node@22 -- node "\$ATELIER_HOME/bin/atelier.js" "\$@"
+  exec mise exec node@22 -- node "\$ATELIER_HOME/bin/atelier.ts" "\$@"
 elif [ -x /opt/homebrew/bin/mise ]; then
-  exec /opt/homebrew/bin/mise exec node@22 -- node "\$ATELIER_HOME/bin/atelier.js" "\$@"
+  exec /opt/homebrew/bin/mise exec node@22 -- node "\$ATELIER_HOME/bin/atelier.ts" "\$@"
 fi
 
 echo "atelier: could not find a Node runtime" >&2

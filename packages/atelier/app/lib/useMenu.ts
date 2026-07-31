@@ -11,7 +11,7 @@ export function useMenu() {
   const ref = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) return undefined
 
     function onDown(event: MouseEvent) {
       if (!ref.current?.contains(event.target as Node)) setOpen(null)

@@ -20,7 +20,14 @@ const stroke = {
  */
 export function Mark({ size = 15 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden focusable="false" className="at-glyph">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      aria-hidden
+      focusable="false"
+      className="at-glyph"
+    >
       <rect x="1" y="1" width="6.2" height="6.2" fill="currentColor" />
       <g fill="none" stroke="currentColor" strokeWidth="1.3">
         <rect x="8.8" y="1" width="6.2" height="6.2" />
@@ -50,14 +57,23 @@ export type GlyphName =
 
 export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden focusable="false" className="at-glyph">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      aria-hidden
+      focusable="false"
+      className="at-glyph"
+    >
       {name === 'sun' && (
         <g {...stroke}>
           <circle cx="8" cy="8" r="3" />
           <path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M13 3l-1.1 1.1M4.1 11.9 3 13" />
         </g>
       )}
-      {name === 'moon' && <path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z" {...stroke} />}
+      {name === 'moon' && (
+        <path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z" {...stroke} />
+      )}
       {name === 'frame' && (
         <g {...stroke}>
           <rect x="1.5" y="3" width="13" height="9.5" rx="1" />
@@ -78,11 +94,15 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
           <circle cx="6.5" cy="11.5" r="1.5" fill="currentColor" stroke="none" />
         </g>
       )}
-      {name === 'home' && <path d="M2 7.2 8 2.5l6 4.7V13a.8.8 0 0 1-.8.8H2.8A.8.8 0 0 1 2 13Z" {...stroke} />}
+      {name === 'home' && (
+        <path d="M2 7.2 8 2.5l6 4.7V13a.8.8 0 0 1-.8.8H2.8A.8.8 0 0 1 2 13Z" {...stroke} />
+      )}
       {name === 'close' && <path d="M4 4l8 8M12 4l-8 8" {...stroke} />}
       {name === 'grip' && (
         <g fill="currentColor">
-          {[4, 8, 12].map((y) => [5.5, 10.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1" />))}
+          {[4, 8, 12].map((y) =>
+            [5.5, 10.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1" />),
+          )}
         </g>
       )}
       {name === 'phone' && (
@@ -116,8 +136,22 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
 
 export function Chevron({ size = 9 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 12 12" fill="none" aria-hidden focusable="false" className="at-glyph">
-      <path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 12 12"
+      fill="none"
+      aria-hidden
+      focusable="false"
+      className="at-glyph"
+    >
+      <path
+        d="M2.5 4.5 6 8l3.5-3.5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   )
 }

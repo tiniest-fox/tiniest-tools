@@ -397,7 +397,7 @@ the manifest cannot say.
 | `app/ui/VariantFrame.tsx`, `Thumb.tsx`, `Exploration.tsx` | quiet failure state away from focus (16); knob count reads through scopes |
 | `app/ui/Tweaks.tsx` | scope headings; enum as segmented; colour options as swatches; one level of nesting in the value it edits |
 | `app/main.tsx` | lint from the frames, named by design, to the console |
-| `src/cli/shot.js` | reads the lint off the page; `--set heading.size=32` reaches into a scope |
+| `src/cli/shot.ts` | reads the lint off the page; `--set heading.size=32` reaches into a scope |
 | `templates/variant.tsx` | scoped example, `data-atelier`, units composed by the design, a fixture that breaks the row |
 | `templates/SKILL.md` | the 2×2, the layer rule, copy-vs-import, scoping, the Tailwind fork, specimen sheets, fixtures |
 | `README.md` | the variant format section |

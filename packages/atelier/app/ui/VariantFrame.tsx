@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Values } from '../lib/controls'
+import { parseMessage } from '../lib/messages'
 
 type Props = {
   variantId: string
@@ -50,21 +51,28 @@ export function VariantFrame({
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (event.source !== ref.current?.contentWindow) return
-      const data = event.data
-      if (!data || typeof data !== 'object') return
-      if (data.type === 'atelier:ready' && data.variantId === variantId) {
+      const message = parseMessage(event.data)
+      if (message === null || message.type === 'atelier:theme') return
+      if (message.variantId !== variantId) return
+
+      if (message.type === 'atelier:ready') {
         setReady(true)
-        const target = ref.current?.contentWindow
+        // Non-null: the guard above compared this frame's own contentWindow
+        // against the event's source, so there is one.
+        const target = ref.current.contentWindow
         // Answering with an empty object would overwrite the frame's reconciled
         // defaults with nothing, so silence is the way to say "you decide".
         if (latest.current.values) {
-          target?.postMessage({ type: 'atelier:values', variantId, values: latest.current.values }, '*')
+          target?.postMessage(
+            { type: 'atelier:values', variantId, values: latest.current.values },
+            '*',
+          )
         }
         target?.postMessage({ type: 'atelier:theme', theme: latest.current.theme }, '*')
       }
-      if (data.type === 'atelier:error' && data.variantId === variantId) {
-        if (data.fatal) setDown(true)
-        onError?.(data.message, Boolean(data.fatal))
+      if (message.type === 'atelier:error') {
+        if (message.fatal) setDown(true)
+        onError?.(message.message, message.fatal)
       }
     }
     window.addEventListener('message', onMessage)

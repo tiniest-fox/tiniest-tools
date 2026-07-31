@@ -121,7 +121,10 @@ export function Exploration({
         )
       })}
 
+      {/* The index is the identity here: a ghost is an empty cell keeping the
+          grid rectangular, and one is not distinguishable from another. */}
       {Array.from({ length: ghosts }).map((_, i) => (
+        // oxlint-disable-next-line react/no-array-index-key
         <div key={`ghost-${i}`} className="at-design at-design--ghost" />
       ))}
     </div>

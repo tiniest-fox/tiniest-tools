@@ -1,0 +1,50 @@
+// The CLI and the Vite plugin — everything that runs in Node. The viewer has its own
+// config in `app/`, and the two differ only where they have to; see the comments there.
+//
+// There is no build step and there is not going to be one. `bin/atelier.ts` is executed
+// by Node directly, which strips the types and runs what is left, so `noEmit` here is
+// the whole story: this config is a checker, not a compiler. Two settings are what make
+// that safe rather than lucky:
+//
+//   1. `erasableSyntaxOnly` — bans the syntax Node cannot strip (enums, namespaces,
+//      parameter properties). Without it a legal TypeScript file can be a runtime crash.
+//   2. `allowImportingTsExtensions` — relative imports say `./paths.ts`, because that is
+//      the specifier Node resolves. Extensionless would typecheck and then fail to load.
+//
+// The one place this bites: Node refuses to strip types inside `node_modules`, so this
+// package must be run from a checkout (which is what `scripts/install.sh` sets up) and
+// cannot be `npm install`ed as-is. That is already true of how it is distributed.
+//
+// `target`/`lib` are pinned, never "ESNext" — ESNext redefines itself on a TypeScript
+// upgrade, so `pnpm up typescript` could silently make APIs typecheck that the runtime
+// does not implement. `lib` is stated separately because it is a different promise:
+// target is the syntax we emit, lib is the APIs we assert exist. No "DOM" here — a
+// browser API that typechecks in the CLI is a crash, and the viewer is where it belongs.
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"]
+  },
+  // `.atelier/` is deliberately absent. Explorations are dated scratch — a round from
+  // three weeks ago is a record of what was decided, not code under maintenance, and
+  // putting it under `tsc` would turn every stale variant into a chore. `templates/` is
+  // absent for a different reason: those files carry `__NAME__` placeholders and import
+  // `atelier`, an alias that only exists once they have been copied into a host repo.
+  "include": ["bin", "src"]
+}

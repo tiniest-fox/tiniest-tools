@@ -15,21 +15,36 @@ import {
   colorSwatch,
   isControl,
   optionsOf,
+  type ColorOptions,
   type Control,
   type Controls,
 } from './controls'
 
 function isColor(value: string): boolean {
-  if (typeof CSS === 'undefined' || !CSS.supports) return true
+  // `atelier shot` runs this in a real browser, but a manifest can also be
+  // checked outside one, and a check that cannot run is not a failed check.
+  if (typeof CSS === 'undefined') return true
   return CSS.supports('color', value)
+}
+
+/**
+ * A manifest is written by hand, so `Controls` is a claim about it rather than a
+ * guarantee — which is the whole reason this file exists. Guards here take
+ * `unknown` deliberately: checking a value the types already promise is exactly
+ * what the checker has to do.
+ */
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null
 }
 
 function checkControl(path: string, control: Control, issues: string[]) {
   const options = optionsOf(control)
 
   if (control.type === 'range') {
-    if (control.min > control.max) issues.push(`${path}: min (${control.min}) is above max (${control.max})`)
-    if (control.step !== undefined && control.step <= 0) issues.push(`${path}: step must be positive`)
+    if (control.min > control.max)
+      issues.push(`${path}: min (${control.min}) is above max (${control.max})`)
+    if (control.step !== undefined && control.step <= 0)
+      issues.push(`${path}: step must be positive`)
   }
 
   if (control.type === 'enum' && Object.keys(control.options).length === 0) {
@@ -39,24 +54,27 @@ function checkControl(path: string, control: Control, issues: string[]) {
   if (options) {
     const names = Object.keys(options)
     const declared = control.default
-    if (declared !== undefined && names.length > 0 && !(declared in options)) {
+    if (declared !== undefined && names.length > 0 && !(String(declared) in options)) {
       issues.push(`${path}: default "${declared}" is not one of ${names.join(', ')}`)
     }
   }
 
   if (control.type === 'color') {
-    if (control.options) {
-      for (const [name, option] of Object.entries(control.options)) {
-        const swatch = colorSwatch(option)
-        if (!isColor(swatch)) {
-          issues.push(
-            `${path}.${name}: the panel cannot draw "${swatch}" — give the option a swatch, as { value, swatch }`,
-          )
-        }
-      }
-    } else if (!isColor(control.default)) {
+    if (control.options) checkSwatches(path, control.options, issues)
+    else if (!isColor(control.default)) {
       issues.push(`${path}: default "${control.default}" is not a colour`)
     }
+  }
+}
+
+/** Every colour option has to be something the panel can actually paint. */
+function checkSwatches(path: string, options: ColorOptions, issues: string[]) {
+  for (const [name, option] of Object.entries(options)) {
+    const swatch = colorSwatch(option)
+    if (isColor(swatch)) continue
+    issues.push(
+      `${path}.${name}: the panel cannot draw "${swatch}" — give the option a swatch, as { value, swatch }`,
+    )
   }
 }
 
@@ -69,7 +87,7 @@ export function checkControls(controls: Controls): string[] {
       checkControl(key, node, issues)
       continue
     }
-    if (!node || typeof node !== 'object') {
+    if (!isObject(node)) {
       issues.push(`${key}: not a control or a scope`)
       continue
     }
@@ -78,7 +96,9 @@ export function checkControls(controls: Controls): string[] {
     // `type: 'select'` reads as a scope, and its knobs then vanish silently.
     const type = (node as { type?: unknown }).type
     if (typeof type === 'string') {
-      issues.push(`${key}: "${type}" is not a control type — use one of ${CONTROL_TYPES.join(', ')}`)
+      issues.push(
+        `${key}: "${type}" is not a control type — use one of ${CONTROL_TYPES.join(', ')}`,
+      )
       continue
     }
 
@@ -115,7 +135,10 @@ export function checkTags(controls: Controls, root: ParentNode): string[] {
       // A misspelled control type reads as a scope, and `checkControls` already
       // says so — repeating it here as a missing tag sends you looking for the
       // wrong thing.
-      .filter(([, node]) => !isControl(node) && typeof (node as { type?: unknown })?.type !== 'string')
+      .filter(
+        ([, node]) =>
+          !isControl(node) && typeof (node as { type?: unknown } | null)?.type !== 'string',
+      )
       .map(([key]) => key),
   )
 

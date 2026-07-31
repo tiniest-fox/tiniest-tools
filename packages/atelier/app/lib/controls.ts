@@ -88,10 +88,6 @@ export function isControl(node: unknown): node is Control {
   return typeof type === 'string' && (CONTROL_TYPES as readonly string[]).includes(type)
 }
 
-export function isScope(node: unknown): node is Scope {
-  return Boolean(node) && typeof node === 'object' && !isControl(node)
-}
-
 function isRecord(value: unknown): value is Record<string, Primitive> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
@@ -157,24 +153,27 @@ export function defaultValue(control: Control): Primitive {
   const options = optionsOf(control)
   if (options) {
     const names = Object.keys(options)
-    const declared = control.type === 'enum' || control.type === 'color' ? control.default : undefined
+    const declared =
+      control.type === 'enum' || control.type === 'color' ? control.default : undefined
     return declared !== undefined && declared in options ? declared : (names[0] ?? '')
   }
   if (control.type === 'enum') return ''
   return control.default
 }
 
+/** One scope's defaults. A scope holds controls and nothing deeper. */
+function scopeDefaults(scope: Record<string, Control>): Record<string, Primitive> {
+  const out: Record<string, Primitive> = {}
+  for (const [inner, control] of Object.entries(scope)) {
+    if (isControl(control)) out[inner] = defaultValue(control)
+  }
+  return out
+}
+
 export function defaults(controls: Controls): Values {
   const out: Values = {}
   for (const [key, node] of Object.entries(controls)) {
-    if (isControl(node)) out[key] = defaultValue(node)
-    else {
-      const scope: Record<string, Primitive> = {}
-      for (const [inner, control] of Object.entries(node)) {
-        if (isControl(control)) scope[inner] = defaultValue(control)
-      }
-      out[key] = scope
-    }
+    out[key] = isControl(node) ? defaultValue(node) : scopeDefaults(node)
   }
   return out
 }
@@ -192,13 +191,14 @@ export function reconcile(controls: Controls, stored: Values | null | undefined)
     if (saved === undefined) continue
 
     if (isControl(node)) {
-      if (!isRecord(saved)) base[key] = saved as Primitive
+      if (!isRecord(saved)) base[key] = saved
       continue
     }
     if (!isRecord(saved)) continue
     const scope = base[key] as Record<string, Primitive>
     for (const inner of Object.keys(scope)) {
-      if (inner in saved) scope[inner] = saved[inner]
+      const value = saved[inner]
+      if (value !== undefined) scope[inner] = value
     }
   }
   return base
@@ -213,7 +213,7 @@ export function reconcile(controls: Controls, stored: Values | null | undefined)
  * rather than blank the design.
  */
 function resolve(control: Control, value: Primitive | undefined): Primitive {
-  const fallback = value === undefined ? defaultValue(control) : value
+  const fallback = value ?? defaultValue(control)
   const options = optionsOf(control)
   if (!options) return fallback
   const option = options[String(fallback)]
@@ -223,11 +223,14 @@ function resolve(control: Control, value: Primitive | undefined): Primitive {
 export function propsOf(controls: Controls, values: Values): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [key, node] of Object.entries(controls)) {
+    const stored = values[key]
     if (isControl(node)) {
-      out[key] = resolve(node, values[key] as Primitive | undefined)
+      // A scope's worth of values under a knob's name means the manifest changed
+      // shape since this was saved; the knob's own default is the answer.
+      out[key] = resolve(node, isRecord(stored) ? undefined : stored)
       continue
     }
-    const saved = isRecord(values[key]) ? (values[key] as Record<string, Primitive>) : {}
+    const saved = isRecord(stored) ? stored : {}
     const scope: Record<string, Primitive> = {}
     for (const [inner, control] of Object.entries(node)) {
       if (isControl(control)) scope[inner] = resolve(control, saved[inner])
@@ -275,11 +278,4 @@ export function sectionsOf(controls: Controls): Section[] {
   }
 
   return root.entries.length > 0 ? [root, ...scopes] : scopes
-}
-
-/** Every scope declared by a manifest, in declaration order. */
-export function scopesOf(controls: Controls): string[] {
-  return Object.entries(controls)
-    .filter(([, node]) => !isControl(node))
-    .map(([key]) => key)
 }

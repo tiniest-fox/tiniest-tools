@@ -18,13 +18,7 @@ const RENDER_HEIGHT = 800
  * `loading="lazy"` then defers the fetch until the card is near the viewport. That
  * is the whole of the deferral logic; no observer is needed.
  */
-export function Thumb({
-  variant,
-  theme,
-}: {
-  variant: ManifestVariant
-  theme: 'light' | 'dark'
-}) {
+export function Thumb({ variant, theme }: { variant: ManifestVariant; theme: 'light' | 'dark' }) {
   const [failed, setFailed] = useState(false)
   const [ref, size] = useElementSize<HTMLDivElement>()
 

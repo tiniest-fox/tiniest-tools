@@ -1,17 +1,17 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { discover, findAtelierDir } from '../lib/paths.js'
+import { discover, findAtelierDir } from '../lib/paths.ts'
 
 /** Local calendar day as `YYYY-MM-DD`. Mirrors dayKey in app/ui/Index.tsx. */
-function dayKey(ms) {
+function dayKey(ms: number): string {
   const date = new Date(ms)
   const month = String(date.getMonth() + 1).padStart(2, '0')
   return `${date.getFullYear()}-${month}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-export async function list(argv, cwd) {
+export function list(_argv: string[], cwd: string): void {
   const dir = findAtelierDir(cwd)
-  if (!dir) {
+  if (dir === null) {
     console.log('\n  no .atelier here — run `atelier new <project>` to start one\n')
     return
   }
@@ -24,7 +24,7 @@ export async function list(argv, cwd) {
 
   console.log()
   const today = dayKey(Date.now())
-  let day = null
+  let day: string | null = null
   for (const project of projects) {
     // discover() returns newest-created-first, so each day appears once and in
     // order — the same grouping the index draws, in the same sequence.

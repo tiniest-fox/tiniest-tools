@@ -14,8 +14,9 @@ export function useElementSize<T extends HTMLElement>() {
 
   useEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el) return undefined
     const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return
       setSize({ width: entry.contentRect.width, height: entry.contentRect.height })
     })
     observer.observe(el)

@@ -25,16 +25,18 @@ export function useDrag({
   const latest = useRef(initial)
   latest.current = offset
 
-  const apply = useCallback(
-    (next: Offset) => setOffset(clamp ? clamp(next) : next),
-    [clamp],
-  )
+  const apply = useCallback((next: Offset) => setOffset(clamp ? clamp(next) : next), [clamp])
 
   const onPointerDown = useCallback((event: React.PointerEvent) => {
     if (event.button !== 0) return
     event.preventDefault()
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    origin.current = { x: event.clientX, y: event.clientY, ox: latest.current.x, oy: latest.current.y }
+    origin.current = {
+      x: event.clientX,
+      y: event.clientY,
+      ox: latest.current.x,
+      oy: latest.current.y,
+    }
     setDragging(true)
   }, [])
 
@@ -56,10 +58,11 @@ export function useDrag({
   // A card parked in the corner of a large display would otherwise be off the
   // edge — and therefore unreachable — on a smaller one.
   useEffect(() => {
-    if (!clamp) return
-    function onResize() {
-      setOffset((current) => clamp(current))
-    }
+    // Read into a const first: `clamp` is a parameter, so narrowing it above
+    // does not survive into the closure below.
+    const bound = clamp
+    if (!bound) return undefined
+    const onResize = () => setOffset((current) => bound(current))
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [clamp])

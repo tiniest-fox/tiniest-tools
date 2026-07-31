@@ -1,4 +1,5 @@
 import type { Values } from './controls'
+import { isRecord } from './json'
 
 const PREFIX = 'atelier:v1:'
 
@@ -16,14 +17,6 @@ export function storeValues(variantId: string, values: Values): void {
     localStorage.setItem(PREFIX + variantId, JSON.stringify(values))
   } catch {
     /* private browsing, quota — tweaking still works, it just won't survive a reload */
-  }
-}
-
-export function clearValues(variantId: string): void {
-  try {
-    localStorage.removeItem(PREFIX + variantId)
-  } catch {
-    /* ignore */
   }
 }
 
@@ -49,16 +42,19 @@ export function loadPrefs(fallback: Prefs): Prefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY)
     if (!raw) return fallback
-    const stored = JSON.parse(raw) as Partial<Prefs>
-    const tweaks = stored.tweaks ?? {}
+    // Read field by field rather than cast: this is localStorage, which the user
+    // can edit, and half of these end up as CSS lengths.
+    const stored: unknown = JSON.parse(raw)
+    if (!isRecord(stored)) return fallback
+    const tweaks = isRecord(stored['tweaks']) ? stored['tweaks'] : {}
     return {
-      theme: stored.theme === 'dark' ? 'dark' : 'light',
-      viewport: finite(stored.viewport, fallback.viewport),
-      zoom: finite(stored.zoom, fallback.zoom),
+      theme: stored['theme'] === 'dark' ? 'dark' : 'light',
+      viewport: finite(stored['viewport'], fallback.viewport),
+      zoom: finite(stored['zoom'], fallback.zoom),
       tweaks: {
-        x: finite((tweaks as Prefs['tweaks']).x, fallback.tweaks.x),
-        y: finite((tweaks as Prefs['tweaks']).y, fallback.tweaks.y),
-        hidden: Boolean((tweaks as Prefs['tweaks']).hidden),
+        x: finite(tweaks['x'], fallback.tweaks.x),
+        y: finite(tweaks['y'], fallback.tweaks.y),
+        hidden: tweaks['hidden'] === true,
       },
     }
   } catch {

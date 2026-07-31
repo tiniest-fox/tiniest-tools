@@ -1,28 +1,28 @@
 import path from 'node:path'
-import { parseArgs } from '../lib/args.js'
-import { discover, requireAtelierDir } from '../lib/paths.js'
-import { startServer } from '../lib/server.js'
-import { ensureInit } from './init.js'
-import { captureVariant } from './shot.js'
+import type { Browser } from 'playwright'
+import { asString, parseArgs } from '../lib/args.ts'
+import { discover, requireAtelierDir } from '../lib/paths.ts'
+import type { Hooks } from '../vite/server.ts'
+import { startServer } from '../vite/server.ts'
+import { ensureInit } from './init.ts'
+import { captureVariant } from './shot.ts'
 
 /** One browser for the whole session; started on the first Save, not before. */
-function lazyBrowser() {
-  let pending = null
+function lazyBrowser(): { get: () => Promise<Browser>; close: () => Promise<void> } {
+  let pending: Promise<Browser> | null = null
   return {
     get() {
-      if (!pending) {
-        pending = import('playwright').then(({ chromium }) => chromium.launch())
-      }
+      pending ??= import('playwright').then(({ chromium }) => chromium.launch())
       return pending
     },
     async close() {
-      if (!pending) return
+      if (pending === null) return
       await pending.then((b) => b.close()).catch(() => {})
     },
   }
 }
 
-export async function dev(argv, cwd) {
+export async function dev(argv: string[], cwd: string): Promise<void> {
   const { flags } = parseArgs(argv, { booleans: ['open', 'no-shot'], alias: { p: 'port' } })
   const dir = requireAtelierDir(cwd)
 
@@ -36,31 +36,32 @@ export async function dev(argv, cwd) {
   const projects = discover(dir)
 
   const browser = lazyBrowser()
-  const hooks = {}
+  const hooks: Hooks = {}
 
   const { server, url } = await startServer({
     dir,
-    port: Number(flags.port ?? 4321),
+    port: Number(asString(flags['port']) ?? 4321),
     hooks,
   })
 
   // Saving writes JSON immediately; the PNG is a best-effort companion so the
   // saved/ folder stays browsable without running the server.
-  hooks.onSaved = flags['no-shot']
-    ? null
-    : async ({ variantId, values, savedDir, name }) => {
-        const { out } = await captureVariant(await browser.get(), {
-          baseUrl: url,
-          variantId,
-          values,
-          width: 1280,
-          height: 900,
-          theme: 'light',
-          fullPage: true,
-          out: path.join(savedDir, `${name}.png`),
-        })
-        return out
-      }
+  hooks.onSaved =
+    flags['no-shot'] === true
+      ? null
+      : async ({ variantId, values, savedDir, name }) => {
+          const { out } = await captureVariant(await browser.get(), {
+            baseUrl: url,
+            variantId,
+            values,
+            width: 1280,
+            height: 900,
+            theme: 'light',
+            fullPage: true,
+            out: path.join(savedDir, `${name}.png`),
+          })
+          return out
+        }
 
   const variantCount = projects.reduce(
     (n, p) => n + p.versions.reduce((m, v) => m + v.variants.length, 0),
@@ -76,19 +77,21 @@ export async function dev(argv, cwd) {
     console.log(`  Nothing to show yet — run \`atelier new <project>\` in another shell.\n`)
   }
 
-  if (flags.open) {
+  if (flags['open'] === true) {
     const { spawn } = await import('node:child_process')
-    const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open'
+    const opener =
+      process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open'
     spawn(opener, [url], { detached: true, stdio: 'ignore' }).unref()
   }
 
-  const shutdown = async () => {
+  // The signal handlers cannot be async themselves — Node ignores what they
+  // return — so the shutdown is started and the process is left to exit inside
+  // it once the browser and the server have actually closed.
+  const shutdown = async (): Promise<void> => {
     await browser.close()
     await server.close()
     process.exit(0)
   }
-  process.on('SIGINT', shutdown)
-  process.on('SIGTERM', shutdown)
-
-  return server
+  process.on('SIGINT', () => void shutdown())
+  process.on('SIGTERM', () => void shutdown())
 }

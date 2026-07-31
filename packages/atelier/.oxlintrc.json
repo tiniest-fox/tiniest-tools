@@ -1,0 +1,145 @@
+// The rules for everything. `app/.oxlintrc.json` extends this and adds React; nothing
+// else overrides it.
+//
+// Two of these are load-bearing enough to say out loud, because both will look like
+// friction the first time they fire:
+//
+//   * `consistent-type-assertions: never` bans `as`. This package reads JSON off disk
+//     and off the wire, and an `as` there is a claim about a file the user is free to
+//     hand-edit. Annotate `unknown` and narrow instead — the narrowing is the check.
+//   * `strict-boolean-expressions` — `if (!dir)` is ambiguous when `dir` is
+//     `string | null`; say which absence you mean. Several of these functions return
+//     `null` for "looked and found nothing", so the distinction is real.
+//
+// `unicorn/no-null` is deliberately OFF. `null` here means "looked, found nothing"
+// (`findAtelierDir`, `currentShot`, `resolveRef`) and `undefined` means "not asked for";
+// the codebase holds that line, and collapsing them would lose it.
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "ignorePatterns": [".atelier/", "templates/", "node_modules/"],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/require-await": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/strict-boolean-expressions": "error",
+    "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-expect-error": "allow-with-description",
+        "ts-ignore": true,
+        "ts-nocheck": true,
+        "ts-check": false,
+        "minimumDescriptionLength": 10
+      }
+    ],
+
+    "eslint/no-console": "error",
+    // The two channels the frame reports itself through, read back by
+    // `atelier shot`. The dangle is what marks them as not ours to rename.
+    "eslint/no-underscore-dangle": ["error", { "allow": ["__atelierErrors", "__atelierLint"] }],
+    "eslint/max-lines-per-function": ["error", { "max": 100, "skipBlankLines": true, "skipComments": true }],
+    "eslint/max-params": ["error", 5],
+    "eslint/max-depth": ["error", 3],
+    "eslint/max-nested-callbacks": ["error", 4],
+
+    "import/no-cycle": "error",
+    "import/no-self-import": "error",
+    "import/no-default-export": "error",
+
+    "unicorn/no-null": "off",
+    "unicorn/no-array-reduce": "off",
+    "unicorn/no-array-callback-reference": "off",
+    "unicorn/no-useless-undefined": "off"
+  },
+  // One `no-restricted-imports` per directory, each restating the app/ ban, because a
+  // later override REPLACES an earlier one for the same rule key rather than adding to
+  // it — two overrides both matching `src/lib/**` would leave it governed by whichever
+  // came last. The file sets below do not overlap. Keep them that way.
+  "overrides": [
+    {
+      // The CLI's whole output is stdout. Everything else in the package hands its
+      // result back and lets a command decide whether it is worth printing — which is
+      // why `no-console` stays on for `src/lib` and `src/vite`.
+      "files": ["bin/**/*.ts", "src/cli/**/*.ts"],
+      "rules": {
+        "eslint/no-console": "off",
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/app/**"],
+                "message": "app/ is the viewer: browser code, bundled by Vite, never imported by Node. The seam between them is the virtual manifest in src/vite/plugin.ts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // `src/lib` is the bottom of the package: path discovery, argv, encoding. It is
+      // imported by commands and by the Vite plugin, never the reverse — that direction
+      // is what lets `discover()` be the only thing that builds an id.
+      "files": ["src/lib/**/*.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/cli/**", "**/vite/**"],
+                "message": "src/lib is the bottom of the package — a command or the plugin imports it, not the other way round. Take the value as an argument instead."
+              },
+              {
+                "group": ["**/app/**"],
+                "message": "app/ is the viewer: browser code, bundled by Vite, never imported by Node."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The plugin runs inside Vite, in the dev server. A command is a process that
+      // exits; the two must not reach across.
+      "files": ["src/vite/**/*.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/cli/**"],
+                "message": "The Vite plugin is configuration, not a command. If it needs behaviour a command owns, pass it in as a hook — that is what `onSaved` is."
+              },
+              {
+                "group": ["**/app/**"],
+                "message": "app/ is the viewer: browser code, bundled by Vite, never imported by Node."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

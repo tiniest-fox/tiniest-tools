@@ -140,11 +140,22 @@ export function Gauge(props: Props) {
         */}
         <span
           className="at-gauge__handle"
-          style={{ top: `${BAR}px`, left: `calc(${pct}% - ${HANDLE / 2}px)`, width: `${HANDLE}px`, height: `${DROP}px` }}
+          style={{
+            top: `${BAR}px`,
+            left: `calc(${pct}% - ${HANDLE / 2}px)`,
+            width: `${HANDLE}px`,
+            height: `${DROP}px`,
+          }}
         >
           {/* SVG, because a CSS triangle cannot carry an outline — and hollow is
               what keeps it reading as a handle rather than a mark on the bar. */}
-          <svg width="100%" height="100%" viewBox={`0 0 ${HANDLE} ${DROP}`} aria-hidden focusable="false">
+          <svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${HANDLE} ${DROP}`}
+            aria-hidden
+            focusable="false"
+          >
             <polygon
               points={`${HANDLE / 2},1 ${HANDLE - 1},${DROP - 1} 1,${DROP - 1}`}
               strokeWidth={1.5}

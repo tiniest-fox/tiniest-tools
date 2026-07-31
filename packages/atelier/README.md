@@ -25,6 +25,11 @@ This writes an `atelier` launcher onto your PATH and copies the Claude skill to
 already on PATH, so it works from non-interactive shells — which is how an agent
 invokes it. Re-run it if you move this repo.
 
+Needs **Node 22.18 or newer**. The package is TypeScript and is run as TypeScript:
+Node strips the types and executes what is left, so there is no build step and
+nothing that can go stale between the source and what runs. `mise.toml` pins the
+version this is developed against.
+
 ## What it puts in a host repo
 
 ```
@@ -123,10 +128,27 @@ Paths are relative to the repo root.
 ## Layout of this package
 
 ```
-bin/atelier.js        entry point
+bin/atelier.ts        entry point
 src/cli/              new, dev, shot, list, init
-src/vite/             config + the plugin that bridges to a host repo's .atelier
+src/lib/              paths and ids, argv, the values wire format — no I/O policy
+src/vite/             config, the dev server, and the plugin that bridges to .atelier
 app/                  the viewer (chrome is plain CSS; variants get Tailwind)
 templates/            atelier.ts, the seeded variant, SKILL.md
 docs/controls.md      why the manifest is shaped the way it is
 ```
+
+Two halves that never import each other: `src/` is Node, `app/` is a browser
+bundle, and everything the viewer knows about a host repo arrives through the
+virtual manifest in `src/vite/plugin.ts`. Each has its own `tsconfig.json` and
+its own oxlint config, and both configs say why they differ where they do.
+
+## Working on atelier
+
+```sh
+pnpm verify     # fmt:check → tsc (both halves) → oxlint → knip. Must be silent.
+pnpm fmt        # oxfmt, in place
+pnpm lint:fix   # oxlint --fix
+```
+
+There is no test suite, and that is a decision rather than an omission — see
+`CLAUDE.md`. `verify` is what stands in for one, so it is held to zero warnings.

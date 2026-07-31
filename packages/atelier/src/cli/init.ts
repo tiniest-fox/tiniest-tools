@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { atelierDir, DIR, TEMPLATES } from '../lib/paths.js'
+import { isRecord } from '../lib/json.ts'
+import { atelierDir, DIR, TEMPLATES } from '../lib/paths.ts'
 
 const GITIGNORE_LINE = `${DIR}/`
 
@@ -15,25 +16,28 @@ const GITIGNORE_LINE = `${DIR}/`
  */
 const DERIVED_LINES = [`${DIR}/**/.shots/`, `${DIR}/.cache/`]
 
-const HEADINGS = {
+const HEADINGS: Record<string, string> = {
   [GITIGNORE_LINE]: '# atelier design explorations',
-  [DERIVED_LINES[0]]: '# derived, even if you commit the explorations themselves',
+  [`${DIR}/**/.shots/`]: '# derived, even if you commit the explorations themselves',
 }
 
 /**
  * Adds only what is missing, so a repo that already ran an older version picks
  * up the derived lines without its `.gitignore` being rewritten around them.
  */
-function ensureGitignore(root, notes) {
+function ensureGitignore(root: string, notes: string[]): void {
   const file = path.join(root, '.gitignore')
   const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
-  const lines = (existing ?? '').split('\n').map((l) => l.trim())
+  const lines = new Set((existing ?? '').split('\n').map((l) => l.trim()))
 
-  const wanted = lines.includes(GITIGNORE_LINE) || lines.includes(DIR) ? [] : [GITIGNORE_LINE]
-  const missing = [...wanted, ...DERIVED_LINES.filter((l) => !lines.includes(l))]
+  const wanted = lines.has(GITIGNORE_LINE) || lines.has(DIR) ? [] : [GITIGNORE_LINE]
+  const missing = [...wanted, ...DERIVED_LINES.filter((l) => !lines.has(l))]
   if (missing.length === 0) return
 
-  const block = missing.flatMap((line) => (HEADINGS[line] ? [HEADINGS[line], line] : [line]))
+  const block = missing.flatMap((line) => {
+    const heading = HEADINGS[line]
+    return heading === undefined ? [line] : [heading, line]
+  })
 
   if (existing === null) {
     fs.writeFileSync(file, `${block.join('\n')}\n`)
@@ -46,7 +50,7 @@ function ensureGitignore(root, notes) {
   notes.push(`.gitignore     + ${missing.join(', ')}`)
 }
 
-function ensureSkill(root, notes) {
+function ensureSkill(root: string, notes: string[]): void {
   const dest = path.join(root, '.claude', 'skills', 'atelier', 'SKILL.md')
   const source = path.join(TEMPLATES, 'SKILL.md')
   const next = fs.readFileSync(source, 'utf8')
@@ -59,33 +63,46 @@ function ensureSkill(root, notes) {
   notes.push(`${path.relative(root, dest)}  ${existed ? 'updated' : 'created'}`)
 }
 
+/** Every string in a JSON array, ignoring anything else that was in it. */
+function stringList(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((entry) => typeof entry === 'string') : []
+}
+
 /**
  * The host repo's tsconfig usually scopes itself to src/, but if it sweeps the
  * whole tree it will try to typecheck variants. Say so rather than editing it.
  */
-function warnTsconfig(root, notes) {
+function warnTsconfig(root: string, notes: string[]): void {
   const file = path.join(root, 'tsconfig.json')
   if (!fs.existsSync(file)) return
-  let config
+
+  let parsed: unknown
   try {
-    config = JSON.parse(fs.readFileSync(file, 'utf8').replace(/\/\/.*$/gm, ''))
+    parsed = JSON.parse(fs.readFileSync(file, 'utf8').replace(/\/\/.*$/gm, ''))
   } catch {
     return
   }
-  const include = config.include
-  const exclude = config.exclude ?? []
-  if (exclude.some((e) => e.includes(DIR))) return
+  if (!isRecord(parsed)) return
 
-  const sweeps = !include || include.some((p) => p === '.' || p.startsWith('**') || p === './')
+  if (stringList(parsed['exclude']).some((e) => e.includes(DIR))) return
+
+  const include = parsed['include']
+  const sweeps =
+    !Array.isArray(include) ||
+    stringList(include).some((p) => p === '.' || p.startsWith('**') || p === './')
   if (sweeps) {
-    notes.push(`note: tsconfig.json has no narrow "include" — add "${DIR}" to its "exclude" to keep variants out of \`tsc\``)
+    notes.push(
+      `note: tsconfig.json has no narrow "include" — add "${DIR}" to its "exclude" to keep variants out of \`tsc\``,
+    )
   }
 }
 
+export type InitResult = { dir: string; notes: string[] }
+
 /** Idempotent. Safe to call from every command. */
-export function ensureInit(cwd = process.cwd()) {
+export function ensureInit(cwd: string = process.cwd()): InitResult {
   const dir = atelierDir(cwd)
-  const notes = []
+  const notes: string[] = []
   const created = !fs.existsSync(dir)
 
   fs.mkdirSync(dir, { recursive: true })
@@ -93,15 +110,15 @@ export function ensureInit(cwd = process.cwd()) {
 
   // Both are generated: kept in step with the package rather than with the repo,
   // so a stale copy heals on the next command.
-  for (const [name, source] of [
-    ['atelier.ts', 'atelier.ts'],
+  for (const { name, template } of [
+    { name: 'atelier.ts', template: 'atelier.ts' },
     // Read by an agent working in here. Says that explorations are dated scratch
     // and must not be refactored to track the app — the one instinct most likely
     // to quietly destroy the record of why something was decided.
-    ['CLAUDE.md', 'scratch-CLAUDE.md'],
+    { name: 'CLAUDE.md', template: 'scratch-CLAUDE.md' },
   ]) {
     const dest = path.join(dir, name)
-    const next = fs.readFileSync(path.join(TEMPLATES, source), 'utf8')
+    const next = fs.readFileSync(path.join(TEMPLATES, template), 'utf8')
     if (fs.existsSync(dest) && fs.readFileSync(dest, 'utf8') === next) continue
     const existed = fs.existsSync(dest)
     fs.writeFileSync(dest, next)
@@ -115,7 +132,7 @@ export function ensureInit(cwd = process.cwd()) {
   return { dir, notes }
 }
 
-export async function init(argv, cwd) {
+export function init(_argv: string[], cwd: string): void {
   const { dir, notes } = ensureInit(cwd)
   console.log(`\n  atelier ready in ${path.relative(cwd, dir) || dir}\n`)
   for (const note of notes) console.log(`    ${note}`)

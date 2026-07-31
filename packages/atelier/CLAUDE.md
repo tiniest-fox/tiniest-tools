@@ -5,6 +5,17 @@ gallery chrome, `templates/` is what gets seeded into a host repo. `.atelier/` i
 scratch space for exploration: gitignored, but force-added here on purpose, because
 this repo's own mockups are the record of how the chrome was decided.
 
+**Run `pnpm verify` before you say something is done.** It is `oxfmt --check`, then
+`tsc` over both halves, then oxlint type-aware, then knip, and it is required to be
+silent — there is no test suite here to fall back on. Everything is TypeScript and
+Node runs it as TypeScript, so there is nothing to build; `bin/atelier.ts dev` works
+straight from a checkout.
+
+Both lint configs are commented with the reasoning behind every rule that differs
+between `src/` and `app/`. If one of them stops you, read the message it prints
+before working around it — several encode a boundary rather than a preference. And
+if you turn a rule off, say why in the config next to it, the way the others do.
+
 ## This is a work in progress
 
 The conventions in `templates/SKILL.md` and the seed variant are provisional. They were

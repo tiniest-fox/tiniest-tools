@@ -1,7 +1,15 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useDrag, type Offset } from '../lib/drag'
 import { useMenu } from '../lib/useMenu'
-import { defaults, sectionsOf, type Controls, type Primitive, type Values } from '../lib/controls'
+import {
+  defaults,
+  defaultValue,
+  sectionsOf,
+  type Controls,
+  type Primitive,
+  type Values,
+} from '../lib/controls'
+import { isRecord } from '../lib/json'
 import { encodeValues } from '../lib/state'
 import { Field } from './Field'
 import { Glyph } from './Glyph'
@@ -21,7 +29,37 @@ type Props = {
 /** Keep at least this much of the card on screen, whatever it is dragged at. */
 const KEEP_VISIBLE = 80
 
-export function Tweaks({ variantId, title, controls, values, onChange, offset, onMove, onClose }: Props) {
+/**
+ * What the save route answered, read only as far as the status line shows it.
+ * `res.json()` is `any`, and the two paths through this — a written file or a
+ * failure to write one — are the difference between "saved" and a red line, so
+ * neither should rest on an unchecked field.
+ */
+function readSave(body: unknown): { json: string; png: string | null } {
+  if (!isRecord(body) || body['ok'] !== true) {
+    const error = isRecord(body) && typeof body['error'] === 'string' ? body['error'] : null
+    throw new Error(error ?? 'save failed')
+  }
+  return {
+    json: typeof body['json'] === 'string' ? body['json'] : 'saved',
+    png: typeof body['png'] === 'string' ? body['png'] : null,
+  }
+}
+
+// Over the 100-line limit, like `App` and for the same reason: the panel is one
+// card — drag, clamp, save, copy, and a section per scope — and the parts of it
+// that could be lifted out are already in `Field` and `fields/`. See main.tsx.
+// oxlint-disable-next-line eslint/max-lines-per-function
+export function Tweaks({
+  variantId,
+  title,
+  controls,
+  values,
+  onChange,
+  offset,
+  onMove,
+  onClose,
+}: Props) {
   const [status, setStatus] = useState<{ text: string; tone?: 'error' } | null>(null)
   const [saving, setSaving] = useState(false)
   const cardRef = useRef<HTMLElement>(null)
@@ -64,11 +102,12 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
   }, [])
 
   const drag = useDrag({ initial: offset, clamp, onSettle: onMove })
+  const { reclamp } = drag
 
   // The stored offset was clamped against whatever window it was saved from.
   useLayoutEffect(() => {
-    drag.reclamp()
-  }, [drag.reclamp])
+    reclamp()
+  }, [reclamp])
 
   const sections = sectionsOf(controls)
 
@@ -91,9 +130,8 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ variantId, values }),
       })
-      const body = await res.json()
-      if (!body.ok) throw new Error(body.error ?? 'save failed')
-      setStatus({ text: body.png ? `${body.json}\n${body.png}` : body.json })
+      const saved = readSave(await res.json())
+      setStatus({ text: saved.png === null ? saved.json : `${saved.json}\n${saved.png}` })
     } catch (err) {
       setStatus({ text: (err as Error).message, tone: 'error' })
     } finally {
@@ -135,7 +173,12 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
         </span>
         <b>{title}</b>
         <span className="at-spacer" />
-        <button type="button" className="at-tweaks__close" aria-label="Close tweaks" onClick={onClose}>
+        <button
+          type="button"
+          className="at-tweaks__close"
+          aria-label="Close tweaks"
+          onClick={onClose}
+        >
           <Glyph name="close" size={12} />
         </button>
       </div>
@@ -155,9 +198,12 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
           <div className="at-group" key={section.scope ?? ''}>
             {section.scope && <div className="at-group__title">{section.scope}</div>}
             {section.entries.map(([key, control]) => {
-              const scoped = section.scope
+              // A knob the stored state has never held falls back to its own
+              // default, which is what `reconcile` would have put there anyway.
+              const stored = section.scope
                 ? ((values[section.scope] ?? {}) as Record<string, Primitive>)[key]
-                : (values[key] as Primitive)
+                : (values[key] as Primitive | undefined)
+              const scoped = stored ?? defaultValue(control)
               // Scoped, because two scopes may each declare a `radius`.
               const id = section.scope ? `${section.scope}.${key}` : key
               return (
@@ -178,7 +224,7 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
 
       <div className="at-tweaks__foot">
         <div className="at-tweaks__row">
-          <button className="at-btn at-btn--primary" onClick={save} disabled={saving}>
+          <button className="at-btn at-btn--primary" onClick={() => void save()} disabled={saving}>
             Save
           </button>
           <button
@@ -196,14 +242,16 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
         <div className="at-tweaks__row">
           <button
             className="at-btn"
-            onClick={() => copy(JSON.stringify({ variant: variantId, values }, null, 2), 'JSON')}
+            onClick={() =>
+              void copy(JSON.stringify({ variant: variantId, values }, null, 2), 'JSON')
+            }
           >
             Copy JSON
           </button>
           <button
             className="at-btn"
             onClick={() =>
-              copy(
+              void copy(
                 `${location.origin}${location.pathname}?v=${encodeURIComponent(variantId)}&s=${encodeValues(values)}`,
                 'link',
               )

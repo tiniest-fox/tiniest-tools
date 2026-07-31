@@ -1,10 +1,13 @@
 import fs from 'node:fs'
-import path from 'node:path'
 import { createRequire } from 'node:module'
-import react from '@vitejs/plugin-react'
+import path from 'node:path'
 import tailwind from '@tailwindcss/vite'
-import { APP_ROOT, PKG_ROOT, hostRoot } from '../lib/paths.js'
-import { atelierPlugin } from './plugin.js'
+import react from '@vitejs/plugin-react'
+import type { Alias, InlineConfig } from 'vite'
+import { messageOf } from '../lib/errors.ts'
+import { isRecord } from '../lib/json.ts'
+import { APP_ROOT, hostRoot, PKG_ROOT } from '../lib/paths.ts'
+import { atelierPlugin, type OnSaved } from './plugin.ts'
 
 const require = createRequire(import.meta.url)
 
@@ -13,19 +16,48 @@ const require = createRequire(import.meta.url)
  * resolve against the host's node_modules — a second React instance, and every
  * hook throws. Pin every React entry point to the copy the harness renders with.
  */
-function reactAlias() {
-  const ids = ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime']
-  return ids.map((id) => ({ find: new RegExp(`^${id.replace('/', '\\/')}$`), replacement: require.resolve(id) }))
+function reactAlias(): Alias[] {
+  const ids = [
+    'react',
+    'react-dom',
+    'react-dom/client',
+    'react/jsx-runtime',
+    'react/jsx-dev-runtime',
+  ]
+  return ids.map((id) => ({
+    find: new RegExp(`^${id.replace('/', '\\/')}$`),
+    replacement: require.resolve(id),
+  }))
+}
+
+/** The escape hatch's two answers, after the file has been read rather than trusted. */
+type UserConfig = { alias: Record<string, string>; css: string[] }
+
+/** Every string-valued entry, and nothing else. Both fields are paths. */
+function stringMap(raw: unknown): Record<string, string> {
+  if (!isRecord(raw)) return {}
+  return Object.fromEntries(
+    Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  )
 }
 
 /** Optional escape hatch: `.atelier/atelier.config.json` opts into host repo internals. */
-function readUserConfig(dir) {
+function readUserConfig(dir: string): UserConfig {
   const file = path.join(dir, 'atelier.config.json')
-  if (!fs.existsSync(file)) return {}
+  if (!fs.existsSync(file)) return { alias: {}, css: [] }
+
+  let parsed: unknown
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'))
+    parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
   } catch (err) {
-    throw new Error(`could not parse ${file}: ${err.message}`)
+    throw new Error(`could not parse ${file}: ${messageOf(err)}`, { cause: err })
+  }
+
+  if (!isRecord(parsed)) throw new Error(`${file} must contain a JSON object`)
+  const css = parsed['css']
+  return {
+    alias: stringMap(parsed['alias']),
+    css: Array.isArray(css) ? css.filter((entry) => typeof entry === 'string') : [],
   }
 }
 
@@ -34,11 +66,11 @@ function readUserConfig(dir) {
  * lives in the package. Generate an entry next to the variants instead so
  * `@source` can point at them with an absolute path.
  */
-function writeEntryCss(dir, userConfig) {
+function writeEntryCss(dir: string, userConfig: UserConfig): string {
   const cacheDir = path.join(dir, '.cache')
   fs.mkdirSync(cacheDir, { recursive: true })
 
-  const extra = (userConfig.css ?? [])
+  const extra = userConfig.css
     .map((p) => path.resolve(hostRoot(dir), p))
     .filter((p) => fs.existsSync(p))
     .map((p) => `@import ${JSON.stringify(p)};`)
@@ -59,11 +91,13 @@ function writeEntryCss(dir, userConfig) {
   return file
 }
 
-export function createViteConfig({ dir, port, onSaved }) {
+export type ViteConfigOptions = { dir: string; port: number; onSaved: OnSaved }
+
+export function createViteConfig({ dir, port, onSaved }: ViteConfigOptions): InlineConfig {
   const userConfig = readUserConfig(dir)
   const entryCss = writeEntryCss(dir, userConfig)
 
-  const userAlias = Object.entries(userConfig.alias ?? {}).map(([find, replacement]) => ({
+  const userAlias: Alias[] = Object.entries(userConfig.alias).map(([find, replacement]) => ({
     find,
     replacement: path.resolve(hostRoot(dir), replacement),
   }))

@@ -2,6 +2,7 @@ import { Component, StrictMode, useEffect, useState, type ReactNode } from 'reac
 import { createRoot } from 'react-dom/client'
 import { loaders } from 'virtual:atelier-manifest'
 import { propsOf, reconcile, type Controls, type Values } from './lib/controls'
+import { parseMessage } from './lib/messages'
 import { decodeValues } from './lib/state'
 import { checkControls, checkTags } from './lib/validate'
 import 'virtual:atelier-css'
@@ -10,7 +11,8 @@ type Loaded = { Component: React.ComponentType<Record<string, unknown>>; control
 
 const params = new URLSearchParams(location.search)
 const variantId = params.get('v') ?? ''
-const initialFromUrl = params.get('s') ? decodeValues(params.get('s')!) : null
+const seedParam = params.get('s')
+const initialFromUrl = seedParam === null ? null : decodeValues(seedParam)
 
 function applyTheme(theme: string) {
   const root = document.documentElement
@@ -49,25 +51,30 @@ const styles = {
  * is covered.
  */
 window.addEventListener('error', (event) => {
-  report(event.error?.message ?? event.message, false)
+  // `event.error` is `any` and is not always an Error — a `throw 'nope'` in a
+  // variant arrives here as a string, and `event.message` is what the browser
+  // wrote down about it either way.
+  const thrown: unknown = event.error
+  report(thrown instanceof Error ? thrown.message : event.message, false)
 })
 window.addEventListener('unhandledrejection', (event) => {
-  const reason = event.reason
-  report(reason instanceof Error ? reason.message : String(reason), false)
+  const reason: unknown = event.reason
+  if (reason instanceof Error) report(reason.message, false)
+  else report(typeof reason === 'string' ? reason : 'unhandled rejection', false)
 })
 
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null }
+  override state = { error: null as Error | null }
 
   static getDerivedStateFromError(error: Error) {
     return { error }
   }
 
-  componentDidCatch(error: Error) {
+  override componentDidCatch(error: Error) {
     report(error.message, true)
   }
 
-  render() {
+  override render() {
     if (this.state.error) {
       return (
         <pre style={{ margin: 0, padding: 24, whiteSpace: 'pre-wrap', ...styles }}>
@@ -88,18 +95,18 @@ function Frame() {
     const load = loaders[variantId]
     if (!load) {
       setFailure(`Unknown variant: ${variantId || '(none)'}`)
-      return
+      return undefined
     }
     let cancelled = false
     load()
       .then((mod) => {
         if (cancelled) return
-        const Component = mod.default as Loaded['Component'] | undefined
-        if (typeof Component !== 'function') {
+        const exported = mod['default'] as Loaded['Component'] | undefined
+        if (typeof exported !== 'function') {
           throw new Error('variant has no default export — it must `export default` a component')
         }
-        const controls = ((mod.controls as Controls) ?? {}) as Controls
-        setLoaded({ Component, controls })
+        const controls = (mod['controls'] ?? {}) as Controls
+        setLoaded({ Component: exported, controls })
         // The parent may have answered the handshake before this import
         // resolved. Reconcile onto whatever is already here rather than
         // resetting to defaults and losing the user's tweaks.
@@ -120,17 +127,17 @@ function Frame() {
 
   // The parent owns the knobs; this frame just renders whatever it is told.
   useEffect(() => {
-    if (parent === window) return
+    if (parent === window) return undefined
 
     let answered = false
     function onMessage(event: MessageEvent) {
-      const data = event.data
-      if (!data || typeof data !== 'object') return
-      if (data.type === 'atelier:values' && data.variantId === variantId) {
+      const message = parseMessage(event.data)
+      if (message === null) return
+      if (message.type === 'atelier:values' && message.variantId === variantId) {
         answered = true
-        setValues(data.values as Values)
+        setValues(message.values)
       }
-      if (data.type === 'atelier:theme') applyTheme(String(data.theme))
+      if (message.type === 'atelier:theme') applyTheme(message.theme)
     }
     window.addEventListener('message', onMessage)
 
@@ -187,7 +194,10 @@ function Frame() {
 
 applyTheme(params.get('theme') ?? 'light')
 
-createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')
+if (!root) throw new Error('frame.html has no #root to render into')
+
+createRoot(root).render(
   <StrictMode>
     <Frame />
   </StrictMode>,
