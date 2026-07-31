@@ -66,11 +66,21 @@ export function ensureInit(cwd = process.cwd()) {
   fs.mkdirSync(dir, { recursive: true })
   if (created) notes.push(`${DIR}/        created`)
 
-  const helper = path.join(dir, 'atelier.ts')
-  const helperSource = fs.readFileSync(path.join(TEMPLATES, 'atelier.ts'), 'utf8')
-  if (!fs.existsSync(helper) || fs.readFileSync(helper, 'utf8') !== helperSource) {
-    fs.writeFileSync(helper, helperSource)
-    if (!created) notes.push(`${DIR}/atelier.ts  updated`)
+  // Both are generated: kept in step with the package rather than with the repo,
+  // so a stale copy heals on the next command.
+  for (const [name, source] of [
+    ['atelier.ts', 'atelier.ts'],
+    // Read by an agent working in here. Says that explorations are dated scratch
+    // and must not be refactored to track the app — the one instinct most likely
+    // to quietly destroy the record of why something was decided.
+    ['CLAUDE.md', 'scratch-CLAUDE.md'],
+  ]) {
+    const dest = path.join(dir, name)
+    const next = fs.readFileSync(path.join(TEMPLATES, source), 'utf8')
+    if (fs.existsSync(dest) && fs.readFileSync(dest, 'utf8') === next) continue
+    const existed = fs.existsSync(dest)
+    fs.writeFileSync(dest, next)
+    if (!created) notes.push(`${DIR}/${name}  ${existed ? 'updated' : 'created'}`)
   }
 
   ensureGitignore(cwd, notes)
