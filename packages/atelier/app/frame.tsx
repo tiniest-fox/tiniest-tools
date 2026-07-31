@@ -1,8 +1,9 @@
 import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { loaders } from 'virtual:atelier-manifest'
-import { cssVariables, reconcile, type Controls, type Values } from './lib/controls'
+import { propsOf, reconcile, type Controls, type Values } from './lib/controls'
 import { decodeValues } from './lib/state'
+import { checkControls, checkTags } from './lib/validate'
 import 'virtual:atelier-css'
 
 type Loaded = { Component: React.ComponentType<Record<string, unknown>>; controls: Controls }
@@ -17,10 +18,35 @@ function applyTheme(theme: string) {
   root.style.colorScheme = theme === 'dark' ? 'dark' : 'light'
 }
 
-function applyVars(vars: Record<string, string>) {
-  const root = document.documentElement
-  for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value)
+/**
+ * `fatal` says whether anything is still on screen. A render or import error
+ * leaves the frame showing a stack; an error from a click handler leaves the
+ * design standing, so the index must not swap a working preview for a
+ * placeholder over one broken button.
+ */
+function report(message: string, fatal: boolean) {
+  parent.postMessage({ type: 'atelier:error', variantId, message, fatal }, '*')
 }
+
+const styles = {
+  font: '12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace',
+  color: '#b91c1c',
+  background: '#fef2f2',
+} as const
+
+/*
+ * Error boundaries see render, not the rest of the component's life — a variant
+ * that throws from an effect, a timer or a click handler would otherwise fail
+ * with nothing said anywhere. Registered before React mounts so the load itself
+ * is covered.
+ */
+window.addEventListener('error', (event) => {
+  report(event.error?.message ?? event.message, false)
+})
+window.addEventListener('unhandledrejection', (event) => {
+  const reason = event.reason
+  report(reason instanceof Error ? reason.message : String(reason), false)
+})
 
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
@@ -30,22 +56,13 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
   }
 
   componentDidCatch(error: Error) {
-    parent.postMessage({ type: 'atelier:error', variantId, message: error.message }, '*')
+    report(error.message, true)
   }
 
   render() {
     if (this.state.error) {
       return (
-        <pre
-          style={{
-            margin: 0,
-            padding: 24,
-            font: '12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace',
-            color: '#b91c1c',
-            background: '#fef2f2',
-            whiteSpace: 'pre-wrap',
-          }}
-        >
+        <pre style={{ margin: 0, padding: 24, whiteSpace: 'pre-wrap', ...styles }}>
           {this.state.error.stack ?? this.state.error.message}
         </pre>
       )
@@ -86,7 +103,7 @@ function Frame() {
       .catch((err: Error) => {
         if (cancelled) return
         setFailure(err.message)
-        parent.postMessage({ type: 'atelier:error', variantId, message: err.message }, '*')
+        report(err.message, true)
       })
     return () => {
       cancelled = true
@@ -127,25 +144,26 @@ function Frame() {
 
   useEffect(() => {
     if (!loaded) return
-    applyVars(cssVariables(loaded.controls, values))
     // Signals to `atelier shot` that the variant has painted with real values.
     document.documentElement.setAttribute('data-atelier-ready', 'true')
+
+    /*
+     * The manifest and the markup are only both in hand here. Parked on the
+     * window as well as posted, so `atelier shot` can read it out of a page it
+     * loaded directly — which is what puts these in front of the agent during
+     * its own review, before the user ever sees the design.
+     */
+    const issues = [...checkControls(loaded.controls), ...checkTags(loaded.controls, document)]
+    ;(window as { __atelierLint?: string[] }).__atelierLint = issues
+    if (issues.length > 0) {
+      parent.postMessage({ type: 'atelier:lint', variantId, issues }, '*')
+      for (const issue of issues) console.warn(`atelier: ${variantId} — ${issue}`)
+    }
   }, [loaded, values])
 
   if (failure) {
     return (
-      <pre
-        style={{
-          margin: 0,
-          padding: 24,
-          font: '12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace',
-          color: '#b91c1c',
-          background: '#fef2f2',
-          whiteSpace: 'pre-wrap',
-        }}
-      >
-        {failure}
-      </pre>
+      <pre style={{ margin: 0, padding: 24, whiteSpace: 'pre-wrap', ...styles }}>{failure}</pre>
     )
   }
 
@@ -154,7 +172,7 @@ function Frame() {
   const { Component: Variant } = loaded
   return (
     <Boundary>
-      <Variant {...values} />
+      <Variant {...propsOf(loaded.controls, values)} />
     </Boundary>
   )
 }

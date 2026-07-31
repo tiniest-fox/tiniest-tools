@@ -47,6 +47,12 @@ export async function captureVariant(browser, { baseUrl, variantId, values, widt
   })
   await page.waitForTimeout(150) // let fonts and transitions settle
 
+  // The frame checked its own manifest against what it rendered. Reported here
+  // alongside page errors so it lands in the agent's own review of its work,
+  // rather than waiting for the user to move a knob that does nothing.
+  const lint = await page.evaluate(() => window.__atelierLint ?? []).catch(() => [])
+  errors.push(...lint)
+
   fs.mkdirSync(path.dirname(out), { recursive: true })
   await page.screenshot({ path: out, fullPage: Boolean(fullPage) })
   await page.close()
@@ -60,11 +66,20 @@ export async function shot(argv, cwd) {
   const projects = discover(dir)
   if (projects.length === 0) throw new Error('no variants found — run `atelier new <project>` first')
 
+  // `--set heading.size=32` reaches into a scope. One dot, because the manifest
+  // is one level deep.
   const overrides = {}
   for (const pair of asList(flags.set)) {
     const index = String(pair).indexOf('=')
     if (index < 0) throw new Error(`--set expects key=value, got "${pair}"`)
-    overrides[String(pair).slice(0, index)] = parseSetValue(String(pair).slice(index + 1))
+    const key = String(pair).slice(0, index)
+    const value = parseSetValue(String(pair).slice(index + 1))
+    const dot = key.indexOf('.')
+    if (dot < 0) overrides[key] = value
+    else {
+      const scope = key.slice(0, dot)
+      overrides[scope] = { ...(overrides[scope] ?? {}), [key.slice(dot + 1)]: value }
+    }
   }
 
   // --all sweeps every round; a bare ref means the latest one, which is almost

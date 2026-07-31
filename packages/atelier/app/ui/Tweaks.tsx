@@ -1,13 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useDrag, type Offset } from '../lib/drag'
 import {
+  colorSwatch,
   defaults,
-  groupsOf,
   labelFor,
-  optionLabel,
-  optionValue,
+  sectionsOf,
   type Control,
   type Controls,
+  type Primitive,
   type Values,
 } from '../lib/controls'
 import { encodeValues } from '../lib/state'
@@ -25,6 +25,9 @@ type Props = {
   onClose: () => void
 }
 
+/** Beyond this a row of buttons stops reading as a set and starts wrapping. */
+const SEGMENTED_MAX = 4
+
 function Field({
   name,
   control,
@@ -33,8 +36,8 @@ function Field({
 }: {
   name: string
   control: Control
-  value: string | number | boolean
-  onChange: (v: string | number | boolean) => void
+  value: Primitive
+  onChange: (v: Primitive) => void
 }) {
   const label = labelFor(name, control)
 
@@ -50,18 +53,22 @@ function Field({
     )
   }
 
-  const unit = 'unit' in control && control.unit ? control.unit : ''
+  const unit = control.type === 'range' && control.unit ? control.unit : ''
+  // Options are named, and the name is what gets recorded — so it is also what
+  // the panel shows. `lg` is the word the handoff will use; `1.5rem` is not.
+  const named = control.type === 'enum' || (control.type === 'color' && control.options)
 
   return (
     <div className="at-field">
       <div className="at-field__head">
         <span className="at-field__label">{label}</span>
-        {(control.type === 'range' || control.type === 'number') && (
+        {control.type === 'range' && (
           <span className="at-field__value">
             {value}
             {unit}
           </span>
         )}
+        {named && <span className="at-field__value">{String(value)}</span>}
       </div>
 
       {control.type === 'range' && (
@@ -75,38 +82,60 @@ function Field({
         />
       )}
 
-      {control.type === 'number' && (
-        <input
-          type="number"
-          min={control.min}
-          max={control.max}
-          step={control.step ?? 1}
-          value={Number(value)}
-          onChange={(e) => onChange(Number(e.target.value))}
-        />
-      )}
+      {control.type === 'color' &&
+        (control.options ? (
+          <div className="at-chips">
+            {Object.entries(control.options).map(([option, spec]) => (
+              <button
+                key={option}
+                type="button"
+                className="at-chips__swatch"
+                title={option}
+                aria-label={option}
+                aria-pressed={String(value) === option}
+                data-on={String(value) === option || undefined}
+                style={{ background: colorSwatch(spec) }}
+                onClick={() => onChange(option)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="at-swatch">
+            <input type="color" value={String(value)} onChange={(e) => onChange(e.target.value)} />
+            <input
+              type="text"
+              value={String(value)}
+              spellCheck={false}
+              onChange={(e) => onChange(e.target.value)}
+            />
+          </div>
+        ))}
 
-      {control.type === 'color' && (
-        <div className="at-swatch">
-          <input type="color" value={String(value)} onChange={(e) => onChange(e.target.value)} />
-          <input
-            type="text"
-            value={String(value)}
-            spellCheck={false}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        </div>
-      )}
-
-      {control.type === 'select' && (
-        <select value={String(value)} onChange={(e) => onChange(e.target.value)}>
-          {control.options.map((option) => (
-            <option key={optionValue(option)} value={optionValue(option)}>
-              {optionLabel(option)}
-            </option>
-          ))}
-        </select>
-      )}
+      {control.type === 'enum' &&
+        (Object.keys(control.options).length <= SEGMENTED_MAX ? (
+          <div className="at-chips">
+            {Object.keys(control.options).map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="at-chips__item"
+                aria-pressed={String(value) === option}
+                data-on={String(value) === option || undefined}
+                onClick={() => onChange(option)}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <select value={String(value)} onChange={(e) => onChange(e.target.value)}>
+            {Object.keys(control.options).map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        ))}
 
       {control.type === 'text' &&
         (control.multiline ? (
@@ -166,7 +195,14 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
     drag.reclamp()
   }, [drag.reclamp])
 
-  const groups = groupsOf(controls)
+  const sections = sectionsOf(controls)
+
+  /** One knob, in the subject or in a scope. Scopes are one level, so this is too. */
+  const set = (scope: string | null, key: string, next: Primitive) => {
+    if (!scope) return onChange({ ...values, [key]: next })
+    const current = (values[scope] ?? {}) as Record<string, Primitive>
+    onChange({ ...values, [scope]: { ...current, [key]: next } })
+  }
 
   async function save() {
     setSaving(true)
@@ -224,25 +260,33 @@ export function Tweaks({ variantId, title, controls, values, onChange, offset, o
       </div>
 
       <div className="at-tweaks__body">
-        {groups.length === 0 && (
+        {sections.length === 0 && (
           <div className="at-group">
             <div className="at-field__hint">
               This variant exports no <code>controls</code>, so there is nothing to tweak.
             </div>
           </div>
         )}
-        {groups.map(([group, entries]) => (
-          <div className="at-group" key={group}>
-            <div className="at-group__title">{group}</div>
-            {entries.map(([key, control]) => (
-              <Field
-                key={key}
-                name={key}
-                control={control}
-                value={values[key]}
-                onChange={(v) => onChange({ ...values, [key]: v })}
-              />
-            ))}
+        {/* The unscoped section is the design itself and needs no heading — the
+            card is already titled with its name. A heading below it names a part
+            of the design you could point at on screen. */}
+        {sections.map((section) => (
+          <div className="at-group" key={section.scope ?? ''}>
+            {section.scope && <div className="at-group__title">{section.scope}</div>}
+            {section.entries.map(([key, control]) => {
+              const scoped = section.scope
+                ? ((values[section.scope] ?? {}) as Record<string, Primitive>)[key]
+                : (values[key] as Primitive)
+              return (
+                <Field
+                  key={key}
+                  name={key}
+                  control={control}
+                  value={scoped}
+                  onChange={(v) => set(section.scope, key, v)}
+                />
+              )
+            })}
           </div>
         ))}
       </div>

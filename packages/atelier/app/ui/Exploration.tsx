@@ -1,5 +1,5 @@
 import type { ManifestVariant } from 'virtual:atelier-manifest'
-import { describe, type Controls, type Meta, type Values } from '../lib/controls'
+import { describe, sectionsOf, type Controls, type Meta, type Values } from '../lib/controls'
 import { useElementSize } from '../lib/useElementSize'
 import { VariantFrame } from './VariantFrame'
 
@@ -9,10 +9,12 @@ const RENDER_HEIGHT = 850
 
 function Preview({
   variantId,
+  label,
   values,
   theme,
 }: {
   variantId: string
+  label: string
   values: Values
   theme: 'light' | 'dark'
 }) {
@@ -30,6 +32,7 @@ function Preview({
           height={RENDER_HEIGHT}
           scale={scale}
           interactive={false}
+          label={label}
         />
       )}
     </div>
@@ -65,7 +68,12 @@ export function Exploration({
     <div className="at-grid" style={{ ['--columns' as string]: columns }}>
       {variants.map((variant, i) => {
         const about = describe(variant.name, metaMap[variant.id])
-        const knobs = Object.keys(controlsMap[variant.id] ?? {}).length
+        // Scopes are not knobs — a manifest of three scopes holding four each
+        // is twelve things to turn, and saying "3" would undersell it.
+        const knobs = sectionsOf(controlsMap[variant.id] ?? {}).reduce(
+          (n, section) => n + section.entries.length,
+          0,
+        )
 
         return (
           <article
@@ -103,7 +111,12 @@ export function Exploration({
               </div>
             </div>
 
-            <Preview variantId={variant.id} values={valuesMap[variant.id] ?? {}} theme={theme} />
+            <Preview
+              variantId={variant.id}
+              label={about.name}
+              values={valuesMap[variant.id] ?? {}}
+              theme={theme}
+            />
           </article>
         )
       })}

@@ -125,6 +125,24 @@ function App() {
     }
   }, [version])
 
+  /*
+   * Manifest problems the frame found — a default that is not one of its own
+   * options, a scope with nothing on screen to point at. Surfaced in the
+   * console rather than in the chrome: these are notes to whoever is writing
+   * the design, and the person looking at the gallery is usually not them.
+   */
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      const data = event.data
+      if (!data || typeof data !== 'object' || data.type !== 'atelier:lint') return
+      const variant = designs.find((v) => v.id === data.variantId)
+      const name = variant ? describe(variant.name, metaMap[variant.id]).name : data.variantId
+      for (const issue of data.issues as string[]) console.warn(`atelier · ${name} — ${issue}`)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [designs, metaMap])
+
   useEffect(() => {
     const params = new URLSearchParams()
     if (roundId) params.set('p', roundId)

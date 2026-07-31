@@ -32,7 +32,7 @@ orkestra/
   .gitignore                          + one line:  .atelier/
   .claude/skills/atelier/SKILL.md     the agent's instructions
   .atelier/                           ignored — all exploration lives here
-    atelier.ts                        control types + presets (generated)
+    atelier.ts                        the control manifest's types (generated)
     CLAUDE.md                         what this directory is (generated)
     2026-07/
       checkout-flow/
@@ -53,7 +53,7 @@ Three exports — `meta` says what the design *is*, `controls` says what can be 
 and the component renders it:
 
 ```tsx
-import { defineControls, defineMeta, palette, spacing, typography, type Props } from 'atelier'
+import { defineControls, defineMeta, type Props } from 'atelier'
 
 export const meta = defineMeta({
   name: 'Quiet Ledger',
@@ -62,24 +62,40 @@ export const meta = defineMeta({
 })
 
 export const controls = defineControls({
-  layout: { type: 'select', options: ['stack', 'split'], default: 'split' },
-  columns: { type: 'range', min: 1, max: 4, step: 1, default: 3 },
-  ...typography(),
-  ...palette(),
-  ...spacing(),
+  // The subject's own knobs.
+  pad: { type: 'enum', options: { sm: 'p-3', md: 'p-5', lg: 'p-8' }, default: 'md' },
+  measure: { type: 'range', min: 480, max: 1200, step: 20, unit: 'px', default: 880 },
+
+  // A scope: a part of the design that needs its own answers.
+  heading: {
+    size: { type: 'range', min: 24, max: 64, step: 1, unit: 'px', default: 38 },
+    color: { type: 'color', default: '#18181b' },
+  },
 })
 
-export default function Variant({ layout, columns }: Props<typeof controls>) {
-  return <div style={{ fontSize: 'var(--fontSize)', color: 'var(--ink)' }}>…</div>
+export default function Variant({ pad, measure, heading }: Props<typeof controls>) {
+  return (
+    <div className={pad} style={{ maxWidth: `${measure}px` }}>
+      <h1 style={{ fontSize: `${heading.size}px`, color: heading.color }} data-atelier="heading">…</h1>
+    </div>
+  )
 }
 ```
 
-Every control reaches the component twice: as a **prop** (for branching) and as a
-**CSS variable** of the same name (for styling, no prop drilling). Ranges carry their
-`unit` into the variable, so `--fontSize` is `18px`, not `18`.
+Values reach the component **as props and nothing else** — no CSS variables, no second
+channel. The manifest is one level deep: its root is the thing being designed, and a
+nested object is a *scope*, a named part of it that must also appear in the markup as
+`data-atelier="<name>"`. That attribute is what ties a panel section to the thing on
+screen it controls, and it is checked in both directions.
 
-Control types: `range`, `number`, `color`, `select`, `toggle`, `text`. All accept
-`label`, `group`, and `hint`. Panel order follows declaration order.
+Control types: `range`, `color`, `enum`, `toggle`, `text`. All accept `label` and
+`hint`; panel order follows declaration order.
+
+Options are maps — `{ sm: 'text-sm', lg: 'text-lg' }`. The name is what the panel shows
+and what the saved JSON records; the value is what the component receives. Whether a
+knob has options is the whole difference between designing in an open space and picking
+from a system that has already decided. `unit` is display-only: the panel's suffix, not
+something appended to the value.
 
 ## Viewing
 
@@ -112,4 +128,5 @@ src/cli/              new, dev, shot, list, init
 src/vite/             config + the plugin that bridges to a host repo's .atelier
 app/                  the viewer (chrome is plain CSS; variants get Tailwind)
 templates/            atelier.ts, the seeded variant, SKILL.md
+docs/controls.md      why the manifest is shaped the way it is
 ```

@@ -1,13 +1,24 @@
 /**
  * The control manifest is the contract between a variant file and the panel.
  * A variant exports `controls`; everything the panel renders is derived from it.
+ *
+ * A manifest is one level deep. Its root is the thing being designed; a nested
+ * object is a *scope* — a named part of it, which must also appear in the markup
+ * as `data-atelier="<name>"`.
+ *
+ * Two representations travel around, and keeping them apart matters:
+ *
+ *   - **State** — what the panel edits, what localStorage and the URL carry, and
+ *     what `saved/<variant>.json` records. For a control with `options`, this is
+ *     the option's *name* (`radius: "lg"`), because that is the word the design
+ *     system uses and the word the handoff has to say.
+ *   - **Props** — what the component is handed. `propsOf` resolves names through
+ *     the options map, so the component receives `"rounded-lg"`.
  */
 
 export type ControlBase = {
   /** Human label. Defaults to a title-cased version of the key. */
   label?: string
-  /** Panel section this control is filed under. Defaults to "Options". */
-  group?: string
   /** Extra help text under the control. */
   hint?: string
 }
@@ -17,26 +28,28 @@ export type RangeControl = ControlBase & {
   min: number
   max: number
   step?: number
-  /** Appended when the value is exposed as a CSS variable, e.g. "px" or "rem". */
+  /** Display-only: the suffix shown beside the number. Designs compose their own units. */
   unit?: string
   default: number
 }
 
-export type NumberControl = ControlBase & {
-  type: 'number'
-  min?: number
-  max?: number
-  step?: number
-  unit?: string
-  default: number
+/** `name: value` — the name is recorded, the value is what the component gets. */
+export type Options = Record<string, string>
+
+/** A colour whose value is not itself a colour has to say what it looks like. */
+export type ColorOption = string | { value: string; swatch: string }
+export type ColorOptions = Record<string, ColorOption>
+
+export type ColorControl = ControlBase & {
+  type: 'color'
+  /** Present → a fixed palette. Absent → a free picker. */
+  options?: ColorOptions
+  default: string
 }
 
-export type ColorControl = ControlBase & { type: 'color'; default: string }
-
-export type SelectOption = string | { value: string; label?: string }
-export type SelectControl = ControlBase & {
-  type: 'select'
-  options: SelectOption[]
+export type EnumControl = ControlBase & {
+  type: 'enum'
+  options: Options
   default?: string
 }
 
@@ -50,16 +63,33 @@ export type TextControl = ControlBase & {
   multiline?: boolean
 }
 
-export type Control =
-  | RangeControl
-  | NumberControl
-  | ColorControl
-  | SelectControl
-  | ToggleControl
-  | TextControl
+export type Control = RangeControl | ColorControl | EnumControl | ToggleControl | TextControl
 
-export type Controls = Record<string, Control>
-export type Values = Record<string, string | number | boolean>
+export type Scope = Record<string, Control>
+export type Controls = Record<string, Control | Scope>
+
+export type Primitive = string | number | boolean
+export type Values = Record<string, Primitive | Record<string, Primitive>>
+
+export const CONTROL_TYPES = ['range', 'color', 'enum', 'toggle', 'text'] as const
+
+/**
+ * A control is anything carrying one of the five type tags; everything else at
+ * the root is a scope. Nothing declares which it is — the shape says it.
+ */
+export function isControl(node: unknown): node is Control {
+  if (!node || typeof node !== 'object') return false
+  const type = (node as { type?: unknown }).type
+  return typeof type === 'string' && (CONTROL_TYPES as readonly string[]).includes(type)
+}
+
+export function isScope(node: unknown): node is Scope {
+  return Boolean(node) && typeof node === 'object' && !isControl(node)
+}
+
+function isRecord(value: unknown): value is Record<string, Primitive> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
 
 /**
  * A variant's optional `meta` export. Nothing here is required — it exists so a
@@ -102,37 +132,104 @@ export function minWidthOf(meta: Meta | undefined | null): number {
   return meta.desktopOnly ? 1024 : 0
 }
 
-export function optionValue(o: SelectOption): string {
-  return typeof o === 'string' ? o : o.value
+export function colorValue(option: ColorOption): string {
+  return typeof option === 'string' ? option : option.value
 }
 
-export function optionLabel(o: SelectOption): string {
-  return typeof o === 'string' ? o : (o.label ?? o.value)
+/** What the panel paints in the chip. Falls back to the value when it is a colour. */
+export function colorSwatch(option: ColorOption): string {
+  return typeof option === 'string' ? option : option.swatch
 }
 
-export function defaultValue(control: Control): string | number | boolean {
-  if (control.type === 'select') {
-    return control.default ?? optionValue(control.options[0])
+/** The options of a control, in a single shape, or null if it has none. */
+export function optionsOf(control: Control): ColorOptions | null {
+  if (control.type === 'enum') return control.options
+  if (control.type === 'color') return control.options ?? null
+  return null
+}
+
+export function defaultValue(control: Control): Primitive {
+  const options = optionsOf(control)
+  if (options) {
+    const names = Object.keys(options)
+    const declared = control.type === 'enum' || control.type === 'color' ? control.default : undefined
+    return declared !== undefined && declared in options ? declared : (names[0] ?? '')
   }
+  if (control.type === 'enum') return ''
   return control.default
 }
 
 export function defaults(controls: Controls): Values {
   const out: Values = {}
-  for (const [key, control] of Object.entries(controls)) {
-    out[key] = defaultValue(control)
+  for (const [key, node] of Object.entries(controls)) {
+    if (isControl(node)) out[key] = defaultValue(node)
+    else {
+      const scope: Record<string, Primitive> = {}
+      for (const [inner, control] of Object.entries(node)) {
+        if (isControl(control)) scope[inner] = defaultValue(control)
+      }
+      out[key] = scope
+    }
   }
   return out
 }
 
-/** Merge stored values over defaults, dropping keys whose control no longer exists. */
+/**
+ * Merge stored state over defaults, dropping anything whose control no longer
+ * exists. Walks one level, because the manifest is one level.
+ */
 export function reconcile(controls: Controls, stored: Values | null | undefined): Values {
   const base = defaults(controls)
   if (!stored) return base
-  for (const key of Object.keys(base)) {
-    if (key in stored) base[key] = stored[key]
+
+  for (const [key, node] of Object.entries(controls)) {
+    const saved = stored[key]
+    if (saved === undefined) continue
+
+    if (isControl(node)) {
+      if (!isRecord(saved)) base[key] = saved as Primitive
+      continue
+    }
+    if (!isRecord(saved)) continue
+    const scope = base[key] as Record<string, Primitive>
+    for (const inner of Object.keys(scope)) {
+      if (inner in saved) scope[inner] = saved[inner]
+    }
   }
   return base
+}
+
+/**
+ * Resolve state into the props the component receives: option names become the
+ * values they stand for, everything else passes through.
+ *
+ * A name with no matching option falls through as itself — a URL or a saved file
+ * can outlive the manifest that wrote it, and a stale knob should look wrong
+ * rather than blank the design.
+ */
+function resolve(control: Control, value: Primitive | undefined): Primitive {
+  const fallback = value === undefined ? defaultValue(control) : value
+  const options = optionsOf(control)
+  if (!options) return fallback
+  const option = options[String(fallback)]
+  return option === undefined ? fallback : colorValue(option)
+}
+
+export function propsOf(controls: Controls, values: Values): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, node] of Object.entries(controls)) {
+    if (isControl(node)) {
+      out[key] = resolve(node, values[key] as Primitive | undefined)
+      continue
+    }
+    const saved = isRecord(values[key]) ? (values[key] as Record<string, Primitive>) : {}
+    const scope: Record<string, Primitive> = {}
+    for (const [inner, control] of Object.entries(node)) {
+      if (isControl(control)) scope[inner] = resolve(control, saved[inner])
+    }
+    out[key] = scope
+  }
+  return out
 }
 
 /** "checkout-summary" / "checkoutSummary" → "Checkout summary". */
@@ -147,24 +244,37 @@ export function labelFor(key: string, control: Control): string {
   return control.label ?? titleCase(key)
 }
 
-/** Values are handed to variants twice: as props, and as CSS custom properties. */
-export function cssVariables(controls: Controls, values: Values): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const [key, control] of Object.entries(controls)) {
-    const value = values[key]
-    if (value === undefined) continue
-    const unit = 'unit' in control && control.unit ? control.unit : ''
-    out[`--${key}`] = typeof value === 'number' ? `${value}${unit}` : String(value)
+/**
+ * The panel's sections, in declaration order: the subject's own knobs first,
+ * then one section per scope.
+ *
+ * There is no cosmetic grouping. A heading in the panel names a thing you can
+ * point at on screen — which is what makes clicking the thing to reach its knobs
+ * possible at all.
+ */
+export type Section = { scope: string | null; entries: Array<[string, Control]> }
+
+export function sectionsOf(controls: Controls): Section[] {
+  const root: Section = { scope: null, entries: [] }
+  const scopes: Section[] = []
+
+  for (const [key, node] of Object.entries(controls)) {
+    if (isControl(node)) {
+      root.entries.push([key, node])
+      continue
+    }
+    const entries = Object.entries(node).filter((entry): entry is [string, Control] =>
+      isControl(entry[1]),
+    )
+    scopes.push({ scope: key, entries })
   }
-  return out
+
+  return root.entries.length > 0 ? [root, ...scopes] : scopes
 }
 
-export function groupsOf(controls: Controls): Array<[string, Array<[string, Control]>]> {
-  const groups = new Map<string, Array<[string, Control]>>()
-  for (const entry of Object.entries(controls)) {
-    const group = entry[1].group ?? 'Options'
-    if (!groups.has(group)) groups.set(group, [])
-    groups.get(group)!.push(entry)
-  }
-  return [...groups.entries()]
+/** Every scope declared by a manifest, in declaration order. */
+export function scopesOf(controls: Controls): string[] {
+  return Object.entries(controls)
+    .filter(([, node]) => !isControl(node))
+    .map(([key]) => key)
 }

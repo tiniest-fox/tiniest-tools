@@ -10,6 +10,9 @@ tweaks knobs in a side panel, and saves the state they like as JSON.
 
 Spend your effort on the design. The harness handles display, controls, and saving.
 
+**A knob is one line; a round trip is a message, a rebuild, and a reload of the user's
+attention.** Expose knobs generously. Scope is what keeps that survivable.
+
 ## Workflow
 
 1. **Create a project** — one project per design question. Name the designs as you
@@ -51,7 +54,9 @@ Spend your effort on the design. The harness handles display, controls, and savi
    ```
 
    Writes PNGs to `.atelier/<month>/checkout-flow/<round>/.shots/`. Read them, critique
-   them honestly, and fix what is wrong. Do this before handing anything to the user.
+   them honestly, and fix what is wrong. It also prints anything wrong with the
+   manifests — a default that is not one of its own options, a scope with nothing on
+   screen to point at. Do this before handing anything to the user.
 
 4. **Serve it and hand over the URL.**
 
@@ -68,12 +73,37 @@ Spend your effort on the design. The harness handles display, controls, and savi
    for the exact values they landed on, and implement the real thing in the actual
    source tree. `.atelier/` is scratch space — production code never lives there.
 
+## Where the design lives
+
+Two questions decide almost everything about how you write a variant.
+
+|  | screen | component |
+|---|---|---|
+| **open space** — tokens still in flight | a greenfield page | the design system itself |
+| **closed space** — tokens already decided | — | a new component · a change to one |
+
+You never declare which one you are in. **Options do.** A knob with `options` offers a
+choice the system already made; a knob without them offers a free value. That is the
+whole distinction, and it is expressed once, in the manifest.
+
+### Copy the subject, import its neighbours
+
+Never recreate a component from memory. Copy the thing you are changing into the
+variant file, because you need to reach inside it, and import everything around it from
+the real repo — that is what `.atelier/atelier.config.json` is for.
+
+### Expose the internals of the subject, the API of everything else
+
+Designing the button? `pad`, `radius`, `text` are knobs. Designing a modal that
+*contains* a button? The button is `variant="outline"`, and its padding is a different
+project. This is the rule that decides what belongs in the manifest.
+
 ## The variant format
 
 Three exports. That is the entire contract.
 
 ```tsx
-import { defineControls, defineMeta, palette, spacing, typography, type Props } from 'atelier'
+import { defineControls, defineMeta, type Props } from 'atelier'
 
 export const meta = defineMeta({
   name: 'Quiet Ledger',
@@ -82,30 +112,97 @@ export const meta = defineMeta({
 })
 
 export const controls = defineControls({
-  // Put design-specific knobs first — the panel preserves this order.
-  layout: { type: 'select', options: ['stack', 'split'], default: 'split' },
-  columns: { type: 'range', min: 1, max: 4, step: 1, default: 3 },
-  showMeta: { type: 'toggle', default: true },
-  heading: { type: 'text', default: 'Everything in one place' },
+  // The subject's own knobs, unscoped.
+  radius: { type: 'enum', options: { sharp: 'rounded-none', soft: 'rounded-md', pill: 'rounded-full' }, default: 'soft' },
+  pad: { type: 'enum', options: { sm: 'px-3 py-1.5', md: 'px-4 py-2', lg: 'px-5 py-3' }, default: 'md' },
 
-  ...typography(),          // fontSize, lineHeight, letterSpacing, weight, family
-  ...palette({ accent: '#0f766e' }),  // ink, muted, bg, surface, accent — overridable
-  ...spacing(),             // gap, padding, radius, maxWidth
+  // A scope: a part of the design that needs its own answers.
+  solid: {
+    bg: { type: 'color', options: { brand: { value: 'bg-brand-600', swatch: '#4f46e5' } }, default: 'brand' },
+    label: { type: 'color', options: { white: { value: 'text-white', swatch: '#ffffff' } }, default: 'white' },
+  },
 })
 
-export default function Variant({ layout, columns, showMeta, heading }: Props<typeof controls>) {
-  return <div style={{ fontSize: 'var(--fontSize)', color: 'var(--ink)' }}>…</div>
+export default function Variant({ radius, pad, solid }: Props<typeof controls>) {
+  return (
+    <button className={`${radius} ${pad} ${solid.bg} ${solid.label}`} data-atelier="solid">
+      Continue
+    </button>
+  )
 }
 ```
 
-Every control value reaches the component **twice**:
+Values reach the component **as props and nothing else**. There are no CSS variables and
+no second channel. If you need a variable — for `:hover`, `:focus`, a media query or a
+pseudo-element — declare the one you need where you need it:
 
-- as a **prop** — use for structural decisions (`layout === 'split' ? … : …`)
-- as a **CSS variable** of the same name — `var(--fontSize)`, `var(--ink)`. Ranges
-  with a `unit` come through with the unit attached (`18px`, not `18`).
+```tsx
+<div style={{ '--accent': accent } as CSSProperties} className="hover:bg-[var(--accent)]">
+```
 
-Prefer CSS variables for styling and props for branching. Deep children then respond
-to the knobs without prop drilling.
+### The manifest is one level deep
+
+The root of the manifest **is the thing you are designing**. In a button project,
+unscoped means the button.
+
+Scope when two things on screen need different values for the same knob — otherwise the
+knob is a property of the subject, and scoping it just adds a word. On a greenfield page
+the scopes are roles (`heading`, `body`, `cta`), not components. Two levels means the
+design has a nesting problem; the harness will tell you so.
+
+### Every scope must be tagged
+
+```tsx
+<h1 data-atelier="heading">
+```
+
+The attribute is what connects a panel section to the thing it controls. Declaring a
+scope is the opt-in: it asserts there is a thing on screen, so it has to be named there.
+`atelier shot` checks both directions — a scope with no tag, and a tag with no scope.
+
+It is not an id. A scope appearing in four cells of a specimen grid tags all four.
+
+### Control types
+
+| type | fields | the component receives |
+|---|---|---|
+| `range` | `min`, `max`, `step?`, `unit?`, `default` | number |
+| `color` | `options?`, `default` | string |
+| `enum` | `options`, `default?` | string |
+| `toggle` | `default` | boolean |
+| `text` | `default`, `placeholder?`, `multiline?` | string |
+
+All accept `label` and `hint`.
+
+**`unit` is display-only** — it is the suffix the panel shows next to the number. The
+component gets a bare number and composes its own units: `` fontSize: `${size}px` ``.
+
+**Options are maps**, `name: value`. The name is what the panel shows and what the saved
+JSON records; the value is what the component receives.
+
+```tsx
+size: { type: 'enum', options: { sm: 'text-sm', lg: 'text-lg' }, default: 'sm' }
+```
+
+The user picks `lg`; the component gets `text-lg`; the saved file says `"size": "lg"`.
+That file is what you implement from, so it speaks the design system's vocabulary rather
+than repeating class strings you already wrote down here.
+
+**`color` options carry a swatch** when the value is not itself a colour — the panel has
+no access to the host repo's theme, so `bg-brand-600` can only be drawn if you say what
+it looks like:
+
+```tsx
+bg: { type: 'color', options: { brand: { value: 'bg-brand-600', swatch: '#4f46e5' } }, default: 'brand' }
+```
+
+Without options, `color` is a free picker and `default` is a colour. There is no icon
+type: the chrome cannot render markup a design authored, so use `enum` — `arrow-right`
+reads perfectly well in a dropdown.
+
+**Declare a control for anything you were tempted to guess at.** If you find yourself
+picking between two spacings or two accent colours, make it a knob. That is the entire
+point of the tool.
 
 ### Naming a design, and saying why
 
@@ -124,10 +221,6 @@ Named designs can be argued about; `a`, `b` and `c` can only be pointed at. The 
 is what the user repeats back to you when they choose one, so make it the thing you
 would defend, not a description of the layout.
 
-`why` is the field that earns its keep. Anyone can see *what* a design looks like from
-the preview beside it; what they cannot see is what you were trading away. Write the
-cost down. If a design has no cost, you have not made a choice.
-
 `meta` also carries what the design is *for*:
 
 ```tsx
@@ -143,32 +236,23 @@ export const meta = defineMeta({
 letting a 390px preview look broken. Say it out loud at handover too: "these three are
 desktop-only".
 
-### Control types
-
-| type | fields | value |
-|---|---|---|
-| `range` | `min`, `max`, `step?`, `unit?`, `default` | number |
-| `number` | `min?`, `max?`, `step?`, `unit?`, `default` | number |
-| `color` | `default` | string |
-| `select` | `options` (strings or `{value,label}`), `default?` | string |
-| `toggle` | `default` | boolean |
-| `text` | `default`, `placeholder?`, `multiline?` | string |
-
-All accept `label`, `group` (panel section heading), and `hint`.
-
-**Declare a control for anything you were tempted to guess at.** If you find yourself
-picking between two spacings or two accent colors, make it a knob and let the user
-decide. That is the entire point of the tool.
-
 ## Rules
 
-- **Tailwind v4 is available inside variants, and there is a division of labour.**
-  Use Tailwind for structure — `flex`, `grid`, `gap-4`, `items-baseline`, `min-h-screen`
-  — and inline styles for anything a knob drives, because those come through as CSS
-  variables and `style={{ color: 'var(--ink)' }}` reads better than a bracketed
-  arbitrary value. Reaching for inline styles on *everything* is the failure mode:
-  it works, but it buries the layout in noise and makes the file twice as long as the
-  design it describes. The seeded variant models the split; follow it.
+- **Tailwind's job changes with the design space.** In an open space, values come
+  through props and go into inline styles — `style={{ fontSize: `${size}px` }}` — and
+  Tailwind does structure: `flex`, `grid`, `gap-4`, `min-h-screen`. In a closed space,
+  the knob carries a **class name**, and it must be written out in full in the manifest:
+  Tailwind cannot see a class assembled at runtime, so `` `text-${size}` `` silently
+  produces nothing. An inline style in a closed-space project is usually the smell that
+  someone is inventing a value the system does not have.
+- **A component variant is a specimen sheet.** Render the states — default, hover,
+  disabled, long label — side by side rather than making state a knob. Storybook varies
+  the states of one design; atelier varies designs, and turning state into a knob costs
+  the comparison, which is the only thing this tool has. A variant *may* hold state when
+  the design question is itself behavioural.
+- **Fixtures must include what breaks layouts.** The longest realistic string, the zero
+  state, a three-digit number, the missing avatar. Content that is all median length is
+  how a design passes review and fails in production.
 - Imports use the bare specifier: `from 'atelier'`. It resolves from any depth.
 - Files named `shared.*` or prefixed with `_` are **not** treated as variants. Put mock
   data and helpers the options have in common in `shared.tsx` and import it relatively,
@@ -178,12 +262,14 @@ decide. That is the entire point of the tool.
   ```json
   { "alias": { "@": "src" }, "css": ["src/index.css"] }
   ```
-  Paths are relative to the repo root. Only do this when the user wants to design with
-  real production components.
+  Paths are relative to the repo root. **A closed-space project almost always wants
+  this** — you cannot copy the subject and import its neighbours without it.
 - Each variant renders in its own iframe, so media queries and the light/dark toggle
   behave like a real browser. Design responsively; the user has 390 / 768 / 1280 / full
   viewport presets.
-- Use realistic content. Lorem ipsum makes a design impossible to judge.
+- A broken variant fails in its own frame and nowhere else. In focus you get the stack;
+  on the grid the design is simply marked as not rendering. Do not go looking for the
+  gallery to have crashed.
 - A round is self-contained. `shared.tsx`, `saved/` and `.shots/` all live inside it, so
   a later round is free to change its fixtures without disturbing the earlier one.
 - Never edit `.atelier/atelier.ts` or `.atelier/CLAUDE.md` — both are regenerated.
@@ -194,7 +280,8 @@ decide. That is the entire point of the tool.
 atelier new <name> [--names a,b] [--count 3] [--empty]   start a project
 atelier dev [--port 4321] [--open]         serve gallery + panel (blocks; run in background)
 atelier shot [ref] [--all]                 headless PNGs for your own review
-atelier shot <ref> --set fontSize=32       render a specific knob combination
+atelier shot <ref> --set pad=lg            render a specific knob combination
+atelier shot <ref> --set heading.size=32   a knob inside a scope
 atelier shot <ref> --theme dark --full     dark mode / full-page capture
 atelier list                               what exists
 ```

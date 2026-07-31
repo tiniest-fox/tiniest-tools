@@ -1,15 +1,17 @@
 /**
- * atelier — control types and presets.
+ * atelier — the control manifest.
  *
  * Generated file. `atelier dev` rewrites it, so put nothing of your own here.
- * Variants import it relatively:  import { defineControls } from '../../atelier'
+ * Variants import it by bare specifier:  import { defineControls } from 'atelier'
+ *
+ * A manifest is one level deep. Its root is the thing you are designing; a
+ * nested object is a *scope* — a part of it that needs its own values for the
+ * same knobs. Values reach the component as props and nothing else.
  */
 
 export type ControlBase = {
   /** Panel label. Defaults to a title-cased version of the key. */
   label?: string
-  /** Section heading in the panel. Defaults to "Options". */
-  group?: string
   /** Small print under the control. */
   hint?: string
 }
@@ -19,25 +21,44 @@ export type RangeControl = ControlBase & {
   min: number
   max: number
   step?: number
-  /** Suffix used when the value is exposed as a CSS variable, e.g. 'px'. */
+  /**
+   * Display-only: the suffix the panel shows beside the number. The component
+   * receives a bare number and composes its own units — `` `${size}px` ``.
+   */
   unit?: string
   default: number
 }
 
-export type NumberControl = ControlBase & {
-  type: 'number'
-  min?: number
-  max?: number
-  step?: number
-  unit?: string
-  default: number
+/**
+ * `name: value` — the name is what saved JSON records and what the panel shows,
+ * the value is what the component receives.
+ *
+ * In a closed design space the value is a class name from the real system
+ * (`{ sm: 'text-sm', lg: 'text-lg' }`), which is why it must be written out in
+ * full: Tailwind's scanner cannot see a class assembled at runtime.
+ */
+export type Options = Record<string, string>
+
+/**
+ * A colour option carries its own swatch when the value is not itself a colour.
+ * The panel has no access to the host repo's theme, so `bg-brand-600` can only
+ * be drawn if the design says what it looks like.
+ */
+export type ColorOption = string | { value: string; swatch: string }
+export type ColorOptions = Record<string, ColorOption>
+
+export type ColorControl = ControlBase & {
+  type: 'color'
+  /** Present → a fixed palette. Absent → a free picker. */
+  options?: ColorOptions
+  /** A colour, or — when `options` are present — one of their names. */
+  default: string
 }
 
-export type ColorControl = ControlBase & { type: 'color'; default: string }
-
-export type SelectControl = ControlBase & {
-  type: 'select'
-  options: readonly (string | { value: string; label?: string })[]
+export type EnumControl = ControlBase & {
+  type: 'enum'
+  options: Options
+  /** One of the option names. Defaults to the first declared. */
   default?: string
 }
 
@@ -50,15 +71,16 @@ export type TextControl = ControlBase & {
   multiline?: boolean
 }
 
-export type Control =
-  | RangeControl
-  | NumberControl
-  | ColorControl
-  | SelectControl
-  | ToggleControl
-  | TextControl
+export type Control = RangeControl | ColorControl | EnumControl | ToggleControl | TextControl
 
-export type Controls = Record<string, Control>
+/**
+ * A named part of the design. Every scope must appear in the markup as
+ * `data-atelier="<name>"`, so the panel section and the thing on screen are the
+ * same thing.
+ */
+export type Scope = Record<string, Control>
+
+export type Controls = Record<string, Control | Scope>
 
 /** Identity function that preserves literal types so `Props` can infer from them. */
 export function defineControls<const T extends Controls>(controls: T): T {
@@ -94,81 +116,24 @@ export function defineMeta<const T extends Meta>(meta: T): T {
   return meta
 }
 
-type ValueOf<C> = C extends { type: 'range' | 'number' }
+type ValueOf<C> = C extends { type: 'range' }
   ? number
   : C extends { type: 'toggle' }
     ? boolean
-    : C extends { type: 'select'; options: readonly (infer O)[] }
-      ? O extends string
-        ? O
-        : O extends { value: infer V }
-          ? V
-          : string
+    : C extends { type: 'enum'; options: infer O }
+      ? O[keyof O] & string
       : string
 
-/** The props a variant receives, derived from its own control manifest. */
-export type Props<T extends Controls> = { [K in keyof T]: ValueOf<T[K]> }
-
-// ---------------------------------------------------------------------------
-// Presets — spread these so the boring knobs cost one line instead of ten.
-// Every value is also published as a CSS variable of the same name, so
-// `style={{ fontSize: 'var(--fontSize)' }}` works without threading props.
-// ---------------------------------------------------------------------------
-
-type Overrides<T> = { [K in keyof T]?: T[K] extends { default: infer D } ? D : never }
-
-function withDefaults<T extends Controls>(controls: T, overrides?: Overrides<T>): T {
-  if (!overrides) return controls
-  const out = { ...controls } as Controls
-  for (const [key, value] of Object.entries(overrides)) {
-    if (value !== undefined && out[key]) out[key] = { ...out[key], default: value } as Control
-  }
-  return out as T
-}
-
-export function typography(overrides?: Overrides<ReturnType<typeof typography>>) {
-  return withDefaults(
-    {
-      fontFamily: {
-        type: 'select',
-        group: 'Typography',
-        options: [
-          { value: 'system-ui, sans-serif', label: 'System sans' },
-          { value: 'Georgia, serif', label: 'Serif' },
-          { value: 'ui-monospace, monospace', label: 'Mono' },
-        ],
-        default: 'system-ui, sans-serif',
-      },
-      fontSize: { type: 'range', group: 'Typography', min: 12, max: 32, step: 1, unit: 'px', default: 16 },
-      lineHeight: { type: 'range', group: 'Typography', min: 1, max: 2.2, step: 0.05, default: 1.5 },
-      letterSpacing: { type: 'range', group: 'Typography', min: -0.05, max: 0.15, step: 0.005, unit: 'em', default: 0 },
-      fontWeight: { type: 'range', group: 'Typography', min: 300, max: 800, step: 100, default: 400 },
-    } as const satisfies Controls,
-    overrides,
-  )
-}
-
-export function palette(overrides?: Overrides<ReturnType<typeof palette>>) {
-  return withDefaults(
-    {
-      ink: { type: 'color', group: 'Color', label: 'Text', default: '#18181b' },
-      muted: { type: 'color', group: 'Color', label: 'Muted text', default: '#71717a' },
-      bg: { type: 'color', group: 'Color', label: 'Background', default: '#ffffff' },
-      surface: { type: 'color', group: 'Color', label: 'Surface', default: '#f4f4f5' },
-      accent: { type: 'color', group: 'Color', default: '#4f46e5' },
-    } as const satisfies Controls,
-    overrides,
-  )
-}
-
-export function spacing(overrides?: Overrides<ReturnType<typeof spacing>>) {
-  return withDefaults(
-    {
-      gap: { type: 'range', group: 'Spacing', min: 0, max: 64, step: 2, unit: 'px', default: 16 },
-      padding: { type: 'range', group: 'Spacing', min: 0, max: 96, step: 4, unit: 'px', default: 32 },
-      radius: { type: 'range', group: 'Spacing', min: 0, max: 32, step: 1, unit: 'px', default: 10 },
-      maxWidth: { type: 'range', group: 'Spacing', label: 'Content width', min: 360, max: 1440, step: 20, unit: 'px', default: 880 },
-    } as const satisfies Controls,
-    overrides,
-  )
+/**
+ * The props a variant receives, derived from its own manifest. A scope arrives
+ * as a nested object:
+ *
+ *   export default function Variant({ pad, solid }: Props<typeof controls>) {
+ *     return <button className={`${pad} ${solid.bg}`} data-atelier="solid" />
+ *   }
+ */
+export type Props<T extends Controls> = {
+  [K in keyof T]: T[K] extends Control
+    ? ValueOf<T[K]>
+    : { [J in keyof T[K]]: ValueOf<T[K][J]> }
 }

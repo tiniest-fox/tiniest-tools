@@ -11,7 +11,9 @@ type Props = {
   /** Visual scale. The iframe still lays out at `width`, so media queries fire honestly. */
   scale?: number
   interactive?: boolean
-  onError?: (message: string) => void
+  /** What to call the design if it has to be reported as down. */
+  label?: string
+  onError?: (message: string, fatal: boolean) => void
 }
 
 /**
@@ -27,10 +29,12 @@ export function VariantFrame({
   height,
   scale = 1,
   interactive = true,
+  label,
   onError,
 }: Props) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
+  const [down, setDown] = useState(false)
 
   // A frame can announce itself before this listener is attached — on a warm
   // reload it often does. Keep the latest values in a ref and answer every
@@ -40,6 +44,7 @@ export function VariantFrame({
 
   useEffect(() => {
     setReady(false)
+    setDown(false)
   }, [variantId])
 
   useEffect(() => {
@@ -57,7 +62,10 @@ export function VariantFrame({
         }
         target?.postMessage({ type: 'atelier:theme', theme: latest.current.theme }, '*')
       }
-      if (data.type === 'atelier:error' && data.variantId === variantId) onError?.(data.message)
+      if (data.type === 'atelier:error' && data.variantId === variantId) {
+        if (data.fatal) setDown(true)
+        onError?.(data.message, Boolean(data.fatal))
+      }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
@@ -72,6 +80,20 @@ export function VariantFrame({
     if (!ready) return
     ref.current?.contentWindow?.postMessage({ type: 'atelier:theme', theme }, '*')
   }, [ready, theme])
+
+  /*
+   * A stack trace is the right thing to see in focus, where you are debugging.
+   * Among nine previews it reads as *atelier* being broken rather than as one
+   * design being mid-edit — so away from focus, say which design and no more.
+   */
+  if (down && !interactive) {
+    return (
+      <div className="at-frame__down" style={{ width: width * scale, height: height * scale }}>
+        {label && <b>{label}</b>}
+        <span>not rendering</span>
+      </div>
+    )
+  }
 
   return (
     <div style={{ width: width * scale, height: height * scale, overflow: 'hidden' }}>

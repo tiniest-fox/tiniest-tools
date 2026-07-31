@@ -50,6 +50,7 @@ export function Thumb({
             height={RENDER_HEIGHT}
             scale={scale}
             interactive={false}
+            label={variant.name}
           />
         )
       ) : (
