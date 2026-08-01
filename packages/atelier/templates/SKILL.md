@@ -47,6 +47,21 @@ something already decided is not generosity, it is a fourth thing to read. See
    edit the previous round to incorporate feedback — v1 is the record of what was
    shown and rejected, and overwriting it destroys the argument for whatever wins.
 
+   **Carry the fixtures forward; do not retype them.** A new round almost always keeps
+   the previous round's `shared.tsx` and `_`-prefixed files and changes only the
+   designs. Copy them:
+
+   ```
+   atelier new checkout-flow --names "Quiet Ledger v2"
+   OLD=.atelier/2026-07/checkout-flow/2026-07-30-v1
+   NEW=.atelier/2026-07/checkout-flow/2026-07-31-v2
+   cp $OLD/_* $OLD/shared.tsx $NEW/
+   ```
+
+   v1 stays byte-identical, so the record is intact — and the round costs what actually
+   changed rather than what it contains. Retyping a 20KB `shared.tsx` to alter four
+   lines of it is the single most expensive habit available here.
+
 2. **Write the variants.** Replace each seeded file with a real design. Make them
    *genuinely different directions*, not the same layout with different padding — the
    panel already covers padding. Vary the structural idea: information hierarchy,
@@ -67,6 +82,32 @@ something already decided is not generosity, it is a fourth thing to read. See
    manifests — a default that is not one of its own options, a scope with nothing on
    screen to point at. Do this before handing anything to the user.
 
+   **Looking is the most expensive thing you do here, so aim it.** A screenshot is
+   priced by its pixels and never leaves the conversation once read — in real sessions
+   it has run to 30–43% of everything spent, more than writing the designs. The
+   pictures are worth it; taking the same one repeatedly at full size is not.
+
+   | what you are asking | how to look | cost |
+   |---|---|---|
+   | did the whole design come out | `atelier shot <ref>` | ~1,500 |
+   | did *that one change* land | `atelier shot <ref> --scope <name>` | ~200 |
+   | which value of this knob is right | `atelier shot <ref> --sweep gap=8,16,24` | one sheet, ~800 |
+   | is it right on a phone | `--width 390 --height 844` | ~440 |
+
+   `--scope` crops to everything tagged `data-atelier="<name>"`, so the cost of a check
+   is the size of the thing you changed. `--sweep` renders one knob at several values
+   and tiles them into a single labelled image — which is both cheaper than three shots
+   and a better answer, because the comparison is the question.
+
+   Two rules that follow:
+
+   - **Do not shot while writing the first pass.** Write every variant, then look once
+     with `atelier shot <project>`. Shooting after each design costs a full image to
+     learn something you will re-check anyway.
+   - **When a look is routine — "did that land?" — send a subagent** with the file path
+     and have it report back in a sentence or two. The image lands in its context, not
+     yours. Look yourself when the answer decides something.
+
 4. **Serve it and hand over the URL.**
 
    ```
@@ -78,9 +119,55 @@ something already decided is not generosity, it is a fourth thing to read. See
    message does not need to repeat them — say what is worth looking at first, and what
    you are unsure about.
 
+   **Write down what they say, as they say it.**
+
+   ```
+   atelier note "Split Rail is the direction; the totals column is what sold it"
+   atelier note "rejected One Sheet — reads as a receipt, not a decision"
+   ```
+
+   A note is one line appended to the round's `notes.md`. This is the cheapest thing in
+   the tool and the only one that survives a context clear: the `.tsx` files keep the
+   designs, but nothing keeps *which one they liked and why*, and reconstructing that
+   from the files is impossible because it was never in them.
+
 5. **When they pick one**, read `.atelier/<month>/<project>/<round>/saved/<variant>.json`
    for the exact values they landed on, and implement the real thing in the actual
    source tree. `.atelier/` is scratch space — production code never lives there.
+
+## Picking the work back up
+
+If the conversation was cleared or compacted, **do not read the round back**. A round is
+around 140 KB of `.tsx`; almost none of it is the argument, and re-reading it is how a
+session that already ran out of context runs out again.
+
+```
+atelier brief checkout-flow
+```
+
+That prints, for every design in the round: its name, claim and reasoning, every knob
+with its default, the values the user actually saved marked `←`, anything the manifest
+lint objects to, and the notes. It is read out of the running variants, so it cannot
+drift from what the gallery shows. In this repo it is 67× smaller than the round it
+describes.
+
+**A ref always briefs the whole round**, at every level — `checkout` gives you its
+latest round, `checkout/v1` that round. Naming a design does not narrow it:
+
+```
+atelier brief checkout/v1/quiet-ledger
+```
+
+marks Quiet Ledger with `→` and says the question is about it, while still listing its
+siblings. That is deliberate: in a round of thin variants the alternatives *are* the
+design question, and they are nearly free to carry — seven of them brief in about 1,500
+tokens, so dropping six to save 1,300 trades the comparison for half a screenshot. Name
+a design to aim attention, not to hide the rest.
+
+Read the `.tsx` only when you are about to edit it — and then **edit it**. A knob is a
+few lines; re-emitting the whole file to add one is the second most expensive habit
+here, and it is the one that follows a context clear, because the file no longer feels
+like yours. It is. Add the lines.
 
 ## Where the design lives
 
@@ -95,11 +182,41 @@ You never declare which one you are in. **Options do.** A knob with `options` of
 choice the system already made; a knob without them offers a free value. That is the
 whole distinction, and it is expressed once, in the manifest.
 
-### Copy the subject, import its neighbours
+### Adopt the subject, import its neighbours
 
-Never recreate a component from memory. Copy the thing you are changing into the
-variant file, because you need to reach inside it, and import everything around it from
-the real repo — that is what `.atelier/atelier.config.json` is for.
+Never recreate a component from memory. A mockup of a component nobody has looked at
+lately is a mockup of the wrong component, and it costs a rebuild to find out.
+
+**The subject — the thing you are changing — is adopted.** You cannot add a knob to
+something you imported, so it has to be a copy you can open up:
+
+```
+atelier adopt src/ui/Button.tsx src/ui/tokens.ts
+```
+
+Each file lands in the round as `_button.tsx`, `_tokens.ts`, with the relative imports
+*between them* repointed at the copies; bare specifiers are untouched. Anything still
+pointing outside the round is listed, so you can adopt that too. `_`-prefixed files are
+never treated as variants, so an adopted file is a sibling your designs import.
+
+It is precise because it is the real file, and frozen because it is a copy — which is
+what a round is for. Adopting before writing anything is a good way to start a
+closed-space round: bring the subject in, then design around it.
+
+**The neighbours — things you would never edit in a mockup — are imported live**, via
+`.atelier/atelier.config.json`:
+
+```json
+{ "alias": { "@": "src" }, "css": ["src/index.css"] }
+```
+
+Two cautions, and they are not the same size:
+
+- `alias` is opt-in per import and harmless — nothing changes unless a variant uses it.
+- **`css` applies to every round in the repo, including finished ones.** Adding a
+  stylesheet here silently changes how months-old mockups render, which is the one thing
+  a round is supposed to be safe from. Add it when the host's tokens genuinely are the
+  subject's context, and know that you are re-styling the archive when you do.
 
 ### Expose the internals of the subject, the API of everything else
 
@@ -313,6 +430,42 @@ that is a knob, and it is the entire point of the tool. If the system already pi
 is a constant. See "Expose what the question needs" above; the difference between the
 two is the whole skill.
 
+### How much of a design lives in the variant
+
+A round can put its weight in either place, and the two shapes cost very differently.
+
+**Self-contained** — each variant draws the whole thing. Use it when the directions
+differ *structurally*: a different information hierarchy, a different navigation model.
+There is no shared skeleton to factor out, because disagreeing about the skeleton is the
+point. Expect 300–500 lines a variant.
+
+**Thin over a fat `shared.tsx`** — the chrome and a controls fragment live in
+`shared.tsx`, and a variant is `meta`, a spread, and its delta:
+
+```tsx
+// shared.tsx
+export const typeControls = defineControls({
+  size: { type: 'range', min: 11, max: 18, step: 0.5, unit: 'px', default: 13 },
+  weight: { type: 'enum', options: { medium: 'font-medium', semibold: 'font-semibold' }, default: 'semibold' },
+})
+
+// iowan.tsx — the whole variant
+export const meta = defineMeta({ name: 'Iowan', claim: '…', why: '…' })
+export const controls = defineControls({ ...typeControls, reach: { …} })
+export default (p: Props<typeof controls>) => <Chrome {...p} family="'Iowan Old Style', Georgia, serif" />
+```
+
+The spread keeps its literal types, so `p.weight` is still `'font-medium' | 'font-semibold'`
+rather than `string`. Use it when the directions differ in *treatment* — a typeface, a
+density, a colour story — against a skeleton nobody is arguing about. Variants come out
+around 30 lines, so a seventh candidate costs almost nothing to add and nothing to
+regret.
+
+Neither is the right default. Ask which thing the round is actually comparing: if you
+cannot say what the shared skeleton would be, the designs are structural and each wants
+its own file; if you can, putting it in one place is what lets the round hold seven
+candidates instead of three.
+
 ### When one design holds several candidates
 
 Sometimes a variant is a specimen sheet with two or three treatments of the same control
@@ -421,7 +574,13 @@ atelier dev [--port 4321] [--open]         serve gallery + panel (blocks; run in
 atelier shot [ref] [--all]                 headless PNGs for your own review
 atelier shot <ref> --set pad=lg            render a specific knob combination
 atelier shot <ref> --set heading.size=32   a knob inside a scope
+atelier shot <ref> --scope fields          crop to one data-atelier region — a cheap look
+atelier shot <ref> --sweep gap=8,16,24     one labelled sheet comparing a knob's values
 atelier shot <ref> --theme dark --full     dark mode / full-page capture
+atelier shot <ref> --width 390 --dpr 2     a phone frame / retina, when detail is the subject
+atelier adopt <path>...                    copy real components in, frozen, imports repointed
+atelier brief [ref] [--json]               the round in a page — read this after a clear
+atelier note [ref] "<text>"                write down what was decided
 atelier list                               what exists
 ```
 

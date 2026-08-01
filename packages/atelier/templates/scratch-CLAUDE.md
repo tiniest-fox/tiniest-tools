@@ -23,10 +23,14 @@ not part of the application, and it is deliberately not kept in step with it.
   decision was made. Updating it to match destroys the only copy of that.
 - **Duplication between a mockup and the real component is expected.** A variant
   that redraws the header in 200 lines is not waiting to be de-duplicated.
-- **Do not reach into the host repo.** Variants are sandboxed on purpose; a
-  mockup that imports live components silently changes whenever they do, which
-  is the same problem arriving more slowly. `.atelier/atelier.config.json` opts
-  in when someone genuinely wants to design against production components.
+- **Do not import the subject.** Variants are sandboxed on purpose: a mockup that
+  imports the component it is redesigning silently changes whenever that
+  component does, which is the same problem arriving more slowly — and you
+  cannot add a knob to something you imported anyway. `atelier adopt` brings the
+  subject in as a frozen copy, which is precise *and* stays put.
+  `.atelier/atelier.config.json` is for the neighbours: aliases and tokens you
+  would never edit in a mockup. Note that its `css` key applies to every round
+  here, finished ones included.
 - **Nothing here ships.** When a design is chosen, read its
   `saved/<variant>.json` and build the real thing in the actual source tree.
 
