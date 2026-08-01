@@ -7,7 +7,11 @@ import { decodeValues } from './lib/state'
 import { checkControls, checkTags } from './lib/validate'
 import 'virtual:atelier-css'
 
-type Loaded = { Component: React.ComponentType<Record<string, unknown>>; controls: Controls }
+type Loaded = {
+  Component: React.ComponentType<Record<string, unknown>>
+  controls: Controls
+  meta: Record<string, unknown>
+}
 
 const params = new URLSearchParams(location.search)
 const variantId = params.get('v') ?? ''
@@ -106,7 +110,8 @@ function Frame() {
           throw new Error('variant has no default export — it must `export default` a component')
         }
         const controls = (mod['controls'] ?? {}) as Controls
-        setLoaded({ Component: exported, controls })
+        const meta = (mod['meta'] ?? {}) as Record<string, unknown>
+        setLoaded({ Component: exported, controls, meta })
         // The parent may have answered the handshake before this import
         // resolved. Reconcile onto whatever is already here rather than
         // resetting to defaults and losing the user's tweaks.
@@ -170,6 +175,19 @@ function Frame() {
      */
     const issues = [...checkControls(loaded.controls), ...checkTags(loaded.controls, document)]
     ;(window as { __atelierLint?: string[] }).__atelierLint = issues
+
+    /*
+     * The same reasoning one step further, for `atelier brief`. A variant's
+     * `meta` and `controls` are only readable by importing it, and importing it
+     * from Node fails — the React the config pins is CJS and Vite's SSR runner
+     * inlines it. So the browser that already imported it hands them over here.
+     * Reading them from the page the viewer renders also means a brief can
+     * never disagree with the gallery about what a design offers.
+     */
+    ;(window as { __atelierManifest?: unknown }).__atelierManifest = {
+      meta: loaded.meta,
+      controls: loaded.controls,
+    }
     if (issues.length > 0) {
       parent.postMessage({ type: 'atelier:lint', variantId, issues }, '*')
       for (const issue of issues) console.warn(`atelier: ${variantId} — ${issue}`)

@@ -1,0 +1,120 @@
+import type { Browser } from 'playwright'
+import { messageOf } from '../lib/errors.ts'
+import { isRecord } from '../lib/json.ts'
+
+/** One knob, flattened out of the manifest for reading rather than rendering. */
+export type Knob = { type: string; default: unknown }
+
+export type VariantManifest = {
+  meta: Record<string, unknown>
+  /** Scopes arrive dotted — `heading.size` — which is also how `--set` names them. */
+  knobs: Record<string, Knob>
+  lint: string[]
+}
+
+export async function launch(): Promise<Browser> {
+  const playwright = await import('playwright').catch(() => null)
+  if (playwright === null) {
+    throw new Error('playwright is not installed in the atelier package — run `pnpm install` there')
+  }
+  try {
+    return await playwright.chromium.launch()
+  } catch (err) {
+    // The first line only: the rest is a Playwright install trace, and the
+    // sentence after it is the thing to actually do about it.
+    throw new Error(
+      `could not launch Chromium (${messageOf(err).split('\n')[0] ?? ''}).\n  Try: npx playwright install chromium`,
+      { cause: err },
+    )
+  }
+}
+
+declare const window: {
+  __atelierManifest?: unknown
+  __atelierLint?: string[]
+  __atelierErrors?: string[]
+}
+
+/**
+ * Reads a variant's `meta` and `controls` by loading it in the browser.
+ *
+ * Importing the module from Node would be lighter and does not work: the config
+ * pins React to the package's CJS copies, and Vite's SSR runner inlines them and
+ * dies on `module is not defined`. Rendering it is also the honest way round —
+ * these are the values the viewer itself has, so a brief cannot claim a knob the
+ * gallery does not show.
+ */
+export async function readManifest(
+  browser: Browser,
+  baseUrl: string,
+  variantId: string,
+): Promise<VariantManifest> {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const failures: string[] = []
+  page.on('pageerror', (err) => failures.push(err.message))
+
+  try {
+    await page.goto(`${baseUrl}/frame.html?v=${encodeURIComponent(variantId)}`, {
+      waitUntil: 'load',
+    })
+    await page.waitForSelector('html[data-atelier-ready]', { timeout: 15_000 }).catch(() => {
+      failures.push('variant did not signal ready within 15s')
+    })
+
+    const empty: { manifest: unknown; lint: string[] } = { manifest: undefined, lint: [] }
+    const raw = await page
+      .evaluate(() => ({
+        manifest: window.__atelierManifest,
+        // A variant that fails to import never signals ready, and the boundary
+        // swallows the reason — so without these a broken round briefs as
+        // "timed out", which says nothing about what to fix.
+        lint: [...(window.__atelierErrors ?? []), ...(window.__atelierLint ?? [])],
+      }))
+      .catch(() => empty)
+
+    const manifest = isRecord(raw.manifest) ? raw.manifest : {}
+    return {
+      meta: isRecord(manifest['meta']) ? manifest['meta'] : {},
+      knobs: flatten(manifest['controls']),
+      lint: [...raw.lint, ...failures],
+    }
+  } finally {
+    await page.close()
+  }
+}
+
+/**
+ * The manifest is one level deep, so this is too: a root entry is a control if
+ * it names a `type`, and a scope otherwise.
+ */
+function flatten(controls: unknown): Record<string, Knob> {
+  if (!isRecord(controls)) return {}
+  const knobs: Record<string, Knob> = {}
+
+  for (const [key, entry] of Object.entries(controls)) {
+    if (!isRecord(entry)) continue
+    if (typeof entry['type'] === 'string') {
+      knobs[key] = knobOf(entry)
+      continue
+    }
+    for (const [inner, control] of Object.entries(entry)) {
+      if (isRecord(control) && typeof control['type'] === 'string') {
+        knobs[`${key}.${inner}`] = knobOf(control)
+      }
+    }
+  }
+
+  return knobs
+}
+
+function knobOf(control: Record<string, unknown>): Knob {
+  const type = String(control['type'])
+  const declared = control['default']
+  if (declared !== undefined) return { type, default: declared }
+
+  // An enum may leave `default` off, in which case the panel takes the first
+  // option — so that is what the design is actually running with.
+  const options = control['options']
+  const first = isRecord(options) ? Object.keys(options)[0] : undefined
+  return { type, default: first ?? null }
+}

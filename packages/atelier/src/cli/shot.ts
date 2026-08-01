@@ -1,9 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Browser } from 'playwright'
+import type { Browser, Page } from 'playwright'
 import { asList, asString, parseArgs } from '../lib/args.ts'
 import { encodeValues, parseSetValue, type ScalarValue, type Values } from '../lib/encode.ts'
-import { messageOf } from '../lib/errors.ts'
 import {
   discover,
   requireAtelierDir,
@@ -12,8 +11,9 @@ import {
   type Version,
 } from '../lib/paths.ts'
 import { startServer } from '../vite/server.ts'
+import { launch } from './manifest.ts'
 
-const DEFAULTS = { width: 1280, height: 900 }
+const DEFAULTS = { width: 1280, height: 900, dpr: 1 }
 
 export type Theme = 'light' | 'dark'
 
@@ -25,12 +25,38 @@ export type Theme = 'light' | 'dark'
  */
 declare const window: { __atelierErrors?: string[]; __atelierLint?: string[] }
 
+/**
+ * Likewise for `scopeBox`, which measures the page from inside it. Only the
+ * four edges are declared, because that is all the union needs.
+ */
+type DomRect = {
+  left: number
+  top: number
+  right: number
+  bottom: number
+  width: number
+  height: number
+}
+declare const document: {
+  querySelectorAll: (selector: string) => Iterable<{ getBoundingClientRect: () => DomRect }>
+}
+
 export type CaptureOptions = {
   baseUrl: string
   variantId: string
   values: Values
   width: number
   height: number
+  /**
+   * Device pixel ratio. 1 by default, because the reader is an agent and an
+   * image is priced by its pixels: at 2, every capture wider than 784 logical
+   * px lands on the same downscale cap and costs the same ~2.3k tokens, which
+   * makes `--width` a dial that does nothing. At 1 the width is the cost.
+   * `dev` still saves the user's PNG at 2 — that one is looked at by a person.
+   */
+  dpr: number
+  /** A `data-atelier` scope to crop to, or null for the whole viewport. */
+  scope: string | null
   theme: Theme
   fullPage: boolean
   out: string
@@ -38,22 +64,8 @@ export type CaptureOptions = {
 
 export type Capture = { out: string; errors: string[] }
 
-async function launch(): Promise<Browser> {
-  const playwright = await import('playwright').catch(() => null)
-  if (playwright === null) {
-    throw new Error('playwright is not installed in the atelier package — run `pnpm install` there')
-  }
-  try {
-    return await playwright.chromium.launch()
-  } catch (err) {
-    // The first line only: the rest is a Playwright install trace, and the
-    // sentence after it is the thing to actually do about it.
-    throw new Error(
-      `could not launch Chromium (${messageOf(err).split('\n')[0] ?? ''}).\n  Try: npx playwright install chromium`,
-      { cause: err },
-    )
-  }
-}
+/** A rectangle in CSS pixels, as `page.screenshot({ clip })` wants it. */
+type Box = { x: number; y: number; width: number; height: number }
 
 /**
  * Renders one variant headlessly. Waits on the flag the frame sets once the
@@ -62,11 +74,11 @@ async function launch(): Promise<Browser> {
  */
 export async function captureVariant(
   browser: Browser,
-  { baseUrl, variantId, values, width, height, theme, fullPage, out }: CaptureOptions,
+  { baseUrl, variantId, values, width, height, dpr, scope, theme, fullPage, out }: CaptureOptions,
 ): Promise<Capture> {
   const page = await browser.newPage({
     viewport: { width, height },
-    deviceScaleFactor: 2,
+    deviceScaleFactor: dpr,
     colorScheme: theme,
   })
 
@@ -90,11 +102,52 @@ export async function captureVariant(
     .catch(() => [])
   errors.push(...found)
 
+  const clip = scope === null ? null : await scopeBox(page, scope)
+  if (scope !== null && clip === null) {
+    errors.push(`--scope ${scope}: nothing on screen carries data-atelier="${scope}"`)
+  }
+
   fs.mkdirSync(path.dirname(out), { recursive: true })
-  await page.screenshot({ path: out, fullPage })
+  // A clip and fullPage are mutually exclusive in Playwright, and a scope is
+  // the more specific request, so it wins.
+  await (clip === null
+    ? page.screenshot({ path: out, fullPage })
+    : page.screenshot({ path: out, clip }))
   await page.close()
 
   return { out, errors }
+}
+
+/**
+ * The union of every box tagged with this scope, plus a small margin.
+ *
+ * Union rather than `locator.first()` because a scope is not an id — the skill
+ * is explicit that one appearing in four cells of a specimen grid tags all
+ * four, and cropping to the first of them would silently answer a different
+ * question than the one asked.
+ */
+async function scopeBox(page: Page, scope: string): Promise<Box | null> {
+  const MARGIN = 12
+
+  const box = await page.evaluate((name: string) => {
+    const found = [...document.querySelectorAll(`[data-atelier="${name}"]`)]
+      .map((el) => el.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+    if (found.length === 0) return null
+
+    return {
+      left: Math.min(...found.map((r) => r.left)),
+      top: Math.min(...found.map((r) => r.top)),
+      right: Math.max(...found.map((r) => r.right)),
+      bottom: Math.max(...found.map((r) => r.bottom)),
+    }
+  }, scope)
+
+  if (box === null) return null
+
+  const x = Math.max(0, box.left - MARGIN)
+  const y = Math.max(0, box.top - MARGIN)
+  return { x, y, width: box.right - x + MARGIN, height: box.bottom - y + MARGIN }
 }
 
 /**
@@ -123,6 +176,116 @@ function overridesFrom(pairs: string[]): Values {
   }
 
   return overrides
+}
+
+/** The widest a contact sheet is worth making: past this an agent's reader downscales anyway. */
+const SHEET_WIDTH = 1568
+
+/** `--sweep pad=sm,md,lg` — one knob, the values to walk it through. */
+function sweepFrom(raw: string | undefined): { key: string; values: ScalarValue[] } | null {
+  if (raw === undefined) return null
+  const index = raw.indexOf('=')
+  if (index < 0) throw new Error(`--sweep expects key=a,b,c, got "${raw}"`)
+  const key = raw.slice(0, index)
+  const values = raw
+    .slice(index + 1)
+    .split(',')
+    .filter((entry) => entry !== '')
+    .map(parseSetValue)
+  if (values.length < 2) throw new Error(`--sweep ${key} needs at least two values to compare`)
+  return { key, values }
+}
+
+/**
+ * Captures one variant once per swept value and tiles the results into a single
+ * PNG.
+ *
+ * The tiling is done by a browser rather than an image library: the shots go in
+ * as data URIs, CSS lays them out and labels them, and the composite page is
+ * itself screenshotted. That keeps the dependency list at "the browser we
+ * already launched", and it means the labels get the same font stack as
+ * everything else here.
+ *
+ * The point is the price. Three separate looks at one knob cost three images;
+ * this costs one, and comparing values side by side is what the question
+ * actually was.
+ */
+async function captureSweep(
+  browser: Browser,
+  base: Omit<CaptureOptions, 'out'>,
+  sweep: { key: string; values: ScalarValue[] },
+  out: string,
+): Promise<Capture> {
+  const errors: string[] = []
+  const tiles: { label: string; data: string }[] = []
+
+  for (const value of sweep.values) {
+    const tile = path.join(path.dirname(out), `.sweep-${String(value).replace(/\W+/g, '-')}.png`)
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    const capture = await captureVariant(browser, {
+      ...base,
+      values: withOverride(base.values, sweep.key, value),
+      out: tile,
+    })
+    errors.push(...capture.errors.map((error) => `${sweep.key}=${String(value)}: ${error}`))
+    tiles.push({
+      label: `${sweep.key} = ${String(value)}`,
+      data: fs.readFileSync(tile).toString('base64'),
+    })
+    fs.rmSync(tile, { force: true })
+  }
+
+  const cols = Math.min(
+    tiles.length,
+    tiles.length <= 3 ? tiles.length : Math.ceil(Math.sqrt(tiles.length)),
+  )
+  const page = await browser.newPage({
+    viewport: { width: SHEET_WIDTH, height: 900 },
+    deviceScaleFactor: 1,
+    colorScheme: base.theme,
+  })
+  await page.setContent(sheetHtml(tiles, cols, base.theme))
+  fs.mkdirSync(path.dirname(out), { recursive: true })
+  // The grid, not the page: `fullPage` would pad the sheet out to the viewport
+  // height, and on a row of short crops that is mostly blank pixels — which an
+  // agent pays for at the same rate as the design.
+  await page.locator('main').screenshot({ path: out })
+  await page.close()
+
+  return { out, errors }
+}
+
+/** `--set` and `--sweep` can name the same scope, so this merges rather than replaces. */
+function withOverride(values: Values, key: string, value: ScalarValue): Values {
+  const dot = key.indexOf('.')
+  if (dot < 0) return { ...values, [key]: value }
+
+  const scope = key.slice(0, dot)
+  const existing = values[scope]
+  const scoped: Record<string, ScalarValue> = typeof existing === 'object' ? existing : {}
+  return { ...values, [scope]: { ...scoped, [key.slice(dot + 1)]: value } }
+}
+
+function sheetHtml(tiles: { label: string; data: string }[], cols: number, theme: Theme): string {
+  const dark = theme === 'dark'
+  const cells = tiles
+    .map(
+      ({ label, data }) => `<figure>
+        <img src="data:image/png;base64,${data}" alt="">
+        <figcaption>${label.replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</figcaption>
+      </figure>`,
+    )
+    .join('')
+
+  return `<style>
+    body { margin: 0; padding: 16px; background: ${dark ? '#18181b' : '#fafafa'};
+           color: ${dark ? '#e4e4e7' : '#3f3f46'}; font: 12px ui-monospace, Menlo, monospace; }
+    main { display: grid; grid-template-columns: repeat(${cols}, 1fr); gap: 16px; }
+    figure { margin: 0; }
+    img { display: block; width: 100%; height: auto;
+          border: 1px solid ${dark ? '#3f3f46' : '#e4e4e7'}; }
+    figcaption { padding-top: 6px; }
+  </style><main>${cells}</main>`
 }
 
 type Target = { version: Version; variant: Variant }
@@ -165,6 +328,9 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
 
   const width = Number(asString(flags['width']) ?? DEFAULTS.width)
   const height = Number(asString(flags['height']) ?? DEFAULTS.height)
+  const dpr = Number(asString(flags['dpr']) ?? DEFAULTS.dpr)
+  const scope = asString(flags['scope']) ?? null
+  const sweep = sweepFrom(asString(flags['sweep']))
   const theme: Theme = asString(flags['theme']) === 'dark' ? 'dark' : 'light'
   const outFlag = asString(flags['out'])
 
@@ -176,21 +342,28 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
     browser = await launch()
     for (const { version, variant } of targets) {
       const outDir = outFlag === undefined ? version.shotsDir : path.resolve(cwd, outFlag)
-      const suffix = theme === 'dark' ? '.dark' : ''
-      // One at a time on purpose: these render in one browser, and a dozen
-      // concurrent pages compete for the same CPU that has to paint them. The
-      // output is a review of a design, so a fast blur is worth nothing.
-      // oxlint-disable-next-line eslint/no-await-in-loop
-      const capture = await captureVariant(browser, {
+      // A sweep and a theme both qualify what the file shows, so both are said
+      // in its name — otherwise the second sweep of the day overwrites the first.
+      const suffix = `${sweep === null ? '' : `.${sweep.key.replace(/\W+/g, '-')}`}${theme === 'dark' ? '.dark' : ''}`
+      const out = path.join(outDir, `${variant.name}${suffix}.png`)
+      const options = {
         baseUrl: url,
         variantId: variant.id,
         values: overrides,
         width,
         height,
+        dpr,
+        scope,
         theme,
         fullPage: flags['full'] === true,
-        out: path.join(outDir, `${variant.name}${suffix}.png`),
-      })
+      }
+      // One at a time on purpose: these render in one browser, and a dozen
+      // concurrent pages compete for the same CPU that has to paint them. The
+      // output is a review of a design, so a fast blur is worth nothing.
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      const capture = await (sweep === null
+        ? captureVariant(browser, { ...options, out })
+        : captureSweep(browser, options, sweep, out))
       results.push(capture)
     }
   } finally {

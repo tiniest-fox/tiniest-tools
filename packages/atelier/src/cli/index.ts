@@ -1,7 +1,10 @@
+import { adopt } from './adopt.ts'
+import { brief } from './brief.ts'
 import { dev } from './dev.ts'
 import { init } from './init.ts'
 import { list } from './list.ts'
 import { newProject } from './new.ts'
+import { note } from './note.ts'
 import { shot } from './shot.ts'
 
 const HELP = `
@@ -12,6 +15,11 @@ const HELP = `
                                              name to open the next round
   atelier dev [--port 4321] [--open]         serve the gallery + control panel
   atelier shot [ref] [--all] [--set k=v]     headless PNGs (for the agent's own eyes)
+  atelier adopt <path>... [--round <ref>]    copy real components in, frozen, imports repointed
+                                             — for the subject you are changing, never retype it
+  atelier brief [ref] [--json]               a round in a page: claims, knobs, saves, notes
+                                             — read this after a context clear, not the .tsx
+  atelier note [ref] "<text>"                write down what was decided, for that brief
   atelier list                               what exists
   atelier init                               set up .atelier/ without creating a project
 
@@ -22,7 +30,9 @@ const HELP = `
     checkout/b          latest round, b     checkout/v1/b    that round, b
     2026-07/checkout/b  pinned to a month
 
-  shot options   --width 1280  --height 900  --theme dark  --full  --out <dir>
+  shot options   --width 1280  --height 900  --dpr 1  --theme dark  --full  --out <dir>
+                 --scope <name>       crop to one data-atelier region — a cheap look
+                 --sweep pad=sm,md,lg one sheet comparing a knob's values
 `
 
 /**
@@ -31,7 +41,16 @@ const HELP = `
  */
 type Command = (argv: string[], cwd: string) => void | Promise<void>
 
-const COMMANDS: Record<string, Command> = { new: newProject, dev, shot, list, init }
+const COMMANDS: Record<string, Command> = {
+  new: newProject,
+  dev,
+  shot,
+  adopt,
+  brief,
+  note,
+  list,
+  init,
+}
 
 export async function run(argv: string[]): Promise<void> {
   const [command, ...rest] = argv

@@ -56,6 +56,11 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
             values,
             width: 1280,
             height: 900,
+            // Retina, unlike `shot`'s default: this is the record of what the
+            // user chose and they are the one who looks at it. The agent's own
+            // shots are priced by the pixel and default to 1.
+            dpr: 2,
+            scope: null,
             theme: 'light',
             fullPage: true,
             out: path.join(savedDir, `${name}.png`),
