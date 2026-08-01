@@ -1541,7 +1541,18 @@ button.at-cell[data-on]:hover {
   border-radius: var(--radius-field);
   background: var(--bg);
   color: var(--ink);
-  font: inherit;
+  /*
+   * Longhands, and deliberately not `font: inherit`.
+   *
+   * A textarea's font comes from the UA rather than from its parent, so
+   * something has to say otherwise — but the shorthand resets every font
+   * longhand it does not name. It was putting `font-family` back to the
+   * inherited slab, over the reading face this is grouped with above, and
+   * `font-size-adjust` back to `none`, over the x-height normalisation. The
+   * words you type are a sentence, not a label; they are set in the screen sans
+   * like the other three places a sentence appears.
+   */
+  font-weight: var(--weight-face);
   font-size: var(--text-md);
   line-height: var(--leading-field);
   /* Nothing to scroll once it grows, and a scrollbar appearing mid-keystroke
