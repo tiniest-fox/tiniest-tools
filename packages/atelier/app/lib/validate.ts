@@ -20,6 +20,7 @@ import {
   type Controls,
   type Options,
 } from './controls'
+import type { InjectReport } from './inject'
 
 function isColor(value: string): boolean {
   // `atelier shot` runs this in a real browser, but a manifest can also be
@@ -225,4 +226,39 @@ export function checkTags(controls: Controls, root: ParentNode): string[] {
   }
 
   return issues
+}
+
+/**
+ * Whether the round's injection rules found anything.
+ *
+ * A rule that matched nothing is the failure mode this whole check exists for:
+ * the design still renders, it just renders the host unchanged, so a screenshot
+ * of it looks like a success and reads like a subtle design. Nothing else in the
+ * tool can tell those two apart, and neither can the agent looking at the image.
+ *
+ * The untouched inventory is carried in the same message rather than a separate
+ * one, because "nothing matched" and "here is what was on screen instead" are
+ * one thought — it doubles as the menu of what the rule could have aimed at.
+ */
+export function checkInjection(report: InjectReport): string[] {
+  const issues: string[] = []
+
+  for (const label of report.missed) {
+    const seen = report.untouched.length > 0 ? summarise(report.untouched) : 'nothing else rendered'
+    issues.push(`injection: ${label} never fired — rendered and untouched: ${seen}`)
+  }
+
+  // Not a problem, and worth saying: a swap that reached through a memo() looks
+  // exactly like a miss from the outside until you are told it did not.
+  for (const [wrapper, label] of Object.entries(report.pierced)) {
+    issues.push(`injection: ${wrapper} pierced → ${label}`)
+  }
+
+  return issues
+}
+
+/** Under a real host this lists every component below it; an unreadable line is an ignored one. */
+function summarise(names: string[]): string {
+  const shown = names.slice(0, 12).join(', ')
+  return names.length > 12 ? `${shown}, +${names.length - 12} more` : shown
 }

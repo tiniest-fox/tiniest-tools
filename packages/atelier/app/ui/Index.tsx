@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { ManifestProject } from 'virtual:atelier-manifest'
 import { Thumb } from './Thumb'
+import './index.css'
 
 /**
  * The local calendar day a timestamp falls on, as `YYYY-MM-DD`.

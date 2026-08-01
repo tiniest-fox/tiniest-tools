@@ -5,10 +5,19 @@ import { isRecord } from '../lib/json.ts'
 /** One knob, flattened out of the manifest for reading rather than rendering. */
 export type Knob = { type: string; default: unknown }
 
+/** One injection rule, as the variant registered it and as it actually landed. */
+export type Injection = { label: string; hits: number }
+
 export type VariantManifest = {
   meta: Record<string, unknown>
   /** Scopes arrive dotted — `heading.size` — which is also how `--set` names them. */
   knobs: Record<string, Knob>
+  /**
+   * What this design changes inside components it does not own. In the brief
+   * because it is otherwise invisible: the round's `.tsx` files are what a
+   * cleared session is trying not to read, and a swap is not a knob.
+   */
+  injections: Injection[]
   lint: string[]
 }
 
@@ -33,6 +42,7 @@ declare const window: {
   __atelierManifest?: unknown
   __atelierLint?: string[]
   __atelierErrors?: string[]
+  __atelierInject?: unknown
 }
 
 /**
@@ -61,10 +71,15 @@ export async function readManifest(
       failures.push('variant did not signal ready within 15s')
     })
 
-    const empty: { manifest: unknown; lint: string[] } = { manifest: undefined, lint: [] }
+    const empty: { manifest: unknown; inject: unknown; lint: string[] } = {
+      manifest: undefined,
+      inject: undefined,
+      lint: [],
+    }
     const raw = await page
       .evaluate(() => ({
         manifest: window.__atelierManifest,
+        inject: window.__atelierInject,
         // A variant that fails to import never signals ready, and the boundary
         // swallows the reason — so without these a broken round briefs as
         // "timed out", which says nothing about what to fix.
@@ -76,6 +91,7 @@ export async function readManifest(
     return {
       meta: isRecord(manifest['meta']) ? manifest['meta'] : {},
       knobs: flatten(manifest['controls']),
+      injections: injectionsOf(raw.inject),
       lint: [...raw.lint, ...failures],
     }
   } finally {
@@ -117,4 +133,15 @@ function knobOf(control: Record<string, unknown>): Knob {
   const options = control['options']
   const first = isRecord(options) ? Object.keys(options)[0] : undefined
   return { type, default: first ?? null }
+}
+
+/** The report the frame parked, believed only as far as it has been checked. */
+function injectionsOf(raw: unknown): Injection[] {
+  if (!isRecord(raw)) return []
+  const registered = raw['registered']
+  if (!Array.isArray(registered)) return []
+  const fired = isRecord(raw['fired']) ? raw['fired'] : {}
+  return registered
+    .filter((label): label is string => typeof label === 'string')
+    .map((label) => ({ label, hits: typeof fired[label] === 'number' ? fired[label] : 0 }))
 }

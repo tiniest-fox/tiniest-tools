@@ -23,7 +23,11 @@ export type Theme = 'light' | 'dark'
  * through `page.evaluate`, whose callback is serialised and run in the browser —
  * this file has no DOM and must not grow one.
  */
-declare const window: { __atelierErrors?: string[]; __atelierLint?: string[] }
+declare const window: {
+  __atelierErrors?: string[]
+  __atelierLint?: string[]
+  __atelierInject?: { missed?: string[] }
+}
 
 /**
  * Likewise for `scopeBox`, which measures the page from inside it. Only the
@@ -60,9 +64,19 @@ export type CaptureOptions = {
   theme: Theme
   fullPage: boolean
   out: string
+  /**
+   * Refuse to write a PNG when an injection rule matched nothing.
+   *
+   * On for `atelier shot`, off for the Save button. The agent's review is the
+   * only place the distinction pays: a picture of a variant whose injection
+   * no-oped is a picture of the untouched host, so it costs a full image to
+   * learn nothing and it reads as success. The user pressing Save is looking at
+   * the thing already, and refusing them an image is not the tool's business.
+   */
+  strict: boolean
 }
 
-export type Capture = { out: string; errors: string[] }
+export type Capture = { out: string | null; errors: string[]; blocked: string[] }
 
 /** A rectangle in CSS pixels, as `page.screenshot({ clip })` wants it. */
 type Box = { x: number; y: number; width: number; height: number }
@@ -74,7 +88,19 @@ type Box = { x: number; y: number; width: number; height: number }
  */
 export async function captureVariant(
   browser: Browser,
-  { baseUrl, variantId, values, width, height, dpr, scope, theme, fullPage, out }: CaptureOptions,
+  {
+    baseUrl,
+    variantId,
+    values,
+    width,
+    height,
+    dpr,
+    scope,
+    theme,
+    fullPage,
+    out,
+    strict,
+  }: CaptureOptions,
 ): Promise<Capture> {
   const page = await browser.newPage({
     viewport: { width, height },
@@ -97,14 +123,41 @@ export async function captureVariant(
   // The frame checked its own manifest against what it rendered. Reported here
   // alongside page errors so it lands in the agent's own review of its work,
   // rather than waiting for the user to move a knob that does nothing.
+  const nothingRead: { issues: string[]; missed: string[]; down: string[] } = {
+    issues: [],
+    missed: [],
+    down: [],
+  }
   const found = await page
-    .evaluate(() => [...(window.__atelierErrors ?? []), ...(window.__atelierLint ?? [])])
-    .catch(() => [])
-  errors.push(...found)
+    .evaluate(() => ({
+      issues: [...(window.__atelierErrors ?? []), ...(window.__atelierLint ?? [])],
+      missed: window.__atelierInject?.missed ?? [],
+      // `report(msg, true)` writes this prefix, and it is the difference between
+      // a design with a broken click handler and a frame showing a stack trace.
+      down: (window.__atelierErrors ?? []).filter((e) => e.startsWith('not rendering')),
+    }))
+    .catch(() => nothingRead)
+  errors.push(...found.issues)
 
   const clip = scope === null ? null : await scopeBox(page, scope)
   if (scope !== null && clip === null) {
     errors.push(`--scope ${scope}: nothing on screen carries data-atelier="${scope}"`)
+  }
+
+  /*
+   * Two ways to waste an image, and the same argument against both: a variant
+   * that renders nothing but a stack trace, and one whose injection quietly
+   * no-oped so the picture is of the untouched host. Each costs the agent a full
+   * screenshot to learn what the text above already said, and the second one
+   * reads as success. `strict` is on for `atelier shot`, which is the agent's own
+   * review, and off for the Save button, where a person is looking at the thing
+   * already and an image they asked for is not the tool's to refuse.
+   */
+  // Deduped: StrictMode renders twice, so a fatal error is reported twice.
+  const blocked = [...new Set([...found.missed, ...found.down])]
+  if (strict && blocked.length > 0) {
+    await page.close()
+    return { out: null, errors, blocked }
   }
 
   fs.mkdirSync(path.dirname(out), { recursive: true })
@@ -115,7 +168,7 @@ export async function captureVariant(
     : page.screenshot({ path: out, clip }))
   await page.close()
 
-  return { out, errors }
+  return { out, errors, blocked: [] }
 }
 
 /**
@@ -228,6 +281,12 @@ async function captureSweep(
       out: tile,
     })
     errors.push(...capture.errors.map((error) => `${sweep.key}=${String(value)}: ${error}`))
+    // One dead tile makes the whole comparison a lie, and a sheet with a hole in
+    // it is worse than no sheet — so the first blocked value abandons the run.
+    if (capture.out === null) {
+      fs.rmSync(tile, { force: true })
+      return { out: null, errors, blocked: capture.blocked }
+    }
     tiles.push({
       label: `${sweep.key} = ${String(value)}`,
       data: fs.readFileSync(tile).toString('base64'),
@@ -252,7 +311,7 @@ async function captureSweep(
   await page.locator('main').screenshot({ path: out })
   await page.close()
 
-  return { out, errors }
+  return { out, errors, blocked: [] }
 }
 
 /** `--set` and `--sweep` can name the same scope, so this merges rather than replaces. */
@@ -362,8 +421,8 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
       // output is a review of a design, so a fast blur is worth nothing.
       // oxlint-disable-next-line eslint/no-await-in-loop
       const capture = await (sweep === null
-        ? captureVariant(browser, { ...options, out })
-        : captureSweep(browser, options, sweep, out))
+        ? captureVariant(browser, { ...options, out, strict: true })
+        : captureSweep(browser, { ...options, strict: true }, sweep, out))
       results.push(capture)
     }
   } finally {
@@ -372,9 +431,31 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
   }
 
   console.log()
-  for (const result of results) {
-    console.log(`  ${result.out}`)
-    for (const error of result.errors) console.log(`      ! ${error}`)
-  }
+  printResults(results)
   console.log()
+}
+
+/**
+ * A blocked capture prints where the PNG would have gone and why it is not
+ * there, rather than a path to a file that does not exist. The stale image, if
+ * there is one, is left alone: `currentShot` already treats an image older than
+ * its variant as no image, so nothing has to be deleted to stop it lying.
+ */
+function printResults(results: { out: string | null; errors: string[]; blocked: string[] }[]) {
+  for (const result of results) {
+    if (result.out === null) {
+      console.log(`  no PNG written — nothing worth looking at`)
+      for (const label of result.blocked) console.log(`      ! ${label}`)
+    } else {
+      console.log(`  ${result.out}`)
+    }
+    // Whatever blocked it has already been printed, and the frame reports a
+    // fatal error once per render — so twice, under StrictMode.
+    const said = new Set(result.blocked)
+    for (const error of result.errors) {
+      if (said.has(error)) continue
+      said.add(error)
+      console.log(`      ! ${error}`)
+    }
+  }
 }

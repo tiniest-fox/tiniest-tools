@@ -4,7 +4,8 @@ import { loaders } from 'virtual:atelier-manifest'
 import { propsOf, reconcile, type Controls, type Values } from './lib/controls'
 import { parseMessage } from './lib/messages'
 import { decodeValues } from './lib/state'
-import { checkControls, checkTags } from './lib/validate'
+import { getInjectReport, type InjectReport } from './lib/inject'
+import { checkControls, checkInjection, checkTags } from './lib/validate'
 import 'virtual:atelier-css'
 
 type Loaded = {
@@ -168,12 +169,26 @@ function Frame() {
     document.documentElement.setAttribute('data-atelier-ready', 'true')
 
     /*
+     * Read after the commit, so the counts belong to the render that painted.
+     * A rule that matched nothing is the one finding that makes a screenshot
+     * actively misleading — the design looks fine, it is just the host with
+     * nothing done to it — so `atelier shot` refuses to write a PNG for it and
+     * reads this channel to find out.
+     */
+    const injection = getInjectReport()
+    ;(window as { __atelierInject?: InjectReport }).__atelierInject = injection
+
+    const issues = [
+      ...checkControls(loaded.controls),
+      ...checkTags(loaded.controls, document),
+      ...checkInjection(injection),
+    ]
+    /*
      * The manifest and the markup are only both in hand here. Parked on the
      * window as well as posted, so `atelier shot` can read it out of a page it
      * loaded directly — which is what puts these in front of the agent during
      * its own review, before the user ever sees the design.
      */
-    const issues = [...checkControls(loaded.controls), ...checkTags(loaded.controls, document)]
     ;(window as { __atelierLint?: string[] }).__atelierLint = issues
 
     /*

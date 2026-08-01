@@ -63,6 +63,8 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
             scope: null,
             theme: 'light',
             fullPage: true,
+            // The user asked for this picture of the thing they are looking at.
+            strict: false,
             out: path.join(savedDir, `${name}.png`),
           })
           return out

@@ -1,3 +1,6 @@
+// First, deliberately: the base sheet's cross-cutting rules qualify selectors the
+// component sheets define, and at equal specificity the later rule wins.
+import './chrome.css'
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { loaders, projects } from 'virtual:atelier-manifest'
@@ -13,13 +16,12 @@ import { decodeValues, loadPrefs, loadValues, storePrefs, storeValues } from './
 import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
 import { Exploration } from './ui/Exploration'
-import { Header, type Screen } from './ui/Header'
+import { Header, type Screen } from './ui/header/Header'
 import { ExplorationsIndex } from './ui/Index'
-import { TabRail } from './ui/TabRail'
+import { TabRail } from './ui/header/TabRail'
 import { Toasts, useToast } from './ui/Toast'
 import { Tweaks } from './ui/Tweaks'
 import { VariantFrame } from './ui/VariantFrame'
-import './chrome.css'
 
 /** .at-stage padding (28px) plus the surface border (1px), both sides. */
 const STAGE_INSET = 58
@@ -378,34 +380,38 @@ function App() {
         onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
         onPrompt={copyPrompt}
         promptTarget={promptTarget}
+        rail={
+          /* Rounds are only worth a rail once there is more than one — a strip
+             holding a single "v1" tells you nothing you cannot read above. */
+          screen === 'exploration' && project && project.versions.length > 1 ? (
+            <TabRail
+              label="Rounds"
+              activeId={roundId}
+              onSelect={openRound}
+              items={project.versions.map((v) => ({
+                id: v.id,
+                primary: v.name,
+                trailing: `${v.variants.length}`,
+              }))}
+            />
+          ) : screen === 'focus' ? (
+            <TabRail
+              label="Designs"
+              activeId={focusId}
+              onSelect={openFocus}
+              items={designs.map((v) => {
+                const about = describe(v.name, metaMap[v.id])
+                return {
+                  id: v.id,
+                  primary: about.name,
+                  secondary: about.claim,
+                  title: '← / → to step',
+                }
+              })}
+            />
+          ) : null
+        }
       />
-
-      {/* Rounds are only worth a rail once there is more than one — a strip
-          holding a single "v1" tells you nothing you cannot read above. */}
-      {screen === 'exploration' && project && project.versions.length > 1 && (
-        <TabRail
-          label="Rounds"
-          activeId={roundId}
-          onSelect={openRound}
-          items={project.versions.map((v) => ({
-            id: v.id,
-            primary: v.name,
-            trailing: `${v.variants.length}`,
-          }))}
-        />
-      )}
-
-      {screen === 'focus' && (
-        <TabRail
-          label="Designs"
-          activeId={focusId}
-          onSelect={openFocus}
-          items={designs.map((v) => {
-            const about = describe(v.name, metaMap[v.id])
-            return { id: v.id, primary: about.name, secondary: about.claim, title: '← / → to step' }
-          })}
-        />
-      )}
 
       {/*
        * Attached, the card is a column of this grid and the canvas reflows into

@@ -1,0 +1,76 @@
+/*
+ * The toast. Imported by Toast.tsx.
+ */
+
+/*
+ * ---- the toast ----
+ *
+ * One layer above the window, owned by nothing. Every verb that finishes — copy,
+ * save, whatever comes next — reports here, so none of them has to win a piece
+ * of chrome to be heard, and the panel's footer is free of a status line it was
+ * only carrying because there was nowhere else to put one.
+ *
+ * Top centre because the tweaks panel is a full-height column on one edge: every
+ * corner is behind it on one of its two dock sides, and top centre is behind
+ * nothing. The inset is deliberately not --space-24, the grid gutter — landing
+ * on it makes the toast line up with the cards and read as part of the layout
+ * rather than as something over it.
+ */
+.at-toast {
+  position: fixed;
+  top: var(--toast-inset);
+  left: 50%;
+  transform: translateX(-50%) translateY(calc(-1 * var(--space-8)));
+  z-index: var(--z-toast);
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-16);
+
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--mono);
+  /* The base size, which no other mono in the chrome takes: a label sits beside
+     the thing it names and can afford to be small, and this has 2.5 seconds to
+     be read from wherever the eye happens to be. Normalised for x-height too, so
+     it holds when Monaspace is not installed and SF Mono answers instead. */
+  font-size: var(--text-base);
+  font-size-adjust: var(--x-adjust);
+  line-height: var(--leading);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 22%, transparent);
+
+  /* Long enough for a sentence naming a set and a design, and never wider than
+     the window it floats over. */
+  max-width: min(680px, calc(100vw - 2 * var(--space-32)));
+
+  /* It reports; it is not something to click, and it must never swallow a press
+     aimed at what it is sitting over. */
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity var(--tempo) ease-out,
+    transform var(--tempo) ease-out;
+}
+
+.at-toast[data-shown='true'] {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.at-toast[data-tone='error'] {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.at-toast__what {
+  /* Break inside a word only when a word genuinely will not fit — a path split
+     mid-segment is harder to read than one that wraps at its slashes. */
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .at-toast {
+    transition: none;
+  }
+}

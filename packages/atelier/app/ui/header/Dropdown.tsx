@@ -1,0 +1,34 @@
+import { Glyph } from '../Glyph'
+import type { MenuOption } from './Cell'
+
+/** The menu a cell opens. Its own component for the same reason `Cell` is. */
+export function Dropdown<T extends string | number>({
+  options,
+  value,
+  onSelect,
+}: {
+  options: MenuOption<T>[]
+  value: T
+  onSelect: (value: T) => void
+}) {
+  return (
+    <div className="at-menu" role="menu">
+      {options.map((option) => (
+        <button
+          key={String(option.value)}
+          type="button"
+          role="menuitemradio"
+          aria-checked={option.value === value}
+          className="at-menu__item"
+          data-on={option.value === value || undefined}
+          disabled={option.disabled}
+          onClick={() => onSelect(option.value)}
+        >
+          <span className="at-menu__tick">{option.value === value ? '›' : ''}</span>
+          {option.icon && <Glyph name={option.icon} size={13} />}
+          <span>{option.label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}

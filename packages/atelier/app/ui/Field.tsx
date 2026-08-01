@@ -32,6 +32,7 @@ import { Enum } from './fields/Enum'
 import { Gauge } from './fields/Range'
 import { Paper } from './fields/Text'
 import { Switch } from './fields/Toggle'
+import './fields/fields.css'
 
 type Props = {
   name: string

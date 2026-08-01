@@ -4,8 +4,7 @@ import path from 'node:path'
 import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import type { Alias, InlineConfig } from 'vite'
-import { messageOf } from '../lib/errors.ts'
-import { isRecord } from '../lib/json.ts'
+import { readUserConfig, type UserConfig } from '../lib/hostConfig.ts'
 import { APP_ROOT, hostRoot, PKG_ROOT } from '../lib/paths.ts'
 import { atelierPlugin, type OnSaved } from './plugin.ts'
 
@@ -15,50 +14,20 @@ const require = createRequire(import.meta.url)
  * Variant files live in the host repo, so bare `react` imports inside them would
  * resolve against the host's node_modules — a second React instance, and every
  * hook throws. Pin every React entry point to the copy the harness renders with.
+ *
+ * The two JSX runtimes are deliberately absent, and adding them back disables
+ * injection everywhere without a word. `resolve.alias` runs *before* user
+ * `enforce: 'pre'` plugins, so an entry here would make the shim branch in
+ * src/vite/plugin.ts unreachable. The plugin owns those two ids instead; the
+ * shim it points at imports the real runtime from inside this package, which
+ * pins it to the same React copy just as firmly as an alias would.
  */
 function reactAlias(): Alias[] {
-  const ids = [
-    'react',
-    'react-dom',
-    'react-dom/client',
-    'react/jsx-runtime',
-    'react/jsx-dev-runtime',
-  ]
+  const ids = ['react', 'react-dom', 'react-dom/client']
   return ids.map((id) => ({
     find: new RegExp(`^${id.replace('/', '\\/')}$`),
     replacement: require.resolve(id),
   }))
-}
-
-/** The escape hatch's two answers, after the file has been read rather than trusted. */
-type UserConfig = { alias: Record<string, string>; css: string[] }
-
-/** Every string-valued entry, and nothing else. Both fields are paths. */
-function stringMap(raw: unknown): Record<string, string> {
-  if (!isRecord(raw)) return {}
-  return Object.fromEntries(
-    Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
-  )
-}
-
-/** Optional escape hatch: `.atelier/atelier.config.json` opts into host repo internals. */
-function readUserConfig(dir: string): UserConfig {
-  const file = path.join(dir, 'atelier.config.json')
-  if (!fs.existsSync(file)) return { alias: {}, css: [] }
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
-  } catch (err) {
-    throw new Error(`could not parse ${file}: ${messageOf(err)}`, { cause: err })
-  }
-
-  if (!isRecord(parsed)) throw new Error(`${file} must contain a JSON object`)
-  const css = parsed['css']
-  return {
-    alias: stringMap(parsed['alias']),
-    css: Array.isArray(css) ? css.filter((entry) => typeof entry === 'string') : [],
-  }
 }
 
 /**

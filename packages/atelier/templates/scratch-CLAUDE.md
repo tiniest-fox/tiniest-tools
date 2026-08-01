@@ -23,14 +23,21 @@ not part of the application, and it is deliberately not kept in step with it.
   decision was made. Updating it to match destroys the only copy of that.
 - **Duplication between a mockup and the real component is expected.** A variant
   that redraws the header in 200 lines is not waiting to be de-duplicated.
-- **Do not import the subject.** Variants are sandboxed on purpose: a mockup that
-  imports the component it is redesigning silently changes whenever that
-  component does, which is the same problem arriving more slowly — and you
-  cannot add a knob to something you imported anyway. `atelier adopt` brings the
-  subject in as a frozen copy, which is precise *and* stays put.
-  `.atelier/atelier.config.json` is for the neighbours: aliases and tokens you
-  would never edit in a mockup. Note that its `css` key applies to every round
-  here, finished ones included.
+- **Do not import the subject; do import its context.** A mockup that imports the
+  component it is *redesigning* silently changes whenever that component does,
+  which is the same problem arriving more slowly — and you cannot add a knob to
+  something you imported. `atelier adopt` brings the subject in as a frozen copy,
+  which is precise *and* stays put.
+
+  The thing the subject sits *inside* is the opposite case, and importing it live
+  is the point: `atelier inject <target> <host>` renders the real host and swaps
+  your version in underneath it. Drift is what you want there — the context
+  should be today's context. Adopt the leaf, inject it into the live host, and
+  the round holds one copy instead of a tree of them.
+
+  `.atelier/atelier.config.json` is what makes those imports readable: aliases
+  and tokens you would never edit in a mockup. Note that its `css` key applies to
+  every round here, finished ones included; `alias` does not.
 - **Nothing here ships.** When a design is chosen, read its
   `saved/<variant>.json` and build the real thing in the actual source tree.
 

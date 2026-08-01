@@ -182,10 +182,25 @@ You never declare which one you are in. **Options do.** A knob with `options` of
 choice the system already made; a knob without them offers a free value. That is the
 whole distinction, and it is expressed once, in the manifest.
 
-### Adopt the subject, import its neighbours
+### Where the code comes from, and how it gets in
 
 Never recreate a component from memory. A mockup of a component nobody has looked at
 lately is a mockup of the wrong component, and it costs a rebuild to find out.
+
+Two questions, and they are not the same one. Answer both:
+
+|  | |
+|---|---|
+| **Where does the code I am changing come from?** | `adopt` — a frozen copy you can open up · or write it fresh |
+| **How does it reach the composition?** | `inject` — spliced into a live host · or `adopt` the host as well |
+
+The strongest closed-space round takes one from each column: adopt the leaf so you can
+hang knobs on it, inject it into the live host so you see it in context.
+
+```
+atelier adopt src/ui/Button.tsx          # _button.tsx — yours to change
+atelier inject src/ui/Button.tsx src/ui/Card.tsx
+```
 
 **The subject — the thing you are changing — is adopted.** You cannot add a knob to
 something you imported, so it has to be a copy you can open up:
@@ -213,10 +228,187 @@ closed-space round: bring the subject in, then design around it.
 Two cautions, and they are not the same size:
 
 - `alias` is opt-in per import and harmless — nothing changes unless a variant uses it.
+  Injection is the same: the machinery is inert until a variant calls `inject()`, so it
+  cannot disturb a finished round.
 - **`css` applies to every round in the repo, including finished ones.** Adding a
   stylesheet here silently changes how months-old mockups render, which is the one thing
   a round is supposed to be safe from. Add it when the host's tokens genuinely are the
   subject's context, and know that you are re-styling the archive when you do.
+
+**However the host styles itself, it comes through.** Worth knowing which route each
+takes, because only one of them needs anything from you:
+
+| the host uses | how it reaches the round |
+|---|---|
+| a **global stylesheet** | `atelier adopt` follows a component's own `import './x.css'` and any `@import` under it, so an adopted component keeps its look without being asked. A live one carries its stylesheet through the import graph. |
+| **CSS modules** | The same path — `Tab.module.css` is adopted alongside `Tab.tsx`, and a live component brings its own. A replacement that wants the original's look imports the module and uses its keys. |
+| **Tailwind** | Nothing to do. Utilities on any file the round imports are generated, because the scanner follows what Vite actually built, not a glob over `.atelier`. |
+
+The one case that needs a hand is a **custom Tailwind theme** — `bg-brand-600` is defined in
+the host's own stylesheet, so it produces nothing until that stylesheet is in the round.
+Which is the next paragraph.
+
+**Usually you want neither.** A variant can just import the stylesheet:
+
+```tsx
+import '@/styles/tokens.css'
+```
+
+Live, like the components beside it, and scoped to the one round that asked. And if the
+host keeps its CSS beside its components, you often need no import at all — the
+stylesheet arrives with the component, the same way it does in the app. Reach for
+`css` only when *every* round in the repo should have it, and for
+`atelier adopt <stylesheet>` only when the round is frozen on purpose — a round rendering
+live components against a stylesheet copied months ago is the worst of both, because the
+components move and their styles do not.
+
+### Changing something inside a live component
+
+Adopting reaches upward badly. To see your button inside the real card you would have to
+adopt the card, then whatever the card reaches through, all the way to the root — a round
+full of copies of code nobody is designing, each one free to drift.
+
+Inject instead. `atelier inject src/ui/Button.tsx src/ui/Card.tsx` seeds every design in
+the round with the real `Card` imported live, `Button` imported *only for its identity*,
+and a rule between them. Give it the host alone — `atelier inject src/ui/Card.tsx` — and
+it seeds the additive shape instead, for a part that does not exist yet:
+
+```tsx
+export default function Variant({ radius }: Props<typeof controls>) {
+  inject([[Button, (p) => <Mine {...p} radius={radius} />]])
+  return <Card title="Delete this workspace?">…</Card>
+}
+```
+
+Every `Button` created anywhere below `Card` becomes yours — including in files `Card`
+imports without naming, because the match is on the element as it is created, not on
+anyone's import.
+
+**`inject()` goes in the variant's body, above the `return`.** That is what lets the
+replacement close over the current knob values. The harness keeps the element type stable
+across renders, so a slider updates the design instead of remounting it.
+
+A rule is `[target, replacement, condition?]` and there is exactly one rule shape.
+Adding is written the same way as replacing:
+
+```tsx
+inject([
+  [Button, Pill],                                   // every Button
+  [Button, Danger, text('Confirm')],                // the one that says Confirm
+  [Button, Quiet, when((p) => p['ghost'])],         // matched on a prop
+  [Card, around((el) => <Frame>{el}</Frame>)],      // a layer outside the card
+  [Card, inside((tree) => append(tree, <Foot />))], // spliced into its own tree
+])
+```
+
+Rules are tried in order and the first match wins, so **narrow rules go first** — an
+unconditional rule above a conditional one swallows everything and the conditional one
+never fires. Conditions compose with `all`, `any` and `not`. `inside` also has
+`prepend`, `withStyle`, `insertBefore` and `replaceWhere(tree, m, (el, i) => …)` for when
+you genuinely mean "the second one".
+
+Four things to know, in the order they will bite you:
+
+- **The replacement inherits the original's prop contract.** It receives exactly what the
+  host was passing — spread the rest, keep the names, forward refs. Drop the spread and
+  the host renders something plausible and wrong. This is the one failure here that
+  nothing checks for you.
+- **A rule that matches nothing fails the round.** `atelier shot` says which rule missed,
+  lists what *was* rendered so you can see what to aim at instead, and writes no PNG. A
+  picture of an injection that no-oped is a picture of the untouched host: it costs a full
+  image to learn nothing and it reads as success.
+- **`memo()` and HOCs are both reachable**, by different routes — a `memo` wrapper is
+  seen through, and an HOC renders the wrapped component itself so the swap catches it one
+  level down. A hand-rolled `<button>` in the host is not reachable, because it is a copy
+  rather than a wrapper and nothing connects the two. Neither is anything inside a
+  prebundled `node_modules` dependency.
+- **Hooks in a replacement sit on the injection's own fiber**, so they must be
+  unconditional and stable in count, and the replacement will not appear in DevTools. For
+  the same reason a rule list must not change shape between renders.
+
+#### Four shapes this takes
+
+**Restyle a part in place.** The commonest one, and what `atelier inject <target> <host>`
+seeds:
+
+```tsx
+inject([[Button, (p) => <Mine {...p} radius={radius} />]])
+return <Card title="Delete this workspace?">…</Card>
+```
+
+**Design something that does not exist yet.** A new footer for the card. There is nothing
+to replace, so nothing to target by identity — you splice into the host's own tree:
+
+```tsx
+inject([[Card, inside((tree) => append(tree, <MyFooter gap={gap} />))]])
+return <Card title="Delete this workspace?">…</Card>
+```
+
+`atelier inject src/ui/Card.tsx` — the host alone, no target — seeds exactly this. It is
+the strongest case for injecting over adopting: a new footer is right or wrong *against
+the real card*, and a card you recreated from memory cannot tell you which. `around`
+instead of `inside` when the new part belongs outside the host, like an overlay or a
+ribbon.
+
+**Adopt the leaf, inject the copy.** When the thing you are changing needs to be opened
+up — knobs on its internals, not just its API:
+
+```
+atelier adopt src/ui/Button.tsx
+```
+```tsx
+import { Button } from '@/ui/button'       // the live one, for its identity
+import { Button as Base } from './_button' // the copy, yours to change
+
+inject([[Button, (p) => <Base {...p} pad={pad} />]])
+```
+
+**Compare placement rather than treatment.** When the question is *where* the new part
+goes, each variant puts the same component somewhere different — and the round is the
+comparison:
+
+```tsx
+// header.tsx
+inject([[Card, inside((tree) => prepend(tree, <Note />))]])
+// footer.tsx
+inject([[Card, inside((tree) => append(tree, <Note />))]])
+// beside.tsx
+inject([[Card, inside((tree) => insertBefore(tree, CardActions, <Note />))]])
+```
+
+Put `Note` in `shared.tsx` so the variants differ in placement and nothing else. This is
+the shape a component explorer cannot do at all, and it is worth reaching for.
+
+---
+
+`adopt` and `inject` compose, and that is the best version of this: adopt the button so
+you can open it up and add knobs, then inject that copy into the live card. Adopt the
+*host* only when the host itself is the subject — you cannot splice a change to the card's
+own layout, you need the file open.
+
+### Leave seams where you will want to design
+
+Both halves of this grip the same thing: **a component**. `inject` matches on component
+identity, and `adopt`'s unit is a file. Markup inlined in a parent — a `<button>` built
+inside a `.map()`, a header assembled in the page that renders it — is neither. You cannot
+target it, and the smallest thing you can copy is whatever slab it lives in.
+
+That is a real difference in what a round costs. A tab rail whose tab was eleven lines of
+inline JSX made "restyle the tab" mean adopting the whole rail, editing a copy, and
+looking at it outside the header it belongs to. Pulled out as `Tab.tsx`, the same round
+adopts eleven lines and injects them into the live rail, inside the live header, with the
+real canvas underneath — and the only file the round owns is the one being designed.
+
+**Not every span.** The line is *would I want to hold this still while I change that* — the
+thing you would swap, restyle or replace on its own. A cell in a toolbar, a row in a list,
+a tab: yes. Its label element: no. Decomposing past that buys nothing and costs the
+indirection.
+
+Act on it at step 5, when you implement the design that won. That is the moment the seam
+is cheap: you are already editing the file, you have just spent a round discovering which
+piece was the subject, and extracting it is what makes the *next* round about that piece a
+small one. A codebase that has been designed against a few times ends up shaped like the
+questions people ask of it.
 
 ### Expose the internals of the subject, the API of everything else
 
@@ -315,8 +507,12 @@ export default function Variant({ radius, pad, solid }: Props<typeof controls>) 
 ```
 
 Values reach the component **as props and nothing else**. There are no CSS variables and
-no second channel. If you need a variable — for `:hover`, `:focus`, a media query or a
-pseudo-element — declare the one you need where you need it:
+no second channel. An injected replacement is not an exception: it gets its knob values by
+closing over the variant's props, which is why `inject()` is called in the body. There is
+no `useAtelierValue()` and there will not be one.
+
+If you need a variable — for `:hover`, `:focus`, a media query or a pseudo-element —
+declare the one you need where you need it:
 
 ```tsx
 <div style={{ '--accent': accent } as CSSProperties} className="hover:bg-[var(--accent)]">
@@ -542,6 +738,14 @@ desktop-only".
   the states of one design; atelier varies designs, and turning state into a knob costs
   the comparison, which is the only thing this tool has. A variant *may* hold state when
   the design question is itself behavioural.
+- **An injected variant is not a specimen sheet.** It is one real screen with one thing
+  changed, because the context is the entire reason to inject rather than adopt. The
+  comparison lives across the variants, not inside one of them — which is the rule above
+  arriving at the same place from the other side.
+- **`inject()` goes in the variant body, not at module scope**, whenever the replacement
+  uses a knob. Hooks inside a replacement must be unconditional, and the rule list must
+  not change shape between renders.
+- **An injection that never fires is a failure, not a subtlety.** It blocks the shot.
 - **Fixtures must include what breaks layouts.** The longest realistic string, the zero
   state, a three-digit number, the missing avatar. Content that is all median length is
   how a design passes review and fails in production.
@@ -579,6 +783,8 @@ atelier shot <ref> --sweep gap=8,16,24     one labelled sheet comparing a knob's
 atelier shot <ref> --theme dark --full     dark mode / full-page capture
 atelier shot <ref> --width 390 --dpr 2     a phone frame / retina, when detail is the subject
 atelier adopt <path>...                    copy real components in, frozen, imports repointed
+atelier inject <target> <host>             replace a component inside a live one, no copies
+atelier inject <host>                      design something new inside a live one
 atelier brief [ref] [--json]               the round in a page — read this after a clear
 atelier note [ref] "<text>"                write down what was decided
 atelier list                               what exists

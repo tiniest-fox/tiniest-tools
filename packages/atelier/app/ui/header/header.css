@@ -1,0 +1,309 @@
+/*
+ * The header region: the primary rail of cells, the tab rails under it, and the
+ * wrapper that stacks them. Imported by Header.tsx, so anything that renders the
+ * header gets these — including a design round importing it live.
+ */
+
+/* Nothing of its own: the primary rail and the tab rail each carry their own
+   border and background, and this only stacks them.
+
+   `min-width: 0` is load-bearing. As a grid item this defaults to `min-width:
+   auto`, so the column cannot shrink below the min-content width of what is
+   inside — and the tab rail's is the sum of every tab. The rail was a grid item
+   itself until the header grew a second strip, and its own `overflow-x: auto`
+   zeroed that minimum for free; wrapping it put a plain block in between and the
+   whole app started scrolling sideways. No `overflow` here: the primary rail's
+   dropdowns hang out of the header and clipping is what would eat them. */
+.at-headers {
+  position: relative;
+  z-index: var(--z-header);
+  min-width: 0;
+}
+
+/* ---------- header ---------- */
+
+.at-header {
+  position: relative;
+  z-index: var(--z-header); /* owns the stacking context its dropdowns hang out of */
+  display: flex;
+  align-items: stretch;
+  height: var(--header-h);
+  border-bottom: var(--rule) solid var(--line);
+  background: var(--panel);
+}
+
+.at-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: 0 var(--space-20);
+  border: 0;
+  border-right: var(--rule) solid var(--line);
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.at-cell[data-grow] {
+  flex: 1;
+  overflow: hidden;
+}
+
+button.at-cell:hover {
+  background: var(--sunk);
+}
+
+.at-cell[data-on] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+button.at-cell[data-on]:hover {
+  background: var(--accent);
+}
+
+.at-cell[data-inert] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.at-cell__label {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.at-cell[data-on] .at-cell__label {
+  color: color-mix(in srgb, var(--accent-ink) 72%, transparent);
+}
+
+.at-cell__value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  /*
+   * Pinned, or the icons drift with the face. A centred flex row centres the
+   * glyph against the *line box* of the text beside it, and that box is whatever
+   * the loaded face declares for `normal` — which varies enough between faces to
+   * move a 13px icon two and a half pixels. The em square is the one height every
+   * face agrees on.
+   */
+  line-height: 1;
+  color: var(--ink);
+}
+
+/* The set name is marked up as <b> because it *is* the emphasised thing in the
+   header — but the emphasis is the plum fill behind it, not a second weight. Left
+   to the browser's default this is the one place the face still came out bold.
+   The wordmark is also a <b> inside this cell and is mono; it takes its 600 back
+   further down the file, where an equal-specificity rule wins on order. */
+.at-cell__value b {
+  font-weight: var(--weight-face);
+}
+
+/* Direct children only: the wordmark's mark is nested inside .at-brand, sits in
+   a cell with no label, and is 15px because that is the size it was drawn at. */
+.at-cell__value > .at-glyph {
+  width: var(--glyph);
+  height: var(--glyph);
+}
+
+/* Only the labelled cells, which is exactly the set with the problem — see
+   --value-drop. The wordmark and the summary have no label and never match. */
+.at-cell__label + .at-cell__value > span {
+  transform: translateY(var(--value-drop));
+}
+
+.at-cell[data-on] .at-cell__value {
+  color: var(--accent-ink);
+}
+
+/*
+ * Reserve room for the longest value a cycling cell can hold. Without this,
+ * Light → Dark and Fit → 100% re-measure the text and shove the whole row.
+ * In `ch` rather than px so it tracks the type rather than fighting it.
+ */
+.at-cell__measure {
+  display: inline-block;
+  min-width: var(--cell-measure);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.at-cell__slot {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.at-cell__slot[data-grow] {
+  flex: 1;
+  overflow: hidden;
+}
+
+/*
+ * Anchored to the cell's left edge and hung directly off the header rule, which
+ * it takes as its own top edge — hence no border-top, which would double it.
+ */
+.at-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: var(--z-menu);
+  min-width: 100%;
+  border: var(--rule) solid var(--line);
+  border-top: 0;
+  background: var(--panel);
+  box-shadow: var(--shadow-menu);
+}
+
+.at-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  padding: var(--space-10) var(--space-16);
+  border: 0;
+  border-bottom: var(--rule) solid var(--line);
+  background: none;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.at-menu__item:last-child {
+  border-bottom: 0;
+}
+
+.at-menu__item:hover:not(:disabled) {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.at-menu__item[data-on] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.at-menu__item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Reserved whether or not it is filled, so the labels hold one column. */
+.at-menu__tick {
+  flex: 0 0 auto;
+  width: var(--space-10);
+  color: var(--accent);
+}
+
+/* Named by shape, not emphasised — the label is still what you read. */
+.at-menu__item .at-glyph {
+  flex: 0 0 auto;
+  color: var(--ink-faint);
+}
+
+.at-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--accent);
+}
+
+.at-brand b {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+}
+
+.at-summary {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+
+/* ---------- tab rails ---------- */
+
+.at-tabs {
+  display: flex;
+  align-items: stretch;
+  border-bottom: var(--rule) solid var(--line);
+  background: var(--panel);
+  overflow-x: auto;
+}
+
+.at-tabs__label {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-20);
+  border-right: var(--rule) solid var(--line);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.at-tabs__fill {
+  flex: 1;
+  min-width: var(--space-20);
+}
+
+.at-tab {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-20);
+  border: 0;
+  border-right: var(--rule) solid var(--line);
+  border-top: 2px solid transparent;
+  background: none;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.at-tab:hover {
+  background: var(--sunk);
+}
+
+.at-tab b {
+  font-weight: 400;
+}
+
+.at-tab[data-on] {
+  border-top-color: var(--accent);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.at-tab[data-on] b {
+  font-weight: var(--weight-face);
+}
+
+.at-tab__secondary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-faint);
+}
+
+.at-tab__trailing {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}

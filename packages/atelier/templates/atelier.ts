@@ -9,6 +9,21 @@
  * same knobs. Values reach the component as props and nothing else.
  */
 
+/**
+ * Injection — `inject`, the conditions (`text`, `when`, `all`/`any`/`not`), the
+ * decorations (`around`, `inside`) and the tree helpers.
+ *
+ * Defined in the atelier package rather than here, and re-exported so a variant
+ * has one import. `export *` rather than a named list on purpose: this file is
+ * outside tsconfig and outside the linter, so a curated list is a hand-kept
+ * duplicate that would drift silently and break every host repo on a rename.
+ *
+ * It is also why this file no longer resolves outside `atelier dev` — the
+ * specifier below is one the dev server provides. Keep `.atelier` out of the
+ * host's tsconfig; `atelier init` says so, and this is the reason.
+ */
+export * from 'atelier/inject'
+
 export type ControlBase = {
   /** Panel label. Defaults to a title-cased version of the key. */
   label?: string

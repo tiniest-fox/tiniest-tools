@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { asString, parseArgs } from '../lib/args.ts'
-import { discover, requireAtelierDir, resolveRef, slugify, type Project } from '../lib/paths.ts'
+import { discover, requireAtelierDir, roundDirFrom } from '../lib/paths.ts'
 
 /**
  * Copies real components into a round, frozen, with their imports repointed.
@@ -29,12 +29,13 @@ export function adopt(argv: string[], cwd: string): void {
 
   const dir = requireAtelierDir(cwd)
   const projects = discover(dir)
-  const roundDir = roundFrom(dir, projects, asString(flags['round']))
+  const roundDir = roundDirFrom(dir, projects, asString(flags['round']))
 
-  const sources = positional.map((entry) => path.resolve(cwd, entry))
-  for (const source of sources) {
+  const named = positional.map((entry) => path.resolve(cwd, entry))
+  for (const source of named) {
     if (!fs.existsSync(source)) throw new Error(`no such file: ${path.relative(cwd, source)}`)
   }
+  const sources = withStyles(named)
 
   // Built before anything is written, because the rewrite has to know the whole
   // adopted set: an import is only repointed if its target is also coming along.
@@ -61,52 +62,6 @@ export function adopt(argv: string[], cwd: string): void {
     for (const specifier of new Set(unresolved)) console.log(`    ${specifier}`)
   }
   console.log()
-}
-
-/**
- * The round to adopt into, as a directory.
- *
- * A directory rather than a `Version` because `discover` only reports rounds
- * that already hold a design, and adopting *first* is a reasonable way to start
- * a closed-space round: bring the subject in, then write the variant around it.
- * So a ref that discovery cannot see is looked for on disk before giving up.
- */
-function roundFrom(dir: string, projects: Project[], ref: string | undefined): string {
-  if (ref !== undefined) {
-    const found = resolveRef(projects, ref)
-    if (found !== null && found.missing === null) return found.version.dir
-
-    const onDisk = emptyRoundDir(dir, slugify(ref.split('/')[0] ?? ref))
-    if (onDisk !== null) return onDisk
-    throw new Error(`no project or round matching "${ref}"`)
-  }
-
-  const newest = projects[0]
-  if (newest === undefined) throw new Error('no projects yet — run `atelier new <project>` first')
-  return newest.latest.dir
-}
-
-/** The newest round of a project that `discover` skipped because it holds no designs yet. */
-function emptyRoundDir(dir: string, slug: string): string | null {
-  const months = fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && /^\d{4}-\d{2}$/.test(entry.name))
-    .map((entry) => entry.name)
-    .toSorted()
-    .toReversed()
-
-  for (const month of months) {
-    const project = path.join(dir, month, slug)
-    if (!fs.existsSync(project)) continue
-    const rounds = fs
-      .readdirSync(project, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && /v\d+$/.test(entry.name))
-      .map((entry) => entry.name)
-      .toSorted()
-    const latest = rounds.at(-1)
-    if (latest !== undefined) return path.join(project, latest)
-  }
-  return null
 }
 
 /**
@@ -145,8 +100,66 @@ function repoint(
       unresolved.push(specifier)
       return match
     }
-    return `${head}${quote}./${path.basename(resolved, path.extname(resolved))}${quote}`
+    return `${head}${quote}./${adoptedSpecifier(resolved)}${quote}`
   })
+}
+
+const MODULE_EXT = new Set(['.ts', '.tsx', '.js', '.jsx'])
+const STYLE_RE = /\.(?:css|scss|sass|less)$/
+const CSS_IMPORT_RE = /@import\s+(['"])(\.[^'"]*)\1/g
+
+/**
+ * How the rewritten import should name the copy.
+ *
+ * A module drops its extension, because that is how it was written and how Vite
+ * resolves it. A stylesheet keeps it: `./tab.css` shortened to `./tab` resolves
+ * to nothing, and the failure lands at render time as an unstyled component
+ * rather than at adopt time as a missing file.
+ */
+function adoptedSpecifier(resolved: string): string {
+  const ext = path.extname(resolved)
+  return MODULE_EXT.has(ext) ? path.basename(resolved, ext) : path.basename(resolved)
+}
+
+/**
+ * A component's own stylesheet comes with it.
+ *
+ * `import './tab.css'` is not a dependency you might reasonably want to leave
+ * live — it is part of the component, and a copy without it is a copy that does
+ * not look like the thing. So adopting `Tab.tsx` adopts `tab.css`, and any
+ * `@import` that stylesheet makes of its own, without anyone having to name
+ * them on the command line.
+ *
+ * Only stylesheets, and only relative ones. A sibling *component* is a real
+ * choice — adopt it and it is yours to change, leave it and it stays live — and
+ * that choice is the point of naming sources explicitly.
+ */
+function withStyles(sources: string[]): string[] {
+  const found = new Set(sources)
+  const queue = [...sources]
+
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+    let code: string
+    try {
+      code = fs.readFileSync(file, 'utf8')
+    } catch {
+      continue
+    }
+    const dir = path.dirname(file)
+    const pattern = STYLE_RE.test(file) ? CSS_IMPORT_RE : IMPORT_RE
+    pattern.lastIndex = 0
+
+    for (const match of code.matchAll(pattern)) {
+      const specifier = match[STYLE_RE.test(file) ? 2 : 3]
+      if (specifier === undefined || !STYLE_RE.test(specifier)) continue
+      const target = path.resolve(dir, specifier)
+      if (found.has(target) || !fs.existsSync(target)) continue
+      found.add(target)
+      queue.push(target)
+    }
+  }
+
+  return [...found]
 }
 
 /** Import specifiers usually drop the extension, so the lookup has to add it back. */

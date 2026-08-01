@@ -1,0 +1,550 @@
+/*
+ * The floating tweaks card: its head, its panes and its foot. Imported by Tweaks.tsx.
+ */
+
+/* ---------- the floating tweaks card ---------- */
+
+/*
+ * The card rests flush against the right edge, vertically centred. It is laid
+ * out by this flex wrapper rather than by `right`/`bottom` offsets, so the drag
+ * transform stays a pure delta and offsetLeft/offsetTop report a resting place
+ * the clamp can reason about.
+ */
+/*
+ * The card is anchored inside `.at-body`, which is why a detached one is bounded
+ * by the work area rather than by the window. Attached, it is not in here at all
+ * — it becomes a column of the body grid and the canvas reflows beside it.
+ */
+.at-tweaks__anchor {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-panel);
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  /* The gutter: what stands a detached card off the window, and the clearest of
+     the three signals that the grid carries on underneath it. */
+  padding: var(--space-8);
+  pointer-events: none;
+}
+
+.at-tweaks__anchor[data-side='left'] {
+  justify-content: flex-start;
+}
+
+.at-tweaks {
+  display: flex;
+  flex-direction: column;
+  width: var(--tweaks-w);
+  flex: none;
+  min-height: 0;
+  background: var(--panel);
+  border: var(--rule) solid var(--line);
+  pointer-events: auto;
+}
+
+/*
+ * Attached, the outer edges belong to the window, so only the inward-facing rule
+ * is drawn — and which one that is changes with the side. No lift either: a
+ * shadow is a claim that something is temporary, and an attached column is part
+ * of the furniture.
+ *
+ * The height is capped in viewport units rather than per cent. It is a flex item
+ * of `.at-body` here, a flex line grows to its tallest item, and a long manifest
+ * would otherwise have the card setting the height of the row instead of the row
+ * setting the height of the card — putting the footer under the fold.
+ */
+.at-tweaks[data-mode='attached'] {
+  max-height: calc(100vh - var(--header-h));
+}
+
+.at-tweaks[data-mode='attached'][data-side='right'] {
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.at-tweaks[data-mode='attached'][data-side='left'] {
+  border-top: 0;
+  border-left: 0;
+  border-bottom: 0;
+}
+
+/* Detached: four edges, the gutter around it, and a lift. */
+.at-tweaks[data-mode='detached'] {
+  box-shadow: var(--shadow-card);
+}
+
+/* ---------- the card's head ---------- */
+
+.at-tweaks__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-12) 11px;
+  border-bottom: var(--rule) solid var(--line);
+}
+
+.at-tweaks__ident {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.at-tweaks__ident b {
+  font-size: 17px;
+  font-weight: var(--weight-face);
+  letter-spacing: -0.005em;
+}
+
+.at-tweaks__ident small {
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * On the buttons' line, not the head's middle. The head is two lines tall, so
+ * centring against it drops the badge half a line below the icons beside it;
+ * instead it takes the buttons' own box height and centres inside that.
+ */
+.at-tweaks__badge {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(13px + var(--space-4) * 2);
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  color: var(--accent);
+}
+
+.at-tweaks__edge,
+.at-tweaks__close {
+  display: flex;
+  padding: var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+}
+
+.at-tweaks__edge:hover,
+.at-tweaks__close:hover {
+  color: var(--ink);
+}
+
+/* The edge the card is on is the darker of the two, so the pair says where you
+   are as well as where you could go. Not "selected" — pressing it still does
+   something, which is why it is ink rather than the accent. */
+.at-tweaks__edge[data-here] {
+  color: var(--ink-dim);
+}
+
+/* Both marks draw a panel against the right; the left button is the same pair
+   mirrored, so each button is a picture of the state it would put you in. */
+.at-tweaks__edge[data-edge='left'] .at-glyph {
+  transform: scaleX(-1);
+}
+
+/* Pulled back out by its own padding, so the ink lines up with the margin every
+   other row sits on rather than the button box doing. */
+.at-tweaks__close {
+  margin-right: calc(var(--space-4) * -1);
+}
+
+/* ---------- the panes ---------- */
+
+.at-tweaks__panes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * Shut, a pane is its heading and nothing else. Open, it takes everything the
+ * shut ones leave and the slack lives inside it — so the scopes below are always
+ * against the footer rather than floating wherever the open section happened to
+ * end, and the list of scopes reads as a table of contents that never moves.
+ */
+.at-tweaks__pane {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+}
+
+.at-tweaks__pane[data-open] {
+  flex: 1 1 auto;
+}
+
+.at-tweaks__pane + .at-tweaks__pane {
+  border-top: var(--rule) solid var(--line);
+}
+
+.at-tweaks__pane[data-open] .at-tweaks__paneHead {
+  border-bottom: var(--rule) solid var(--line);
+}
+
+.at-tweaks__paneHead {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  flex: none;
+}
+
+/*
+ * Every heading takes the wash, so the ground says nothing about which one is
+ * open and the label carries it alone: the accent at full strength for the
+ * section you are in, faded ink for the rest. Nothing moves and no second colour
+ * arrives — the row you are in simply reads darker than its neighbours.
+ */
+.at-tweaks__paneName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-8) var(--space-12);
+  border: 0;
+  background: var(--wash);
+  text-align: left;
+}
+
+.at-tweaks__paneName:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.at-tweaks__scope {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--ink-faint) 55%, var(--wash));
+  white-space: nowrap;
+}
+
+.at-tweaks__caret {
+  display: flex;
+  color: color-mix(in srgb, var(--ink-faint) 55%, var(--wash));
+  transform: rotate(-90deg);
+  transition: transform var(--tempo);
+}
+
+.at-tweaks__pane[data-open] .at-tweaks__scope,
+.at-tweaks__pane[data-open] .at-tweaks__caret {
+  color: var(--accent);
+}
+
+.at-tweaks__caret[data-open] {
+  transform: none;
+}
+
+/* On the wash, a sunk chip would be a third ground in one row: the count keeps
+   the tint and drops the fill. */
+.at-tweaks__count {
+  margin-left: auto;
+  padding: 0 5px;
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  color: color-mix(in srgb, var(--ink-faint) 70%, var(--wash));
+}
+
+.at-tweaks__count[data-moved] {
+  color: var(--accent);
+}
+
+/*
+ * The open section's knobs. The space between rows is the container's `gap`
+ * rather than a margin on the row, so there is one number for it and no
+ * last-child rule to get wrong; `.at-field` carries no margin of its own.
+ */
+.at-tweaks__knobs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-12);
+}
+
+/*
+ * The 16px between knobs is 8 above and 8 below each row rather than a gap on
+ * the container, because a hairline has to land in the middle of it. Edge to
+ * edge: out past the pane's padding, with the padding put back on the row so the
+ * knobs stay in line with the heading above them.
+ */
+.at-tweaks__knobs > .at-field {
+  position: relative;
+  flex: none;
+  margin-inline: calc(var(--space-12) * -1);
+  padding: var(--space-8) var(--space-12);
+}
+
+/*
+ * The knob's name hangs in a gutter beside its control rather than sitting over
+ * it, so a column of knobs reads as a list of names with a column of controls
+ * against it. What it costs is width: at 316px the colour tokens lose their hex
+ * to an ellipsis, and a four-word knob name wraps to three lines against a
+ * one-line control. Both were seen and accepted — see
+ * .atelier/2026-07/tweaks-panel/v2/saved/column.json.
+ */
+.at-tweaks__knobs > .at-field {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: var(--space-10);
+  align-items: start;
+}
+
+.at-tweaks__knobs > .at-field > .at-field__head {
+  align-items: flex-start;
+  gap: var(--space-6);
+  margin: 0;
+  padding-top: 5px;
+}
+
+/* The toggle keeps its own row: the switch is the control, and the label is all
+   it needs beside it — a gutter would put the two at opposite ends of nothing. */
+.at-tweaks__knobs > .at-field[data-kind='toggle'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.at-tweaks__knobs > .at-field[data-kind='toggle'] > .at-field__head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+}
+
+/* Lighter than the rule between sections: those are the card's structure and
+   have to survive being scanned past, while this only separates rows inside one
+   of them. At the same weight the panel reads as one flat list of twenty things
+   rather than a handful of groups. */
+.at-tweaks__knobs > .at-field + .at-field {
+  border-top: var(--rule) solid color-mix(in srgb, var(--line) 55%, var(--panel));
+}
+
+.at-tweaks__empty {
+  padding: var(--space-16) var(--space-12);
+  font-family: var(--reading);
+  font-size: var(--text-sm);
+  line-height: var(--leading-reading);
+  color: var(--ink-faint);
+}
+
+/* ---------- the foot ---------- */
+
+.at-tweaks__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border-top: var(--rule) solid var(--line);
+}
+
+.at-tweaks__acts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.at-tweaks__verbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-left: auto;
+}
+
+.at-btn {
+  padding: var(--space-6) var(--space-12);
+  border: var(--rule) solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+
+.at-btn:not(:disabled):hover {
+  background: var(--sunk);
+}
+
+/*
+ * Save: twice the width it would take at its own size, in the mono, and in caps.
+ * The mono is the face this panel uses for anything you act on rather than read,
+ * and `font-size-adjust` goes off with it the way it does everywhere else mono
+ * sits inside an adjusted element — the adjustment normalises x-height across
+ * the chrome's own faces, and applying it here only makes the two agree with
+ * each other. Caps are tracked, or they read as a run of letters, not a word.
+ */
+.at-btn--primary {
+  width: 128px;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--mono);
+  font-size-adjust: none;
+  font-weight: var(--weight-face);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* Written after the plain hover so it wins the tie: otherwise Save loses its
+   fill to the grey and reads as if it had switched off. */
+.at-btn--primary:not(:disabled):hover {
+  background: var(--accent-hover);
+}
+
+/* A verb as a word. Reached once a session, and three more filled rectangles
+   beside Save would make the footer read as four equal choices. */
+.at-btn--word {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+}
+
+.at-btn--word:hover {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.at-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.at-status {
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  line-height: var(--leading);
+  color: var(--ink-faint);
+  word-break: break-all;
+}
+
+.at-status[data-tone='error'] {
+  color: var(--danger);
+}
+
+/*
+ * Baseline, not centre: the mark beside the label is a word-sized thing and
+ * wants the label's line. The one control that lives up here — the switch — is
+ * an object rather than a word, and centres itself instead.
+ */
+.at-field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-bottom: var(--space-4);
+}
+
+/*
+ * Small, uppercase and tracked, in the chrome's own small-label face — the same
+ * treatment the header cells and the scope headings use. It is a caption for the
+ * knob under it, and at the panel's reading size it competed with the value it
+ * was labelling. Ink-dim rather than the headings' ink-faint, because a label
+ * you have to read outranks a heading you only have to notice.
+ */
+.at-field__label {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  line-height: var(--leading-tight);
+}
+
+/*
+ * The mark, and the words it offers.
+ *
+ * A circled question mark rather than a bare one: at this size a lone glyph
+ * beside a tracked capital label reads as punctuation belonging to the label.
+ * Lifted a pixel, because a 13px object against a 9px cap-height sits low when
+ * their boxes agree. It sits *in* the label rather than next to it, so it wraps
+ * with the words instead of taking a line of its own in the label gutter — and a
+ * toggle's switch is then still the only other thing on the row.
+ */
+.at-field__ask {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 5px;
+}
+
+.at-field__ask button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+  color: var(--panel);
+  font-family: var(--mono);
+  font-size: 9px;
+  /* Stated rather than inherited from the label, so the mark does not change
+     weight if the label ever does. */
+  font-weight: 600;
+  line-height: 1;
+  transform: translateY(-1px);
+  cursor: help;
+}
+
+.at-field__ask button:hover,
+.at-field__ask button[aria-expanded='true'] {
+  background: var(--accent);
+}
+
+/*
+ * Hung off the row rather than the card, so it opens where it was asked for.
+ * The row is the positioned box — see `.at-tweaks__knobs > .at-field`.
+ *
+ * It lives inside the label, which is uppercase, tracked and semibold, so every
+ * one of those is turned off here rather than left to inherit — a sentence set
+ * in a label's clothes is the one thing this element must never be. It is also a
+ * step larger than the hint it replaced: the words are transient now, read once
+ * while pointing at something, which is the opposite of the case for setting
+ * them small.
+ */
+.at-field__note {
+  /* Placed in Field.tsx: fixed, so the scrolling pane cannot clip it. */
+  position: fixed;
+  z-index: var(--z-menu);
+  /*
+   * The card, less the same inset on both sides. Cut from `--tweaks-w` rather
+   * than measured, because that token *is* the card's width — and because the
+   * width has to be settled before the layout effect measures the height, or the
+   * decision about flipping above the mark is made against the wrong box.
+   */
+  width: calc(var(--tweaks-w) - var(--space-8) * 2);
+  padding: var(--space-8) var(--space-10);
+  border: var(--rule) solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-menu);
+  font-family: var(--reading);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-face);
+  line-height: var(--leading-reading);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-dim);
+}

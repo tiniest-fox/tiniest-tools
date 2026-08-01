@@ -1,4 +1,5 @@
 import { adopt } from './adopt.ts'
+import { inject } from './inject.ts'
 import { brief } from './brief.ts'
 import { dev } from './dev.ts'
 import { init } from './init.ts'
@@ -16,6 +17,8 @@ const HELP = `
   atelier dev [--port 4321] [--open]         serve the gallery + control panel
   atelier shot [ref] [--all] [--set k=v]     headless PNGs (for the agent's own eyes)
   atelier adopt <path>... [--round <ref>]    copy real components in, frozen, imports repointed
+  atelier inject <target> <host>            replace a component inside a live one, no copies
+  atelier inject <host>                     design something new inside a live one
                                              — for the subject you are changing, never retype it
   atelier brief [ref] [--json]               a round in a page: claims, knobs, saves, notes
                                              — read this after a context clear, not the .tsx
@@ -46,6 +49,7 @@ const COMMANDS: Record<string, Command> = {
   dev,
   shot,
   adopt,
+  inject,
   brief,
   note,
   list,

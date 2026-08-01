@@ -165,6 +165,14 @@ function printBrief(slug: string, version: Version, designs: Design[], asked: st
       }
     }
 
+    if (design.injections.length > 0) {
+      console.log(`    injects`)
+      for (const rule of design.injections) {
+        const landed = rule.hits === 0 ? 'never fired' : `${rule.hits}×`
+        console.log(`      ${rule.label.padEnd(40)} ${landed}`)
+      }
+    }
+
     for (const issue of design.lint) console.log(`    ! ${issue}`)
     console.log()
   }

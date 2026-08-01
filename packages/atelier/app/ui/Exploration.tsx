@@ -2,6 +2,7 @@ import type { ManifestVariant } from 'virtual:atelier-manifest'
 import { describe, sectionsOf, type Controls, type Meta, type Values } from '../lib/controls'
 import { useElementSize } from '../lib/useElementSize'
 import { VariantFrame } from './VariantFrame'
+import './exploration.css'
 
 /** Designs are drawn at desktop width and scaled down to whatever the cell gives. */
 const RENDER_WIDTH = 1280

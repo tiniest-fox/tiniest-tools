@@ -6,6 +6,15 @@ export const PKG_ROOT = path.resolve(fileURLToPath(import.meta.url), '../../..')
 export const APP_ROOT = path.join(PKG_ROOT, 'app')
 export const TEMPLATES = path.join(PKG_ROOT, 'templates')
 
+/**
+ * The two halves of injection, both resolved by src/vite/plugin.ts rather than
+ * imported by anything: `JSX_SHIM` stands in for `react/jsx-runtime` in host-repo
+ * files, and `INJECT_RUNTIME` is what a variant's `atelier` import re-exports.
+ * Built here because that is where every path in this package is built.
+ */
+export const JSX_SHIM = path.join(APP_ROOT, 'lib', 'jsx-inject.ts')
+export const INJECT_RUNTIME = path.join(APP_ROOT, 'lib', 'inject.ts')
+
 export const DIR = '.atelier'
 
 /** One design file. `id` is built here and nowhere else — see `findVariant`. */
@@ -319,4 +328,51 @@ export function nextVersion(
 ): { name: string; dir: string } {
   const name = `v${project === undefined ? 1 : project.latest.n + 1}`
   return { name, dir: `${currentDay(now)}-${name}` }
+}
+
+/**
+ * The round a command should write into, as a directory.
+ *
+ * A directory rather than a `Version` because `discover` only reports rounds
+ * that already hold a design, and setting a round up *first* is a
+ * reasonable way to start a closed-space one: bring the subject in, or wire the
+ * injection, and then write the designs around it.
+ * So a ref that discovery cannot see is looked for on disk before giving up.
+ */
+export function roundDirFrom(dir: string, projects: Project[], ref: string | undefined): string {
+  if (ref !== undefined) {
+    const found = resolveRef(projects, ref)
+    if (found !== null && found.missing === null) return found.version.dir
+
+    const onDisk = emptyRoundDir(dir, slugify(ref.split('/')[0] ?? ref))
+    if (onDisk !== null) return onDisk
+    throw new Error(`no project or round matching "${ref}"`)
+  }
+
+  const newest = projects[0]
+  if (newest === undefined) throw new Error('no projects yet — run `atelier new <project>` first')
+  return newest.latest.dir
+}
+
+/** The newest round of a project that `discover` skipped because it holds no designs yet. */
+function emptyRoundDir(dir: string, slug: string): string | null {
+  const months = fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && /^\d{4}-\d{2}$/.test(entry.name))
+    .map((entry) => entry.name)
+    .toSorted()
+    .toReversed()
+
+  for (const month of months) {
+    const project = path.join(dir, month, slug)
+    if (!fs.existsSync(project)) continue
+    const rounds = fs
+      .readdirSync(project, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && /v\d+$/.test(entry.name))
+      .map((entry) => entry.name)
+      .toSorted()
+    const latest = rounds.at(-1)
+    if (latest !== undefined) return path.join(project, latest)
+  }
+  return null
 }

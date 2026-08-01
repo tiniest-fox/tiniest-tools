@@ -1,102 +1,18 @@
-import { useMenu } from '../lib/useMenu'
-import { Chevron, Glyph, Mark, type GlyphName } from './Glyph'
+import { useMenu } from '../../lib/useMenu'
+import { Mark } from '../Glyph'
+import { Cell } from './Cell'
+import { Dropdown } from './Dropdown'
+import type { MenuOption, Screen } from './Cell'
 
-export type Screen = 'index' | 'exploration' | 'focus'
+export type { MenuOption, Screen }
 
-export type MenuOption<T> = {
-  label: string
-  value: T
-  disabled?: boolean
-  /** Names the choice, so the list is scannable by shape as well as by word. */
-  icon?: GlyphName
-}
-
-type CellProps = {
-  label?: string
-  value: React.ReactNode
-  icon?: GlyphName
-  on?: boolean
-  grow?: boolean
-  caret?: boolean
-  /** Reserve a fixed measure for the value so changing it cannot shift the row. */
-  steady?: boolean
-  /** Present but not actionable — viewport, zoom and tweaks mean nothing outside focus. */
-  inert?: boolean
-  title?: string
-  onClick?: () => void
-  children?: React.ReactNode
-}
-
-function Cell({
-  label,
-  value,
-  icon,
-  on,
-  grow,
-  caret,
-  steady,
-  inert,
-  title,
-  onClick,
-  children,
-}: CellProps) {
-  const Tag = onClick && !inert ? 'button' : 'div'
-  return (
-    <div className="at-cell__slot" data-grow={grow || undefined}>
-      <Tag
-        className="at-cell"
-        data-on={on || undefined}
-        data-grow={grow || undefined}
-        data-inert={inert || undefined}
-        title={title}
-        {...(Tag === 'button'
-          ? { type: 'button' as const, onClick, 'aria-pressed': Boolean(on) }
-          : {})}
-      >
-        {label && <span className="at-cell__label">{label}</span>}
-        <span className="at-cell__value">
-          {icon && <Glyph name={icon} size={13} />}
-          <span className={steady ? 'at-cell__measure' : undefined}>{value}</span>
-          {caret && <Chevron />}
-        </span>
-      </Tag>
-      {children}
-    </div>
-  )
-}
-
-function Dropdown<T extends string | number>({
-  options,
-  value,
-  onSelect,
-}: {
-  options: MenuOption<T>[]
-  value: T
-  onSelect: (value: T) => void
-}) {
-  return (
-    <div className="at-menu" role="menu">
-      {options.map((option) => (
-        <button
-          key={String(option.value)}
-          type="button"
-          role="menuitemradio"
-          aria-checked={option.value === value}
-          className="at-menu__item"
-          data-on={option.value === value || undefined}
-          disabled={option.disabled}
-          onClick={() => onSelect(option.value)}
-        >
-          <span className="at-menu__tick">{option.value === value ? '›' : ''}</span>
-          {option.icon && <Glyph name={option.icon} size={13} />}
-          <span>{option.label}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-export type HeaderProps = {
+/**
+ * The strip of cells across the top — library, set, theme, viewport, zoom.
+ *
+ * Was `Header` until the header grew a second strip below it; the composition
+ * moved up to `./Header.tsx` and this kept the cells.
+ */
+export type PrimaryRailProps = {
   screen: Screen
   projectTitle: string | null
   summary: string
@@ -125,7 +41,7 @@ export type HeaderProps = {
   promptTarget: string
 }
 
-export function Header({
+export function PrimaryRail({
   screen,
   projectTitle,
   summary,
@@ -146,7 +62,7 @@ export function Header({
   onTweaks,
   onPrompt,
   promptTarget,
-}: HeaderProps) {
+}: PrimaryRailProps) {
   const menu = useMenu()
   const inFocus = screen === 'focus'
 

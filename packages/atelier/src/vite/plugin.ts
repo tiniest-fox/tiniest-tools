@@ -5,11 +5,21 @@ import type { Connect, Plugin, ViteDevServer } from 'vite'
 import { messageOf } from '../lib/errors.ts'
 import { parseValues, type Values } from '../lib/encode.ts'
 import { isRecord } from '../lib/json.ts'
-import { discover, findVariant, type Variant, type Version } from '../lib/paths.ts'
+import {
+  discover,
+  findVariant,
+  INJECT_RUNTIME,
+  JSX_SHIM,
+  type Variant,
+  type Version,
+} from '../lib/paths.ts'
 
 const VIRTUAL_ID = 'virtual:atelier-manifest'
 const RESOLVED_ID = '\0' + VIRTUAL_ID
 const CSS_ID = 'virtual:atelier-css'
+const INJECT_ID = 'atelier/inject'
+const JSX_ID = 'react/jsx-runtime'
+const JSX_DEV_ID = 'react/jsx-dev-runtime'
 
 /**
  * What a save asks for, and what it gets back.
@@ -51,7 +61,56 @@ type ManifestProject = {
 
 /** Vite serves files outside the project root through this prefix. */
 function fsUrl(abs: string): string {
-  return '/@fs' + abs.split(path.sep).join('/')
+  return '/@fs' + normalizeId(abs)
+}
+
+/** Posix form, so an id string-matches whatever Vite made of the same file. */
+function normalizeId(abs: string): string {
+  return abs.split(path.sep).join('/')
+}
+
+/**
+ * Should this `react/jsx-runtime` import be answered with the injection shim?
+ *
+ * Only for host-repo code: the variants under `.atelier/`, and whatever they
+ * import live out of the host's own source. Four things have to hold, and the
+ * second is the one that is easy to miss and expensive to get wrong.
+ *
+ *   1. There is an importer. A bare entry resolution is not a host file.
+ *   2. This is not the dependency scanner. During prebundling, esbuild resolves
+ *      bare ids through the plugin container with `scan: true`; answering it
+ *      would bundle a *second copy* of the registry into a dep chunk, so
+ *      `inject()` would write to the source graph's copy while the dep chunk
+ *      read its own empty one. Silent, total, and it reports no error anywhere.
+ *   3. The importer is not the runtime itself, which has to reach the real
+ *      `react/jsx-runtime` or this recurses. React's exports map has no deep
+ *      path, so an importer check is the only mechanism available.
+ *
+ *      This used to exclude all of `app/`, on the theory that it kept a shim bug
+ *      from taking the gallery down. That reason only ever covered the gallery's
+ *      own document — a variant renders in an iframe, so a variant rendering
+ *      chrome components could not have hurt the real gallery either way — and
+ *      the exclusion had a cost that only this repo pays: atelier could not
+ *      design atelier. Every other host's code sits outside this package and was
+ *      never excluded. So the boundary is now the two runtime files, and the
+ *      chrome's own JSX goes through `resolve()` like everything else. It is
+ *      inert until a variant registers a rule, and no rule is ever registered in
+ *      the chrome's realm, because the chrome reads `controls` and `meta` and
+ *      never renders a variant.
+ *   4. The importer is not a dependency. Prebundled deps have their runtime
+ *      import frozen at prebundle time and are not reachable regardless; this
+ *      keeps the un-prebundled ones consistent with them rather than randomly
+ *      injectable.
+ *
+ * `scan` is passed at runtime but is absent from the public hook type, hence the
+ * widening to `unknown` rather than a property read.
+ */
+function shouldShim(importer: string | undefined, options: unknown): boolean {
+  if (importer === undefined) return false
+  if (isRecord(options) && options['scan'] === true) return false
+  const file = normalizeId(importer.split('?')[0] ?? importer)
+  if (file === normalizeId(JSX_SHIM) || file === normalizeId(INJECT_RUNTIME)) return false
+  return !file.split('/').includes('node_modules')
 }
 
 /**
@@ -279,11 +338,18 @@ export function atelierPlugin({ dir, cssEntry, onSaved }: AtelierPluginOptions):
     name: 'atelier',
     enforce: 'pre',
 
-    resolveId(id) {
+    resolveId(id, importer, options) {
       if (id === VIRTUAL_ID) return RESOLVED_ID
       // The Tailwind entry is generated inside the host repo; hand back its real
       // path so Vite's CSS pipeline treats it like any other stylesheet.
       if (id === CSS_ID) return cssEntry
+      // What a variant's `import … from 'atelier'` re-exports. Must land on the
+      // same module the shim registers into, or `inject()` writes to a registry
+      // nothing reads and every rule silently no-ops.
+      if (id === INJECT_ID) return normalizeId(INJECT_RUNTIME)
+      if (id === JSX_ID || id === JSX_DEV_ID) {
+        return shouldShim(importer, options) ? normalizeId(JSX_SHIM) : undefined
+      }
       return undefined
     },
 

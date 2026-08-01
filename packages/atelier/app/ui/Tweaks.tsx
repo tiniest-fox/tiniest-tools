@@ -13,6 +13,7 @@ import { isRecord } from '../lib/json'
 import { encodeValues } from '../lib/state'
 import { Field } from './Field'
 import { Chevron, Glyph } from './Glyph'
+import './tweaks.css'
 
 export type Side = 'left' | 'right'
 export type Mode = 'attached' | 'detached'

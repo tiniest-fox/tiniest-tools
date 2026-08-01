@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["app/main.tsx", "app/frame.tsx"],
+  "entry": ["app/main.tsx", "app/frame.tsx", "app/lib/inject.ts", "app/lib/jsx-inject.ts"],
   "project": ["bin/**/*.ts", "src/**/*.ts", "app/**/*.{ts,tsx,css}"],
   "ignoreDependencies": ["tailwindcss"],
   "ignoreExportsUsedInFile": true
