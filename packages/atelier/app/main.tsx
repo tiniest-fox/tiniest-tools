@@ -16,6 +16,7 @@ import { Exploration } from './ui/Exploration'
 import { Header, type Screen } from './ui/Header'
 import { ExplorationsIndex } from './ui/Index'
 import { TabRail } from './ui/TabRail'
+import { Toasts, useToast } from './ui/Toast'
 import { Tweaks } from './ui/Tweaks'
 import { VariantFrame } from './ui/VariantFrame'
 import './chrome.css'
@@ -87,6 +88,7 @@ function roundHolding(variantId: string | null) {
 function App() {
   const url = useUrlState()
   const seeded = useRef(false)
+  const say = useToast()
 
   // Open where you left off — the same exploration the index puts first, so
   // what the tool opens and what the page leads with cannot disagree.
@@ -286,11 +288,26 @@ function App() {
 
   // Tweaks belong to a design, and you only have a design in focus.
   const showTweaks = screen === 'focus' && focusVariant !== null && !tweaks.hidden
+  const focusName = focusVariant ? describe(focusVariant.name, metaMap[focusVariant.id]).name : null
+
+  /*
+   * "Chrome type / Iowan Old Style" — what every confirmation names.
+   *
+   * A toast read from the top of the window has to say which design it is about:
+   * the panel's status line could be terse because it sat under the button that
+   * caused it, and this one has no such context to borrow.
+   */
+  const where =
+    focusName === null
+      ? `${project?.title ?? 'this set'} / ${version?.name ?? ''}`.trim()
+      : `${project?.title ?? 'this set'} / ${focusName}`
+
   const tweaksCard = focusVariant && (
     <Tweaks
       key={focusVariant.id}
       variantId={focusVariant.id}
       title={describe(focusVariant.name, metaMap[focusVariant.id]).name}
+      where={where}
       controls={controlsMap[focusVariant.id] ?? {}}
       values={valuesMap[focusVariant.id] ?? {}}
       onChange={(values) => setValues(focusVariant.id, values)}
@@ -300,6 +317,33 @@ function App() {
       onClose={() => setTweaks((prev) => ({ ...prev, hidden: true }))}
     />
   )
+
+  /*
+   * The line you paste at an agent. It names the design you were looking at and
+   * points `atelier brief` at the round holding it — deliberately the round,
+   * because brief marks the named design and keeps its siblings, and the
+   * siblings are usually what the question turns out to depend on.
+   *
+   * Undated ref: `2026-08/handoff-copy/v1`, never the directory name. Re-dating
+   * a round by renaming its directory must not strand a prompt someone saved.
+   */
+  const promptTarget = focusName ?? 'Round'
+
+  const copyPrompt = () => {
+    const round = roundId ?? version?.id ?? null
+    if (round === null) {
+      say('Nothing on screen to reference yet', 'error')
+      return
+    }
+    const line = focusVariant
+      ? `Let's work on ${round} (${promptTarget}). Run \`atelier brief ${focusVariant.id}\` to get up to speed.`
+      : `Let's work on ${round}. Run \`atelier brief ${round}\` to get up to speed.`
+
+    navigator.clipboard.writeText(line).then(
+      () => say(`Copied handoff prompt for ${where}`),
+      () => say('Clipboard blocked — nothing was copied', 'error'),
+    )
+  }
 
   const stageWidth = Math.max(320, stageSize.width - STAGE_INSET)
   const stageHeight = Math.max(320, (stageSize.height || 800) - STAGE_INSET)
@@ -332,6 +376,8 @@ function App() {
         onExploration={goExploration}
         tweaksOpen={!tweaks.hidden}
         onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
+        onPrompt={copyPrompt}
+        promptTarget={promptTarget}
       />
 
       {/* Rounds are only worth a rail once there is more than one — a strip
@@ -423,6 +469,8 @@ if (!root) throw new Error('index.html has no #root to render into')
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <Toasts>
+      <App />
+    </Toasts>
   </StrictMode>,
 )

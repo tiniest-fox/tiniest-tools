@@ -115,6 +115,14 @@ export type HeaderProps = {
   onExploration: () => void
   tweaksOpen: boolean
   onTweaks: () => void
+  /**
+   * Copies a line naming what is on screen, for pasting at an agent. What it
+   * takes follows the screen: a design when you are looking at one, the round
+   * otherwise — so the cell reads as the answer to "which of these do I mean".
+   */
+  onPrompt: () => void
+  /** "Round" or the design's name — whichever the cell would copy right now. */
+  promptTarget: string
 }
 
 export function Header({
@@ -136,6 +144,8 @@ export function Header({
   onExploration,
   tweaksOpen,
   onTweaks,
+  onPrompt,
+  promptTarget,
 }: HeaderProps) {
   const menu = useMenu()
   const inFocus = screen === 'focus'
@@ -180,6 +190,11 @@ export function Header({
       {/* Focus adds no cell of its own: the Set cell is already the way back,
           and stepping between designs belongs to the rail below. */}
       <Cell grow value={<span className="at-summary">{summary}</span>} />
+
+      {/* Before Theme, so the two cells that describe *what you are looking at*
+          — the summary and the reference to it — stay together, and the three
+          that describe how it is being shown stay together after. */}
+      <Cell label="Prompt" value={promptTarget} icon="copy" onClick={onPrompt} />
 
       <Cell
         label="Theme"

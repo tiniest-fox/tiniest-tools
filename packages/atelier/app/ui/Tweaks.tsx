@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMenu } from '../lib/useMenu'
+import { useToast } from './Toast'
 import {
   defaultValue,
   defaults,
@@ -20,6 +21,13 @@ type Props = {
   variantId: string
   /** What the design calls itself, from its `meta` export. */
   title: string
+  /**
+   * "Chrome type / Iowan Old Style" — what the toast names when it reports.
+   * The panel knows which design it is editing; it does not know which set that
+   * design belongs to, and a confirmation that floats at the top of the window
+   * has to say both to be worth reading from there.
+   */
+  where: string
   controls: Controls
   values: Values
   onChange: (values: Values) => void
@@ -76,8 +84,8 @@ export function Tweaks({
   mode,
   onDock,
   onClose,
+  where,
 }: Props) {
-  const [status, setStatus] = useState<{ text: string; tone?: 'error' } | null>(null)
   const [saving, setSaving] = useState(false)
 
   const sections = sectionsOf(controls)
@@ -105,6 +113,7 @@ export function Tweaks({
    * click outside whatever its ref is on, which here is the card.
    */
   const menu = useMenu()
+  const say = useToast()
 
   const base = defaults(controls)
 
@@ -120,7 +129,6 @@ export function Tweaks({
 
   async function save() {
     setSaving(true)
-    setStatus({ text: 'saving…' })
     try {
       const res = await fetch('/__atelier/save', {
         method: 'POST',
@@ -128,9 +136,12 @@ export function Tweaks({
         body: JSON.stringify({ variantId, values }),
       })
       const saved = readSave(await res.json())
-      setStatus({ text: saved.png === null ? saved.json : `${saved.json}\n${saved.png}` })
+      // The last two segments only. `where` has already named the project and
+      // the design, so the rest of the path is the part you could have worked
+      // out — and a full path wraps the toast onto a second line.
+      say(`Saved ${where} to ${saved.json.split('/').slice(-2).join('/')}`)
     } catch (err) {
-      setStatus({ text: (err as Error).message, tone: 'error' })
+      say((err as Error).message, 'error')
     } finally {
       setSaving(false)
     }
@@ -139,9 +150,9 @@ export function Tweaks({
   async function copy(text: string, label: string) {
     try {
       await navigator.clipboard.writeText(text)
-      setStatus({ text: `copied ${label}` })
+      say(`Copied ${label} for ${where}`)
     } catch {
-      setStatus({ text: 'clipboard blocked', tone: 'error' })
+      say('Clipboard blocked — nothing was copied', 'error')
     }
   }
 
@@ -276,7 +287,7 @@ export function Tweaks({
             <button
               className="at-btn at-btn--word"
               onClick={() =>
-                void copy(JSON.stringify({ variant: variantId, values }, null, 2), 'JSON')
+                void copy(JSON.stringify({ variant: variantId, values }, null, 2), 'tweaks JSON')
               }
             >
               json
@@ -286,7 +297,7 @@ export function Tweaks({
               onClick={() =>
                 void copy(
                   `${location.origin}${location.pathname}?v=${encodeURIComponent(variantId)}&s=${encodeValues(values)}`,
-                  'link',
+                  'shareable link',
                 )
               }
             >
@@ -296,17 +307,12 @@ export function Tweaks({
               className="at-btn at-btn--word"
               onClick={() => {
                 onChange(base)
-                setStatus({ text: 'reset to defaults' })
+                say(`Reset ${where} to its defaults`)
               }}
             >
               reset
             </button>
           </span>
-        </div>
-        {/* Never empty: idle, it says which file Save writes. A line that appears
-            only when something happens is a line that moves the buttons. */}
-        <div className="at-status" data-tone={status?.tone}>
-          {status?.text ?? `writes saved/${variantId.split('/').pop()}.json`}
         </div>
       </div>
     </aside>

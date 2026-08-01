@@ -59,6 +59,11 @@ export type GlyphName =
   | 'laptop'
   | 'full'
   | 'fit'
+  // The handoff cell and what the toast says back. Two offset sheets is the one
+  // copy convention nobody has to be taught, and the tick is the only mark that
+  // reads as "done" at 13px without a word beside it.
+  | 'copy'
+  | 'check'
 
 export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
   return (
@@ -70,6 +75,13 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
       focusable="false"
       className="at-glyph"
     >
+      {name === 'copy' && (
+        <g {...stroke}>
+          <rect x="5.2" y="1.8" width="9" height="9" rx="1.2" />
+          <path d="M10.8 13.2v1a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1V5.2a1 1 0 0 1 1-1h1" />
+        </g>
+      )}
+      {name === 'check' && <path d="M2.5 8.6 6.2 12.3 13.5 4.4" {...stroke} />}
       {name === 'sun' && (
         <g {...stroke}>
           <circle cx="8" cy="8" r="3" />
