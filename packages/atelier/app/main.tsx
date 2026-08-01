@@ -108,7 +108,12 @@ function App() {
   const [atIndex, setAtIndex] = useState(url.up || projects.length === 0)
 
   const [prefs] = useState(() =>
-    loadPrefs({ theme: 'light', viewport: 0, zoom: 0, tweaks: { x: 0, y: 0, hidden: false } }),
+    loadPrefs({
+      theme: 'light',
+      viewport: 0,
+      zoom: 0,
+      tweaks: { side: 'right', mode: 'detached', hidden: false },
+    }),
   )
   const [theme, setTheme] = useState<Theme>(prefs.theme)
   const [viewport, setViewport] = useState<number>(
@@ -279,6 +284,23 @@ function App() {
         ? `${designs.length} design${designs.length === 1 ? '' : 's'} · ${version.name}`
         : ''
 
+  // Tweaks belong to a design, and you only have a design in focus.
+  const showTweaks = screen === 'focus' && focusVariant !== null && !tweaks.hidden
+  const tweaksCard = focusVariant && (
+    <Tweaks
+      key={focusVariant.id}
+      variantId={focusVariant.id}
+      title={describe(focusVariant.name, metaMap[focusVariant.id]).name}
+      controls={controlsMap[focusVariant.id] ?? {}}
+      values={valuesMap[focusVariant.id] ?? {}}
+      onChange={(values) => setValues(focusVariant.id, values)}
+      side={tweaks.side}
+      mode={tweaks.mode}
+      onDock={(dock) => setTweaks((prev) => ({ ...prev, ...dock }))}
+      onClose={() => setTweaks((prev) => ({ ...prev, hidden: true }))}
+    />
+  )
+
   const stageWidth = Math.max(320, stageSize.width - STAGE_INSET)
   const stageHeight = Math.max(320, (stageSize.height || 800) - STAGE_INSET)
   const frameWidth = viewport === 0 ? Math.floor(stageWidth) : viewport
@@ -339,7 +361,18 @@ function App() {
         />
       )}
 
-      <div className="at-body">
+      {/*
+       * Attached, the card is a column of this grid and the canvas reflows into
+       * what is left; detached, it is an overlay in the anchor below and the
+       * canvas runs on underneath it at full width. Same card, two places in the
+       * tree — which is the whole difference between the two modes.
+       */}
+      <div
+        className="at-body"
+        data-tweaks={showTweaks && tweaks.mode === 'attached' ? tweaks.side : undefined}
+      >
+        {showTweaks && tweaks.mode === 'attached' && tweaksCard}
+
         <div className="at-canvas" ref={stageRef}>
           {screen === 'index' && (
             <ExplorationsIndex projects={projects} theme={theme} onOpen={openProject} />
@@ -375,20 +408,9 @@ function App() {
           )}
         </div>
 
-        {/* Tweaks belong to a design, and you only have a design in focus. */}
-        {screen === 'focus' && focusVariant && !tweaks.hidden && (
-          <div className="at-tweaks__anchor">
-            <Tweaks
-              key={focusVariant.id}
-              variantId={focusVariant.id}
-              title={describe(focusVariant.name, metaMap[focusVariant.id]).name}
-              controls={controlsMap[focusVariant.id] ?? {}}
-              values={valuesMap[focusVariant.id] ?? {}}
-              onChange={(values) => setValues(focusVariant.id, values)}
-              offset={{ x: tweaks.x, y: tweaks.y }}
-              onMove={(offset) => setTweaks((prev) => ({ ...prev, ...offset }))}
-              onClose={() => setTweaks((prev) => ({ ...prev, hidden: true }))}
-            />
+        {showTweaks && tweaks.mode === 'detached' && (
+          <div className="at-tweaks__anchor" data-side={tweaks.side}>
+            {tweaksCard}
           </div>
         )}
       </div>

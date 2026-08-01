@@ -53,6 +53,14 @@ function tokensOf(options: ColorOptions): Token[] {
  * both reach the input as black. So the value is normalised through the
  * browser's own parser before it gets there. Doing it any other way means either
  * a bar that lies about the colour or a picker that opens on the wrong one.
+ *
+ * The bar is split in half, and the right half says what the colour is. This is
+ * the one place in the panel a value is written down: a named colour has its hex
+ * on every row of its list, a range prints its number, an enum highlights its
+ * option — a free colour is the only control that would otherwise show you a
+ * rectangle and leave you to guess. The text is the value as declared, not the
+ * normalised hex, because that is what the manifest holds and what `saved/`
+ * records; where the two differ the tooltip carries both.
  */
 function Bar({ value, onChange }: { value: string; onChange: (next: string) => void }) {
   const ref = useRef<HTMLSpanElement>(null)
@@ -73,6 +81,9 @@ function Bar({ value, onChange }: { value: string; onChange: (next: string) => v
   return (
     <span className="at-bar" ref={ref} style={{ color: value }}>
       <input type="color" value={hex} onChange={(event) => onChange(event.target.value)} />
+      <span className="at-bar__value" title={value === hex ? value : `${value} — ${hex}`}>
+        {value}
+      </span>
     </span>
   )
 }

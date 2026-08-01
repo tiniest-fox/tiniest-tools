@@ -29,8 +29,12 @@ export type Prefs = {
   theme: 'light' | 'dark'
   viewport: number
   zoom: number
-  /** Where you left the floating tweaks card, and whether you closed it. */
-  tweaks: { x: number; y: number; hidden: boolean }
+  /**
+   * Which edge the tweaks card is on, whether the canvas is allowed under it,
+   * and whether you closed it. Not a position: the card snaps to one of two
+   * edges rather than being dragged, so there is nothing else to remember.
+   */
+  tweaks: { side: 'left' | 'right'; mode: 'attached' | 'detached'; hidden: boolean }
 }
 
 const PREFS_KEY = PREFIX + 'prefs'
@@ -52,8 +56,8 @@ export function loadPrefs(fallback: Prefs): Prefs {
       viewport: finite(stored['viewport'], fallback.viewport),
       zoom: finite(stored['zoom'], fallback.zoom),
       tweaks: {
-        x: finite(tweaks['x'], fallback.tweaks.x),
-        y: finite(tweaks['y'], fallback.tweaks.y),
+        side: tweaks['side'] === 'left' ? 'left' : 'right',
+        mode: tweaks['mode'] === 'attached' ? 'attached' : 'detached',
         hidden: tweaks['hidden'] === true,
       },
     }

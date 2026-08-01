@@ -1,9 +1,8 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { useDrag, type Offset } from '../lib/drag'
+import { useState } from 'react'
 import { useMenu } from '../lib/useMenu'
 import {
-  defaults,
   defaultValue,
+  defaults,
   sectionsOf,
   type Controls,
   type Primitive,
@@ -12,7 +11,10 @@ import {
 import { isRecord } from '../lib/json'
 import { encodeValues } from '../lib/state'
 import { Field } from './Field'
-import { Glyph } from './Glyph'
+import { Chevron, Glyph } from './Glyph'
+
+export type Side = 'left' | 'right'
+export type Mode = 'attached' | 'detached'
 
 type Props = {
   variantId: string
@@ -21,13 +23,11 @@ type Props = {
   controls: Controls
   values: Values
   onChange: (values: Values) => void
-  offset: Offset
-  onMove: (offset: Offset) => void
+  side: Side
+  mode: Mode
+  onDock: (dock: { side: Side; mode: Mode }) => void
   onClose: () => void
 }
-
-/** Keep at least this much of the card on screen, whatever it is dragged at. */
-const KEEP_VISIBLE = 80
 
 /**
  * What the save route answered, read only as far as the status line shows it.
@@ -46,9 +46,25 @@ function readSave(body: unknown): { json: string; png: string | null } {
   }
 }
 
+/** How many knobs in a section have moved off their default. */
+function movedIn(
+  entries: Array<[string, unknown]>,
+  values: Values,
+  base: Values,
+  scope: string | null,
+) {
+  const stored = (key: string) =>
+    scope ? ((values[scope] ?? {}) as Record<string, Primitive>)[key] : values[key]
+  const original = (key: string) =>
+    scope ? ((base[scope] ?? {}) as Record<string, Primitive>)[key] : base[key]
+  return entries.filter(([key]) => stored(key) !== undefined && stored(key) !== original(key))
+    .length
+}
+
 // Over the 100-line limit, like `App` and for the same reason: the panel is one
-// card — drag, clamp, save, copy, and a section per scope — and the parts of it
-// that could be lifted out are already in `Field` and `fields/`. See main.tsx.
+// card — its two docking states, a pane per scope, save, copy, and the status
+// line — and the parts of it that could be lifted out are already in `Field` and
+// `fields/`. See main.tsx.
 // oxlint-disable-next-line eslint/max-lines-per-function
 export function Tweaks({
   variantId,
@@ -56,60 +72,41 @@ export function Tweaks({
   controls,
   values,
   onChange,
-  offset,
-  onMove,
+  side,
+  mode,
+  onDock,
   onClose,
 }: Props) {
   const [status, setStatus] = useState<{ text: string; tone?: 'error' } | null>(null)
   const [saving, setSaving] = useState(false)
-  const cardRef = useRef<HTMLElement>(null)
+
+  const sections = sectionsOf(controls)
+  /*
+   * Which *one* is expanded, rather than a list of what is hidden: every heading
+   * stays on screen whatever is open, and the card only has room to show one
+   * section's knobs at the size it is. Keyed by `scope ?? ''`, because the
+   * unscoped section is a real section whose name happens to be nothing, and
+   * `null` is already taken by "all of them shut".
+   */
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined)
+  /*
+   * Three states, not two: nothing chosen yet, one section chosen, or all of
+   * them deliberately shut. The first cannot be an initial `useState` value —
+   * the manifest arrives a render or two after the card mounts, so anything
+   * computed from `sections` up there is computed from nothing.
+   */
+  const first = sections[0]
+  const openId = chosen === undefined ? (first ? (first.scope ?? '') : null) : chosen
 
   /*
    * One open menu at a time, for the whole card rather than per field — two
-   * dropdowns open at once in a 276px panel is two menus arguing for the same
+   * dropdowns open at once in a 316px panel is two menus arguing for the same
    * room. `useMenu` is the header's, unchanged: it closes on Escape and on a
    * click outside whatever its ref is on, which here is the card.
    */
   const menu = useMenu()
-  const holdCard = useCallback(
-    (el: HTMLElement | null) => {
-      cardRef.current = el
-      menu.ref.current = el
-    },
-    [menu.ref],
-  )
 
-  /*
-   * offsetLeft/offsetTop report the *laid out* position, excluding transforms —
-   * so they give the card's resting place regardless of how it is anchored, and
-   * the drag offset stays a pure delta on top. Reading getBoundingClientRect
-   * instead would fold the current transform back into the measurement.
-   */
-  const clamp = useCallback((next: Offset): Offset => {
-    const el = cardRef.current
-    const parent = el?.offsetParent as HTMLElement | null
-    if (!el || !parent) return next
-
-    const left = el.offsetLeft + next.x
-    const top = el.offsetTop + next.y
-    const maxLeft = Math.max(0, parent.clientWidth - el.offsetWidth)
-    const maxTop = Math.max(0, parent.clientHeight - KEEP_VISIBLE)
-
-    return {
-      x: Math.min(maxLeft, Math.max(0, left)) - el.offsetLeft,
-      y: Math.min(maxTop, Math.max(0, top)) - el.offsetTop,
-    }
-  }, [])
-
-  const drag = useDrag({ initial: offset, clamp, onSettle: onMove })
-  const { reclamp } = drag
-
-  // The stored offset was clamped against whatever window it was saved from.
-  useLayoutEffect(() => {
-    reclamp()
-  }, [reclamp])
-
-  const sections = sectionsOf(controls)
+  const base = defaults(controls)
 
   /** One knob, in the subject or in a scope. Scopes are one level, so this is too. */
   const set = (scope: string | null, key: string, next: Primitive) => {
@@ -148,125 +145,169 @@ export function Tweaks({
     }
   }
 
-  return (
-    <aside
-      ref={holdCard}
-      className="at-tweaks"
-      data-dragging={drag.dragging || undefined}
-      style={{ transform: `translate(${drag.offset.x}px, ${drag.offset.y}px)` }}
-    >
-      <div
-        className="at-tweaks__handle"
-        {...drag.handleProps}
-        onPointerDown={(event) => {
-          // The close button lives inside the drag handle, and the handle calls
-          // preventDefault to start a drag — which swallows the button's click.
-          if ((event.target as HTMLElement).closest('.at-tweaks__close')) return
-          // An open menu is laid out inside the body it belongs to, so it travels
-          // with the card — but a menu you are dragging is one you are done with.
-          menu.close()
-          drag.handleProps.onPointerDown(event)
-        }}
+  /**
+   * One button per edge. Pressing the far edge moves the card there in the mode
+   * it is already in; pressing the edge it is already on leaves it there and
+   * changes the mode. Two buttons, four states, and neither of them a switch you
+   * have to hold in your head — each draws the state it would put you in.
+   */
+  function edge(at: Side) {
+    const here = side === at
+    const next: Mode = here ? (mode === 'detached' ? 'attached' : 'detached') : mode
+    const label = `${next === 'detached' ? 'Detached' : 'Attached'}, ${at} edge`
+    return (
+      <button
+        type="button"
+        className="at-tweaks__edge"
+        data-edge={at}
+        data-here={here || undefined}
+        title={label}
+        aria-label={label}
+        onClick={() => onDock({ side: at, mode: next })}
       >
-        <span className="at-tweaks__grip">
-          <Glyph name="grip" size={12} />
-        </span>
-        <b>{title}</b>
-        <span className="at-spacer" />
+        <Glyph name={next === 'detached' ? 'float' : 'dock'} size={13} />
+      </button>
+    )
+  }
+
+  const moved = sections.reduce((n, s) => n + movedIn(s.entries, values, base, s.scope), 0)
+
+  return (
+    <aside className="at-tweaks" data-side={side} data-mode={mode} ref={menu.ref}>
+      <div className="at-tweaks__head">
+        <div className="at-tweaks__ident">
+          <b>{title}</b>
+          <small>{variantId}</small>
+        </div>
+        {moved > 0 && (
+          <span className="at-tweaks__badge" title={`${moved} knobs off default`}>
+            {moved}
+          </span>
+        )}
+        {edge('left')}
+        {edge('right')}
         <button
           type="button"
           className="at-tweaks__close"
           aria-label="Close tweaks"
           onClick={onClose}
         >
-          <Glyph name="close" size={12} />
+          <Glyph name="close" size={13} />
         </button>
       </div>
 
-      <div className="at-tweaks__body">
+      {/*
+       * The panes are the structure: every scope's heading is a fixed row, and
+       * only the open one flexes — so the list of scopes never scrolls out of
+       * reach, the knobs scroll inside what the headings leave, and the rows
+       * below the open section sit against the footer whichever one is open.
+       */}
+      <div className="at-tweaks__panes">
         {sections.length === 0 && (
-          <div className="at-group">
-            <div className="at-field__hint">
-              This variant exports no <code>controls</code>, so there is nothing to tweak.
-            </div>
+          <div className="at-tweaks__empty">
+            This variant exports no <code>controls</code>, so there is nothing to tweak.
           </div>
         )}
-        {/* The unscoped section is the design itself and needs no heading — the
-            card is already titled with its name. A heading below it names a part
-            of the design you could point at on screen. */}
-        {sections.map((section) => (
-          <div className="at-group" key={section.scope ?? ''}>
-            {section.scope && <div className="at-group__title">{section.scope}</div>}
-            {section.entries.map(([key, control]) => {
-              // A knob the stored state has never held falls back to its own
-              // default, which is what `reconcile` would have put there anyway.
-              const stored = section.scope
-                ? ((values[section.scope] ?? {}) as Record<string, Primitive>)[key]
-                : (values[key] as Primitive | undefined)
-              const scoped = stored ?? defaultValue(control)
-              // Scoped, because two scopes may each declare a `radius`.
-              const id = section.scope ? `${section.scope}.${key}` : key
-              return (
-                <Field
-                  key={key}
-                  name={key}
-                  control={control}
-                  value={scoped}
-                  onChange={(v) => set(section.scope, key, v)}
-                  open={menu.open === id}
-                  onToggle={() => menu.toggle(id)}
-                />
-              )
-            })}
-          </div>
-        ))}
+        {sections.map((section) => {
+          const id = section.scope ?? ''
+          // The unscoped section is the design itself; the card is already
+          // titled with its name, so the heading says what it holds instead.
+          const name = section.scope ?? 'the design'
+          const on = openId === id
+          const count = movedIn(section.entries, values, base, section.scope)
+          return (
+            <section className="at-tweaks__pane" key={id} data-open={on || undefined}>
+              <h2 className="at-tweaks__paneHead">
+                <button
+                  type="button"
+                  className="at-tweaks__paneName"
+                  onClick={() => setChosen(on ? null : id)}
+                >
+                  <span className="at-tweaks__caret" data-open={on || undefined}>
+                    <Chevron size={10} />
+                  </span>
+                  <span className="at-tweaks__scope">{name}</span>
+                  {!on && (
+                    <span className="at-tweaks__count" data-moved={count > 0 || undefined}>
+                      {count > 0 ? `${count}/${section.entries.length}` : section.entries.length}
+                    </span>
+                  )}
+                </button>
+              </h2>
+              {on && (
+                <div className="at-tweaks__knobs">
+                  {section.entries.map(([key, control]) => {
+                    // A knob the stored state has never held falls back to its
+                    // own default, which is what `reconcile` would have put
+                    // there anyway.
+                    const stored = section.scope
+                      ? ((values[section.scope] ?? {}) as Record<string, Primitive>)[key]
+                      : (values[key] as Primitive | undefined)
+                    // Scoped, because two scopes may each declare a `radius`.
+                    const fieldId = section.scope ? `${section.scope}.${key}` : key
+                    return (
+                      <Field
+                        key={key}
+                        name={key}
+                        control={control}
+                        value={stored ?? defaultValue(control)}
+                        onChange={(v) => set(section.scope, key, v)}
+                        open={menu.open === fieldId}
+                        onToggle={() => menu.toggle(fieldId)}
+                      />
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+          )
+        })}
       </div>
 
       <div className="at-tweaks__foot">
-        <div className="at-tweaks__row">
+        <div className="at-tweaks__acts">
           <button className="at-btn at-btn--primary" onClick={() => void save()} disabled={saving}>
             Save
           </button>
-          <button
-            className="at-btn"
-            onClick={() => {
-              onChange(defaults(controls))
-              setStatus({ text: 'reset to defaults' })
-            }}
-          >
-            Reset
-          </button>
+          {/* The two Copy verbs and Reset, as words rather than buttons: they are
+              reached once a session, and three more filled rectangles beside
+              Save would make the footer read as four equal choices. */}
+          <span className="at-tweaks__verbs">
+            <button
+              className="at-btn at-btn--word"
+              onClick={() =>
+                void copy(JSON.stringify({ variant: variantId, values }, null, 2), 'JSON')
+              }
+            >
+              json
+            </button>
+            <button
+              className="at-btn at-btn--word"
+              onClick={() =>
+                void copy(
+                  `${location.origin}${location.pathname}?v=${encodeURIComponent(variantId)}&s=${encodeValues(values)}`,
+                  'link',
+                )
+              }
+            >
+              link
+            </button>
+            <button
+              className="at-btn at-btn--word"
+              onClick={() => {
+                onChange(base)
+                setStatus({ text: 'reset to defaults' })
+              }}
+            >
+              reset
+            </button>
+          </span>
         </div>
-        {/* The mockup drew only Save and Reset. Copy link encodes the entire
-            tuned state into a URL and has no other home in this design. */}
-        <div className="at-tweaks__row">
-          <button
-            className="at-btn"
-            onClick={() =>
-              void copy(JSON.stringify({ variant: variantId, values }, null, 2), 'JSON')
-            }
-          >
-            Copy JSON
-          </button>
-          <button
-            className="at-btn"
-            onClick={() =>
-              void copy(
-                `${location.origin}${location.pathname}?v=${encodeURIComponent(variantId)}&s=${encodeValues(values)}`,
-                'link',
-              )
-            }
-          >
-            Copy link
-          </button>
+        {/* Never empty: idle, it says which file Save writes. A line that appears
+            only when something happens is a line that moves the buttons. */}
+        <div className="at-status" data-tone={status?.tone}>
+          {status?.text ?? `writes saved/${variantId.split('/').pop()}.json`}
         </div>
-        {/* Only present when there is something to say — reserving a line for it
-            leaves dead space under the buttons the rest of the time. */}
-        {status && (
-          <div className="at-status" data-tone={status.tone}>
-            {status.text}
-          </div>
-        )}
       </div>
     </aside>
   )

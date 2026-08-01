@@ -47,6 +47,11 @@ export type GlyphName =
   | 'grip'
   | 'home'
   | 'close'
+  // The tweaks card's two docking states, drawn as the thing itself: a panel
+  // against an edge, and the same panel standing off one. Each button shows the
+  // state it would put you in, and the left-hand pair is these mirrored.
+  | 'dock'
+  | 'float'
   // Row glyphs, one per menu option. `frame` and `zoom` name the cells; these
   // name the choices inside them, so a row is scannable by shape.
   | 'phone'
@@ -98,6 +103,18 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
         <path d="M2 7.2 8 2.5l6 4.7V13a.8.8 0 0 1-.8.8H2.8A.8.8 0 0 1 2 13Z" {...stroke} />
       )}
       {name === 'close' && <path d="M4 4l8 8M12 4l-8 8" {...stroke} />}
+      {name === 'dock' && (
+        <>
+          <rect x="2" y="3" width="12" height="10" rx="1" {...stroke} strokeWidth="1.2" />
+          <rect x="9.6" y="3" width="4.4" height="10" rx="1" fill="currentColor" />
+        </>
+      )}
+      {name === 'float' && (
+        <>
+          <rect x="1.5" y="2.5" width="13" height="11" rx="1" {...stroke} strokeWidth="1.2" />
+          <rect x="8.5" y="4.5" width="4" height="7" rx="0.5" fill="currentColor" />
+        </>
+      )}
       {name === 'grip' && (
         <g fill="currentColor">
           {[4, 8, 12].map((y) =>

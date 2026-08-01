@@ -1,20 +1,32 @@
 /**
- * One knob: a label, a readout, the control, and whatever hint it carries.
+ * One knob: a label, the control, and whatever hint it carries.
+ *
+ * There is no readout beside the label any more. It was a second copy of the
+ * value — the range prints its number in its own field, the enum highlights the
+ * option it is on, the colour list shows a hex per row — and a copy that had to
+ * be truncated to fit was worse than no copy at all: two option names differing
+ * in their tails read as the same word twice. The one control it was genuinely
+ * carrying is the free colour, which is a bar with nothing written on it, so the
+ * value moved into the bar itself. See `fields/Colour.tsx`.
+ *
+ * The hint is not in the row either. A manifest is usually half-hinted, so an
+ * inline note made half the rows twice the height of the other half and a long
+ * one stood taller than the control it explained; a mark by the name offers the
+ * words instead, and the row is one line whether it has something to say or not.
+ * What it costs is that an unopened hint is an unread hint, so anything
+ * load-bearing belongs in the label or the option names. Settled on Asterisk in
+ * `.atelier/2026-07/field-hints/v1/`, chosen in conversation rather than saved:
+ * a question mark, on hover, over the row from the mark, lifted a pixel, at full
+ * ink. The one value from that round not kept is its width — 220px there, and
+ * the card less an equal inset here, which the round had no way to express.
  *
  * The five controls are settled designs, ported from
  * `.atelier/2026-07/tweak-inputs/v1/`. Each one lives in `fields/` with the
- * argument for it at the top of the file. This is only the row they sit in, and
- * the rule about what goes in the corner:
- *
- *   - a **range** puts its number in the middle of its own field, so the corner
- *     stays empty rather than saying it twice
- *   - an **enum** and a **colour** put the chosen name or hex there, because the
- *     control shows the choice and the corner shows the value it stands for
- *   - a **toggle** has no value to read out, so the switch takes the corner
- *   - **text** is the value, at length, immediately underneath
+ * argument for it at the top of the file. This is only the row they sit in.
  */
 
-import { colorSwatch, labelFor, type Control, type Primitive } from '../lib/controls'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { labelFor, type Control, type Primitive } from '../lib/controls'
 import { Colour } from './fields/Colour'
 import { Enum } from './fields/Enum'
 import { Gauge } from './fields/Range'
@@ -31,27 +43,103 @@ type Props = {
   onToggle: () => void
 }
 
-/** What sits in the corner of the label line, if anything. */
-function readout(control: Control, value: Primitive): string | null {
-  if (control.type === 'enum') return String(value) || '—'
-  if (control.type === 'color') {
-    // Read off the control rather than through `optionsOf`, which answers for
-    // both types and so cannot promise a colour's pair.
-    const option = control.options?.[String(value)]
-    return option ? colorSwatch(option) : String(value)
-  }
-  return null
-}
-
 export function Field({ name, control, value, onChange, open, onToggle }: Props) {
   const label = labelFor(name, control)
-  const corner = readout(control, value)
+  /*
+   * Local, not panel-wide like the menus: this opens on hover, and only one
+   * thing can be hovered. Focus opens it too — a mark that answered the pointer
+   * and not the keyboard would be a hint half the room could not reach.
+   */
+  const [asking, setAsking] = useState(false)
+  const askRef = useRef<HTMLButtonElement>(null)
+  const noteRef = useRef<HTMLSpanElement>(null)
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null)
+
+  /*
+   * Fixed, and placed by hand.
+   *
+   * The pane the rows live in scrolls, and an absolutely positioned note is
+   * clipped at its edge — which is where this ended up cut in half. Fixed
+   * escapes the clip (nothing above it takes a transform, so nothing turns into
+   * a containing block), at the price of having to be told where to go, and of
+   * not following the pane if it scrolls underneath. So it closes on any scroll
+   * rather than drifting away from the mark that opened it.
+   */
+  /** `open` is taken — it is the menu's, on the props above. */
+  const ask = (next: boolean) => {
+    if (!next) setAt(null)
+    setAsking(next)
+  }
+
+  useLayoutEffect(() => {
+    if (!asking) return undefined
+    const mark = askRef.current
+    const note = noteRef.current
+    if (!mark || !note) return undefined
+
+    const m = mark.getBoundingClientRect()
+    const n = note.getBoundingClientRect()
+    const gap = 6
+    const edge = 8
+    const below = m.bottom + gap
+    // Above the mark instead, when there is not room under it.
+    const top =
+      below + n.height > innerHeight - edge ? Math.max(edge, m.top - gap - n.height) : below
+    /*
+     * The card's left edge, not the mark's: marks sit at whatever x their labels
+     * leave them, so a tooltip anchored to one starts somewhere new on every
+     * row. One column for all of them means the words begin in the same place
+     * every time, and the mark above only says which row asked.
+     */
+    const card = mark.closest('.at-tweaks')?.getBoundingClientRect()
+    const from = card ? card.left + edge : m.left - gap
+    const left = Math.min(Math.max(edge, from), innerWidth - n.width - edge)
+    setAt({ top, left })
+
+    const close = () => setAsking(false)
+    addEventListener('scroll', close, true)
+    return () => removeEventListener('scroll', close, true)
+  }, [asking])
 
   return (
     <div className="at-field" data-kind={control.type}>
       <div className="at-field__head">
-        <span className="at-field__label">{label}</span>
-        {corner && <span className="at-field__value">{corner}</span>}
+        {/* Inside the label, not beside it: as a sibling on the line the mark was
+            a flex item of its own, so in the 84px label gutter it was pushed
+            onto a second line while the word it belongs to sat on the first.
+            Inline, it follows the last word wherever the words wrap to. */}
+        <span className="at-field__label">
+          {label}
+          {control.hint && (
+            <span className="at-field__ask">
+              <button
+                type="button"
+                ref={askRef}
+                aria-label={`About ${label}`}
+                aria-expanded={asking}
+                onMouseEnter={() => ask(true)}
+                onMouseLeave={() => ask(false)}
+                onFocus={() => ask(true)}
+                onBlur={() => ask(false)}
+              >
+                ?
+              </button>
+              {asking && (
+                <span
+                  className="at-field__note"
+                  role="tooltip"
+                  ref={noteRef}
+                  // Hidden for the one frame between mounting and being measured.
+                  style={at ? { top: at.top, left: at.left } : { visibility: 'hidden' }}
+                >
+                  {control.hint}
+                </span>
+              )}
+            </span>
+          )}
+        </span>
+        {/* A boolean has no control of its own to put below, so the switch is the
+            only thing that shares the label's line. */}
         {control.type === 'toggle' && (
           <Switch on={Boolean(value)} onChange={(next) => onChange(next)} />
         )}
@@ -91,8 +179,6 @@ export function Field({ name, control, value, onChange, open, onToggle }: Props)
       {control.type === 'text' && (
         <Paper value={String(value)} placeholder={control.placeholder} onChange={onChange} />
       )}
-
-      {control.hint && <div className="at-field__hint">{control.hint}</div>}
     </div>
   )
 }
