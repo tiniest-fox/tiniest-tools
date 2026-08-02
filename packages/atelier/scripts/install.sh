@@ -58,14 +58,22 @@ EOF
 
 chmod +x "$TARGET"
 
-# A global copy of the skill means an agent knows about atelier in every repo,
-# not just the ones where `atelier init` has already run.
-SKILL_DIR="$HOME/.claude/skills/atelier"
-mkdir -p "$SKILL_DIR"
-cp "$HOME_DIR/templates/SKILL.md" "$SKILL_DIR/SKILL.md"
+# No global copy of the skill.
+#
+# There used to be one, at ~/.claude/skills/atelier/SKILL.md, so that an agent knew
+# about atelier in every repo rather than only where `atelier init` had run. It cost
+# more than it bought: the conventions in templates/SKILL.md are explicitly a draft,
+# and a global copy pushes that draft at every repo on the machine — including ones
+# that have made different decisions — while going stale against the package with
+# nothing to say so. `atelier init` writes the skill into the repo that asked for it,
+# which is the copy that can be reviewed, committed and disagreed with.
+#
+# The cost of not having it: in a repo that has never run `atelier init`, nothing
+# advertises that atelier exists. Say so in that repo's own CLAUDE.md, or ask for it
+# by name.
 
 echo "  installed  $TARGET"
-echo "  skill      $SKILL_DIR/SKILL.md"
+echo "  skill      written per-repo by \`atelier init\`"
 echo "  source     $HOME_DIR"
 case ":$PATH:" in
   *":$BIN_DIR:"*) echo "  PATH       ok" ;;

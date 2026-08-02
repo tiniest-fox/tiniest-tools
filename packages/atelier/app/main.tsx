@@ -12,6 +12,7 @@ import {
   type Meta,
   type Values,
 } from './lib/controls'
+import { resolveRound, resolveVariant } from './lib/refs'
 import { decodeValues, loadPrefs, loadValues, storePrefs, storeValues } from './lib/state'
 import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
@@ -52,10 +53,20 @@ function useUrlState() {
   return useState(() => {
     const params = new URLSearchParams(location.search)
     const seed = params.get('s')
+    /*
+     * Both refs are resolved to full ids here and nowhere else, which is what
+     * keeps the rest of this file able to assume it is holding one. Three places
+     * downstream compare against a full id — the round chain below, the focus
+     * lookup, and the guard deciding whether `?s=` belongs to the design being
+     * loaded — and the last of those is fifty lines away from the other two and
+     * reads as unrelated. Resolving at the edge is what stops a loose `?v=` from
+     * focusing the right design and silently dropping its knob values.
+     */
+    const round = resolveRound(params.get('p'), projects)
     return {
       // A round id contains its project's, so one parameter locates both.
-      round: params.get('p'),
-      variant: params.get('v'),
+      round,
+      variant: resolveVariant(params.get('v'), projects, round),
       up: params.get('up') === '1',
       seed: seed === null ? null : decodeValues(seed),
     }

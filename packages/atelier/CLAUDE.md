@@ -48,9 +48,13 @@ So when using atelier here:
   that command without saying so.
 - **Navigate by URL — the chrome is addressable.** `?up=1` is the index, `?p=<round>`
   an exploration, `?v=<variant>` a design in focus, `?s=` a specific set of knob
-  values. Every screen has an address, so reaching one is a `goto` rather than a
-  sequence of clicks. If some state turns out to have no URL, that is the finding —
-  say so rather than clicking around it.
+  values. Both refs are loose, the same way the CLI's are — `?p=checkout` is that
+  exploration's newest round and `?v=ledger` is a design by name — and both are
+  rewritten to their full ids once the page loads, so what you copy out of the bar is
+  unambiguous. That also means `?p=<slug>` is "the latest round" only at the moment you
+  open it, not across a reload. Every screen has an address, so reaching one is a `goto`
+  rather than a sequence of clicks. If some state turns out to have no URL, that is the
+  finding — say so rather than clicking around it.
 - **Gaps in the skill are findings.** Catching yourself doing something the skill never
   told you to do means a line is missing from `templates/SKILL.md`. Surface it rather
   than silently absorbing it — the templates are the thing being built here.

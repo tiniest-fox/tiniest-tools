@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { asString, parseArgs } from '../lib/args.ts'
+import { importSpecifier, type Specifier } from '../lib/hostConfig.ts'
 import { discover, requireAtelierDir, roundDirFrom } from '../lib/paths.ts'
 
 /**
@@ -17,6 +18,11 @@ import { discover, requireAtelierDir, roundDirFrom } from '../lib/paths.ts'
  * `_controls.ts` in the round and rewrites the relative import between them.
  * Precise, because it is the real file; frozen, because it is a copy and the
  * round stays the record of what things looked like when the decision was made.
+ *
+ * Everything the copy imports that was *not* adopted is repointed at the real
+ * file instead — via the alias in `.atelier/atelier.config.json` where one covers
+ * it. That is the split the command exists for: the subject is frozen so you can
+ * open it up, and its neighbours stay live so they are today's neighbours.
  *
  * `_`-prefixed files are already excluded from variant discovery, so an adopted
  * file is a sibling the variants import, never a design in its own right.
@@ -42,12 +48,18 @@ export function adopt(argv: string[], cwd: string): void {
   const naming = new Map(sources.map((source) => [source, adoptedName(source)]))
 
   const written: string[] = []
-  const unresolved: string[] = []
+  const live: Live[] = []
+  const stranded: string[] = []
 
   for (const source of sources) {
     const name = naming.get(source) ?? adoptedName(source)
     const target = path.join(roundDir, name)
-    const rewritten = repoint(fs.readFileSync(source, 'utf8'), source, naming, unresolved)
+    const rewritten = repoint(fs.readFileSync(source, 'utf8'), source, naming, {
+      dir,
+      roundDir,
+      live,
+      stranded,
+    })
     fs.writeFileSync(target, rewritten)
     written.push(path.relative(cwd, target))
   }
@@ -55,11 +67,33 @@ export function adopt(argv: string[], cwd: string): void {
   console.log(`\n  adopted into ${path.relative(dir, roundDir)}\n`)
   for (const file of written) console.log(`    ${file}`)
 
-  if (unresolved.length > 0) {
+  if (live.length > 0) {
+    // The neighbours. Repointed at the real files rather than at copies, which is
+    // the split the whole command is built on: the subject is frozen, the things
+    // around it stay live and are free to move.
+    console.log(`\n  left live`)
+    const seen = new Set<string>()
+    for (const { from, to } of live) {
+      if (seen.has(from)) continue
+      seen.add(from)
+      console.log(`    ${from.padEnd(28)} ${to.text}`)
+    }
+  }
+
+  // Says the same thing `inject` says, for the same reason: a relative import out
+  // of a round works and quietly couples it to a directory layout free to move.
+  if (live.some(({ to }) => !to.aliased)) {
+    console.log(
+      `\n  no alias covers these — add one to .atelier/atelier.config.json,\n` +
+        `  e.g. { "alias": { "@": "src" } }, and the imports become "@/ui/…"`,
+    )
+  }
+
+  if (stranded.length > 0) {
     // Not fatal: half an adoption that says what is missing beats none, and the
     // fix is usually to name the other file on the same command line.
     console.log(`\n  still pointing outside the round — adopt these too, or edit by hand:`)
-    for (const specifier of new Set(unresolved)) console.log(`    ${specifier}`)
+    for (const specifier of new Set(stranded)) console.log(`    ${specifier}`)
   }
   console.log()
 }
@@ -78,29 +112,59 @@ function adoptedName(source: string): string {
 
 const IMPORT_RE = /(from\s+|import\s+|require\()(['"])(\.[^'"]*)\2/g
 
+/** One neighbour that stayed live: what it said, and what the copy says instead. */
+type Live = { from: string; to: Specifier }
+
+type Repoint = { dir: string; roundDir: string; live: Live[]; stranded: string[] }
+
 /**
- * Repoints relative specifiers at their adopted copies.
+ * Repoints relative specifiers — at the adopted copy if there is one, otherwise
+ * at the real file.
  *
  * Bare specifiers (`react`, `atelier`) are left alone: they resolve inside the
- * round exactly as they did outside it. A relative one whose target was not
- * adopted is reported rather than rewritten, because pointing it at a file that
- * is not there would fail later and further away.
+ * round exactly as they did outside it. So are ones that already carry an alias,
+ * which the regex cannot see and which already work, because `createViteConfig`
+ * installs the host's aliases into the dev server.
+ *
+ * A relative specifier whose target was *not* adopted used to be reported and
+ * left alone, which meant every adoption of a file with neighbours came out with
+ * broken imports: `../../format/ids` resolves to nothing from a round's depth.
+ * It is now written the way the round would have to write it by hand — aliased
+ * if the config covers it — which is the same answer `atelier inject` gives, from
+ * the same function.
+ *
+ * Stylesheets are the exception. `IMPORT_RE` also matches a CSS `@import './x.css'`
+ * via its `import\s+` branch, and `withStyles` has already pulled every relative
+ * stylesheet into the round, so anything left unresolved there is a file that does
+ * not exist. Rewriting that to an alias would turn a missing file into a
+ * plausible-looking one.
  */
 function repoint(
   code: string,
   source: string,
   naming: Map<string, string>,
-  unresolved: string[],
+  { dir, roundDir, live, stranded }: Repoint,
 ): string {
-  const fromDir = path.dirname(source)
+  // The directory the *original* sits in, which is what an incoming specifier is
+  // relative to. Not where the copy is going — that is `roundDir`, and confusing
+  // the two writes a specifier that resolves from the wrong place.
+  const sourceDir = path.dirname(source)
+  const isStyle = STYLE_RE.test(source)
 
   return code.replace(IMPORT_RE, (match, head: string, quote: string, specifier: string) => {
-    const resolved = resolveSpecifier(path.resolve(fromDir, specifier), naming)
-    if (resolved === null) {
-      unresolved.push(specifier)
+    const target = path.resolve(sourceDir, specifier)
+
+    const adopted = resolveSpecifier(target, naming)
+    if (adopted !== null) return `${head}${quote}./${adoptedSpecifier(adopted)}${quote}`
+
+    if (isStyle) {
+      stranded.push(specifier)
       return match
     }
-    return `${head}${quote}./${adoptedSpecifier(resolved)}${quote}`
+
+    const spec = importSpecifier(target, roundDir, dir)
+    live.push({ from: specifier, to: spec })
+    return `${head}${quote}${spec.text}${quote}`
   })
 }
 

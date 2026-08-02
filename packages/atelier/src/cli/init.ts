@@ -50,6 +50,16 @@ function ensureGitignore(root: string, notes: string[]): void {
   notes.push(`.gitignore     + ${missing.join(', ')}`)
 }
 
+/**
+ * The skill goes in the host repo, and it is deliberately not added to the
+ * `.gitignore` block above.
+ *
+ * It is a file the repo may well want to commit — that is how everyone working in
+ * it gets the conventions without installing anything. But it is also a draft that
+ * this package rewrites on every command, so committing it is a choice, and one
+ * nobody makes on purpose if the file simply appears. Hence the note: it says the
+ * file is committable rather than only that it was written.
+ */
 function ensureSkill(root: string, notes: string[]): void {
   const dest = path.join(root, '.claude', 'skills', 'atelier', 'SKILL.md')
   const source = path.join(TEMPLATES, 'SKILL.md')
@@ -60,7 +70,10 @@ function ensureSkill(root: string, notes: string[]): void {
   fs.mkdirSync(path.dirname(dest), { recursive: true })
   const existed = fs.existsSync(dest)
   fs.writeFileSync(dest, next)
-  notes.push(`${path.relative(root, dest)}  ${existed ? 'updated' : 'created'}`)
+  notes.push(
+    `${path.relative(root, dest)}  ${existed ? 'updated' : 'created'}` +
+      ` — not ignored, so it is yours to commit or not`,
+  )
 }
 
 /** Every string in a JSON array, ignoring anything else that was in it. */

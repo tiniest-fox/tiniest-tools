@@ -210,9 +210,15 @@ atelier adopt src/ui/Button.tsx src/ui/tokens.ts
 ```
 
 Each file lands in the round as `_button.tsx`, `_tokens.ts`, with the relative imports
-*between them* repointed at the copies; bare specifiers are untouched. Anything still
-pointing outside the round is listed, so you can adopt that too. `_`-prefixed files are
-never treated as variants, so an adopted file is a sibling your designs import.
+*between them* repointed at the copies. Everything else the copies import is repointed
+at the **real file** — through the alias when the config covers it, and as a relative
+path out of the round when it does not, which works and says so. Bare specifiers are
+untouched. `_`-prefixed files are never treated as variants, so an adopted file is a
+sibling your designs import.
+
+The command prints both lists — what became a copy, and what stayed live — so the split
+is visible at the moment you make it. If something on the live list should have been
+frozen, adopt it too and run it again.
 
 It is precise because it is the real file, and frozen because it is a copy — which is
 what a round is for. Adopting before writing anything is a good way to start a
@@ -227,9 +233,12 @@ closed-space round: bring the subject in, then design around it.
 
 Two cautions, and they are not the same size:
 
-- `alias` is opt-in per import and harmless — nothing changes unless a variant uses it.
-  Injection is the same: the machinery is inert until a variant calls `inject()`, so it
-  cannot disturb a finished round.
+- `alias` is opt-in per import — no round resolves differently unless it uses one.
+  It does one thing beyond resolving: the directories it names are added to what
+  Tailwind scans, which is what makes classes written in live host code exist at all
+  (below). That is additive, so it can give a finished round utilities it was missing;
+  it cannot take any away. Injection is inert in the same way — the machinery does
+  nothing until a variant calls `inject()`.
 - **`css` applies to every round in the repo, including finished ones.** Adding a
   stylesheet here silently changes how months-old mockups render, which is the one thing
   a round is supposed to be safe from. Add it when the host's tokens genuinely are the
@@ -242,25 +251,36 @@ takes, because only one of them needs anything from you:
 |---|---|
 | a **global stylesheet** | `atelier adopt` follows a component's own `import './x.css'` and any `@import` under it, so an adopted component keeps its look without being asked. A live one carries its stylesheet through the import graph. |
 | **CSS modules** | The same path — `Tab.module.css` is adopted alongside `Tab.tsx`, and a live component brings its own. A replacement that wants the original's look imports the module and uses its keys. |
-| **Tailwind** | Nothing to do. Utilities on any file the round imports are generated, because the scanner follows what Vite actually built, not a glob over `.atelier`. |
+| **Tailwind** | Nothing to do for classes written in the round. For classes written in *host* files the round imports live, see below — Tailwind never follows imports, so those need the `alias` config. |
 
-The one case that needs a hand is a **custom Tailwind theme** — `bg-brand-600` is defined in
-the host's own stylesheet, so it produces nothing until that stylesheet is in the round.
-Which is the next paragraph.
+**Tailwind finds classes by scanning files, and it does not follow imports.** What gets
+scanned is the round, plus every directory the `alias` config points at. So a class name
+that lives in a host file — the usual case being a lookup table like
+`const tone = { good: 'text-green-600 bg-green-50', … }`, which is what a design system
+does to keep whole class names literal — produces **nothing at all** unless an alias
+covers the directory it is in. Nothing warns you. The design renders with the layout
+right and the colour missing.
 
-**Usually you want neither.** A variant can just import the stylesheet:
+Setting an alias for the code you import live is therefore not only about readable
+import lines; it is what makes that code's classes exist.
+
+**A custom Tailwind theme needs the `css` key, and only the `css` key.** `bg-brand-600`
+is defined by `@theme` in the host's own stylesheet, and a variant that imports that
+stylesheet itself:
 
 ```tsx
-import '@/styles/tokens.css'
+import '@/styles/tokens.css'   /* not enough on its own */
 ```
 
-Live, like the components beside it, and scoped to the one round that asked. And if the
-host keeps its CSS beside its components, you often need no import at all — the
-stylesheet arrives with the component, the same way it does in the app. Reach for
-`css` only when *every* round in the repo should have it, and for
-`atelier adopt <stylesheet>` only when the round is frozen on purpose — a round rendering
-live components against a stylesheet copied months ago is the worst of both, because the
-components move and their styles do not.
+gets a *second, separate* Tailwind — one that has the theme but has never heard of the
+round, so it emits the variables and no utilities. The symptom is the confusing one:
+the tokens are all there in the inspector and every utility using them is missing. Put
+the stylesheet in `css` instead, which pulls it into the round's own Tailwind, and the
+theme and the scan are in the same place.
+
+`atelier adopt <stylesheet>` stays reserved for a round frozen on purpose — a round
+rendering live components against a stylesheet copied months ago is the worst of both,
+because the components move and their styles do not.
 
 ### Changing something inside a live component
 
