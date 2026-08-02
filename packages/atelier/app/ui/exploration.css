@@ -61,7 +61,7 @@
 .at-design__name {
   margin: 0;
   font-size: var(--text-name);
-  font-weight: var(--weight-face);
+  font-weight: var(--weight-face-strong);
   line-height: var(--leading-display);
 }
 

@@ -293,6 +293,31 @@ function App() {
   const focusName = focusVariant ? describe(focusVariant.name, metaMap[focusVariant.id]).name : null
 
   /*
+   * The tab, narrowing as you go in: ATELIER · Atelier Icon · Classic.
+   *
+   * Most specific first, because a tab strip truncates from the right and the
+   * left-most word is the only one guaranteed to survive. Which puts the brand
+   * last, where it is the least useful thing on the line — correct, since with
+   * eight atelier tabs open the brand is exactly what does not tell them apart.
+   *
+   * The round is deliberately absent. It is in the URL and in the rail, and
+   * nearly every tab would carry the same one; the title has room for what
+   * distinguishes tabs from each other, not for everything true about the page.
+   *
+   * Which parts apply is a question about the *screen*, not about which piece of
+   * state happens to be non-null. The library holds on to the project and design
+   * you last had open so that going back costs nothing, so `project` outlives the
+   * screen that was showing it — read it directly and the library ends up titled
+   * after a project it is not displaying.
+   */
+  const crumbs =
+    screen === 'index' ? [] : screen === 'focus' ? [focusName, project?.title] : [project?.title]
+  const title = [...crumbs, 'ATELIER'].filter(Boolean).join(' · ')
+  useEffect(() => {
+    document.title = title
+  }, [title])
+
+  /*
    * "Chrome type / Iowan Old Style" — what every confirmation names.
    *
    * A toast read from the top of the window has to say which design it is about:

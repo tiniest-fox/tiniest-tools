@@ -93,7 +93,7 @@
 
 .at-card__title b {
   font-size: var(--text-title);
-  font-weight: var(--weight-face);
+  font-weight: var(--weight-face-strong);
 }
 
 .at-card__meta {

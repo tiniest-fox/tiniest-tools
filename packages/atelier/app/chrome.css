@@ -1,3 +1,6 @@
+/* Must come first: an @import is only honoured at the top of a stylesheet. */
+@import './faces.css';
+
 /*
  * Styles for the atelier chrome only. Deliberately plain CSS, not Tailwind:
  * the design work happens inside iframes, so nothing here can leak into a
@@ -39,6 +42,13 @@
   --accent-hover: #501f3e;
   --accent-ink: #ffffff;
   --danger: #b3261e;
+  /* The mark's two halves — the only part of it that is not geometry, and the
+     only pair of colours here that is not also used for something else. Rose is
+     a pigment rather than a tint of the plum: half-opacity plum is the same hue
+     at lower contrast, which reads as a disabled state instead of a second
+     colour. Chosen in .atelier/2026-08/atelier-icon/2026-08-01-v3. */
+  --mark-solid: var(--accent);
+  --mark-tint: #c9a1b4;
   /* The ground a design paints on. White whatever the chrome is wearing, because
      it is the design's page and not ours. */
   --frame-bg: #ffffff;
@@ -56,34 +66,56 @@
 
   /*
    * ---- type ----
-   * Three faces, settled in .atelier/2026-07/chrome-type/v2/saved/bench.json.
+   * Three faces, settled in .atelier/2026-07/chrome-type/v3/saved/type-bench.json.
    *
    * A slab for the chrome, a mono for the labels, and a screen sans for the four
    * places you read a sentence rather than scan a word. The slab is the decision:
    * a book serif made the gallery read as a journal, and this is a tool.
    *
-   * None of the three is guaranteed off this machine. Rockwell ships with macOS
-   * and with Office; Monaspace ships with nothing and falls back to SF Mono;
-   * only Verdana is everywhere. Bundling them is the open question — see the note
-   * at the end of docs/controls.md.
+   * v2 settled that shape on Rockwell and Verdana and left one thing open, which
+   * was whether the tool could count on either. It could not — and Rockwell was
+   * the worse half of it twice over. It ships with macOS and Office and nowhere
+   * else, and its own metrics are malformed: it declares an ascent of 0.68em
+   * while drawing capitals 0.736em tall, so its capitals do not fit inside the
+   * box the face claims to occupy. `line-height: normal` came out at 1.0 against
+   * 1.1–1.4 for an ordinary face, the cap band rode high in every line box it
+   * was in, and --value-drop existed to shim it back down by 2px. All of that
+   * was one face's defect wearing the costume of a layout bug.
+   *
+   * So the first two are bundled now, in faces.css, and only the mono is still
+   * a hope. Monaspace ships with nothing at all, which means every machine but
+   * the one this was designed on already renders the labels in SF Mono — the
+   * same open question as before, moved to the one face nobody has looked at.
    */
-  --font: Rockwell, 'Roboto Slab', Georgia, serif;
+  --font: 'Zilla Slab', Rockwell, Georgia, serif;
   --mono: 'Monaspace Neon NF', 'Monaspace Neon', ui-monospace, 'SF Mono', Menlo, monospace;
-  --reading: Verdana, Geneva, sans-serif;
+  --reading: 'IBM Plex Sans', Verdana, Geneva, sans-serif;
 
   /*
    * Normalise x-height across whatever actually loads. The browser scales the
    * face until its x-height is half the font size, so 12px means the same amount
-   * of visible letter in Rockwell, in Verdana, and in the Georgia a machine
-   * without Rockwell falls back to. It is also what makes the numbers below hold
-   * when a fallback happens rather than only when it does not.
+   * of visible letter in Zilla Slab, in IBM Plex Sans, and in the Georgia a
+   * machine that somehow fetched neither falls back to. It is also what makes
+   * the numbers below hold when a fallback happens rather than only when it does
+   * not — which matters much less now that the faces are bundled, and is kept
+   * because the mono is still not.
    */
   --x-adjust: 0.5;
 
-  /* The face is set at one weight and never bolded. Selection is carried by the
-     plum — a fill in a cell, a rule over a tab — so a second weight was saying it
-     twice, and Rockwell has no medium to say it quietly with. */
+  /* The face at rest. Everywhere it appears without being emphasised, and — in
+     the two places a browser default would have made it bold or otherwise — what
+     it is put back to. */
   --weight-face: 400;
+
+  /* And where the chrome says *this one*: the set name, the selected tab, the
+     two card titles, Save, and the design's own name in the gallery.
+     Deliberately medium rather than semibold. Selection is still carried by the
+     plum — a fill in a cell, a rule over a tab — so this is not doing the work,
+     only agreeing with it quietly. Under Rockwell it could not: that face ships
+     Regular and Bold and nothing between, so a request for 500 rounded down to
+     nothing and 600 shouted. Zilla Slab has the step, which is what reopened a
+     decision originally made around a limitation. */
+  --weight-face-strong: 500;
 
   /*
    * One size, and a scale cut from it — so the whole chrome still resizes from a
@@ -99,9 +131,12 @@
   --text-md: calc(var(--ui-size) * 0.92);
   --text-base: var(--ui-size);
   --text-lg: calc(var(--ui-size) * 1.1);
-  /* Display sizes: set, not scaled — they are the two headlines in the gallery. */
+  /* Display sizes: set, not scaled — they are the two headlines in the gallery.
+     The name came down from 32 with the change of face: Zilla Slab is narrower
+     than Rockwell and set at medium rather than book, so it held the same
+     presence with eight pixels less of it. */
   --text-title: 20px;
-  --text-name: 32px;
+  --text-name: 24px;
 
   --track: 0.08em;
   --track-wide: 0.11em;
@@ -110,8 +145,10 @@
   --leading-tight: 1.3;
   --leading: 1.45;
   --leading-loose: 1.62;
-  /* Belongs to the reading face rather than to the scale: Verdana's x-height is
-     large enough that 1.62 opens the paragraph into stripes. */
+  /* Belongs to the reading face rather than to the scale: the screen sans has an
+     x-height large enough that 1.62 opens the paragraph into stripes. Unchanged
+     through the move from Verdana — IBM Plex Sans is narrower but no shorter,
+     and 1.4 was still the number when it was checked against it. */
   --leading-reading: 1.4;
   /* Load-bearing: the text knob's floor is cut from it, so the two cannot drift. */
   --leading-field: 1.5;
@@ -171,12 +208,15 @@
   --option-h: 22px;
   --dot-size: 6px;
   --glyph: 12px;
-  /* A labelled cell's value sits this far under the middle of its own line box,
-     so the capitals meet the icons beside them. The icons are where they were —
-     they share a line with the chevron and the cell rule, and moving them breaks
-     a line that reads across the whole header, where moving the word moves only
-     the word. Measured against the cap band, not the ink. */
-  --value-drop: 2px;
+  /* --value-drop was here: 2px of downward nudge on a labelled cell's value, so
+     its capitals met the icons beside them. It was never a fact about the
+     header. Rockwell draws capitals taller than the ascent it declares, so its
+     cap band sat high in its own line box and the word had to be pushed back
+     down; the number was measured against that one face at that one size. With
+     a face whose capitals fit inside its own metrics there is nothing to
+     correct, the value tuned to 0 in the bench, and the rule it fed came out of
+     header.css with it. If the header ever looks off the line again, measure the
+     face before reaching for a shim. */
   --switch-w: 28px;
   --switch-h: 16px;
   --tweaks-w: 316px;
@@ -203,6 +243,13 @@
     /* Plum at its light-mode value reads as a bruise on a dark ground; the
        filled cells survive it but plum-as-text does not. Lifted, not swapped. */
     --accent: #a9548a;
+    /* The mark does not take the lifted plum. On a dark ground the design's
+       rule is to re-solve *both* halves against it rather than recolour one, so
+       the solid half becomes the page's ink — light, here — and the other is
+       the plum mixed most of the way to paper. Plum against rose on near-black
+       is two dark colours on a dark ground. */
+    --mark-solid: var(--ink);
+    --mark-tint: #b89aab;
     /* Hover goes *away* from the ground, so on a dark ground it lifts rather
        than darkens — darkening here would sink the button toward the page. */
     --accent-hover: #c26ea2;

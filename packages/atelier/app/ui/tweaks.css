@@ -95,7 +95,7 @@
 
 .at-tweaks__ident b {
   font-size: 17px;
-  font-weight: var(--weight-face);
+  font-weight: var(--weight-face-strong);
   letter-spacing: -0.005em;
 }
 
@@ -393,7 +393,7 @@
   color: var(--accent-ink);
   font-family: var(--mono);
   font-size-adjust: none;
-  font-weight: var(--weight-face);
+  font-weight: var(--weight-face-strong);
   letter-spacing: var(--track);
   text-transform: uppercase;
   text-align: center;

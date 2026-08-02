@@ -100,26 +100,27 @@ button.at-cell[data-on]:hover {
 }
 
 /* The set name is marked up as <b> because it *is* the emphasised thing in the
-   header — but the emphasis is the plum fill behind it, not a second weight. Left
-   to the browser's default this is the one place the face still came out bold.
-   The wordmark is also a <b> inside this cell and is mono; it takes its 600 back
-   further down the file, where an equal-specificity rule wins on order. */
+   header. The plum fill behind it still carries the selection; this is the face
+   agreeing with it at one step up rather than at the browser's bold, which is
+   where it landed when nothing was said. The wordmark is also a <b> inside this
+   cell and is mono; it takes its 600 back further down the file, where an
+   equal-specificity rule wins on order. */
 .at-cell__value b {
-  font-weight: var(--weight-face);
+  font-weight: var(--weight-face-strong);
 }
 
-/* Direct children only: the wordmark's mark is nested inside .at-brand, sits in
-   a cell with no label, and is 15px because that is the size it was drawn at. */
+/* Direct children only: the wordmark's mark is nested inside .at-brand and sets
+   its own size, which is larger than this. The cell glyphs are line drawings and
+   read fine at --glyph; the mark is a filled shape with wells cut out of it, and
+   at 12px the wells close up and it goes to a blob. */
 .at-cell__value > .at-glyph {
   width: var(--glyph);
   height: var(--glyph);
 }
 
-/* Only the labelled cells, which is exactly the set with the problem — see
-   --value-drop. The wordmark and the summary have no label and never match. */
-.at-cell__label + .at-cell__value > span {
-  transform: translateY(var(--value-drop));
-}
+/* A rule translating labelled cell values down by --value-drop was here. It was
+   correcting Rockwell's cap band, not the header — see the note where the token
+   was defined in chrome.css. The cells sit on the line without it. */
 
 .at-cell[data-on] .at-cell__value {
   color: var(--accent-ink);
@@ -293,7 +294,7 @@ button.at-cell[data-on]:hover {
 }
 
 .at-tab[data-on] b {
-  font-weight: var(--weight-face);
+  font-weight: var(--weight-face-strong);
 }
 
 .at-tab__secondary {
