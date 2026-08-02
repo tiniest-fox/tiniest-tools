@@ -48,9 +48,11 @@ export function inject(argv: string[], cwd: string): void {
   }
 
   const hostSpec = importSpecifier(host, roundDir, dir)
-  const hostName = mainExport(host)
+  const hostMain = mainExport(host)
+  const hostName = hostMain.name
   const targetSpec = target === null ? null : importSpecifier(target, roundDir, dir)
-  const targetName = target === null ? null : mainExport(target)
+  const targetMain = target === null ? null : mainExport(target)
+  const targetName = targetMain?.name ?? null
 
   const seedFile = adding ? 'variant-inject-add.tsx' : 'variant-inject.tsx'
   const template = fs.readFileSync(path.join(TEMPLATES, seedFile), 'utf8')
@@ -80,8 +82,11 @@ export function inject(argv: string[], cwd: string): void {
         .replaceAll('__NAME__', display)
         .replaceAll('__VARIANT__', stem)
         .replaceAll('__PROJECT__', project)
-        .replaceAll('__HOST_IMPORT__', hostSpec.text)
-        .replaceAll('__TARGET_IMPORT__', targetSpec?.text ?? '')
+        .replaceAll('__HOST_IMPORT_LINE__', importLine(hostMain, hostSpec.text))
+        .replaceAll(
+          '__TARGET_IMPORT_LINE__',
+          targetMain === null || targetSpec === null ? '' : importLine(targetMain, targetSpec.text),
+        )
         .replaceAll('__ADDITION__', pascal(stem))
         .replaceAll('__REPLACEMENT__', `${pascal(stem)}${targetName ?? ''}`)
         .replaceAll('__HOST__', hostName)
@@ -178,12 +183,41 @@ function titleOf(code: string): string | null {
  * and because the guess is printed, so a wrong one is visible before anyone
  * opens a browser.
  */
-function mainExport(file: string): string {
+/** What a file offers, and how the seed has to ask for it. */
+type Main = { name: string; isDefault: boolean }
+
+/**
+ * The component a file exports, and whether it is the default one.
+ *
+ * `isDefault` is the half this used to be missing, and it went unnoticed because
+ * everything in this repo's own `app/ui` is a named export. `export default` is
+ * at least as common in the wild, and a seed that says `import { ActionBar }` for
+ * one gets `undefined` — which React renders as a blank frame with no error worth
+ * reading. The identifier is the same either way; only the braces differ.
+ */
+function mainExport(file: string): Main {
   const code = fs.readFileSync(file, 'utf8')
-  const named =
-    /export\s+default\s+function\s+([A-Z]\w*)/.exec(code)?.[1] ??
-    /export\s+(?:function|const|class)\s+([A-Z]\w*)/.exec(code)?.[1]
-  return named ?? pascal(path.basename(file, path.extname(file)))
+  const fallback = pascal(path.basename(file, path.extname(file)))
+
+  const declared = /export\s+default\s+(?:async\s+)?(?:function|class)\s+([A-Z]\w*)/.exec(code)?.[1]
+  if (declared !== undefined) return { name: declared, isDefault: true }
+
+  // `export default ActionBar` — declared above, exported at the bottom, which is
+  // the usual shape for a React component and the one the old regex missed.
+  const referenced = /export\s+default\s+([A-Z]\w*)\s*$/m.exec(code)?.[1]
+  if (referenced !== undefined) return { name: referenced, isDefault: true }
+
+  // Anonymous — `export default () => …`, `export default memo(…)`. The file name
+  // is the only name there is, and it is what the import will bind it to anyway.
+  if (/export\s+default\s/.test(code)) return { name: fallback, isDefault: true }
+
+  const named = /export\s+(?:async\s+)?(?:function|const|class)\s+([A-Z]\w*)/.exec(code)?.[1]
+  return { name: named ?? fallback, isDefault: false }
+}
+
+/** The whole import line, because the braces depend on the file being imported. */
+function importLine({ name, isDefault }: Main, specifier: string): string {
+  return isDefault ? `import ${name} from '${specifier}'` : `import { ${name} } from '${specifier}'`
 }
 
 function pascal(value: string): string {

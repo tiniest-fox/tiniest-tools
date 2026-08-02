@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { defineControls, defineMeta, inject, type Props } from 'atelier'
-import { __HOST__ } from '__HOST_IMPORT__'
-import { __TARGET__ } from '__TARGET_IMPORT__'
+__HOST_IMPORT_LINE__
+__TARGET_IMPORT_LINE__
 
 /**
  * __NAME__ — a direction for "__PROJECT__".

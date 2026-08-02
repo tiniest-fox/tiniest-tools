@@ -1,5 +1,5 @@
 import { append, defineControls, defineMeta, inject, inside, type Props } from 'atelier'
-import { __HOST__ } from '__HOST_IMPORT__'
+__HOST_IMPORT_LINE__
 
 /**
  * __NAME__ — a direction for "__PROJECT__".
