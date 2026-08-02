@@ -1,21 +1,44 @@
 import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { loaders } from 'virtual:atelier-manifest'
-import { propsOf, reconcile, type Controls, type Values } from './lib/controls'
+import {
+  frameOf,
+  propsOf,
+  reconcile,
+  specimensOf,
+  type Controls,
+  type Meta,
+  type Specimens,
+  type Values,
+} from './lib/controls'
 import { parseMessage } from './lib/messages'
 import { decodeValues } from './lib/state'
-import { getInjectReport, type InjectReport } from './lib/inject'
-import { checkControls, checkInjection, checkTags } from './lib/validate'
+import { getInjectReport } from './lib/inject'
+import { checkControls, checkInjection, checkMeta, checkSpecimens, checkTags } from './lib/validate'
+import './surface.css'
 import 'virtual:atelier-css'
 
 type Loaded = {
-  Component: React.ComponentType<Record<string, unknown>>
+  /** Null when the design exports `specimens` instead. */
+  Component: React.ComponentType<Record<string, unknown>> | null
+  specimens: Specimens | undefined
   controls: Controls
-  meta: Record<string, unknown>
+  /** A claim about a hand-written export, same as `controls` beside it — `checkMeta` is where it gets checked. */
+  meta: Meta
 }
 
 const params = new URLSearchParams(location.search)
-const variantId = params.get('v') ?? ''
+const designId = params.get('d') ?? ''
+/*
+ * Which specimen this frame is showing, for a design that produces several.
+ *
+ * Absent means *all of them*, stacked with their names — which is what the
+ * round grid, the index thumb and `atelier shot` want, and is why none of
+ * those had to learn anything about specimens. The bench is the one surface that
+ * asks for them one at a time, because it is the one that gives each its own
+ * page of paper.
+ */
+const specimenKey = params.get('i')
 const seedParam = params.get('s')
 const initialFromUrl = seedParam === null ? null : decodeValues(seedParam)
 
@@ -32,11 +55,11 @@ function applyTheme(theme: string) {
  * placeholder over one broken button.
  */
 function report(message: string, fatal: boolean) {
-  parent.postMessage({ type: 'atelier:error', variantId, message, fatal }, '*')
+  parent.postMessage({ type: 'atelier:error', designId, message, fatal }, '*')
   /*
    * Parked on the window as well, because `atelier shot` cannot see this any
    * other way: Playwright's `pageerror` never fires for an error a boundary
-   * caught, so a variant that renders nothing but a stack trace would otherwise
+   * caught, so a design that renders nothing but a stack trace would otherwise
    * be photographed and reported as a success.
    */
   const win = window as { __atelierErrors?: string[] }
@@ -50,14 +73,14 @@ const styles = {
 } as const
 
 /*
- * Error boundaries see render, not the rest of the component's life — a variant
+ * Error boundaries see render, not the rest of the component's life — a design
  * that throws from an effect, a timer or a click handler would otherwise fail
  * with nothing said anywhere. Registered before React mounts so the load itself
  * is covered.
  */
 window.addEventListener('error', (event) => {
   // `event.error` is `any` and is not always an Error — a `throw 'nope'` in a
-  // variant arrives here as a string, and `event.message` is what the browser
+  // design arrives here as a string, and `event.message` is what the browser
   // wrote down about it either way.
   const thrown: unknown = event.error
   report(thrown instanceof Error ? thrown.message : event.message, false)
@@ -97,9 +120,9 @@ function Frame() {
   const [values, setValues] = useState<Values>({})
 
   useEffect(() => {
-    const load = loaders[variantId]
+    const load = loaders[designId]
     if (!load) {
-      setFailure(`Unknown variant: ${variantId || '(none)'}`)
+      setFailure(`Unknown design: ${designId || '(none)'}`)
       return undefined
     }
     let cancelled = false
@@ -107,19 +130,25 @@ function Frame() {
       .then((mod) => {
         if (cancelled) return
         const exported = mod['default'] as Loaded['Component'] | undefined
-        if (typeof exported !== 'function') {
-          throw new Error('variant has no default export — it must `export default` a component')
+        const specimens = mod['specimens'] as Specimens | undefined
+        // One or the other. A design that exports specimens *is* several
+        // widgets, and a default export beside them would be a fifth nobody
+        // asked for; a design with neither has nothing to render at all.
+        if (typeof exported !== 'function' && specimens === undefined) {
+          throw new Error(
+            'design has neither a default export nor `specimens` — it needs one of them',
+          )
         }
         const controls = (mod['controls'] ?? {}) as Controls
-        const meta = (mod['meta'] ?? {}) as Record<string, unknown>
-        setLoaded({ Component: exported, controls, meta })
+        const meta = (mod['meta'] ?? {}) as Meta
+        setLoaded({ Component: exported ?? null, specimens, controls, meta })
         // The parent may have answered the handshake before this import
         // resolved. Reconcile onto whatever is already here rather than
         // resetting to defaults and losing the user's tweaks.
         setValues((prev) =>
           reconcile(controls, Object.keys(prev).length > 0 ? prev : initialFromUrl),
         )
-        parent.postMessage({ type: 'atelier:controls', variantId, controls }, '*')
+        parent.postMessage({ type: 'atelier:controls', designId, controls }, '*')
       })
       .catch((err: Error) => {
         if (cancelled) return
@@ -139,7 +168,7 @@ function Frame() {
     function onMessage(event: MessageEvent) {
       const message = parseMessage(event.data)
       if (message === null) return
-      if (message.type === 'atelier:values' && message.variantId === variantId) {
+      if (message.type === 'atelier:values' && message.designId === designId) {
         answered = true
         setValues(message.values)
       }
@@ -149,7 +178,7 @@ function Frame() {
 
     // Keep announcing until the parent answers: whichever side mounts first, the
     // handshake completes.
-    const announce = () => parent.postMessage({ type: 'atelier:ready', variantId }, '*')
+    const announce = () => parent.postMessage({ type: 'atelier:ready', designId }, '*')
     announce()
     let tries = 0
     const timer = setInterval(() => {
@@ -163,36 +192,88 @@ function Frame() {
     }
   }, [])
 
+  /*
+   * How tall this turned out, for a chrome showing it as a widget.
+   *
+   * A page ignores it — its height is the viewport's, and the parent never asked.
+   * A widget is laid out at a width the parent handed down and grows to whatever
+   * height its content needs, so the parent cannot know the box without being
+   * told.
+   *
+   * **The mount, not `documentElement`.** The root element's `scrollHeight` never
+   * reports less than the viewport it is in, so a 200px widget inside a 600px
+   * iframe measures 600 — the parent sizes the iframe to that, the next
+   * measurement says 600 again, and the frame never shrinks to its content. The
+   * React mount is a plain block div whose height *is* its content's, so it has
+   * no such floor. `scrollHeight` on it rather than a `contentRect`, because a
+   * child with a bottom margin overflows the border box and the difference is a
+   * clipped edge.
+   *
+   * Parked on `window` as well as posted, for the same reason `__atelierLint` is:
+   * `atelier shot` never boots the chrome and has no way to hear a postMessage.
+   */
   useEffect(() => {
-    if (!loaded) return
-    // Signals to `atelier shot` that the variant has painted with real values.
+    const mount = document.getElementById('root')
+    if (!mount) return undefined
+
+    const measure = () => {
+      const height = mount.scrollHeight
+      ;(window as { __atelierSize?: number }).__atelierSize = height
+      if (parent !== window) parent.postMessage({ type: 'atelier:size', designId, height }, '*')
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(mount)
+    return () => observer.disconnect()
+  }, [loaded, values])
+
+  useEffect(() => {
+    if (!loaded) return undefined
+    // Signals to `atelier shot` that the design has painted with real values.
     document.documentElement.setAttribute('data-atelier-ready', 'true')
 
+    const look = () => {
+      const injection = getInjectReport()
+      return {
+        injection,
+        issues: [
+          ...checkMeta(loaded.meta),
+          ...checkSpecimens(loaded.specimens, loaded.controls),
+          ...checkControls(loaded.controls),
+          ...checkTags(loaded.controls, document),
+          ...checkInjection(injection),
+        ],
+      }
+    }
+
     /*
-     * Read after the commit, so the counts belong to the render that painted.
+     * Computed when read, not when this effect runs, and that is load-bearing.
+     *
      * A rule that matched nothing is the one finding that makes a screenshot
      * actively misleading — the design looks fine, it is just the host with
      * nothing done to it — so `atelier shot` refuses to write a PNG for it and
-     * reads this channel to find out.
+     * reads this channel to find out. Which means a *false* miss costs the whole
+     * picture, and reading at the first commit produces false misses for free:
+     * a host that mounts asynchronously — a router resolving its initial route,
+     * a Suspense boundary, a lazy import — has rendered none of its subtree yet,
+     * so nothing has been offered to the registry and every rule looks dead.
+     *
+     * The frame cannot know when a host has finished mounting, and a guessed
+     * delay is a race that fails on a slow machine. Answering at read time
+     * removes the question: `atelier shot` asks after the design has signalled
+     * ready and settled, and gets the tree as it stands then.
+     *
+     * The manifest and the markup are only both in hand here, which is why these
+     * are parked on the window at all — it is what puts these findings in front
+     * of the agent during its own review, before the user ever sees the design.
      */
-    const injection = getInjectReport()
-    ;(window as { __atelierInject?: InjectReport }).__atelierInject = injection
-
-    const issues = [
-      ...checkControls(loaded.controls),
-      ...checkTags(loaded.controls, document),
-      ...checkInjection(injection),
-    ]
-    /*
-     * The manifest and the markup are only both in hand here. Parked on the
-     * window as well as posted, so `atelier shot` can read it out of a page it
-     * loaded directly — which is what puts these in front of the agent during
-     * its own review, before the user ever sees the design.
-     */
-    ;(window as { __atelierLint?: string[] }).__atelierLint = issues
+    const channel = { configurable: true, enumerable: true }
+    Object.defineProperty(window, '__atelierInject', { ...channel, get: () => look().injection })
+    Object.defineProperty(window, '__atelierLint', { ...channel, get: () => look().issues })
 
     /*
-     * The same reasoning one step further, for `atelier brief`. A variant's
+     * The same reasoning one step further, for `atelier brief`. A design's
      * `meta` and `controls` are only readable by importing it, and importing it
      * from Node fails — the React the config pins is CJS and Vite's SSR runner
      * inlines it. So the browser that already imported it hands them over here.
@@ -202,10 +283,96 @@ function Frame() {
     ;(window as { __atelierManifest?: unknown }).__atelierManifest = {
       meta: loaded.meta,
       controls: loaded.controls,
+      // Names only. `atelier brief` is what an agent reads to find out what a
+      // round holds, and a design that produces four widgets rather than one is
+      // exactly the sort of thing it would otherwise have to open the file to
+      // learn. The render functions are no use outside this document.
+      specimens: loaded.specimens ? Object.keys(loaded.specimens) : null,
     }
-    if (issues.length > 0) {
-      parent.postMessage({ type: 'atelier:lint', variantId, issues }, '*')
-      for (const issue of issues) console.warn(`atelier: ${variantId} — ${issue}`)
+    /*
+     * The resolved frame, for `atelier shot`, which has to know whether it is
+     * photographing a page or a widget before it decides how big the picture is.
+     *
+     * Resolved here rather than in the CLI on purpose: `frameOf` lives in `app/`
+     * and `src/` is forbidden from importing across that seam — the lint says so
+     * in three places. Parking the answer is how the two halves already share
+     * everything else that needs a browser to know it.
+     */
+    /*
+     * The specimen's frame when one was asked for, the design's otherwise.
+     *
+     * Read off `specimensOf` rather than resolved here, and that is the point:
+     * the chrome lays a specimen out from those cells, so anything computed
+     * separately is a second answer to a question with one right one. It used to
+     * be `resolveFrame(shown.frame) ?? frameOf(meta)`, which swallowed an
+     * explicit `frame: 'page'` into the design's width and gave a frameless
+     * specimen to `atelier shot` as a 1280×900 page while the bench drew it at
+     * 360 — the same widget, two sizes, nothing said.
+     *
+     * `null` for the all-at-once view even on a design whose specimens are
+     * widgets, and that is right: what is on screen then is the *set*, which is
+     * page-shaped however its parts are framed. `atelier shot` photographing a
+     * specimen sheet as a page is the correct picture of a sheet.
+     */
+    const cells = specimensOf(loaded.meta, loaded.specimens)
+    const shown = specimenKey === null ? undefined : cells?.find((c) => c.key === specimenKey)
+    const resolved =
+      shown === undefined ? (loaded.specimens ? null : frameOf(loaded.meta)) : shown.frame
+    ;(window as { __atelierFrame?: unknown }).__atelierFrame = resolved
+
+    /*
+     * A declared ground is painted **in this document**, not by the chrome behind
+     * it, and that is what makes the gallery and the PNG agree.
+     *
+     * The chrome does paint it on the paper, but a paper is behind an iframe, and
+     * an iframe with nothing of its own paints the UA canvas — which follows
+     * `color-scheme`. So a widget declaring `ground: '#ffffff'` came out white in
+     * light and *black* in dark, wherever its own markup happened not to paint:
+     * the label row of a field went black while the input beside it stayed white.
+     * `atelier shot` never had the bug because it already set this, which is how
+     * the two disagreed.
+     *
+     * `var(--design-surface)` when nothing is declared — the same token the
+     * chrome resolves for the paper behind this frame, so the two cannot drift.
+     * Painted from here rather than by a rule in `surface.css`, because that
+     * file is loaded by both documents and a `html { background }` in it would
+     * repaint the gallery's own page.
+     *
+     * Not `transparent`, which is the obvious answer and the wrong one: an iframe
+     * whose `color-scheme` differs from its embedder gets an *opaque* canvas in
+     * the UA's default colour for that scheme, so a design rendered dark inside a
+     * light gallery came out on black no matter how transparent everything in it
+     * was. The frame has to paint the surface itself; the only question is which,
+     * and `surface.css` is the one place that answers it for both documents.
+     *
+     * On `documentElement`, not `body`: canvas propagation starts at the root and
+     * only falls through to the body when the root has nothing.
+     */
+    document.documentElement.style.background = resolved?.ground ?? 'var(--design-surface)'
+    /*
+     * The gallery is told rather than asked, so it needs the second look the
+     * getters above give `atelier shot` for free. Once more after a beat, and
+     * only if the answer changed — which is exactly the asynchronous-host case:
+     * every rule reads as dead at the first commit and alive once the host has
+     * mounted, and warning about the first would train you to ignore the panel.
+     */
+    let said = ''
+    const announce = () => {
+      const { issues } = look()
+      const key = issues.join('\n')
+      if (key === said) return
+      said = key
+      if (issues.length === 0) return
+      parent.postMessage({ type: 'atelier:lint', designId, issues }, '*')
+      for (const issue of issues) console.warn(`atelier: ${designId} — ${issue}`)
+    }
+
+    announce()
+    // Longer than the settle `atelier shot` allows, because this one is only for
+    // the gallery and being late costs nothing but being early costs a false warning.
+    const relook = setTimeout(announce, 250)
+    return () => {
+      clearTimeout(relook)
     }
   }, [loaded, values])
 
@@ -216,12 +383,98 @@ function Frame() {
   }
 
   if (!loaded) return null
+  return <Body loaded={loaded} values={values} />
+}
 
-  const { Component: Variant } = loaded
+/**
+ * What this frame is actually showing: one specimen, all of them, or the design.
+ *
+ * Split out of `Frame` because it is the one part that is a decision rather than
+ * plumbing — everything above is handshakes, measurement and lint.
+ */
+function Body({ loaded, values }: { loaded: Loaded; values: Values }) {
+  const { Component: Design, specimens } = loaded
+  const props = propsOf(loaded.controls, values)
+
+  if (!specimens) {
+    // Non-null: `load` refuses a design that has neither, so one of the two is here.
+    return <Boundary>{Design && <Design {...props} />}</Boundary>
+  }
+
+  const named = specimenKey === null ? null : specimens[specimenKey]
+  if (specimenKey !== null && !named) {
+    return (
+      <pre style={{ margin: 0, padding: 24, whiteSpace: 'pre-wrap', ...styles }}>
+        {`No specimen "${specimenKey}" — this design has ${Object.keys(specimens).join(', ')}`}
+      </pre>
+    )
+  }
+
   return (
     <Boundary>
-      <Variant {...propsOf(loaded.controls, values)} />
+      {named ? named.render(props) : <AllSpecimens loaded={loaded} props={props} />}
     </Boundary>
+  )
+}
+
+/**
+ * Every specimen at once, for the surfaces that show a design rather than a
+ * widget: a grid cell, the index thumb, `atelier shot`.
+ *
+ * Deliberately plain. This is not the bench — the bench gives each specimen its
+ * own page of paper and its caption in the gallery's own faces, and it can,
+ * because it is in the chrome's document. Here we are inside the design's, where
+ * none of that is reachable, so the job is only to make the set legible in one
+ * picture rather than to present it.
+ */
+function AllSpecimens({ loaded, props }: { loaded: Loaded; props: Record<string, unknown> }) {
+  // The same cells the chrome lays out, so the set cannot be one size here and
+  // another there — the divergence `__atelierFrame` above used to have.
+  const cells = specimensOf(loaded.meta, loaded.specimens) ?? []
+
+  return (
+    <div
+      style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 22, padding: 24 }}
+    >
+      {cells.map((cell) => {
+        /*
+         * Each at the width and on the ground it declared, not stretched to the
+         * frame. The point of a specimen is that it has its own — showing four
+         * 260px controls at 1280 would be a picture of something that never
+         * exists, which is exactly the failure this whole layer removes.
+         *
+         * Half the declared padding, because here the papers sit on one surface
+         * with a gap between them: the full margin is drawn once, by the sheet.
+         */
+        const render = loaded.specimens?.[cell.key]?.render
+        return (
+          <section key={cell.key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span
+              style={{
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                fontSize: 10,
+                fontWeight: 600,
+                letterSpacing: '0.1em',
+                textTransform: 'uppercase',
+                opacity: 0.45,
+              }}
+            >
+              {cell.name}
+            </span>
+            <div
+              style={{
+                boxSizing: 'content-box',
+                width: cell.frame.width,
+                padding: cell.frame.pad / 2,
+                ...(cell.frame.ground ? { background: cell.frame.ground } : {}),
+              }}
+            >
+              {render?.(props)}
+            </div>
+          </section>
+        )
+      })}
+    </div>
   )
 }
 

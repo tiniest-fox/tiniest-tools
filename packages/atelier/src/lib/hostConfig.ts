@@ -5,7 +5,7 @@
  * Lives here rather than in src/vite/ because two callers need it now and they
  * are on opposite sides of the tool: the Vite config turns `alias` into resolver
  * entries, and `atelier inject` has to write an import specifier into a seeded
- * variant that resolves the same way the server will.
+ * design that resolves the same way the server will.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -44,11 +44,11 @@ export function readUserConfig(dir: string): UserConfig {
   }
 }
 
-/** How a seeded variant should name `target`, and whether the config covered it. */
+/** How a seeded design should name `target`, and whether the config covered it. */
 export type Specifier = { text: string; aliased: boolean }
 
 /**
- * The specifier a variant in `fromDir` should use to import `target`.
+ * The specifier a design in `fromDir` should use to import `target`.
  *
  * An alias if the config has one that covers it — `@/ui/Card` — because that is
  * what the round is *for*: the config is the declared boundary between a mockup

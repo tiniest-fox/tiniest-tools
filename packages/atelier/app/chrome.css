@@ -49,9 +49,11 @@
      colour. Chosen in .atelier/2026-08/atelier-icon/2026-08-01-v3. */
   --mark-solid: var(--accent);
   --mark-tint: #c9a1b4;
-  /* The ground a design paints on. White whatever the chrome is wearing, because
-     it is the design's page and not ours. */
-  --frame-bg: #ffffff;
+  /* The ground a design paints on — the design's page, not ours, so it follows
+     the *design's* theme rather than the chrome's. Defined in `surface.css`,
+     which the frame loads too: the paper here and the frame's own root have to
+     be the same colour or the design sits in a rectangle of the wrong shade. */
+  --frame-bg: var(--design-surface);
 
   /*
    * Derived: a chosen option's ground; the hairline over a swatch, so a white one
@@ -360,7 +362,7 @@ button {
 }
 
 /* The tweaks card floats over this, not beside it — which is what gives the
-   exploration grid the full width. Positioned relative so a dragged card is
+   round grid the full width. Positioned relative so a dragged card is
    bounded by the work area rather than by the window. */
 .at-body {
   position: relative;
@@ -391,6 +393,12 @@ button {
 }
 /* ---------- focus stage ---------- */
 
+/*
+ * Pages only. A widget goes to the specimen sheet however many of it there are,
+ * so everything here can assume a design sized by the viewport — which is what
+ * lets the stage centre its contents unconditionally and lets viewport, zoom and
+ * fit mean something.
+ */
 .at-stage {
   display: flex;
   justify-content: center;
@@ -407,10 +415,26 @@ button {
   box-shadow: var(--shadow-card);
 }
 
+/*
+ * Transparent, and that is load-bearing rather than tidy.
+ *
+ * Every container that holds a frame already paints behind it — the stage
+ * surface, the grid cell, a specimen's paper — and each of those is also where a
+ * *declared* ground gets painted. A background here sits on top of that, so a
+ * widget saying `frame: { ground: '#e9e9e6' }` got the grey only as a ring the
+ * width of its padding and stood on white in the middle, which reads as the
+ * design failing to fill its own paper. `atelier shot` never showed it: the
+ * headless capture paints the ground on the frame's own body instead, so the
+ * gallery and the PNG disagreed about the one thing the design had asked for.
+ *
+ * The frame's document is transparent all the way down — `html`, `body` and the
+ * mount are all unpainted — so what shows through is whatever the chrome put
+ * there, which is the point.
+ */
 .at-frame {
   display: block;
   border: 0;
-  background: var(--frame-bg);
+  background: transparent;
 }
 
 /* A design that will not render, said in the chrome's own voice. Not red: this

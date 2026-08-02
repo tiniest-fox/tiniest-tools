@@ -65,7 +65,7 @@ const items = [
   { title: 'Archive of everything older than this quarter', body: 'Still searchable, out of the way until you need it.', meta: '0' },
 ]
 
-export default function Variant({
+export default function Design({
   layout,
   bg,
   ink,

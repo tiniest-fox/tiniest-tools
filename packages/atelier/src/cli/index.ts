@@ -4,7 +4,7 @@ import { brief } from './brief.ts'
 import { dev } from './dev.ts'
 import { init } from './init.ts'
 import { list } from './list.ts'
-import { newProject } from './new.ts'
+import { newStudy } from './new.ts'
 import { note } from './note.ts'
 import { shot } from './shot.ts'
 
@@ -12,7 +12,7 @@ const HELP = `
   atelier — design scaffold
 
   atelier new <name> [--names a,b|--count 3] [--empty]
-                                             start a project; run it again on the same
+                                             start a study; run it again on the same
                                              name to open the next round
   atelier dev [--port 4321] [--open]         serve the gallery + control panel
   atelier shot [ref] [--all] [--set k=v]     headless PNGs (for the agent's own eyes)
@@ -24,9 +24,9 @@ const HELP = `
                                              — read this after a context clear, not the .tsx
   atelier note [ref] "<text>"                write down what was decided, for that brief
   atelier list                               what exists
-  atelier init                               set up .atelier/ without creating a project
+  atelier init                               set up .atelier/ without creating a study
 
-  Designs live at .atelier/<month>/<project>/<round>/<design>.tsx
+  Designs live at .atelier/<month>/<study>/<round>/<design>.tsx
 
   Refs are loose, and every part but the name is optional:
     checkout            latest round        checkout/v1      that round
@@ -45,7 +45,7 @@ const HELP = `
 type Command = (argv: string[], cwd: string) => void | Promise<void>
 
 const COMMANDS: Record<string, Command> = {
-  new: newProject,
+  new: newStudy,
   dev,
   shot,
   adopt,

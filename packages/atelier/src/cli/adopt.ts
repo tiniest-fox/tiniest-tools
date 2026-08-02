@@ -24,8 +24,8 @@ import { discover, requireAtelierDir, roundDirFrom } from '../lib/paths.ts'
  * it. That is the split the command exists for: the subject is frozen so you can
  * open it up, and its neighbours stay live so they are today's neighbours.
  *
- * `_`-prefixed files are already excluded from variant discovery, so an adopted
- * file is a sibling the variants import, never a design in its own right.
+ * `_`-prefixed files are already excluded from design discovery, so an adopted
+ * file is a sibling the designs import, never a design in its own right.
  */
 export function adopt(argv: string[], cwd: string): void {
   const { flags, positional } = parseArgs(argv, {})
@@ -34,8 +34,8 @@ export function adopt(argv: string[], cwd: string): void {
   }
 
   const dir = requireAtelierDir(cwd)
-  const projects = discover(dir)
-  const roundDir = roundDirFrom(dir, projects, asString(flags['round']))
+  const studies = discover(dir)
+  const roundDir = roundDirFrom(dir, studies, asString(flags['round']))
 
   const named = positional.map((entry) => path.resolve(cwd, entry))
   for (const source of named) {

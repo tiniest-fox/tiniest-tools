@@ -1,7 +1,7 @@
 export type TabItem = {
   id: string
   primary: string
-  /** Dimmed and truncated after the primary — a claim, or a version's note. */
+  /** Dimmed and truncated after the primary — a claim, or a round's note. */
   secondary?: string | null
   /** Mono, pushed to the right of the tab — counts and dates. */
   trailing?: string | null

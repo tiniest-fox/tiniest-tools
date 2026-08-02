@@ -7,11 +7,11 @@ import { parseValues, type Values } from '../lib/encode.ts'
 import { isRecord } from '../lib/json.ts'
 import {
   discover,
-  findVariant,
+  findDesign,
   INJECT_RUNTIME,
   JSX_SHIM,
-  type Variant,
-  type Version,
+  type Design,
+  type Round,
 } from '../lib/paths.ts'
 
 const VIRTUAL_ID = 'virtual:atelier-manifest'
@@ -29,7 +29,7 @@ const JSX_DEV_ID = 'react/jsx-dev-runtime'
  * Returning the PNG's path rather than writing it here keeps the plugin from
  * knowing that Playwright exists.
  */
-export type SavePayload = { variantId: string; values: Values; savedDir: string; name: string }
+export type SavePayload = { designId: string; values: Values; savedDir: string; name: string }
 export type OnSaved = (payload: SavePayload) => Promise<string | null> | string | null
 
 export type AtelierPluginOptions = {
@@ -48,18 +48,18 @@ export type AtelierPluginOptions = {
  * bundled for a browser and one is not. If you change a field here, change it
  * there; the frame's own lint pass will not catch a rename.
  */
-type ManifestVariant = { id: string; name: string; basename: string; preview: boolean }
-type ManifestVersion = { id: string; name: string; created: number; variants: ManifestVariant[] }
-type ManifestProject = {
+type ManifestDesign = { id: string; name: string; basename: string; preview: boolean }
+type ManifestRound = { id: string; name: string; created: number; designs: ManifestDesign[] }
+type ManifestStudy = {
   id: string
   month: string
   slug: string
   title: string
   created: number
-  versions: ManifestVersion[]
+  rounds: ManifestRound[]
 }
 
-/** Vite serves files outside the project root through this prefix. */
+/** Vite serves files outside the study root through this prefix. */
 function fsUrl(abs: string): string {
   return '/@fs' + normalizeId(abs)
 }
@@ -70,9 +70,108 @@ function normalizeId(abs: string): string {
 }
 
 /**
+ * Ids this must never answer, whatever the host has installed.
+ *
+ * Every one of them is already pinned to the copy the harness renders with —
+ * `reactAlias` in config.ts for the first three, the plugin below for the two JSX
+ * runtimes, and `resolve.alias` for `atelier` itself. Resolving any of them out of
+ * the host's `node_modules` would hand a design a *second* React, and the failure
+ * is the one this whole area exists to prevent: every hook throws, and the stack
+ * blames the component rather than the resolution.
+ */
+const PINNED = new Set([
+  'react',
+  'react-dom',
+  'react-dom/client',
+  'react/jsx-runtime',
+  'react/jsx-dev-runtime',
+])
+
+/** A package name, rather than a path, a virtual id, or a URL. */
+function isBareSpecifier(id: string): boolean {
+  if (id.startsWith('\0') || id.startsWith('.') || id.startsWith('/')) return false
+  return !path.isAbsolute(id) && !/^\w+:/.test(id)
+}
+
+/**
+ * A real path inside `root`, to stand in as the importer asking a question.
+ *
+ * It has to *exist*, and that is the whole subtlety: Vite resolves a bare id from
+ * the importer's directory only when the importer is a real file, and silently
+ * falls back to the study root when it is not. The study root here is inside
+ * the atelier package, so an invented path resolves against atelier's own
+ * dependencies and finds nothing — which looks exactly like the package being
+ * missing.
+ *
+ * Any child of `root` will do, because only its dirname is read. Sorted so the
+ * choice is stable between runs rather than dependent on directory order.
+ */
+function probeIn(root: string): string[] {
+  try {
+    const entries = fs.readdirSync(root).toSorted()
+    const named = entries.find((entry) => entry === 'package.json') ?? entries[0]
+    return named === undefined ? [] : [path.join(root, named)]
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Lets a design import the host repo's own dependencies.
+ *
+ * A round lives in `.atelier/`, so Node resolves its bare imports by walking up
+ * from there — and in a monorepo the app's dependencies are not up there. They are
+ * in the package that declared them, `client/node_modules`, which nothing above
+ * `.atelier` can see. So `import { QueryClientProvider } from '@tanstack/react-query'`
+ * in a design simply does not resolve, and a design that needs the host's own
+ * provider to render cannot be written at all.
+ *
+ * The alias map already names the directories the round is designing against, which
+ * makes them the right resolution context: whatever `client/src` can import, a round
+ * pointed at `client/src` should be able to import too.
+ *
+ * Two things make this safe to leave on:
+ *
+ *   - It is a *normal* plugin, so `vite:resolve` has already run and returned
+ *     nothing. Anything that resolves today still resolves the same way; this only
+ *     catches what would otherwise be an error.
+ *   - It answers by asking Vite to resolve again from the host's directory rather
+ *     than resolving itself, so exports maps, browser fields and conditions are
+ *     handled by the resolver that would have handled them. `skipSelf` stops that
+ *     re-entering here.
+ */
+export function hostModulesPlugin(roots: string[]): Plugin {
+  const probes = roots.flatMap(probeIn)
+
+  return {
+    name: 'atelier:host-modules',
+
+    async resolveId(id, importer, options) {
+      if (importer === undefined) return undefined
+      if (!isBareSpecifier(id)) return undefined
+      if (PINNED.has(id) || id === 'atelier' || id.startsWith('atelier/')) return undefined
+      // Nothing under .atelier is asking, so this is the host's own graph resolving
+      // its own neighbours — which works from where it already is.
+      if (normalizeId(importer).split('/').includes('node_modules')) return undefined
+
+      for (const probe of probes) {
+        // Sequential on purpose, so the first alias that can supply the package
+        // wins. Resolving from every root at once would mean picking between
+        // several answers to "which copy", which is the question a monorepo makes
+        // expensive to get wrong.
+        // oxlint-disable-next-line eslint/no-await-in-loop -- first match must win
+        const resolved = await this.resolve(id, probe, { ...options, skipSelf: true })
+        if (resolved !== null) return resolved
+      }
+      return undefined
+    },
+  }
+}
+
+/**
  * Should this `react/jsx-runtime` import be answered with the injection shim?
  *
- * Only for host-repo code: the variants under `.atelier/`, and whatever they
+ * Only for host-repo code: the designs under `.atelier/`, and whatever they
  * import live out of the host's own source. Four things have to hold, and the
  * second is the one that is easy to miss and expensive to get wrong.
  *
@@ -88,15 +187,15 @@ function normalizeId(abs: string): string {
  *
  *      This used to exclude all of `app/`, on the theory that it kept a shim bug
  *      from taking the gallery down. That reason only ever covered the gallery's
- *      own document — a variant renders in an iframe, so a variant rendering
+ *      own document — a design renders in an iframe, so a design rendering
  *      chrome components could not have hurt the real gallery either way — and
  *      the exclusion had a cost that only this repo pays: atelier could not
  *      design atelier. Every other host's code sits outside this package and was
  *      never excluded. So the boundary is now the two runtime files, and the
  *      chrome's own JSX goes through `resolve()` like everything else. It is
- *      inert until a variant registers a rule, and no rule is ever registered in
+ *      inert until a design registers a rule, and no rule is ever registered in
  *      the chrome's realm, because the chrome reads `controls` and `meta` and
- *      never renders a variant.
+ *      never renders a design.
  *   4. The importer is not a dependency. Prebundled deps have their runtime
  *      import frozen at prebundle time and are not reachable regardless; this
  *      keeps the un-prebundled ones consistent with them rather than randomly
@@ -114,24 +213,24 @@ function shouldShim(importer: string | undefined, options: unknown): boolean {
 }
 
 /**
- * The newest PNG that still depicts the variant, or null.
+ * The newest PNG that still depicts the design, or null.
  *
  * An image older than the design it depicts is a lie, and a quiet one — so an
  * outdated shot counts as no shot, and the caller falls back to a live frame.
  * Both the manifest and the preview route ask this, so they cannot disagree.
  */
-function currentShot(version: Version, variant: Variant): { file: string; size: number } | null {
+function currentShot(round: Round, design: Design): { file: string; size: number } | null {
   let drawn = 0
   try {
-    drawn = fs.statSync(variant.file).mtimeMs
+    drawn = fs.statSync(design.file).mtimeMs
   } catch {
-    /* the variant vanished; treat every image as current */
+    /* the design vanished; treat every image as current */
   }
 
   // The user's own saved state first, the agent's review shot second.
   for (const file of [
-    path.join(version.savedDir, `${variant.name}.png`),
-    path.join(version.shotsDir, `${variant.name}.png`),
+    path.join(round.savedDir, `${design.name}.png`),
+    path.join(round.shotsDir, `${design.name}.png`),
   ]) {
     try {
       const stat = fs.statSync(file)
@@ -144,19 +243,19 @@ function currentShot(version: Version, variant: Variant): { file: string; size: 
 }
 
 function buildManifest(dir: string): string {
-  const projects = discover(dir)
+  const studies = discover(dir)
 
-  const meta: ManifestProject[] = projects.map((p) => ({
+  const meta: ManifestStudy[] = studies.map((p) => ({
     id: p.id,
     month: p.month,
     slug: p.slug,
     title: p.title,
     created: p.created,
-    versions: p.versions.map((ver) => ({
+    rounds: p.rounds.map((ver) => ({
       id: ver.id,
       name: ver.name,
       created: ver.created,
-      variants: ver.variants.map((v) => ({
+      designs: ver.designs.map((v) => ({
         id: v.id,
         name: v.name,
         basename: v.basename,
@@ -168,19 +267,19 @@ function buildManifest(dir: string): string {
     })),
   }))
 
-  const entries = projects
-    .flatMap((p) => p.versions.flatMap((ver) => ver.variants))
+  const entries = studies
+    .flatMap((p) => p.rounds.flatMap((ver) => ver.designs))
     .map((v) => `  ${JSON.stringify(v.id)}: () => import(${JSON.stringify(fsUrl(v.file))}),`)
     .join('\n')
 
   return [
-    `export const projects = ${JSON.stringify(meta, null, 2)}`,
+    `export const studies = ${JSON.stringify(meta, null, 2)}`,
     `export const loaders = {\n${entries}\n}`,
   ].join('\n\n')
 }
 
 /** A save request, believed only as far as it has been checked. */
-type SaveRequest = { variantId: string; values: Values; shot: boolean }
+type SaveRequest = { designId: string; values: Values; shot: boolean }
 
 async function readSaveRequest(req: IncomingMessage): Promise<SaveRequest> {
   const chunks: Buffer[] = []
@@ -193,12 +292,12 @@ async function readSaveRequest(req: IncomingMessage): Promise<SaveRequest> {
   const body: unknown = JSON.parse(text === '' ? '{}' : text)
   if (!isRecord(body)) throw new Error('save body must be an object')
 
-  const variantId = body['variantId']
-  if (typeof variantId !== 'string') throw new Error('save body needs a variantId')
+  const designId = body['designId']
+  if (typeof designId !== 'string') throw new Error('save body needs a designId')
 
   // `shot` defaults on: a save with no picture beside it is the odd case, and it
   // has to be asked for. Anything but an explicit `false` is a yes.
-  return { variantId, values: parseValues(body['values']), shot: body['shot'] !== false }
+  return { designId, values: parseValues(body['values']), shot: body['shot'] !== false }
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -220,7 +319,7 @@ function sendMissing(res: ServerResponse): void {
 }
 
 /**
- * Thumbnails for the Explorations index. Rendering every card as a live iframe
+ * Thumbnails for the collection. Rendering every card as a live iframe
  * would boot the whole app once per thumb; a PNG already exists for anything
  * that has been saved or shot, and the miss is what mounts a frame.
  */
@@ -231,14 +330,14 @@ function previewRoute(dir: string): Connect.NextHandleFunction {
       return
     }
 
-    const id = new URL(req.url ?? '', 'http://localhost').searchParams.get('v') ?? ''
-    const found = findVariant(discover(dir), id)
+    const id = new URL(req.url ?? '', 'http://localhost').searchParams.get('d') ?? ''
+    const found = findDesign(discover(dir), id)
     if (found === null) {
       sendMissing(res)
       return
     }
 
-    const shot = currentShot(found.version, found.variant)
+    const shot = currentShot(found.round, found.design)
     if (shot === null) {
       sendMissing(res)
       return
@@ -265,24 +364,24 @@ async function save(
   res: ServerResponse,
 ): Promise<void> {
   try {
-    const { variantId, values, shot } = await readSaveRequest(req)
+    const { designId, values, shot } = await readSaveRequest(req)
 
     // Ask the thing that builds ids where this one lives, rather than rebuilding
     // the path from string surgery — a wrong path here writes the user's chosen
     // state somewhere else and still reports success.
-    const found = findVariant(discover(dir), variantId)
-    if (found === null) throw new Error(`unknown variant: ${variantId}`)
-    const { version, variant } = found
+    const found = findDesign(discover(dir), designId)
+    if (found === null) throw new Error(`unknown design: ${designId}`)
+    const { round, design } = found
 
-    fs.mkdirSync(version.savedDir, { recursive: true })
-    const jsonPath = path.join(version.savedDir, `${variant.name}.json`)
-    const payload = { variant: variantId, savedAt: new Date().toISOString(), values }
+    fs.mkdirSync(round.savedDir, { recursive: true })
+    const jsonPath = path.join(round.savedDir, `${design.name}.json`)
+    const payload = { design: designId, savedAt: new Date().toISOString(), values }
     fs.writeFileSync(jsonPath, JSON.stringify(payload, null, 2) + '\n')
 
     let png: string | null = null
     if (shot) {
       png = await Promise.resolve(
-        onSaved({ variantId, values, savedDir: version.savedDir, name: variant.name }),
+        onSaved({ designId, values, savedDir: round.savedDir, name: design.name }),
       ).catch((err: unknown) => {
         server.config.logger.warn(`atelier: screenshot skipped — ${messageOf(err)}`)
         return null
@@ -300,10 +399,10 @@ async function save(
 }
 
 /**
- * Output folders live alongside variants, so saving a JSON or a PNG must not
- * look like the variant set changed.
+ * Output folders live alongside designs, so saving a JSON or a PNG must not
+ * look like the design set changed.
  */
-function watchVariants(dir: string, server: ViteDevServer, invalidate: () => void): void {
+function watchDesigns(dir: string, server: ViteDevServer, invalidate: () => void): void {
   const OUTPUT = new Set(['saved', '.shots', '.cache'])
   const tracked = (target: string): boolean => {
     if (!target.startsWith(dir + path.sep)) return false
@@ -313,12 +412,12 @@ function watchVariants(dir: string, server: ViteDevServer, invalidate: () => voi
       .some((segment) => OUTPUT.has(segment) || segment.startsWith('.'))
   }
 
-  const isVariant = (file: string): boolean => tracked(file) && file.endsWith('.tsx')
+  const isDesign = (file: string): boolean => tracked(file) && file.endsWith('.tsx')
   server.watcher.on('add', (file) => {
-    if (isVariant(file)) invalidate()
+    if (isDesign(file)) invalidate()
   })
   server.watcher.on('unlink', (file) => {
-    if (isVariant(file)) invalidate()
+    if (isDesign(file)) invalidate()
   })
   server.watcher.on('addDir', (d) => {
     if (tracked(d)) invalidate()
@@ -330,7 +429,7 @@ function watchVariants(dir: string, server: ViteDevServer, invalidate: () => voi
 
 /**
  * Bridges the harness (which lives in the atelier package) to the host repo's
- * .atelier directory: exposes the variant manifest, keeps it live as files come
+ * .atelier directory: exposes the design manifest, keeps it live as files come
  * and go, and handles saves.
  */
 export function atelierPlugin({ dir, cssEntry, onSaved }: AtelierPluginOptions): Plugin {
@@ -343,7 +442,7 @@ export function atelierPlugin({ dir, cssEntry, onSaved }: AtelierPluginOptions):
       // The Tailwind entry is generated inside the host repo; hand back its real
       // path so Vite's CSS pipeline treats it like any other stylesheet.
       if (id === CSS_ID) return cssEntry
-      // What a variant's `import … from 'atelier'` re-exports. Must land on the
+      // What a design's `import … from 'atelier'` re-exports. Must land on the
       // same module the shim registers into, or `inject()` writes to a registry
       // nothing reads and every rule silently no-ops.
       if (id === INJECT_ID) return normalizeId(INJECT_RUNTIME)
@@ -360,7 +459,7 @@ export function atelierPlugin({ dir, cssEntry, onSaved }: AtelierPluginOptions):
     configureServer(server) {
       server.watcher.add(dir)
 
-      watchVariants(dir, server, () => {
+      watchDesigns(dir, server, () => {
         const mod = server.moduleGraph.getModuleById(RESOLVED_ID)
         if (mod !== undefined) server.moduleGraph.invalidateModule(mod)
         server.ws.send({ type: 'full-reload' })

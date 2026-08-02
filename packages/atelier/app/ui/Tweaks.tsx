@@ -19,9 +19,16 @@ export type Side = 'left' | 'right'
 export type Mode = 'attached' | 'detached'
 
 type Props = {
-  variantId: string
+  designId: string
   /** What the design calls itself, from its `meta` export. */
   title: string
+  /**
+   * The line under the title. Defaults to `designId`, which is right when the
+   * panel is editing one design and wrong on a bench: naming a single design
+   * under a title that is driving five of them reads as *you are editing this
+   * one*, which is the opposite of what a shared panel does.
+   */
+  subtitle?: string
   /**
    * "Chrome type / Iowan Old Style" — what the toast names when it reports.
    * The panel knows which design it is editing; it does not know which set that
@@ -76,8 +83,9 @@ function movedIn(
 // `fields/`. See main.tsx.
 // oxlint-disable-next-line eslint/max-lines-per-function
 export function Tweaks({
-  variantId,
+  designId,
   title,
+  subtitle,
   controls,
   values,
   onChange,
@@ -120,13 +128,21 @@ export function Tweaks({
 
   /** One knob, in the subject or in a scope. Scopes are one level, so this is too. */
   const set = (scope: string | null, key: string, next: Primitive) => {
-    // A pick is the end of the choice, so the menu it came from goes away. Lists
-    // never opened one, and closing what is already closed costs nothing.
+    // Choosing from a menu is the end of the choice, so the menu goes away.
+    // Lists never opened one, and closing what is already closed costs nothing.
     menu.close()
     if (!scope) return onChange({ ...values, [key]: next })
     const current = (values[scope] ?? {}) as Record<string, Primitive>
     onChange({ ...values, [scope]: { ...current, [key]: next } })
   }
+
+  /*
+   * The card's own artifacts are unfiltered, and that is the change `pick` made
+   * unnecessary. A panel could only ever guess which candidate a value belonged
+   * to, so it needed a knob declaring the answer in advance; the bench narrows
+   * by being pointed at instead — see `at-bench__take`.
+   */
+  const handoff = values
 
   async function save() {
     setSaving(true)
@@ -134,10 +150,10 @@ export function Tweaks({
       const res = await fetch('/__atelier/save', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ variantId, values }),
+        body: JSON.stringify({ designId, values: handoff }),
       })
       const saved = readSave(await res.json())
-      // The last two segments only. `where` has already named the project and
+      // The last two segments only. `where` has already named the study and
       // the design, so the rest of the path is the part you could have worked
       // out — and a full path wraps the toast onto a second line.
       say(`Saved ${where} to ${saved.json.split('/').slice(-2).join('/')}`)
@@ -189,7 +205,7 @@ export function Tweaks({
       <div className="at-tweaks__head">
         <div className="at-tweaks__ident">
           <b>{title}</b>
-          <small>{variantId}</small>
+          <small>{subtitle ?? designId}</small>
         </div>
         {moved > 0 && (
           <span className="at-tweaks__badge" title={`${moved} knobs off default`}>
@@ -217,7 +233,7 @@ export function Tweaks({
       <div className="at-tweaks__panes">
         {sections.length === 0 && (
           <div className="at-tweaks__empty">
-            This variant exports no <code>controls</code>, so there is nothing to tweak.
+            This design exports no <code>controls</code>, so there is nothing to tweak.
           </div>
         )}
         {sections.map((section) => {
@@ -288,7 +304,10 @@ export function Tweaks({
             <button
               className="at-btn at-btn--word"
               onClick={() =>
-                void copy(JSON.stringify({ variant: variantId, values }, null, 2), 'tweaks JSON')
+                void copy(
+                  JSON.stringify({ design: designId, values: handoff }, null, 2),
+                  'tweaks JSON',
+                )
               }
             >
               json
@@ -297,7 +316,7 @@ export function Tweaks({
               className="at-btn at-btn--word"
               onClick={() =>
                 void copy(
-                  `${location.origin}${location.pathname}?v=${encodeURIComponent(variantId)}&s=${encodeValues(values)}`,
+                  `${location.origin}${location.pathname}?d=${encodeURIComponent(designId)}&s=${encodeValues(values)}`,
                   'shareable link',
                 )
               }

@@ -12,37 +12,37 @@ function dayKey(ms: number): string {
 export function list(_argv: string[], cwd: string): void {
   const dir = findAtelierDir(cwd)
   if (dir === null) {
-    console.log('\n  no .atelier here — run `atelier new <project>` to start one\n')
+    console.log('\n  no .atelier here — run `atelier new <study>` to start one\n')
     return
   }
 
-  const projects = discover(dir)
-  if (projects.length === 0) {
-    console.log(`\n  ${path.relative(cwd, dir) || dir} is empty — run \`atelier new <project>\`\n`)
+  const studies = discover(dir)
+  if (studies.length === 0) {
+    console.log(`\n  ${path.relative(cwd, dir) || dir} is empty — run \`atelier new <study>\`\n`)
     return
   }
 
   console.log()
   const today = dayKey(Date.now())
   let day: string | null = null
-  for (const project of projects) {
+  for (const study of studies) {
     // discover() returns newest-created-first, so each day appears once and in
     // order — the same grouping the index draws, in the same sequence.
-    const key = dayKey(project.created)
+    const key = dayKey(study.created)
     if (key !== day) {
       day = key
       console.log(`  ${key}${key === today ? '  today' : ''}`)
     }
-    console.log(`    ${project.slug}`)
-    for (const version of project.versions) {
+    console.log(`    ${study.slug}`)
+    for (const round of study.rounds) {
       // The round you would get from a bare ref, called out so the default is
       // visible rather than something you have to know.
-      const latest = version === project.latest && project.versions.length > 1 ? '  ←' : ''
-      console.log(`      ${version.name}${latest}`)
-      for (const variant of version.variants) {
-        const saved = path.join(version.savedDir, `${variant.name}.json`)
+      const latest = round === study.latest && study.rounds.length > 1 ? '  ←' : ''
+      console.log(`      ${round.name}${latest}`)
+      for (const design of round.designs) {
+        const saved = path.join(round.savedDir, `${design.name}.json`)
         const mark = fs.existsSync(saved) ? '  saved' : ''
-        console.log(`        ${variant.name}${mark}`)
+        console.log(`        ${design.name}${mark}`)
       }
     }
   }

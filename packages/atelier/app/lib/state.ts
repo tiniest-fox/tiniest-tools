@@ -3,18 +3,18 @@ import { isRecord } from './json'
 
 const PREFIX = 'atelier:v1:'
 
-export function loadValues(variantId: string): Values | null {
+export function loadValues(designId: string): Values | null {
   try {
-    const raw = localStorage.getItem(PREFIX + variantId)
+    const raw = localStorage.getItem(PREFIX + designId)
     return raw ? (JSON.parse(raw) as Values) : null
   } catch {
     return null
   }
 }
 
-export function storeValues(variantId: string, values: Values): void {
+export function storeValues(designId: string, values: Values): void {
   try {
-    localStorage.setItem(PREFIX + variantId, JSON.stringify(values))
+    localStorage.setItem(PREFIX + designId, JSON.stringify(values))
   } catch {
     /* private browsing, quota — tweaking still works, it just won't survive a reload */
   }
@@ -22,7 +22,7 @@ export function storeValues(variantId: string, values: Values): void {
 
 /**
  * View preferences — theme, viewport and zoom. These belong to the person, not
- * to a variant, so they live under one key and survive reloads. Losing them on
+ * to a design, so they live under one key and survive reloads. Losing them on
  * every hot reload is the single most annoying thing this tool can do.
  */
 export type Prefs = {

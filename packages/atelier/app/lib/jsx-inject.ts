@@ -4,7 +4,7 @@
  * React. `./inject.ts` holds the rules and all the state; this file is only the
  * seam.
  *
- * Kept apart from `inject.ts` for one reason: the module a variant reaches
+ * Kept apart from `inject.ts` for one reason: the module a design reaches
  * through `atelier/inject` then has no relationship to the JSX runtime at all,
  * so there is no self-import cycle in the graph to guard against. The plugin
  * excludes every importer under `app/`, which covers this file's own imports

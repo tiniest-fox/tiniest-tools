@@ -3,14 +3,33 @@ import type { Values } from '../lib/controls'
 import { parseMessage } from '../lib/messages'
 
 type Props = {
-  variantId: string
+  designId: string
+  /**
+   * Which specimen of the design to render. Null renders the design — which for
+   * one that produces several means all of them at once.
+   */
+  specimen?: string | null
   /** Null means "keep your own defaults" — the index has no tweaks loaded to send. */
   values: Values | null
   theme: 'light' | 'dark'
   width: number
+  /**
+   * The box to lay out in — for a page. A widget is laid out at `width` and at
+   * whatever height it reports, so this is its *floor* rather than its height:
+   * something has to be on screen for the first paint, before the frame has had
+   * a chance to measure itself and say.
+   */
   height: number
   /** Visual scale. The iframe still lays out at `width`, so media queries fire honestly. */
   scale?: number
+  /**
+   * A widget grows to fit its content instead of filling the box.
+   *
+   * The width still comes from the caller, because the design declared it — see
+   * `frameOf`. Only the height is the frame's to report, and until it does the
+   * `height` prop stands in.
+   */
+  grows?: boolean
   interactive?: boolean
   /** What to call the design if it has to be reported as down. */
   label?: string
@@ -18,17 +37,19 @@ type Props = {
 }
 
 /**
- * One variant, rendered in a real iframe. The iframe is what makes viewport
+ * One design, rendered in a real iframe. The iframe is what makes viewport
  * presets meaningful — the design gets an actual viewport rather than a div that
  * merely looks narrow.
  */
-export function VariantFrame({
-  variantId,
+export function DesignFrame({
+  designId,
+  specimen = null,
   values,
   theme,
   width,
   height,
   scale = 1,
+  grows = false,
   interactive = true,
   label,
   onError,
@@ -36,6 +57,7 @@ export function VariantFrame({
   const ref = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
   const [down, setDown] = useState(false)
+  const [grown, setGrown] = useState<number | null>(null)
 
   // A frame can announce itself before this listener is attached — on a warm
   // reload it often does. Keep the latest values in a ref and answer every
@@ -43,17 +65,26 @@ export function VariantFrame({
   const latest = useRef({ values, theme })
   latest.current = { values, theme }
 
+  /*
+   * Both, because the `src` is built from both. Two specimens of one design post
+   * the same `designId`, and what keeps their messages apart is the
+   * `event.source` check below rather than the id — which is why that guard has
+   * to stay even though it looks redundant beside the id comparison.
+   */
   useEffect(() => {
     setReady(false)
     setDown(false)
-  }, [variantId])
+    // A measurement belongs to what reported it. Keeping it across a swap would
+    // draw the next widget in the last one's box until it answered.
+    setGrown(null)
+  }, [designId, specimen])
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (event.source !== ref.current?.contentWindow) return
       const message = parseMessage(event.data)
       if (message === null || message.type === 'atelier:theme') return
-      if (message.variantId !== variantId) return
+      if (message.designId !== designId) return
 
       if (message.type === 'atelier:ready') {
         setReady(true)
@@ -64,7 +95,7 @@ export function VariantFrame({
         // defaults with nothing, so silence is the way to say "you decide".
         if (latest.current.values) {
           target?.postMessage(
-            { type: 'atelier:values', variantId, values: latest.current.values },
+            { type: 'atelier:values', designId, values: latest.current.values },
             '*',
           )
         }
@@ -74,15 +105,19 @@ export function VariantFrame({
         if (message.fatal) setDown(true)
         onError?.(message.message, message.fatal)
       }
+      // Recorded whether or not this frame grows: `grows` can change between
+      // screens for the same design, and a height already in hand means the
+      // widget draws at its own size on the first frame rather than at the floor.
+      if (message.type === 'atelier:size') setGrown(message.height)
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [variantId, onError])
+  }, [designId, onError])
 
   useEffect(() => {
     if (!ready || !values) return
-    ref.current?.contentWindow?.postMessage({ type: 'atelier:values', variantId, values }, '*')
-  }, [ready, variantId, values])
+    ref.current?.contentWindow?.postMessage({ type: 'atelier:values', designId, values }, '*')
+  }, [ready, designId, values])
 
   useEffect(() => {
     if (!ready) return
@@ -94,9 +129,16 @@ export function VariantFrame({
    * Among nine previews it reads as *atelier* being broken rather than as one
    * design being mid-edit — so away from focus, say which design and no more.
    */
+  /*
+   * A widget stands at the height it reported; a page fills the box it was given.
+   * Until the first report the floor stands in, so there is something on screen
+   * for the first paint rather than a collapsed frame that reads as a failure.
+   */
+  const box = grows ? Math.max(grown ?? height, 1) : height
+
   if (down && !interactive) {
     return (
-      <div className="at-frame__down" style={{ width: width * scale, height: height * scale }}>
+      <div className="at-frame__down" style={{ width: width * scale, height: box * scale }}>
         {label && <b>{label}</b>}
         <span>not rendering</span>
       </div>
@@ -104,18 +146,21 @@ export function VariantFrame({
   }
 
   return (
-    <div style={{ width: width * scale, height: height * scale, overflow: 'hidden' }}>
+    <div style={{ width: width * scale, height: box * scale, overflow: 'hidden' }}>
       <iframe
         ref={ref}
         className="at-frame"
-        title={variantId}
-        src={`/frame.html?v=${encodeURIComponent(variantId)}&theme=${theme}`}
+        title={designId}
+        src={
+          `/frame.html?d=${encodeURIComponent(designId)}&theme=${theme}` +
+          (specimen === null ? '' : `&i=${encodeURIComponent(specimen)}`)
+        }
         // A preview is a picture. Without this, Tab walks into every frame on the
         // grid before it reaches the next thing you can actually operate.
         tabIndex={interactive ? undefined : -1}
         style={{
           width,
-          height,
+          height: box,
           transform: scale === 1 ? undefined : `scale(${scale})`,
           transformOrigin: '0 0',
           pointerEvents: interactive ? undefined : 'none',

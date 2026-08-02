@@ -3,26 +3,36 @@ import type { Controls, Values } from './controls'
 /**
  * The chrome ↔ frame protocol, in one place.
  *
- * Each variant renders in its own iframe, so everything the panel knows about a
+ * Each design renders in its own iframe, so everything the panel knows about a
  * design and everything a design reports back crosses `postMessage`. The DOM
  * types `MessageEvent.data` as `any` — it cannot know what a page will post at a
- * window — and three handlers each used to read `.type` and `.variantId` off it
+ * window — and three handlers each used to read `.type` and `.designId` off it
  * with a slightly different guard. This is the guard, written once: anything
- * that is not one of these six shapes never reaches a handler at all.
+ * that is not one of these shapes never reaches a handler at all.
  */
 export type AtelierMessage =
   /** frame → chrome: mounted, and asking for the values it should render. */
-  | { type: 'atelier:ready'; variantId: string }
+  | { type: 'atelier:ready'; designId: string }
   /** chrome → frame: render these. */
-  | { type: 'atelier:values'; variantId: string; values: Values }
+  | { type: 'atelier:values'; designId: string; values: Values }
   /** chrome → frame: light or dark. */
   | { type: 'atelier:theme'; theme: 'light' | 'dark' }
   /** frame → chrome: the manifest it loaded, once the module resolved. */
-  | { type: 'atelier:controls'; variantId: string; controls: Controls }
-  /** frame → chrome: the variant threw. `fatal` means nothing is on screen. */
-  | { type: 'atelier:error'; variantId: string; message: string; fatal: boolean }
-  /** frame → chrome: what the variant's own manifest check found. */
-  | { type: 'atelier:lint'; variantId: string; issues: string[] }
+  | { type: 'atelier:controls'; designId: string; controls: Controls }
+  /** frame → chrome: the design threw. `fatal` means nothing is on screen. */
+  | { type: 'atelier:error'; designId: string; message: string; fatal: boolean }
+  /** frame → chrome: what the design's own manifest check found. */
+  | { type: 'atelier:lint'; designId: string; issues: string[] }
+  /**
+   * frame → chrome: how tall the design turned out.
+   *
+   * Height only. A widget's *width* is declared in `meta.frame` and handed down,
+   * so there is nothing to report and no round trip to settle — measuring it
+   * would mean laying out at some guessed width first, which is the two-pass
+   * problem the declaration exists to avoid. Pages ignore this entirely: their
+   * height is the viewport's.
+   */
+  | { type: 'atelier:size'; designId: string; height: number }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -40,33 +50,33 @@ export function parseMessage(data: unknown): AtelierMessage | null {
   if (!isRecord(data)) return null
 
   const type = data['type']
-  const variantId = typeof data['variantId'] === 'string' ? data['variantId'] : null
+  const designId = typeof data['designId'] === 'string' ? data['designId'] : null
 
   if (type === 'atelier:theme') {
     const theme = data['theme']
     return theme === 'dark' || theme === 'light' ? { type, theme } : null
   }
 
-  if (variantId === null) return null
+  if (designId === null) return null
 
   switch (type) {
     case 'atelier:ready':
-      return { type, variantId }
+      return { type, designId }
 
     case 'atelier:values': {
       const values = data['values']
-      return isRecord(values) ? { type, variantId, values: values as Values } : null
+      return isRecord(values) ? { type, designId, values: values as Values } : null
     }
 
     case 'atelier:controls': {
       const controls = data['controls']
-      return isRecord(controls) ? { type, variantId, controls: controls as Controls } : null
+      return isRecord(controls) ? { type, designId, controls: controls as Controls } : null
     }
 
     case 'atelier:error':
       return {
         type,
-        variantId,
+        designId,
         message: typeof data['message'] === 'string' ? data['message'] : 'unknown error',
         fatal: data['fatal'] === true,
       }
@@ -75,9 +85,18 @@ export function parseMessage(data: unknown): AtelierMessage | null {
       const issues = data['issues']
       return {
         type,
-        variantId,
+        designId,
         issues: Array.isArray(issues) ? issues.filter((i) => typeof i === 'string') : [],
       }
+    }
+
+    case 'atelier:size': {
+      const height = data['height']
+      // A height that is not a finite number would size an iframe to `NaNpx` and
+      // collapse it, which looks like the design failing to render.
+      return typeof height === 'number' && Number.isFinite(height)
+        ? { type, designId, height }
+        : null
     }
 
     default:

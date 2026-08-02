@@ -6,7 +6,7 @@ your own in it.
 This is where design exploration happens: a directory per month, one per design
 question, a dated round inside that — `2026-07-30-v1` — and a `.tsx` file per
 option. `atelier dev` serves them as a gallery with a control panel; the state
-the user settles on is written to `saved/<variant>.json`.
+the user settles on is written to `saved/<design>.json`.
 
 The date in a round's directory name is what the index groups and sorts by, so
 renaming or recreating one moves the exploration to a different day. Everything
@@ -21,7 +21,7 @@ not part of the application, and it is deliberately not kept in step with it.
 - **Do not refactor old explorations to match the app.** Once the real component
   moves on, the mockup becomes evidence of what things looked like when the
   decision was made. Updating it to match destroys the only copy of that.
-- **Duplication between a mockup and the real component is expected.** A variant
+- **Duplication between a mockup and the real component is expected.** A design
   that redraws the header in 200 lines is not waiting to be de-duplicated.
 - **Do not import the subject; do import its context.** A mockup that imports the
   component it is *redesigning* silently changes whenever that component does,
@@ -31,7 +31,7 @@ not part of the application, and it is deliberately not kept in step with it.
 
   The thing the subject sits *inside* is the opposite case, and importing it live
   is the point: `atelier inject <target> <host>` renders the real host and swaps
-  your version in underneath it. Drift is what you want there — the context
+  your design in underneath it. Drift is what you want there — the context
   should be today's context. Adopt the leaf, inject it into the live host, and
   the round holds one copy instead of a tree of them.
 
@@ -39,7 +39,7 @@ not part of the application, and it is deliberately not kept in step with it.
   and tokens you would never edit in a mockup. Note that its `css` key applies to
   every round here, finished ones included; `alias` does not.
 - **Nothing here ships.** When a design is chosen, read its
-  `saved/<variant>.json` and build the real thing in the actual source tree.
+  `saved/<design>.json` and build the real thing in the actual source tree.
 
 `saved/*.json` is the exception to all of the above: it is the decision itself,
 and the one thing meant to travel out of this directory.

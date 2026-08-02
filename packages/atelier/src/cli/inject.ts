@@ -54,15 +54,15 @@ export function inject(argv: string[], cwd: string): void {
   const targetMain = target === null ? null : mainExport(target)
   const targetName = targetMain?.name ?? null
 
-  const seedFile = adding ? 'variant-inject-add.tsx' : 'variant-inject.tsx'
+  const seedFile = adding ? 'design-inject-add.tsx' : 'design-inject.tsx'
   const template = fs.readFileSync(path.join(TEMPLATES, seedFile), 'utf8')
-  const seed = fs.readFileSync(path.join(TEMPLATES, 'variant.tsx'), 'utf8')
-  const project = path.basename(path.dirname(roundDir))
+  const seed = fs.readFileSync(path.join(TEMPLATES, 'design.tsx'), 'utf8')
+  const study = path.basename(path.dirname(roundDir))
 
   const wired: string[] = []
   const skipped: string[] = []
 
-  for (const file of variantsIn(roundDir)) {
+  for (const file of designsIn(roundDir)) {
     const stem = path.basename(file, '.tsx')
     const display = titleOf(fs.readFileSync(file, 'utf8')) ?? stem
     /*
@@ -72,7 +72,7 @@ export function inject(argv: string[], cwd: string): void {
      * could do, and the byte-compare is the same trick `ensureInit` uses to
      * decide whether a generated file is still generated.
      */
-    if (!isPristine(fs.readFileSync(file, 'utf8'), seed, stem, display, project)) {
+    if (!isPristine(fs.readFileSync(file, 'utf8'), seed, stem, display, study)) {
       skipped.push(path.relative(cwd, file))
       continue
     }
@@ -81,7 +81,7 @@ export function inject(argv: string[], cwd: string): void {
       template
         .replaceAll('__NAME__', display)
         .replaceAll('__VARIANT__', stem)
-        .replaceAll('__PROJECT__', project)
+        .replaceAll('__PROJECT__', study)
         .replaceAll('__HOST_IMPORT_LINE__', importLine(hostMain, hostSpec.text))
         .replaceAll(
           '__TARGET_IMPORT_LINE__',
@@ -148,7 +148,7 @@ function report({ roundDir, dir, wired, skipped, ...names }: Report): void {
 }
 
 /** `_`-prefixed and `shared.*` are not designs — the same rule discovery uses. */
-function variantsIn(roundDir: string): string[] {
+function designsIn(roundDir: string): string[] {
   return fs
     .readdirSync(roundDir)
     .filter((name) => name.endsWith('.tsx') && !/^(_|shared\.|\.)/.test(name))
@@ -161,13 +161,13 @@ const isPristine = (
   seed: string,
   stem: string,
   display: string,
-  project: string,
+  study: string,
 ): boolean =>
   code ===
   seed
     .replaceAll('__NAME__', display)
     .replaceAll('__VARIANT__', stem)
-    .replaceAll('__PROJECT__', project)
+    .replaceAll('__PROJECT__', study)
 
 /** `meta.name` as written, so re-seeding keeps whatever the round was called. */
 function titleOf(code: string): string | null {

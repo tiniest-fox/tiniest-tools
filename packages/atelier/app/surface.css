@@ -1,0 +1,34 @@
+/*
+ * The ground a design lands on when it declares none of its own.
+ *
+ * **Imported by both documents**, which is the whole reason it is its own file:
+ * the chrome paints it on the paper behind an iframe, and the frame paints it on
+ * its own root, and those two have to be the same colour or the design sits in a
+ * rectangle of the wrong shade. They cannot share a token any other way — they
+ * are separate documents, and `--frame-bg` lives in `chrome.css`, which the
+ * frame never loads.
+ *
+ * Why the frame has to paint it at all, rather than being transparent and
+ * letting the paper through: an iframe whose `color-scheme` differs from its
+ * embedder gets an *opaque* canvas in the UA's default colour for that scheme,
+ * so a design rendered dark inside a light gallery came out on black however
+ * transparent everything in it was. Painting explicitly beats that default.
+ *
+ * Two selectors because the two documents say "dark" differently, and both are
+ * right where they are: the frame toggles `.dark` on its root, which is what a
+ * design's own `dark:` variants key off; the chrome keys off the *design's*
+ * theme rather than its own, since its palette follows the OS while the toggle
+ * follows the design.
+ *
+ * Zinc rather than the chrome's own near-black. The chrome's dark palette is
+ * warm-tinted and belongs to atelier; this is the design's page, and a surface
+ * carrying the harness's hue would tint every judgement made on it.
+ */
+:root {
+  --design-surface: #ffffff;
+}
+
+:root.dark,
+:root[data-design-theme='dark'] {
+  --design-surface: #18181b;
+}

@@ -1,0 +1,150 @@
+/*
+ * The specimen sheet — what focus renders for anything that is not a page.
+ * Imported by Specimens.tsx.
+ *
+ * Same materials as the focus stage, N times: `.at-canvas` is `--bg`, a design
+ * sits on `--frame-bg` with `--line` and `--shadow-card`, and the gutter between
+ * them is `--stage-inset`. That is already an artboard for one design; a sheet is
+ * the same one repeated, which is why there is no new visual language here.
+ */
+
+.at-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  padding: var(--stage-inset);
+  /* Top-aligned, never centred: a widget's height changes as you turn a knob,
+     and a centred row would jump every time it did. */
+  align-items: flex-start;
+  /* Generous, because nothing is drawn around a case: the gap is the only thing
+     separating one candidate from the next. */
+  gap: var(--space-32);
+}
+
+.at-sheet__case {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  flex: none;
+}
+
+/* The name and the take, on one line. `baseline`, so a 10px caption sits on the
+   same line as a display-sized name rather than centred against it. */
+.at-sheet__ident {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-10);
+  min-height: calc(var(--leading-display) * 1em);
+}
+
+.at-sheet__name {
+  font-family: var(--font);
+  font-size: var(--text-name);
+  font-weight: var(--weight-face-strong);
+  line-height: var(--leading-display);
+  color: var(--ink);
+}
+
+/*
+ * Copy this one's handoff. Kept to a word in the caption face, like the panel's
+ * own verbs: it is reached once a comparison is over, and a filled button per
+ * cell would put N pieces of UI on a canvas whose job is to have none.
+ *
+ * Only on hover or focus. The sheet is looked at far more than it is copied
+ * from, and a permanent affordance beside every name is a row of chrome
+ * competing with the widgets underneath it.
+ */
+.at-sheet__take {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.at-sheet__case:hover .at-sheet__take,
+.at-sheet__take:focus-visible {
+  opacity: 1;
+}
+
+.at-sheet__take:hover {
+  color: var(--accent);
+}
+
+/*
+ * Two lines reserved whether or not they are used. Without it a candidate whose
+ * claim wraps pushes its paper lower than its neighbours', and a row of widgets
+ * at four different heights stops reading as a row — which is the one thing a
+ * sheet has to do.
+ */
+.at-sheet__claim {
+  margin: 0;
+  min-height: calc(var(--leading) * 2em);
+  font-family: var(--reading);
+  color: var(--ink-dim);
+  line-height: var(--leading);
+}
+
+/*
+ * The reasoning. Measured, because it is the one thing here that is read rather
+ * than scanned.
+ *
+ * Three lines, then an ellipsis and the rest in the tooltip. A `why` is two or
+ * three sentences by contract and most run longer; taking all of it would push
+ * the widget below the fold on the one screen whose job is showing the widget.
+ */
+.at-sheet__why {
+  margin: var(--space-4) 0 0;
+  max-width: 46ch;
+  font-family: var(--reading);
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+  line-height: var(--leading);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+/* Nothing to say and nothing to reserve — a set whose specimens argue nothing
+   would otherwise carry three empty lines under every caption, which is a hole
+   where the comparison should be. */
+.at-sheet:not(:has(.at-sheet__why:not(:empty))) .at-sheet__why {
+  display: none;
+}
+
+/* Reserved by the sheet rather than by the paragraph: where *anything* on it
+   argues for itself, every case holds the room, so a specimen with no `why`
+   still starts its paper where its neighbours do. */
+.at-sheet:has(.at-sheet__why:not(:empty)) .at-sheet__why {
+  min-height: calc(var(--leading) * 3em);
+}
+
+.at-sheet__claim,
+.at-sheet__why {
+  margin-bottom: var(--space-8);
+}
+
+/* A design with nothing to say for itself should read as an omission — the same
+   treatment the round grid gives it, for the same reason. */
+.at-sheet__missing {
+  font-style: italic;
+  color: var(--ink-faint);
+  opacity: 0.75;
+}
+
+/*
+ * The mini canvas. `--frame-bg` unless the design named its own ground, which is
+ * the one thing here the harness must not decide for it.
+ */
+.at-sheet__paper {
+  box-sizing: content-box;
+  background: var(--frame-bg);
+  border: var(--rule) solid var(--line);
+  box-shadow: var(--shadow-card);
+}

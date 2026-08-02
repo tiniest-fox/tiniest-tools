@@ -1,28 +1,34 @@
 // First, deliberately: the base sheet's cross-cutting rules qualify selectors the
 // component sheets define, and at equal specificity the later rule wins.
+// `surface.css` ahead of it because chrome.css reads `--design-surface`.
+import './surface.css'
 import './chrome.css'
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { loaders, projects } from 'virtual:atelier-manifest'
+import { loaders, studies } from 'virtual:atelier-manifest'
 import {
   describe,
+  frameOf,
   minWidthOf,
   reconcile,
+  specimensOf,
   type Controls,
   type Meta,
+  type Specimens as SpecimenMap,
   type Values,
 } from './lib/controls'
-import { resolveRound, resolveVariant } from './lib/refs'
+import { resolveRound, resolveDesign } from './lib/refs'
 import { decodeValues, loadPrefs, loadValues, storePrefs, storeValues } from './lib/state'
 import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
-import { Exploration } from './ui/Exploration'
+import { Grid } from './ui/Grid'
 import { Header, type Screen } from './ui/header/Header'
-import { ExplorationsIndex } from './ui/Index'
+import { StudiesIndex } from './ui/Index'
 import { TabRail } from './ui/header/TabRail'
 import { Toasts, useToast } from './ui/Toast'
-import { Tweaks } from './ui/Tweaks'
-import { VariantFrame } from './ui/VariantFrame'
+import { Tweaks, type Mode, type Side } from './ui/Tweaks'
+import { Specimens, type SheetCell } from './ui/Specimens'
+import { DesignFrame } from './ui/DesignFrame'
 
 /** .at-stage padding (28px) plus the surface border (1px), both sides. */
 const STAGE_INSET = 58
@@ -59,23 +65,22 @@ function useUrlState() {
      * downstream compare against a full id — the round chain below, the focus
      * lookup, and the guard deciding whether `?s=` belongs to the design being
      * loaded — and the last of those is fifty lines away from the other two and
-     * reads as unrelated. Resolving at the edge is what stops a loose `?v=` from
+     * reads as unrelated. Resolving at the edge is what stops a loose `?d=` from
      * focusing the right design and silently dropping its knob values.
      */
-    const round = resolveRound(params.get('p'), projects)
+    const round = resolveRound(params.get('p'), studies)
     return {
-      // A round id contains its project's, so one parameter locates both.
+      // A round id contains its study's, so one parameter locates both.
       round,
-      variant: resolveVariant(params.get('v'), projects, round),
-      up: params.get('up') === '1',
+      design: resolveDesign(params.get('d'), studies, round),
       seed: seed === null ? null : decodeValues(seed),
     }
   })[0]
 }
 
-/** Every round in the library, by id, with the project it belongs to. */
+/** Every round in the library, by id, with the study it belongs to. */
 const rounds = new Map(
-  projects.flatMap((p) => p.versions.map((v) => [v.id, { project: p, version: v }] as const)),
+  studies.flatMap((p) => p.rounds.map((v) => [v.id, { study: p, round: v }] as const)),
 )
 
 /** A round by id, tolerating the id being absent — which is the usual case here. */
@@ -84,11 +89,64 @@ function roundOf(id: string | null | undefined) {
   return rounds.get(id) ?? null
 }
 
-/** The round a design belongs to — `?v=` names a variant, not the round holding it. */
-function roundHolding(variantId: string | null) {
-  if (variantId === null) return null
-  const found = [...rounds.values()].find((r) => r.version.variants.some((v) => v.id === variantId))
+/** The round a design belongs to — `?d=` names a design, not the round holding it. */
+function roundHolding(designId: string | null) {
+  if (designId === null) return null
+  const found = [...rounds.values()].find((r) => r.round.designs.some((v) => v.id === designId))
   return found ?? null
+}
+
+/**
+ * The widgets one design puts on the sheet: one per specimen, or one for itself.
+ *
+ * **Empty for a page**, and that is the branch focus turns on. A page is sized
+ * by the viewport and belongs on the stage, where viewport and zoom mean
+ * something; everything else is drawn at the width it declared, and whether
+ * there is one of it or four is not a difference the screen has to know about.
+ *
+ * `controls` travels on each cell because the sheet hands every frame the same
+ * `Values` object — one design is one manifest, so it holds every specimen's
+ * knobs at once — and copying one widget's handoff out of that means knowing
+ * which of them were ever this one's. See `forCell`.
+ */
+function cellsOf(
+  design: { id: string; name: string },
+  meta: Meta | undefined,
+  specimens: SpecimenMap | undefined,
+  controls: Controls | undefined,
+): SheetCell[] {
+  const about = describe(design.name, meta)
+  const cells = specimensOf(meta, specimens)
+  const designId = design.id
+  const owned = controls ?? {}
+
+  if (!cells) {
+    const frame = frameOf(meta)
+    if (frame === null) return []
+    return [
+      {
+        designId,
+        controls: owned,
+        specimen: null,
+        name: about.name,
+        claim: about.claim,
+        why: about.why,
+        frame,
+        drop: [],
+      },
+    ]
+  }
+
+  return cells.map((cell) => ({
+    designId,
+    controls: owned,
+    specimen: cell.key,
+    name: cell.name,
+    claim: cell.claim,
+    why: cell.why,
+    frame: cell.frame,
+    drop: cell.drop,
+  }))
 }
 
 // Over the 100-line limit the rest of this directory holds to, and left that way
@@ -103,24 +161,28 @@ function App() {
   const seeded = useRef(false)
   const say = useToast()
 
-  // Open where you left off — the same exploration the index puts first, so
-  // what the tool opens and what the page leads with cannot disagree.
-  const mostRecent = useMemo(
-    () => projects.toSorted((a, b) => b.created - a.created)[0] ?? null,
-    [],
-  )
+  // Which study a bare visit would land in if you opened one. Not where the tool
+  // starts — that is the index — only the round that is already selected when a
+  // study is opened without naming one.
+  const mostRecent = useMemo(() => studies.toSorted((a, b) => b.created - a.created)[0] ?? null, [])
 
   const initialRound =
     roundOf(url.round) ??
-    roundHolding(url.variant) ??
-    // The newest round of it: a project you return to, you return to the front of.
-    roundOf(mostRecent?.versions.at(-1)?.id)
+    roundHolding(url.design) ??
+    // The newest round of it: a study you return to, you return to the front of.
+    roundOf(mostRecent?.rounds.at(-1)?.id)
 
-  const [roundId, setRoundId] = useState<string | null>(initialRound?.version.id ?? null)
-  const [focusId, setFocusId] = useState<string | null>(url.variant)
-  // The index has to be representable while a project is still selected, or
-  // going up and reloading would drop you straight back down into it.
-  const [atIndex, setAtIndex] = useState(url.up || projects.length === 0)
+  const [roundId, setRoundId] = useState<string | null>(initialRound?.round.id ?? null)
+  const [focusId, setFocusId] = useState<string | null>(url.design)
+  /*
+   * The library is the front door. A bare URL is the index, and you get anywhere
+   * else by asking for it — which is also what makes the address honest: there is
+   * no `up=1` saying "not in the thing the rest of the query names".
+   *
+   * `roundId` is still seeded from the newest study above, so opening one costs
+   * no lookup; it is simply not written to the URL until you are in it.
+   */
+  const [atIndex, setAtIndex] = useState(url.round === null && url.design === null)
 
   const [prefs] = useState(() =>
     loadPrefs({
@@ -142,41 +204,61 @@ function App() {
   const [controlsMap, setControlsMap] = useState<Record<string, Controls>>({})
   const [valuesMap, setValuesMap] = useState<Record<string, Values>>({})
   const [metaMap, setMetaMap] = useState<Record<string, Meta>>({})
+  const [specimensMap, setSpecimensMap] = useState<Record<string, SpecimenMap | undefined>>({})
 
   const current = roundId ? (rounds.get(roundId) ?? null) : null
-  const project = current?.project ?? null
-  const version = current?.version ?? null
-  // Memoised because two effects list it: `version?.variants ?? []` is a new
+  const study = current?.study ?? null
+  const round = current?.round ?? null
+  // Memoised because two effects list it: `round?.designs ?? []` is a new
   // array on every render, and either effect would then re-subscribe on each one.
-  const designs = useMemo(() => version?.variants ?? [], [version])
+  const designs = useMemo(() => round?.designs ?? [], [round])
   const [stageRef, stageSize] = useElementSize<HTMLDivElement>()
 
   useEffect(() => {
     storePrefs({ theme, viewport, zoom, tweaks })
   }, [theme, viewport, zoom, tweaks])
 
-  // Read each variant's control manifest up front so previews render with the
+  /*
+   * The design's theme, on the chrome's root — which is *not* the chrome's own
+   * theme. The palette here follows the OS, because you routinely check a light
+   * design while working in a dark editor; the toggle follows the design. This
+   * is the one token that has to take the second answer: the paper behind a
+   * frame is the design's page, so it is dark when the design is, whatever the
+   * gallery around it is wearing.
+   */
+  useEffect(() => {
+    document.documentElement.dataset['designTheme'] = theme
+  }, [theme])
+
+  // Read each design's control manifest up front so previews render with the
   // user's stored tweaks rather than flashing defaults first.
   //
   // `controlsMap` is both read and written here, so this re-enters once per load
   // it finishes — and each pass then skips everything already in hand. The seed
   // is applied at most once whatever happens, which is what `seeded` is for.
   useEffect(() => {
-    if (!version) return undefined
+    if (!round) return undefined
     let cancelled = false
-    for (const variant of version.variants) {
-      if (controlsMap[variant.id]) continue
-      loaders[variant.id]?.()
+    for (const design of round.designs) {
+      if (controlsMap[design.id]) continue
+      loaders[design.id]?.()
         .then((mod) => {
           if (cancelled) return
           const controls = (mod['controls'] ?? {}) as Controls
-          const seed = !seeded.current && url.variant === variant.id ? url.seed : null
+          const seed = !seeded.current && url.design === design.id ? url.seed : null
           if (seed) seeded.current = true
-          setControlsMap((prev) => ({ ...prev, [variant.id]: controls }))
-          setMetaMap((prev) => ({ ...prev, [variant.id]: mod['meta'] ?? {} }))
+          setControlsMap((prev) => ({ ...prev, [design.id]: controls }))
+          setMetaMap((prev) => ({ ...prev, [design.id]: mod['meta'] ?? {} }))
+          // Read here rather than over the wire for the same reason `controls`
+          // is: the chrome has to know how many things a design produces before
+          // it can lay any of them out, and the module is already in hand.
+          setSpecimensMap((prev) => ({
+            ...prev,
+            [design.id]: mod['specimens'] as SpecimenMap | undefined,
+          }))
           setValuesMap((prev) => ({
             ...prev,
-            [variant.id]: reconcile(controls, seed ?? loadValues(variant.id)),
+            [design.id]: reconcile(controls, seed ?? loadValues(design.id)),
           }))
         })
         .catch(() => {
@@ -186,7 +268,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [version, controlsMap, url.variant, url.seed])
+  }, [round, controlsMap, url.design, url.seed])
 
   /*
    * Manifest problems the frame found — a default that is not one of its own
@@ -198,8 +280,8 @@ function App() {
     function onMessage(event: MessageEvent) {
       const message = parseMessage(event.data)
       if (message === null || message.type !== 'atelier:lint') return
-      const variant = designs.find((v) => v.id === message.variantId)
-      const name = variant ? describe(variant.name, metaMap[variant.id]).name : message.variantId
+      const design = designs.find((v) => v.id === message.designId)
+      const name = design ? describe(design.name, metaMap[design.id]).name : message.designId
       for (const issue of message.issues) console.warn(`atelier · ${name} — ${issue}`)
     }
     window.addEventListener('message', onMessage)
@@ -208,21 +290,58 @@ function App() {
 
   useEffect(() => {
     const params = new URLSearchParams()
-    if (roundId) params.set('p', roundId)
-    if (focusId) params.set('v', focusId)
-    if (atIndex) params.set('up', '1')
-    history.replaceState(null, '', `${location.pathname}?${params}`)
+    // Nothing at the index, so a bare URL is where the tool starts and where it
+    // returns to. Writing `p` here would put you back inside a study on reload.
+    if (!atIndex && roundId) params.set('p', roundId)
+    if (!atIndex && focusId) params.set('d', focusId)
+    const query = params.toString()
+    history.replaceState(null, '', query ? `${location.pathname}?${query}` : location.pathname)
   }, [roundId, focusId, atIndex])
 
-  const setValues = useCallback((variantId: string, values: Values) => {
-    setValuesMap((prev) => ({ ...prev, [variantId]: values }))
-    storeValues(variantId, values)
+  const setValues = useCallback((designId: string, values: Values) => {
+    setValuesMap((prev) => ({ ...prev, [designId]: values }))
+    storeValues(designId, values)
   }, [])
 
-  const focusVariant = designs.find((v) => v.id === focusId) ?? null
-  const screen: Screen = atIndex ? 'index' : focusVariant ? 'focus' : 'exploration'
+  const focusDesign = designs.find((v) => v.id === focusId) ?? null
 
-  const focusMinWidth = minWidthOf(focusVariant ? metaMap[focusVariant.id] : null)
+  const screen: Screen = atIndex ? 'index' : focusDesign ? 'focus' : 'grid'
+
+  /*
+   * A widget's frame, or null for a page. In focus it decides three things at
+   * once: the frame grows to its content instead of filling the stage, and both
+   * viewport and zoom stop meaning anything — a widget has no viewport to be
+   * 390 wide, and scaling a thing you are inspecting at true size is the one
+   * operation that makes it less useful.
+   */
+  /*
+   * A focused design that produces several widgets is shown as several.
+   *
+   * There is no meaningful single-frame view of it: one frame is one width and
+   * one ground, which is exactly what having specimens says this design does not
+   * have. So focus lays them out the way the bench does — same cells, same
+   * papers, same captions — and the only difference between the two screens is
+   * that this one is a single design's set rather than a group.
+   */
+  /*
+   * The widgets focus is showing, and the branch the whole screen turns on.
+   *
+   * Empty means a page, which goes to the stage — where viewport, zoom and fit
+   * are the design question. Anything else is drawn at the width it declared, at
+   * 1:1, and whether that is one widget or four is not a difference this screen
+   * has to know about: a design with no `specimens` export is a set of one.
+   *
+   * These used to be two branches asking *does this export specimens*, so a
+   * single widget and a set of them went down different code paths to arrive at
+   * the same picture, and only one of them carried a caption.
+   */
+  const focusCells = useMemo((): SheetCell[] => {
+    if (!focusDesign) return []
+    const id = focusDesign.id
+    return cellsOf(focusDesign, metaMap[id], specimensMap[id], controlsMap[id])
+  }, [focusDesign, metaMap, specimensMap, controlsMap])
+
+  const focusMinWidth = minWidthOf(focusDesign ? metaMap[focusDesign.id] : null)
 
   useEffect(() => {
     if (focusMinWidth && viewport !== 0 && viewport < focusMinWidth) setViewport(0)
@@ -233,14 +352,14 @@ function App() {
     setFocusId(null)
   }, [])
 
-  const goExploration = useCallback(() => {
+  const goGrid = useCallback(() => {
     setAtIndex(false)
     setFocusId(null)
   }, [])
 
-  // The index deals in projects; opening one means opening its newest round.
-  const openProject = useCallback((id: string) => {
-    const latest = projects.find((p) => p.id === id)?.versions.at(-1)
+  // The index deals in studies; opening one means opening its newest round.
+  const openStudy = useCallback((id: string) => {
+    const latest = studies.find((p) => p.id === id)?.rounds.at(-1)
     if (!latest) return
     setRoundId(latest.id)
     setFocusId(null)
@@ -263,20 +382,20 @@ function App() {
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
 
       if (event.key === 'Escape') {
-        if (focusId) goExploration()
+        if (focusId) goGrid()
         else if (!atIndex) goIndex()
         return
       }
-      if (!focusVariant) return
+      if (!focusDesign) return
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-      const index = designs.findIndex((v) => v.id === focusVariant.id)
+      const index = designs.findIndex((v) => v.id === focusDesign.id)
       const next = event.key === 'ArrowLeft' ? index - 1 : index + 1
       const wrapped = designs[(next + designs.length) % designs.length]
       if (wrapped) setFocusId(wrapped.id)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [designs, focusId, focusVariant, atIndex, goExploration, goIndex])
+  }, [designs, focusId, focusDesign, atIndex, goGrid, goIndex])
 
   // A menu has room to show a preset the design was never drawn for rather than
   // skipping it silently the way a cycling cell had to. It used to say why, in
@@ -288,20 +407,19 @@ function App() {
     disabled: v.width > 0 && v.width < focusMinWidth,
   }))
 
-  const totalDesigns = projects.reduce(
-    (n, p) => n + p.versions.reduce((m, v) => m + v.variants.length, 0),
+  const totalDesigns = studies.reduce(
+    (n, p) => n + p.rounds.reduce((m, v) => m + v.designs.length, 0),
     0,
   )
   const summary =
     screen === 'index'
-      ? `${projects.length} exploration${projects.length === 1 ? '' : 's'} · ${totalDesigns} designs`
-      : screen === 'exploration' && version
-        ? `${designs.length} design${designs.length === 1 ? '' : 's'} · ${version.name}`
+      ? `${studies.length} stud${studies.length === 1 ? 'y' : 'ies'} · ${totalDesigns} designs`
+      : screen === 'grid' && round
+        ? `${designs.length} design${designs.length === 1 ? '' : 's'} · ${round.name}`
         : ''
 
-  // Tweaks belong to a design, and you only have a design in focus.
-  const showTweaks = screen === 'focus' && focusVariant !== null && !tweaks.hidden
-  const focusName = focusVariant ? describe(focusVariant.name, metaMap[focusVariant.id]).name : null
+  const showTweaks = !tweaks.hidden && screen === 'focus' && focusDesign !== null
+  const focusName = focusDesign ? describe(focusDesign.name, metaMap[focusDesign.id]).name : null
 
   /*
    * The tab, narrowing as you go in: ATELIER · Atelier Icon · Classic.
@@ -316,13 +434,13 @@ function App() {
    * distinguishes tabs from each other, not for everything true about the page.
    *
    * Which parts apply is a question about the *screen*, not about which piece of
-   * state happens to be non-null. The library holds on to the project and design
-   * you last had open so that going back costs nothing, so `project` outlives the
+   * state happens to be non-null. The library holds on to the study and design
+   * you last had open so that going back costs nothing, so `study` outlives the
    * screen that was showing it — read it directly and the library ends up titled
-   * after a project it is not displaying.
+   * after a study it is not displaying.
    */
   const crumbs =
-    screen === 'index' ? [] : screen === 'focus' ? [focusName, project?.title] : [project?.title]
+    screen === 'index' ? [] : screen === 'focus' ? [focusName, study?.title] : [study?.title]
   const title = [...crumbs, 'ATELIER'].filter(Boolean).join(' · ')
   useEffect(() => {
     document.title = title
@@ -337,22 +455,26 @@ function App() {
    */
   const where =
     focusName === null
-      ? `${project?.title ?? 'this set'} / ${version?.name ?? ''}`.trim()
-      : `${project?.title ?? 'this set'} / ${focusName}`
+      ? `${study?.title ?? 'this set'} / ${round?.name ?? ''}`.trim()
+      : `${study?.title ?? 'this set'} / ${focusName}`
 
-  const tweaksCard = focusVariant && (
+  const dockProps = {
+    side: tweaks.side,
+    mode: tweaks.mode,
+    onDock: (dock: { side: Side; mode: Mode }) => setTweaks((prev) => ({ ...prev, ...dock })),
+    onClose: () => setTweaks((prev) => ({ ...prev, hidden: true })),
+  }
+
+  const focusCard = focusDesign && (
     <Tweaks
-      key={focusVariant.id}
-      variantId={focusVariant.id}
-      title={describe(focusVariant.name, metaMap[focusVariant.id]).name}
+      key={focusDesign.id}
+      designId={focusDesign.id}
+      title={describe(focusDesign.name, metaMap[focusDesign.id]).name}
       where={where}
-      controls={controlsMap[focusVariant.id] ?? {}}
-      values={valuesMap[focusVariant.id] ?? {}}
-      onChange={(values) => setValues(focusVariant.id, values)}
-      side={tweaks.side}
-      mode={tweaks.mode}
-      onDock={(dock) => setTweaks((prev) => ({ ...prev, ...dock }))}
-      onClose={() => setTweaks((prev) => ({ ...prev, hidden: true }))}
+      controls={controlsMap[focusDesign.id] ?? {}}
+      values={valuesMap[focusDesign.id] ?? {}}
+      onChange={(values) => setValues(focusDesign.id, values)}
+      {...dockProps}
     />
   )
 
@@ -367,15 +489,35 @@ function App() {
    */
   const promptTarget = focusName ?? 'Round'
 
+  /*
+   * One widget's handoff, off the specimen sheet.
+   *
+   * The thing `pick` used to do, arriving where the ambiguity is not: `pick` had
+   * to declare which scopes belonged to which candidate *and* which candidate
+   * won, because the panel could not know which one you meant. On the sheet you
+   * point at it.
+   */
+  const copyCell = useCallback(
+    (cell: SheetCell, json: string) => {
+      navigator.clipboard.writeText(json).then(
+        () => say(`Copied handoff JSON for ${cell.name}`),
+        () => say('Clipboard blocked — nothing was copied', 'error'),
+      )
+    },
+    [say],
+  )
+
   const copyPrompt = () => {
-    const round = roundId ?? version?.id ?? null
-    if (round === null) {
+    // Named `ref` rather than `round`: the round itself is already in scope, and
+    // this is the string a CLI ref would be written as.
+    const ref = roundId ?? round?.id ?? null
+    if (ref === null) {
       say('Nothing on screen to reference yet', 'error')
       return
     }
-    const line = focusVariant
-      ? `Let's work on ${round} (${promptTarget}). Run \`atelier brief ${focusVariant.id}\` to get up to speed.`
-      : `Let's work on ${round}. Run \`atelier brief ${round}\` to get up to speed.`
+    const line = focusDesign
+      ? `Let's work on ${ref} (${promptTarget}). Run \`atelier brief ${focusDesign.id}\` to get up to speed.`
+      : `Let's work on ${ref}. Run \`atelier brief ${ref}\` to get up to speed.`
 
     navigator.clipboard.writeText(line).then(
       () => say(`Copied handoff prompt for ${where}`),
@@ -383,6 +525,14 @@ function App() {
     )
   }
 
+  /*
+   * The stage's arithmetic, and all of it is about a *page* — the sheet does
+   * none of this. A widget is drawn at the width it declared, at 1:1, and grows
+   * to its own height, because the whole reason to declare a width is that it is
+   * the width the design is for, and fitting that to a window would be the
+   * harness overruling it. These three lines used to carry a branch each for
+   * that case; now the branch is one screen up.
+   */
   const stageWidth = Math.max(320, stageSize.width - STAGE_INSET)
   const stageHeight = Math.max(320, (stageSize.height || 800) - STAGE_INSET)
   const frameWidth = viewport === 0 ? Math.floor(stageWidth) : viewport
@@ -394,7 +544,7 @@ function App() {
     <div className="at-app">
       <Header
         screen={screen}
-        projectTitle={project?.title ?? null}
+        studyTitle={study?.title ?? null}
         summary={summary}
         theme={theme}
         themes={[
@@ -410,8 +560,13 @@ function App() {
         zooms={ZOOMS.map((z) => ({ label: z.label, value: z.value, icon: z.icon }))}
         zoomLabel={ZOOMS.find((z) => z.value === zoom)?.label ?? 'Fit'}
         onZoom={setZoom}
+        /* Whatever focus is drawing at 1:1 — a design that produces specimens
+           counts whether or not it declared a frame of its own, since the frames
+           that matter are its specimens'. Reading only `focusFrame` left
+           viewport and zoom live over a screen that ignores both. */
+        widget={focusCells.length > 0}
         onIndex={goIndex}
-        onExploration={goExploration}
+        onGrid={goGrid}
         tweaksOpen={!tweaks.hidden}
         onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
         onPrompt={copyPrompt}
@@ -419,15 +574,15 @@ function App() {
         rail={
           /* Rounds are only worth a rail once there is more than one — a strip
              holding a single "v1" tells you nothing you cannot read above. */
-          screen === 'exploration' && project && project.versions.length > 1 ? (
+          screen === 'grid' && study && study.rounds.length > 1 ? (
             <TabRail
               label="Rounds"
               activeId={roundId}
               onSelect={openRound}
-              items={project.versions.map((v) => ({
+              items={study.rounds.map((v) => ({
                 id: v.id,
                 primary: v.name,
-                trailing: `${v.variants.length}`,
+                trailing: `${v.designs.length}`,
               }))}
             />
           ) : screen === 'focus' ? (
@@ -459,33 +614,53 @@ function App() {
         className="at-body"
         data-tweaks={showTweaks && tweaks.mode === 'attached' ? tweaks.side : undefined}
       >
-        {showTweaks && tweaks.mode === 'attached' && tweaksCard}
+        {showTweaks && tweaks.mode === 'attached' && focusCard}
 
         <div className="at-canvas" ref={stageRef}>
           {screen === 'index' && (
-            <ExplorationsIndex projects={projects} theme={theme} onOpen={openProject} />
+            <StudiesIndex studies={studies} theme={theme} onOpen={openStudy} />
           )}
 
-          {screen === 'exploration' && version && (
-            <Exploration
-              variants={designs}
+          {screen === 'grid' && round && (
+            <Grid
+              designs={designs}
               metaMap={metaMap}
+              specimensMap={specimensMap}
               controlsMap={controlsMap}
               valuesMap={valuesMap}
               theme={theme}
               activeId={focusId}
-              versionLabel={version.name}
+              roundLabel={round.name}
               columns={GRID_COLUMNS}
               onFocus={openFocus}
             />
           )}
 
-          {screen === 'focus' && focusVariant && (
+          {/*
+           * The one branch focus has, and it asks whether this is a page.
+           *
+           * A widget — one of them or four — is drawn at the width it declared,
+           * at 1:1, with its claim and its argument on the canvas beside it. A
+           * page is sized by the viewport, so it goes to the stage where
+           * viewport, zoom and fit are the design question, and it gets no
+           * caption: a page fills its frame, and there is no margin to put one
+           * in that is not taken from the design.
+           */}
+          {screen === 'focus' && focusDesign && focusCells.length > 0 && (
+            <Specimens
+              cells={focusCells}
+              values={valuesMap[focusDesign.id] ?? {}}
+              theme={theme}
+              onCopy={copyCell}
+            />
+          )}
+
+          {screen === 'focus' && focusDesign && focusCells.length === 0 && (
             <div className="at-stage">
               <div className="at-stage__surface">
-                <VariantFrame
-                  variantId={focusVariant.id}
-                  values={valuesMap[focusVariant.id] ?? {}}
+                <DesignFrame
+                  designId={focusDesign.id}
+                  values={valuesMap[focusDesign.id] ?? {}}
                   theme={theme}
                   width={frameWidth}
                   height={frameHeight}
@@ -498,7 +673,7 @@ function App() {
 
         {showTweaks && tweaks.mode === 'detached' && (
           <div className="at-tweaks__anchor" data-side={tweaks.side}>
-            {tweaksCard}
+            {focusCard}
           </div>
         )}
       </div>

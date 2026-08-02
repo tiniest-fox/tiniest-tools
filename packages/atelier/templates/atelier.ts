@@ -2,7 +2,7 @@
  * atelier — the control manifest.
  *
  * Generated file. `atelier dev` rewrites it, so put nothing of your own here.
- * Variants import it by bare specifier:  import { defineControls } from 'atelier'
+ * Designs import it by bare specifier:  import { defineControls } from 'atelier'
  *
  * A manifest is one level deep. Its root is the thing you are designing; a
  * nested object is a *scope* — a part of it that needs its own values for the
@@ -13,7 +13,7 @@
  * Injection — `inject`, the conditions (`text`, `when`, `all`/`any`/`not`), the
  * decorations (`around`, `inside`) and the tree helpers.
  *
- * Defined in the atelier package rather than here, and re-exported so a variant
+ * Defined in the atelier package rather than here, and re-exported so a design
  * has one import. `export *` rather than a named list on purpose: this file is
  * outside tsconfig and outside the linter, so a curated list is a hand-kept
  * duplicate that would drift silently and break every host repo on a rename.
@@ -25,7 +25,7 @@
 export * from 'atelier/inject'
 
 export type ControlBase = {
-  /** Panel label. Defaults to a title-cased version of the key. */
+  /** Panel label. Defaults to a title-cased round of the key. */
   label?: string
   /** Small print under the control. */
   hint?: string
@@ -133,7 +133,7 @@ export function defineControls<const T extends Controls>(controls: T): T {
 }
 
 /**
- * A variant's `meta` export — what the design *is*, as opposed to what it can be
+ * A design's `meta` export — what the design *is*, as opposed to what it can be
  * tweaked to. The gallery is built around it: the name titles the tile, the
  * claim sits under it, and the reasoning fills the rest of the cell.
  *
@@ -151,15 +151,127 @@ export type Meta = {
   claim?: string
   /** Two or three sentences arguing for it, including what it gives up. */
   why?: string
-  /** Narrowest viewport this design is meant for. Presets below it are disabled. */
+  /** Page or widget, and if a widget, how wide and on what. Defaults to a page. */
+  frame?: Frame
+  /** Narrowest viewport this design is meant for. Pages only. */
   minWidth?: number
   /** Shorthand for `minWidth: 1024`. */
   desktopOnly?: boolean
 }
 
+/**
+ * A widget's frame: what it is, and what it is judged on.
+ *
+ * A page's size is the viewport's, and the viewport is the design question —
+ * where the fold lands, what happens at 768. A widget has neither. It has an
+ * intrinsic width and it sits on some ground, and 390-versus-1280 is a category
+ * error rather than a question it declines to answer.
+ *
+ *   export const meta = defineMeta({
+ *     name: 'Gauge',
+ *     claim: 'The value rides the track',
+ *     why: '…',
+ *     frame: { width: 296, ground: '#ffffff' },
+ *   })
+ *
+ * The ground belongs to the *design*. A harness that picks the surface changes
+ * what it is showing you: a control whose argument is pale text on white is a
+ * different control on grey, and it would have been the harness that decided so.
+ */
+export type WidgetFrame = {
+  /**
+   * Intrinsic width in px. **A widget that does not know its own width is a
+   * page** — shrink-wrapping needs a two-pass measure and stops meaning anything
+   * the moment a design says `width: 100%`. Defaults to 360.
+   */
+  width?: number
+  /** The mini canvas behind it. Omit for the themed product ground. */
+  ground?: string
+  /** Space between the widget and its canvas edge. Defaults to 24. */
+  pad?: number
+}
+
+/** `'page'` is the default and the old behaviour: the design fills the viewport. */
+export type Frame = 'page' | 'widget' | WidgetFrame
+
 export function defineMeta<const T extends Meta>(meta: T): T {
   return meta
 }
+
+/**
+ * Several widgets from one design — the layer below a design.
+ *
+ * A design's default export is one widget: one frame, one width, one ground, one
+ * page of paper. A design that wants four — a field at rest, focused, in error
+ * and disabled, each judged on its own ground — can draw all four inside that
+ * one frame, but then it is a small *page* containing four things rather than
+ * four widgets. One frame means one width and one ground, and the chrome cannot
+ * lay the parts out, caption them or measure them apart.
+ *
+ * `specimens` makes each one its own framed thing. Export it *instead of* a
+ * default export:
+ *
+ *   export const specimens = defineSpecimens(controls, {
+ *     rest:  { claim: 'Nothing happening',   render: (v) => <Field v={v} /> },
+ *     focus: { claim: 'Reaching for it',     render: (v) => <Field v={v} focus /> },
+ *     error: { claim: 'With the message',    render: (v) => <Field v={v} bad /> },
+ *   })
+ *
+ * Each gets its own iframe, its own paper and its own caption, laid out by the
+ * chrome — the same machinery that lays out the round's bench, because at that
+ * point they are the same thing from two sides: N designs compared, and one
+ * design seen N ways.
+ *
+ * A specimen inherits the design's `meta.frame` unless it declares its own, so a
+ * design that is 260px wide says so once.
+ *
+ * `controls` is passed as the first argument only to tie the props type: the
+ * manifest cannot be inferred from the specimens, and passing it is cheaper than
+ * writing `defineSpecimens<typeof controls>` at every call.
+ */
+export function defineSpecimens<const C extends Controls, const T extends SpecimensOf<C>>(
+  controls: C,
+  specimens: T,
+): T {
+  void controls
+  return specimens
+}
+
+export type Specimen<C extends Controls> = {
+  /** What this one is called. Defaults to a title-cased key. */
+  name?: string
+  /** One line: what this specimen is showing. */
+  claim?: string
+  /** Two or three sentences arguing for it, including what it gives up. */
+  why?: string
+  /**
+   * Its own frame. Falls back to the design's `meta.frame`, and then to the
+   * widget defaults — **a specimen is a widget.** Several things at true size
+   * beside each other is what the layer is for, and a page is the one thing
+   * that cannot be. Candidates that are whole pages want to be separate
+   * designs, where each gets its own claim and its own reasoning.
+   */
+  frame?: 'widget' | WidgetFrame
+  /**
+   * The scopes belonging to this specimen alone — what the handoff carries when
+   * you copy *this one* off the bench.
+   *
+   * Specimens change the render, never the manifest: one file is one `controls`
+   * export and one saved file, so a knob only one specimen needs still sits in
+   * the shared manifest and still reaches the artifact. Which of them apply
+   * cannot be inferred from any render — that `framed` owns `edge` and `shadow`
+   * is only knowable here.
+   *
+   * Most sets need none: four states of one field are drawn from the same knobs,
+   * so there is nothing to attribute. Declare it when the specimens are
+   * *competing* rather than co-existing.
+   */
+  scopes?: readonly string[]
+  /** Rendered with exactly the props a default export would receive. */
+  render: (props: Props<C>) => unknown
+}
+
+export type SpecimensOf<C extends Controls> = Record<string, Specimen<C>>
 
 /**
  * An enum's props type is read off its own options, so a fat one arrives as the
@@ -174,10 +286,10 @@ type ValueOf<C> = C extends { type: 'range' }
       : string
 
 /**
- * The props a variant receives, derived from its own manifest. A scope arrives
+ * The props a design receives, derived from its own manifest. A scope arrives
  * as a nested object:
  *
- *   export default function Variant({ pad, solid }: Props<typeof controls>) {
+ *   export default function Design({ pad, solid }: Props<typeof controls>) {
  *     return <button className={`${pad} ${solid.bg}`} data-atelier="solid" />
  *   }
  */

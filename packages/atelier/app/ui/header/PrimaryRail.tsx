@@ -14,7 +14,7 @@ export type { MenuOption, Screen }
  */
 export type PrimaryRailProps = {
   screen: Screen
-  projectTitle: string | null
+  studyTitle: string | null
   summary: string
   theme: 'light' | 'dark'
   themes: MenuOption<'light' | 'dark'>[]
@@ -27,8 +27,16 @@ export type PrimaryRailProps = {
   zooms: MenuOption<number>[]
   zoomLabel: string
   onZoom: (zoom: number) => void
+  /**
+   * Whether what is on screen is a widget rather than a page.
+   *
+   * A widget has no viewport to be 390 wide and is looked at at 1:1, so both
+   * cells stop meaning anything — held in place and greyed rather than removed,
+   * the way they already are outside focus.
+   */
+  widget?: boolean
   onIndex: () => void
-  onExploration: () => void
+  onGrid: () => void
   tweaksOpen: boolean
   onTweaks: () => void
   /**
@@ -43,7 +51,7 @@ export type PrimaryRailProps = {
 
 export function PrimaryRail({
   screen,
-  projectTitle,
+  studyTitle,
   summary,
   theme,
   themes,
@@ -56,8 +64,9 @@ export function PrimaryRail({
   zooms,
   zoomLabel,
   onZoom,
+  widget = false,
   onIndex,
-  onExploration,
+  onGrid,
   tweaksOpen,
   onTweaks,
   onPrompt,
@@ -65,6 +74,9 @@ export function PrimaryRail({
 }: PrimaryRailProps) {
   const menu = useMenu()
   const inFocus = screen === 'focus'
+  // Viewport and Zoom answer the same question — how big is the window this is
+  // in — and a widget does not have one, however many of them are on screen.
+  const sizing = inFocus && !widget
 
   const pick =
     <T extends string | number>(id: string, onSelect: (value: T) => void) =>
@@ -85,22 +97,17 @@ export function PrimaryRail({
       />
 
       <Cell
-        label="Library"
-        value="Explorations"
+        label="Collection"
+        value="Studies"
         icon="home"
         on={screen === 'index'}
         onClick={onIndex}
       />
 
-      {/* Only inside a set. The library is a list of sets and you are in none of
-          them, so a Set cell there would name one the page has not singled out. */}
-      {screen !== 'index' && projectTitle && (
-        <Cell
-          label="Set"
-          value={<b>{projectTitle}</b>}
-          on={screen === 'exploration'}
-          onClick={onExploration}
-        />
+      {/* Only inside a study. The library is a list of studies and you are in none
+          of them, so the cell there would name one the page has not singled out. */}
+      {screen !== 'index' && studyTitle && (
+        <Cell label="Study" value={<b>{studyTitle}</b>} on={screen === 'grid'} onClick={onGrid} />
       )}
 
       {/* Focus adds no cell of its own: the Set cell is already the way back,
@@ -128,11 +135,11 @@ export function PrimaryRail({
 
       <Cell
         label="Viewport"
-        value={viewportLabel}
+        value={widget ? '—' : viewportLabel}
         icon="frame"
         steady
         caret
-        inert={!inFocus}
+        inert={!sizing}
         on={menu.open === 'viewport'}
         onClick={() => menu.toggle('viewport')}
       >
@@ -143,11 +150,11 @@ export function PrimaryRail({
 
       <Cell
         label="Zoom"
-        value={zoomLabel}
+        value={widget ? '100%' : zoomLabel}
         icon="zoom"
         steady
         caret
-        inert={!inFocus}
+        inert={!sizing}
         on={menu.open === 'zoom'}
         onClick={() => menu.toggle('zoom')}
       >

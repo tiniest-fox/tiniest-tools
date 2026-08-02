@@ -1,8 +1,8 @@
 /*
- * The grid of designs. Imported by Exploration.tsx.
+ * A round's designs, as a grid. Imported by Grid.tsx.
  */
 
-/* ---------- the exploration grid ---------- */
+/* ---------- the round grid ---------- */
 
 .at-grid {
   display: grid;
@@ -87,6 +87,7 @@
 
 .at-design__meta {
   display: flex;
+  align-items: center;
   gap: var(--space-12);
   margin-top: auto;
   padding-top: var(--space-12);
@@ -96,10 +97,70 @@
   color: var(--ink-faint);
 }
 
+/* How many widgets a design produces. A chip rather than a plain word, because
+   the rest of this row is one fact per design and this one is about a level
+   below it — but not a button: the cell itself is already the way in. */
+.at-design__set-count {
+  padding: 1px var(--space-6);
+  border: var(--rule) solid var(--line);
+  border-radius: 3px;
+  color: var(--ink-dim);
+}
+
 .at-design__preview {
   overflow: hidden;
   border-left: var(--rule) solid var(--line);
   background: var(--frame-bg);
+}
+
+/* A page thumbnail fills its cell, because it is a picture of something that
+   filled a viewport. A widget is its own size and smaller than the cell, so it
+   gets centred with air around it instead of pinned to the corner — which is
+   what a 320px control looked like before it could say it was one. */
+.at-design__preview[data-widget] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-20);
+}
+
+/* A design that produces several widgets: the canvas they sit on, not the paper.
+   Same relationship as the bench one level up. */
+.at-design__preview[data-set] {
+  background: var(--bg);
+}
+
+.at-design__set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.at-design__spec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  flex: none;
+}
+
+.at-design__spec figcaption {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* One page of paper per widget, and the whole reason this is not the frame's own
+   all-at-once view: four specimens on one surface is the shape having specimens
+   exists to avoid, so a cell drawn that way would say the opposite of what the
+   design is. */
+.at-design__specPaper {
+  padding: var(--space-12);
+  background: var(--frame-bg);
+  border: var(--rule) solid var(--line);
+  box-shadow: var(--shadow-card);
 }
 
 @media (max-width: 1100px) {

@@ -1,14 +1,14 @@
 # atelier
 
 A design scaffold you install once and use from any repo. An agent writes screen
-variants; you view them in a gallery, tweak them in a live side panel, and save the
+designs; you view them in a gallery, tweak them in a live side panel, and save the
 state you like as JSON.
 
 The point is that nobody rebuilds the viewer. The agent spends its tokens on the
 design; the harness handles display, controls, saving, and screenshots.
 
 ```
-atelier new checkout-flow --names "Quiet Ledger,Split Rail"   # named variant files
+atelier new checkout-flow --names "Quiet Ledger,Split Rail"   # named design files
 atelier dev                            # gallery + control panel at :4321
 atelier shot checkout-flow             # headless PNGs, for the agent to review
 ```
@@ -28,7 +28,7 @@ invokes it. Re-run it if you move this repo.
 Needs **Node 22.18 or newer**. The package is TypeScript and is run as TypeScript:
 Node strips the types and executes what is left, so there is no build step and
 nothing that can go stale between the source and what runs. `mise.toml` pins the
-version this is developed against.
+round this is developed against.
 
 ## What it puts in a host repo
 
@@ -52,7 +52,7 @@ orkestra/
 Nothing else. No node_modules, no config files, no build step — Vite, React, Tailwind
 and the viewer all stay in this package.
 
-## The variant format
+## The design format
 
 Three exports — `meta` says what the design *is*, `controls` says what can be tweaked,
 and the component renders it:
@@ -78,7 +78,7 @@ export const controls = defineControls({
   },
 })
 
-export default function Variant({ pad, measure, heading }: Props<typeof controls>) {
+export default function Design({ pad, measure, heading }: Props<typeof controls>) {
   return (
     <div className={pad} style={{ maxWidth: `${measure}px` }}>
       <h1 style={{ fontSize: `${heading.size}px`, color: heading.color }} data-atelier="heading">…</h1>
@@ -93,7 +93,7 @@ nested object is a *scope*, a named part of it that must also appear in the mark
 `data-atelier="<name>"`. That attribute is what ties a panel section to the thing on
 screen it controls, and it is checked in both directions.
 
-Control types: `range`, `color`, `enum`, `toggle`, `text`. All accept `label` and
+Control types: `range`, `color`, `enum`, `toggle` and `text`. All accept `label` and
 `hint`; panel order follows declaration order.
 
 Options are maps — `{ sm: 'text-sm', lg: 'text-lg' }`. The name is what the panel shows
@@ -102,21 +102,65 @@ knob has options is the whole difference between designing in an open space and 
 from a system that has already decided. `unit` is display-only: the panel's suffix, not
 something appended to the value.
 
+## Page or widget
+
+A design says which it is, and the harness stops guessing:
+
+```tsx
+export const meta = defineMeta({
+  name: 'Gauge',
+  frame: { width: 260, ground: '#ffffff' },   // absent means a page
+})
+```
+
+A **page** is sized by the viewport, and the viewport is the design question. A **widget**
+has an intrinsic width and sits on a ground it names, so it is drawn at 1:1 everywhere
+instead of as a speck in a scaled-down page, and `atelier shot` photographs the widget
+rather than the page around it. Declare the width — a widget that does not know its own
+width is a page. Declare the ground only if the design has an opinion; a control whose
+argument is pale text on white is a different control on grey, and that is not the
+harness's call.
+
+A design can produce **several specimens** rather than one, each independently framed:
+
+```tsx
+export const specimens = defineSpecimens(controls, {
+  rest:  { claim: 'Nothing happening', render: (v) => <Field v={v} /> },
+  off:   { claim: 'Unavailable', frame: { ground: '#e9e9e6' }, scopes: ['off'],
+           render: (v) => <Field v={v} off /> },
+})
+```
+
+Each gets its own frame, its own ground and its own page of paper, laid out by the chrome —
+so the hierarchy is study → round → design → **specimen**, and a specimen is the unit the
+chrome frames. A design with no `specimens` produces exactly one: itself.
+
+This is also how a **comparison** is written. Knob values are stored per design, so two
+designs cannot be held at the same settings, and a comparison under different settings is
+not a comparison; one design is one manifest and one saved file, so its specimens are fair
+by construction. `scopes` names the knobs belonging to one candidate, and the `json` action
+on that specimen's caption copies its handoff alone — the globals, plus what nobody claims,
+plus its own.
+
 ## Viewing
 
-- **Gallery** — every variant of a project side by side, each under its name and the
-  claim it makes. Click to focus.
-- **Focus** — one variant full size, with the control panel. `←` / `→` swap variants,
-  `Esc` returns to the gallery.
-- Viewport presets (390 / 768 / 1280 / full), zoom, and a light/dark toggle.
-- Each variant renders in its own iframe, so media queries behave like a real browser.
+- **Gallery** — every design in a round side by side, each under its name and the claim it
+  makes. Click to focus.
+- **Focus**, which is two screens wearing one name. A **page** goes to the stage at a
+  chosen viewport and zoom. A **widget** goes to the specimen sheet: its specimens at true
+  size on one canvas under one panel, each with its name, claim and argument beside it, so
+  candidates are compared at identical settings rather than at whatever each was last left
+  at. `←` / `→` step designs, `Esc` returns to the gallery.
+- Viewport presets (390 / 768 / 1280 / full), zoom, and a light/dark toggle. The first two
+  go inert for a widget, which has no viewport to be 390 wide.
+- Each design renders in its own iframe, so media queries behave like a real browser.
 
 Tweaks persist to `localStorage` as you go. **Save** writes
-`saved/<variant>.json` plus a PNG. **Copy link** encodes the whole state in a URL.
+`saved/<design>.json` plus a PNG. **Copy link** encodes the whole state in a URL.
 
 ## Escape hatch
 
-Variants are sandboxed from the host repo by default. To design with real production
+Designs are sandboxed from the host repo by default. To design with real production
 components, add `.atelier/atelier.config.json`:
 
 ```json
@@ -132,8 +176,8 @@ bin/atelier.ts        entry point
 src/cli/              new, dev, shot, list, init
 src/lib/              paths and ids, argv, the values wire format — no I/O policy
 src/vite/             config, the dev server, and the plugin that bridges to .atelier
-app/                  the viewer (chrome is plain CSS; variants get Tailwind)
-templates/            atelier.ts, the seeded variant, SKILL.md
+app/                  the viewer (chrome is plain CSS; designs get Tailwind)
+templates/            atelier.ts, the seeded design, SKILL.md
 docs/controls.md      why the manifest is shaped the way it is
 ```
 

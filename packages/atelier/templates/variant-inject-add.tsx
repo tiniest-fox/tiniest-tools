@@ -4,7 +4,7 @@ __HOST_IMPORT_LINE__
 /**
  * __NAME__ — a direction for "__PROJECT__".
  *
- * This variant designs something new and puts it inside the real `__HOST__`.
+ * This design designs something new and puts it inside the real `__HOST__`.
  * The host is imported live and never copied: you are drawing one part, and
  * everything around it is today's actual component rather than your memory of
  * it. That is the whole reason to design this way — a new footer looks right or
@@ -23,7 +23,7 @@ export const meta = defineMeta({
 export const controls = defineControls({
   // The knobs belong to the thing you are adding, not to the host. The host is
   // context — if you find yourself adding a knob for it, that is a different
-  // project.
+  // study.
   gap: { type: 'range', min: 4, max: 32, step: 2, unit: 'px', default: 12 },
   tone: { type: 'color', default: '#71717a' },
 })
@@ -37,7 +37,7 @@ function __ADDITION__({ gap, tone }: { gap: number; tone: string }) {
   )
 }
 
-export default function Variant({ gap, tone }: Props<typeof controls>) {
+export default function Design({ gap, tone }: Props<typeof controls>) {
   /*
    * `inside` hands you the element tree `__HOST__` returned, so this lands inside
    * its own root rather than as a sibling below it. `append` puts it last;

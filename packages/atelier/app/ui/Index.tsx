@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { ManifestProject } from 'virtual:atelier-manifest'
+import type { ManifestStudy } from 'virtual:atelier-manifest'
 import { Thumb } from './Thumb'
 import './index.css'
 
@@ -9,7 +9,7 @@ import './index.css'
  * Calendar days, not 24-hour spans: work from 16:00 yesterday and work from
  * 10:00 today are a day apart to a person, and about eighteen hours apart to
  * arithmetic. Bucketing on elapsed time is what made a day and a half of
- * explorations all read "today".
+ * studies all read "today".
  */
 const UNDATED = ''
 
@@ -49,41 +49,41 @@ function dayLabel(key: string, today: string, yesterday: string, thisYear: numbe
   })
 }
 
-export function ExplorationsIndex({
-  projects,
+export function StudiesIndex({
+  studies,
   theme,
   onOpen,
 }: {
-  projects: ManifestProject[]
+  studies: ManifestStudy[]
   theme: 'light' | 'dark'
-  onOpen: (projectId: string) => void
+  onOpen: (studyId: string) => void
 }) {
   // The one thing the deleted sidebar was good for.
   //
-  // `projects` arrives newest-created-first, and a day key only ever decreases
+  // `studies` arrives newest-created-first, and a day key only ever decreases
   // along that order, so first-seen order is already newest-day-first. Nothing
   // here re-sorts: the heading order and the card order have one source.
   const byDay = useMemo(() => {
-    const map = new Map<string, ManifestProject[]>()
-    for (const project of projects) {
-      const key = dayKey(new Date(project.created))
+    const map = new Map<string, ManifestStudy[]>()
+    for (const study of studies) {
+      const key = dayKey(new Date(study.created))
       const day = map.get(key) ?? []
-      day.push(project)
+      day.push(study)
       map.set(key, day)
     }
     return [...map.entries()]
-  }, [projects])
+  }, [studies])
 
   const now = new Date()
   const today = dayKey(now)
   const yesterday = dayKey(dayBefore(now))
 
-  if (projects.length === 0) {
+  if (studies.length === 0) {
     return (
       <div className="at-empty">
-        <p>No explorations yet.</p>
+        <p>No studies yet.</p>
         <p>
-          Create one with <code>atelier new &lt;project&gt; --names "First,Second"</code>. This page
+          Create one with <code>atelier new &lt;study&gt; --names "First,Second"</code>. This page
           picks it up automatically.
         </p>
       </div>
@@ -98,34 +98,42 @@ export function ExplorationsIndex({
             <b>{dayLabel(day, today, yesterday, now.getFullYear())}</b>
             <span className="at-spacer" />
             <span className="at-index__count">
-              {list.length} exploration{list.length === 1 ? '' : 's'}
+              {list.length} stud{list.length === 1 ? 'y' : 'ies'}
             </span>
           </div>
 
           <div className="at-index__grid">
-            {list.map((project) => {
+            {list.map((study) => {
               // A card stands for the round you would land in — the newest one.
-              const latest = project.versions.at(-1)
+              const latest = study.rounds.at(-1)
               if (!latest) return null
-              const rounds = project.versions.length
+              const rounds = study.rounds.length
 
               return (
                 <button
-                  key={project.id}
+                  key={study.id}
                   type="button"
                   className="at-card"
-                  onClick={() => onOpen(project.id)}
+                  onClick={() => onOpen(study.id)}
                 >
                   {/* Three is what the strip has room for; the count below says
                     how many there really are. */}
+                  {/* Always `frame={null}`, which means "draw it as a page".
+                    The index spans every study and never imports a design,
+                    so it has no `meta` to read a frame off — the manifest is
+                    built in Node from the filesystem, which is the whole reason
+                    `atelier brief` boots a browser to get at `meta` at all.
+                    A widget therefore still thumbnails here as a speck in a
+                    scaled page. Bounded: the common path is the saved PNG, and
+                    nothing regresses. Recorded in TODO.md. */}
                   <div className="at-card__strip">
-                    {latest.variants.slice(0, 3).map((variant) => (
-                      <Thumb key={variant.id} variant={variant} theme={theme} />
+                    {latest.designs.slice(0, 3).map((design) => (
+                      <Thumb key={design.id} design={design} theme={theme} frame={null} />
                     ))}
                   </div>
 
                   <div className="at-card__title">
-                    <b>{project.title}</b>
+                    <b>{study.title}</b>
                     <span className="at-spacer" />
                     <span className="at-chip">{latest.name}</span>
                   </div>
@@ -135,7 +143,7 @@ export function ExplorationsIndex({
                     repeat it or contradict it. */}
                   <div className="at-card__meta">
                     <span>
-                      {latest.variants.length} design{latest.variants.length === 1 ? '' : 's'}
+                      {latest.designs.length} design{latest.designs.length === 1 ? '' : 's'}
                     </span>
                     {rounds > 1 && <span>{rounds} rounds</span>}
                   </div>

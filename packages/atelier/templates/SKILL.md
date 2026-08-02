@@ -1,11 +1,11 @@
 ---
 name: atelier
-description: Design screen options the user can look at and tweak live. Use whenever the user asks for UI/screen/page/layout designs, mockups, "some options for", "a few directions", or wants to compare visual approaches before committing to an implementation. Renders React variants in a gallery with a control panel for typography, color, spacing, and any custom prop, and saves the chosen state as JSON.
+description: Design screen options the user can look at and tweak live. Use whenever the user asks for UI/screen/page/layout designs, mockups, "some options for", "a few directions", or wants to compare visual approaches before committing to an implementation. Renders React designs in a gallery with a control panel for typography, color, spacing, and any custom prop, and saves the chosen state as JSON.
 ---
 
 # atelier
 
-A local design scaffold. You write React variants; the user views them in a gallery,
+A local design scaffold. You write React designs; the user views them in a gallery,
 tweaks knobs in a side panel, and saves the state they like as JSON.
 
 Spend your effort on the design. The harness handles display, controls, and saving.
@@ -17,7 +17,7 @@ something already decided is not generosity, it is a fourth thing to read. See
 
 ## Workflow
 
-1. **Create a project** — one project per design question. Name the designs as you
+1. **Create a study** — one study per design question. Name the designs as you
    create them; a file called `b.tsx` is a design nobody can talk about.
 
    ```
@@ -62,7 +62,7 @@ something already decided is not generosity, it is a fourth thing to read. See
    changed rather than what it contains. Retyping a 20KB `shared.tsx` to alter four
    lines of it is the single most expensive habit available here.
 
-2. **Write the variants.** Replace each seeded file with a real design. Make them
+2. **Write the designs.** Replace each seeded file with a real design. Make them
    *genuinely different directions*, not the same layout with different padding — the
    panel already covers padding. Vary the structural idea: information hierarchy,
    navigation model, density, what gets emphasis.
@@ -91,18 +91,27 @@ something already decided is not generosity, it is a fourth thing to read. See
    |---|---|---|
    | did the whole design come out | `atelier shot <ref>` | ~1,500 |
    | did *that one change* land | `atelier shot <ref> --scope <name>` | ~200 |
+   | is *this one state* right | `atelier shot <ref> --specimen off` | ~150 |
    | which value of this knob is right | `atelier shot <ref> --sweep gap=8,16,24` | one sheet, ~800 |
    | is it right on a phone | `--width 390 --height 844` | ~440 |
 
    `--scope` crops to everything tagged `data-atelier="<name>"`, so the cost of a check
-   is the size of the thing you changed. `--sweep` renders one knob at several values
-   and tiles them into a single labelled image — which is both cheaper than three shots
-   and a better answer, because the comparison is the question.
+   is the size of the thing you changed. `--specimen` does the same for a design that
+   produces several: without it you get all of them tiled, which is the right picture
+   when you are reviewing the set and a waste when you changed one state. `--sweep`
+   renders one knob at several values and tiles them into a single labelled image —
+   which is both cheaper than three shots and a better answer, because the comparison
+   is the question.
+
+   They compose in the useful direction: `--specimen focus --sweep radius=0,6,14` is one
+   state of one design walked through a knob, and it is the cheapest real look the tool
+   has. What none of them do is stack — `--scope` and `--specimen` each name the axis you
+   are looking along, so neither also tiles the set.
 
    Two rules that follow:
 
-   - **Do not shot while writing the first pass.** Write every variant, then look once
-     with `atelier shot <project>`. Shooting after each design costs a full image to
+   - **Do not shot while writing the first pass.** Write every design, then look once
+     with `atelier shot <study>`. Shooting after each design costs a full image to
      learn something you will re-check anyway.
    - **When a look is routine — "did that land?" — send a subagent** with the file path
      and have it report back in a sentence or two. The image lands in its context, not
@@ -131,7 +140,7 @@ something already decided is not generosity, it is a fourth thing to read. See
    designs, but nothing keeps *which one they liked and why*, and reconstructing that
    from the files is impossible because it was never in them.
 
-5. **When they pick one**, read `.atelier/<month>/<project>/<round>/saved/<variant>.json`
+5. **When they pick one**, read `.atelier/<month>/<study>/<round>/saved/<design>.json`
    for the exact values they landed on, and implement the real thing in the actual
    source tree. `.atelier/` is scratch space — production code never lives there.
 
@@ -147,7 +156,7 @@ atelier brief checkout-flow
 
 That prints, for every design in the round: its name, claim and reasoning, every knob
 with its default, the values the user actually saved marked `←`, anything the manifest
-lint objects to, and the notes. It is read out of the running variants, so it cannot
+lint objects to, and the notes. It is read out of the running designs, so it cannot
 drift from what the gallery shows. In this repo it is 67× smaller than the round it
 describes.
 
@@ -159,7 +168,7 @@ atelier brief checkout/v1/quiet-ledger
 ```
 
 marks Quiet Ledger with `→` and says the question is about it, while still listing its
-siblings. That is deliberate: in a round of thin variants the alternatives *are* the
+siblings. That is deliberate: in a round of thin designs the alternatives *are* the
 design question, and they are nearly free to carry — seven of them brief in about 1,500
 tokens, so dropping six to save 1,300 trades the comparison for half a screenshot. Name
 a design to aim attention, not to hide the rest.
@@ -171,7 +180,7 @@ like yours. It is. Add the lines.
 
 ## Where the design lives
 
-Two questions decide almost everything about how you write a variant.
+Two questions decide almost everything about how you write a design.
 
 |  | screen | component |
 |---|---|---|
@@ -213,7 +222,7 @@ Each file lands in the round as `_button.tsx`, `_tokens.ts`, with the relative i
 *between them* repointed at the copies. Everything else the copies import is repointed
 at the **real file** — through the alias when the config covers it, and as a relative
 path out of the round when it does not, which works and says so. Bare specifiers are
-untouched. `_`-prefixed files are never treated as variants, so an adopted file is a
+untouched. `_`-prefixed files are never treated as designs, so an adopted file is a
 sibling your designs import.
 
 The command prints both lists — what became a copy, and what stayed live — so the split
@@ -238,7 +247,7 @@ Two cautions, and they are not the same size:
   Tailwind scans, which is what makes classes written in live host code exist at all
   (below). That is additive, so it can give a finished round utilities it was missing;
   it cannot take any away. Injection is inert in the same way — the machinery does
-  nothing until a variant calls `inject()`.
+  nothing until a design calls `inject()`.
 - **`css` applies to every round in the repo, including finished ones.** Adding a
   stylesheet here silently changes how months-old mockups render, which is the one thing
   a round is supposed to be safe from. Add it when the host's tokens genuinely are the
@@ -265,7 +274,7 @@ Setting an alias for the code you import live is therefore not only about readab
 import lines; it is what makes that code's classes exist.
 
 **A custom Tailwind theme needs the `css` key, and only the `css` key.** `bg-brand-600`
-is defined by `@theme` in the host's own stylesheet, and a variant that imports that
+is defined by `@theme` in the host's own stylesheet, and a design that imports that
 stylesheet itself:
 
 ```tsx
@@ -294,7 +303,7 @@ and a rule between them. Give it the host alone — `atelier inject src/ui/Card.
 it seeds the additive shape instead, for a part that does not exist yet:
 
 ```tsx
-export default function Variant({ radius }: Props<typeof controls>) {
+export default function Design({ radius }: Props<typeof controls>) {
   inject([[Button, (p) => <Mine {...p} radius={radius} />]])
   return <Card title="Delete this workspace?">…</Card>
 }
@@ -304,7 +313,7 @@ Every `Button` created anywhere below `Card` becomes yours — including in file
 imports without naming, because the match is on the element as it is created, not on
 anyone's import.
 
-**`inject()` goes in the variant's body, above the `return`.** That is what lets the
+**`inject()` goes in the design's body, above the `return`.** That is what lets the
 replacement close over the current knob values. The harness keeps the element type stable
 across renders, so a slider updates the design instead of remounting it.
 
@@ -384,7 +393,7 @@ inject([[Button, (p) => <Base {...p} pad={pad} />]])
 ```
 
 **Compare placement rather than treatment.** When the question is *where* the new part
-goes, each variant puts the same component somewhere different — and the round is the
+goes, each design puts the same component somewhere different — and the round is the
 comparison:
 
 ```tsx
@@ -396,12 +405,12 @@ inject([[Card, inside((tree) => append(tree, <Note />))]])
 inject([[Card, inside((tree) => insertBefore(tree, CardActions, <Note />))]])
 ```
 
-Put `Note` in `shared.tsx` so the variants differ in placement and nothing else. This is
+Put `Note` in `shared.tsx` so the designs differ in placement and nothing else. This is
 the shape a component explorer cannot do at all, and it is worth reaching for.
 
 ---
 
-`adopt` and `inject` compose, and that is the best version of this: adopt the button so
+`adopt` and `inject` compose, and that is the best round of this: adopt the button so
 you can open it up and add knobs, then inject that copy into the live card. Adopt the
 *host* only when the host itself is the subject — you cannot splice a change to the card's
 own layout, you need the file open.
@@ -433,8 +442,8 @@ questions people ask of it.
 ### Expose the internals of the subject, the API of everything else
 
 Designing the button? `pad`, `radius`, `text` are knobs. Designing a modal that
-*contains* a button? The button is `variant="outline"`, and its padding is a different
-project. This is the rule that decides what belongs in the manifest.
+*contains* a button? The button is `design="outline"`, and its padding is a different
+study. This is the rule that decides what belongs in the manifest.
 
 ### Expose what the question needs, not everything possible
 
@@ -488,11 +497,11 @@ decided value is a bug report waiting to be filed. **Hard-code them from the rea
 tokens** and let them show up in the design without showing up in the panel. If the user
 wants one of them open, they will say so, and it is one line.
 
-The same applies inside an open-space project once something gets decided. When the
+The same applies inside an open-space study once something gets decided. When the
 palette is settled, the accent stops being a `color` picker and becomes a constant; what
 survives as a knob is only what is still in the air.
 
-## The variant format
+## The design format
 
 Three exports. That is the entire contract.
 
@@ -517,7 +526,7 @@ export const controls = defineControls({
   },
 })
 
-export default function Variant({ radius, pad, solid }: Props<typeof controls>) {
+export default function Design({ radius, pad, solid }: Props<typeof controls>) {
   return (
     <button className={`${radius} ${pad} ${solid.bg} ${solid.label}`} data-atelier="solid">
       Continue
@@ -528,7 +537,7 @@ export default function Variant({ radius, pad, solid }: Props<typeof controls>) 
 
 Values reach the component **as props and nothing else**. There are no CSS variables and
 no second channel. An injected replacement is not an exception: it gets its knob values by
-closing over the variant's props, which is why `inject()` is called in the body. There is
+closing over the design's props, which is why `inject()` is called in the body. There is
 no `useAtelierValue()` and there will not be one.
 
 If you need a variable — for `:hover`, `:focus`, a media query or a pseudo-element —
@@ -540,7 +549,7 @@ declare the one you need where you need it:
 
 ### The manifest is one level deep
 
-The root of the manifest **is the thing you are designing**. In a button project,
+The root of the manifest **is the thing you are designing**. In a button study,
 unscoped means the button.
 
 Scope when two things on screen need different values for the same knob — otherwise the
@@ -634,7 +643,7 @@ Two rules, and both are the same rule:
 Bundles are `enum` only. A record on a `color` option is always `{ value, swatch }`, and
 the design still receives the value alone.
 
-**Check for a platform answer first.** The bench that produced this feature ended up not
+**Check for a platform answer first.** The round that produced this feature ended up not
 needing it: `font-size-adjust` normalises x-height across faces, so switching a face
 stopped changing the apparent size and none of the numbers had to move. A knob that
 carries four values is worth having, and it is also worth thirty seconds asking whether
@@ -646,17 +655,17 @@ that is a knob, and it is the entire point of the tool. If the system already pi
 is a constant. See "Expose what the question needs" above; the difference between the
 two is the whole skill.
 
-### How much of a design lives in the variant
+### How much of a design lives in the file
 
 A round can put its weight in either place, and the two shapes cost very differently.
 
-**Self-contained** — each variant draws the whole thing. Use it when the directions
+**Self-contained** — each design draws the whole thing. Use it when the directions
 differ *structurally*: a different information hierarchy, a different navigation model.
 There is no shared skeleton to factor out, because disagreeing about the skeleton is the
-point. Expect 300–500 lines a variant.
+point. Expect 300–500 lines a design.
 
 **Thin over a fat `shared.tsx`** — the chrome and a controls fragment live in
-`shared.tsx`, and a variant is `meta`, a spread, and its delta:
+`shared.tsx`, and a design is `meta`, a spread, and its delta:
 
 ```tsx
 // shared.tsx
@@ -665,7 +674,7 @@ export const typeControls = defineControls({
   weight: { type: 'enum', options: { medium: 'font-medium', semibold: 'font-semibold' }, default: 'semibold' },
 })
 
-// iowan.tsx — the whole variant
+// iowan.tsx — the whole design
 export const meta = defineMeta({ name: 'Iowan', claim: '…', why: '…' })
 export const controls = defineControls({ ...typeControls, reach: { …} })
 export default (p: Props<typeof controls>) => <Chrome {...p} family="'Iowan Old Style', Georgia, serif" />
@@ -673,7 +682,7 @@ export default (p: Props<typeof controls>) => <Chrome {...p} family="'Iowan Old 
 
 The spread keeps its literal types, so `p.weight` is still `'font-medium' | 'font-semibold'`
 rather than `string`. Use it when the directions differ in *treatment* — a typeface, a
-density, a colour story — against a skeleton nobody is arguing about. Variants come out
+density, a colour story — against a skeleton nobody is arguing about. Designs come out
 around 30 lines, so a seventh candidate costs almost nothing to add and nothing to
 regret.
 
@@ -682,35 +691,51 @@ cannot say what the shared skeleton would be, the designs are structural and eac
 its own file; if you can, putting it in one place is what lets the round hold seven
 candidates instead of three.
 
-### When one design holds several candidates
+### Several candidates are several specimens
 
-Sometimes a variant is a specimen sheet with two or three treatments of the same control
-side by side. Its manifest is then the union of their knobs, and the saved JSON comes
-back carrying values for the ones that lost — which reads as noise, but is really an
-ambiguity: nothing says which candidate the values belong to.
+Two or three treatments of the same control, judged side by side, is the shape most
+component-scale rounds take. It is **one design exporting `specimens`** — see *Several
+specimens from one design* below — and the reason is state rather than taste:
 
-Add a `pick`, whose options are the candidates:
+**knob values are stored per design, so two designs cannot be held at the same settings.**
+A comparison under different settings is not a comparison, so the candidates have to share
+a manifest, and sharing a file is the only way they share one. One design is one `controls`
+export and one `saved/<design>.json`; every specimen renders from the same values, and
+fairness is a property of the file rather than a mechanism anyone has to maintain.
+
+Each candidate gets its own `name`, `claim`, `why` and its own paper, so nothing is lost
+by not being a separate file — except a row in the exploration grid, which is the right
+trade when the candidates are 300px wide.
+
+The candidates may still live in their own files; `specimens` is a wiring layer, and
+`render` can call anything:
 
 ```tsx
-pick: { type: 'enum', options: { gauge: 'gauge', track: 'track', stepper: 'stepper' }, default: 'gauge' },
+import { Framed } from './framed'
+import { Quiet } from './quiet'
+
+export const specimens = defineSpecimens(controls, {
+  quiet:  { claim: "Say it in the list's own voice", scopes: ['quiet'],  render: (v) => <Quiet {...v} /> },
+  framed: { claim: 'Give the absence an edge',       scopes: ['framed'], render: (v) => <Framed {...v} /> },
+})
 ```
 
-`saved/<variant>.json` then opens with `"pick": "gauge"`, and the handoff is that file
-plus a sentence — *"pick is gauge, and centre the handle against the label"*. You read
-past the losing scopes; nothing filters them for you today.
+`scopes` is what makes the handoff honest, and it is covered under *Several specimens* below.
 
-This only applies when the candidates share one file. **Choosing between two page designs
-needs no `pick`** — they are separate variants, and choosing one is what the gallery is
-for. Reach for `pick` when the unit of choice is smaller than a variant.
+**Choosing between two whole pages needs none of this.** They are separate designs, and
+choosing one is what the exploration grid is for. Reach for specimens when the unit of
+choice is smaller than a page.
 
-**`pick` must not change what is on screen.** Hiding the treatments that lost costs the
-side-by-side, which is the only thing this tool has that a component explorer does not.
+**There is no furniture to draw the ground.** There used to be — `Sheet`, `Row`, `Case`
+and `Bench`, exported from `atelier` — and they are gone, because `meta.frame` and the
+specimen sheet now supply everything they did: the paper, the declared width, the ground,
+the padding, and a caption in the gallery's own faces. Draw the bare widget and let the
+frame declaration do the rest. Rounds written before this still import them and no longer
+render; that is deliberate, and they are kept as the record of what was being tried.
 
-When a candidate wins, **delete the others** — and move each one's argument into the
-winner's `meta.why`, so the design still says what it rejected. What is usually left is a
-variant with no knobs at all, `defineControls({})`, because nothing about it is still in
-question. That is a correct end state rather than an empty one: the panel says there is
-nothing to tweak, and it is right.
+**What the harness will not supply** is the contexts a round is actually about. A mark at
+16px inside a mock browser tab, a toast against a real panel edge, a button in a form —
+those are the specimen, and they belong in the design or its `shared.tsx`.
 
 ### Naming a design, and saying why
 
@@ -742,7 +767,124 @@ export const meta = defineMeta({
 
 `desktopOnly` disables the viewport presets the design was never drawn for, instead of
 letting a 390px preview look broken. Say it out loud at handover too: "these three are
-desktop-only".
+desktop-only". **Pages only** — a widget has no viewport to put a floor under, and the
+checker says so.
+
+### Is it a page, or a widget?
+
+The first question about any design, and atelier assumed the answer for a long time.
+
+A **page** is sized by the viewport, and the viewport is the design question: where the
+fold lands, what reflows at 768, what is above it. A **widget** — an input, an icon, a
+toast, a button, a card — has no fold. It has an intrinsic width and it sits on some
+ground, and asking what it looks like at 390 is a category error rather than a question it
+declines to answer.
+
+Say so in `meta`:
+
+```tsx
+export const meta = defineMeta({
+  name: 'Gauge',
+  claim: 'The value rides its own track',
+  why: '…',
+  frame: { width: 260, ground: '#ffffff' },
+})
+```
+
+| | |
+|---|---|
+| `frame` absent, or `'page'` | the design fills the viewport. The default, and every design written before this existed |
+| `'widget'` | intrinsically sized, with the defaults — 360 wide, 24 of padding, the themed ground |
+| `{ width, ground, pad }` | the same, said precisely. All three optional |
+
+**Declare the width; do not expect it to be measured.** A widget that does not know its own
+width is a page. **Declare the ground if the design has an opinion about it** — a control
+whose whole argument is pale text on white is a different control on grey, and that must
+not be something the harness decided. Omit it and you get the product surface, which is a
+different colour in light and dark.
+
+What it buys: the design is drawn at 1:1 in focus and in the grid instead of as a speck in
+a scaled-down page; `atelier shot` photographs the widget rather than a page with a widget
+in the corner, which is a fraction of the tokens; and viewport and zoom stop pretending to
+apply.
+
+### Several specimens from one design
+
+A **widget** is a scale — the opposite of a page. A **specimen** is one exhibit of it, and
+a design produces one or several. Four states of one field are four specimens of one
+widget, not four widgets.
+
+A design's default export is one specimen: one frame, one width, one ground, one page of
+paper. A design that wants four — a field at rest, focused, in error and disabled — can
+draw all four inside that frame, but then it is a small *page* containing four things, and
+none of them can be judged on a ground of its own.
+
+Export `specimens` instead of a default export:
+
+```tsx
+export const meta = defineMeta({
+  name: 'States',
+  claim: 'One field, every state it has to survive',
+  why: '…',
+  frame: { width: 260, ground: '#ffffff' },   // what they all inherit
+})
+
+export const specimens = defineSpecimens(controls, {
+  rest:  { claim: 'Nothing happening',       render: (v) => <Field v={v} /> },
+  focus: { name: 'Focused', claim: 'A ring, not a colour swap',
+                                             render: (v) => <Field v={v} focus /> },
+  error: { claim: 'A line taller',           render: (v) => <Field v={v} bad /> },
+  off:   { name: 'Disabled', claim: 'Its argument is the surface under it',
+           frame: { width: 260, ground: '#e9e9e6' },   // its own ground
+                                             render: (v) => <Field v={v} off /> },
+})
+```
+
+Each gets its own iframe, its own paper and its own caption, laid out by the chrome. Each
+inherits `meta.frame` unless it declares its own — so a design 260px wide says so once, and
+the one state whose argument is about the surface under it overrides the ground alone.
+
+**A specimen is always a widget.** `frame: 'page'` on one is an error: the whole point is
+that several fit beside each other at true size, and a page is the one thing that cannot.
+Candidates that are whole pages want to be separate designs.
+
+**The hierarchy is study → round → design → specimen.** A specimen is the unit the chrome
+frames; a design is a source of them.
+
+Where they show up:
+
+| | |
+|---|---|
+| focus | one paper each, side by side at 1:1, under one panel |
+| the exploration cell, the index thumb, `atelier shot` | all of them at once in one picture, each at its own width and ground |
+
+The chip in a design's meta row says how many it produces.
+
+#### `scopes`, and the handoff for one candidate
+
+Specimens change the render, never the manifest: one design is one `controls` export and
+one saved file. So a knob only one candidate needs still sits in the shared manifest and
+still reaches the artifact, and whoever implements from it cannot tell which half applies.
+Which knobs belong to which cannot be inferred from any render — say it:
+
+```tsx
+export const specimens = defineSpecimens(controls, {
+  quiet:  { claim: '…', scopes: ['quiet'],           render: (v) => <Quiet {...v} /> },
+  framed: { claim: '…', scopes: ['framed', 'edge'],  render: (v) => <Framed {...v} /> },
+})
+```
+
+Then the `json` action on each specimen's caption copies **that one's** handoff: the
+unscoped globals, plus any scope nobody claims, plus its own. The panel's own Copy JSON and
+Save are still the whole design, because the design is what the file is.
+
+Most sets need no `scopes` at all — four states of one field draw from the same knobs, so
+there is nothing to attribute. Declare it when the specimens are *competing* rather than
+co-existing.
+
+**Filtering the handoff is not filtering the render.** Every specimen keeps drawing. Hiding
+the ones that lost would spend the side-by-side, which is the only thing this tool has that
+a component explorer does not.
 
 ## Rules
 
@@ -751,18 +893,27 @@ desktop-only".
   Tailwind does structure: `flex`, `grid`, `gap-4`, `min-h-screen`. In a closed space,
   the knob carries a **class name**, and it must be written out in full in the manifest:
   Tailwind cannot see a class assembled at runtime, so `` `text-${size}` `` silently
-  produces nothing. An inline style in a closed-space project is usually the smell that
+  produces nothing. An inline style in a closed-space study is usually the smell that
   someone is inventing a value the system does not have.
-- **A component variant is a specimen sheet.** Render the states — default, hover,
+- **A component design is a specimen sheet.** Render the states — default, hover,
   disabled, long label — side by side rather than making state a knob. Storybook varies
   the states of one design; atelier varies designs, and turning state into a knob costs
-  the comparison, which is the only thing this tool has. A variant *may* hold state when
-  the design question is itself behavioural.
-- **An injected variant is not a specimen sheet.** It is one real screen with one thing
+  the comparison, which is the only thing this tool has. A design *may* hold state when
+  the design question is itself behavioural. Export `specimens` rather than drawing the
+  states into one frame — the chrome gives each its own paper, ground and caption.
+- **A specimen that draws itself at more than one size computes from the size, never from
+  a percentage.** `padding: '19%'` resolves against the *containing block's* width, so a
+  tile that looks right on its own gets 41px of padding the moment it sits inside a 218px
+  strip — the content box collapses and the component renders as a correctly-coloured
+  empty square. It reads as "the mark failed to draw" rather than as a layout bug, so the
+  hunt starts in the wrong place. `padding: size * 0.19` is the same intention and cannot
+  do this. `%` and `em` are fine on a page and wrong on anything composed at several
+  sizes.
+- **An injected design is not a specimen sheet.** It is one real screen with one thing
   changed, because the context is the entire reason to inject rather than adopt. The
-  comparison lives across the variants, not inside one of them — which is the rule above
+  comparison lives across the designs, not inside one of them — which is the rule above
   arriving at the same place from the other side.
-- **`inject()` goes in the variant body, not at module scope**, whenever the replacement
+- **`inject()` goes in the design body, not at module scope**, whenever the replacement
   uses a knob. Hooks inside a replacement must be unconditional, and the rule list must
   not change shape between renders.
 - **An injection that never fires is a failure, not a subtlety.** It blocks the shot.
@@ -770,20 +921,20 @@ desktop-only".
   state, a three-digit number, the missing avatar. Content that is all median length is
   how a design passes review and fails in production.
 - Imports use the bare specifier: `from 'atelier'`. It resolves from any depth.
-- Files named `shared.*` or prefixed with `_` are **not** treated as variants. Put mock
+- Files named `shared.*` or prefixed with `_` are **not** treated as designs. Put mock
   data and helpers the options have in common in `shared.tsx` and import it relatively,
-  so the variants differ in design rather than in fixtures.
-- Variants are **sandboxed** by default: they do not see the host repo's components,
+  so the designs differ in design rather than in fixtures.
+- Designs are **sandboxed** by default: they do not see the host repo's components,
   aliases, or theme. To opt in, create `.atelier/atelier.config.json`:
   ```json
   { "alias": { "@": "src" }, "css": ["src/index.css"] }
   ```
-  Paths are relative to the repo root. **A closed-space project almost always wants
+  Paths are relative to the repo root. **A closed-space study almost always wants
   this** — you cannot copy the subject and import its neighbours without it.
-- Each variant renders in its own iframe, so media queries and the light/dark toggle
+- Each design renders in its own iframe, so media queries and the light/dark toggle
   behave like a real browser. Design responsively; the user has 390 / 768 / 1280 / full
   viewport presets.
-- A broken variant fails in its own frame and nowhere else. In focus you get the stack;
+- A broken design fails in its own frame and nowhere else. In focus you get the stack;
   on the grid the design is simply marked as not rendering. Do not go looking for the
   gallery to have crashed.
 - A round is self-contained. `shared.tsx`, `saved/` and `.shots/` all live inside it, so
@@ -793,12 +944,13 @@ desktop-only".
 ## Commands
 
 ```
-atelier new <name> [--names a,b] [--count 3] [--empty]   start a project
+atelier new <name> [--names a,b] [--count 3] [--empty]   start a study
 atelier dev [--port 4321] [--open]         serve gallery + panel (blocks; run in background)
 atelier shot [ref] [--all]                 headless PNGs for your own review
 atelier shot <ref> --set pad=lg            render a specific knob combination
 atelier shot <ref> --set heading.size=32   a knob inside a scope
 atelier shot <ref> --scope fields          crop to one data-atelier region — a cheap look
+atelier shot <ref> --specimen off          one specimen of a design that produces several
 atelier shot <ref> --sweep gap=8,16,24     one labelled sheet comparing a knob's values
 atelier shot <ref> --theme dark --full     dark mode / full-page capture
 atelier shot <ref> --width 390 --dpr 2     a phone frame / retina, when detail is the subject

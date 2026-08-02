@@ -10,7 +10,7 @@ export type { Screen }
  * the screen calls for.
  *
  * `rail` is a slot rather than something this decides. Which rail shows follows
- * the route — rounds on an exploration, designs in focus — and that is
+ * the route — rounds on a grid, designs in focus — and that is
  * `main.tsx`'s to know; pulling it in here would double the prop list and tie
  * the header to routing. As a slot, a design round can render the real header
  * with any rail it likes, which is most of why this component exists.

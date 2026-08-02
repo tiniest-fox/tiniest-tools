@@ -2,7 +2,7 @@
  * Injection — changing a component *inside* a host the round does not own.
  *
  * `atelier adopt` answers "where does the code I am editing come from". This
- * answers the other question: how does it reach the composition. A variant
+ * answers the other question: how does it reach the composition. A design
  * imports the real `Card` live, and replaces the `Button` two files below it
  * without copying either.
  *
@@ -10,13 +10,13 @@
  * `react/jsx-runtime` for host-repo files. Every element created down there
  * passes through `resolve()` on its way to React, so a rule can rewrite the type
  * wherever it is created — not where it is imported. That is why a swap reaches
- * through a file the variant never mentions.
+ * through a file the design never mentions.
  *
  * A rule is `[target, replacement, condition?]` and there is exactly one rule
  * shape. `around()` and `inside()` produce replacements, so *adding* to a host is
  * written the same way as replacing part of it.
  *
- * NOTE — this module's principal consumers are variant files in other
+ * NOTE — this module's principal consumers are design files in other
  * repositories, reached through `atelier/inject` and re-exported by
  * `.atelier/atelier.ts`. It is not free to change shape the way the rest of
  * `app/lib` is. There is no JSX in this file or in `jsx-inject.ts`, and both are
@@ -53,7 +53,7 @@ export type Condition = {
   readonly test: (props: ElementProps, type: unknown) => boolean
 }
 
-/** `[Button, Danger, when((p) => p['variant'] === 'solid', 'primary')]` */
+/** `[Button, Danger, when((p) => p['design'] === 'solid', 'primary')]` */
 export function when(
   test: (props: ElementProps, type: unknown) => boolean,
   label = 'predicate',
@@ -254,7 +254,7 @@ type Entry = readonly [unknown, unknown] | readonly [unknown, unknown, Condition
  * once and never again; the fresh closure is reached through `slot.current`,
  * which is a mutable field rather than part of the type.
  *
- * That split is the whole reason `inject()` can be called in the variant's body.
+ * That split is the whole reason `inject()` can be called in the design's body.
  * Registering each render's closure directly as a component type would mint a new
  * type per render and remount the injected subtree on every knob tick.
  *
@@ -296,7 +296,7 @@ const burst = new Map<string, number>()
 let fenced = false
 const RUNAWAY = 1000
 
-/** Register this variant's rules. Call in the variant body, above the `return`. */
+/** Register this design's rules. Call in the design body, above the `return`. */
 export function inject(entries: readonly Entry[]): void {
   identity = new Map()
   named = []

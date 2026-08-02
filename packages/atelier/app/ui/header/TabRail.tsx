@@ -5,7 +5,7 @@ export type { TabItem }
 /**
  * A strip of tabs built from the same hairline the header and gallery use.
  *
- * Two consumers: the designs in a project, and the versions of a project.
+ * Two consumers: the designs in a study, and the rounds of a study.
  * Building it once means the second rail is data rather than another slab of
  * markup drifting away from the first.
  */

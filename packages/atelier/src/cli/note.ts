@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { parseArgs } from '../lib/args.ts'
-import { currentDay, discover, requireAtelierDir, resolveRef, type Version } from '../lib/paths.ts'
+import { currentDay, discover, requireAtelierDir, resolveRef, type Round } from '../lib/paths.ts'
 import { notesFile } from './brief.ts'
 
 /**
@@ -19,31 +19,31 @@ import { notesFile } from './brief.ts'
 export function note(argv: string[], cwd: string): void {
   const { positional } = parseArgs(argv, {})
   const dir = requireAtelierDir(cwd)
-  const projects = discover(dir)
+  const studies = discover(dir)
 
-  const newest = projects[0]
-  if (newest === undefined) throw new Error('no projects yet — run `atelier new <project>`')
+  const newest = studies[0]
+  if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
 
   // `atelier note "text"` means the round you are working in; a ref only has to
   // be given when it is some other one.
   const [first, ...rest] = positional
   if (first === undefined) throw new Error('usage: atelier note [ref] "what was decided"')
 
-  let version: Version
+  let round: Round
   let text: string
-  const resolved = rest.length > 0 ? resolveRef(projects, first) : null
+  const resolved = rest.length > 0 ? resolveRef(studies, first) : null
 
   if (resolved !== null && resolved.missing === null) {
-    version = resolved.version
+    round = resolved.round
     text = rest.join(' ')
   } else {
-    version = newest.latest
+    round = newest.latest
     text = [first, ...rest].join(' ')
   }
 
   if (text.trim() === '') throw new Error('nothing to note — give the text as one argument')
 
-  const file = notesFile(version)
+  const file = notesFile(round)
   fs.appendFileSync(file, `- ${currentDay()}  ${text.trim()}\n`)
-  console.log(`\n  noted on ${version.id}\n    ${text.trim()}\n`)
+  console.log(`\n  noted on ${round.id}\n    ${text.trim()}\n`)
 }

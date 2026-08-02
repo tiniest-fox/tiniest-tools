@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
+
 /**
- * The control manifest is the contract between a variant file and the panel.
- * A variant exports `controls`; everything the panel renders is derived from it.
+ * The control manifest is the contract between a design file and the panel.
+ * A design exports `controls`; everything the panel renders is derived from it.
  *
  * A manifest is one level deep. Its root is the thing being designed; a nested
  * object is a *scope* — a named part of it, which must also appear in the markup
@@ -9,7 +11,7 @@
  * Two representations travel around, and keeping them apart matters:
  *
  *   - **State** — what the panel edits, what localStorage and the URL carry, and
- *     what `saved/<variant>.json` records. For a control with `options`, this is
+ *     what `saved/<design>.json` records. For a control with `options`, this is
  *     the option's *name* (`radius: "lg"`), because that is the word the design
  *     system uses and the word the handoff has to say.
  *   - **Props** — what the component is handed. `propsOf` resolves names through
@@ -21,7 +23,7 @@
  */
 
 export type ControlBase = {
-  /** Human label. Defaults to a title-cased version of the key. */
+  /** Human label. Defaults to a title-cased round of the key. */
   label?: string
   /** Extra help text under the control. */
   hint?: string
@@ -111,8 +113,8 @@ export type Values = Record<string, Primitive | Record<string, Primitive>>
 export const CONTROL_TYPES = ['range', 'color', 'enum', 'toggle', 'text'] as const
 
 /**
- * A control is anything carrying one of the five type tags; everything else at
- * the root is a scope. Nothing declares which it is — the shape says it.
+ * A control is anything carrying one of the type tags; everything else at the
+ * root is a scope. Nothing declares which it is — the shape says it.
  */
 export function isControl(node: unknown): node is Control {
   if (!node || typeof node !== 'object') return false
@@ -125,7 +127,36 @@ function isRecord(value: unknown): value is Record<string, Primitive> {
 }
 
 /**
- * A variant's optional `meta` export. Nothing here is required — it exists so a
+ * A widget's frame: what it is, and what it is judged on.
+ *
+ * A page's size is the viewport's, and the viewport is the design question —
+ * where the fold lands, what happens at 768. A widget has neither. It has an
+ * intrinsic width and it sits on some ground, and 390-versus-1280 is a category
+ * error rather than a question it declines to answer.
+ *
+ * The ground belongs to the *design* rather than to the chrome, and that is the
+ * whole reason it is here. A harness that picks the surface changes what it is
+ * showing you: a control whose argument is pale text on white is a different
+ * control on grey, and it would have been the harness that decided so.
+ */
+export type WidgetFrame = {
+  /**
+   * Intrinsic width in px. **A widget that does not know its own width is a
+   * page** — shrink-wrapping needs a two-pass measure and stops meaning anything
+   * the moment a design says `width: 100%`.
+   */
+  width?: number
+  /** The mini canvas behind it. Omit for the themed product ground. */
+  ground?: string
+  /** Space between the widget and its canvas edge. */
+  pad?: number
+}
+
+/** `'page'` is the default and today's behaviour: the design fills the viewport. */
+export type Frame = 'page' | 'widget' | WidgetFrame
+
+/**
+ * A design's optional `meta` export. Nothing here is required — it exists so a
  * design can say what it is *for*, rather than the harness assuming every design
  * is meant to survive a 390px phone.
  */
@@ -136,10 +167,162 @@ export type Meta = {
   claim?: string
   /** Two or three sentences arguing for it, including what it gives up. */
   why?: string
-  /** Narrowest viewport this design is meant for. Presets below it are disabled. */
+  /** Page or widget, and if a widget, how wide and on what. Defaults to a page. */
+  frame?: Frame
+  /** Narrowest viewport this design is meant for. Pages only — see `frameOf`. */
   minWidth?: number
   /** Shorthand for `minWidth: 1024`. */
   desktopOnly?: boolean
+}
+
+/**
+ * One framed thing a design produces. A design may produce several.
+ *
+ * **The layer below a design**, and the unit the chrome actually frames:
+ * study → round → design → specimen. A design is a *source* of specimens, one
+ * by default, which is its default export and is every design written before
+ * this existed.
+ *
+ * The default export is one widget in one frame on one page of paper. A design
+ * that wants four — a field at rest, focused, in error and disabled, each judged
+ * on its own ground — used to have to draw all four inside that single frame,
+ * which makes it a small *page* containing four things rather than four widgets.
+ * The difference is not cosmetic: one frame means one width, one ground and one
+ * paper, and the chrome cannot lay the parts out, caption them, or measure them
+ * apart.
+ *
+ * So a design may export `specimens` instead, and each one gets its own iframe,
+ * its own frame declaration and its own paper. The chrome lays them out, the way
+ * it lays out a group — because at that point they *are* the same thing seen
+ * from two sides: a group is several designs to compare, and a specimen set is
+ * one design seen several ways.
+ */
+export type Specimen = {
+  /** What this one is called. Defaults to a title-cased key. */
+  name?: string
+  /** One line: what this specimen is showing. */
+  claim?: string
+  /** Two or three sentences arguing for it, including what it gives up. */
+  why?: string
+  /** Its own frame. Falls back to the design's `meta.frame`. */
+  frame?: Frame
+  /**
+   * The scopes belonging to this specimen alone — what to hand over when the
+   * handoff is *this one*.
+   *
+   * Specimens change the render, never the manifest: one file is one `controls`
+   * export and one saved file, so a specimen needing a knob its siblings do not
+   * puts that knob in the shared manifest and it reaches the handoff along with
+   * everyone else's. Which of them apply cannot be inferred from any render —
+   * that `framed` owns `edge` and `shadow` is only knowable here.
+   *
+   * Optional, and most sets need none: four states of one field are drawn from
+   * the same knobs, so there is nothing to attribute. Declare it when the
+   * specimens are *competing* rather than co-existing.
+   */
+  scopes?: readonly string[]
+  /** Rendered with the same props the default export would receive. */
+  render: (props: Record<string, unknown>) => ReactNode
+}
+
+export type Specimens = Record<string, Specimen>
+
+/** A widget's frame with every default filled in, or null for a page. */
+export type ResolvedFrame = { width: number; ground: string | null; pad: number }
+
+/** A widget nobody sized. Wide enough for a control, narrow enough to sit four across. */
+const WIDGET_DEFAULTS: ResolvedFrame = { width: 360, ground: null, pad: 24 }
+
+/**
+ * A frame, normalised — null means a page.
+ *
+ * Three declared forms collapse to one resolved shape here so nothing downstream
+ * has to know there were three.
+ *
+ * Takes the frame rather than the `meta` holding it, because a frame is a
+ * property of a **specimen** and only defaults to the design's. The specimen is
+ * the unit the chrome puts on a page of paper; a design is a source of one or
+ * more of them.
+ */
+export function resolveFrame(frame: Frame | undefined): ResolvedFrame | null {
+  if (frame === undefined || frame === 'page') return null
+  if (frame === 'widget') return WIDGET_DEFAULTS
+  return {
+    width: frame.width ?? WIDGET_DEFAULTS.width,
+    // Null and not a colour: the chrome paints the themed product ground, which
+    // is a different answer in light and dark and cannot be written as one hex.
+    ground: frame.ground ?? null,
+    pad: frame.pad ?? WIDGET_DEFAULTS.pad,
+  }
+}
+
+/** The design's own frame — what its specimens fall back to. */
+export function frameOf(meta: Meta | undefined | null): ResolvedFrame | null {
+  return resolveFrame(meta?.frame)
+}
+
+/**
+ * Every specimen a design produces, as the chrome wants them.
+ *
+ * A design with no `specimens` export produces exactly one — itself — and that
+ * is what keeps every existing design working: one design, one specimen, one
+ * frame, unchanged. This returns null for that case; `key` is what the frame's
+ * `?i=` carries for the rest.
+ */
+export type SpecimenCell = {
+  /** The `?i=` this specimen answers to. Always a name — see `BenchCell`, whose
+   *  `specimen` is null for the design that produces exactly itself. */
+  key: string
+  name: string
+  claim: string | null
+  why: string | null
+  /**
+   * Never null — **a specimen is a widget.** The whole reason to produce several
+   * is that each is small enough to sit beside the others at true size, and a
+   * page is the one thing that cannot. A design whose candidates are pages wants
+   * to be several designs: pages do not tile, and each one wants its own claim
+   * and its own argument, which is what a design has and a specimen does not.
+   * `checkSpecimens` says so; this is where the rule is enforced.
+   */
+  frame: ResolvedFrame
+  /**
+   * Scopes belonging to a *sibling* — what `forCell` drops when the handoff is
+   * this one. Computed across the whole set, because "claimed by someone else"
+   * is not a question a specimen can answer about itself.
+   */
+  drop: readonly string[]
+}
+
+export function specimensOf(meta: Meta | undefined | null, specimens: Specimens | undefined) {
+  const own = frameOf(meta)
+  const entries = Object.entries(specimens ?? {})
+  if (entries.length === 0) return null
+
+  // Scope → the specimen claiming it. A scope claimed twice is reported by
+  // `checkSpecimens`; here the later claim simply wins, so the set still
+  // resolves to something rather than half-dropping the scope for everyone.
+  const owner = new Map<string, string>()
+  for (const [key, specimen] of entries) {
+    for (const scope of specimen.scopes ?? []) owner.set(scope, key)
+  }
+
+  return entries.map(([key, specimen]): SpecimenCell => {
+    // A specimen falls back to the design's frame first — a design saying
+    // `frame: { width: 260 }` once should not repeat it on all four states — and
+    // only then to the widget defaults. `=== undefined` rather than `??`,
+    // because `resolveFrame` returns null for *both* "undeclared" and "a page",
+    // and a specimen that declared a page must not silently inherit a width.
+    const frame =
+      (specimen.frame === undefined ? own : resolveFrame(specimen.frame)) ?? WIDGET_DEFAULTS
+    return {
+      key,
+      name: specimen.name?.trim() || titleCase(key),
+      claim: specimen.claim?.trim() || null,
+      why: specimen.why?.trim() || null,
+      frame,
+      drop: [...owner].filter(([, held]) => held !== key).map(([scope]) => scope),
+    }
+  })
 }
 
 /**
@@ -150,17 +333,23 @@ export type Meta = {
  * argue with is the thing this export exists to prevent — rather than as a gap
  * to quietly close up.
  */
-export function describe(variantName: string, meta: Meta | null | undefined) {
+export function describe(designName: string, meta: Meta | null | undefined) {
   return {
-    name: meta?.name?.trim() || titleCase(variantName),
+    name: meta?.name?.trim() || titleCase(designName),
     claim: meta?.claim?.trim() || null,
     why: meta?.why?.trim() || null,
   }
 }
 
-/** Resolve a variant's declared floor, in px. Zero means "no claim, show everything". */
+/**
+ * Resolve a design's declared floor, in px. Zero means "no claim, show everything".
+ *
+ * Zero for a widget whatever it declared: a floor is a statement about the
+ * viewport, and a widget has none. `checkFrame` reports the contradiction rather
+ * than this silently swallowing it.
+ */
 export function minWidthOf(meta: Meta | undefined | null): number {
-  if (!meta) return 0
+  if (!meta || frameOf(meta)) return 0
   if (typeof meta.minWidth === 'number') return meta.minWidth
   return meta.desktopOnly ? 1024 : 0
 }
@@ -327,4 +516,47 @@ export function sectionsOf(controls: Controls): Section[] {
   }
 
   return root.entries.length > 0 ? [root, ...scopes] : scopes
+}
+
+/**
+ * The values one widget on the sheet is actually rendering from — its handoff.
+ *
+ * A design is one manifest and one saved state however many specimens it
+ * produces, which is exactly what makes a comparison between them fair: they
+ * cannot drift apart. The cost is that the object holds every candidate's knobs
+ * at once, and that excess is invisible in a render — so an artifact copied
+ * whole says more than it means, and whoever implements from it cannot tell
+ * which half applies.
+ *
+ * Three rules, all of them silently wrong if guessed at:
+ *
+ *   1. **Only knobs the manifest still declares survive.** A value left over
+ *      from a knob that has since been deleted never reached the design, so
+ *      carrying it out would record something that was never rendered.
+ *   2. **Unscoped root controls are never dropped.** They are the globals. They
+ *      applied to every specimen, which is what made the comparison fair.
+ *   3. **A scope nobody claims is kept.** `label`, `field`, `value` belong to
+ *      everyone. The rule is *drop what a sibling claims*, so the failure mode
+ *      is including too much rather than too little.
+ *
+ * And the fourth, which lives at the call sites rather than here: **filtering
+ * the handoff is not filtering the render.** Every specimen keeps drawing.
+ * Hiding the others would spend the side-by-side, which is the only thing this
+ * tool has that a component explorer does not.
+ */
+export function forCell(controls: Controls, values: Values, drop: readonly string[]): Values {
+  const dropped = new Set(drop)
+  const out: Values = {}
+
+  for (const [key, value] of Object.entries(values)) {
+    const node = controls[key]
+    // Rule 1.
+    if (node === undefined) continue
+    // Rule 2, expressed as a shape question: only a scope can be dropped, so a
+    // root control sharing a name with a claimed scope is still a global.
+    if (dropped.has(key) && !isControl(node)) continue
+    out[key] = value
+  }
+
+  return out
 }

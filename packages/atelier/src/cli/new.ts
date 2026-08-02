@@ -5,7 +5,7 @@ import {
   currentMonth,
   discover,
   findAtelierDir,
-  nextVersion,
+  nextRound,
   slugify,
   TEMPLATES,
 } from '../lib/paths.ts'
@@ -41,11 +41,11 @@ function seedsFrom(names: string[], count: string | undefined): Seed[] {
     .map((letter) => ({ stem: letter, display: titleCase(letter) }))
 }
 
-export function newProject(argv: string[], cwd: string): void {
+export function newStudy(argv: string[], cwd: string): void {
   const { flags, positional } = parseArgs(argv, { booleans: ['empty'] })
   const raw = positional[0]
   if (raw === undefined) {
-    throw new Error('usage: atelier new <project-name> [--count 3 | --names a,b,c] [--empty]')
+    throw new Error('usage: atelier new <study-name> [--count 3 | --names a,b,c] [--empty]')
   }
 
   const slug = slugify(raw)
@@ -59,16 +59,16 @@ export function newProject(argv: string[], cwd: string): void {
 
   // Running `new` against a name that already exists *is* the "another round"
   // gesture — there is nothing else it could sensibly mean, and a mistyped name
-  // makes a new project rather than colliding with one.
-  const existingProject = discover(dir).find((p) => p.slug === slug)
-  const month = existingProject?.month ?? currentMonth()
-  const version = nextVersion(existingProject)
-  const versionDir = path.join(dir, month, slug, version.dir)
+  // makes a new study rather than colliding with one.
+  const existingStudy = discover(dir).find((p) => p.slug === slug)
+  const month = existingStudy?.month ?? currentMonth()
+  const round = nextRound(existingStudy)
+  const roundDir = path.join(dir, month, slug, round.dir)
 
-  if (fs.existsSync(versionDir)) {
-    throw new Error(`${month}/${slug}/${version.dir} already exists — add files to it directly`)
+  if (fs.existsSync(roundDir)) {
+    throw new Error(`${month}/${slug}/${round.dir} already exists — add files to it directly`)
   }
-  fs.mkdirSync(versionDir, { recursive: true })
+  fs.mkdirSync(roundDir, { recursive: true })
 
   const seeds = seedsFrom(
     asList(flags['names']).map((entry) => String(entry)),
@@ -77,9 +77,9 @@ export function newProject(argv: string[], cwd: string): void {
   const created: string[] = []
 
   if (flags['empty'] !== true) {
-    const template = fs.readFileSync(path.join(TEMPLATES, 'variant.tsx'), 'utf8')
+    const template = fs.readFileSync(path.join(TEMPLATES, 'design.tsx'), 'utf8')
     for (const { stem, display } of seeds) {
-      const file = path.join(versionDir, `${stem}.tsx`)
+      const file = path.join(roundDir, `${stem}.tsx`)
       fs.writeFileSync(
         file,
         template
@@ -92,12 +92,12 @@ export function newProject(argv: string[], cwd: string): void {
   }
 
   const opening =
-    existingProject === undefined
-      ? `${slug} ${version.name}`
-      : `round ${version.name} of ${slug}, alongside ${existingProject.versions.map((v) => v.name).join(', ')}`
+    existingStudy === undefined
+      ? `${slug} ${round.name}`
+      : `round ${round.name} of ${slug}, alongside ${existingStudy.rounds.map((v) => v.name).join(', ')}`
 
   console.log(`\n  ${opening}`)
-  console.log(`  ${path.relative(path.dirname(dir), versionDir)}\n`)
+  console.log(`  ${path.relative(path.dirname(dir), roundDir)}\n`)
   for (const file of created) console.log(`    ${path.basename(file)}`)
   console.log(`\n  Edit those, then:  atelier dev\n`)
 }

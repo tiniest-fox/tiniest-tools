@@ -6,12 +6,12 @@ import react from '@vitejs/plugin-react'
 import type { Alias, InlineConfig } from 'vite'
 import { readUserConfig, type UserConfig } from '../lib/hostConfig.ts'
 import { APP_ROOT, hostRoot, PKG_ROOT } from '../lib/paths.ts'
-import { atelierPlugin, type OnSaved } from './plugin.ts'
+import { atelierPlugin, hostModulesPlugin, type OnSaved } from './plugin.ts'
 
 const require = createRequire(import.meta.url)
 
 /**
- * Variant files live in the host repo, so bare `react` imports inside them would
+ * Design files live in the host repo, so bare `react` imports inside them would
  * resolve against the host's node_modules — a second React instance, and every
  * hook throws. Pin every React entry point to the copy the harness renders with.
  *
@@ -36,7 +36,7 @@ const SCAN_GLOB = '**/*.{tsx,ts,jsx,js,css}'
  * Every directory the host repo has opted into, as a Tailwind source.
  *
  * Tailwind never follows imports — candidates come from filesystem globs and
- * from nothing else, so a class name that lives in a host file a variant imports
+ * from nothing else, so a class name that lives in a host file a design imports
  * live is invisible unless that file is inside a `@source`. Which is how a round
  * against a repo with its own `@theme` renders as a wireframe: the tokens are
  * present, the utilities that use them were never generated, and nothing says so.
@@ -68,7 +68,7 @@ function hostSources(dir: string, userConfig: UserConfig): string[] {
 
 /**
  * Tailwind v4 infers what to scan from the entry stylesheet's location, and ours
- * lives in the package. Generate an entry next to the variants instead so
+ * lives in the package. Generate an entry next to the designs instead so
  * `@source` can point at them with an absolute path.
  */
 function writeEntryCss(dir: string, userConfig: UserConfig): string {
@@ -115,7 +115,7 @@ function writeEntryCss(dir: string, userConfig: UserConfig): string {
     ...hostSources(dir, userConfig),
     // The theme toggle sets .dark on the frame, so `dark:` must key off the class
     // rather than Tailwind v4's default prefers-color-scheme.
-    '@custom-variant dark (&:where(.dark, .dark *));',
+    '@custom-design dark (&:where(.dark, .dark *));',
     '',
   ].join('\n')
 
@@ -135,10 +135,17 @@ export function createViteConfig({ dir, port, onSaved }: ViteConfigOptions): Inl
     replacement: path.resolve(hostRoot(dir), replacement),
   }))
 
+  /*
+   * The directories a bare specifier gets a second chance from — see
+   * `hostModulesPlugin`. The alias targets, plus the host root for the common case
+   * where the repo is not a monorepo and declared its dependencies at the top.
+   */
+  const hostRoots = [...new Set([...userAlias.map((entry) => entry.replacement), hostRoot(dir)])]
+
   return {
     configFile: false,
     root: APP_ROOT,
-    // Vite treats the app dir as the project, so it would look for a .env and a
+    // Vite treats the app dir as the study, so it would look for a .env and a
     // cache dir in the package. Keep all writable state inside the host repo.
     cacheDir: path.join(dir, '.cache', 'vite'),
     envFile: false,
@@ -146,6 +153,8 @@ export function createViteConfig({ dir, port, onSaved }: ViteConfigOptions): Inl
     appType: 'mpa',
     plugins: [
       atelierPlugin({ dir, cssEntry: entryCss, onSaved }),
+      // No `enforce`, deliberately: it must run after `vite:resolve` has failed.
+      hostModulesPlugin(hostRoots),
       // The dep cache lives under .atelier, which the React plugin would
       // otherwise run Babel over.
       react({ exclude: [/[\\/]\.cache[\\/]/] }),
@@ -153,7 +162,7 @@ export function createViteConfig({ dir, port, onSaved }: ViteConfigOptions): Inl
     ],
     resolve: {
       alias: [
-        // Variants sit at whatever depth .atelier happens to nest them at, so a
+        // Designs sit at whatever depth .atelier happens to nest them at, so a
         // bare specifier saves the import line from counting directory levels —
         // `../../atelier` today, `../../../atelier` once rounds are a directory.
         // The relative form keeps working; this is an addition, not a swap.
@@ -166,7 +175,7 @@ export function createViteConfig({ dir, port, onSaved }: ViteConfigOptions): Inl
       port,
       strictPort: false,
       fs: {
-        // Variants, the harness, and the package's node_modules all sit outside root.
+        // Designs, the harness, and the package's node_modules all sit outside root.
         allow: [APP_ROOT, PKG_ROOT, dir, hostRoot(dir)],
       },
     },

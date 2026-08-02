@@ -5,6 +5,10 @@ gallery chrome, `templates/` is what gets seeded into a host repo. `.atelier/` i
 scratch space for exploration: gitignored, but force-added here on purpose, because
 this repo's own mockups are the record of how the chrome was decided.
 
+The vocabulary is settled and written down once, in `docs/terms.md` — **study → round
+→ design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read
+it before naming anything new.
+
 **Run `pnpm verify` before you say something is done.** It is `oxfmt --check`, then
 `tsc` over both halves, then oxlint type-aware, then knip, and it is required to be
 silent — there is no test suite here to fall back on. Everything is TypeScript and
@@ -18,14 +22,14 @@ if you turn a rule off, say why in the config next to it, the way the others do.
 
 ## This is a work in progress
 
-The conventions in `templates/SKILL.md` and the seed variant are provisional. They were
+The conventions in `templates/SKILL.md` and the seed design are provisional. They were
 written fast, they are incomplete, and several of them encode a default nobody actually
 decided on. Treat them as a draft you are helping to edit, not as a spec.
 
 So when using atelier here:
 
 - **Be sceptical of what the tooling implies.** The two-export contract, the seed
-  variant, and the headless `atelier shot` review loop all exert quiet pressure toward
+  design, and the headless `atelier shot` review loop all exert quiet pressure toward
   one kind of design — static specimens, with every state turned into a knob. Notice
   when you are following a groove rather than a decision, and say which it was.
 - **Push back before building, not after.** If a request is open to more than one
@@ -46,10 +50,10 @@ So when using atelier here:
   component-testing skill, deliberately not kept: there is no test suite here, and a
   skill arguing for one is a decision nobody has made. Do not re-add it by re-running
   that command without saying so.
-- **Navigate by URL — the chrome is addressable.** `?up=1` is the index, `?p=<round>`
-  an exploration, `?v=<variant>` a design in focus, `?s=` a specific set of knob
+- **Navigate by URL — the chrome is addressable.** A bare URL is the library, `?p=<round>`
+  a round's grid, `?d=<design>` a design in focus, `?s=` a specific set of knob
   values. Both refs are loose, the same way the CLI's are — `?p=checkout` is that
-  exploration's newest round and `?v=ledger` is a design by name — and both are
+  study's newest round and `?d=ledger` is a design by name — and both are
   rewritten to their full ids once the page loads, so what you copy out of the bar is
   unambiguous. That also means `?p=<slug>` is "the latest round" only at the moment you
   open it, not across a reload. Every screen has an address, so reaching one is a `goto`

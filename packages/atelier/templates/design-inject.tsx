@@ -6,7 +6,7 @@ __TARGET_IMPORT_LINE__
 /**
  * __NAME__ — a direction for "__PROJECT__".
  *
- * This variant changes `__TARGET__` *inside* the real `__HOST__`. Neither file is
+ * This design changes `__TARGET__` *inside* the real `__HOST__`. Neither file is
  * copied and neither is edited: `__HOST__` is imported live, so what you see is
  * what the app renders, and `__TARGET__` is imported only so a rule can match on
  * its identity. Everything below `__HOST__` goes through that rule, including the
@@ -25,7 +25,7 @@ export const meta = defineMeta({
 export const controls = defineControls({
   // The knobs belong to the thing you are replacing, not to the host. The host
   // is context — if you find yourself adding a knob for it, you are designing a
-  // different project.
+  // different study.
   radius: { type: 'range', min: 0, max: 24, step: 1, unit: 'px', default: 8 },
   accent: { type: 'color', default: '#4f46e5' },
 })
@@ -59,7 +59,7 @@ function __REPLACEMENT__({
   )
 }
 
-export default function Variant({ radius, accent }: Props<typeof controls>) {
+export default function Design({ radius, accent }: Props<typeof controls>) {
   /*
    * In the body, not at module scope — that is what lets the replacement close
    * over the current knob values. The harness keeps the element type stable

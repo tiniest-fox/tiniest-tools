@@ -16,7 +16,7 @@ also a declared control scope as a problem:
 So pointing a screenshot at a region costs you an invented knob group. In that round the
 specimen chrome wanted to crop to the hero icon and to the wordmark lockup — neither of
 which is a thing anyone tweaks, and neither of which should appear in the panel. The
-warning fired on every variant, on every shot, for the whole round.
+warning fired on every design, on every shot, for the whole round.
 
 It is only a warning: the crop is produced and the PNG is written. That is arguably worse
 than failing, because the useful thing works while telling you off for doing it.
@@ -42,19 +42,144 @@ Either way `templates/SKILL.md` needs a line under the `--scope` row of the look
 saying what you are allowed to tag, because right now it teaches `--scope` as the cheap
 look and teaches `data-atelier` as a scope-only obligation, and never reconciles them.
 
-## The seed variant teaches percentage padding, which breaks nested specimens
+## `--scope` has shrunk to a much narrower flag than it reads as
 
-Cost a full round of screenshots to find. A tile drawn as
-`{ width: size, height: size, padding: '19%' }` looks correct in isolation and correct in
-a flex column that shrink-wraps it — percentage padding resolves against the *containing
-block's* width, which in that case is the element's own. Put the same tile inside anything
-wider (a 218px mock tab strip) and the padding resolves against the parent: 41px of
-padding inside a 16px box, content box collapses to zero, and the component renders as a
-correctly-coloured empty square. It reads as "the mark failed to draw", not as a layout
-bug, so the hunt starts in the wrong place.
+Read with the entry above, which it changes the answer to. Two things now do most of what
+`--scope` was for, and neither needs a tag: a widget-framed design is captured at its own
+box because `meta.frame` says how wide and the frame reports how tall, and `--specimen`
+picks one widget out of a set. What is left for `--scope` is cropping to *part* of one
+specimen — a hero icon inside a lockup — which is a real thing to want and a fraction of
+what the flag's name promises.
 
-The seed variant leans on `%` and `em` freely, which is right for a page and wrong for
-anything that gets composed at several sizes. A sentence in the skill's rules — *a
-specimen that renders itself at more than one size should compute from the size, not from
-a percentage* — would have saved the round. Small, but it is exactly the class of thing
-`templates/SKILL.md` is supposed to carry.
+So the entry above probably resolves by **shrinking** `--scope` rather than widening it:
+if it only ever means "part of one specimen", the tag-with-no-scope check has less to
+answer for, and a separate `data-atelier-crop` starts looking like the honest shape after
+all. Re-read after using `--specimen` for a round or two; the case for option 1 there was
+built when `--scope` was carrying work that has since moved.
+
+## A widget still thumbnails as a page on the index
+
+`ExplorationsIndex` spans every study and never imports a design, so it has no `meta` to
+read a frame off — the manifest is built in Node from the filesystem, which is why
+`atelier brief` boots a browser to get at `meta` at all. A widget therefore renders as a
+speck in a scaled-down page in the three-thumb strip.
+
+Bounded, because the common path there is the saved PNG rather than a live frame. Two ways
+out, neither free: put the frame in the manifest (needs the CLI to parse a `.tsx`, and its
+entire parsing budget today is one regex — see `IMPORT_RE`), or have the index render
+lazily from an imported module the way the exploration screen does (needs the index to load
+every study's modules, which is what it was built to avoid).
+
+## `atelier new` should carry the round's fixtures forward
+
+First of three entries about fixtures, and the word covers three different problems. The
+skill only means the first of them:
+
+| | today |
+|---|---|
+| **domain sample data** — the rows a design draws | a literal in `shared.tsx`, carried between rounds by hand (this entry) |
+| **harness props** — what a live host needs to render at all | hand-written per round (next entry) |
+| **a host that fetches its own data** | nothing at all (entry after that) |
+
+Worth settling once, because it keeps coming back as *"should fixtures be a JSON blob the
+harness loads?"*: **no**, and `templates/SKILL.md:719` has already decided the general
+version of it. The furniture is the ground; the contexts a round is actually about belong
+to the round. Fixtures are contexts. They are also the one thing in a round that is pure
+host domain, and the package has no domain — which is exactly why `Sheet` could move into
+`app/lib/furniture.tsx` and a `runs` array cannot follow it. On top of that, a `.tsx`
+literal is typed, holds JSX and functions, and carries the comments saying *why* a row
+exists; `.atelier/2026-08/design-tabs/2026-08-01-v1/shared.tsx:7-11` is four rows chosen
+to break the layout and a paragraph explaining that, which is the payload. JSON drops all
+of it.
+
+So the residue is not a format, it is a copy. `templates/SKILL.md:50-63` already says a new
+round "almost always keeps the previous round's `shared.tsx` and `_`-prefixed files",
+teaches the `cp` gesture, and calls retyping a 20KB `shared.tsx` the single most expensive
+habit available here. `.atelier/2026-08/handoff-copy/` is five rounds whose `shared.tsx`
+runs 180 → 198 → 247 → 247 → 287 lines, so it does get carried — by a shell command the
+agent has to remember, which is the one thing a context clear reliably destroys.
+
+Two ways out:
+
+1. **Carry by default.** `atelier new` against an existing study copies the previous
+   round's non-design files, `--fresh` to opt out. The exclusion rule already exists as
+   `IGNORED_VARIANT` (`src/lib/paths.ts:109`) — carry exactly what it excludes, so there
+   stays one definition of "not a design". `src/cli/new.ts:63-71` already finds the
+   previous round; the copy goes in beside the seeding, byte-for-byte, with no rewriting,
+   because a carried `shared.tsx` starts as the record of what the last round used.
+2. `--carry` as an opt-in flag. Leaves the failure intact: the agent that forgot `cp` is
+   the agent that will not pass the flag.
+
+Recommend 1. Note the two edges — a first round has nothing to carry from, and `--empty`
+is about seeding designs, not about the fixtures, so it should still carry.
+
+If it ships, `templates/SKILL.md:50-63` loses the `cp` recipe and gains a sentence saying
+the files come across on their own.
+
+## Nothing helps you feed a live host its props
+
+`.atelier/2026-08/design-tabs/2026-08-01-v1/shared.tsx:45-87` is the exhibit: a `Chrome`
+wrapper whose entire job is handing the real `Header` twenty-odd props so that it will
+render — `onTheme={() => {}}`, `viewportLabel="Full"`, `zooms={NUMS}`, `zoomLabel="100%"`.
+None of it is design. All of it was read out of `Header.tsx` and typed by hand. And
+`templates/design-inject.tsx:82-83` ends the seeded design at `return <__HOST__ />`
+under a comment telling you to give the host realistic props — naming the work at the
+exact moment it declines to help with it.
+
+This is the row where *automatic* is a real idea rather than a wish, because the host's
+props type already says what is needed. Three ways out, and the price is the whole story:
+
+1. **A skill section, not a feature.** The agent is already reading the host file to write
+   the injection rule; what is missing is a line telling it to read the props type too,
+   and what a good harness looks like — callbacks as no-ops, arrays holding the cases that
+   break the layout, one required prop per branch the design has to see. Free.
+2. **Seed the prop object from the type**, so `atelier inject` emits a filled-in call.
+   Costly in a way that has to be said out loud: `adopt` and `inject` do all their source
+   analysis with one regex (`IMPORT_RE`, `src/cli/adopt.ts:113`) and `typescript` is a
+   devDependency. A real props type means a checker in `dependencies`, resolving the host
+   repo's own tsconfig, on a tool whose current parsing budget is that regex.
+3. Do nothing, and pay for a fresh `Chrome` every closed-space round.
+
+Recommend 1 now and leave 2 unbuilt until a second repo has hit this — the seeded object
+is only worth its dependency if it is right often enough to edit rather than replace, and
+one round is not enough evidence.
+
+One thing to record either way: an injection round imports its host **live**, so a
+`Chrome` rots when the host's props change — the round stops rendering. That is in real
+tension with `.atelier/CLAUDE.md`'s "do not refactor old explorations to match the app",
+and nothing resolves it today. A round that injects is not frozen and does not say so.
+
+`templates/SKILL.md` has no guidance on harness props at all. Its "Fixtures must include
+what breaks layouts" rule (`:856`) is about content, and says nothing about the props a
+live host needs in order to exist.
+
+## A host that fetches its own data has no answer
+
+Invisible here and fatal in a real repo. atelier's own `app/` has no data layer, so every
+round in `.atelier/` gets away with props; the first host component that calls a hook,
+reads a context or hits a store renders empty or throws, and `atelier shot` is headless so
+it fails there too, without saying why. This is the row Storybook needed two mechanisms
+for, neither of them a fixture: MSW for network, and module mocking in SB8 for data layers
+— both added because prop-level fixtures never reach a component that fetches for itself.
+
+Most of it is already solved and merely unwritten:
+
+1. **Inject the fetching leaf.** `inject([[Sidebar, () => <SidebarView rows={rows} />]])`
+   works today — injection matches on component identity, so the component that fetches is
+   as replaceable as the one that draws. It is strictly more capable than a decorator
+   here, and it lands on the existing seams argument (`templates/SKILL.md:409`) from a new
+   direction: **a component that fetches is a seam**. Free, and the recommendation.
+2. **Wrap in providers.** For provider-shaped context there is no mechanism to build — the
+   design body returns `<Providers><Host /></Providers>` and that is all. Needs a
+   sentence, not a feature.
+3. **Round-local module mocking**, for what 1 and 2 genuinely cannot reach: a module-scope
+   `fetch`, an imported singleton, anything inside a prebundled `node_modules` dependency
+   (`templates/SKILL.md:344` already says injection cannot reach those).
+
+If 3 is ever built it **must be round-local**. `atelier.config.json`'s `css` key already
+applies to every round in the repo including finished ones, and `templates/SKILL.md:245`
+calls that out as re-styling the archive. A repo-wide mock or fixture alias is that
+problem again and worse, because data changes shape more often than styles do: it would
+silently break rounds that exist to be frozen records, and `templates/SKILL.md:877` sells
+a round as self-contained precisely so that cannot happen. Reject the repo-wide version
+explicitly when writing this up — it is the shape everyone proposes first.

@@ -5,13 +5,19 @@ import { isRecord } from '../lib/json.ts'
 /** One knob, flattened out of the manifest for reading rather than rendering. */
 export type Knob = { type: string; default: unknown }
 
-/** One injection rule, as the variant registered it and as it actually landed. */
+/** One injection rule, as the design registered it and as it actually landed. */
 export type Injection = { label: string; hits: number }
 
-export type VariantManifest = {
+export type DesignManifest = {
   meta: Record<string, unknown>
   /** Scopes arrive dotted — `heading.size` — which is also how `--set` names them. */
   knobs: Record<string, Knob>
+  /**
+   * The specimens this design produces, when it produces more than one. Empty
+   * for the ordinary case of a design that is one widget — which is most of
+   * them. A widget is the scale; a specimen is one exhibit of it.
+   */
+  specimens: string[]
   /**
    * What this design changes inside components it does not own. In the brief
    * because it is otherwise invisible: the round's `.tsx` files are what a
@@ -46,7 +52,7 @@ declare const window: {
 }
 
 /**
- * Reads a variant's `meta` and `controls` by loading it in the browser.
+ * Reads a design's `meta` and `controls` by loading it in the browser.
  *
  * Importing the module from Node would be lighter and does not work: the config
  * pins React to the package's CJS copies, and Vite's SSR runner inlines them and
@@ -57,18 +63,18 @@ declare const window: {
 export async function readManifest(
   browser: Browser,
   baseUrl: string,
-  variantId: string,
-): Promise<VariantManifest> {
+  designId: string,
+): Promise<DesignManifest> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   const failures: string[] = []
   page.on('pageerror', (err) => failures.push(err.message))
 
   try {
-    await page.goto(`${baseUrl}/frame.html?v=${encodeURIComponent(variantId)}`, {
+    await page.goto(`${baseUrl}/frame.html?d=${encodeURIComponent(designId)}`, {
       waitUntil: 'load',
     })
     await page.waitForSelector('html[data-atelier-ready]', { timeout: 15_000 }).catch(() => {
-      failures.push('variant did not signal ready within 15s')
+      failures.push('design did not signal ready within 15s')
     })
 
     const empty: { manifest: unknown; inject: unknown; lint: string[] } = {
@@ -80,7 +86,7 @@ export async function readManifest(
       .evaluate(() => ({
         manifest: window.__atelierManifest,
         inject: window.__atelierInject,
-        // A variant that fails to import never signals ready, and the boundary
+        // A design that fails to import never signals ready, and the boundary
         // swallows the reason — so without these a broken round briefs as
         // "timed out", which says nothing about what to fix.
         lint: [...(window.__atelierErrors ?? []), ...(window.__atelierLint ?? [])],
@@ -91,6 +97,9 @@ export async function readManifest(
     return {
       meta: isRecord(manifest['meta']) ? manifest['meta'] : {},
       knobs: flatten(manifest['controls']),
+      specimens: Array.isArray(manifest['specimens'])
+        ? manifest['specimens'].filter((name) => typeof name === 'string')
+        : [],
       injections: injectionsOf(raw.inject),
       lint: [...raw.lint, ...failures],
     }

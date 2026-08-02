@@ -8,8 +8,16 @@ import { Chevron, Glyph, type GlyphName } from '../Glyph'
  * replacement into the live rail. See `templates/SKILL.md`, "Leave seams where
  * you will want to design".
  */
-// re-exported by PrimaryRail; declared here so Cell stands alone
-export type Screen = 'index' | 'exploration' | 'focus'
+/*
+ * re-exported by PrimaryRail; declared here so Cell stands alone.
+ *
+ * Three, and `focus` is two things wearing one name: a page on the stage, where
+ * Viewport and Zoom are the design question, or a design's widgets on the
+ * specimen sheet at 1:1, where they are not. The header tells them apart by
+ * `widget` rather than by screen, because both have knobs and both are one
+ * design — the difference is only what sizes it.
+ */
+export type Screen = 'index' | 'grid' | 'focus'
 
 export type MenuOption<T> = {
   label: string

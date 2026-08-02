@@ -12,12 +12,14 @@
 
 import {
   CONTROL_TYPES,
+  frameOf,
   isControl,
   optionsOf,
   type Bundle,
   type ColorOptions,
   type Control,
   type Controls,
+  type Meta,
   type Options,
 } from './controls'
 import type { InjectReport } from './inject'
@@ -141,6 +143,134 @@ function checkSwatches(path: string, options: ColorOptions, issues: string[]) {
     issues.push(
       `${path}.${name}: the panel cannot draw "${swatch}" — give the option a swatch, as { value, swatch }`,
     )
+  }
+}
+
+/**
+ * The `meta` export, checked for things it cannot mean.
+ *
+ * Separate from `checkControls` because it reads the other export. Everything
+ * here is a contradiction rather than a break: the design renders, and something
+ * it asked for is being quietly ignored — which is the failure class this file
+ * exists for.
+ */
+export function checkMeta(meta: unknown): string[] {
+  const issues: string[] = []
+  if (!isObject(meta)) return issues
+
+  // `unknown` in, per the note at the top of this file: `meta` is hand-written,
+  // so `Meta` is a claim about it and this is where the claim gets checked. The
+  // read is narrowed here and `frameOf` gets a value it can trust.
+  const declared: Meta = meta
+  const frame = frameOf(declared)
+
+  if (frame === null) return issues
+
+  if (declared.minWidth !== undefined || declared.desktopOnly === true) {
+    const said =
+      declared.desktopOnly === true ? 'desktopOnly' : `minWidth: ${String(declared.minWidth)}`
+    issues.push(
+      `meta.${said} on a widget does nothing — a floor is a claim about a viewport, and a widget has none`,
+    )
+  }
+  if (!(frame.width > 0)) issues.push('meta.frame.width must be a positive number')
+  if (!(frame.pad >= 0)) issues.push('meta.frame.pad must be zero or more')
+  if (frame.ground !== null && !isColor(frame.ground)) {
+    issues.push(`meta.frame.ground: "${frame.ground}" is not a colour`)
+  }
+
+  return issues
+}
+
+/**
+ * The `specimens` export — a design that produces several widgets.
+ *
+ * Every one of these ends with something missing from a bench rather than an
+ * error: a specimen that cannot render is a blank page of paper among four good
+ * ones, which reads as the design's fault.
+ */
+export function checkSpecimens(specimens: unknown, controls: Controls): string[] {
+  const issues: string[] = []
+  if (specimens === undefined) return issues
+  if (!isObject(specimens)) {
+    issues.push('specimens must be an object of named specimens')
+    return issues
+  }
+
+  const entries = Object.entries(specimens)
+  if (entries.length === 0) {
+    issues.push('specimens is empty — a design with none should export a component instead')
+  }
+
+  // Scope → the specimen that claimed it, so a second claim can name the first.
+  const owner = new Map<string, string>()
+
+  for (const [key, value] of entries) {
+    if (!isObject(value)) {
+      issues.push(`specimens.${key}: not a specimen`)
+      continue
+    }
+    const specimen: { render?: unknown; frame?: unknown; scopes?: unknown } = value
+    if (typeof specimen.render !== 'function') {
+      issues.push(`specimens.${key}: no render — a specimen is { render } plus what to call it`)
+    }
+    // Its own frame is optional, but a declared one still has to be a frame —
+    // and must not be a page. Several things at true size beside each other is
+    // what the layer is *for*, and a page is the one thing that cannot be.
+    if (specimen.frame !== undefined) {
+      const named = specimen.frame
+      if (named === 'page') {
+        issues.push(
+          `specimens.${key}.frame: a specimen is a widget — pages do not sit beside each other at size. Candidates that are whole pages want to be separate designs, where each gets its own claim and reasoning`,
+        )
+      } else if (named !== 'widget' && !isObject(named)) {
+        issues.push(`specimens.${key}.frame: expected 'widget' or { width, ground, pad }`)
+      }
+    }
+    checkSpecimenScopes(key, specimen.scopes, controls, owner, issues)
+  }
+
+  return issues
+}
+
+/**
+ * One specimen's claimed scopes, against the manifest that has to contain them.
+ *
+ * Every one of these ends in a wrong handoff rather than a broken screen, which
+ * is the class of failure this file exists for: a claimed scope that does not
+ * exist drops nothing, and a scope claimed twice is dropped for whichever
+ * specimen is read second — so the artifact is quietly missing a decision.
+ */
+function checkSpecimenScopes(
+  key: string,
+  scopes: unknown,
+  controls: Controls,
+  owner: Map<string, string>,
+  issues: string[],
+) {
+  if (scopes === undefined) return
+  if (!Array.isArray(scopes)) {
+    issues.push(`specimens.${key}.scopes: expected a list of scope names`)
+    return
+  }
+
+  for (const scope of scopes as unknown[]) {
+    if (typeof scope !== 'string') {
+      issues.push(`specimens.${key}.scopes: a scope is named by a string`)
+      continue
+    }
+    const node = controls[scope]
+    if (node === undefined) {
+      issues.push(`specimens.${key}.scopes: no scope called "${scope}" in this manifest`)
+    } else if (isControl(node)) {
+      issues.push(
+        `specimens.${key}.scopes: "${scope}" is a control, not a scope — an unscoped knob is a global and belongs to every specimen`,
+      )
+    }
+
+    const held = owner.get(scope)
+    if (held === undefined) owner.set(scope, key)
+    else issues.push(`specimens: "${scope}" is claimed by both ${held} and ${key}`)
   }
 }
 

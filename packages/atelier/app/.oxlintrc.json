@@ -35,11 +35,11 @@
 //        which is the one thing `??` cannot say. On objects it stays an error.
 //      * `promise/always-return` — a `.then` in an effect runs for what it sets, and
 //        `return undefined` at the end of one states nothing.
-//      * `iframe-missing-sandbox` — the variant frame has to run the design's scripts
+//      * `iframe-missing-sandbox` — the design frame has to run the design's scripts
 //        and postMessage its parent. A sandbox granting both grants everything, so it
-//        would be a comment pretending to be a control. What actually contains a variant
+//        would be a comment pretending to be a control. What actually contains a design
 //        is that it is a local file the user asked to render.
-//      * `no-console` allows `warn`. A variant's manifest problems are notes to whoever
+//      * `no-console` allows `warn`. A design's manifest problems are notes to whoever
 //        is writing it, and the console is the only channel the viewer has to them —
 //        putting them in the chrome would show them to the person least able to act.
 //        `console.log` stays banned.
@@ -50,7 +50,7 @@
 // in this directory that can put a wrong value on screen and say nothing. Narrow them.
 //
 // `import/no-default-export` is inherited and NOT relaxed — every component here is a
-// named export already, and a default export is what a *variant* uses. Keeping the two
+// named export already, and a default export is what a *design* uses. Keeping the two
 // apart is worth one line.
 {
   "$schema": "../node_modules/oxlint/configuration_schema.json",

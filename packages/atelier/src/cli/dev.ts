@@ -5,7 +5,7 @@ import { discover, requireAtelierDir } from '../lib/paths.ts'
 import type { Hooks } from '../vite/server.ts'
 import { startServer } from '../vite/server.ts'
 import { ensureInit } from './init.ts'
-import { captureVariant } from './shot.ts'
+import { captureDesign } from './shot.ts'
 
 /** One browser for the whole session; started on the first Save, not before. */
 function lazyBrowser(): { get: () => Promise<Browser>; close: () => Promise<void> } {
@@ -29,11 +29,11 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   // Refresh the generated helper and the skill doc on the command you run every
   // session. Both used to update only on `init`, so a repo that had already been
   // set up quietly kept an atelier.ts predating whatever the package now ships —
-  // and variants written against the newer contract would not typecheck.
+  // and designs written against the newer contract would not typecheck.
   // ensureInit compares contents and only writes on a difference.
   ensureInit(path.dirname(dir))
 
-  const projects = discover(dir)
+  const studies = discover(dir)
 
   const browser = lazyBrowser()
   const hooks: Hooks = {}
@@ -49,10 +49,10 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   hooks.onSaved =
     flags['no-shot'] === true
       ? null
-      : async ({ variantId, values, savedDir, name }) => {
-          const { out } = await captureVariant(await browser.get(), {
+      : async ({ designId, values, savedDir, name }) => {
+          const { out } = await captureDesign(await browser.get(), {
             baseUrl: url,
-            variantId,
+            designId,
             values,
             width: 1280,
             height: 900,
@@ -61,6 +61,9 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
             // shots are priced by the pixel and default to 1.
             dpr: 2,
             scope: null,
+            // The design, not one of its widgets: this is the picture beside the
+            // user's saved JSON, and what they chose was the design.
+            specimen: null,
             theme: 'light',
             fullPage: true,
             // The user asked for this picture of the thing they are looking at.
@@ -70,18 +73,18 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
           return out
         }
 
-  const variantCount = projects.reduce(
-    (n, p) => n + p.versions.reduce((m, v) => m + v.variants.length, 0),
+  const designCount = studies.reduce(
+    (n, p) => n + p.rounds.reduce((m, v) => m + v.designs.length, 0),
     0,
   )
 
   console.log(`\n  atelier  ${url}`)
   console.log(`  watching ${path.relative(cwd, dir) || dir}`)
   console.log(
-    `  ${projects.length} project${projects.length === 1 ? '' : 's'}, ${variantCount} variant${variantCount === 1 ? '' : 's'}\n`,
+    `  ${studies.length} stud${studies.length === 1 ? 'y' : 'ies'}, ${designCount} design${designCount === 1 ? '' : 's'}\n`,
   )
-  if (variantCount === 0) {
-    console.log(`  Nothing to show yet — run \`atelier new <project>\` in another shell.\n`)
+  if (designCount === 0) {
+    console.log(`  Nothing to show yet — run \`atelier new <study>\` in another shell.\n`)
   }
 
   if (flags['open'] === true) {
