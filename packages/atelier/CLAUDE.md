@@ -9,6 +9,14 @@ The vocabulary is settled and written down once, in `docs/terms.md` — **study 
 → design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read
 it before naming anything new.
 
+**Work on `main`.** This is under active development by one person, and the default
+instinct to branch before committing is wrong here: it buys review that nobody is
+going to do and costs a merge. Commit straight to `main` when asked to commit, and
+do not branch unless the change is one you would genuinely want to abandon whole.
+Force-add a round into `.atelier/` when shipped code cites it — a comment saying
+*settled in `.atelier/…`* that points at an untracked directory is a dead reference
+everywhere but the machine it was written on.
+
 **Run `pnpm verify` before you say something is done.** It is `oxfmt --check`, then
 `tsc` over both halves, then oxlint type-aware, then knip, and it is required to be
 silent — there is no test suite here to fall back on. Everything is TypeScript and
