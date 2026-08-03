@@ -442,6 +442,31 @@ function App() {
       ? `${study?.title ?? 'this set'} / ${round?.name ?? ''}`.trim()
       : `${study?.title ?? 'this set'} / ${focusName}`
 
+  /*
+   * Rounds are only worth a rail once there is more than one — a strip holding a
+   * single "v1" tells you nothing you cannot read above.
+   *
+   * The same rail on both screens, and on both a tab means the same thing: show
+   * me that round's grid. In focus that also means leaving the design you are
+   * looking at, which is why the tabs say so — going up a level by clicking the
+   * round you are already in is the one move here that is not reversible by
+   * clicking the thing you just left.
+   */
+  const roundsRail =
+    study && study.rounds.length > 1 ? (
+      <TabRail
+        label="Rounds"
+        activeId={roundId}
+        onSelect={openRound}
+        items={study.rounds.map((v) => ({
+          id: v.id,
+          primary: v.name,
+          trailing: `${v.designs.length}`,
+          title: 'Open this round',
+        }))}
+      />
+    ) : null
+
   const dockProps = {
     side: tweaks.side,
     mode: tweaks.mode,
@@ -550,34 +575,30 @@ function App() {
         onPrompt={copyPrompt}
         promptTarget={promptTarget}
         rail={
-          /* Rounds are only worth a rail once there is more than one — a strip
-             holding a single "v1" tells you nothing you cannot read above. */
-          screen === 'grid' && study && study.rounds.length > 1 ? (
-            <TabRail
-              label="Rounds"
-              activeId={roundId}
-              onSelect={openRound}
-              items={study.rounds.map((v) => ({
-                id: v.id,
-                primary: v.name,
-                trailing: `${v.designs.length}`,
-              }))}
-            />
+          /* Both rails in focus, outermost first: which round you are in, then
+             which of its designs. Two levels of the hierarchy stacked in the
+             order they nest, so the strip nearest the canvas is the one whose
+             tabs change what the canvas draws. */
+          screen === 'grid' ? (
+            roundsRail
           ) : screen === 'focus' ? (
-            <TabRail
-              label="Designs"
-              activeId={focusId}
-              onSelect={openFocus}
-              items={designs.map((v) => {
-                const about = describe(v.name, metaMap[v.id])
-                return {
-                  id: v.id,
-                  primary: about.name,
-                  secondary: about.claim,
-                  title: '← / → to step',
-                }
-              })}
-            />
+            <>
+              {roundsRail}
+              <TabRail
+                label="Designs"
+                activeId={focusId}
+                onSelect={openFocus}
+                items={designs.map((v) => {
+                  const about = describe(v.name, metaMap[v.id])
+                  return {
+                    id: v.id,
+                    primary: about.name,
+                    secondary: about.claim,
+                    title: '← / → to step',
+                  }
+                })}
+              />
+            </>
           ) : null
         }
       />
