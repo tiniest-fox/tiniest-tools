@@ -96,6 +96,17 @@ export type ColorControl = ControlBase & {
   type: 'color'
   /** Present → a fixed palette. Absent → a free picker. */
   options?: ColorOptions
+  /**
+   * With `options`, whether the palette also admits an arbitrary colour — an
+   * "Other" row on the end of the list that opens the OS picker.
+   *
+   * Declare it only when the options resolve to colours. A palette of
+   * `bg-brand-600` hands the design a class name, and an arbitrary hex reaching
+   * the same prop is a broken class rather than a custom colour. The manifest
+   * check objects to `free` on such a palette — `atelier shot` prints it — rather
+   * than letting the design render unstyled with nothing said anywhere.
+   */
+  free?: boolean
   /** A colour, or — when `options` are present — one of their names. */
   default: string
 }

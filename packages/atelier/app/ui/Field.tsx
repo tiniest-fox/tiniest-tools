@@ -170,6 +170,7 @@ export function Field({ name, control, value, onChange, open, onToggle }: Props)
       {control.type === 'color' && (
         <Colour
           options={control.options}
+          free={control.free}
           value={String(value)}
           onChange={onChange}
           open={open}

@@ -77,7 +77,7 @@ survives as a knob is only what is still in the air.
 | type | fields | the component receives |
 |---|---|---|
 | `range` | `min`, `max`, `step?`, `unit?`, `default` | number |
-| `color` | `options?`, `default` | string |
+| `color` | `options?`, `free?`, `default` | string |
 | `enum` | `options`, `default?` | string, or the bundle it names |
 | `toggle` | `default` | boolean |
 | `text` | `default`, `placeholder?` | string |
@@ -109,6 +109,25 @@ bg: { type: 'color', options: { brand: { value: 'bg-brand-600', swatch: '#4f46e5
 Without options, `color` is a free picker and `default` is a colour. There is no icon
 type: the chrome cannot render markup a design authored, so use `enum` — `arrow-right`
 reads perfectly well in a dropdown.
+
+**`free` lets a palette also take an arbitrary colour.** The list gains one more row,
+"Other", which opens the OS picker; state then holds either an option's name or a colour,
+and the saved file records whichever the user landed on:
+
+```tsx
+ink: { type: 'color', free: true, options: { black: '#000', white: '#fff' }, default: 'black' }
+```
+
+It is declared per knob rather than always on, because **an option's value need not be a
+colour.** The `bg-brand-600` palette above hands the design a class name, and an arbitrary
+hex reaching the same prop is a broken class — the component renders, unstyled, and
+nothing says why. So `free` belongs on a palette whose values are themselves colours, and
+`atelier shot` objects when it is declared on one whose values are not.
+
+Reach for it when the palette is a set of good starting points rather than the whole of
+what is allowed — a page's accent, a mark's two halves. Leave it off when the palette is
+the system and going outside it is the thing you are trying to notice; that is the closed
+space above, and the escape hatch is exactly what closed means.
 
 ## One name, several values
 

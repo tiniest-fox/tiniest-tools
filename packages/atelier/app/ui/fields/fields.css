@@ -383,6 +383,27 @@
   box-shadow: inset 0 0 0 var(--rule) var(--hairline);
 }
 
+/* The escape row before anything has been mixed. A checker rather than an empty
+   cell or a grey: it has to read as "no colour yet" and every flat fill it could
+   take is a colour the palette might legitimately hold. Literal greys, not
+   tokens — this is a texture standing for absence rather than a surface, and it
+   wants the same contrast in both themes. */
+.at-token__swatch[data-unset] {
+  background: repeating-conic-gradient(#c9c7c0 0% 25%, #f3f2ee 0% 50%) 50% / 8px 8px;
+}
+
+/* Kept in the tree so the row can open it, and out of the layout entirely. Not
+   `display: none` — a hidden input's picker cannot be opened. */
+.at-token__picker {
+  position: absolute;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .at-token__name {
   flex: 2;
   min-width: 0;

@@ -12,6 +12,7 @@
 
 import {
   CONTROL_TYPES,
+  colorValue,
   frameOf,
   isControl,
   optionsOf,
@@ -56,7 +57,12 @@ function checkControl(path: string, control: Control, issues: string[]) {
     else checkBundles(path, control.options, issues)
   }
 
-  if (options) {
+  // A free colour's value space is larger than its option list, so a default
+  // outside it is legal there and nowhere else. The colour branch below checks
+  // that it is at least a colour.
+  const free = control.type === 'color' && control.free === true
+
+  if (options && !free) {
     const names = Object.keys(options)
     const declared = control.default
     if (declared !== undefined && names.length > 0 && !(String(declared) in options)) {
@@ -65,10 +71,45 @@ function checkControl(path: string, control: Control, issues: string[]) {
   }
 
   if (control.type === 'color') {
-    if (control.options) checkSwatches(path, control.options, issues)
-    else if (!isColor(control.default)) {
+    if (control.options) {
+      checkSwatches(path, control.options, issues)
+      if (free) checkFree(path, control.options, control.default, issues)
+    } else if (!isColor(control.default)) {
       issues.push(`${path}: default "${control.default}" is not a colour`)
     }
+  }
+}
+
+/**
+ * A palette can only offer the escape hatch if its options *are* colours.
+ *
+ * This is the check `free` was worth adding a flag for. An option's value need
+ * not be a colour — `bg-brand-600` painted as `#4f46e5` is the documented shape —
+ * and the design behind such a knob is expecting a class name. An arbitrary hex
+ * reaching it is a broken class: the component renders, unstyled, and nothing
+ * anywhere says why, because `resolve` cannot tell a deliberate free value from a
+ * stale one and passes both through. Nothing else in the tool can catch it, and
+ * neither can the person looking at the result.
+ *
+ * The swatch is not what is tested — `checkSwatches` has that, and a swatch is
+ * only ever the panel's chip. What has to be a colour is the value the design
+ * receives, since that is the slot the hatch writes into.
+ */
+function checkFree(path: string, options: ColorOptions, fallback: string, issues: string[]) {
+  const wrong = Object.entries(options)
+    .filter(([, option]) => !isColor(colorValue(option)))
+    .map(([name]) => name)
+
+  if (wrong.length > 0) {
+    issues.push(
+      `${path}: free, but ${wrong.join(', ')} resolve to values that are not colours — an arbitrary colour would reach the design where it expects those`,
+    )
+  }
+
+  if (!(fallback in options) && !isColor(fallback)) {
+    issues.push(
+      `${path}: default "${fallback}" is neither one of ${Object.keys(options).join(', ')} nor a colour`,
+    )
   }
 }
 

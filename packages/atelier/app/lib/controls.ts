@@ -74,6 +74,25 @@ export type ColorControl = ControlBase & {
   type: 'color'
   /** Present → a fixed palette. Absent → a free picker. */
   options?: ColorOptions
+  /**
+   * A palette that also admits an arbitrary colour — the escape hatch.
+   *
+   * **Declared rather than assumed**, and the reason is the line above: a colour
+   * option's value need not be a colour. A palette of `bg-brand-600` hands the
+   * design a class name, and an arbitrary hex handed to the same prop is a broken
+   * class rather than a custom colour — it renders unstyled and nothing says why,
+   * because `resolve` passes an unrecognised value straight through. So the hatch
+   * is opened one knob at a time, by an author who has looked at what their
+   * options resolve to. `checkFree` reports it on a palette that would break —
+   * reports rather than refuses, like every other check here: the panel still
+   * draws what the manifest asked for, and the complaint is what tells you the
+   * manifest was wrong.
+   *
+   * With it, state holds either an option's name or a colour, and which one is
+   * knowable by looking: a name is in `options` and a colour is not. Settled in
+   * `.atelier/2026-08/colour-escape/v1/custom-row.tsx`.
+   */
+  free?: boolean
   default: string
 }
 
@@ -389,7 +408,13 @@ export function defaultValue(control: Control): Primitive {
     const names = Object.keys(options)
     const declared =
       control.type === 'enum' || control.type === 'color' ? control.default : undefined
-    return declared !== undefined && declared in options ? declared : (names[0] ?? '')
+    if (declared !== undefined && declared in options) return declared
+    // A free palette may default to a colour it does not itself hold — the whole
+    // point of the hatch is that the value space is larger than the option list,
+    // and a default outside it is a legitimate thing to declare rather than a
+    // typo to be corrected into the first option.
+    if (declared !== undefined && control.type === 'color' && control.free) return declared
+    return names[0] ?? ''
   }
   if (control.type === 'enum') return ''
   return control.default
@@ -442,9 +467,16 @@ export function reconcile(controls: Controls, stored: Values | null | undefined)
  * Resolve state into the props the component receives: option names become the
  * values they stand for, everything else passes through.
  *
- * A name with no matching option falls through as itself — a URL or a saved file
- * can outlive the manifest that wrote it, and a stale knob should look wrong
- * rather than blank the design.
+ * A name with no matching option falls through as itself. That covers two cases
+ * now, and they want the same behaviour for different reasons: a URL or a saved
+ * file can outlive the manifest that wrote it, and a stale knob should look wrong
+ * rather than blank the design — and a `free` colour is *deliberately* holding a
+ * value its options do not list, which has to reach the design untouched.
+ *
+ * That the two are indistinguishable here is why `free` is declared rather than
+ * assumed. On a palette resolving to class names this line is what turns an
+ * arbitrary colour into a broken class silently, so the decision about whether
+ * that can happen is made in the manifest, where someone can see the options.
  *
  * The two types with options resolve differently, which is why this branches on
  * the type rather than on the option's shape: a record on an `enum` is a bundle
