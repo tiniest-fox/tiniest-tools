@@ -38,11 +38,32 @@ not part of the application, and it is deliberately not kept in step with it.
   `.atelier/atelier.config.json` is what makes those imports readable: aliases
   and tokens you would never edit in a mockup. Note that its `css` key applies to
   every round here, finished ones included; `alias` does not.
+
+  A host that needs runtime context to render at all — providers, a router —
+  gets it the same way. Put the mount in one file at the root of this directory
+  and let the rounds that need it import it; keep the fixtures in the round,
+  because the data is the argument and the plumbing is not. Sharing it is the
+  point: a mockup rendering live components inside a provider stack copied
+  months ago is the worst of both, since the components move and the copy does
+  not.
+- **So some rounds are frozen and some are alive, and it matters which.** A
+  round that only holds copies and fixtures renders forever. A round that
+  reaches into live code — injected, imported live, or mounted through a shared
+  wrapper — holds up until the app moves far enough, and then it stops
+  rendering. That is the price of it having been accurate on the day it was
+  made, which is the only thing that made it worth looking at, so it is a trade
+  rather than a defect. Do not go back and repair one. Nothing here will warn
+  you either: a round whose imports have rotted still has its old screenshot on
+  disk, so the gallery shows a healthy-looking picture of a design that no
+  longer runs.
 - **Nothing here ships.** When a design is chosen, read its
   `saved/<design>.json` and build the real thing in the actual source tree.
 
 `saved/*.json` is the exception to all of the above: it is the decision itself,
-and the one thing meant to travel out of this directory.
+and the one thing meant to travel out of this directory. It is also what a living
+round leaves behind once it stops rendering, along with whatever `atelier note`
+recorded — which is the reason to write the note while the picture is still on
+screen rather than after.
 
 `.atelier/` is gitignored by default. A repo that wants to keep the design record
 can commit it deliberately — worth doing when the mockups are the argument for

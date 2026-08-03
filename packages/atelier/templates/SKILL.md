@@ -291,6 +291,53 @@ theme and the scan are in the same place.
 rendering live components against a stylesheet copied months ago is the worst of both,
 because the components move and their styles do not.
 
+### When the host needs providers to render at all
+
+A real screen usually cannot be rendered on its own. It reads a query client, or a
+router, or both, and rendering it bare throws. Nothing in the harness supplies any of
+that, and nothing should: what a screen needs to exist is the host's own composition,
+already written down in its entry point.
+
+**Do not reconstruct it from memory — `atelier adopt src/main.tsx` and open the copy
+up.** Delete the `createRoot` and export what is left. It is the same argument adopt
+always makes: precise because it is the real file.
+
+Then keep it in one file at the root of `.atelier/`, shared by every round, and reach
+it by alias so no design counts directory levels back to it:
+
+```json
+{ "alias": { "@app": "src", "@atelier": ".atelier" } }
+```
+
+```tsx
+import { App, serve } from '@atelier/live'
+```
+
+Three rules, each of which cost something to learn:
+
+- **Share the plumbing, freeze the fixtures.** The mount is context and should drift
+  with the app; the data is the argument and belongs to the round. A shared wrapper is
+  referenced rather than applied, so a round that does not import it is untouched —
+  which is what keeps this on the right side of the `alias`/`css` line above.
+- **Mock the wire, not the hook.** Stub `fetch` and let the host's real client decode
+  the response. A hook stubbed instead will happily render a state the server cannot
+  produce — a real round argued for weeks about a status string the wire did not
+  permit, and the decode is what eventually said so. Delegate every request you do not
+  recognise, or Vite's own module traffic goes down with it.
+- **Do not seed the query cache instead.** It looks equivalent and is not: a polling
+  screen re-asks within seconds and starts truthfully reporting that the engine is
+  unreachable. Answer the network and the seed is redundant anyway.
+
+Mirror the host's own test setup where it has one — it has already decided what a page
+needs in order to mount, and disagreeing with it means your mockup and its tests are
+rendering two different applications.
+
+**A round built this way is alive, not archived.** It renders until the app moves far
+enough and then it stops, and that is the trade for it having been accurate when it was
+made. Nothing detects it — the old screenshot stays on disk, so the gallery keeps
+showing a healthy picture of a design that no longer runs. Write the note while it is
+still on screen.
+
 ### Changing something inside a live component
 
 Adopting reaches upward badly. To see your button inside the real card you would have to
@@ -982,8 +1029,10 @@ a component explorer does not.
 - A broken design fails in its own frame and nowhere else. In focus you get the stack;
   on the grid the design is simply marked as not rendering. Do not go looking for the
   gallery to have crashed.
-- A round is self-contained. `shared.tsx`, `saved/` and `.shots/` all live inside it, so
-  a later round is free to change its fixtures without disturbing the earlier one.
+- A round's *files* are self-contained. `shared.tsx`, `saved/` and `.shots/` all live
+  inside it, so a later round is free to change its fixtures without disturbing the
+  earlier one. That is not a promise it renders forever — a round reaching into live
+  code stops working when the app moves, which is the trade described above.
 - Never edit `.atelier/atelier.ts` or `.atelier/CLAUDE.md` — both are regenerated.
 
 ## Commands
