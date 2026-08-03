@@ -15,8 +15,6 @@ export type AtelierMessage =
   | { type: 'atelier:ready'; designId: string }
   /** chrome → frame: render these. */
   | { type: 'atelier:values'; designId: string; values: Values }
-  /** chrome → frame: light or dark. */
-  | { type: 'atelier:theme'; theme: 'light' | 'dark' }
   /** frame → chrome: the manifest it loaded, once the module resolved. */
   | { type: 'atelier:controls'; designId: string; controls: Controls }
   /** frame → chrome: the design threw. `fatal` means nothing is on screen. */
@@ -52,11 +50,8 @@ export function parseMessage(data: unknown): AtelierMessage | null {
   const type = data['type']
   const designId = typeof data['designId'] === 'string' ? data['designId'] : null
 
-  if (type === 'atelier:theme') {
-    const theme = data['theme']
-    return theme === 'dark' || theme === 'light' ? { type, theme } : null
-  }
-
+  // Every message names a design. There is no chrome-wide state left to
+  // broadcast — the gallery tells a frame what to render and nothing about how.
   if (designId === null) return null
 
   switch (type) {

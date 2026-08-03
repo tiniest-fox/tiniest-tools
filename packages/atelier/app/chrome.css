@@ -9,9 +9,9 @@
  * Geometry and palette come from the design saved at
  * .atelier/2026-07/scaffold-chrome-v2/saved/press.json.
  *
- * Note the Theme cell in the header sets the theme of the *variant*, not of
- * this chrome. The chrome follows the OS. They are deliberately separate: you
- * routinely want to check a light design while working in a dark editor.
+ * The chrome follows the OS, and nothing else does. There is no theme control
+ * here: a design is drawn the way it declared, so a light design stays light
+ * while you work in a dark editor, which is the case that mattered anyway.
  */
 
 /*
@@ -49,10 +49,10 @@
      colour. Chosen in .atelier/2026-08/atelier-icon/2026-08-01-v3. */
   --mark-solid: var(--accent);
   --mark-tint: #c9a1b4;
-  /* The ground a design paints on — the design's page, not ours, so it follows
-     the *design's* theme rather than the chrome's. Defined in `surface.css`,
-     which the frame loads too: the paper here and the frame's own root have to
-     be the same colour or the design sits in a rectangle of the wrong shade. */
+  /* The ground a design paints on — the design's page, not ours, so it does not
+     move with the chrome's palette. Defined in `surface.css`, which the frame
+     loads too: the paper here and the frame's own root have to be the same
+     colour or the design sits in a rectangle of the wrong shade. */
   --frame-bg: var(--design-surface);
 
   /*

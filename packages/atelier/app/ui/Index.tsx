@@ -51,11 +51,9 @@ function dayLabel(key: string, today: string, yesterday: string, thisYear: numbe
 
 export function StudiesIndex({
   studies,
-  theme,
   onOpen,
 }: {
   studies: ManifestStudy[]
-  theme: 'light' | 'dark'
   onOpen: (studyId: string) => void
 }) {
   // The one thing the deleted sidebar was good for.
@@ -128,7 +126,7 @@ export function StudiesIndex({
                     nothing regresses. Recorded in TODO.md. */}
                   <div className="at-card__strip">
                     {latest.designs.slice(0, 3).map((design) => (
-                      <Thumb key={design.id} design={design} theme={theme} frame={null} />
+                      <Thumb key={design.id} design={design} frame={null} />
                     ))}
                   </div>
 

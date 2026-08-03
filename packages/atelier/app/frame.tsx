@@ -42,12 +42,6 @@ const specimenKey = params.get('i')
 const seedParam = params.get('s')
 const initialFromUrl = seedParam === null ? null : decodeValues(seedParam)
 
-function applyTheme(theme: string) {
-  const root = document.documentElement
-  root.classList.toggle('dark', theme === 'dark')
-  root.style.colorScheme = theme === 'dark' ? 'dark' : 'light'
-}
-
 /**
  * `fatal` says whether anything is still on screen. A render or import error
  * leaves the frame showing a stack; an error from a click handler leaves the
@@ -172,7 +166,6 @@ function Frame() {
         answered = true
         setValues(message.values)
       }
-      if (message.type === 'atelier:theme') applyTheme(message.theme)
     }
     window.addEventListener('message', onMessage)
 
@@ -477,8 +470,6 @@ function AllSpecimens({ loaded, props }: { loaded: Loaded; props: Record<string,
     </div>
   )
 }
-
-applyTheme(params.get('theme') ?? 'light')
 
 const root = document.getElementById('root')
 if (!root) throw new Error('frame.html has no #root to render into')

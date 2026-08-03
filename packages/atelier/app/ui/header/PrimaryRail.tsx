@@ -7,7 +7,7 @@ import type { MenuOption, Screen } from './Cell'
 export type { MenuOption, Screen }
 
 /**
- * The strip of cells across the top — library, set, theme, viewport, zoom.
+ * The strip of cells across the top — library, set, prompt, viewport, zoom.
  *
  * Was `Header` until the header grew a second strip below it; the composition
  * moved up to `./Header.tsx` and this kept the cells.
@@ -16,9 +16,6 @@ export type PrimaryRailProps = {
   screen: Screen
   studyTitle: string | null
   summary: string
-  theme: 'light' | 'dark'
-  themes: MenuOption<'light' | 'dark'>[]
-  onTheme: (theme: 'light' | 'dark') => void
   viewport: number
   viewports: MenuOption<number>[]
   viewportLabel: string
@@ -53,9 +50,6 @@ export function PrimaryRail({
   screen,
   studyTitle,
   summary,
-  theme,
-  themes,
-  onTheme,
   viewport,
   viewports,
   viewportLabel,
@@ -114,24 +108,10 @@ export function PrimaryRail({
           and stepping between designs belongs to the rail below. */}
       <Cell grow value={<span className="at-summary">{summary}</span>} />
 
-      {/* Before Theme, so the two cells that describe *what you are looking at*
-          — the summary and the reference to it — stay together, and the three
-          that describe how it is being shown stay together after. */}
+      {/* Last of the cells that describe *what you are looking at* — the summary
+          and the reference to it stay together, and the ones that describe how
+          it is being shown come after. */}
       <Cell label="Prompt" value={promptTarget} icon="copy" onClick={onPrompt} />
-
-      <Cell
-        label="Theme"
-        value={theme === 'dark' ? 'Dark' : 'Light'}
-        icon={theme === 'dark' ? 'moon' : 'sun'}
-        steady
-        caret
-        on={menu.open === 'theme'}
-        onClick={() => menu.toggle('theme')}
-      >
-        {menu.open === 'theme' && (
-          <Dropdown options={themes} value={theme} onSelect={pick('theme', onTheme)} />
-        )}
-      </Cell>
 
       <Cell
         label="Viewport"

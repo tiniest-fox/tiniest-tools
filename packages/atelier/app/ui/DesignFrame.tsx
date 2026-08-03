@@ -11,7 +11,6 @@ type Props = {
   specimen?: string | null
   /** Null means "keep your own defaults" — the index has no tweaks loaded to send. */
   values: Values | null
-  theme: 'light' | 'dark'
   width: number
   /**
    * The box to lay out in — for a page. A widget is laid out at `width` and at
@@ -45,7 +44,6 @@ export function DesignFrame({
   designId,
   specimen = null,
   values,
-  theme,
   width,
   height,
   scale = 1,
@@ -62,8 +60,8 @@ export function DesignFrame({
   // A frame can announce itself before this listener is attached — on a warm
   // reload it often does. Keep the latest values in a ref and answer every
   // announcement directly, so a missed first one costs nothing.
-  const latest = useRef({ values, theme })
-  latest.current = { values, theme }
+  const latest = useRef({ values })
+  latest.current = { values }
 
   /*
    * Both, because the `src` is built from both. Two specimens of one design post
@@ -83,7 +81,7 @@ export function DesignFrame({
     function onMessage(event: MessageEvent) {
       if (event.source !== ref.current?.contentWindow) return
       const message = parseMessage(event.data)
-      if (message === null || message.type === 'atelier:theme') return
+      if (message === null) return
       if (message.designId !== designId) return
 
       if (message.type === 'atelier:ready') {
@@ -99,7 +97,6 @@ export function DesignFrame({
             '*',
           )
         }
-        target?.postMessage({ type: 'atelier:theme', theme: latest.current.theme }, '*')
       }
       if (message.type === 'atelier:error') {
         if (message.fatal) setDown(true)
@@ -118,11 +115,6 @@ export function DesignFrame({
     if (!ready || !values) return
     ref.current?.contentWindow?.postMessage({ type: 'atelier:values', designId, values }, '*')
   }, [ready, designId, values])
-
-  useEffect(() => {
-    if (!ready) return
-    ref.current?.contentWindow?.postMessage({ type: 'atelier:theme', theme }, '*')
-  }, [ready, theme])
 
   /*
    * A stack trace is the right thing to see in focus, where you are debugging.
@@ -152,7 +144,7 @@ export function DesignFrame({
         className="at-frame"
         title={designId}
         src={
-          `/frame.html?d=${encodeURIComponent(designId)}&theme=${theme}` +
+          `/frame.html?d=${encodeURIComponent(designId)}` +
           (specimen === null ? '' : `&i=${encodeURIComponent(specimen)}`)
         }
         // A preview is a picture. Without this, Tab walks into every frame on the

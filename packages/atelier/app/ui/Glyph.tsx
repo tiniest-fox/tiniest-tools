@@ -49,8 +49,6 @@ export function Mark({ size = 20 }: { size?: number }) {
 }
 
 export type GlyphName =
-  | 'sun'
-  | 'moon'
   | 'frame'
   | 'zoom'
   | 'sliders'
@@ -92,15 +90,6 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
         </g>
       )}
       {name === 'check' && <path d="M2.5 8.6 6.2 12.3 13.5 4.4" {...stroke} />}
-      {name === 'sun' && (
-        <g {...stroke}>
-          <circle cx="8" cy="8" r="3" />
-          <path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M13 3l-1.1 1.1M4.1 11.9 3 13" />
-        </g>
-      )}
-      {name === 'moon' && (
-        <path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z" {...stroke} />
-      )}
       {name === 'frame' && (
         <g {...stroke}>
           <rect x="1.5" y="3" width="13" height="9.5" rx="1" />

@@ -10,8 +10,6 @@ import { launch } from './manifest.ts'
 
 const DEFAULTS = { width: 1280, height: 900, dpr: 1 }
 
-export type Theme = 'light' | 'dark'
-
 /**
  * The two `__atelier*` arrays are set by app/frame.tsx, inside the page. They
  * are declared here rather than in a `.d.ts` because they are only ever read
@@ -71,7 +69,6 @@ export type CaptureOptions = {
    * composes one capture per specimen instead. See `captureSpecimens`.
    */
   specimen: string | null
-  theme: Theme
   fullPage: boolean
   out: string
   /**
@@ -107,7 +104,6 @@ export async function captureDesign(
     dpr,
     scope,
     specimen,
-    theme,
     fullPage,
     out,
     strict,
@@ -116,10 +112,9 @@ export async function captureDesign(
   const page = await browser.newPage({
     viewport: { width, height },
     deviceScaleFactor: dpr,
-    colorScheme: theme,
   })
 
-  const query = new URLSearchParams({ d: designId, theme })
+  const query = new URLSearchParams({ d: designId })
   if (Object.keys(values).length > 0) query.set('s', encodeValues(values))
   if (specimen !== null) query.set('i', specimen)
 
@@ -346,7 +341,7 @@ async function captureSweep(
     fs.rmSync(tile, { force: true })
   }
 
-  return tileSheet(browser, tiles, base.theme, out, errors)
+  return tileSheet(browser, tiles, out, errors)
 }
 
 /**
@@ -360,7 +355,6 @@ async function captureSweep(
 async function tileSheet(
   browser: Browser,
   tiles: { label: string; data: string }[],
-  theme: Theme,
   out: string,
   errors: string[],
 ): Promise<Capture> {
@@ -371,9 +365,8 @@ async function tileSheet(
   const page = await browser.newPage({
     viewport: { width: SHEET_WIDTH, height: 900 },
     deviceScaleFactor: 1,
-    colorScheme: theme,
   })
-  await page.setContent(sheetHtml(tiles, cols, theme))
+  await page.setContent(sheetHtml(tiles, cols))
   fs.mkdirSync(path.dirname(out), { recursive: true })
   // The grid, not the page: `fullPage` would pad the sheet out to the viewport
   // height, and on a row of short crops that is mostly blank pixels — which an
@@ -421,7 +414,7 @@ async function captureSpecimens(
     fs.rmSync(tile, { force: true })
   }
 
-  return tileSheet(browser, tiles, base.theme, out, errors)
+  return tileSheet(browser, tiles, out, errors)
 }
 
 /**
@@ -438,10 +431,9 @@ async function checkSpecimen(
   baseUrl: string,
   design: Design,
   only: string | null,
-  theme: Theme,
 ): Promise<string | null> {
   if (only === null) return null
-  const named = await specimenNames(browser, baseUrl, design.id, theme)
+  const named = await specimenNames(browser, baseUrl, design.id)
   if (named.includes(only)) return null
   return named.length === 0
     ? `--specimen ${only}: ${design.name} produces one widget and exports no specimens`
@@ -459,11 +451,10 @@ async function specimenNames(
   browser: Browser,
   baseUrl: string,
   designId: string,
-  theme: Theme,
 ): Promise<string[]> {
-  const page = await browser.newPage({ viewport: { width: 800, height: 600 }, colorScheme: theme })
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
   try {
-    await page.goto(`${baseUrl}/frame.html?d=${encodeURIComponent(designId)}&theme=${theme}`, {
+    await page.goto(`${baseUrl}/frame.html?d=${encodeURIComponent(designId)}`, {
       waitUntil: 'load',
     })
     await page.waitForSelector('html[data-atelier-ready]', { timeout: 15_000 }).catch(() => {})
@@ -487,8 +478,7 @@ function withOverride(values: Values, key: string, value: ScalarValue): Values {
   return { ...values, [scope]: { ...scoped, [key.slice(dot + 1)]: value } }
 }
 
-function sheetHtml(tiles: { label: string; data: string }[], cols: number, theme: Theme): string {
-  const dark = theme === 'dark'
+function sheetHtml(tiles: { label: string; data: string }[], cols: number): string {
   const cells = tiles
     .map(
       ({ label, data }) => `<figure>
@@ -499,8 +489,8 @@ function sheetHtml(tiles: { label: string; data: string }[], cols: number, theme
     .join('')
 
   return `<style>
-    body { margin: 0; padding: 16px; background: ${dark ? '#18181b' : '#fafafa'};
-           color: ${dark ? '#e4e4e7' : '#3f3f46'}; font: 12px ui-monospace, Menlo, monospace; }
+    body { margin: 0; padding: 16px; background: #fafafa;
+           color: #3f3f46; font: 12px ui-monospace, Menlo, monospace; }
     /* Tracks that can be their content's width but are allowed to shrink below
        it, and a grid that is only as wide as it needs to be. Three 1280px pages
        still compress to fit the sheet; four 308px widgets leave the sheet 1264
@@ -516,7 +506,7 @@ function sheetHtml(tiles: { label: string; data: string }[], cols: number, theme
        design. This is the whole difference between tiling pages and tiling
        widgets, and it is one word. */
     img { display: block; max-width: 100%; height: auto;
-          border: 1px solid ${dark ? '#3f3f46' : '#e4e4e7'}; }
+          border: 1px solid #e4e4e7; }
     figcaption { padding-top: 6px; }
   </style><main>${cells}</main>`
 }
@@ -574,7 +564,6 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
   const scope = asString(flags['scope']) ?? null
   const only = asString(flags['specimen']) ?? null
   const sweep = sweepFrom(asString(flags['sweep']))
-  const theme: Theme = asString(flags['theme']) === 'dark' ? 'dark' : 'light'
   const outFlag = asString(flags['out'])
 
   const { server, url } = await startServer({ dir, port: 0 })
@@ -585,12 +574,10 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
     browser = await launch()
     for (const { round, design } of targets) {
       const outDir = outFlag === undefined ? round.shotsDir : path.resolve(cwd, outFlag)
-      // A sweep and a theme both qualify what the file shows, so both are said
-      // in its name — otherwise the second sweep of the day overwrites the first.
-      // A specimen, a sweep and a theme each qualify what the file shows, so all
-      // three are said in its name — otherwise the second shot of the day
-      // overwrites the first, and one specimen would clobber the whole sheet.
-      const suffix = [only, sweep?.key, theme === 'dark' ? 'dark' : null]
+      // A specimen and a sweep each qualify what the file shows, so both are
+      // said in its name — otherwise the second shot of the day overwrites the
+      // first, and one specimen would clobber the whole sheet.
+      const suffix = [only, sweep?.key]
         .filter((part) => part !== null && part !== undefined)
         .map((part) => `.${part.replace(/\W+/g, '-')}`)
         .join('')
@@ -604,7 +591,6 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
         dpr,
         scope,
         specimen: only,
-        theme,
         fullPage: flags['full'] === true,
         strict: true,
       }
@@ -621,11 +607,11 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
       let specimens: string[] = []
       if (only === null && sweep === null && scope === null) {
         // oxlint-disable-next-line eslint/no-await-in-loop
-        specimens = await specimenNames(browser, url, design.id, theme)
+        specimens = await specimenNames(browser, url, design.id)
       }
 
       // oxlint-disable-next-line eslint/no-await-in-loop
-      const wrongName = await checkSpecimen(browser, url, design, only, theme)
+      const wrongName = await checkSpecimen(browser, url, design, only)
       if (wrongName !== null) {
         results.push({ out: null, errors: [], blocked: [wrongName] })
         continue

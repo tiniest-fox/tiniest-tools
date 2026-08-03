@@ -14,21 +14,13 @@
  * so a design rendered dark inside a light gallery came out on black however
  * transparent everything in it was. Painting explicitly beats that default.
  *
- * Two selectors because the two documents say "dark" differently, and both are
- * right where they are: the frame toggles `.dark` on its root, which is what a
- * design's own `dark:` variants key off; the chrome keys off the *design's*
- * theme rather than its own, since its palette follows the OS while the toggle
- * follows the design.
- *
- * Zinc rather than the chrome's own near-black. The chrome's dark palette is
- * warm-tinted and belongs to atelier; this is the design's page, and a surface
- * carrying the harness's hue would tint every judgement made on it.
+ * One colour, not two. The gallery has no theme of its own to impose on a
+ * design: dark is something a design declares as a knob, and a design that does
+ * declare one owns its whole surface — it paints its own background and takes
+ * `pad: 0`, because this padding is drawn by the harness and cannot follow a
+ * knob it has never heard of. See `templates/SKILL.md`, "A design that goes
+ * dark owns its own ground".
  */
 :root {
   --design-surface: #ffffff;
-}
-
-:root.dark,
-:root[data-design-theme='dark'] {
-  --design-surface: #18181b;
 }

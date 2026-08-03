@@ -113,9 +113,17 @@ function writeEntryCss(dir: string, userConfig: UserConfig): string {
      */
     `@source ${JSON.stringify(`${dir}/${SCAN_GLOB}`)};`,
     ...hostSources(dir, userConfig),
-    // The theme toggle sets .dark on the frame, so `dark:` must key off the class
-    // rather than Tailwind v4's default prefers-color-scheme.
-    '@custom-design dark (&:where(.dark, .dark *));',
+    /*
+     * `dark:` keys off a class rather than Tailwind v4's default
+     * prefers-color-scheme, because the gallery cannot switch that media query
+     * — nothing but the OS or DevTools can — so a design keyed on it has no
+     * dark state you can actually look at.
+     *
+     * The class is the *design's* to set, not the harness's: dark mode is a
+     * knob like any other, so a design that has one puts `.dark` on its own
+     * root and the descendant match below does the rest.
+     */
+    '@custom-variant dark (&:where(.dark, .dark *));',
     '',
   ].join('\n')
 

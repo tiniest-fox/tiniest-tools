@@ -151,9 +151,11 @@ plus its own.
   size on one canvas under one panel, each with its name, claim and argument beside it, so
   candidates are compared at identical settings rather than at whatever each was last left
   at. `←` / `→` step designs, `Esc` returns to the gallery.
-- Viewport presets (390 / 768 / 1280 / full), zoom, and a light/dark toggle. The first two
-  go inert for a widget, which has no viewport to be 390 wide.
-- Each design renders in its own iframe, so media queries behave like a real browser.
+- Viewport presets (390 / 768 / 1280 / full) and zoom. Both go inert for a widget, which
+  has no viewport to be 390 wide.
+- Each design renders in its own iframe, so width media queries behave like a real
+  browser. There is no theme control: dark mode is a knob a design declares, if it is
+  part of what that design is testing.
 
 Tweaks persist to `localStorage` as you go. **Save** writes
 `saved/<design>.json` plus a PNG. **Copy link** encodes the whole state in a URL.

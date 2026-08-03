@@ -46,13 +46,11 @@ export type SheetCell = {
 export function Specimens({
   cells,
   values,
-  theme,
   onCopy,
 }: {
   cells: SheetCell[]
   /** One object for the whole sheet. Every frame is handed this same one. */
   values: Values
-  theme: 'light' | 'dark'
   /** Copy one widget's handoff. The panel's own Copy JSON is the whole design. */
   onCopy: (cell: SheetCell, json: string) => void
 }) {
@@ -139,7 +137,6 @@ export function Specimens({
               designId={cell.designId}
               specimen={cell.specimen}
               values={values}
-              theme={theme}
               width={cell.frame.width}
               height={1}
               grows

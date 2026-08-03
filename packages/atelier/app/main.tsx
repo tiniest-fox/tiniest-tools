@@ -47,8 +47,6 @@ const ZOOMS = [
   { label: '100%', value: 1, icon: 'zoom' },
 ] as const
 
-type Theme = 'light' | 'dark'
-
 /**
  * Read once, at mount. The URL is where a session starts; every change after
  * that is written by the app itself through `history.replaceState`, so
@@ -186,13 +184,11 @@ function App() {
 
   const [prefs] = useState(() =>
     loadPrefs({
-      theme: 'light',
       viewport: 0,
       zoom: 0,
       tweaks: { side: 'right', mode: 'detached', hidden: false },
     }),
   )
-  const [theme, setTheme] = useState<Theme>(prefs.theme)
   const [viewport, setViewport] = useState<number>(
     VIEWPORTS.some((v) => v.width === prefs.viewport) ? prefs.viewport : 0,
   )
@@ -215,20 +211,8 @@ function App() {
   const [stageRef, stageSize] = useElementSize<HTMLDivElement>()
 
   useEffect(() => {
-    storePrefs({ theme, viewport, zoom, tweaks })
-  }, [theme, viewport, zoom, tweaks])
-
-  /*
-   * The design's theme, on the chrome's root — which is *not* the chrome's own
-   * theme. The palette here follows the OS, because you routinely check a light
-   * design while working in a dark editor; the toggle follows the design. This
-   * is the one token that has to take the second answer: the paper behind a
-   * frame is the design's page, so it is dark when the design is, whatever the
-   * gallery around it is wearing.
-   */
-  useEffect(() => {
-    document.documentElement.dataset['designTheme'] = theme
-  }, [theme])
+    storePrefs({ viewport, zoom, tweaks })
+  }, [viewport, zoom, tweaks])
 
   // Read each design's control manifest up front so previews render with the
   // user's stored tweaks rather than flashing defaults first.
@@ -546,12 +530,6 @@ function App() {
         screen={screen}
         studyTitle={study?.title ?? null}
         summary={summary}
-        theme={theme}
-        themes={[
-          { label: 'Light', value: 'light', icon: 'sun' },
-          { label: 'Dark', value: 'dark', icon: 'moon' },
-        ]}
-        onTheme={setTheme}
         viewport={viewport}
         viewports={viewportOptions}
         viewportLabel={viewport === 0 ? 'Full' : String(viewport)}
@@ -617,9 +595,7 @@ function App() {
         {showTweaks && tweaks.mode === 'attached' && focusCard}
 
         <div className="at-canvas" ref={stageRef}>
-          {screen === 'index' && (
-            <StudiesIndex studies={studies} theme={theme} onOpen={openStudy} />
-          )}
+          {screen === 'index' && <StudiesIndex studies={studies} onOpen={openStudy} />}
 
           {screen === 'grid' && round && (
             <Grid
@@ -628,7 +604,6 @@ function App() {
               specimensMap={specimensMap}
               controlsMap={controlsMap}
               valuesMap={valuesMap}
-              theme={theme}
               activeId={focusId}
               roundLabel={round.name}
               columns={GRID_COLUMNS}
@@ -650,7 +625,6 @@ function App() {
             <Specimens
               cells={focusCells}
               values={valuesMap[focusDesign.id] ?? {}}
-              theme={theme}
               onCopy={copyCell}
             />
           )}
@@ -661,7 +635,6 @@ function App() {
                 <DesignFrame
                   designId={focusDesign.id}
                   values={valuesMap[focusDesign.id] ?? {}}
-                  theme={theme}
                   width={frameWidth}
                   height={frameHeight}
                   scale={scale}

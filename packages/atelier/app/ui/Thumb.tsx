@@ -21,21 +21,16 @@ const RENDER_HEIGHT = 800
  */
 export function Thumb({
   design,
-  theme,
   frame,
 }: {
   design: ManifestDesign
-  theme: 'light' | 'dark'
   /** The design's declared widget frame, or null for a page. */
   frame: ResolvedFrame | null
 }) {
   const [failed, setFailed] = useState(false)
   const [ref, size] = useElementSize<HTMLDivElement>()
 
-  // Shots are captured in light mode only, so on a dark index the PNG is the
-  // wrong picture rather than merely an old one. Derived, not stored, so
-  // switching the theme switches the thumb back.
-  const live = failed || !design.preview || theme === 'dark'
+  const live = failed || !design.preview
   // Same rule as a grid cell: a page is a thumbnail of a viewport, a
   // widget is itself, shrunk only if the strip is narrower than it is.
   const width = frame ? frame.width : RENDER_WIDTH
@@ -57,7 +52,6 @@ export function Thumb({
           <DesignFrame
             designId={design.id}
             values={values}
-            theme={theme}
             width={width}
             height={frame ? 1 : RENDER_HEIGHT}
             scale={scale}

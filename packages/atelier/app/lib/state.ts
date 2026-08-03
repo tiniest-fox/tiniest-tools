@@ -21,12 +21,16 @@ export function storeValues(designId: string, values: Values): void {
 }
 
 /**
- * View preferences — theme, viewport and zoom. These belong to the person, not
- * to a design, so they live under one key and survive reloads. Losing them on
- * every hot reload is the single most annoying thing this tool can do.
+ * View preferences — viewport, zoom and the tweaks card. These belong to the
+ * person, not to a design, so they live under one key and survive reloads.
+ * Losing them on every hot reload is the single most annoying thing this tool
+ * can do.
+ *
+ * Nothing here says anything about a design. Whatever a design *is* — including
+ * whether it is dark — is a knob it declared, which travels in the address and
+ * in `saved/`, not in this.
  */
 export type Prefs = {
-  theme: 'light' | 'dark'
   viewport: number
   zoom: number
   /**
@@ -52,7 +56,6 @@ export function loadPrefs(fallback: Prefs): Prefs {
     if (!isRecord(stored)) return fallback
     const tweaks = isRecord(stored['tweaks']) ? stored['tweaks'] : {}
     return {
-      theme: stored['theme'] === 'dark' ? 'dark' : 'light',
       viewport: finite(stored['viewport'], fallback.viewport),
       zoom: finite(stored['zoom'], fallback.zoom),
       tweaks: {

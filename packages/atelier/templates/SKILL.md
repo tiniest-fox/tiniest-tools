@@ -794,19 +794,60 @@ export const meta = defineMeta({
 | | |
 |---|---|
 | `frame` absent, or `'page'` | the design fills the viewport. The default, and every design written before this existed |
-| `'widget'` | intrinsically sized, with the defaults — 360 wide, 24 of padding, the themed ground |
+| `'widget'` | intrinsically sized, with the defaults — 360 wide, 24 of padding, on white |
 | `{ width, ground, pad }` | the same, said precisely. All three optional |
 
 **Declare the width; do not expect it to be measured.** A widget that does not know its own
 width is a page. **Declare the ground if the design has an opinion about it** — a control
 whose whole argument is pale text on white is a different control on grey, and that must
-not be something the harness decided. Omit it and you get the product surface, which is a
-different colour in light and dark.
+not be something the harness decided. Omit it and you get white.
 
 What it buys: the design is drawn at 1:1 in focus and in the grid instead of as a speck in
 a scaled-down page; `atelier shot` photographs the widget rather than a page with a widget
 in the corner, which is a fraction of the tokens; and viewport and zoom stop pretending to
 apply.
+
+### A design that goes dark owns its own ground
+
+**There is no theme control in the gallery, and dark mode is not a thing the harness
+knows about.** If dark is part of what you are testing, it is a knob like any other:
+
+```tsx
+export const controls = defineControls({ dark: { type: 'toggle', value: false } })
+
+export const meta = defineMeta({
+  name: 'Ledger row',
+  frame: { width: 320, pad: 0 },   // pad: 0 — see below
+})
+
+export default function Ledger({ dark }: { dark: boolean }) {
+  return (
+    <div className={`${dark ? 'dark' : ''} bg-white p-6 dark:bg-zinc-900`}>…</div>
+  )
+}
+```
+
+Two rules, and the second is the one that catches people:
+
+- **Put `.dark` on your own root.** Tailwind here is configured with
+  `@custom-variant dark (&:where(.dark, .dark *))`, so `dark:` keys off that class and
+  not off `prefers-color-scheme`. It has to: nothing but the OS can switch that media
+  query, so a design keyed on it has no dark state anyone can look at. A design written
+  with `@media (prefers-color-scheme: dark)` will render in whichever mode your machine
+  is in and never move.
+- **Take `pad: 0` and draw your own padding.** The `pad` in `frame` is painted by the
+  harness, which has never heard of your knob — so a design that turns its background
+  dark and leaves the padding to atelier ends up as a dark card in a white bezel.
+  Owning your background means owning the whole surface.
+
+To review both at once, sweep the knob rather than reaching for a mode:
+
+```
+atelier shot ledger --sweep dark=false,true
+```
+
+That is one labelled sheet with the pair side by side, which is what you wanted a dark
+toggle for.
 
 ### Several specimens from one design
 
@@ -931,9 +972,13 @@ a component explorer does not.
   ```
   Paths are relative to the repo root. **A closed-space study almost always wants
   this** — you cannot copy the subject and import its neighbours without it.
-- Each design renders in its own iframe, so media queries and the light/dark toggle
-  behave like a real browser. Design responsively; the user has 390 / 768 / 1280 / full
-  viewport presets.
+- Each design renders in its own iframe, so **width** media queries behave like a real
+  browser — the design gets an actual viewport, not a div that merely looks narrow.
+  Design responsively; the user has 390 / 768 / 1280 / full viewport presets.
+- `prefers-color-scheme` is the exception, and it follows the machine. The gallery
+  cannot switch it and neither can you, so a design keyed on it has one appearance and
+  no way to see the other. Make dark a knob instead — see "A design that goes dark owns
+  its own ground".
 - A broken design fails in its own frame and nowhere else. In focus you get the stack;
   on the grid the design is simply marked as not rendering. Do not go looking for the
   gallery to have crashed.
@@ -952,7 +997,7 @@ atelier shot <ref> --set heading.size=32   a knob inside a scope
 atelier shot <ref> --scope fields          crop to one data-atelier region — a cheap look
 atelier shot <ref> --specimen off          one specimen of a design that produces several
 atelier shot <ref> --sweep gap=8,16,24     one labelled sheet comparing a knob's values
-atelier shot <ref> --theme dark --full     dark mode / full-page capture
+atelier shot <ref> --full                  full-page capture, past the fold
 atelier shot <ref> --width 390 --dpr 2     a phone frame / retina, when detail is the subject
 atelier adopt <path>...                    copy real components in, frozen, imports repointed
 atelier inject <target> <host>             replace a component inside a live one, no copies

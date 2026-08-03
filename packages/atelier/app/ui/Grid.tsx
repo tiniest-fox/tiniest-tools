@@ -23,13 +23,11 @@ function Preview({
   designId,
   label,
   values,
-  theme,
   frame,
 }: {
   designId: string
   label: string
   values: Values
-  theme: 'light' | 'dark'
   /** The design's declared widget frame, or null for a page. */
   frame: ResolvedFrame | null
 }) {
@@ -59,7 +57,6 @@ function Preview({
         <DesignFrame
           designId={designId}
           values={values}
-          theme={theme}
           width={width}
           height={frame ? 1 : RENDER_HEIGHT}
           scale={scale}
@@ -87,12 +84,10 @@ function Preview({
 function SpecimenPreview({
   designId,
   values,
-  theme,
   cells,
 }: {
   designId: string
   values: Values
-  theme: 'light' | 'dark'
   cells: SpecimenCell[]
 }) {
   const [ref, size] = useElementSize<HTMLDivElement>()
@@ -128,7 +123,6 @@ function SpecimenPreview({
                   designId={designId}
                   specimen={cell.key}
                   values={values}
-                  theme={theme}
                   width={cell.frame.width}
                   height={1}
                   grows
@@ -150,7 +144,6 @@ export function Grid({
   specimensMap,
   controlsMap,
   valuesMap,
-  theme,
   activeId,
   roundLabel,
   columns,
@@ -161,7 +154,6 @@ export function Grid({
   specimensMap: Record<string, Specimens | undefined>
   controlsMap: Record<string, Controls>
   valuesMap: Record<string, Values>
-  theme: 'light' | 'dark'
   activeId: string | null
   roundLabel: string
   columns: number
@@ -233,7 +225,6 @@ export function Grid({
               <SpecimenPreview
                 designId={design.id}
                 values={valuesMap[design.id] ?? {}}
-                theme={theme}
                 cells={set}
               />
             ) : (
@@ -241,7 +232,6 @@ export function Grid({
                 designId={design.id}
                 label={about.name}
                 values={valuesMap[design.id] ?? {}}
-                theme={theme}
                 frame={frameOf(metaMap[design.id])}
               />
             )}

@@ -46,6 +46,12 @@ the **specimen sheet**: true size, with its claim and its argument on the canvas
 A page gets no caption — it fills its frame, and there is no margin to put one in that is
 not taken from the design.
 
+**Ground** is the colour behind a widget, declared as `frame.ground` and white if omitted.
+It is one colour, not two: the gallery has no theme, so nothing about a design changes with
+the chrome's palette or the machine's. A design for which dark is part of the question
+declares a knob for it and takes `pad: 0`, because the padding around a widget is painted
+by the harness and cannot follow a knob. See `templates/SKILL.md`.
+
 **Widget and specimen are not synonyms.** A widget is the *scale*; a specimen is one
 *exhibit* of it. Four states of one field are four specimens of one widget, not four
 widgets. Every specimen is a widget — `frame: 'page'` on one is an error — and every widget

@@ -64,7 +64,6 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
             // The design, not one of its widgets: this is the picture beside the
             // user's saved JSON, and what they chose was the design.
             specimen: null,
-            theme: 'light',
             fullPage: true,
             // The user asked for this picture of the thing they are looking at.
             strict: false,
