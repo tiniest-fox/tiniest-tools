@@ -129,10 +129,12 @@ function isRecord(value: unknown): value is Record<string, Primitive> {
 /**
  * A widget's frame: what it is, and what it is judged on.
  *
- * A page's size is the viewport's, and the viewport is the design question —
- * where the fold lands, what happens at 768. A widget has neither. It has an
- * intrinsic width and it sits on some ground, and 390-versus-1280 is a category
- * error rather than a question it declines to answer.
+ * A page's width comes from the chrome — it gets the viewport presets, zoom and
+ * fit, and no caption, because it fills its frame. A widget's width comes from
+ * the design, and it gets paper, a ground, a caption and siblings on one sheet.
+ * That is the whole difference, and which one a design wants is a judgement
+ * about what is being looked at rather than a fact about the component.
+ * Responsiveness is one reason to want a page, not the definition of one.
  *
  * The ground belongs to the *design* rather than to the chrome, and that is the
  * whole reason it is here. A harness that picks the surface changes what it is
@@ -141,9 +143,12 @@ function isRecord(value: unknown): value is Record<string, Primitive> {
  */
 export type WidgetFrame = {
   /**
-   * Intrinsic width in px. **A widget that does not know its own width is a
-   * page** — shrink-wrapping needs a two-pass measure and stops meaning anything
-   * the moment a design says `width: 100%`.
+   * The width to show it at, in px. **A choice about the exhibit rather than a
+   * measurement of the component** — plenty of real UI is fluid, and picking 900
+   * for a row that stretches is the same kind of decision as picking its ground.
+   * Nothing measures it: shrink-wrapping needs a two-pass measure and stops
+   * meaning anything the moment a design says `width: 100%`. Static, so it
+   * cannot be a knob — see `resolveFrame`, which never sees a value.
    */
   width?: number
   /** The mini canvas behind it. Omit for the themed product ground. */
@@ -277,12 +282,15 @@ export type SpecimenCell = {
   claim: string | null
   why: string | null
   /**
-   * Never null — **a specimen is a widget.** The whole reason to produce several
-   * is that each is small enough to sit beside the others at true size, and a
-   * page is the one thing that cannot. A design whose candidates are pages wants
-   * to be several designs: pages do not tile, and each one wants its own claim
-   * and its own argument, which is what a design has and a specimen does not.
-   * `checkSpecimens` says so; this is where the rule is enforced.
+   * Never null — **a specimen is a widget.** Not a claim about size: a page
+   * takes its width from the chrome, so a specimen declaring one leaves the
+   * sheet with no number to lay it out at. A design whose candidates are pages
+   * wants to be several designs, where each gets its own claim and its own
+   * argument. `checkSpecimens` says so; this is where the rule is enforced.
+   *
+   * Nothing here bounds the width. A wide set is a legitimate set — the sheet
+   * wraps, so specimens too wide to sit beside each other stack into a column
+   * and keep their papers and captions.
    */
   frame: ResolvedFrame
   /**
@@ -541,8 +549,8 @@ export function sectionsOf(controls: Controls): Section[] {
  *
  * And the fourth, which lives at the call sites rather than here: **filtering
  * the handoff is not filtering the render.** Every specimen keeps drawing.
- * Hiding the others would spend the side-by-side, which is the only thing this
- * tool has that a component explorer does not.
+ * Hiding the others would spend the side-by-side, which is the reason the set
+ * is on one sheet at all.
  */
 export function forCell(controls: Controls, values: Values, drop: readonly string[]): Values {
   const dropped = new Set(drop)

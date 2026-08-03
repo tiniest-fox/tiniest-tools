@@ -162,10 +162,12 @@ export type Meta = {
 /**
  * A widget's frame: what it is, and what it is judged on.
  *
- * A page's size is the viewport's, and the viewport is the design question —
- * where the fold lands, what happens at 768. A widget has neither. It has an
- * intrinsic width and it sits on some ground, and 390-versus-1280 is a category
- * error rather than a question it declines to answer.
+ * A page's width comes from the chrome — it gets the viewport presets, zoom and
+ * fit, and no caption, because it fills its frame. A widget's width comes from
+ * the design, and it gets paper, a ground, a caption and siblings on one sheet.
+ * That is the whole difference; which one a design wants is a judgement about
+ * what is being looked at rather than a fact about the component. Responsiveness
+ * is one reason to want a page, not the definition of one.
  *
  *   export const meta = defineMeta({
  *     name: 'Gauge',
@@ -180,9 +182,13 @@ export type Meta = {
  */
 export type WidgetFrame = {
   /**
-   * Intrinsic width in px. **A widget that does not know its own width is a
-   * page** — shrink-wrapping needs a two-pass measure and stops meaning anything
-   * the moment a design says `width: 100%`. Defaults to 360.
+   * The width to show it at, in px. **A choice about the exhibit rather than a
+   * measurement of the component** — plenty of real UI is fluid, and picking 900
+   * for a row that stretches is the same kind of decision as picking its ground.
+   * Nothing measures it for you: shrink-wrapping needs a two-pass measure and
+   * stops meaning anything the moment a design says `width: 100%`. Defaults
+   * to 360. Static, so it cannot be a knob — a part shown at three widths is
+   * three specimens.
    */
   width?: number
   /** The mini canvas behind it. Omit for the themed product ground. */
@@ -246,10 +252,14 @@ export type Specimen<C extends Controls> = {
   why?: string
   /**
    * Its own frame. Falls back to the design's `meta.frame`, and then to the
-   * widget defaults — **a specimen is a widget.** Several things at true size
-   * beside each other is what the layer is for, and a page is the one thing
-   * that cannot be. Candidates that are whole pages want to be separate
+   * widget defaults — **a specimen is a widget.** Not because a page is too
+   * big: a page takes its width from the chrome, so there is no number for the
+   * sheet to lay it out at. Candidates that are whole pages want to be separate
    * designs, where each gets its own claim and its own reasoning.
+   *
+   * Width is a viewing condition, so a wide set is fine — the sheet wraps, and
+   * specimens too wide to sit beside each other fall into a column with their
+   * papers and captions intact.
    */
   frame?: 'widget' | WidgetFrame
   /**

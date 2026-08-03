@@ -215,13 +215,14 @@ export function checkSpecimens(specimens: unknown, controls: Controls): string[]
       issues.push(`specimens.${key}: no render — a specimen is { render } plus what to call it`)
     }
     // Its own frame is optional, but a declared one still has to be a frame —
-    // and must not be a page. Several things at true size beside each other is
-    // what the layer is *for*, and a page is the one thing that cannot be.
+    // and must not be a page. Not a size rule: a page takes its width from the
+    // chrome, so the sheet is left with no number to lay it out at. Width is
+    // otherwise unbounded here, because a wide set is a legitimate set.
     if (specimen.frame !== undefined) {
       const named = specimen.frame
       if (named === 'page') {
         issues.push(
-          `specimens.${key}.frame: a specimen is a widget — pages do not sit beside each other at size. Candidates that are whole pages want to be separate designs, where each gets its own claim and reasoning`,
+          `specimens.${key}.frame: a specimen is a widget — a page takes its width from the chrome, so the sheet has nothing to lay it out at. Declare a width, or make it a design of its own if it is a whole screen`,
         )
       } else if (named !== 'widget' && !isObject(named)) {
         issues.push(`specimens.${key}.frame: expected 'widget' or { width, ground, pad }`)

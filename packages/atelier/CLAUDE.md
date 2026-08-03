@@ -22,7 +22,7 @@ if you turn a rule off, say why in the config next to it, the way the others do.
 
 ## This is a work in progress
 
-The conventions in `templates/SKILL.md` and the seed design are provisional. They were
+The conventions in `templates/skill/` and the seed design are provisional. They were
 written fast, they are incomplete, and several of them encode a default nobody actually
 decided on. Treat them as a draft you are helping to edit, not as a spec.
 
@@ -60,5 +60,5 @@ So when using atelier here:
   rather than a sequence of clicks. If some state turns out to have no URL, that is the
   finding — say so rather than clicking around it.
 - **Gaps in the skill are findings.** Catching yourself doing something the skill never
-  told you to do means a line is missing from `templates/SKILL.md`. Surface it rather
+  told you to do means a line is missing from `templates/skill/`. Surface it rather
   than silently absorbing it — the templates are the thing being built here.

@@ -35,7 +35,9 @@ round this is developed against.
 ```
 orkestra/
   .gitignore                          + one line:  .atelier/
-  .claude/skills/atelier/SKILL.md     the agent's instructions
+  .claude/skills/atelier/             the agent's instructions
+    SKILL.md                          the entry point — what every round needs
+    references/*.md                   read under a condition, not front to back
   .atelier/                           ignored — all exploration lives here
     atelier.ts                        the control manifest's types (generated)
     CLAUDE.md                         what this directory is (generated)
@@ -113,12 +115,14 @@ export const meta = defineMeta({
 })
 ```
 
-A **page** is sized by the viewport, and the viewport is the design question. A **widget**
-has an intrinsic width and sits on a ground it names, so it is drawn at 1:1 everywhere
-instead of as a speck in a scaled-down page, and `atelier shot` photographs the widget
-rather than the page around it. Declare the width — a widget that does not know its own
-width is a page. Declare the ground only if the design has an opinion; a control whose
-argument is pale text on white is a different control on grey, and that is not the
+A **page** takes its width from the chrome: viewport presets, zoom and fit, and no caption,
+because it fills its frame. A **widget** takes its width from the design, so it is drawn at
+1:1 everywhere instead of as a speck in a scaled-down page, `atelier shot` photographs the
+widget rather than the page around it, and it gets paper, a ground and a caption. A whole
+screen is a page; a part is a widget, at whatever width you want to look at it — declaring
+one is a choice about the exhibit, not a measurement, since plenty of real UI is fluid and
+nothing here measures. Declare the ground only if the design has an opinion; a control
+whose argument is pale text on white is a different control on grey, and that is not the
 harness's call.
 
 A design can produce **several specimens** rather than one, each independently framed:
@@ -179,7 +183,7 @@ src/cli/              new, dev, shot, list, init
 src/lib/              paths and ids, argv, the values wire format — no I/O policy
 src/vite/             config, the dev server, and the plugin that bridges to .atelier
 app/                  the viewer (chrome is plain CSS; designs get Tailwind)
-templates/            atelier.ts, the seeded design, SKILL.md
+templates/            atelier.ts, the seeded design, skill/ (SKILL.md + references)
 docs/controls.md      why the manifest is shaped the way it is
 ```
 

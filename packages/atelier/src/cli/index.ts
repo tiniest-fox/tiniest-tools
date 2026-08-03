@@ -35,6 +35,7 @@ const HELP = `
 
   shot options   --width 1280  --height 900  --dpr 1  --full  --out <dir>
                  --scope <name>       crop to one data-atelier region — a cheap look
+                 --specimen <name>    one exhibit of a design that produces several
                  --set dark=true      render one combination of the design's knobs
                  --sweep pad=sm,md,lg one sheet comparing a knob's values
 `

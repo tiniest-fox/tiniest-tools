@@ -18,8 +18,8 @@
  * design: dark is something a design declares as a knob, and a design that does
  * declare one owns its whole surface — it paints its own background and takes
  * `pad: 0`, because this padding is drawn by the harness and cannot follow a
- * knob it has never heard of. See `templates/SKILL.md`, "A design that goes
- * dark owns its own ground".
+ * knob it has never heard of. See `templates/skill/references/specimens.md`,
+ * "A design that goes dark owns its own ground".
  */
 :root {
   --design-surface: #ffffff;

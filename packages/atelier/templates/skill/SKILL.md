@@ -1,0 +1,404 @@
+---
+name: atelier
+description: Design screen options the user can look at and tweak live. Use whenever the user asks for UI/screen/page/layout designs, mockups, "some options for", "a few directions", or wants to compare visual approaches before committing to an implementation. Renders React designs in a gallery with a control panel for typography, color, spacing, and any custom prop, and saves the chosen state as JSON.
+---
+
+# atelier
+
+A local design scaffold. You write React designs; the user views them in a gallery,
+tweaks knobs in a side panel, and saves the state they like as JSON.
+
+Spend your effort on the design. The harness handles display, controls, and saving.
+
+**A knob is one line; a round trip is a message, a rebuild, and a reload of the user's
+attention.** So expose generously — but only within the question being asked. A knob on
+something already decided is not generosity, it is a fourth thing to read.
+
+## Four decisions, and where each is settled
+
+Answer all four before you write anything — before `atelier new`, because the names you
+pass it are already the fourth answer. They are independent, and each one changes what
+the round is made of.
+
+| decide | if | then | detail |
+|---|---|---|---|
+| **page or widget** | a whole screen, or how one responds across sizes | default export, no `frame` | `specimens.md` |
+| | a part, shown at a width you choose | `frame: { width, ground }`; several exhibits → `specimens` | `specimens.md` |
+| **open or closed space** | tokens still in flight | free values, and a lot of them | `controls.md` |
+| | tokens already decided | knobs carrying the system's own class names, and few | `controls.md` |
+| **new or existing code** | greenfield | nothing more to do | — |
+| | it touches code that exists | `adopt` the subject, `inject` for context | `existing-code.md` |
+| **choosing, dialling or showing** | between directions | several designs, one altitude | `comparing.md` |
+| | how far in one direction | one design, a generous manifest | `comparing.md` |
+| | every state one thing has to survive | one design exporting `specimens` | `specimens.md` |
+
+You never declare which space you are in. **Options do.** A knob with `options` offers a
+choice the system already made; a knob without them offers a free value. That is the
+whole distinction, and it is expressed once, in the manifest.
+
+Those four files are the rest of the skill. Read what the table asks for and no more —
+the point of the split is that a greenfield page never pays for `adopt` — and they
+cross-reference each other by filename when you need the next one. `comparing.md` is the
+one to read on time rather than on demand: it is about the round rather than the design,
+so read it before writing one and again before opening the next.
+
+## Workflow
+
+1. **Create a study** — one study per design question. Name the designs as you
+   create them; a file called `b.tsx` is a design nobody can talk about.
+
+   ```
+   atelier new checkout-flow --names "Quiet Ledger,Split Rail,One Sheet"
+   ```
+
+   Creates `.atelier/<YYYY-MM>/checkout-flow/<today>-v1/{quiet-ledger,split-rail,one-sheet}.tsx`,
+   each seeded with a working example and its `meta.name` filled in. `--count 3` still
+   gives you `a/b/c` if you genuinely do not know yet. It also sets up `.atelier/` and
+   this skill on first run, so it is safe to run in a repo that has never used atelier.
+
+   The directory is dated and the index sorts by it. Everything else — refs, URLs, saved
+   JSON — calls the round `v1`, so re-dating one by renaming its directory strands
+   nothing, and a round with no date still loads, filed under "Undated".
+
+   **Rounds.** Designs live in a numbered round. Running `new` again on a name that
+   already exists opens the next one:
+
+   ```
+   atelier new checkout-flow --names "Quiet Ledger v2,Split Rail v2"
+   ```
+
+   That is the gesture for "the user has seen these and wants another pass". Do not
+   edit the previous round to incorporate feedback — v1 is the record of what was
+   shown and rejected, and overwriting it destroys the argument for whatever wins.
+   Most of what the user says back is *not* feedback in that sense; see **When they come
+   back with something**, below, before you open a round.
+
+   **Carry the fixtures forward; do not retype them.** A new round almost always keeps
+   the previous round's `shared.tsx` and `_`-prefixed files and changes only the
+   designs. Copy them:
+
+   ```
+   atelier new checkout-flow --names "Quiet Ledger v2"
+   OLD=.atelier/2026-07/checkout-flow/2026-07-30-v1
+   NEW=.atelier/2026-07/checkout-flow/2026-07-31-v2
+   cp $OLD/_* $OLD/shared.tsx $NEW/
+   ```
+
+   v1 stays byte-identical, so the record is intact — and the round costs what actually
+   changed rather than what it contains. Retyping a 20KB `shared.tsx` to alter four
+   lines of it is the single most expensive habit available here.
+
+2. **Write the designs.** Replace each seeded file with a real design. Make them
+   *genuinely different directions*, not the same layout with different padding — the
+   panel already covers padding. Vary the structural idea: information hierarchy,
+   navigation model, density, what gets emphasis.
+
+   Fill in `meta.claim` and `meta.why` as you go, not at the end. If you cannot say
+   what a design argues for, it is not a direction — it is a nudge, and it should
+   probably be a knob on another design instead. `references/comparing.md` is that
+   decision in full, including how to tell the two apart before you have written either.
+
+   This is where the four decisions above cash out: read whichever of `controls.md`,
+   `specimens.md` and `existing-code.md` your answers pointed at, and read them now
+   rather than after the first draft.
+
+3. **Look at your own work before showing it.**
+
+   ```
+   atelier shot checkout-flow
+   ```
+
+   Writes PNGs to `.atelier/<month>/checkout-flow/<round>/.shots/`. Read them, critique
+   them honestly, and fix what is wrong. It also prints anything wrong with the
+   manifests — a default that is not one of its own options, a scope with nothing on
+   screen to point at. Do this before handing anything to the user.
+
+   **Looking is the most expensive thing you do here, so aim it.** A screenshot is
+   priced by its pixels and never leaves the conversation once read — in real sessions
+   it has run to 30–43% of everything spent, more than writing the designs. The
+   pictures are worth it; taking the same one repeatedly at full size is not.
+
+   | what you are asking | how to look | cost |
+   |---|---|---|
+   | did the whole design come out | `atelier shot <ref>` | ~1,500 |
+   | did *that one change* land | `atelier shot <ref> --scope <name>` | ~200 |
+   | is *this one state* right | `atelier shot <ref> --specimen off` | ~150 |
+   | which value of this knob is right | `atelier shot <ref> --sweep gap=8,16,24` | one sheet, ~800 |
+   | is it right on a phone | `--width 390 --height 844` | ~440 |
+
+   `--scope` crops to everything tagged `data-atelier="<name>"`, so a check costs the
+   size of the thing you changed. `--sweep` is both cheaper than three shots and a better
+   answer, because the comparison is the question. They compose one way —
+   `--specimen focus --sweep radius=0,6,14` is the cheapest real look the tool has — but
+   `--scope` and `--specimen` do not stack, since each names the axis you look along.
+
+   Two rules that follow:
+
+   - **Do not shot while writing the first pass.** Write every design, then look once
+     with `atelier shot <study>`. Shooting after each design costs a full image to
+     learn something you will re-check anyway.
+   - **When a look is routine — "did that land?" — send a subagent** with the file path
+     and have it report back in a sentence or two. The image lands in its context, not
+     yours. Look yourself when the answer decides something.
+
+4. **Serve it and hand over the URL.**
+
+   ```
+   atelier dev
+   ```
+
+   This blocks, so run it in the background. It prints `http://localhost:4321`. The
+   gallery already shows each design's name, claim and reasoning, so your handover
+   message does not need to repeat them — say what is worth looking at first, and what
+   you are unsure about.
+
+   **Every screen has an address, so link to the one you mean.** A bare URL is the
+   library; `?p=<round>` is that round's grid, `?d=<design>` a design in focus, `?s=` a
+   specific set of knob values. Both refs are loose the way the CLI's are —
+   `?p=checkout` is that study's newest round, `?d=ledger` a design by name — and both
+   are rewritten to full ids once the page loads, so what you copy back out of the bar
+   is unambiguous. "Start with Split Rail" is better said as a link to Split Rail.
+
+   **Leave it running.** Adding, editing or removing a design reloads the open page, so
+   a later round needs no restart — and starting `dev` a second time only fights the
+   first one for the port.
+
+   **Say which knobs are the question**, and which are a detail riding along — the panel
+   draws the two identically, so nothing on screen tells them apart.
+   `references/comparing.md` says why that one sentence decides what gets answered.
+
+   **Write down what they say, as they say it.**
+
+   ```
+   atelier note "Split Rail is the direction; the totals column is what sold it"
+   atelier note "rejected One Sheet — reads as a receipt, not a decision"
+   ```
+
+   A note is one line appended to the round's `notes.md`. This is the cheapest thing in
+   the tool and the only one that survives a context clear: the `.tsx` files keep the
+   designs, but nothing keeps *which one they liked and why*, and reconstructing that
+   from the files is impossible because it was never in them.
+
+   **Notes are not only theirs.** Write down what *you* decided too — a direction
+   abandoned and why, a round rendering against live code that will stop working when
+   the app moves, a question the round turned out not to answer. `atelier brief` prints
+   the lot, and by the time anyone reads them nobody remembers who said which.
+
+5. **When they pick one**, read `.atelier/<month>/<study>/<round>/saved/<design>.json`
+   for the exact values they landed on, and implement the real thing in the actual
+   source tree. `.atelier/` is scratch space — production code never lives there.
+
+## When they come back with something
+
+The gallery is live, so most of what comes back is not a round. Sort it by altitude
+before you touch anything:
+
+| what they said | what it is |
+|---|---|
+| a value inside the design's argument — narrower, softer, less round | a knob they should be dragging. If it is not one yet, add it; the page reloads on save |
+| a change to what the design *argues* — "what if the totals moved left" | a new design, in a new round |
+| "yes to this one, now go finer" | v2, with round 1's saved answers written in — `references/comparing.md` |
+| it did not render, or it renders wrong | edit it in place. v1 is the record of what was *shown*, and a design that never drew was never shown |
+
+Only the middle two open a round. The first is what the panel is for, and the last is a
+repair — treating either as a round spends a rebuild answering a question the user never
+asked. The failure that costs most is the first row misread as the second: a round trip
+and a new round to settle something they could have settled by dragging.
+
+## Picking the work back up
+
+If the conversation was cleared or compacted, **do not read the round back**. A round is
+around 140 KB of `.tsx`; almost none of it is the argument, and re-reading it is how a
+session that already ran out of context runs out again.
+
+```
+atelier brief checkout-flow
+```
+
+That prints, for every design in the round: its name, claim and reasoning, every knob
+with its default, the values the user actually saved marked `←`, anything the manifest
+lint objects to, and the notes. It is read out of the running designs, so it cannot
+drift from what the gallery shows. In this repo it is 67× smaller than the round it
+describes.
+
+**A ref always briefs the whole round**, at every level. Naming a design —
+`atelier brief checkout/v1/quiet-ledger` — marks it `→` and says the question was about
+it, while still listing its siblings, because in a round of thin designs the
+alternatives *are* the question. Name a design to aim attention, not to hide the rest.
+
+Read the `.tsx` only when you are about to edit it — and then **edit it**. A knob is a
+few lines; re-emitting the whole file to add one is the second most expensive habit
+here, and it is the one that follows a context clear, because the file no longer feels
+like yours. It is. Add the lines.
+
+## The design format
+
+Three exports. That is the entire contract.
+
+```tsx
+import { defineControls, defineMeta, type Props } from 'atelier'
+
+export const meta = defineMeta({
+  name: 'Quiet Ledger',
+  claim: 'One column, receipt-like',
+  why: 'Totals are the only thing anyone checks twice, so nothing competes with them. Costs you the side-by-side comparison a table would give.',
+})
+
+export const controls = defineControls({
+  // The subject's own knobs, unscoped.
+  radius: { type: 'enum', options: { sharp: 'rounded-none', soft: 'rounded-md', pill: 'rounded-full' }, default: 'soft' },
+  pad: { type: 'enum', options: { sm: 'px-3 py-1.5', md: 'px-4 py-2', lg: 'px-5 py-3' }, default: 'md' },
+
+  // A scope: a part of the design that needs its own answers.
+  solid: {
+    bg: { type: 'color', options: { brand: { value: 'bg-brand-600', swatch: '#4f46e5' } }, default: 'brand' },
+    label: { type: 'color', options: { white: { value: 'text-white', swatch: '#ffffff' } }, default: 'white' },
+  },
+})
+
+export default function Design({ radius, pad, solid }: Props<typeof controls>) {
+  return (
+    <button className={`${radius} ${pad} ${solid.bg} ${solid.label}`} data-atelier="solid">
+      Continue
+    </button>
+  )
+}
+```
+
+**One design is one `controls` export and one `saved/<design>.json`.** Knob values are
+stored per design and nothing ties two designs together — which is why candidates that
+have to be judged at identical settings must be `specimens` of one design rather than
+designs of their own.
+
+Values reach the component **as props and nothing else**. There are no CSS variables and
+no second channel. An injected replacement is not an exception: it gets its knob values by
+closing over the design's props, which is why `inject()` is called in the body. There is
+no `useAtelierValue()` and there will not be one.
+
+If you need a variable — for `:hover`, `:focus`, a media query or a pseudo-element —
+declare the one you need where you need it:
+
+```tsx
+<div style={{ '--accent': accent } as CSSProperties} className="hover:bg-[var(--accent)]">
+```
+
+### The manifest is one level deep
+
+The root of the manifest **is the thing you are designing**. In a button study,
+unscoped means the button.
+
+Scope when two things on screen need different values for the same knob — otherwise the
+knob is a property of the subject, and scoping it just adds a word. On a greenfield page
+the scopes are roles (`heading`, `body`, `cta`), not components. Two levels means the
+design has a nesting problem; the harness will tell you so.
+
+### Every scope must be tagged
+
+```tsx
+<h1 data-atelier="heading">
+```
+
+The attribute is what connects a panel section to the thing it controls. Declaring a
+scope is the opt-in: it asserts there is a thing on screen, so it has to be named there.
+`atelier shot` checks both directions — a scope with no tag, and a tag with no scope.
+
+It is not an id. A scope appearing in four cells of a specimen grid tags all four.
+
+That is the contract. **The five control types and their fields are in
+`references/controls.md`** — along with how many knobs the design space wants and how to
+bundle several values under one name. Do not guess a field name; the manifest lint will
+catch it, but a round trip to learn `min`/`max` is a round trip.
+
+### Naming a design, and saying why
+
+`meta` is how a design introduces itself. The gallery is built around it — the name
+titles the tile, the claim sits underneath, and the reasoning fills the rest of the
+cell. A design with no `meta` shows as an unnamed tile with a visible gap where its
+argument should be, which is deliberate: it should look like an omission.
+
+| field | what it is |
+|---|---|
+| `name` | What the design is called. **"Bureau", not "Option A".** Defaults to the filename. |
+| `claim` | One line: the position it takes. A headline, not a sentence. |
+| `why` | Two or three sentences arguing for it — **including what it gives up**. |
+
+Named designs can be argued about; `a`, `b` and `c` can only be pointed at. The claim
+is what the user repeats back to you when they choose one, so make it the thing you
+would defend, not a description of the layout.
+
+`meta` also carries what the design is *for*. `desktopOnly: true` — or
+`{ minWidth: 768 }` — disables the viewport presets the design was never drawn for,
+instead of letting a 390px preview look broken. Say it out loud at handover too: "these
+three are desktop-only". **Pages only** — a widget has no viewport to put a floor under,
+and the checker says so.
+
+That pair is also the shape for the common case where a design is a whole screen and the
+viewport is *not* the question: a page, composed at desktop, with the presets it was never
+drawn for switched off. Responsiveness is one reason to reach for a page, not the
+definition of one — `references/specimens.md` opens with both lists.
+
+
+## Rules
+
+- **Fixtures must include what breaks layouts.** The longest realistic string, the zero
+  state, a three-digit number, the missing avatar. Content that is all median length is
+  how a design passes review and fails in production.
+- Imports use the bare specifier: `from 'atelier'`. It resolves from any depth.
+- Files named `shared.*` or prefixed with `_` are **not** treated as designs. Put mock
+  data and helpers the options have in common in `shared.tsx` and import it relatively,
+  so the designs differ in design rather than in fixtures.
+- Designs are **sandboxed** by default: they do not see the host repo's components,
+  aliases, or theme. **A closed-space study almost always wants to opt in** — you cannot
+  copy the subject and import its neighbours without it. `references/existing-code.md`
+  has the config and its two cautions, which are not the same size.
+- Each design renders in its own iframe, so **width** media queries behave like a real
+  browser — the design gets an actual viewport, not a div that merely looks narrow.
+  Design responsively; the user has 390 / 768 / 1280 / full viewport presets.
+- `prefers-color-scheme` is the exception: it follows the machine, so a design keyed on
+  it has one appearance and no way to see the other. Make dark a knob —
+  `references/specimens.md`, "A design that goes dark owns its own ground".
+- A broken design fails in its own frame and nowhere else. In focus you get the stack;
+  on the grid the design is simply marked as not rendering. Do not go looking for the
+  gallery to have crashed.
+- A round's *files* are self-contained. `shared.tsx`, `saved/` and `.shots/` all live
+  inside it, so a later round is free to change its fixtures without disturbing the
+  earlier one. That is not a promise it renders forever — a round reaching into live
+  code stops working when the app moves, which is the trade `references/existing-code.md`
+  describes.
+- Never edit `.atelier/atelier.ts` or `.atelier/CLAUDE.md` — both are regenerated.
+
+## Commands
+
+```
+atelier new <name> [--names a,b] [--count 3] [--empty]   start a study
+atelier dev [--port 4321] [--open]         serve gallery + panel (blocks; run in background)
+atelier shot [ref] [--all]                 headless PNGs for your own review
+atelier shot <ref> --set pad=lg            render a specific knob combination
+atelier shot <ref> --set heading.size=32   a knob inside a scope
+atelier shot <ref> --scope fields          crop to one data-atelier region — a cheap look
+atelier shot <ref> --specimen off          one specimen of a design that produces several
+atelier shot <ref> --sweep gap=8,16,24     one labelled sheet comparing a knob's values
+atelier shot <ref> --full                  full-page capture, past the fold
+atelier shot <ref> --width 390 --dpr 2     a phone frame / retina, when detail is the subject
+atelier adopt <path>...                    copy real components in, frozen, imports repointed
+atelier inject <target> <host>             replace a component inside a live one, no copies
+atelier inject <host>                      design something new inside a live one
+atelier brief [ref] [--json]               the round in a page — read this after a clear
+atelier note [ref] "<text>"                write down what was decided
+atelier list                               what exists
+```
+
+`--empty` opens the round with no seeded files, for when you are about to write or copy
+them all in anyway. `--json` gives `brief` the same content as an object — `{ round,
+asked, notes, designs }` — for when you are extracting a saved value rather than reading.
+
+Refs are loose, and every part but the name is optional. A ref with no round means the
+latest one, which is almost always the round you are working in:
+
+```
+checkout-flow            checkout-flow/v1          2026-07/checkout-flow/b
+checkout-flow/b          checkout-flow/v1/b
+```
+
+Use `--set` to check the extremes of your own controls — if a range goes to 32px and
+the layout breaks at 30, tighten the `max` before the user finds it.

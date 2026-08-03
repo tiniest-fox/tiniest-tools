@@ -1,7 +1,7 @@
 # Terms
 
-**Updated 2026-08-02.** One word per thing, so the code, the chrome and
-`templates/SKILL.md` read as one vocabulary. Anything in `.atelier/` older than this date
+**Updated 2026-08-03.** One word per thing, so the code, the chrome and
+`templates/skill/` read as one vocabulary. Anything in `.atelier/` older than this date
 may use different words, and may not render against today's harness.
 
 ## The hierarchy
@@ -20,13 +20,17 @@ Read the last column downward. A study and a round are containers and you keep n
 is what a design produces, and whether you keep all of them or one depends on what the
 design is doing:
 
-- **states** — a field at rest, focused, in error, disabled. All four survive: one design
-  seen four ways.
-- **candidates** — three treatments of the same control. One survives. Name the knobs
-  belonging to each with `scopes`, so the handoff can be narrowed to the winner.
+- **inventory** — one thing under every input it has to survive: a field at rest, focused,
+  in error, disabled; a mark at six sizes; a fluid row at three widths. All of them
+  survive, and the set is the deliverable. Nothing is being chosen.
+- **comparison** — three treatments of the same control, the members being *candidates*.
+  One survives. Name the knobs belonging to each with `scopes`, so the handoff can be
+  narrowed to the winner.
 
 Nothing in the code distinguishes those, and nothing needs to: the difference is what you
-do next, not what the harness draws.
+do next, not what the harness draws. Both are first-class — an inventory is not a
+comparison that failed to pick a winner — and `scopes` is the only thing that tells them
+apart on the page.
 
 *Study* is meant in the atelier sense — preparatory work toward a finished piece, made
 repeatedly and kept. That is what `.atelier/` holds.
@@ -38,8 +42,13 @@ screens draws it, and there is no third answer.
 
 | | |
 |---|---|
-| **page** | sized by the viewport, and the viewport is the design question — where the fold lands, what reflows at 768. The default |
-| **widget** | intrinsically sized: an input, an icon, a toast, a card. Has a declared width and a ground, and no viewport |
+| **page** | takes its width from the chrome — viewport presets, zoom, fit, no caption. A whole screen, or how one responds across sizes. The default |
+| **widget** | takes its width from the design — a declared width and ground, no viewport. A part, shown at a width you choose |
+
+The width is the only real difference, and the choice is a judgement about what is being
+looked at rather than a fact about the component. A fluid part is still a widget: you pick
+a width so there is something to look at, the way you pick a ground. Responsiveness is one
+reason to want a page, not the definition of one.
 
 A page goes to the **stage**, where Viewport, Zoom and Fit mean something. A widget goes to
 the **specimen sheet**: true size, with its claim and its argument on the canvas beside it.
@@ -54,9 +63,10 @@ by the harness and cannot follow a knob. See `templates/SKILL.md`.
 
 **Widget and specimen are not synonyms.** A widget is the *scale*; a specimen is one
 *exhibit* of it. Four states of one field are four specimens of one widget, not four
-widgets. Every specimen is a widget — `frame: 'page'` on one is an error — and every widget
-is drawn as a specimen cell, since a design with no `specimens` export is a set of one. They
-pick out the same things on screen and answer different questions about them.
+widgets. Every specimen is a widget — `frame: 'page'` on one is an error, because a page has
+no width of its own for the sheet to use — and every widget is drawn as a specimen cell,
+since a design with no `specimens` export is a set of one. They pick out the same things on
+screen and answer different questions about them.
 
 ## Screens
 

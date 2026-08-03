@@ -62,7 +62,7 @@ chmod +x "$TARGET"
 #
 # There used to be one, at ~/.claude/skills/atelier/SKILL.md, so that an agent knew
 # about atelier in every repo rather than only where `atelier init` had run. It cost
-# more than it bought: the conventions in templates/SKILL.md are explicitly a draft,
+# more than it bought: the conventions in templates/skill/ are explicitly a draft,
 # and a global copy pushes that draft at every repo on the machine — including ones
 # that have made different decisions — while going stale against the package with
 # nothing to say so. `atelier init` writes the skill into the repo that asked for it,

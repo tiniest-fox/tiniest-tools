@@ -5,8 +5,8 @@ import { Chevron, Glyph, type GlyphName } from '../Glyph'
  *
  * Exported rather than kept private to `PrimaryRail`, because it is the unit
  * someone would redesign — a round can adopt this file on its own, or inject a
- * replacement into the live rail. See `templates/SKILL.md`, "Leave seams where
- * you will want to design".
+ * replacement into the live rail. See `templates/skill/references/existing-code.md`,
+ * "Leave seams where you will want to design".
  */
 /*
  * re-exported by PrimaryRail; declared here so Cell stands alone.

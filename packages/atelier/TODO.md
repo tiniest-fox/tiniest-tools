@@ -3,6 +3,58 @@
 Things noticed while using atelier that atelier should fix. One heading each; delete an
 entry when it ships, and move it into `docs/` instead if it turns into a real decision.
 
+Cite the skill by file and section, never by line number. Six of the references here once
+did the latter and all six had drifted off their target before anyone noticed.
+
+## The sheet cannot group a set, so a long inventory still becomes a page
+
+`docs/controls.md` (26) makes an inventory a first-class specimen set — every state one
+thing has to survive, all of them kept. What it could not fix in prose is that the sheet
+has no structure above a specimen. A caption is `name`, `claim` and a `why` clamped to
+three lines; there are no section headers and nothing to write a paragraph in between two
+groups.
+
+So a set of twenty-two exhibits that falls into six meaningful groups — gates, terminal
+states, the ones that look like errors and are not — has nowhere to say so, and the honest
+answer today is a page doing documentation, which is what
+`templates/skill/references/specimens.md`, "A set that co-exists", tells you to choose out
+loud. That is a real answer and it costs the whole layer: no per-exhibit ground, no
+caption, no `--specimen` crop, no `json` per exhibit.
+
+Cheapest shape that would fix it: an optional `group?: string` on a specimen, with the
+sheet drawing a heading per run of specimens sharing one, in the chrome's own faces the way
+captions already are. Ordering comes free — the export is already an ordered object. A
+`note?: string` on the group is the second half, and is what carries the paragraph.
+
+Two things to decide before building. Whether a group is a flat label or a declared list
+with its own prose, which is the difference between a one-field change and a second
+export. And whether the exploration cell and `atelier shot` respect groups at all, given
+the entry below — a heading per group is exactly what would make a twenty-cell tile
+readable, so the two entries should be read together.
+
+## The tiled surfaces degrade past about a dozen specimens
+
+The specimen sheet is fine at any count: it is a wrapping row of real papers at 1:1 and it
+scrolls. Every surface that *tiles* a set into one picture was built for a handful, and
+nothing warns you:
+
+| | what it does | at n=22, 900px wide |
+|---|---|---|
+| `atelier shot` (no `--specimen`) | `ceil(√n)` columns into a fixed-width sheet | 5 columns; each exhibit at about a third of size, unreadable |
+| the exploration cell | tiles all of them, at most 2 columns | 11 rows inside one grid cell |
+| the index thumb | renders the all-at-once view into a card | a wall of specks |
+
+The exploration cell is the one with a defect rather than a cost: it scales the tile block
+by CSS transform, which is width-only, so the block keeps its *unscaled* layout height
+under an `overflow: hidden`. A long set therefore takes a cell far taller than it draws in.
+
+`--specimen <name>` is the answer for the shot, costs ~150 tokens, and is now in the
+`shot` help and the skill's looking table. The other two have no escape hatch. Options, in
+order of how much they cost: cap the tile at the first N and say so on the cell; scale
+height with the transform so the cell is at least honest; or have both surfaces draw a
+representative exhibit rather than the set, which is a different picture and a real
+decision — a design's cell currently promises to show you everything it produces.
+
 ## `--scope` should crop to any tag, not only a declared scope
 
 `atelier shot <ref> --scope <name>` is the cheapest look the tool has — in the
@@ -38,7 +90,7 @@ Two ways out:
 
 Recommend 1. If 2, `--scope` is then the wrong flag name for what it mostly does.
 
-Either way `templates/SKILL.md` needs a line under the `--scope` row of the looking table
+Either way `templates/skill/SKILL.md` needs a line under the `--scope` row of the looking table
 saying what you are allowed to tag, because right now it teaches `--scope` as the cheap
 look and teaches `data-atelier` as a scope-only obligation, and never reconciles them.
 
@@ -82,8 +134,8 @@ skill only means the first of them:
 | **a host that fetches its own data** | nothing at all (entry after that) |
 
 Worth settling once, because it keeps coming back as *"should fixtures be a JSON blob the
-harness loads?"*: **no**, and `templates/SKILL.md:719` has already decided the general
-version of it. The furniture is the ground; the contexts a round is actually about belong
+harness loads?"*: **no**, and `templates/skill/references/specimens.md`, "Several candidates are
+several specimens", has already decided the general version of it. The furniture is the ground; the contexts a round is actually about belong
 to the round. Fixtures are contexts. They are also the one thing in a round that is pure
 host domain, and the package has no domain — which is exactly why `Sheet` could move into
 `app/lib/furniture.tsx` and a `runs` array cannot follow it. On top of that, a `.tsx`
@@ -92,7 +144,8 @@ exists; `.atelier/2026-08/design-tabs/2026-08-01-v1/shared.tsx:7-11` is four row
 to break the layout and a paragraph explaining that, which is the payload. JSON drops all
 of it.
 
-So the residue is not a format, it is a copy. `templates/SKILL.md:50-63` already says a new
+So the residue is not a format, it is a copy. `templates/skill/SKILL.md`, Workflow step 1,
+already says a new
 round "almost always keeps the previous round's `shared.tsx` and `_`-prefixed files",
 teaches the `cp` gesture, and calls retyping a 20KB `shared.tsx` the single most expensive
 habit available here. `.atelier/2026-08/handoff-copy/` is five rounds whose `shared.tsx`
@@ -113,7 +166,7 @@ Two ways out:
 Recommend 1. Note the two edges — a first round has nothing to carry from, and `--empty`
 is about seeding designs, not about the fixtures, so it should still carry.
 
-If it ships, `templates/SKILL.md:50-63` loses the `cp` recipe and gains a sentence saying
+If it ships, Workflow step 1 loses the `cp` recipe and gains a sentence saying
 the files come across on their own.
 
 ## Nothing helps you feed a live host its props
@@ -149,9 +202,9 @@ One thing to record either way: an injection round imports its host **live**, so
 tension with `.atelier/CLAUDE.md`'s "do not refactor old explorations to match the app",
 and nothing resolves it today. A round that injects is not frozen and does not say so.
 
-`templates/SKILL.md` has no guidance on harness props at all. Its "Fixtures must include
-what breaks layouts" rule (`:856`) is about content, and says nothing about the props a
-live host needs in order to exist.
+The skill has no guidance on harness props at all. Its "Fixtures must include what breaks
+layouts" rule (`templates/skill/SKILL.md`, Rules) is about content, and says nothing about
+the props a live host needs in order to exist.
 
 ## A host that fetches its own data has no answer
 
@@ -167,19 +220,20 @@ Most of it is already solved and merely unwritten:
 1. **Inject the fetching leaf.** `inject([[Sidebar, () => <SidebarView rows={rows} />]])`
    works today — injection matches on component identity, so the component that fetches is
    as replaceable as the one that draws. It is strictly more capable than a decorator
-   here, and it lands on the existing seams argument (`templates/SKILL.md:409`) from a new
+   here, and it lands on the existing seams argument (`existing-code.md`, "Leave seams") from a new
    direction: **a component that fetches is a seam**. Free, and the recommendation.
 2. **Wrap in providers.** For provider-shaped context there is no mechanism to build — the
    design body returns `<Providers><Host /></Providers>` and that is all. Needs a
    sentence, not a feature.
 3. **Round-local module mocking**, for what 1 and 2 genuinely cannot reach: a module-scope
    `fetch`, an imported singleton, anything inside a prebundled `node_modules` dependency
-   (`templates/SKILL.md:344` already says injection cannot reach those).
+   (`existing-code.md`, "Changing something inside a live component", already says
+   injection cannot reach those).
 
 If 3 is ever built it **must be round-local**. `atelier.config.json`'s `css` key already
-applies to every round in the repo including finished ones, and `templates/SKILL.md:245`
-calls that out as re-styling the archive. A repo-wide mock or fixture alias is that
+applies to every round in the repo including finished ones, and `existing-code.md` calls
+that out as re-styling the archive. A repo-wide mock or fixture alias is that
 problem again and worse, because data changes shape more often than styles do: it would
-silently break rounds that exist to be frozen records, and `templates/SKILL.md:877` sells
+silently break rounds that exist to be frozen records, and the entry file's Rules sell
 a round as self-contained precisely so that cannot happen. Reject the repo-wide version
 explicitly when writing this up — it is the shape everyone proposes first.

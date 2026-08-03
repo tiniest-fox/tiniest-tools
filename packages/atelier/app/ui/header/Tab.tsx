@@ -18,7 +18,8 @@ export type TabItem = {
  * this turned "restyle the tab" from adopting the whole rail into adopting
  * eleven lines, and made the rail itself something a round can import live.
  *
- * See `templates/SKILL.md`, "Leave seams where you will want to design".
+ * See `templates/skill/references/existing-code.md`, "Leave seams where you will
+ * want to design".
  */
 export function Tab({
   item,

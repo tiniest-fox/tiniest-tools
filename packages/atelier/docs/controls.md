@@ -527,6 +527,58 @@ reload of your attention.** Expose generously. Scope is what keeps that survivab
     the two documents must agree on what. One accidental win: `Thumb` no longer forces
     every preview to render live, because there is no dark index to be wrong for.
 
+26. **Page and widget, restated — and an inventory is a first-class specimen set.**
+
+    Nothing built. This is (21) and (23) saying what they meant, after an agent spent
+    three hundred lines of justification arriving at the right answer the hard way. It had
+    twenty-two page-width status rows, one design under twenty-two inputs, and it
+    hand-rolled a scrolling catalogue page because every definition it had been given
+    said specimens were not for that. Each of those definitions was true of its founding
+    example and false one case out:
+
+    | written as | true of | false of |
+    |---|---|---|
+    | a widget is small | an icon | a 900px row |
+    | a widget is intrinsically sized | a fixed control | anything fluid |
+    | a page is where the viewport is the question | a responsive round | a screen composed at desktop |
+
+    That is the cost of a house style that argues for everything: the argument is more
+    memorable than the rule, so it *becomes* the rule. All three were CW's catches, and
+    the third is the one that generalises — the rule goes first, the argument follows it.
+
+    **What survives all three is mechanical, and it is only about width.** A page takes
+    its width from the chrome and gets viewport presets, zoom and no caption. A widget
+    takes its width from the design and gets paper, a ground, a caption and siblings on
+    one sheet. Which one a design wants is a judgement about what is being looked at, not
+    a fact about the component — so **declaring `frame.width` is a choice about the
+    exhibit rather than a measurement**, the same category as `ground`, which (21) already
+    argued at length for exactly this reason. A fluid row is a widget; you pick 900
+    because you have to pick something.
+
+    Two consequences worth having written down. `resolveFrame` never sees a value, so
+    width cannot be a knob and `--sweep` cannot reach it, and `atelier shot` overrides
+    `--width` for any widget — **a part shown at three widths is three specimens**, and
+    that is the only form the question has. And the rule enforced by `checkSpecimens` is
+    not that pages fail to tile: it is that a page has no width of its own for the sheet
+    to use. The message said the former and now says the latter, which matters because the
+    sheet is a wrapping row — a set too wide to sit side by side stacks into a column with
+    its papers and captions intact, and that is still a sheet.
+
+    **An inventory is not a comparison that failed to pick a winner.** The word appears
+    once before this, in (24), as the pejorative that justified deleting `meta.group` —
+    but that argument was about a *round* holding seven cells from two unrelated designs,
+    and it does not transfer to one design showing many exhibits. Every state a row can
+    be in, one mark at six sizes, a part at three widths: none is choosing anything, all
+    want per-exhibit paper, ground and caption. `scopes` already had the distinction the
+    prose lacked — *competing* rather than *co-existing* — and now the skill has both. The
+    lines defining atelier against a component explorer are gone from `app/lib/controls.ts`
+    and the skill; they were doing the work of talking agents out of the shape.
+
+    **Two real gaps this leaves**, both in `TODO.md` rather than here: the sheet has no
+    grouping, so a set needing section headers and prose between groups is still a page
+    doing documentation; and the tiled surfaces degrade past about a dozen exhibits while
+    the sheet itself does not.
+
 
 ## Open
 
