@@ -19,7 +19,7 @@ skill is missing, not a document waiting to be written.** `docs/controls.md` was
 counter-example and is gone: every live rule in it had already been copied into the skill,
 its "what changed" tables had rotted against a file layout that moved, and four of its
 twenty-seven decisions described features since deleted. What was worth keeping was the
-*why*, which is now five frozen notes in `notes/2026-07/`.
+*why*, which is now the frozen notes in `notes/2026-07/`.
 
 **A dated note is never edited after it is written** — that is what makes it a snapshot
 rather than a document with an upkeep debt, and why each opens with the month and its
@@ -30,6 +30,20 @@ an entry leaves by being done, never by being annotated.
 **Kept-true prose may cite a dated note, never `TODO.md` or `IDEAS.md`** — a frozen file is
 safe to point at precisely because it is frozen, while a queue entry is deleted the day its
 work lands, which is the day the sentence citing it goes false.
+
+**Kept-true prose does not tally and does not narrate an implementation.** Both kinds of
+sentence go false without anyone touching them, which makes them worse than absent: a
+document nobody trusts costs more than one that stayed quiet. A count is fine when the
+number *is* the decision — four levels in the hierarchy, one level deep for controls,
+one `.tsx` per design — because moving the number means changing the design, so the
+sentence and the thing fail together. A count of things that accumulate on their own is
+not: how many notes sit in a directory, how many rules a dependency ships, how many fields
+a folder holds. Name what is there, not how many. The same line divides behaviour: write
+what a command is *for* and what it guarantees, because that survives a rewrite, and leave
+out the ordered steps it currently runs, the string it prints and the code it exits with,
+because those are the parts a refactor is free to change. If you catch yourself needing
+the mechanics to make a point, the point belongs in a dated note, which may count and
+narrate freely — it is a snapshot and its first line says so.
 
 **Work on `main`.** This is under active development by one person, and the default
 instinct to branch before committing is wrong here: it buys review that nobody is
@@ -43,14 +57,15 @@ everywhere but the machine it was written on.
 those examples are the only shipped code that renders. Nothing in `verify` proves they
 still do — it is static analysis, and a browser step would make the tight loop minutes
 long for a risk that only materialises on a contract change. So **run `pnpm check:examples`
-after changing `templates/atelier.ts`, the two-export contract, or anything in `app/` the
-designs touch.** It shoots both studies; a broken import or a render throw shows up as a
-non-zero exit. It will not catch the third failure mode — `notes/2026-07/silent-failure.md` records a
-design that kept rendering, degraded, after a contract change — so read the pictures.
+after changing `templates/atelier.ts`, what a design exports, or anything in `app/` the
+designs touch.** It renders the shipped examples and writes their shots. **Look at what came
+back rather than at whether the command finished** — a broken import is loud, but the
+failure this exists to catch is not: `notes/2026-07/silent-failure.md` records a design that
+kept rendering, degraded, after a contract change. Read the pictures.
 
-**Run `pnpm verify` before you say something is done.** It is `oxfmt --check`, then
-`tsc` over both halves, then oxlint type-aware, then knip, and it is required to be
-silent — there is no test suite here to fall back on. Everything is TypeScript and
+**Run `pnpm verify` before you say something is done.** It covers formatting, types across
+both halves, lint and dead code, and it is required to be silent — there is no test suite
+here to fall back on. Everything is TypeScript and
 Node runs it as TypeScript, so there is nothing to build; `bin/atelier.ts dev` works
 straight from a checkout.
 
@@ -79,7 +94,7 @@ decided on. Treat them as a draft you are helping to edit, not as a spec.
 
 So when using atelier here:
 
-- **Be sceptical of what the tooling implies.** The two-export contract, the seed
+- **Be sceptical of what the tooling implies.** What a design exports, the seed
   design, and the headless `atelier shot` review loop all exert quiet pressure toward
   one kind of design — static specimens, with every state turned into a knob. Notice
   when you are following a groove rather than a decision, and say which it was.

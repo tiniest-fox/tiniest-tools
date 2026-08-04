@@ -194,8 +194,8 @@ so read it before writing one and again before opening the next.
 
    **Looking is the most expensive thing you do here, so aim it.** A screenshot is
    priced by its pixels and never leaves the conversation once read — in real sessions
-   it has run to 30–43% of everything spent, more than writing the designs. The
-   pictures are worth it; taking the same one repeatedly at full size is not.
+   it has run to a third or more of everything spent, outweighing the writing of the
+   designs. The pictures are worth it; taking the same one repeatedly at full size is not.
 
    | what you are asking | how to look | cost |
    |---|---|---|
@@ -208,8 +208,9 @@ so read it before writing one and again before opening the next.
    `--scope` crops to everything tagged `data-atelier="<name>"`, so a check costs the
    size of the thing you changed. `--sweep` is both cheaper than three shots and a better
    answer, because the comparison is the question. They compose one way —
-   `--specimen focus --sweep radius=0,6,14` is the cheapest real look the tool has — but
-   `--scope` and `--specimen` do not stack, since each names the axis you look along.
+   `--specimen focus --sweep radius=0,6,14` is the cheapest real look the tool has — while
+   `--scope` and `--specimen` each name the axis you look along, so reach for one or the
+   other rather than both. Nothing stops you pairing them; it just is not a question.
 
    Two rules that follow:
 
@@ -286,9 +287,9 @@ and a new round to settle something they could have settled by dragging.
 
 ## Picking the work back up
 
-If the conversation was cleared or compacted, **do not read the round back**. A round is
-around 140 KB of `.tsx`; almost none of it is the argument, and re-reading it is how a
-session that already ran out of context runs out again.
+If the conversation was cleared or compacted, **do not read the round back**. A round runs
+to tens of kilobytes of `.tsx`; almost none of it is the argument, and re-reading it is how
+a session that already ran out of context runs out again.
 
 ```
 atelier brief checkout-flow
@@ -297,8 +298,8 @@ atelier brief checkout-flow
 That prints, for every design in the round: its name, claim and reasoning, every knob
 with its default, the values the user actually saved marked `←`, anything the manifest
 lint objects to, and the notes. It is read out of the running designs, so it cannot
-drift from what the gallery shows. In this repo it is 67× smaller than the round it
-describes.
+drift from what the gallery shows, and it is smaller than the round it describes by
+something close to two orders of magnitude.
 
 **A ref always briefs the whole round**, at every level. Naming a design —
 `atelier brief checkout/v1/quiet-ledger` — marks it `→` and says the question was about
@@ -446,8 +447,8 @@ Named designs can be argued about; `a`, `b` and `c` can only be pointed at. The 
 is what the user repeats back to you when they choose one, so make it the thing you
 would defend, not a description of the layout.
 
-`meta` also carries what the design is *for*. `desktopOnly: true` — or
-`{ minWidth: 768 }` — disables the viewport presets the design was never drawn for,
+`meta` also carries what the design is *for*. `minWidth: 768` — or `desktopOnly: true`,
+which is shorthand for a `minWidth` of 1024 — disables the viewport presets the design was never drawn for,
 instead of letting a 390px preview look broken. Say it out loud at handover too: "these
 three are desktop-only". **Pages only** — a widget has no viewport to put a floor under,
 and the checker says so.
@@ -465,7 +466,7 @@ definition of one — `references/specimens.md` opens with both lists.
 import { alpha, blend, contrast, luminance, mix, readableOn } from 'atelier'
 
 contrast('#ffffff', '#4f46e5')            // 6.29  — WCAG 2.2, order-free
-luminance('#f5b512')                      // 0.55
+luminance('#f5b512')                      // 0.53
 alpha('#18181b', 0.1)                     // '#18181b1a'  — what you set
 blend('#18181b', 0.1, '#ffffff')          // '#e8e8e8'    — what you can measure
 mix('#000000', '#ffffff', 0.5)            // '#808080'    — t of the way from a to b
@@ -544,12 +545,14 @@ atelier shot <ref> --specimen off          one specimen of a design that produce
 atelier shot <ref> --sweep gap=8,16,24     one labelled sheet comparing a knob's values
 atelier shot <ref> --full                  full-page capture, past the fold
 atelier shot <ref> --width 390 --dpr 2     a phone frame / retina, when detail is the subject
-atelier adopt <path>...                    copy real components in, frozen, imports repointed
+atelier shot <ref> --out <dir>             write the PNGs somewhere other than .shots/
+atelier adopt <path>... [--round <ref>]    copy real components in, frozen, imports repointed
 atelier inject <target> <host>             replace a component inside a live one, no copies
 atelier inject <host>                      design something new inside a live one
 atelier brief [ref] [--json]               the round in a page — read this after a clear
 atelier note [ref] "<text>"                write down what was decided
 atelier list                               what exists
+atelier init                               set up .atelier/ without starting a study
 ```
 
 `--empty` opens the round with no seeded files, for when you are about to write or copy

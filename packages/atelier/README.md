@@ -20,8 +20,9 @@ pnpm install
 ./scripts/install.sh /opt/homebrew/bin
 ```
 
-This writes an `atelier` launcher onto your PATH and copies the Claude skill to
-`~/.claude/skills/atelier/`. The launcher resolves Node through mise when it isn't
+This writes an `atelier` launcher onto your PATH, and nothing else. There is no global
+copy of the skill — `atelier init` writes it into each repo that asks for it, and
+`scripts/install.sh` says why. The launcher resolves Node through mise when it isn't
 already on PATH, so it works from non-interactive shells — which is how an agent
 invokes it. Re-run it if you move this repo.
 
@@ -43,12 +44,12 @@ orkestra/
     CLAUDE.md                         what this directory is (generated)
     2026-07/
       checkout-flow/
-        v1/                           a round: everything a pass produced
+        2026-07-31-v1/                a round: everything a pass produced
           quiet-ledger.tsx  ...       the designs
           shared.tsx                  fixtures the round has in common
           saved/    quiet-ledger.json  .png    what you chose
           .shots/                     agent's review screenshots
-        v2/                           the next pass; v1 stays as it was
+        2026-08-02-v2/                the next pass; v1 stays as it was
 ```
 
 Nothing else. No node_modules, no config files, no build step — Vite, React, Tailwind
@@ -179,7 +180,7 @@ Paths are relative to the repo root.
 
 ```
 bin/atelier.ts        entry point
-src/cli/              new, dev, shot, list, init
+src/cli/              one file per command, plus the dispatcher
 src/lib/              paths and ids, argv, the values wire format — no I/O policy
 src/vite/             config, the dev server, and the plugin that bridges to .atelier
 app/                  the viewer (chrome is plain CSS; designs get Tailwind)
@@ -196,7 +197,7 @@ its own oxlint config, and both configs say why they differ where they do.
 ## Working on atelier
 
 ```sh
-pnpm verify     # fmt:check → tsc (both halves) → oxlint → knip. Must be silent.
+pnpm verify     # format, types across both halves, lint, dead code. Must be silent.
 pnpm fmt        # oxfmt, in place
 pnpm lint:fix   # oxlint --fix
 ```

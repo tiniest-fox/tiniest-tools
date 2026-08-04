@@ -1,6 +1,6 @@
 # Terms
 
-**Updated 2026-08-03.** One word per thing, so the code, the chrome and
+**Updated 2026-08-04.** One word per thing, so the code, the chrome and
 `templates/skill/` read as one vocabulary. Anything in `.atelier/` older than this date
 may use different words, and may not render against today's harness.
 
@@ -55,7 +55,9 @@ the **specimen sheet**: true size, with its claim and its argument on the canvas
 A page gets no caption — it fills its frame, and there is no margin to put one in that is
 not taken from the design.
 
-**Ground** is the colour behind a widget, declared as `frame.ground` and white if omitted.
+**Ground** is the colour behind a widget, declared as `frame.ground`. Omit it and the
+harness paints its own product surface rather than a colour the design chose — deliberately
+not a hard-coded white, so that the one place the surface is defined stays the only place.
 It is one colour, not two: the gallery has no theme, so nothing about a design changes with
 the chrome's palette or the machine's. A design for which dark is part of the question
 declares a knob for it and takes `pad: 0`, because the padding around a widget is painted
@@ -96,7 +98,7 @@ specimen is not something you focus.
 | `default` | the component. One widget, or one page |
 | `specimens` | several framed things instead of a default export |
 | `controls` | the knob manifest — one level deep; a nested object is a **scope** |
-| `meta` | `name`, `claim`, `why`, `frame`, `minWidth` |
+| `meta` | `name`, `claim`, `why`, `frame`, `minWidth`, `desktopOnly` |
 
 A **scope** is a named part of a design: a panel section, and a `data-atelier="<name>"` in
 the markup, checked in both directions. A scope is not a knob — it holds them, and

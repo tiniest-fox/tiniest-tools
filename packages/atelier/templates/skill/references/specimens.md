@@ -41,7 +41,7 @@ export const meta = defineMeta({
 | | |
 |---|---|
 | `frame` absent, or `'page'` | the design fills the viewport. The default, and every design written before this existed |
-| `'widget'` | sized by the design, with the defaults — 360 wide, 24 of padding, on white |
+| `'widget'` | sized by the design, with the defaults — 360 wide, 24 of padding, on the harness's own surface |
 | `{ width, ground, pad }` | the same, said precisely. All three optional |
 
 **Declaring a width is a choice about the exhibit, not a measurement of the component.**
@@ -54,7 +54,8 @@ number is required, and a design that gives none gets 360.
 
 **Declare the ground if the design has an opinion about it** — a control whose whole
 argument is pale text on white is a different control on grey, and that must not be
-something the harness decided. Omit it and you get white.
+something the harness decided. Omit it and you get the harness's own surface, which is
+not a colour the design picked and should not be read as one.
 
 **A fluid part shown at several widths is several specimens.** `frame` is resolved from the
 declaration and never from knob values, so width cannot be a knob, `--sweep` cannot reach
@@ -131,7 +132,8 @@ The chip in a design's meta row says how many it produces.
 
 **Past about a dozen, look at them one at a time.** The sheet is fine at any number — it is
 a scrolling page of real papers — but every *tiled* surface is built for a handful.
-`atelier shot` lays a set out in `ceil(√n)` columns of a fixed-width sheet, so twenty wide
+`atelier shot` puts a small set in one row and otherwise lays it out in roughly square
+columns of a fixed-width sheet, so twenty wide
 specimens arrive at about a third of size and are unreadable, and the exploration cell
 tiles every one of them into a thumbnail. `atelier shot <ref> --specimen <name>` is ~150
 tokens and is the right look for a large set.
@@ -237,7 +239,7 @@ sheet at all.
 knows about.** If dark is part of what you are testing, it is a knob like any other:
 
 ```tsx
-export const controls = defineControls({ dark: { type: 'toggle', value: false } })
+export const controls = defineControls({ dark: { type: 'toggle', default: false } })
 
 export const meta = defineMeta({
   name: 'Ledger row',

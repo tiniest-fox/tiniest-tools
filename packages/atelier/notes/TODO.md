@@ -15,15 +15,18 @@ did the latter and all six had drifted off their target before anyone noticed.
 
 ## `atelier shot` never exits non-zero, so `check:examples` cannot fail
 
-`printResults` (`src/cli/shot.ts`) prints `no PNG written — nothing worth looking at` and
-returns normally; `bin/atelier.ts` only exits 1 on a thrown error. So `pnpm check:examples`
-passes when every example fails to render, and `CLAUDE.md` currently claims of it that "a
-broken import or a render throw shows up as a non-zero exit". It does not.
+`printResults` (`src/cli/shot.ts`) reports that no PNG was written and returns normally;
+`bin/atelier.ts` only exits 1 on a thrown error. So `pnpm check:examples` passes when every
+example fails to render, and a guard that cannot fail is not a guard.
+
+Bounded, though: the examples have to be looked at either way, so the exit code was never
+going to catch the failure mode that actually matters. This buys a cheap signal, not a
+safety net.
 
 One line: set `process.exitCode` when any result came back blocked. Note this is *not*
 solved by `reading-a-render.md`, which deliberately has no exit code.
 
-**Settles when:** the line is written and `CLAUDE.md`'s claim about it becomes true.
+**Settles when:** a blocked render makes the command exit non-zero.
 
 ## `--all` ignores the positional ref, so `check:examples` shoots everything twice
 
@@ -168,13 +171,6 @@ be canonical, or `docs/` ships. The first is almost certainly right, and would l
 empty — which is its own answer.
 
 **Settles when:** someone in a host repo has to guess what a round is.
-
-## `CLAUDE.md` says two-export contract and there are three
-
-`meta`, `controls` and `default` — `defineMeta` and `defineControls` are both in
-`templates/atelier.ts`. Stale since `meta` was added, and it appears twice.
-
-**Settles when:** someone counts.
 
 ## Nothing documents `frame.html?d=<id>`, the render's own address
 
