@@ -579,6 +579,55 @@ reload of your attention.** Expose generously. Scope is what keeps that survivab
     doing documentation; and the tiled surfaces degrade past about a dozen exhibits while
     the sheet itself does not.
 
+27. **A design may write its own knob — `useTweak`, and it does not weaken (12).** Props
+    stayed one-way for as long as designs were static specimens, and the pressure that
+    broke it is exactly the one CLAUDE.md warns about: a design with a real tab strip in
+    it has a state that wants to be *clicked* and a harness that only knows how to dial
+    it. What the agent was doing about that — turning the tab into a panel-only knob and
+    deleting the interaction — is the groove rather than the decision, and it produces a
+    design that photographs correctly and cannot be used.
+
+    The alternative already available was worse in a way that is easy to miss. A design
+    holding `useState` has *two* truths: the panel says list, the screen says grid, and
+    the saved handoff records whichever one the panel happens to hold. Nothing reports it,
+    because nothing is wrong — both halves are behaving.
+
+    So: one slot, written from both ends. `useTweak('view')` returns a setter; the frame
+    applies it locally and posts `atelier:set` up; the chrome writes it where the panel
+    writes and broadcasts it back to every frame of that design. The design still holds no
+    state and is still a function of its props — this is the wire, not a store.
+
+    **It does not make state a knob.** (12) is a rule about what a design *is* — a
+    component design is a specimen sheet, every state visible at once — and this changes
+    nothing about it: a knob you can also click is still one state on screen at a time, and
+    the four states of a field still want four specimens. What it removes is the case (12)
+    already allowed and the harness did not support: *a design may hold state when the
+    design question is behavioural.* Now it can, without lying to the panel.
+
+    Three things fall out, and the third is the reason it is this small:
+
+    - **Write the option's name, not the value it resolves to.** State records `grid`; the
+      design received whatever `grid` maps to, so a design cannot read its own prop back
+      as a name — see the `VIEWS` list in `.atelier/2026-08/tweak-state/v1/segmented.tsx`,
+      which is the whole ergonomic cost. Writing the resolved value throws from the click,
+      because `resolve` passes an unrecognised value straight through: it would render,
+      slightly wrong, with nothing said. That is the third failure mode this file keeps
+      naming.
+    - **A path that names no knob is a lint issue, not a throw.** The two go to different
+      channels on purpose. A path is a *manifest* disagreement, knowable at load and
+      reported where every other one is — the panel, the console, `atelier shot`. A bad
+      write is only knowable on a click, long after the lint was read, so it throws and
+      `window.onerror` (16) carries it. Neither is silent, and neither is fatal.
+    - **`--set` and `?s=` are untouched**, which is what keeps the review loop honest: a
+      state reachable only by clicking would be a state `atelier shot` cannot photograph.
+      Because the click writes the same slot `--set` does, every state a design can be
+      clicked into is still addressable without clicking it.
+
+    The remaining tension is real and is not resolved by anything here: this makes it
+    cheap for a design to put every state behind a click, where a specimen sheet would
+    have shown all of them at once. The skill says to reach for it when the *interaction*
+    is what is being judged, and to reach for specimens otherwise.
+
 
 ## Open
 

@@ -518,6 +518,45 @@ export function propsOf(controls: Controls, values: Values): Record<string, unkn
   return out
 }
 
+/**
+ * The control a dotted path names, or null.
+ *
+ * A path is `key` or `scope.key` and never deeper, because the manifest is never
+ * deeper. Null for anything that does not land on a control — a missing knob, a
+ * scope named where a control was wanted, a third segment — and the callers all
+ * treat null as "the design asked for something that is not there" rather than
+ * trying to guess.
+ */
+export function controlAt(controls: Controls, path: string): Control | null {
+  const [head, inner, ...rest] = path.split('.')
+  if (head === undefined || rest.length > 0) return null
+
+  const node = controls[head]
+  if (node === undefined) return null
+  if (isControl(node)) return inner === undefined ? node : null
+  if (inner === undefined) return null
+
+  const child = node[inner]
+  return child !== undefined && isControl(child) ? child : null
+}
+
+/**
+ * One knob written, everything else copied — the state side, not the props side.
+ *
+ * The value is what state records: an option's *name* for a control with
+ * options, the value itself for the rest. Same as what the panel writes, which
+ * is the point — `useTweak` and a click in the panel have to land in the same
+ * shape or the two would disagree about what the design is showing.
+ */
+export function writeValue(values: Values, path: string, value: Primitive): Values {
+  const [head, inner] = path.split('.')
+  if (head === undefined) return values
+  if (inner === undefined) return { ...values, [head]: value }
+
+  const scope = values[head]
+  return { ...values, [head]: { ...(isRecord(scope) ? scope : {}), [inner]: value } }
+}
+
 /** "checkout-summary" / "checkoutSummary" → "Checkout summary". */
 export function titleCase(text: string): string {
   return text

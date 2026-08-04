@@ -9,11 +9,17 @@ export const TEMPLATES = path.join(PKG_ROOT, 'templates')
 /**
  * Runtime the harness owns and a design imports, resolved by src/vite/plugin.ts
  * rather than imported by anything: `JSX_SHIM` stands in for `react/jsx-runtime`
- * in host-repo files, and `INJECT_RUNTIME` is what a design's `atelier` import
- * re-exports. Built here because that is where every path in this package is.
+ * in host-repo files, and `INJECT_RUNTIME` and `TWEAK_RUNTIME` are what a
+ * design's `atelier` import re-exports. Built here because that is where every
+ * path in this package is.
+ *
+ * Both runtimes have to resolve to the module the chrome itself loaded — the
+ * registry `inject()` writes to and the context `useTweak` reads are shared
+ * state, and a second copy of either is silently inert.
  */
 export const JSX_SHIM = path.join(APP_ROOT, 'lib', 'jsx-inject.ts')
 export const INJECT_RUNTIME = path.join(APP_ROOT, 'lib', 'inject.ts')
+export const TWEAK_RUNTIME = path.join(APP_ROOT, 'lib', 'tweak.ts')
 
 export const DIR = '.atelier'
 

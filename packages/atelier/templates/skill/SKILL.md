@@ -352,7 +352,48 @@ designs of their own.
 Values reach the component **as props and nothing else**. There are no CSS variables and
 no second channel. An injected replacement is not an exception: it gets its knob values by
 closing over the design's props, which is why `inject()` is called in the body. There is
-no `useAtelierValue()` and there will not be one.
+no `useAtelierValue()` and there will not be one — a design never *reads* a knob except
+through its props.
+
+### A design can write a knob back — `useTweak`
+
+The other direction is open, and only that one. A design with a real control in it — a
+tab strip, a segmented switch, a disclosure — can put the value it was clicked to into
+the knob it came from:
+
+```tsx
+import { defineControls, useTweak, type Props } from 'atelier'
+
+export const controls = defineControls({
+  view: { type: 'enum', options: { list: 'list', grid: 'grid' }, default: 'list' },
+})
+
+export default function Design({ view }: Props<typeof controls>) {
+  const setView = useTweak('view')
+  return <Tabs value={view} onSelect={setView} />
+}
+```
+
+The knob stays the only state. The panel moves with the click, `--set view=grid` still
+reaches the same state without one, and the saved handoff records what was on screen.
+**Do not use `useState` for this.** A design holding its own copy has two truths — the
+panel says one thing, the screen shows another, and the handoff records the panel's —
+and nothing anywhere reports it, because both halves are behaving.
+
+Three things to know:
+
+- **Write the option's name, not the value it resolves to.** State records `grid`; the
+  props carry whatever `grid` maps to, so a design cannot read its own prop back as a
+  name — keep the names in a list if you need to map over them. Writing the resolved
+  value throws rather than rendering something subtly wrong.
+- **A scope takes a dotted path** — `useTweak('solid.bg')`. One level, like the manifest.
+- **A path that names no knob is reported by `atelier shot`**, and the write throws when
+  it happens. Neither is silent.
+
+Reach for it when the *interaction* is what is being judged. When it is the states, reach
+for `specimens` instead — a knob you can click is still one state on screen at a time,
+and four states of a field want four papers on one sheet. This is not permission to turn
+every state into a switch.
 
 If you need a variable — for `:hover`, `:focus`, a media query or a pseudo-element —
 declare the one you need where you need it:

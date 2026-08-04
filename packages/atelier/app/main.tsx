@@ -7,11 +7,14 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'r
 import { createRoot } from 'react-dom/client'
 import { loaders, studies } from 'virtual:atelier-manifest'
 import {
+  controlAt,
+  defaults,
   describe,
   frameOf,
   minWidthOf,
   reconcile,
   specimensOf,
+  writeValue,
   type Controls,
   type Meta,
   type Specimens as SpecimenMap,
@@ -286,6 +289,39 @@ function App() {
     setValuesMap((prev) => ({ ...prev, [designId]: values }))
     storeValues(designId, values)
   }, [])
+
+  /*
+   * A design writing to its own knob — the other end of `useTweak`.
+   *
+   * The one message that carries state *up*. It lands in the same slot the panel
+   * writes and is stored the same way, which is the whole point: a tab clicked
+   * on screen and a tab picked in the panel are one value, so the panel follows
+   * the click and the handoff records what was actually on show.
+   *
+   * Listened for here rather than in `DesignFrame`, and so without its
+   * `event.source` guard, because a design's values belong to the design rather
+   * than to any one frame of it — the grid cell, the bench and the focus frame
+   * all render the same knobs, and a write from any of them means the same
+   * thing. The id is enough to say which design, and every frame of it gets the
+   * result broadcast back.
+   *
+   * A design not in `controlsMap` is one this gallery has not loaded, and a path
+   * naming no control is a design and a manifest that disagree — the frame
+   * already refused that write and threw where it could be seen. Neither belongs
+   * in localStorage, so both are dropped here.
+   */
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      const message = parseMessage(event.data)
+      if (message === null || message.type !== 'atelier:set') return
+      const controls = controlsMap[message.designId]
+      if (!controls || controlAt(controls, message.path) === null) return
+      const held = valuesMap[message.designId] ?? defaults(controls)
+      setValues(message.designId, writeValue(held, message.path, message.value))
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [controlsMap, valuesMap, setValues])
 
   const focusDesign = designs.find((v) => v.id === focusId) ?? null
 

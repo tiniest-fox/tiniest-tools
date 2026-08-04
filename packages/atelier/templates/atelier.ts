@@ -24,6 +24,45 @@
  */
 export * from 'atelier/inject'
 
+/**
+ * `useTweak` — the knob a design writes to itself.
+ *
+ * Props are one-way: the panel decides, the design draws. That is the right
+ * default and it is what makes a design comparable to the one beside it. But a
+ * design with a real control *in* it — a tab strip, a segmented switch — has a
+ * second way of saying the same thing, and without this the two are separate:
+ * clicking the tab does nothing, or it moves local state the panel cannot see
+ * and the saved handoff does not record.
+ *
+ *   import { defineControls, useTweak, type Props } from 'atelier'
+ *
+ *   export const controls = defineControls({
+ *     view: { type: 'enum', options: { list: 'list', grid: 'grid' }, default: 'list' },
+ *   })
+ *
+ *   export default function Design({ view }: Props<typeof controls>) {
+ *     const setView = useTweak('view')
+ *     return (
+ *       <Tabs value={view} onSelect={setView}>…</Tabs>
+ *     )
+ *   }
+ *
+ * The knob stays the single source of truth — the design holds no state, the
+ * panel follows the click, `--set view=grid` still reaches the same state
+ * without one, and the saved JSON says what was on screen. Which is also the
+ * rule for what you pass it: **the option's name, not the value it resolves
+ * to.** State records `grid`; the design received whatever `grid` maps to.
+ * Writing the resolved value throws rather than rendering something subtly
+ * wrong.
+ *
+ * A scope takes a dotted path — `useTweak('solid.bg')` — one level deep, like
+ * the manifest.
+ *
+ * Re-exported here, and resolved by `atelier dev`, for the same reason
+ * injection is: one import in a design, and one module instance behind it.
+ */
+export * from 'atelier/tweak'
+
 export type ControlBase = {
   /** Panel label. Defaults to a title-cased round of the key. */
   label?: string

@@ -13,6 +13,7 @@
 import {
   CONTROL_TYPES,
   colorValue,
+  controlAt,
   frameOf,
   isControl,
   optionsOf,
@@ -398,6 +399,25 @@ export function checkTags(controls: Controls, root: ParentNode): string[] {
   }
 
   return issues
+}
+
+/**
+ * Every `useTweak` path, against the manifest it has to name a knob in.
+ *
+ * The same class of failure as a scope with no tag, from the other side: the
+ * design has a switch on screen and the switch writes nowhere. Clicking it
+ * throws — `useTweak` refuses rather than dropping the write — but that only
+ * says so once someone clicks, and a picture of the design says nothing at all.
+ * This is what puts it in front of whoever is writing the design.
+ *
+ * Filtered here rather than recorded that way, because the report accumulates
+ * across an HMR edit and a knob renamed mid-session would otherwise complain
+ * about its old path for the rest of the session.
+ */
+export function checkTweaks(controls: Controls, paths: readonly string[]): string[] {
+  return paths
+    .filter((path) => controlAt(controls, path) === null)
+    .map((path) => `useTweak("${path}") names no knob in this manifest — the write would throw`)
 }
 
 /**

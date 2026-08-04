@@ -4,6 +4,7 @@
     "app/main.tsx",
     "app/frame.tsx",
     "app/lib/inject.ts",
+    "app/lib/tweak.ts",
     "app/lib/jsx-inject.ts",
   ],
   "project": ["bin/**/*.ts", "src/**/*.ts", "app/**/*.{ts,tsx,css}"],

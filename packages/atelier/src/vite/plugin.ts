@@ -10,6 +10,7 @@ import {
   findDesign,
   INJECT_RUNTIME,
   JSX_SHIM,
+  TWEAK_RUNTIME,
   type Design,
   type Round,
 } from '../lib/paths.ts'
@@ -18,6 +19,7 @@ const VIRTUAL_ID = 'virtual:atelier-manifest'
 const RESOLVED_ID = '\0' + VIRTUAL_ID
 const CSS_ID = 'virtual:atelier-css'
 const INJECT_ID = 'atelier/inject'
+const TWEAK_ID = 'atelier/tweak'
 const JSX_ID = 'react/jsx-runtime'
 const JSX_DEV_ID = 'react/jsx-dev-runtime'
 
@@ -446,6 +448,9 @@ export function atelierPlugin({ dir, cssEntry, onSaved }: AtelierPluginOptions):
       // same module the shim registers into, or `inject()` writes to a registry
       // nothing reads and every rule silently no-ops.
       if (id === INJECT_ID) return normalizeId(INJECT_RUNTIME)
+      // Same rule for the same reason: a second copy of this module has its own
+      // context, so `useTweak` would find no binding and every write would throw.
+      if (id === TWEAK_ID) return normalizeId(TWEAK_RUNTIME)
       if (id === JSX_ID || id === JSX_DEV_ID) {
         return shouldShim(importer, options) ? normalizeId(JSX_SHIM) : undefined
       }

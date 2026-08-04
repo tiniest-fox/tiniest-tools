@@ -278,9 +278,12 @@ toggle for.
 - **A component design is a specimen sheet.** Render the states — default, hover,
   disabled, long label — as specimens rather than as a knob. A knob shows one state at a
   time and the set is the thing worth looking at, so the knob costs you the whole exhibit.
-  A design *may* hold state when the design question is itself behavioural. Export
-  `specimens` rather than drawing the states into one frame — the chrome gives each its own
-  paper, ground and caption.
+  A design *may* hold state when the design question is itself behavioural — and when it
+  does, the state is a knob it writes with `useTweak` rather than `useState`, so the panel
+  and the screen cannot disagree. See SKILL.md. That is the narrow case: a switch whose
+  *behaviour* is the argument. Every state a thing can be in is the wide one, and it is
+  this rule. Export `specimens` rather than drawing the states into one frame — the chrome
+  gives each its own paper, ground and caption.
 - **A specimen that draws itself at more than one size computes from the size, never from
   a percentage.** `padding: '19%'` resolves against the *containing block's* width, so a
   tile that looks right on its own gets 41px of padding the moment it sits inside a 218px

@@ -1,4 +1,12 @@
-import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react'
+import {
+  Component,
+  StrictMode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import { loaders } from 'virtual:atelier-manifest'
 import {
@@ -6,15 +14,25 @@ import {
   propsOf,
   reconcile,
   specimensOf,
+  writeValue,
   type Controls,
   type Meta,
+  type Primitive,
   type Specimens,
   type Values,
 } from './lib/controls'
 import { parseMessage } from './lib/messages'
 import { decodeValues } from './lib/state'
 import { getInjectReport } from './lib/inject'
-import { checkControls, checkInjection, checkMeta, checkSpecimens, checkTags } from './lib/validate'
+import { getTweakReport, TweakContext, type TweakBinding } from './lib/tweak'
+import {
+  checkControls,
+  checkInjection,
+  checkMeta,
+  checkSpecimens,
+  checkTags,
+  checkTweaks,
+} from './lib/validate'
 import './surface.css'
 import 'virtual:atelier-css'
 
@@ -154,6 +172,29 @@ function Frame() {
     }
   }, [])
 
+  /*
+   * A knob the design wrote to itself — `useTweak`.
+   *
+   * Applied here *and* posted up, rather than posted and waited on. The local
+   * write is what makes a design's own switch work with no chrome above it: a
+   * frame opened directly, and `atelier shot`, which drives this page and has no
+   * panel to answer. The parent's echo then arrives with the same value in it,
+   * so the two agree and the second render is a no-op.
+   *
+   * Nothing is validated here. `useTweak` refuses a path or a value the manifest
+   * cannot hold before it ever calls this, which is the only place with the
+   * design's own stack under it to report against.
+   */
+  const write = useCallback((path: string, value: Primitive) => {
+    setValues((prev) => writeValue(prev, path, value))
+    if (parent !== window) parent.postMessage({ type: 'atelier:set', designId, path, value }, '*')
+  }, [])
+
+  const binding = useMemo<TweakBinding | null>(
+    () => (loaded ? { controls: loaded.controls, write } : null),
+    [loaded, write],
+  )
+
   // The parent owns the knobs; this frame just renders whatever it is told.
   useEffect(() => {
     if (parent === window) return undefined
@@ -235,6 +276,7 @@ function Frame() {
           ...checkSpecimens(loaded.specimens, loaded.controls),
           ...checkControls(loaded.controls),
           ...checkTags(loaded.controls, document),
+          ...checkTweaks(loaded.controls, getTweakReport()),
           ...checkInjection(injection),
         ],
       }
@@ -376,7 +418,11 @@ function Frame() {
   }
 
   if (!loaded) return null
-  return <Body loaded={loaded} values={values} />
+  return (
+    <TweakContext.Provider value={binding}>
+      <Body loaded={loaded} values={values} />
+    </TweakContext.Provider>
+  )
 }
 
 /**

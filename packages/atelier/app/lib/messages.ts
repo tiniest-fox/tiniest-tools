@@ -1,4 +1,4 @@
-import type { Controls, Values } from './controls'
+import type { Controls, Primitive, Values } from './controls'
 
 /**
  * The chrome ↔ frame protocol, in one place.
@@ -15,6 +15,16 @@ export type AtelierMessage =
   | { type: 'atelier:ready'; designId: string }
   /** chrome → frame: render these. */
   | { type: 'atelier:values'; designId: string; values: Values }
+  /**
+   * frame → chrome: the design wrote to one of its own knobs — `useTweak`.
+   *
+   * The one message that travels *up* carrying state, and it is a single knob
+   * rather than the whole object on purpose. A frame posting all its values back
+   * would be posting a copy that is a beat old whenever the panel moved at the
+   * same moment, and the newer half would lose. One path and one value is the
+   * edit itself, so the two sides cannot fight over the rest.
+   */
+  | { type: 'atelier:set'; designId: string; path: string; value: Primitive }
   /** frame → chrome: the manifest it loaded, once the module resolved. */
   | { type: 'atelier:controls'; designId: string; controls: Controls }
   /** frame → chrome: the design threw. `fatal` means nothing is on screen. */
@@ -61,6 +71,16 @@ export function parseMessage(data: unknown): AtelierMessage | null {
     case 'atelier:values': {
       const values = data['values']
       return isRecord(values) ? { type, designId, values: values as Values } : null
+    }
+
+    case 'atelier:set': {
+      const path = data['path']
+      const value = data['value']
+      const scalar =
+        typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+      return typeof path === 'string' && path !== '' && scalar
+        ? { type, designId, path, value }
+        : null
     }
 
     case 'atelier:controls': {
