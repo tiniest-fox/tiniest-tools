@@ -23,7 +23,8 @@
     "fmt": "oxfmt --write bin src app",
     "fmt:check": "oxfmt --check bin src app",
     "knip": "knip",
-    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip"
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip",
+    "check:examples": "node bin/atelier.ts shot example-field-states --all && node bin/atelier.ts shot example-marketing --all"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.11",

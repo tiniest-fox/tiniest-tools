@@ -44,6 +44,18 @@ so read it before writing one and again before opening the next.
 
 ## Workflow
 
+0. **Two worked examples ship in `.atelier/2026-01/`.** They are regenerated on every
+   command, so copy one into a study of your own rather than editing it in place — an
+   edit there is gone on the next run.
+
+   | | when |
+   |---|---|
+   | `example-marketing` | several whole screens compared. Three designs, one round, `frame: 'page'` |
+   | `example-field-states` | one part under every input it has to survive. `specimens`, `frame: 'widget'`, and a v1 → v2 showing `shared.tsx` carried forward |
+
+   Read the one that matches what you are about to do. Reading both costs tokens and
+   teaches you nothing the other does not.
+
 1. **Create a study** — one study per design question. Name the designs as you
    create them; a file called `b.tsx` is a design nobody can talk about.
 
@@ -336,6 +348,50 @@ That pair is also the shape for the common case where a design is a whole screen
 viewport is *not* the question: a page, composed at desktop, with the presets it was never
 drawn for switched off. Responsiveness is one reason to reach for a page, not the
 definition of one — `references/specimens.md` opens with both lists.
+
+### Colour arithmetic is in the box — do not rewrite it
+
+`atelier` exports six functions. Import them the way you import `defineMeta`.
+
+```tsx
+import { alpha, blend, contrast, luminance, mix, readableOn } from 'atelier'
+
+contrast('#ffffff', '#4f46e5')            // 6.29  — WCAG 2.2, order-free
+luminance('#f5b512')                      // 0.55
+alpha('#18181b', 0.1)                     // '#18181b1a'  — what you set
+blend('#18181b', 0.1, '#ffffff')          // '#e8e8e8'    — what you can measure
+mix('#000000', '#ffffff', 0.5)            // '#808080'    — t of the way from a to b
+readableOn('#f5b512')                     // '#000000'    — by measurement, not by guess
+```
+
+**Write these by hand and you will get them wrong quietly.** The WCAG luminance formula
+was hand-written once for a round in this repo and shipped with the blue channel skipping
+its gamma transform — white came out at luminance 19.34 instead of 1, so every ratio on
+the sheet was inverted. It rendered. It looked plausible. Nothing failed.
+
+Three things worth knowing before you reach for them:
+
+- **`contrast` throws on a translucent colour** rather than ignoring the alpha, because
+  the ratio depends on what is behind it. That is what `blend` is for, and why `alpha` and
+  `blend` are a pair: one gives you the value to put in the CSS, the other the flat colour
+  you can measure.
+- **`mix` is sugar over `blend`**, so there is no colour-space choice hiding in it — sRGB,
+  the same as `color-mix(in srgb, …)`. Two distant hues go muddy through the middle, which
+  is the space rather than a bug. Tints and shades against white or black are unaffected.
+- **`readableOn` returns the better ink even when neither clears 4.5.** If you need to know
+  it failed, ask `contrast` yourself.
+
+**There is no `lighten`, no `darken` and no scale generator, and that is deliberate.** The
+first two mean nothing without naming a space and an amount convention — say
+`blend(c, 0.2, '#fff')`, which states what it does. A modular type scale is worth knowing
+the argument against: it breaks *downward*, since UI needs 12/14/16 (a ratio near 1.15)
+while headings want 1.25–1.5, and one ratio cannot serve both. At 1.5 from a 16px base the
+caption step is 10.7px. Every mature system generates and then hand-tunes the small end;
+Material 3's shipped sizes run 1.14, then 1.375, then 1.25. Pick the numbers.
+
+The line for anything added here: **arithmetic with a specification behind it, never
+anything with a taste in it.** How many steps a ramp has, what a swatch grid should look
+like, which pairs are worth checking — those are the design question, and they are yours.
 
 
 ## Rules

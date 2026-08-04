@@ -237,3 +237,33 @@ problem again and worse, because data changes shape more often than styles do: i
 silently break rounds that exist to be frozen records, and the entry file's Rules sell
 a round as self-contained precisely so that cannot happen. Reject the repo-wide version
 explicitly when writing this up — it is the shape everyone proposes first.
+
+## `atelier shot` boots a server per invocation, so the only guard on the examples is ten minutes long
+
+`templates/examples/` is the only shipped code that renders, and nothing in `pnpm verify`
+proves it still does — deliberately, since `verify` is static analysis and a browser step
+would make the tight loop minutes long. `pnpm check:examples` is the deliberate command
+instead, and `CLAUDE.md` says to run it after a contract change.
+
+Measured today: five designs across three rounds, **over ten minutes**. The cost is not
+the rendering, it is that `shot` takes exactly one ref, so covering two studies means two
+invocations and two dev-server boots. A command nobody will wait for is a command nobody
+runs, which puts the examples back where they started.
+
+Three ways out, cheapest first:
+
+1. **`shot` accepts several refs** — `atelier shot a b c`. One server, one boot. The
+   argument parsing already separates refs from flags, and `--all` already means "every
+   design under this ref", so the shape is a widening rather than a new mode.
+2. **A ref that names a month**, so `atelier shot 2026-01 --all` covers everything seeded.
+   `discover` already skips non-`YYYY-MM` directories, so the month level is a real
+   addressable thing everywhere except in a ref.
+3. **A `--check` mode that renders without writing PNGs** and exits non-zero on a throw.
+   Fastest, and it drops the one thing worth having: `docs/controls.md` records a design
+   that kept rendering, degraded, after a contract change — no exit code catches that,
+   which is why the current advice is to read the pictures.
+
+Worth deciding alongside this: whether the examples are shot at all in a host repo, or
+only here. A host has no reason to regenerate pictures of code it did not write, and
+`.shots/` is gitignored, so today every host that runs the command pays for shots nobody
+looks at.

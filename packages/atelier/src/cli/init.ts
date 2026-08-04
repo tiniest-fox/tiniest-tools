@@ -50,13 +50,27 @@ function ensureGitignore(root: string, notes: string[]): void {
   notes.push(`.gitignore     + ${missing.join(', ')}`)
 }
 
-/** Every file under `templates/skill`, as `SKILL.md` / `references/<name>.md`. */
-function skillFiles(dir: string, prefix = ''): string[] {
+/** Every file under `dir`, as a `/`-joined path relative to it. */
+function filesUnder(dir: string, prefix = ''): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`
-    if (entry.isDirectory()) return skillFiles(path.join(dir, entry.name), rel)
+    if (entry.isDirectory()) return filesUnder(path.join(dir, entry.name), rel)
     return entry.isFile() ? [rel] : []
   })
+}
+
+/** Writes only what differs, so a re-run is silent. Returns what it touched. */
+function syncTree(sourceDir: string, destDir: string, shipped: string[]): string[] {
+  const written: string[] = []
+  for (const rel of shipped) {
+    const dest = path.join(destDir, rel)
+    const next = fs.readFileSync(path.join(sourceDir, rel), 'utf8')
+    if (fs.existsSync(dest) && fs.readFileSync(dest, 'utf8') === next) continue
+    fs.mkdirSync(path.dirname(dest), { recursive: true })
+    fs.writeFileSync(dest, next)
+    written.push(rel)
+  }
+  return written
 }
 
 /*
@@ -95,18 +109,9 @@ function pruneReferences(destDir: string, shipped: Set<string>): string[] {
 function ensureSkill(root: string, notes: string[]): void {
   const destDir = path.join(root, '.claude', 'skills', 'atelier')
   const sourceDir = path.join(TEMPLATES, 'skill')
-  const shipped = skillFiles(sourceDir)
+  const shipped = filesUnder(sourceDir)
 
-  const written: string[] = []
-  for (const rel of shipped) {
-    const dest = path.join(destDir, rel)
-    const next = fs.readFileSync(path.join(sourceDir, rel), 'utf8')
-    if (fs.existsSync(dest) && fs.readFileSync(dest, 'utf8') === next) continue
-    fs.mkdirSync(path.dirname(dest), { recursive: true })
-    fs.writeFileSync(dest, next)
-    written.push(rel)
-  }
-
+  const written = syncTree(sourceDir, destDir, shipped)
   const removed = pruneReferences(destDir, new Set(shipped))
   if (written.length === 0 && removed.length === 0) return
 
@@ -118,6 +123,112 @@ function ensureSkill(root: string, notes: string[]): void {
     )
   }
   for (const name of removed) notes.push(`${where}/references/${name}  removed — no longer shipped`)
+}
+
+/*
+ * Worked examples, seeded into every project as real studies.
+ *
+ * They are dated `2026-01` — in the past, and fixed rather than computed from
+ * today. Two reasons, and the second is the load-bearing one. The collection
+ * sorts newest-first, so a past month puts the examples below whatever the repo
+ * is actually working on, and further below it every month. And a fixed date
+ * means `templates/examples/` mirrors `.atelier/` exactly, so seeding is a
+ * byte-for-byte copy with no rewriting — where January-of-this-year would
+ * rewrite every host repo's examples on the 1st of January, a diff nobody asked
+ * for that says nothing.
+ *
+ * They are regenerated on every command, like the skill and for the same
+ * reason: an example that no longer renders against today's harness teaches the
+ * wrong shape confidently, which is worse than not shipping one. The cost is
+ * that editing an example in place does not survive — hence `example-`, and
+ * hence the skill telling you to copy one into a study of your own rather than
+ * work in it.
+ *
+ * `.atelier/` is in the `.gitignore` block above, so these never reach a host
+ * repo's history. `templates/examples/` is where they are kept.
+ */
+function ensureExamples(dir: string, notes: string[]): void {
+  const sourceDir = path.join(TEMPLATES, 'examples')
+  if (!fs.existsSync(sourceDir)) return
+
+  const shipped = filesUnder(sourceDir)
+  const written = syncTree(sourceDir, dir, shipped)
+  const removed = pruneExamples(dir, shipped)
+  if (written.length === 0 && removed.length === 0) return
+
+  // The month is read back off the tree rather than held as a constant here:
+  // the directory name is the only place it is declared, and two would drift.
+  const months = [...new Set(shipped.map((rel) => rel.split('/')[0]))].join(', ')
+  if (written.length > 0) {
+    notes.push(
+      `${DIR}/${months}/  ${written.length} example file${written.length === 1 ? '' : 's'} written`,
+    )
+  }
+  for (const rel of removed) notes.push(`${DIR}/${rel}  removed — no longer shipped`)
+}
+
+/*
+ * Not this package's to delete, even inside a study it ships.
+ *
+ * `saved/` is the decision someone made by opening an example and settling it,
+ * and `.atelier/CLAUDE.md` calls it the one thing meant to travel out of this
+ * directory. `.shots/` is derived, but it is derived by `atelier shot` — and
+ * since `shot` calls `ensureInit` first, sweeping it would mean every run
+ * deleting the picture the previous run took.
+ */
+const RUNTIME_OUTPUT = (rel: string): boolean =>
+  rel.split('/').some((seg) => seg === 'saved' || seg.startsWith('.'))
+
+/*
+ * Only ever sweeps a directory this package ships, which is what makes deleting
+ * inside `.atelier/` safe: a study of your own is not in `shipped`, so it is not
+ * a candidate, and a month of your own is not either. Empty directories go too —
+ * a round left behind with no designs in it is still a round to `discover`, and
+ * would show as a study whose newest round draws nothing.
+ */
+function pruneExamples(dir: string, shipped: string[]): string[] {
+  const keep = new Set(shipped)
+  const studies = new Set(shipped.map((rel) => rel.split('/').slice(0, 2).join('/')))
+  const rounds = new Set(shipped.map((rel) => rel.split('/').slice(0, 3).join('/')))
+
+  const gone: string[] = []
+  for (const study of studies) {
+    const studyDir = path.join(dir, study)
+    if (!fs.existsSync(studyDir)) continue
+
+    /*
+     * A round this package has stopped shipping goes whole, `.shots/` and
+     * `saved/` with it — which is the one place `RUNTIME_OUTPUT` must not
+     * apply. Re-dating a round renames its directory, so the old one is left
+     * holding a screenshot of designs that no longer exist; protecting that
+     * would strand an orphan in every host repo forever, and its `saved/` names
+     * a design nothing ships. `discover` skips a round with no `.tsx` in it, so
+     * the orphan would not even be visible to go and delete.
+     */
+    for (const entry of fs.readdirSync(studyDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || rounds.has(`${study}/${entry.name}`)) continue
+      fs.rmSync(path.join(studyDir, entry.name), { recursive: true })
+      gone.push(`${study}/${entry.name}/`)
+    }
+
+    // Within a round that *is* still shipped, the opposite holds: a shot and a
+    // settled decision belong to whoever made them.
+    for (const rel of filesUnder(studyDir)) {
+      if (keep.has(`${study}/${rel}`) || RUNTIME_OUTPUT(rel)) continue
+      fs.rmSync(path.join(studyDir, rel))
+      gone.push(`${study}/${rel}`)
+    }
+    pruneEmptyDirs(studyDir)
+  }
+  return gone
+}
+
+/** Depth-first, so a directory holding only empty directories goes too. */
+function pruneEmptyDirs(dir: string): void {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) pruneEmptyDirs(path.join(dir, entry.name))
+  }
+  if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir)
 }
 
 /** Every string in a JSON array, ignoring anything else that was in it. */
@@ -184,6 +295,7 @@ export function ensureInit(cwd: string = process.cwd()): InitResult {
 
   ensureGitignore(cwd, notes)
   ensureSkill(cwd, notes)
+  ensureExamples(dir, notes)
   warnTsconfig(cwd, notes)
 
   return { dir, notes }

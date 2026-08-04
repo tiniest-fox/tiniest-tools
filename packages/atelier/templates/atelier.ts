@@ -319,3 +319,119 @@ export type Props<T extends Controls> = {
     ? ValueOf<T[K]>
     : { [J in keyof T[K]]: ValueOf<T[K][J]> }
 }
+
+/* ------------------------------------------------------------------------- *
+ * Colour arithmetic.
+ *
+ * Here because every round re-derives it and gets it wrong quietly. The
+ * WCAG luminance formula was hand-written for `2026-08/palette-exhibit` and
+ * shipped a bug — the blue channel skipped the gamma transform, so white came
+ * out at luminance 19.34 instead of 1, and every ratio on the sheet was
+ * inverted. It rendered. It looked plausible. Nothing failed.
+ *
+ * What is in here is arithmetic with a specification behind it: the WCAG 2.2
+ * relative-luminance formula, and sRGB alpha compositing, which is what the
+ * browser actually does. What is deliberately *not* in here is anything with a
+ * taste in it — no `lighten`/`darken`, which mean nothing without naming a
+ * colour space and an amount convention; no scale generator, because a modular
+ * scale breaks downward and every mature system hand-tunes the small end, so
+ * shipping one would make the generated version the path of least resistance.
+ * ------------------------------------------------------------------------- */
+
+/** `#abc`, `#aabbcc` and `#aabbccdd` all in; `[r, g, b, a]` out, a in 0..1. */
+function parseHex(hex: string): [number, number, number, number] {
+  const s = hex.trim().replace('#', '')
+  const full =
+    s.length === 3 || s.length === 4
+      ? [...s].map((c) => c + c).join('')
+      : s
+  // The character check is not redundant with the length one: "#xyz" expands to
+  // a well-formed-looking "xxyyzz", and `parseInt` would hand back NaN, which
+  // propagates all the way to a `background: "#NaNNaNNaN"` that renders as
+  // nothing and reports nothing.
+  if ((full.length !== 6 && full.length !== 8) || !/^[0-9a-f]+$/i.test(full)) {
+    throw new Error(`atelier: "${hex}" is not a hex colour`)
+  }
+  const n = Number.parseInt(full.slice(0, 6), 16)
+  const a = full.length === 8 ? Number.parseInt(full.slice(6, 8), 16) / 255 : 1
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, a]
+}
+
+const hex2 = (n: number): string =>
+  Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')
+
+const toHex = (r: number, g: number, b: number): string => `#${hex2(r)}${hex2(g)}${hex2(b)}`
+
+/** WCAG 2.2 relative luminance, 0 (black) to 1 (white). */
+export function luminance(hex: string): number {
+  const [r, g, b] = parseHex(hex)
+  const lin = (v: number): number => {
+    const s = v / 255
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}
+
+/**
+ * WCAG 2.2 contrast ratio, 1 to 21. Order does not matter.
+ *
+ * Throws on a translucent input rather than quietly ignoring the alpha: the
+ * ratio depends on what is behind it, so there is no answer to give. `blend`
+ * is how you get the flat colour to measure.
+ */
+export function contrast(a: string, b: string): number {
+  for (const c of [a, b]) {
+    if (parseHex(c)[3] < 1) {
+      throw new Error(`atelier: contrast("${a}", "${b}") — "${c}" is translucent, so its ratio depends on what is behind it. Flatten it with blend() first.`)
+    }
+  }
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/** The same colour at `opacity`, as an 8-digit hex — what you put in the CSS. */
+export function alpha(hex: string, opacity: number): string {
+  const [r, g, b, a] = parseHex(hex)
+  return `${toHex(r, g, b)}${hex2(Math.max(0, Math.min(1, opacity)) * a * 255)}`
+}
+
+/**
+ * `fg` at `opacity` composited over `bg`, flattened — what the browser will
+ * actually show, and the thing you can measure. sRGB, non-premultiplied, which
+ * is the browser's own normal blending. Any alpha already on `fg` multiplies in.
+ */
+export function blend(fg: string, opacity: number, bg: string): string {
+  const [fr, fg_, fb, fa] = parseHex(fg)
+  const [br, bg_, bb] = parseHex(bg)
+  const t = Math.max(0, Math.min(1, opacity)) * fa
+  return toHex(br + (fr - br) * t, bg_ + (fg_ - bg_) * t, bb + (fb - bb) * t)
+}
+
+/**
+ * `t` of the way from `a` to `b` — `mix(a, b, 0)` is `a`. Sugar over `blend`,
+ * so there is no colour-space choice hiding in it: this is sRGB, the same as
+ * `color-mix(in srgb, …)` and the same as every hand-written hex lerp. Two
+ * distant hues go muddy through the middle, which is a property of the space
+ * rather than a bug — tints and shades against white or black, the common case,
+ * are unaffected.
+ */
+export function mix(a: string, b: string, t: number): string {
+  return blend(b, t, a)
+}
+
+/**
+ * Whichever ink is legible on `bg`, by measurement rather than by a lightness
+ * guess. Defaults to near-black and white, and returns the *higher* ratio when
+ * neither clears 4.5 — a caller that needs to know it failed should ask
+ * `contrast` directly rather than have this quietly pick the least-bad one and
+ * say nothing.
+ */
+export function readableOn(bg: string, inks: readonly string[] = ['#000000', '#ffffff']): string {
+  let best = inks[0] ?? '#000000'
+  let bestRatio = 0
+  for (const ink of inks) {
+    const r = contrast(ink, bg)
+    if (r > bestRatio) [best, bestRatio] = [ink, r]
+  }
+  return best
+}

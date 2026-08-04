@@ -17,6 +17,15 @@ Force-add a round into `.atelier/` when shipped code cites it — a comment sayi
 *settled in `.atelier/…`* that points at an untracked directory is a dead reference
 everywhere but the machine it was written on.
 
+`templates/examples/` is seeded into every project's `.atelier/2026-01/` by `init`, and
+those examples are the only shipped code that renders. Nothing in `verify` proves they
+still do — it is static analysis, and a browser step would make the tight loop minutes
+long for a risk that only materialises on a contract change. So **run `pnpm check:examples`
+after changing `templates/atelier.ts`, the two-export contract, or anything in `app/` the
+designs touch.** It shoots both studies; a broken import or a render throw shows up as a
+non-zero exit. It will not catch the third failure mode — `docs/controls.md` records a
+design that kept rendering, degraded, after a contract change — so read the pictures.
+
 **Run `pnpm verify` before you say something is done.** It is `oxfmt --check`, then
 `tsc` over both halves, then oxlint type-aware, then knip, and it is required to be
 silent — there is no test suite here to fall back on. Everything is TypeScript and
