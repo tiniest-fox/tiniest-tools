@@ -1,0 +1,2 @@
+- 2026-01-01  The brief descends: v1 proved the four modes hold at a string that fits, so v2 asks what v1 could not — what the field does when the content will not cooperate. The overflowing value and the wrapping message stop being edge cases mentioned in a comment and become exhibits; the tinted panel is the surface a set drawn entirely on white never reaches.
+- 2026-01-01  Declined to draw a success state. A field that has simply been accepted looks exactly like one at rest, and an exhibit that duplicates another is a fifth thing to read for nothing.

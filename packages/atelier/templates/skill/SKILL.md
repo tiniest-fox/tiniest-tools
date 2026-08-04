@@ -29,7 +29,7 @@ jobs of work — not which questions exist.
 
 | | what it settles | usually missing on |
 |---|---|---|
-| **job** | what this has to do, and for whom | a new component or feature |
+| **job** | what this has to do, and for whom | anything whose design does not follow from its name |
 | **reference** | the world it lives in — comps, tokens, a system to obey | greenfield and marketing work |
 | **survival** | the surfaces, states and extremes it must hold up under | a design system |
 
@@ -53,10 +53,16 @@ Three things decide what the answers are worth:
 - **Survival is answered in `specimens`, not designs.** *Which surfaces must this hold up
   on* is an inventory; turning it into three tiles to choose between is the groove rather
   than the decision.
-- **An undecided job is said out loud, not picked quietly.** Either the thinking comes
-  first and no study opens yet, or the round *is* the thinking — one design per candidate
-  job, rather than three treatments of one you chose. Draw on a job you picked silently
-  and the user answers a question about layout while the real one sits unasked.
+- **Scope the job when the design does not follow from it.** "Build me a button" needs
+  nothing: the job is in the name. "Build me a reporting graph" needs *who reads it* and
+  *what they should walk away knowing*, because those decide what it plots — the job is
+  the design. The test is not how big the thing is, it is whether the answers would change
+  what appears on screen. When they would, ask; two questions is usually the whole of it.
+- **An undecided job is said out loud, not picked quietly.** Settle it in conversation and
+  then open the study — that thinking is not what the gallery is for, and a round drawn on
+  a job you chose silently has the user answering a question about layout while the real
+  one sits unasked. The exception is narrow enough to have its own rule:
+  `references/comparing.md`, "one altitude above the coarsest layout".
 
 **State the settled brief last, and write it down as you say it.** One line, carrying what
 the answers decided and the **axis** with them — what this round chooses between, and at

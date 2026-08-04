@@ -160,6 +160,23 @@ Round 1 is coarse designs with wide knobs. What the user picks gets *hard-coded*
 2 — not only "we are building on Split Rail", but the knobs that carried round 1's
 question retiring into constants, with finer ones appearing in their place.
 
+**There is one altitude above the coarsest layout: the job.** Designs that differ in what
+the thing is *for* — one that summarises, one that lets you act, one that compares — are a
+legitimate round, and they pass every test on this page. No knob sweeps from one to
+another, and the round holds one altitude because the axis is the job.
+
+**Reach for it rarely, and never as a substitute for asking.** Three real designs is an
+expensive way to settle something two messages of conversation usually settle, and a round
+of jobs is the hardest kind to compare fairly: the jobs are the only thing varying, so
+they are the only thing *not* held constant, and the user ends up picking on how it looks.
+The case where drawing beats asking is narrow — when the jobs are hard to imagine
+*unbuilt*, not merely undecided. "What would this dashboard even show" is that; "which of
+these two flows do we want" is not.
+
+If you open one, say so at handover, and expect the answer to be a job rather than a
+design. The winner does not descend into round 2 as a layout — it descends as the brief
+that round 2's layouts are drawn against.
+
 `controls.md` says the same thing about a settled palette: the accent stops being a
 `color` picker and becomes a constant. That is this rule at the scale of one knob. At the
 scale of a study it is the whole arc — a round 2 whose manifest looks like round 1's has
