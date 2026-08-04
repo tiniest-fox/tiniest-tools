@@ -32,6 +32,16 @@ silent — there is no test suite here to fall back on. Everything is TypeScript
 Node runs it as TypeScript, so there is nothing to build; `bin/atelier.ts dev` works
 straight from a checkout.
 
+**Use subagents whenever you want, and delegate context-heavy sidework by default.**
+This is a standing request, not a permission to ask for each time. Sweeping the repo for
+every call site, reading a long trace or a verbose failure, checking whether a change
+broke something three directories away, chasing a question that would cost twenty file
+reads to answer — hand those to an agent and keep the conclusion. Run them in parallel
+when the pieces are independent. The point is that the main thread spends its context on
+the decision being made rather than on the raw material behind it. What does not
+delegate: the judgement call itself, and anything where you have to read the pictures —
+a subagent's summary of a screenshot is not a substitute for looking at it.
+
 Both lint configs are commented with the reasoning behind every rule that differs
 between `src/` and `app/`. If one of them stops you, read the message it prints
 before working around it — several encode a boundary rather than a preference. And
