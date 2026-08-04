@@ -355,7 +355,7 @@ missing one and needs it independently.
 
 Knock-on if it ships: the skill's looking table gains a row above every other, because the
 cheapest look becomes not looking; the rule against shooting while writing the first pass
-inverts into a rule *for* reading while writing; and `docs/controls.md`'s third failure
+inverts into a rule *for* reading while writing; and `notes/2026-07/silent-failure.md`'s third failure
 mode — the design that kept rendering, degraded — gets a detector for the mechanical part
 of it, though the advice to read the pictures survives for the rest.
 

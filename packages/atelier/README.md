@@ -184,7 +184,8 @@ src/lib/              paths and ids, argv, the values wire format — no I/O pol
 src/vite/             config, the dev server, and the plugin that bridges to .atelier
 app/                  the viewer (chrome is plain CSS; designs get Tailwind)
 templates/            atelier.ts, the seeded design, skill/ (SKILL.md + references)
-docs/controls.md      why the manifest is shaped the way it is
+docs/terms.md         the settled vocabulary
+notes/                TODO, IDEAS, and dated notes on why things are shaped as they are
 ```
 
 Two halves that never import each other: `src/` is Node, `app/` is a browser

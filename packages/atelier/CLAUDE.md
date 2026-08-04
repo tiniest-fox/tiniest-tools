@@ -9,10 +9,17 @@ The vocabulary is settled and written down once, in `docs/terms.md` — **study 
 → design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read
 it before naming anything new.
 
-**`docs/` is kept true; `notes/` is working.** Three files under `notes/`,
+**The root and `docs/` are kept true; `notes/` is working.** Three files under `notes/`,
 separated by size and commitment at the moment of writing: `IDEAS.md` for a line with no
 trigger yet, `TODO.md` for deferred work that names one, and `notes/YYYY-MM/<slug>.md` for
 the thinking once it outgrows a screen. Promotion runs one way and nothing is copied.
+
+The operative rules live in `templates/skill/` — **a rule with no home is a rule whose
+skill is missing, not a document waiting to be written.** `docs/controls.md` was the
+counter-example and is gone: every live rule in it had already been copied into the skill,
+its "what changed" tables had rotted against a file layout that moved, and four of its
+twenty-seven decisions described features since deleted. What was worth keeping was the
+*why*, which is now five frozen notes in `notes/2026-07/`.
 
 **A dated note is never edited after it is written** — that is what makes it a snapshot
 rather than a document with an upkeep debt, and why each opens with the month and its
@@ -38,7 +45,7 @@ still do — it is static analysis, and a browser step would make the tight loop
 long for a risk that only materialises on a contract change. So **run `pnpm check:examples`
 after changing `templates/atelier.ts`, the two-export contract, or anything in `app/` the
 designs touch.** It shoots both studies; a broken import or a render throw shows up as a
-non-zero exit. It will not catch the third failure mode — `docs/controls.md` records a
+non-zero exit. It will not catch the third failure mode — `notes/2026-07/silent-failure.md` records a
 design that kept rendering, degraded, after a contract change — so read the pictures.
 
 **Run `pnpm verify` before you say something is done.** It is `oxfmt --check`, then

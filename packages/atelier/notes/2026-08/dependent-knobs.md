@@ -12,11 +12,11 @@ them is about validation.
 **The panel invites a drag that cannot do anything.** None of the six fields in
 `app/ui/fields/` — `Colour`, `Enum`, `Options`, `Range`, `Text`, `Toggle` — has a disabled
 or inert state. So `iconType` sits there looking exactly as live as every knob beside it,
-the user drags it, nothing moves, and nothing says why. That is `docs/controls.md` (15)'s
+the user drags it, nothing moves, and nothing says why. That is `notes/2026-07/silent-failure.md` (15)'s
 silent-failure class arriving through the panel instead of through the manifest, and it is
 the one route into that class currently unguarded.
 
-The treatment is already decided and already built. `docs/controls.md` (21) settles that
+The treatment is already decided and already built. `notes/2026-07/the-exhibit.md` (21) settles that
 viewport and zoom go "`inert` for a widget rather than hidden", and `app/ui/header/Cell.tsx`
 implements it — an `inert` prop that renders a `div` instead of a `button` and stamps
 `data-inert`. The decision, the reasoning and the visual vocabulary all exist. They are in

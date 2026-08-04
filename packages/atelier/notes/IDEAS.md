@@ -38,6 +38,11 @@ over frozen rounds.
   dependency and a host repo has the browser but not the ergonomic CLI.
 - Scout's spatial-divergence metric as a standalone report over a round, to catch three
   directions that are one design with different padding.
-- Whether `docs/` should exist at all here. `terms.md` and `controls.md` are kept-true
-  reference, but `controls.md` is a numbered findings log whose numbers are load-bearing
-  from outside it — which is the exact shape orkestra-ts deleted.
+- Detect a dead knob with a Proxy over the design's props, recording which are actually
+  read during render — exact, no parsing, and only possible because props are the whole
+  contract. Deferred once already because a knob behind a branch is not read in the other
+  state, so it has real false positives; `2026-08/reading-a-render.md` reaches the same
+  question from the render side instead.
+- Click-to-edit: the frame reports tagged elements' boxes over the existing postMessage
+  channel and the parent draws over the iframe. On hover or behind a toggle, never a
+  permanent affordance, since looking at the design cleanly is the product.

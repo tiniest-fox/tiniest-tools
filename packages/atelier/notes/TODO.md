@@ -67,7 +67,7 @@ table saying what you are allowed to tag.
 
 ## The sheet cannot group a set, so a long inventory still becomes a page
 
-`docs/controls.md` makes an inventory a first-class specimen set, but the sheet has no
+`notes/2026-07/the-exhibit.md` makes an inventory a first-class specimen set, but the sheet has no
 structure above a specimen — no section headers, nowhere to write a paragraph between two
 groups. Twenty-two exhibits falling into six meaningful groups have nowhere to say so, and
 the honest answer today is a page doing documentation, which costs the whole specimen layer.
@@ -153,6 +153,22 @@ more often than styles do.
 
 **Settles when:** a round injects a component that fetches.
 
+## The settled vocabulary never reaches a host repo
+
+`docs/terms.md` says its purpose is to make the code, the chrome and `templates/skill/`
+read as one vocabulary, and `CLAUDE.md` calls it the single settled source — but `docs/` is
+not in the package's `files`, so it ships to nobody. A host-repo agent gets *study → round
+→ design → specimen* as one line inside `references/specimens.md` and the page/widget
+distinction in a few places; **`study` and `round` are used throughout `SKILL.md` and
+defined nowhere in it.** The four-level table, the inventory-versus-comparison distinction
+and the addressing table exist only here.
+
+Either the definitions move into `templates/skill/` and `docs/terms.md` stops claiming to
+be canonical, or `docs/` ships. The first is almost certainly right, and would leave `docs/`
+empty — which is its own answer.
+
+**Settles when:** someone in a host repo has to guess what a round is.
+
 ## `CLAUDE.md` says two-export contract and there are three
 
 `meta`, `controls` and `default` — `defineMeta` and `defineControls` are both in
@@ -174,7 +190,7 @@ boundary to cross, and `src/cli/shot.ts` even reasons about "a person poking at
 Full note: `2026-08/dependent-knobs.md`. None of the six fields in `app/ui/fields/` has a
 disabled or inert state, so a knob that cannot currently do anything looks exactly as live
 as every knob beside it. The treatment is already decided and built for header chrome
-(`docs/controls.md`, `app/ui/header/Cell.tsx`).
+(`notes/2026-07/the-exhibit.md`, `app/ui/header/Cell.tsx`).
 
 **Settles when:** a design ships a toggle that gates another control.
 

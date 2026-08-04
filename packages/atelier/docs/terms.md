@@ -59,7 +59,7 @@ not taken from the design.
 It is one colour, not two: the gallery has no theme, so nothing about a design changes with
 the chrome's palette or the machine's. A design for which dark is part of the question
 declares a knob for it and takes `pad: 0`, because the padding around a widget is painted
-by the harness and cannot follow a knob. See `templates/SKILL.md`.
+by the harness and cannot follow a knob. See `templates/skill/SKILL.md`.
 
 **Widget and specimen are not synonyms.** A widget is the *scale*; a specimen is one
 *exhibit* of it. Four states of one field are four specimens of one widget, not four
