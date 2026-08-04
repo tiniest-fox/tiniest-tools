@@ -14,11 +14,72 @@ Spend your effort on the design. The harness handles display, controls, and savi
 attention.** So expose generously — but only within the question being asked. A knob on
 something already decided is not generosity, it is a fourth thing to read.
 
+## Before you open a study
+
+Read what the repo already answers, ask about what is left, then state the brief you are
+building from. A round that answers a question nobody asked costs a rebuild, a look and
+the user's attention, and none of it is bought back by the designs being good.
+
+**Read first** — the tokens are in a config, the component you are replacing already has
+its states, a PRD may be sitting in the tree. A question whose answer you could have read
+spends the user's attention and buys nothing.
+
+**Ask about the gaps.** Three dimensions, and which one is missing is what changes between
+jobs of work — not which questions exist.
+
+| | what it settles | usually missing on |
+|---|---|---|
+| **job** | what this has to do, and for whom | a new component or feature |
+| **reference** | the world it lives in — comps, tokens, a system to obey | greenfield and marketing work |
+| **survival** | the surfaces, states and extremes it must hold up under | a design system |
+
+**These are the inputs to the four decisions below, not a second list beside them.**
+Reference settles *open or closed space* and *new or existing code*; job and survival
+settle *page or widget*. Answering that table by inference is how a round comes out well
+made and off-target.
+
+**Ask in closed choices — three or four, each carrying the default you would pick.** The
+default is the proposal: answering is altering it rather than composing one from nothing,
+which is why the answer is allowed to be a shrug. An open field gets skipped or gets an
+essay, and neither is worth the round trip.
+
+Three things decide what the answers are worth:
+
+- **An adjective is a search key, not a rubric.** *Warm, inviting, modern* prunes a world
+  that is otherwise open and gives you something to fetch comps with — but nobody can say
+  whether a design is *inviting* until it is on screen, so never treat one as an
+  acceptance test. Ask for comps as links or images; if none come, name the world yourself
+  — "Stripe-sober rather than Linear-dark" — and let them reject the name.
+- **Survival is answered in `specimens`, not designs.** *Which surfaces must this hold up
+  on* is an inventory; turning it into three tiles to choose between is the groove rather
+  than the decision.
+- **An undecided job is said out loud, not picked quietly.** Either the thinking comes
+  first and no study opens yet, or the round *is* the thinking — one design per candidate
+  job, rather than three treatments of one you chose. Draw on a job you picked silently
+  and the user answers a question about layout while the real one sits unasked.
+
+**State the settled brief last, and write it down as you say it.** One line, carrying what
+the answers decided and the **axis** with them — what this round chooses between, and at
+what altitude. The axis is the one thing that never becomes a question: it is a fact about
+the round rather than about the design, nobody volunteers it, and it is what a round does
+not recover from getting wrong. `references/comparing.md` is that decision in full.
+
+```
+atelier note checkout-flow "asking: how should this page be organised. Tokens settled — obey them. Lands on src/checkout/Summary.tsx. Colour and copy are constants this round."
+```
+
+Saying it and recording it are the same move, so do not do the first without the second.
+The brief is the only part of this that survives a context clear — nothing reconstructs it
+from the `.tsx` — and `atelier brief` prints it, so a compacted session recovers the
+question and not just the artifacts.
+
 ## Four decisions, and where each is settled
 
 Answer all four before you write anything — before `atelier new`, because the names you
 pass it are already the fourth answer. They are independent, and each one changes what
-the round is made of.
+the round is made of. Answer them **from the brief above rather than from inference** —
+the middle two are facts about the host repo, and guessing a fact is the one kind of
+wrong here that no amount of care in the designs recovers from.
 
 | decide | if | then | detail |
 |---|---|---|---|
