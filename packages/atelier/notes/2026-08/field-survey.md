@@ -1,17 +1,21 @@
-# Ideas
+# What the field shipped, and what the research says about judging design
 
-Things atelier could become, argued from outside it. `TODO.md` is the other half of this
-pair and holds a different kind of entry: something noticed while *using* the tool, where
-the defect is already felt and only the fix is open. An entry here starts from evidence
+*August 2026 — surveyed, nothing built.* Several of these argue atelier should **not** have
+the thing, which is why they are here rather than absent.
+
+Things atelier could become, argued from outside it. An entry here starts from evidence
 about the world — what the research says about judging design, what the rest of the field
-shipped — and has to argue that atelier wants the thing at all. Several of these should
-be rejected rather than built, and the entry is the place to reject them.
+shipped — and has to argue that atelier wants the thing at all.
 
-Same rules as `TODO.md`: one heading each, delete an entry when it ships, move it into
-`docs/` if it turns into a real decision. Cite the skill by file and section, never by
-line number.
+Two of its numbers did not survive later checking, and per the rule that a dated note is
+never edited, they are corrected in `reading-a-render.md` rather than here: the token ratio
+quoted for snapshots against screenshots is a vendor claim with the screenshot figure three
+to four times too high, and DesignRepair's 86.6/89.3 is its *repair* row rather than its
+detection row.
 
-**Written 2026-08-04**, from a survey of the field and the literature. Where a claim is
+Cite the skill by file and section, never by line number.
+
+Written from a survey of the field and the literature. Where a claim is
 load-bearing the source is named inline. Where a source could not be verified it says so —
 several of these numbers are the whole argument for an entry, and an entry built on a
 number nobody checked is worse than no entry.
@@ -132,7 +136,7 @@ of question with certainty instead of with a guess.
 
 Two things follow that are worth more than the token saving.
 
-It gives `docs/controls.md`'s third failure mode — the design that *kept rendering,
+It gives the control-manifest log's third failure mode — the design that *kept rendering,
 degraded* — a detector for the part of it that is mechanical. A scope that vanished,
 contrast that collapsed, a box that went to zero height. Not all of it, and the advice to
 read the pictures survives, but that failure currently has nothing at all.
@@ -144,7 +148,7 @@ worth looking at` and returns normally (`src/cli/shot.ts:204`, `printResults`), 
 fails to render, and `CLAUDE.md` claims of it that *"a broken import or a render throw shows
 up as a non-zero exit"*. It does not. The one-line fix — set `process.exitCode` when
 `strict` blocked anything — is independent of everything in this entry and belongs in
-`TODO.md`, not here.
+the to-dos, not here.
 
 Worth adding while in there: axe-core inside the frame, reported down the channel the
 manifest lint already uses. It is a small addition to a mechanism that exists, and it is the
@@ -217,7 +221,7 @@ Two shapes, and they are not the same size:
 1. **A pin on a specimen that appends to `notes.md`**, carrying the design id, the specimen
    and the region it landed in. Small, and it closes the gap that matters — the record.
 2. **Click-to-edit**, where selecting a region opens the knobs scoped to it. Larger, listed
-   as Open in `docs/controls.md`, and the bigger ergonomic gap against the field.
+   as Open in the control-manifest log, and the bigger ergonomic gap against the field.
 
 Recommend 1. It is most of the value, it needs no new concept, and 2 becomes obvious or
 unnecessary once people have used it.
@@ -262,7 +266,7 @@ Tailwind theme fragment — the part a human would otherwise retype out of a JSO
 nothing more.
 
 Leave the component version unbuilt until a second repo has asked for it, on the same
-grounds `TODO.md` uses for seeding prop objects from a type: one round is not enough
+grounds the to-dos use for seeding prop objects from a type: one round is not enough
 evidence, and the expensive version is only worth it if it is right often enough to edit
 rather than replace.
 
@@ -282,7 +286,7 @@ whole field is making at once. Revisit when someone publishes, or when a closed-
 here has actually gone wrong for want of it.
 
 **A CI gate over frozen rounds.** A round that injects live host code rots, and nothing
-detects it — but `TODO.md` already argues a round is a record rather than a maintained
+detects it — but the to-dos already argue a round is a record rather than a maintained
 artifact, and a gate would make every old round a thing that can break the build. The
 tension is real and the gate is the wrong end of it.
 
@@ -295,7 +299,7 @@ Recorded so no entry here claims novelty it does not have.
 | typed knob manifest driving a live panel | Unity 2012 (`[Range]`, `PropertyDrawer`), dat.GUI 2011, Storybook Controls 2020, Leva 2021 |
 | saving chosen control state to a file | Storybook 8.1 (23 May 2024) — AST-writes a **runnable CSF3 story**, arguably a better artifact than JSON |
 | URL-addressable knob state | Storybook `&args=`, Ladle `?arg-foo=`, Bit `livecontrols` |
-| model-authored knobs over generated design | **Claude Design** (Anthropic Labs, 17 Apr 2026), whose Jun 2026 direct-manipulation editor is justified on the same token economics as `docs/controls.md` |
+| model-authored knobs over generated design | **Claude Design** (Anthropic Labs, 17 Apr 2026), whose Jun 2026 direct-manipulation editor is justified on the same token economics as the control-manifest log |
 | agent writes designs into a gitignored scratch dir, local gallery, variant flag | **SuperDesign** — `.superdesign/`, `--mode branch`, MIT. Same shape, one layer shallower, shipped first |
 | several directions at once | Lovable (3), Magic Patterns (4), Subframe (1–4), Anima (3) |
 

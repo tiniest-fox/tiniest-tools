@@ -9,6 +9,21 @@ The vocabulary is settled and written down once, in `docs/terms.md` — **study 
 → design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read
 it before naming anything new.
 
+**`docs/` is kept true; `notes/` is working.** Three files under `notes/`,
+separated by size and commitment at the moment of writing: `IDEAS.md` for a line with no
+trigger yet, `TODO.md` for deferred work that names one, and `notes/YYYY-MM/<slug>.md` for
+the thinking once it outgrows a screen. Promotion runs one way and nothing is copied.
+
+**A dated note is never edited after it is written** — that is what makes it a snapshot
+rather than a document with an upkeep debt, and why each opens with the month and its
+status then. Supersede one by writing a new dated file that says what it replaces. Every
+`TODO.md` entry names its **trigger**, the observable event that would make you pick it up;
+an entry leaves by being done, never by being annotated.
+
+**Kept-true prose may cite a dated note, never `TODO.md` or `IDEAS.md`** — a frozen file is
+safe to point at precisely because it is frozen, while a queue entry is deleted the day its
+work lands, which is the day the sentence citing it goes false.
+
 **Work on `main`.** This is under active development by one person, and the default
 instinct to branch before committing is wrong here: it buys review that nobody is
 going to do and costs a merge. Commit straight to `main` when asked to commit, and

@@ -123,7 +123,7 @@ export function StudiesIndex({
                     `atelier brief` boots a browser to get at `meta` at all.
                     A widget therefore still thumbnails here as a speck in a
                     scaled page. Bounded: the common path is the saved PNG, and
-                    nothing regresses. Recorded in TODO.md. */}
+                    nothing regresses. */}
                   <div className="at-card__strip">
                     {latest.designs.slice(0, 3).map((design) => (
                       <Thumb key={design.id} design={design} frame={null} />

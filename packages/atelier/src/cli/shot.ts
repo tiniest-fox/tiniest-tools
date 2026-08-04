@@ -155,8 +155,8 @@ export async function captureDesign(
    * the picture. That is the same mini canvas the gallery draws, arrived at with
    * the only two levers a headless page has.
    *
-   * This is very close to what `--scope` is for, and the open `TODO.md` entry
-   * about crop targets should be read with it in mind: a widget that can say how
+   * This is very close to what `--scope` is for, and `notes/2026-08/reading-a-render.md`
+   * should be read with it in mind: a widget that can say how
    * big it is does not need a tag to be cropped to.
    */
   const widget = await page.evaluate(() => window.__atelierFrame ?? null).catch(() => null)
