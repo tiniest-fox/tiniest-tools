@@ -5,7 +5,6 @@ import { asList, asString, parseArgs } from '../lib/args.ts'
 import { encodeValues, parseSetValue, type ScalarValue, type Values } from '../lib/encode.ts'
 import { discover, requireAtelierDir, resolveRef, type Design, type Round } from '../lib/paths.ts'
 import { startServer } from '../vite/server.ts'
-import { ensureInit } from './init.ts'
 import { launch } from './manifest.ts'
 
 const DEFAULTS = { width: 1280, height: 900, dpr: 1 }
@@ -518,15 +517,6 @@ const targetsOf = (round: Round): Target[] => round.designs.map((design) => ({ r
 export async function shot(argv: string[], cwd: string): Promise<void> {
   const { flags, positional } = parseArgs(argv, { booleans: ['all', 'full'] })
   const dir = requireAtelierDir(cwd)
-
-  // For the reason `dev` does it, and with more at stake: this command starts its
-  // own server and imports the designs itself, so a generated `atelier.ts`
-  // predating the package fails here exactly as it would there — as
-  // `does not provide an export named …`, which reads like the design's mistake.
-  // It is also the command the review loop runs, so it is where a stale helper is
-  // most likely to be met first. `ensureInit` compares contents and only writes
-  // on a difference.
-  ensureInit(path.dirname(dir))
 
   const studies = discover(dir)
   const newest = studies[0]
