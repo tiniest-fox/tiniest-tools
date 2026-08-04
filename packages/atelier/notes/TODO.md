@@ -67,7 +67,7 @@ table saying what you are allowed to tag.
 
 ## The sheet cannot group a set, so a long inventory still becomes a page
 
-`notes/2026-07/the-exhibit.md` makes an inventory a first-class specimen set, but the sheet has no
+`docs/controls.md` makes an inventory a first-class specimen set, but the sheet has no
 structure above a specimen — no section headers, nowhere to write a paragraph between two
 groups. Twenty-two exhibits falling into six meaningful groups have nowhere to say so, and
 the honest answer today is a page doing documentation, which costs the whole specimen layer.
@@ -168,3 +168,29 @@ boundary to cross, and `src/cli/shot.ts` even reasons about "a person poking at
 `frame.html`". The skill teaches `?p=`, `?d=` and `?s=` and never mentions it.
 
 **Settles when:** someone needs to query a render and reaches for the gallery URL.
+
+## A knob gated by another knob is invisible to the panel and to `read`
+
+Full note: `2026-08/dependent-knobs.md`. None of the six fields in `app/ui/fields/` has a
+disabled or inert state, so a knob that cannot currently do anything looks exactly as live
+as every knob beside it. The treatment is already decided and built for header chrome
+(`docs/controls.md`, `app/ui/header/Cell.tsx`).
+
+**Settles when:** a design ships a toggle that gates another control.
+
+## An agent has no cheap way to check what it just built
+
+Full note: `2026-08/reading-a-render.md`. `atelier read` — a paint-level read of the render,
+so confirming the header actually went red costs about thirty tokens instead of a
+screenshot. An instrument, not a gate; no exit code by design.
+
+**Settles when:** a session spends more on pictures than on writing the designs, which the
+skill already reports at 30–43%.
+
+## Step 3 is one gate doing three jobs
+
+Full note: `2026-08/reviewing-a-round.md`. "Read them, critique them honestly, and fix what
+is wrong" is unaided self-diagnosis of a render, and it is also the only gate in the
+workflow. Depends on the entry above, which is what its first half would call.
+
+**Settles when:** `read` exists.
