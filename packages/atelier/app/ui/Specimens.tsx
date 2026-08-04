@@ -54,8 +54,22 @@ export function Specimens({
   /** Copy one widget's handoff. The panel's own Copy JSON is the whole design. */
   onCopy: (cell: SheetCell, json: string) => void
 }) {
+  /*
+   * The widest paper on the sheet, outer width — and the floor under every
+   * column track.
+   *
+   * `auto-fill` works out how many columns fit from the track's *minimum*, then
+   * sizes the tracks in whatever space is left. Give it a floor below this and
+   * it will fit three columns at 1150px, size them to 371, and draw a 408px
+   * paper over the case beside it: grid neither clips an oversized item nor
+   * pushes its neighbour, so the overlap is silent and only appears in a band of
+   * window widths. Content-box, so it is the declared width plus the padding on
+   * both sides rather than the declared width.
+   */
+  const track = Math.max(...cells.map((cell) => cell.frame.width + cell.frame.pad * 2))
+
   return (
-    <div className="at-sheet">
+    <div className="at-sheet" style={{ ['--sheet-track' as string]: `${track}px` }}>
       {cells.map((cell) => (
         /*
          * No width on the case. The paper sizes itself from the frame and its
@@ -63,7 +77,15 @@ export function Specimens({
          * gets taken out of the design's declared width instead of added around
          * it, which is a widget overflowing its own page by `2 · pad`.
          */
-        <section className="at-sheet__case" key={`${cell.designId}:${cell.specimen ?? ''}`}>
+        <section
+          className="at-sheet__case"
+          key={`${cell.designId}:${cell.specimen ?? ''}`}
+          // Its own paper's outer width, so the text under the name is as wide as
+          // the widget and no wider. Unbounded, the track grows toward the
+          // argument's max-content and one long sentence decides how wide the
+          // case is — which is how a 408px paper ended up inside a 793px case.
+          style={{ maxWidth: cell.frame.width + cell.frame.pad * 2 }}
+        >
           <div className="at-sheet__ident">
             {/*
              * Named even when there is one of it, which does repeat what the
@@ -115,9 +137,10 @@ export function Specimens({
           ) : (
             <p className="at-sheet__claim at-sheet__missing">no claim</p>
           )}
-          <p className="at-sheet__why" title={cell.why ?? undefined}>
-            {cell.why}
-          </p>
+          {/* No `title`. It carried the tail of a clamped argument; the argument
+              is whole now, and a tooltip repeating text already on screen is one
+              more thing for a screen reader to say twice. */}
+          <p className="at-sheet__why">{cell.why}</p>
 
           <div
             className="at-sheet__paper"

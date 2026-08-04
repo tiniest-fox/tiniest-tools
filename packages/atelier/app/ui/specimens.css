@@ -8,23 +8,44 @@
  * the same one repeated, which is why there is no new visual language here.
  */
 
+/*
+ * A grid, and each case a subgrid of it — which is the whole of how the papers
+ * come to start on the same line.
+ *
+ * The four bands are name, claim, argument, paper. Every case in a wrap row is
+ * laid out against the same four, so a band is exactly as tall as the tallest
+ * thing actually in it and the papers land level with nothing reserved. Two
+ * `min-height`s used to do this by guessing — two lines for a claim, three for
+ * an argument — which meant every case paid the worst case's price and the
+ * guess was wrong in both directions at once. See
+ * .atelier/2026-08/name-claim-why/v3.
+ *
+ * `--sheet-track` is the widest paper in the set, set by `Specimens.tsx`, and it
+ * is load-bearing rather than a default: `auto-fill` counts columns from the
+ * track *minimum*, so a floor below the widest paper lets it fit three columns,
+ * size them under that width, and draw a paper over the case beside it. Grid
+ * neither clips an oversized item nor pushes its neighbour.
+ */
 .at-sheet {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--sheet-track, 360px), max-content));
+  /* Column only. A `gap` would land between the four bands as well, and the
+     space inside a case belongs to the case — it is drawn below, one band at a
+     time. The space between wrap rows hangs off the paper instead. */
+  column-gap: var(--space-40);
+  row-gap: 0;
   padding: var(--stage-inset);
-  /* Top-aligned, never centred: a widget's height changes as you turn a knob,
-     and a centred row would jump every time it did. */
-  align-items: flex-start;
-  /* Generous, because nothing is drawn around a case: the gap is the only thing
-     separating one candidate from the next. */
-  gap: var(--space-32);
 }
 
 .at-sheet__case {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  flex: none;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  /* Bounded by `Specimens.tsx` to its own paper's *outer* width — content-box,
+     so the declared width plus the padding on both sides. Without it the track
+     grows toward the argument's max-content and the case ends up wider than the
+     widget it is introducing. */
+  min-width: 0;
 }
 
 /* The name and the take, on one line. `baseline`, so a 10px caption sits on the
@@ -33,16 +54,16 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-10);
-  min-height: calc(var(--leading-display) * 1em);
+  /* The name → claim gap, and the same number the cell uses. It carries the
+     name's bottom margin because the name shares this line with the take. */
+  margin-bottom: var(--space-8);
 }
 
-.at-sheet__name {
-  font-family: var(--font);
-  font-size: var(--text-name);
-  font-weight: var(--weight-face-strong);
-  line-height: var(--leading-display);
-  color: var(--ink);
-}
+/* Type is in chrome.css, shared with the round grid's cell — including the ink.
+   It was briefly `--accent` here and `--ink` there, which is the kind of
+   difference nobody decides and everybody notices. Plum also means *selected*
+   throughout the chrome, so spending it on every name on the sheet spent the
+   signal for nothing. */
 
 /*
  * Copy this one's handoff. Kept to a word in the caption face, like the panel's
@@ -76,74 +97,43 @@
   color: var(--accent);
 }
 
-/*
- * Two lines reserved whether or not they are used. Without it a candidate whose
- * claim wraps pushes its paper lower than its neighbours', and a row of widgets
- * at four different heights stops reading as a row — which is the one thing a
- * sheet has to do.
- */
+/* Nothing reserved: the band holds it. */
 .at-sheet__claim {
-  margin: 0;
-  min-height: calc(var(--leading) * 2em);
-  font-family: var(--reading);
-  color: var(--ink-dim);
-  line-height: var(--leading);
+  margin: 0 0 var(--space-6);
 }
 
 /*
- * The reasoning. Measured, because it is the one thing here that is read rather
+ * The reasoning, whole.
+ *
+ * It used to be clamped to three lines with the rest in a tooltip, on the
+ * grounds that taking all of it would push the widget down the page. It does —
+ * the band is the tallest argument in the row, so one long one moves every paper
+ * beside it. That is the accepted cost: an argument you can only read half of is
+ * one nobody reads, and this is the one thing on the sheet that is read rather
  * than scanned.
  *
- * Three lines, then an ellipsis and the rest in the tooltip. A `why` is two or
- * three sentences by contract and most run longer; taking all of it would push
- * the widget below the fold on the one screen whose job is showing the widget.
+ * No measure either. The case is bounded to its own paper, so the line length
+ * follows the widget rather than a number in `ch` that fitted at 10.3px and
+ * overhung the paper at 14.
  */
 .at-sheet__why {
-  margin: var(--space-4) 0 0;
-  max-width: 46ch;
-  font-family: var(--reading);
-  font-size: var(--text-sm);
-  color: var(--ink-faint);
-  line-height: var(--leading);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-
-/* Nothing to say and nothing to reserve — a set whose specimens argue nothing
-   would otherwise carry three empty lines under every caption, which is a hole
-   where the comparison should be. */
-.at-sheet:not(:has(.at-sheet__why:not(:empty))) .at-sheet__why {
-  display: none;
-}
-
-/* Reserved by the sheet rather than by the paragraph: where *anything* on it
-   argues for itself, every case holds the room, so a specimen with no `why`
-   still starts its paper where its neighbours do. */
-.at-sheet:has(.at-sheet__why:not(:empty)) .at-sheet__why {
-  min-height: calc(var(--leading) * 3em);
-}
-
-.at-sheet__claim,
-.at-sheet__why {
-  margin-bottom: var(--space-8);
-}
-
-/* A design with nothing to say for itself should read as an omission — the same
-   treatment the round grid gives it, for the same reason. */
-.at-sheet__missing {
-  font-style: italic;
-  color: var(--ink-faint);
-  opacity: 0.75;
+  margin: 0 0 var(--space-10);
 }
 
 /*
  * The mini canvas. `--frame-bg` unless the design named its own ground, which is
  * the one thing here the harness must not decide for it.
+ *
+ * `start`, or the band stretches it: the paper's row is as tall as the tallest
+ * widget in the wrap row, and a stretched short one would paint that extra
+ * height in `--frame-bg` and claim to be bigger than it is. The bottom margin is
+ * the gutter between one wrap row and the next — it lives here because the grid
+ * has `row-gap: 0`, the bands being flush by design.
  */
 .at-sheet__paper {
   box-sizing: content-box;
+  align-self: start;
+  margin-bottom: var(--space-40);
   background: var(--frame-bg);
   border: var(--rule) solid var(--line);
   box-shadow: var(--shadow-card);

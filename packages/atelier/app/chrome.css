@@ -139,6 +139,13 @@
      presence with eight pixels less of it. */
   --text-title: 20px;
   --text-name: 24px;
+  /* The one size in the chrome meant to be *read* rather than scanned: a
+     design's reasoning, in both places it appears. Set rather than scaled for
+     the same reason the two above are — it is a decision about a particular
+     piece of text, and there is no step of the UI ramp at 14 to borrow. Settled
+     in .atelier/2026-08/name-claim-why/v1, where 12 and 10.3 were both found to
+     be scanning sizes on the one paragraph nobody scans. */
+  --text-read: 14px;
 
   --track: 0.08em;
   --track-wide: 0.11em;
@@ -166,6 +173,9 @@
   --space-20: 20px;
   --space-24: 24px;
   --space-32: 32px;
+  /* The gutter between one candidate on the specimen sheet and the next. Nothing
+     is drawn around a case, so this is the only thing separating them. */
+  --space-40: 40px;
 
   /* ---- line and shape ---- */
   --rule: 1px;
@@ -320,6 +330,9 @@ button {
 .at-design__name,
 .at-design__claim,
 .at-design__why,
+.at-sheet__name,
+.at-sheet__claim,
+.at-sheet__why,
 .at-card__title b,
 .at-tweaks__handle b,
 .at-field__note,
@@ -345,10 +358,69 @@ button {
  * under one means the other three lose it whenever that sheet is not loaded.
  */
 .at-design__why,
+.at-sheet__why,
 .at-tab__secondary,
 .at-field__note,
 .at-paper {
   font-family: var(--reading);
+}
+
+/* ---------- a design's name, claim and argument ---------- */
+
+/*
+ * The three lines a design introduces itself with, set once for both screens
+ * that draw them — the round grid's cell and the specimen sheet's case.
+ *
+ * Here rather than in either sheet, and as one selector rather than two matching
+ * ones, because the two screens had drifted every way there was to drift: the
+ * claim was Zilla in the grid and IBM Plex on the sheet, the argument was 12px
+ * in one and 10.3 in the other, and the sheet was missing the x-height
+ * normalisation above entirely. None of that was decided; it accumulated,
+ * because nothing made the pair say the same thing. Now a change lands on both
+ * or on neither.
+ *
+ * What legitimately differs stays with each screen: spacing, because the lines
+ * have different neighbours — an eyebrow and a rule in the cell, a paper on the
+ * sheet — and the grid's `[data-on]` state, which the sheet has no equivalent of.
+ *
+ * Settled in .atelier/2026-08/name-claim-why.
+ */
+.at-design__name,
+.at-sheet__name {
+  font-family: var(--font);
+  font-size: var(--text-name);
+  font-weight: var(--weight-face-strong);
+  line-height: var(--leading-display);
+  color: var(--ink);
+}
+
+/* Quieter than the argument beneath it, and deliberately so: the claim is a
+   pithy line summarising a position, and the reasoning is what anyone reads. */
+.at-design__claim,
+.at-sheet__claim {
+  color: var(--ink-dim);
+  line-height: var(--leading);
+}
+
+/* The one thing in the chrome meant to be read rather than scanned, so it is the
+   largest of the three and the only one at full-strength ink. Never truncated:
+   an argument you can see half of is one nobody reads. */
+.at-design__why,
+.at-sheet__why {
+  font-size: var(--text-read);
+  color: var(--ink);
+  line-height: var(--leading-reading);
+}
+
+/* A design with nothing to say for itself should read as an omission, not as one
+   that happened to be terse. Its own colour, never `opacity` over the line's:
+   opacity inherits, so the placeholder got louder every time the paragraph it
+   stands in for did — when the argument went to `--ink` the "no reasoning" line
+   landed at 7.01:1, above an actual claim at 6.10, and nobody chose that. */
+.at-design__missing,
+.at-sheet__missing {
+  font-style: italic;
+  color: var(--ink-faint);
 }
 /* ---------- shell ---------- */
 
