@@ -183,8 +183,16 @@ function App() {
    *
    * `roundId` is still seeded from the newest study above, so opening one costs
    * no lookup; it is simply not written to the URL until you are in it.
+   *
+   * **An export has no front door**, and starts inside the round instead. It
+   * builds a single round, so the library it would otherwise open on holds one
+   * card leading to one place: a choice between studies, offered where there is
+   * nothing to choose between, and a screen to click through on the way to the
+   * thing the file was opened for.
    */
-  const [atIndex, setAtIndex] = useState(url.round === null && url.design === null)
+  const [atIndex, setAtIndex] = useState(
+    exported === null && url.round === null && url.design === null,
+  )
 
   const [prefs] = useState(() =>
     loadPrefs({
@@ -403,8 +411,10 @@ function App() {
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
 
       if (event.key === 'Escape') {
+        // The round is as far out as an export goes, so Escape stops there
+        // rather than stranding the reader on a library of one.
         if (focusId) goGrid()
-        else if (!atIndex) goIndex()
+        else if (!atIndex && exported === null) goIndex()
         return
       }
       if (!focusDesign) return

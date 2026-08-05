@@ -93,13 +93,17 @@ export function PrimaryRail({
         }
       />
 
-      <Cell
-        label="Collection"
-        value="Studies"
-        icon="home"
-        on={screen === 'index'}
-        onClick={onIndex}
-      />
+      {/* Gone in an export, which holds one round: the library is a choice
+          between studies and there is nothing to choose between. */}
+      {exported === null && (
+        <Cell
+          label="Collection"
+          value="Studies"
+          icon="home"
+          on={screen === 'index'}
+          onClick={onIndex}
+        />
+      )}
 
       {/* Only inside a study. The library is a list of studies and you are in none
           of them, so the cell there would name one the page has not singled out. */}
@@ -113,8 +117,14 @@ export function PrimaryRail({
 
       {/* Last of the cells that describe *what you are looking at* — the summary
           and the reference to it stay together, and the ones that describe how
-          it is being shown come after. */}
-      <Cell label="Prompt" value={promptTarget} icon="copy" onClick={onPrompt} />
+          it is being shown come after.
+
+          Gone in an export. What it copies is a sentence telling an agent to run
+          `atelier brief <round>`, and the reader of an export is the one person
+          who has no checkout to run it in. */}
+      {exported === null && (
+        <Cell label="Prompt" value={promptTarget} icon="copy" onClick={onPrompt} />
+      )}
 
       <Cell
         label="Viewport"
@@ -150,24 +160,24 @@ export function PrimaryRail({
           to open from a list of designs, but the header should not resize on
           the way in.
 
-          Inert for the same reason in a locked export, where there is no panel to
-          toggle at all. Inert rather than gone, because this is the fixed cell row
-          `notes/2026-07/the-exhibit.md` decided that for — removing a cell moves
-          the layout. The panel itself goes the other way and is simply not drawn,
-          which is the opposite treatment for the opposite surface: a scrolling
-          list costs nothing to shorten. */}
-      <Cell
-        label="Panel"
-        value="Tweaks"
-        icon="sliders"
-        inert={!inFocus || locked}
-        // Not `on` when locked, or the cell keeps the accent that means *the
-        // panel is open* — which made it the loudest thing in the header while
-        // being the one cell that could not be pressed. Inert and engaged are
-        // opposite claims and it was making both.
-        on={inFocus && tweaksOpen && !locked}
-        onClick={onTweaks}
-      />
+          Gone entirely in a locked export, and that is a deliberate departure
+          from `notes/2026-07/the-exhibit.md`'s inert-rather-than-hidden. That
+          rule is about a cell that is unavailable *right now* — you leave focus
+          and come back, and a cell that vanishes and returns makes the row jump
+          under a pointer already moving toward it. A locked export is the other
+          case: the panel cannot exist in any state of this document, so the cell
+          never comes back, and holding a permanent dead space in the row is a
+          lie with a dimmer on it. Nothing jumps, because nothing changes. */}
+      {!locked && (
+        <Cell
+          label="Panel"
+          value="Tweaks"
+          icon="sliders"
+          inert={!inFocus}
+          on={inFocus && tweaksOpen}
+          onClick={onTweaks}
+        />
+      )}
     </header>
   )
 }
