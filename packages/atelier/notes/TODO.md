@@ -37,6 +37,11 @@ work requires.
 
 **Settles when:** `--all` is scoped to the ref beside it, or the script stops passing both.
 
+Decided 2026-08-04: **stop reaching for `--all`, and expect to remove it.** Shooting by ref
+— `shot example-field-states/v1` — costs one boot per round and says which round you meant,
+which is the whole of what the flag was for. It stays for now because removing it is a
+separate change from stopping using it, and `check:examples` is still passing both.
+
 ## `atelier shot` boots a server per invocation, so the only guard on the examples is ten minutes long
 
 `templates/examples/` is the only shipped code that renders and `pnpm verify` deliberately
@@ -183,12 +188,40 @@ boundary to cross, and `src/cli/shot.ts` even reasons about "a person poking at
 
 ## A knob gated by another knob is invisible to the panel and to `read`
 
-Full note: `2026-08/dependent-knobs.md`. None of the six fields in `app/ui/fields/` has a
-disabled or inert state, so a knob that cannot currently do anything looks exactly as live
+Full note: `2026-08/dependent-knobs.md`, costed in `2026-08/dependent-knobs-build.md`,
+drawn in `.atelier/2026-08/panel-inert/v1`. None of the five fields in `app/ui/fields/` has
+a disabled or inert state, so a knob that cannot currently do anything looks exactly as live
 as every knob beside it. The treatment is already decided and built for header chrome
-(`notes/2026-07/the-exhibit.md`, `app/ui/header/Cell.tsx`).
+(`notes/2026-07/the-exhibit.md`, `app/ui/header/Cell.tsx`) — but it transfers as a look and
+not as a mechanism: `Cell` kills its tab stop by swapping its tag, and a field has no
+equivalent single lever, so the stamp is one edit and the behaviour is five.
+
+The panel treatment is now **decided**: Withheld, saved in that round's
+`saved/withheld.json` — a knob that cannot act is not drawn, and a two-column list at the
+foot of its section names each absent knob against what it is waiting on. That is the
+opposite of what the header does, deliberately: `the-exhibit.md` chose inert-rather-than-
+hidden for a fixed cell row, where removing a cell moves the layout, and a scrolling list
+has no such cost. What remains unbuilt is the declaration underneath it.
 
 **Settles when:** a design ships a toggle that gates another control.
+
+## A widget that imports the live chrome is photographed at the viewport's height
+
+`@app/chrome.css` sets `html, body, #root { height: 100% }` — right for the gallery, wrong
+for a widget, because `atelier shot` sizes a widget by measuring its mount. So a widget
+round that imports the real chrome reports the viewport height rather than the design's, and
+the shot comes back as the design sitting on a few hundred pixels of dead ground.
+
+`silent-failure.md`'s class: the design renders perfectly and only the frame is wrong, so
+nothing is printed and the picture looks merely roomy. `.atelier/2026-08/panel-inert/v1`
+patches it locally with `height: auto`; `colour-escape/v1` and every other widget round
+reaching for `@app/chrome.css` has it untreated.
+
+Cheapest fix is probably the frame scoping that rule to the gallery rather than every round
+working around it. Whichever way it goes, `existing-code.md` should say what importing the
+chrome into a widget costs.
+
+**Settles when:** a widget round imports `@app/chrome.css` and its shot has dead ground under it.
 
 ## An agent has no cheap way to check what it just built
 

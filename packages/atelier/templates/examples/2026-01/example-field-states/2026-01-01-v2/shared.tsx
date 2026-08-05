@@ -28,6 +28,26 @@ export const fieldControls = defineControls({
   size: { type: 'range', min: 12, max: 18, step: 1, unit: 'px', default: 14 },
   pad: { type: 'range', min: 6, max: 18, step: 1, unit: 'px', default: 10 },
   hint: { type: 'toggle', default: true, label: 'Show hint line' },
+
+  /*
+   * A knob that only means something when another one is off — `when` in the
+   * manifest, and the panel's answer to it: with the hint line showing, there is
+   * nothing to reserve, so this row is not drawn at all. Turn `hint` off and it
+   * appears; the foot of the section says where it went in the meantime.
+   *
+   * Gated on `false` deliberately. The obvious case is `when: { hint: true }` —
+   * a knob that needs its parent switched on — and it is worth seeing that the
+   * clause is a value to match rather than a switch to follow. An enum works the
+   * same way: `when: { size: 'lg' }`, naming the option, never what it resolves
+   * to.
+   */
+  reserve: {
+    type: 'toggle',
+    default: true,
+    label: 'Reserve the line',
+    hint: 'Hold the hint line’s height even with no hint in it, so a message arriving later does not move everything under the field.',
+    when: { hint: false },
+  },
 })
 
 export type FieldValues = {
@@ -41,6 +61,7 @@ export type FieldValues = {
   size: number
   pad: number
   hint: boolean
+  reserve: boolean
 }
 
 export type FieldState = 'rest' | 'focus' | 'error' | 'off' | 'long' | 'wrapped'
@@ -122,9 +143,17 @@ export function Field({ v, state }: { v: FieldValues; state: FieldState }) {
         </span>
       </div>
 
-      {v.hint && (
+      {v.hint ? (
         <span style={{ fontSize: v.size - 2, color: bad ? v.danger : v.muted }}>{HINTS[state]}</span>
-      )}
+      ) : v.reserve ? (
+        // The line's height with none of its words. What the `error` specimen
+        // above is about: the message has to arrive somewhere, and if that
+        // somewhere was not already being held, everything below the field moves
+        // the moment it does.
+        <span aria-hidden style={{ fontSize: v.size - 2 }}>
+          &nbsp;
+        </span>
+      ) : null}
     </div>
   )
 }

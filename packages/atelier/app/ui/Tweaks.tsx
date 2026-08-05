@@ -2,9 +2,15 @@ import { useState } from 'react'
 import { useMenu } from '../lib/useMenu'
 import { useToast } from './Toast'
 import {
+  blockerOf,
   defaultValue,
   defaults,
+  controlAt,
+  labelFor,
+  satisfied,
   sectionsOf,
+  titleCase,
+  type Control,
   type Controls,
   type Primitive,
   type Values,
@@ -60,6 +66,80 @@ function readSave(body: unknown): { json: string; png: string | null } {
     json: typeof body['json'] === 'string' ? body['json'] : 'saved',
     png: typeof body['png'] === 'string' ? body['png'] : null,
   }
+}
+
+/**
+ * What a section is currently showing, and what it is holding back.
+ *
+ * A knob whose `when` is unmet is not drawn, so it is also not counted: the head
+ * of a collapsed pane reports what you would find on opening it rather than what
+ * the manifest declares. The alternative — counting everything — makes the number
+ * a promise the panel does not keep.
+ */
+function split(entries: Array<[string, Control]>, values: Values, controls: Controls) {
+  const shown: Array<[string, Control]> = []
+  const hidden: Array<[string, Control]> = []
+  for (const entry of entries) {
+    ;(satisfied(entry[1], values, controls) ? shown : hidden).push(entry)
+  }
+  return { shown, hidden }
+}
+
+/**
+ * The knobs a section is not drawing, against what each is waiting on.
+ *
+ * Two columns rather than a sentence: the left is scannable as a list, the right
+ * is the answer, and neither has to be read as prose inside 316px. Without this
+ * the design hides its own remedy — with `showIcon` off there would be nothing on
+ * screen saying that turning it on brings three knobs back, so the panel would
+ * give no reason to try. Settled in `.atelier/2026-08/panel-inert/v1`.
+ */
+function Withheld({
+  entries,
+  values,
+  controls,
+  scope,
+}: {
+  entries: Array<[string, Control]>
+  values: Values
+  controls: Controls
+  scope: string | null
+}) {
+  if (entries.length === 0) return null
+
+  /*
+   * Both columns speak the panel's own language: the label a row would carry,
+   * not the key a manifest writes. The first build named the knob on the left
+   * and the *path* on the right — `Icon Type` waiting on `showIcon` — which put
+   * two vocabularies in one two-column list and left the reader translating to
+   * find the switch they were being sent to.
+   *
+   * The scope is named only when it is a different one. Inside `badge`, "Show"
+   * is the row directly above; saying "Badge · Show" there is noise, and saying
+   * it for a knob in another section is the whole point.
+   */
+  const naming = (path: string | null) => {
+    if (!path) return null
+    const target = controlAt(controls, path)
+    if (!target) return path
+    const [head, inner] = path.split('.')
+    const label = labelFor(inner ?? head ?? path, target)
+    return inner !== undefined && head !== scope ? `${titleCase(head ?? '')} · ${label}` : label
+  }
+
+  return (
+    <div className="at-tweaks__withheld">
+      <div className="at-tweaks__withheldHead">{entries.length} not shown</div>
+      <dl className="at-tweaks__waiting">
+        {entries.map(([key, control]) => (
+          <div className="at-tweaks__waitingRow" key={key}>
+            <dt>{labelFor(key, control)}</dt>
+            <dd>{naming(blockerOf(control, values, controls))}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
 }
 
 /** How many knobs in a section have moved off their default. */
@@ -198,7 +278,12 @@ export function Tweaks({
     )
   }
 
-  const moved = sections.reduce((n, s) => n + movedIn(s.entries, values, base, s.scope), 0)
+  // Over the knobs actually on screen: a knob that is not drawn cannot have been
+  // moved by anyone, and a badge counting one is a badge pointing at nothing.
+  const moved = sections.reduce(
+    (n, s) => n + movedIn(split(s.entries, values, controls).shown, values, base, s.scope),
+    0,
+  )
 
   return (
     <aside className="at-tweaks" data-side={side} data-mode={mode} ref={menu.ref}>
@@ -242,7 +327,8 @@ export function Tweaks({
           // titled with its name, so the heading says what it holds instead.
           const name = section.scope ?? 'the design'
           const on = openId === id
-          const count = movedIn(section.entries, values, base, section.scope)
+          const { shown, hidden } = split(section.entries, values, controls)
+          const count = movedIn(shown, values, base, section.scope)
           return (
             <section className="at-tweaks__pane" key={id} data-open={on || undefined}>
               <h2 className="at-tweaks__paneHead">
@@ -257,14 +343,14 @@ export function Tweaks({
                   <span className="at-tweaks__scope">{name}</span>
                   {!on && (
                     <span className="at-tweaks__count" data-moved={count > 0 || undefined}>
-                      {count > 0 ? `${count}/${section.entries.length}` : section.entries.length}
+                      {count > 0 ? `${count}/${shown.length}` : shown.length}
                     </span>
                   )}
                 </button>
               </h2>
               {on && (
                 <div className="at-tweaks__knobs">
-                  {section.entries.map(([key, control]) => {
+                  {shown.map(([key, control]) => {
                     // A knob the stored state has never held falls back to its
                     // own default, which is what `reconcile` would have put
                     // there anyway.
@@ -285,6 +371,12 @@ export function Tweaks({
                       />
                     )
                   })}
+                  <Withheld
+                    entries={hidden}
+                    values={values}
+                    controls={controls}
+                    scope={section.scope}
+                  />
                 </div>
               )}
             </section>

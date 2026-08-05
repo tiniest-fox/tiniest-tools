@@ -82,7 +82,42 @@ survives as a knob is only what is still in the air.
 | `toggle` | `default` | boolean |
 | `text` | `default`, `placeholder?` | string |
 
-All accept `label` and `hint`.
+All accept `label`, `hint` and `when`.
+
+## A knob that depends on another
+
+`when` says what has to be true elsewhere for a knob to mean anything. Unsatisfied, the
+knob **is not drawn** — the panel lists it at the foot of its section against what it is
+waiting on, so it is still findable and still says what would bring it back.
+
+```tsx
+export const controls = defineControls({
+  showIcon: { type: 'toggle', default: true },
+  iconType: { type: 'enum', options: { chevron: '›', arrow: '→' }, when: { showIcon: true } },
+})
+```
+
+Three rules, and the second is the one that catches people:
+
+- **The key is a path, read the way `useTweak` reads one** — a bare key is a root knob,
+  `scope.key` is a scoped one. A knob inside a scope that depends on a sibling names it in
+  full: `when: { icon.showIcon: true }`. One resolution rule rather than two.
+- **The value is compared against state — the option's *name*, not what it resolves to.**
+  `when: { size: 'lg' }`, never `when: { size: 'text-lg' }`. Writing the resolved value
+  gives a knob that is never shown, which is why `atelier shot` checks it against the
+  target's own options.
+- **A chain resolves to its first unmet link.** If `iconRotation` needs `iconType:
+  'chevron'` and `iconType` is itself waiting on `showIcon`, the panel says `showIcon` —
+  naming the nearer condition would report something that has already happened.
+
+**Ask first whether it should be one control.** `icon: { type: 'enum', options: { none,
+chevron, arrow } }` makes the dependency impossible rather than merely handled, costs a
+knob rather than a field, and adds no concept. It is the cheaper fix wherever it fits, and
+all it gives up is *remember my icon choice while it is switched off* — which `when` keeps,
+because a hidden knob keeps its value and gets it back when the dependency is met.
+
+The reasoning, and the three treatments this was chosen over, are in
+`.atelier/2026-08/panel-inert/v1`.
 
 **`unit` is display-only** — it is the suffix the panel shows next to the number. The
 component gets a bare number and composes its own units: `` fontSize: `${size}px` ``.

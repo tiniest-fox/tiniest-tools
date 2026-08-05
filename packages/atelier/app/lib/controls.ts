@@ -27,6 +27,33 @@ export type ControlBase = {
   label?: string
   /** Extra help text under the control. */
   hint?: string
+  /**
+   * What has to be true elsewhere for this knob to mean anything.
+   *
+   *   showIcon: { type: 'toggle', default: true },
+   *   iconType: { type: 'enum', options: {…}, when: { showIcon: true } },
+   *
+   * Unsatisfied, the knob is **not drawn** — the panel lists it at the foot of
+   * its section against what it is waiting on instead. Settled in
+   * `.atelier/2026-08/panel-inert/v1`, against dimming it, striking out its
+   * control, and indenting it under its dependency. The header goes the other
+   * way for its own cells (`notes/2026-07/the-exhibit.md`) and the difference is
+   * the surface: removing a cell from a fixed row moves the layout, and removing
+   * a row from a scrolling list costs nothing.
+   *
+   * **The key is a path, read exactly as `useTweak` reads one** — a bare key is a
+   * root knob, `scope.key` is a scoped one. So a knob inside a scope that depends
+   * on a sibling names it in full. One resolution rule in the codebase rather
+   * than two, and `controlAt` already implements it.
+   *
+   * The value is compared against **state** — an option's *name*, not what it
+   * resolves to — because that is what the panel holds and what the saved file
+   * records. `when: { size: 'lg' }`, never `when: { size: 'text-lg' }`.
+   *
+   * Every entry must hold, and a dependency whose own `when` fails counts as
+   * failed, so a chain resolves to its first unmet link.
+   */
+  when?: Record<string, Primitive>
 }
 
 export type RangeControl = ControlBase & {
@@ -538,6 +565,75 @@ export function controlAt(controls: Controls, path: string): Control | null {
 
   const child = node[inner]
   return child !== undefined && isControl(child) ? child : null
+}
+
+/** The value a dotted path holds in state, or undefined. The reader for `writeValue`. */
+export function readValue(values: Values, path: string): Primitive | undefined {
+  const [head, inner] = path.split('.')
+  if (head === undefined) return undefined
+
+  const node = values[head]
+  if (inner === undefined) return isRecord(node) ? undefined : node
+  return isRecord(node) ? node[inner] : undefined
+}
+
+/**
+ * Whether a knob can currently act — every entry in its `when` met, and every
+ * dependency it names able to act itself.
+ *
+ * The recursion is what makes a chain honest. `iconRotation` needing
+ * `iconType: 'chevron'` is not satisfied merely because `iconType` *is* chevron,
+ * if `iconType` is itself waiting on `showIcon`: the value in state is a leftover
+ * from when the knob last meant something, and treating it as live would draw a
+ * knob whose dependency is not on screen.
+ *
+ * `seen` is a cycle guard rather than a feature. Two knobs declaring each other
+ * is a manifest bug — `checkWhen` reports it — but the panel renders every frame
+ * and must not hang while someone is still typing the manifest, so a path already
+ * being resolved counts as met and the render completes.
+ */
+export function satisfied(
+  control: Control,
+  values: Values,
+  controls: Controls,
+  seen: ReadonlySet<string> = new Set(),
+): boolean {
+  if (!control.when) return true
+  return Object.entries(control.when).every(([path, want]) => {
+    if (seen.has(path)) return true
+    if (readValue(values, path) !== want) return false
+    const gate = controlAt(controls, path)
+    return gate ? satisfied(gate, values, controls, new Set([...seen, path])) : true
+  })
+}
+
+/**
+ * The path a knob is actually waiting on, or null when it can act.
+ *
+ * **The first *unmet* link, not the nearest one.** With a chain, the nearest
+ * condition is often already true — `iconRotation` wants `iconType: 'chevron'`
+ * and state says chevron — so naming it produces a panel telling you it is
+ * waiting for something that has already happened. That was a real defect in the
+ * first draft of `.atelier/2026-08/panel-inert/v1` and the pictures are what
+ * caught it. Walking to the root cause is the whole difference between a useful
+ * line and a confusing one.
+ */
+export function blockerOf(
+  control: Control,
+  values: Values,
+  controls: Controls,
+  seen: ReadonlySet<string> = new Set(),
+): string | null {
+  if (!control.when) return null
+  for (const [path, want] of Object.entries(control.when)) {
+    if (seen.has(path)) continue
+    if (readValue(values, path) !== want) return path
+    const gate = controlAt(controls, path)
+    if (gate && !satisfied(gate, values, controls, new Set([...seen, path]))) {
+      return blockerOf(gate, values, controls, new Set([...seen, path]))
+    }
+  }
+  return null
 }
 
 /**

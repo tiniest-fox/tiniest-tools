@@ -68,6 +68,33 @@ export type ControlBase = {
   label?: string
   /** Small print under the control. */
   hint?: string
+  /**
+   * What has to be true elsewhere for this knob to mean anything.
+   *
+   *   showIcon: { type: 'toggle', default: true },
+   *   iconType: { type: 'enum', options: {…}, when: { showIcon: true } },
+   *
+   * Unsatisfied, the knob is **not drawn**. The panel lists it at the foot of its
+   * section against what it is waiting on, so a knob that has gone is still
+   * findable and still says what would bring it back.
+   *
+   * **The key is a path, read exactly as `useTweak` reads one** — a bare key is a
+   * root knob, `scope.key` is a scoped one. A knob inside a scope that depends on
+   * a sibling names it in full.
+   *
+   * The value is compared against **state** — an option's *name*, not what it
+   * resolves to. `when: { size: 'lg' }`, never `when: { size: 'text-lg' }`.
+   *
+   * Every entry must hold, and a dependency whose own `when` fails counts as
+   * failed, so a chain resolves to its first unmet link.
+   *
+   * Ask first whether it should be one control. `icon: { type: 'enum', options:
+   * ['none', 'chevron', 'arrow'] }` makes the dependency impossible rather than
+   * merely handled, costs a knob rather than a field, and adds no concept. It is
+   * the cheaper fix where it fits, and it loses only "remember my choice while it
+   * is switched off".
+   */
+  when?: Record<string, Primitive>
 }
 
 export type RangeControl = ControlBase & {

@@ -118,7 +118,7 @@ so read it before writing one and again before opening the next.
    | | when |
    |---|---|
    | `example-marketing` | several whole screens compared. Three designs, one round, `frame: 'page'` |
-   | `example-field-states` | one part under every input it has to survive. `specimens`, `frame: 'widget'`, and a v1 → v2 showing `shared.tsx` carried forward |
+   | `example-field-states` | one part under every input it has to survive. `specimens`, `frame: 'widget'`, a v1 → v2 showing `shared.tsx` carried forward, and a knob declared `when` another is off |
 
    Read the one that matches what you are about to do. Reading both costs tokens and
    teaches you nothing the other does not.

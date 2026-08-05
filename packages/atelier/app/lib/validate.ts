@@ -43,8 +43,67 @@ function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null
 }
 
-function checkControl(path: string, control: Control, issues: string[]) {
+/**
+ * The one check that has to see the rest of the manifest.
+ *
+ * Everything else about a control is answerable from the control, which is why
+ * `checkControl` took three arguments for so long. `when` names *another* knob,
+ * so a typo in it is invisible locally and fatal in exactly the quiet way this
+ * file exists to catch: a path that resolves to nothing reads as `undefined`,
+ * which never equals what `when` wanted, so the knob is hidden **permanently**
+ * and the foot of the section reports it as waiting on a knob that does not
+ * exist. Nothing throws, and a manifest that looks right in the file produces a
+ * panel quietly missing a control.
+ *
+ * Not checked here: whether a chain is *reachable*. Deciding that a knob can
+ * never be shown means searching the product of every enum and toggle in the
+ * manifest, which is the offline search `atelier read` is the place for.
+ */
+function checkWhen(path: string, control: Control, controls: Controls, issues: string[]) {
+  if (!control.when) return
+  const [scope] = path.split('.')
+
+  for (const [target, want] of Object.entries(control.when)) {
+    if (target === path) {
+      issues.push(`${path}: when refers to itself`)
+      continue
+    }
+
+    const gate = controlAt(controls, target)
+    if (!gate) {
+      // The likeliest cause by far, so it is worth saying rather than leaving
+      // "no such knob" to be puzzled over: paths are absolute, the way
+      // `useTweak` reads them, so a sibling inside a scope needs naming in full.
+      const sibling =
+        scope !== undefined && !target.includes('.') && controlAt(controls, `${scope}.${target}`)
+      issues.push(
+        sibling
+          ? `${path}: when names "${target}", which is not a root knob — write "${scope}.${target}"`
+          : `${path}: when names "${target}", which is not a knob`,
+      )
+      continue
+    }
+
+    if (gate.type === 'toggle' && typeof want !== 'boolean') {
+      issues.push(`${path}: when wants ${JSON.stringify(want)} from "${target}", a toggle`)
+      continue
+    }
+
+    // Against the option *names*, because `when` is compared with state and
+    // state records the name. A design writing the resolved value here gets a
+    // knob that is never shown and no reason why.
+    const options = optionsOf(gate)
+    if (options && !(String(want) in options)) {
+      issues.push(
+        `${path}: when wants "${String(want)}" from "${target}", which offers ${Object.keys(options).join(', ')}`,
+      )
+    }
+  }
+}
+
+function checkControl(path: string, control: Control, controls: Controls, issues: string[]) {
   const options = optionsOf(control)
+  checkWhen(path, control, controls, issues)
 
   if (control.type === 'range') {
     if (control.min > control.max)
@@ -323,7 +382,7 @@ export function checkControls(controls: Controls): string[] {
 
   for (const [key, node] of Object.entries(controls)) {
     if (isControl(node)) {
-      checkControl(key, node, issues)
+      checkControl(key, node, controls, issues)
       continue
     }
     if (!isObject(node)) {
@@ -343,7 +402,7 @@ export function checkControls(controls: Controls): string[] {
 
     for (const [inner, child] of Object.entries(node)) {
       if (isControl(child)) {
-        checkControl(`${key}.${inner}`, child, issues)
+        checkControl(`${key}.${inner}`, child, controls, issues)
         continue
       }
       const childType = (child as { type?: unknown } | null)?.type

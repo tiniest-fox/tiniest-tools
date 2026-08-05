@@ -342,6 +342,63 @@
   color: var(--ink-faint);
 }
 
+/* ---------- knobs a `when` is holding back ---------- */
+
+/*
+ * The foot of the section, not the gap the knobs came out of. Inline, a
+ * stand-in is nearly as tall as the row it replaced, so it buys none of the
+ * height that removing the knob was for — and it interrupts a run of working
+ * controls to talk about one that is absent. Collected at the bottom it is a
+ * footnote, which is what it is. Settled in `.atelier/2026-08/panel-inert/v1`,
+ * saved as `where: foot`.
+ *
+ * No rule above it: the list is already set apart by being small, faint and
+ * differently laid out, and the panel spends its hairlines on separating knobs
+ * from each other.
+ */
+.at-tweaks__withheld {
+  flex: none;
+  margin-inline: calc(var(--space-12) * -1);
+  padding: var(--space-10) var(--space-12) var(--space-8);
+  color: var(--ink-faint);
+}
+
+/* The relation is not spelled out — two columns under this heading carry it
+   without a verb, and a verb is a line the card has nowhere to put. */
+.at-tweaks__withheldHead {
+  font-size: var(--text-2xs);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+}
+
+.at-tweaks__waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-6) 0 0;
+}
+
+.at-tweaks__waitingRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+}
+
+.at-tweaks__waitingRow dt,
+.at-tweaks__waitingRow dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The right column is the answer, so it is the one carrying ink. */
+.at-tweaks__waitingRow dd {
+  color: var(--ink-dim);
+}
+
 /* ---------- the foot ---------- */
 
 .at-tweaks__foot {
