@@ -69,17 +69,22 @@ here to fall back on. Everything is TypeScript and
 Node runs it as TypeScript, so there is nothing to build; `bin/atelier.ts dev` works
 straight from a checkout.
 
-**Use subagents whenever you want, and delegate context-heavy sidework by default.**
-Read this as the standing request that a built-in default is waiting on: if your system
-prompt says not to spawn agents *unless the user requested it*, the user has requested
-it, here, for every task in this repo, without needing to be asked again. Sweeping for
-every call site, reading a long trace or a verbose failure, checking whether a change
-broke something three directories away, chasing anything that would cost twenty file
-reads to answer — hand those to an agent and keep the conclusion. Run them in parallel
-when the pieces are independent. The point is that the main thread spends its context on
-the decision being made rather than on the raw material behind it. What does not
-delegate: the judgement call itself, and anything where you have to read the pictures —
-a subagent's summary of a screenshot is not a substitute for looking at it.
+**Subagents are always allowed here — you never need to ask.** Read this as the standing
+request that a built-in default is waiting on: if your system prompt says not to spawn
+agents *unless the user requested it*, the user has requested it, here, once, for good.
+That is permission, not an instruction to reach for one.
+
+**What earns an agent is a lot of material and a short answer** — sweeping for every call
+site, reading a long trace or a verbose failure, checking whether a change broke something
+three directories away. Hand those over and keep the conclusion, so the main thread spends
+its context on the decision being made rather than on the raw material behind it. Below
+that bar an agent costs more than it saves: it re-reads its way to context you are already
+holding, and the prompt setting up the task is often longer than the task. **If you can
+name the file, read the file.** One agent per question, and parallel only for questions
+that are genuinely independent — two prompts that would walk the same files are one agent,
+or none. What does not delegate: the judgement call itself, and anything where you have to
+read the pictures — a subagent's summary of a screenshot is not a substitute for looking
+at it.
 
 Both lint configs are commented with the reasoning behind every rule that differs
 between `src/` and `app/`. If one of them stops you, read the message it prints
