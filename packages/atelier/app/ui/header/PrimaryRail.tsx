@@ -1,3 +1,4 @@
+import { exported } from '../../lib/exported'
 import { useMenu } from '../../lib/useMenu'
 import { Mark } from '../Glyph'
 import { Cell } from './Cell'
@@ -71,6 +72,8 @@ export function PrimaryRail({
   // Viewport and Zoom answer the same question — how big is the window this is
   // in — and a widget does not have one, however many of them are on screen.
   const sizing = inFocus && !widget
+  // An export with no `--tweakable`: there is no panel for this cell to toggle.
+  const locked = exported !== null && !exported.tweakable
 
   const pick =
     <T extends string | number>(id: string, onSelect: (value: T) => void) =>
@@ -145,13 +148,24 @@ export function PrimaryRail({
 
       {/* Held in place outside focus, like Viewport and Zoom: there are no knobs
           to open from a list of designs, but the header should not resize on
-          the way in. */}
+          the way in.
+
+          Inert for the same reason in a locked export, where there is no panel to
+          toggle at all. Inert rather than gone, because this is the fixed cell row
+          `notes/2026-07/the-exhibit.md` decided that for — removing a cell moves
+          the layout. The panel itself goes the other way and is simply not drawn,
+          which is the opposite treatment for the opposite surface: a scrolling
+          list costs nothing to shorten. */}
       <Cell
         label="Panel"
         value="Tweaks"
         icon="sliders"
-        inert={!inFocus}
-        on={inFocus && tweaksOpen}
+        inert={!inFocus || locked}
+        // Not `on` when locked, or the cell keeps the accent that means *the
+        // panel is open* — which made it the loudest thing in the header while
+        // being the one cell that could not be pressed. Inert and engaged are
+        // opposite claims and it was making both.
+        on={inFocus && tweaksOpen && !locked}
         onClick={onTweaks}
       />
     </header>

@@ -384,6 +384,27 @@ so read it before writing one and again before opening the next.
    for the exact values they landed on, and implement the real thing in the actual
    source tree. `.atelier/` is scratch space — production code never lives there.
 
+   **If the round has to reach someone who is not at this checkout**, export it:
+
+   ```
+   atelier export checkout-flow
+   ```
+
+   One HTML file holding the round — the real gallery, with the designs live and
+   opened on the values that were saved. It needs no Node, no checkout and no
+   server, so it can go in a pull request or a message to someone who has never run
+   atelier. `.atelier/` is gitignored, so without this a round is invisible to
+   everyone but you.
+
+   It is read-only: there is nowhere for a static file to save to. `--tweakable`
+   leaves the control panel live for someone who should be able to explore the
+   space rather than just be shown the answer.
+
+   **A round that no longer renders cannot be exported**, and says so — naming the
+   file and the symbol. That is deliberate: an export is read by someone who cannot
+   check it, so failing is better than shipping a convincing picture of a design
+   that stopped working.
+
 ## When they come back with something
 
 The gallery is live, so most of what comes back is not a round. Sort it by altitude
@@ -693,6 +714,7 @@ atelier adopt <path>... [--round <ref>]    copy real components in, frozen, impo
 atelier inject <target> <host>             replace a component inside a live one, no copies
 atelier inject <host>                      design something new inside a live one
 atelier brief [ref] [--json]               the round in a page — read this after a clear
+atelier export [ref] [--tweakable]         the round as one HTML file that runs anywhere
 atelier note [ref] "<text>"                write down what was decided
 atelier list                               what exists
 atelier init                               set up .atelier/ without starting a study

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Values } from '../lib/controls'
+import { frameUrl } from '../lib/frameUrl'
 import { parseMessage } from '../lib/messages'
 
 type Props = {
@@ -143,10 +144,7 @@ export function DesignFrame({
         ref={ref}
         className="at-frame"
         title={designId}
-        src={
-          `/frame.html?d=${encodeURIComponent(designId)}` +
-          (specimen === null ? '' : `&i=${encodeURIComponent(specimen)}`)
-        }
+        src={frameUrl(designId, specimen)}
         // A preview is a picture. Without this, Tab walks into every frame on the
         // grid before it reaches the next thing you can actually operate.
         tabIndex={interactive ? undefined : -1}

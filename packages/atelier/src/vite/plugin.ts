@@ -41,6 +41,23 @@ export type AtelierPluginOptions = {
   /** Absolute path to the generated Tailwind entry — see src/vite/config.ts. */
   cssEntry: string
   onSaved: OnSaved
+  /**
+   * One round, or every round in the repo when omitted. Only `atelier export`
+   * passes it, and the reason is that **a build is whole-program where the dev
+   * server is not**.
+   *
+   * The gallery imports each design lazily and catches (`app/main.tsx`), so a
+   * round that has rotted against today's `atelier.ts` breaks its own frame and
+   * nothing else — the behaviour `.atelier/CLAUDE.md` describes and wants. Rollup
+   * resolves every one of those dynamic imports statically, so the same rot fails
+   * the *entire* build. `.atelier/2026-08/bench-case/v1` imports a `Sheet` that no
+   * longer exists, and on its own would make every export in this repo impossible.
+   *
+   * Scoping is the fix, and it is the honest one: exporting a round that no longer
+   * runs now fails loudly, naming the file and the symbol, rather than producing a
+   * healthy-looking artifact of a design that does not run.
+   */
+  only?: Round | null
 }
 
 /**
@@ -246,16 +263,33 @@ function currentShot(round: Round, design: Design): { file: string; size: number
   return null
 }
 
-function buildManifest(dir: string): string {
+/**
+ * The manifest module, for a dev server over the whole repo or a build over one
+ * round.
+ *
+ * `served` decides how a design is named to the bundler and there is no form that
+ * suits both. `/@fs/…` exists because Vite blocks bare absolute paths outside the
+ * study root in dev; Rollup has no such route and cannot resolve one, so a build
+ * gets the plain path instead.
+ */
+function buildManifest(dir: string, only: Round | null, served: boolean): string {
+  // The study is carried beside its surviving rounds rather than rebuilt with
+  // them swapped in — a `Study` holds more than this needs, and a copy with one
+  // field replaced is a second definition of what a study is.
   const studies = discover(dir)
+    .map((study) => ({
+      study,
+      rounds: only === null ? study.rounds : study.rounds.filter((ver) => ver.id === only.id),
+    }))
+    .filter((entry) => entry.rounds.length > 0)
 
-  const meta: ManifestStudy[] = studies.map((p) => ({
+  const meta: ManifestStudy[] = studies.map(({ study: p, rounds }) => ({
     id: p.id,
     month: p.month,
     slug: p.slug,
     title: p.title,
     created: p.created,
-    rounds: p.rounds.map((ver) => ({
+    rounds: rounds.map((ver) => ({
       id: ver.id,
       name: ver.name,
       created: ver.created,
@@ -266,14 +300,24 @@ function buildManifest(dir: string): string {
         // Answered here so the index never has to probe and take a 404 to find
         // out. A stale `false` costs a live frame, which is always correct; a
         // stale `true` is caught by the image's own error handler.
-        preview: currentShot(ver, v) !== null,
+        //
+        // Always false for a build. The PNG behind it is served by a dev-server
+        // route that an exported file has nothing behind, and `Thumb` answers a
+        // false by rendering the design live instead — which is what an export
+        // wants anyway. A picture of the defaults, taken whenever someone last
+        // ran `atelier shot`, is exactly the stale artifact this command exists
+        // to stop shipping.
+        preview: served && currentShot(ver, v) !== null,
       })),
     })),
   }))
 
   const entries = studies
-    .flatMap((p) => p.rounds.flatMap((ver) => ver.designs))
-    .map((v) => `  ${JSON.stringify(v.id)}: () => import(${JSON.stringify(fsUrl(v.file))}),`)
+    .flatMap((entry) => entry.rounds.flatMap((ver) => ver.designs))
+    .map((v) => {
+      const specifier = served ? fsUrl(v.file) : normalizeId(v.file)
+      return `  ${JSON.stringify(v.id)}: () => import(${JSON.stringify(specifier)}),`
+    })
     .join('\n')
 
   return [
@@ -436,10 +480,24 @@ function watchDesigns(dir: string, server: ViteDevServer, invalidate: () => void
  * .atelier directory: exposes the design manifest, keeps it live as files come
  * and go, and handles saves.
  */
-export function atelierPlugin({ dir, cssEntry, onSaved }: AtelierPluginOptions): Plugin {
+export function atelierPlugin({
+  dir,
+  cssEntry,
+  onSaved,
+  only = null,
+}: AtelierPluginOptions): Plugin {
+  // Which of the two import forms the manifest may use. Read off the resolved
+  // config rather than inferred from `only`, because they answer different
+  // questions and nothing guarantees they stay in step.
+  let served = true
+
   return {
     name: 'atelier',
     enforce: 'pre',
+
+    configResolved(config) {
+      served = config.command === 'serve'
+    },
 
     resolveId(id, importer, options) {
       if (id === VIRTUAL_ID) return RESOLVED_ID
@@ -466,7 +524,7 @@ export function atelierPlugin({ dir, cssEntry, onSaved }: AtelierPluginOptions):
     },
 
     load(id) {
-      return id === RESOLVED_ID ? buildManifest(dir) : undefined
+      return id === RESOLVED_ID ? buildManifest(dir, only, served) : undefined
     },
 
     configureServer(server) {

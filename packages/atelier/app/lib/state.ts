@@ -1,15 +1,27 @@
 import type { Values } from './controls'
+import { exported } from './exported'
 import { isRecord } from './json'
 
 const PREFIX = 'atelier:v1:'
 
+/**
+ * This reader's own state, or — in an exported file — what was saved.
+ *
+ * The fallback is the whole reason an export shows the design that was chosen
+ * rather than the design's defaults. `localStorage` is per-machine, so a file
+ * opened by someone who has never run atelier finds nothing there; `exported`
+ * carries `saved/<design>.json` baked in at build time. Local state still wins
+ * when there is any, so a reader tweaking a `--tweakable` export sees their own
+ * changes survive a reload.
+ */
 export function loadValues(designId: string): Values | null {
   try {
     const raw = localStorage.getItem(PREFIX + designId)
-    return raw ? (JSON.parse(raw) as Values) : null
+    if (raw !== null) return JSON.parse(raw) as Values
   } catch {
-    return null
+    /* private browsing, or a value written by an older shape — fall through */
   }
+  return exported?.values[designId] ?? null
 }
 
 export function storeValues(designId: string, values: Values): void {

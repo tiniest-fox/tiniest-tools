@@ -47,7 +47,19 @@ type Loaded = {
   meta: Meta
 }
 
-const params = new URLSearchParams(location.search)
+/*
+ * The query string, or the fragment when there is no query string.
+ *
+ * `atelier export` builds this document once and hands every design frame the
+ * same `blob:` URL — a blob's content is fixed at creation, so the frames cannot
+ * be told apart by a query the way `/frame.html?d=…` tells them apart on the dev
+ * server. A fragment is the one part of a blob URL that may differ per iframe
+ * while still pointing at the same blob, so the export appends `#d=…` and this
+ * reads it. Nothing else about the frame changes between the two.
+ */
+const params = new URLSearchParams(
+  location.search === '' ? location.hash.slice(1) : location.search,
+)
 const designId = params.get('d') ?? ''
 /*
  * Which specimen this frame is showing, for a design that produces several.

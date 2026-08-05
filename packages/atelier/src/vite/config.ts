@@ -5,7 +5,7 @@ import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import type { Alias, InlineConfig } from 'vite'
 import { readUserConfig, type UserConfig } from '../lib/hostConfig.ts'
-import { APP_ROOT, hostRoot, PKG_ROOT } from '../lib/paths.ts'
+import { APP_ROOT, hostRoot, PKG_ROOT, type Round } from '../lib/paths.ts'
 import { atelierPlugin, hostModulesPlugin, type OnSaved } from './plugin.ts'
 
 const require = createRequire(import.meta.url)
@@ -132,9 +132,20 @@ function writeEntryCss(dir: string, userConfig: UserConfig): string {
   return file
 }
 
-export type ViteConfigOptions = { dir: string; port: number; onSaved: OnSaved }
+export type ViteConfigOptions = {
+  dir: string
+  port: number
+  onSaved: OnSaved
+  /** One round, for an export build. Null serves the whole repo — see `AtelierPluginOptions`. */
+  only?: Round | null
+}
 
-export function createViteConfig({ dir, port, onSaved }: ViteConfigOptions): InlineConfig {
+export function createViteConfig({
+  dir,
+  port,
+  onSaved,
+  only = null,
+}: ViteConfigOptions): InlineConfig {
   const userConfig = readUserConfig(dir)
   const entryCss = writeEntryCss(dir, userConfig)
 
@@ -160,7 +171,7 @@ export function createViteConfig({ dir, port, onSaved }: ViteConfigOptions): Inl
     clearScreen: false,
     appType: 'mpa',
     plugins: [
-      atelierPlugin({ dir, cssEntry: entryCss, onSaved }),
+      atelierPlugin({ dir, cssEntry: entryCss, onSaved, only }),
       // No `enforce`, deliberately: it must run after `vite:resolve` has failed.
       hostModulesPlugin(hostRoots),
       // The dep cache lives under .atelier, which the React plugin would

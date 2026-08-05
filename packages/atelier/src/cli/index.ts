@@ -6,6 +6,7 @@ import { inject } from './inject.ts'
 import { brief } from './brief.ts'
 import { check } from './check.ts'
 import { dev } from './dev.ts'
+import { exportRound } from './export.ts'
 import { ensureInit, init } from './init.ts'
 import { list } from './list.ts'
 import { newStudy } from './new.ts'
@@ -32,6 +33,8 @@ const HELP = `
                                              — for the subject you are changing, never retype it
   atelier brief [ref] [--json]               a round in a page: claims, knobs, saves, notes
                                              — read this after a context clear, not the .tsx
+  atelier export [ref] [--tweakable]         the round as one HTML file that runs anywhere
+                                             — the real gallery, no Node, no checkout, no server
   atelier note [ref] "<text>"                write down what was decided, for that brief
   atelier list                               what exists
   atelier init                               set up .atelier/ without creating a study
@@ -71,6 +74,9 @@ const COMMANDS: Record<string, Command> = {
   adopt,
   inject,
   brief,
+  // Not `export` — a reserved word cannot be a function name. `new: newStudy`
+  // above set the same precedent for the same reason.
+  export: exportRound,
   note,
   list,
   init,

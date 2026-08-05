@@ -15,6 +15,7 @@ import {
   type Primitive,
   type Values,
 } from '../lib/controls'
+import { exported } from '../lib/exported'
 import { isRecord } from '../lib/json'
 import { encodeValues } from '../lib/state'
 import { Field } from './Field'
@@ -386,9 +387,19 @@ export function Tweaks({
 
       <div className="at-tweaks__foot">
         <div className="at-tweaks__acts">
-          <button className="at-btn at-btn--primary" onClick={() => void save()} disabled={saving}>
-            Save
-          </button>
+          {/* No Save in an exported file. It writes through a dev-server route,
+              and there is no server behind a document someone opened off a disk
+              — so the button would fail every time it was pressed. The two Copy
+              verbs still work and are the way a reader gets values back out. */}
+          {exported === null && (
+            <button
+              className="at-btn at-btn--primary"
+              onClick={() => void save()}
+              disabled={saving}
+            >
+              Save
+            </button>
+          )}
           {/* The two Copy verbs and Reset, as words rather than buttons: they are
               reached once a session, and three more filled rectangles beside
               Save would make the footer read as four equal choices. */}

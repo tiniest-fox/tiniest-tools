@@ -95,7 +95,14 @@ function roundFrom(
   return { round: found.round, slug: found.study.slug, asked: found.design?.name ?? null }
 }
 
-function savedValues(round: Round, name: string): Record<string, unknown> | null {
+/**
+ * What the user settled on, tolerant of both shapes ever written to disk.
+ *
+ * Shared with `atelier export`, which bakes these into the file it emits so the
+ * designs open at the state that was chosen rather than at their defaults. One
+ * reader of the envelope, so the two cannot disagree about what a save is.
+ */
+export function savedValues(round: Round, name: string): Record<string, unknown> | null {
   const file = path.join(round.savedDir, `${name}.json`)
   if (!fs.existsSync(file)) return null
   const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))

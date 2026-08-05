@@ -24,6 +24,7 @@ import { resolveRound, resolveDesign } from './lib/refs'
 import { decodeValues, loadPrefs, loadValues, storePrefs, storeValues } from './lib/state'
 import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
+import { exported } from './lib/exported'
 import { Grid } from './ui/Grid'
 import { Header, type Screen } from './ui/header/Header'
 import { StudiesIndex } from './ui/Index'
@@ -438,7 +439,21 @@ function App() {
         ? `${designs.length} design${designs.length === 1 ? '' : 's'} · ${round.name}`
         : ''
 
-  const showTweaks = !tweaks.hidden && screen === 'focus' && focusDesign !== null
+  /*
+   * An export with no `--tweakable` offers no panel at all.
+   *
+   * Not a disabled one: a row of controls that cannot move is an invitation the
+   * document cannot honour, and `.atelier/2026-08/panel-inert/v1` already settled
+   * that a knob which cannot act is not drawn. The designs still open on the
+   * values that were saved — `loadValues` falls back to what the export baked in
+   * — so what is on screen is the state that was chosen, shown rather than
+   * offered.
+   */
+  const showTweaks =
+    !tweaks.hidden &&
+    screen === 'focus' &&
+    focusDesign !== null &&
+    (exported === null || exported.tweakable)
   const focusName = focusDesign ? describe(focusDesign.name, metaMap[focusDesign.id]).name : null
 
   /*

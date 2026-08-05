@@ -1,0 +1,146 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { asString, parseArgs } from '../lib/args.ts'
+import { discover, requireAtelierDir, resolveRef, type Round, type Study } from '../lib/paths.ts'
+import { bundleGallery } from '../vite/bundle.ts'
+import { savedValues } from './brief.ts'
+
+/**
+ * A round as one HTML file that runs anywhere.
+ *
+ * `.atelier/` is gitignored, so a round is invisible to everyone but the person
+ * sitting at that checkout — no PR artifact, no link for a colleague, nothing in
+ * the repo's history saying why the page ended up like this. This repo hit that
+ * and solved it by hand for itself, by force-adding `.atelier/`; that instinct is
+ * right and does not travel to a host repo.
+ *
+ * **It emits the gallery, not a report about the gallery.** The obvious build is a
+ * page of screenshots with the claims typed underneath, and it is worse in every
+ * way that can be measured: a shot is a picture of the *defaults* (`atelier shot`
+ * never reads `saved/`), its text cannot be selected or searched, it cannot
+ * reflow, and it goes stale silently — `.atelier/CLAUDE.md` warns that a round
+ * whose imports have rotted still has its old screenshot on disk. Building the
+ * real thing costs less, too: the whole tool plus three designs is about 470 KB,
+ * where three retina screenshots alone are about the same, and each further design
+ * adds ~2 KB against ~150.
+ *
+ * What it cannot do is save, and that is the only thing removed.
+ */
+export async function exportRound(argv: string[], cwd: string): Promise<void> {
+  const { flags, positional } = parseArgs(argv, { booleans: ['tweakable'] })
+  const dir = requireAtelierDir(cwd)
+  const studies = discover(dir)
+
+  const newest = studies[0]
+  if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
+
+  const ref = positional[0]
+  const { study, round } = roundFrom(studies, ref)
+
+  const tweakable = flags['tweakable'] === true
+  const out = outFile(cwd, study, round, asString(flags['out']))
+
+  console.log(`\n  building ${round.id} — the gallery, not a picture of it`)
+
+  const { chrome, frame } = await bundleGallery(dir, round)
+  const html = stitch(chrome, frame, tweakable, settled(round))
+
+  fs.mkdirSync(path.dirname(out), { recursive: true })
+  fs.writeFileSync(out, html)
+
+  const kb = Math.round(Buffer.byteLength(html) / 1024)
+  console.log(`  ${path.relative(cwd, out)}   ${kb} KB`)
+  console.log(
+    tweakable
+      ? `  the panel is live; there is nowhere to save\n`
+      : `  read-only — pass --tweakable for a panel someone can drag\n`,
+  )
+}
+
+/**
+ * Where the file lands.
+ *
+ * Outside `.atelier/`, and that is the entire point of the command — writing it
+ * back into the gitignored directory it exists to escape would be a joke at the
+ * reader's expense. The name carries the study and the round because a person
+ * ends up with several of these in a downloads folder.
+ *
+ * The month is left out, so two rounds of the same slug in different months
+ * collide. That is what `--out` is for, and naming every file `2026-08-…` to fix
+ * a case nobody has hit yet costs every other file its readability.
+ */
+function outFile(cwd: string, study: Study, round: Round, flag: string | undefined): string {
+  const name = `atelier-${study.slug}-${round.name}.html`
+  if (flag === undefined) return path.resolve(cwd, name)
+
+  const target = path.resolve(cwd, flag)
+  const isDir = fs.existsSync(target) && fs.statSync(target).isDirectory()
+  return isDir || flag.endsWith(path.sep) ? path.join(target, name) : target
+}
+
+function roundFrom(studies: Study[], ref: string | undefined): { study: Study; round: Round } {
+  const newest = studies[0]
+  if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
+  if (ref === undefined) return { study: newest, round: newest.latest }
+
+  const found = resolveRef(studies, ref)
+  if (found === null) throw new Error(`no study or design matching "${ref}"`)
+  if (found.missing !== null) {
+    throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
+  }
+  return { study: found.study, round: found.round }
+}
+
+/**
+ * Every design's saved values, by design id.
+ *
+ * The gallery keeps live knob state in `localStorage`, which is per-machine — so
+ * a file opened by someone who has never run atelier would draw every design at
+ * its declared defaults. That is a picture of a design nobody chose, and it is
+ * the same failure as shipping a stale screenshot, arriving by a different route.
+ * A design with no save is simply absent here and opens at its defaults, which is
+ * then the truth about it.
+ */
+function settled(round: Round): Record<string, Record<string, unknown>> {
+  const out: Record<string, Record<string, unknown>> = {}
+  for (const design of round.designs) {
+    const values = savedValues(round, design.name)
+    if (values !== null) out[design.id] = values
+  }
+  return out
+}
+
+/**
+ * The frame document, folded into the chrome as a blob the runtime can point
+ * iframes at.
+ *
+ * It rides as a JSON string literal, which is what `JSON.stringify` already
+ * produces safely for a whole HTML document — quotes, newlines and backslashes
+ * all handled. Exactly one thing is left to guard: a literal `</` inside it would
+ * close the surrounding `<script>` early, because the HTML parser reaches the tag
+ * before JavaScript ever sees the string. Escaping it as `<\/` is invisible to
+ * `JSON.parse` and inert to the parser, and it is the same guard on both payloads.
+ */
+function stitch(
+  chrome: string,
+  frame: string,
+  tweakable: boolean,
+  values: Record<string, Record<string, unknown>>,
+): string {
+  const payload = JSON.stringify(frame).replace(/<\//g, '<\\/')
+  const saved = JSON.stringify(values).replace(/<\//g, '<\\/')
+
+  const boot = `<script type="module">
+  {
+    const doc = ${payload}
+    const url = URL.createObjectURL(new Blob([doc], { type: 'text/html' }))
+    window.__atelierFrameDoc = url
+    window.__atelierExport = { tweakable: ${String(tweakable)}, values: ${saved} }
+  }
+</script>`
+
+  // Before the chrome's own script, which reads both globals as it mounts.
+  const at = chrome.indexOf('<script type="module">')
+  if (at < 0) throw new Error('the built chrome has no inline module script to precede')
+  return chrome.slice(0, at) + boot + '\n' + chrome.slice(at)
+}
