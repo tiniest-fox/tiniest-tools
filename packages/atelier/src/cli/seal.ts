@@ -19,6 +19,26 @@ const ITERATIONS = 600_000
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
 /**
+ * How long a machine may remember an export it has already been let into.
+ *
+ * A week, because the thing being optimised is a round under review — opened
+ * several times across a few days by someone who has already proved they are
+ * allowed to, and who will otherwise go and find the password again every time
+ * and eventually keep it somewhere worse than this.
+ *
+ * Not configurable, and it should stay that way until something asks: a flag
+ * here would be a number nobody has a basis to choose, on a feature whose whole
+ * argument is that the reader already got in once.
+ *
+ * **The week runs from the unlock and is never extended by use.** Refreshing it
+ * on every open is the easy reflex and it quietly removes the expiry: a file
+ * opened most days would be remembered for as long as the habit lasts, which is
+ * not what the checkbox says and not what anybody ticking it agreed to. Day
+ * seven asks again whether you were there on day six or not.
+ */
+const KEEP_DAYS = 7
+
+/**
  * A password to hand out with the link.
  *
  * Generated rather than asked for, because a typed one is the failure: the
@@ -118,7 +138,137 @@ const LOOK = `<style>
       button:disabled { opacity: .6; cursor: default }
       p { margin: 0; min-height: 1.5em; color: #8a8a93 }
       p.bad { color: #e5786d }
+      label {
+        display: flex; align-items: center; gap: 8px; color: #8a8a93;
+        cursor: pointer; user-select: none;
+      }
+      label input { width: auto; accent-color: #5b5bd6; margin: 0 }
+      label[hidden] { display: none }
     </style>`
+
+/**
+ * Remembering a machine that has already been let in.
+ *
+ * **What is kept is the derived key, never the password.** They open this one
+ * file equally, so the choice costs nothing — but a password is a thing people
+ * reuse, and one sitting in a browser profile is a liability reaching further
+ * than the round it was minted for. A raw AES key opens exactly this export and
+ * nothing else, ever.
+ *
+ * Namespaced by the salt, which is fresh on every seal. That does two jobs: two
+ * locked exports never read each other's entry — which matters because `file://`
+ * pages may share one storage bucket — and re-exporting a round silently
+ * invalidates the old memory rather than unlocking with a key that no longer
+ * fits.
+ *
+ * Every access is wrapped, because storage is not a given: private modes and
+ * some `file://` configurations throw on the property rather than reporting it
+ * absent. A gate that cannot remember must still open.
+ */
+const VAULT_JS = `
+        var VAULT = 'atelier:' + SALT
+        var SHELF = (function () {
+          try {
+            // A scratch key, never the real one. Writing and deleting VAULT
+            // itself to prove the store works would destroy the thing the store
+            // was being checked for — silently, on every single load, because
+            // this runs before anything reads it.
+            var s = window.localStorage
+            s.setItem(VAULT + ':?', '1')
+            s.removeItem(VAULT + ':?')
+            return s
+          } catch (e) {
+            return null
+          }
+        })()
+
+        function recall() {
+          if (!SHELF) return null
+          try {
+            var held = JSON.parse(SHELF.getItem(VAULT) || 'null')
+            if (!held || !held.k || !(held.until > Date.now())) return forget()
+            return held.k
+          } catch (e) {
+            return forget()
+          }
+        }
+
+        function keep(k) {
+          if (!SHELF) return
+          try {
+            SHELF.setItem(VAULT, JSON.stringify({ k: k, until: Date.now() + KEEP }))
+          } catch (e) {
+            // A full or refusing store is not worth a word to the reader: they
+            // asked to be remembered, not to be told about quota.
+          }
+        }
+
+        function forget() {
+          if (SHELF) {
+            try { SHELF.removeItem(VAULT) } catch (e) {}
+          }
+          return null
+        }`
+
+/** Turning the password into the key, and the key into the page. */
+const CRYPTO_JS = `
+        function bytes(s) {
+          var raw = atob(s), out = new Uint8Array(raw.length)
+          for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
+          return out
+        }
+
+        function b64(buf) {
+          var view = new Uint8Array(buf), s = ''
+          for (var i = 0; i < view.length; i++) s += String.fromCharCode(view[i])
+          return btoa(s)
+        }
+
+        // Extractable, because a key that cannot be serialised cannot be
+        // remembered. Nothing is given up by it: anything able to read the
+        // store can equally read the page once it is open.
+        function derive(word) {
+          return window.crypto.subtle
+            .importKey('raw', new TextEncoder().encode(word), 'PBKDF2', false, ['deriveKey'])
+            .then(function (base) {
+              return window.crypto.subtle.deriveKey(
+                { name: 'PBKDF2', salt: bytes(SALT), iterations: ROUNDS, hash: 'SHA-256' },
+                base,
+                { name: 'AES-GCM', length: 256 },
+                true,
+                ['decrypt']
+              )
+            })
+        }
+
+        function reuse(k) {
+          return window.crypto.subtle.importKey(
+            'raw', bytes(k), { name: 'AES-GCM' }, true, ['decrypt']
+          )
+        }
+
+        // The tag is what answers *was that the password*, so this rejecting
+        // means one thing and can be reported as one thing.
+        function decrypt(key) {
+          return window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(IV) }, key, bytes(DATA))
+        }
+
+        function stash(key) {
+          window.crypto.subtle.exportKey('raw', key).then(function (raw) { keep(b64(raw)) })
+        }
+
+        // Gzip on the way in, so the sealed file is smaller than the one it
+        // seals; the browser undoes it with no library to ship. Written into
+        // *this* document rather than swapped for a blob, so the address stays a
+        // real URL the gallery can rewrite \`?p=\` and \`?d=\` into.
+        function finish(plain) {
+          var stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))
+          return new Response(stream).text().then(function (html) {
+            document.open()
+            document.write(html)
+            document.close()
+          })
+        }`
 
 /**
  * The only code that runs before a password is right.
@@ -134,12 +284,16 @@ function gate({ salt, iv, payload }: { salt: string; iv: string; payload: string
   return `<script>
       (function () {
         var SALT = "${salt}", IV = "${iv}", DATA = "${payload}", ROUNDS = ${String(ITERATIONS)}
+        var KEEP = ${String(KEEP_DAYS)} * 86400000
         var form = document.getElementById('gate')
         var pw = document.getElementById('pw')
         var go = document.getElementById('go')
         var say = document.getElementById('say')
+        var box = document.getElementById('box')
+        var hold = document.getElementById('hold')
 
         function tell(text, bad) { say.textContent = text; say.className = bad ? 'bad' : '' }
+        function ready(text, bad) { go.disabled = false; tell(text, bad) }
 
         // Not a permission the page can ask for: WebCrypto is absent outside a
         // secure context, so a plain-http host on anything but loopback cannot
@@ -150,40 +304,38 @@ function gate({ salt, iv, payload }: { salt: string; iv: string; payload: string
           tell('needs https, or open the file directly', true)
           return
         }
+${CRYPTO_JS}
+${VAULT_JS}
 
-        function bytes(b64) {
-          var raw = atob(b64), out = new Uint8Array(raw.length)
-          for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
-          return out
-        }
+        // Offering to remember where nothing can be stored would be a promise
+        // the page cannot keep, so the offer is withdrawn rather than ignored.
+        if (!SHELF) hold.hidden = true
 
-        // Everything that can fail *because the password was wrong*, and nothing
-        // else. AES-GCM's tag is what answers the question, so this rejecting
-        // means one thing and can be reported as one thing.
-        function open(word) {
-          return window.crypto.subtle
-            .importKey('raw', new TextEncoder().encode(word), 'PBKDF2', false, ['deriveKey'])
-            .then(function (base) {
-              return window.crypto.subtle.deriveKey(
-                { name: 'PBKDF2', salt: bytes(SALT), iterations: ROUNDS, hash: 'SHA-256' },
-                base,
-                { name: 'AES-GCM', length: 256 },
-                false,
-                ['decrypt']
-              )
-            })
-            .then(function (key) {
-              return window.crypto.subtle.decrypt(
-                { name: 'AES-GCM', iv: bytes(IV) }, key, bytes(DATA)
-              )
-            })
-        }
+        function broke(err) { ready('right password, damaged file — ' + (err && err.name), true) }
 
-        // Gzip on the way in, so the sealed file is smaller than the one it
-        // seals; the browser undoes it with no library to ship.
-        function inflate(plain) {
-          var stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))
-          return new Response(stream).text()
+        // Once a machine is remembered there is no screen left to press anything
+        // on, so the way back has to be something you can type at the file.
+        if (/forget/.test(location.search + location.hash)) {
+          forget()
+          tell('forgotten on this machine', false)
+        } else {
+          var held = recall()
+          if (held !== null) {
+            go.disabled = true
+            tell('unlocking…', false)
+            reuse(held)
+              .then(function (key) { return decrypt(key).then(finish) })
+              .catch(function (err) {
+                // A key that no longer fits is not worth a word to the reader:
+                // drop it and let them type the password as if nothing was
+                // stored. It goes to the console all the same — this path is
+                // indistinguishable from working correctly, so without a trace
+                // a fault here is a fault nobody can ever be told about.
+                console.debug('atelier: stored key rejected', err)
+                forget()
+                ready('', false)
+              })
+          }
         }
 
         form.addEventListener('submit', function (event) {
@@ -192,34 +344,25 @@ function gate({ salt, iv, payload }: { salt: string; iv: string; payload: string
           go.disabled = true
           tell('unlocking…', false)
 
-          open(pw.value)
-            .then(
-              function (plain) {
-                // Past the tag, so the password was right and every remaining
-                // failure is this file being broken. Kept apart deliberately: a
-                // fault in the inflate reported as a bad password is a bug that
-                // can never be seen, because the reader would retype the one
-                // thing that was already correct.
-                return inflate(plain).then(function (html) {
-                  // Written into *this* document rather than swapped for a blob,
-                  // so the address stays a real URL the gallery can rewrite
-                  // \`?p=\` and \`?d=\` into. A blob costs the chrome its
-                  // addressability.
-                  document.open()
-                  document.write(html)
-                  document.close()
-                })
-              },
-              function () {
-                go.disabled = false
-                tell('that is not the password', true)
-                pw.select()
-              }
-            )
-            .catch(function (err) {
-              go.disabled = false
-              tell('right password, damaged file — ' + (err && err.name), true)
+          derive(pw.value)
+            .then(function (key) {
+              return decrypt(key).then(
+                function (plain) {
+                  // Past the tag, so the password was right and every remaining
+                  // failure is this file being broken. Kept apart deliberately:
+                  // a fault in the inflate reported as a bad password is a bug
+                  // that can never be seen, because the reader would retype the
+                  // one thing that was already correct.
+                  if (box.checked) stash(key)
+                  return finish(plain)
+                },
+                function () {
+                  ready('that is not the password', true)
+                  pw.select()
+                }
+              )
             })
+            .catch(broke)
         })
       })()
     </script>`
@@ -249,6 +392,7 @@ function shell(parts: { salt: string; iv: string; payload: string }): string {
     <form id="gate">
       <h1>atelier</h1>
       <input id="pw" type="password" autocomplete="off" autofocus placeholder="password" />
+      <label id="hold"><input id="box" type="checkbox" checked /> remember for a week</label>
       <button id="go" type="submit">Unlock</button>
       <p id="say"></p>
     </form>

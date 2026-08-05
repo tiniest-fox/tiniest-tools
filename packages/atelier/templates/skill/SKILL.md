@@ -413,6 +413,13 @@ so read it before writing one and again before opening the next.
    against someone determined: whoever holds the file can guess at it forever, and
    the only way to change the password is to export again.
 
+   A machine that unlocks one is offered the chance to be remembered for a week, so a
+   round under review is not a password hunt every morning. What it keeps is the
+   derived key rather than the password — same access to that one file, nothing
+   reusable anywhere else. Untick the box on a machine that is not yours, and open the
+   file with **`?forget`** to make it ask again, which is the only way back once a
+   machine stops being prompted.
+
    **A round that no longer renders cannot be exported**, and says so — naming the
    file and the symbol. That is deliberate: an export is read by someone who cannot
    check it, so failing is better than shipping a convincing picture of a design
