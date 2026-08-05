@@ -117,8 +117,11 @@
 }
 
 /* A design that produces several widgets: the canvas they sit on, not the paper.
-   Same relationship as the bench one level up. */
+   Same relationship as the bench one level up. The inset matches the single
+   widget's above and is the cell's own, so it does not shrink with the block —
+   an exhibit gets smaller, the margin around it does not. */
 .at-design__preview[data-set] {
+  padding: var(--space-20);
   background: var(--bg);
 }
 

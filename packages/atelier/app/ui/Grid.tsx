@@ -91,47 +91,58 @@ function SpecimenPreview({
   cells: SpecimenCell[]
 }) {
   const [ref, size] = useElementSize<HTMLDivElement>()
+  const [blockRef, block] = useElementSize<HTMLDivElement>()
   const columns = Math.min(cells.length, 2)
   const widest = Math.max(...cells.map((cell) => cell.frame.width))
-  const pad = 16
+  const gap = 16
   // What the block wants before it is shrunk: the widest specimen times the
-  // columns, plus the gaps and the cell's own inset.
-  const natural = widest * columns + pad * (columns + 1)
+  // columns, plus the gaps between them. The inset around it belongs to the cell
+  // and stays put, the same way the single-widget case's does.
+  const natural = widest * columns + gap * (columns - 1)
   const scale = size.width ? Math.min(1, size.width / natural) : 0
 
+  /*
+   * `transform` scales what is drawn and not what the layout thinks is there, so
+   * a block shrunk to fit still asks the row for its full height — which is a
+   * cell standing half empty under its own specimens. This wrapper is the box the
+   * scale actually fills, measured rather than assumed because the height is the
+   * frames' to report. DesignFrame does the same thing one level down.
+   */
   return (
     <div className="at-design__preview" data-set="" ref={ref}>
       {scale > 0 && (
-        <div
-          className="at-design__set"
-          style={{
-            width: natural,
-            gap: pad,
-            padding: pad,
-            transform: scale === 1 ? undefined : `scale(${scale})`,
-            transformOrigin: '0 0',
-          }}
-        >
-          {cells.map((cell) => (
-            <figure className="at-design__spec" key={cell.key} style={{ width: widest }}>
-              <figcaption>{cell.name}</figcaption>
-              <div
-                className="at-design__specPaper"
-                style={cell.frame.ground ? { background: cell.frame.ground } : undefined}
-              >
-                <DesignFrame
-                  designId={designId}
-                  specimen={cell.key}
-                  values={values}
-                  width={cell.frame.width}
-                  height={1}
-                  grows
-                  interactive={false}
-                  label={cell.name}
-                />
-              </div>
-            </figure>
-          ))}
+        <div style={{ width: natural * scale, height: block.height * scale }}>
+          <div
+            className="at-design__set"
+            ref={blockRef}
+            style={{
+              width: natural,
+              gap,
+              transform: scale === 1 ? undefined : `scale(${scale})`,
+              transformOrigin: '0 0',
+            }}
+          >
+            {cells.map((cell) => (
+              <figure className="at-design__spec" key={cell.key} style={{ width: widest }}>
+                <figcaption>{cell.name}</figcaption>
+                <div
+                  className="at-design__specPaper"
+                  style={cell.frame.ground ? { background: cell.frame.ground } : undefined}
+                >
+                  <DesignFrame
+                    designId={designId}
+                    specimen={cell.key}
+                    values={values}
+                    width={cell.frame.width}
+                    height={1}
+                    grows
+                    interactive={false}
+                    label={cell.name}
+                  />
+                </div>
+              </figure>
+            ))}
+          </div>
         </div>
       )}
     </div>
