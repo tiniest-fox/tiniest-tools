@@ -38,7 +38,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   const { study, round } = roundFrom(studies, ref)
 
   const tweakable = flags['tweakable'] === true
-  const out = outFile(cwd, study, round, asString(flags['out']))
+  const out = outFile(cwd, study, round, asString(flags['out']), tweakable)
 
   console.log(`\n  building ${round.id} — the gallery, not a picture of it`)
 
@@ -68,9 +68,22 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
  * The month is left out, so two rounds of the same slug in different months
  * collide. That is what `--out` is for, and naming every file `2026-08-…` to fix
  * a case nobody has hit yet costs every other file its readability.
+ *
+ * **The mode is in the name, because the two modes are two artifacts.** They
+ * differ only inside — same round, same designs, same size to within a few
+ * bytes — so a shared name means running the command twice leaves one file whose
+ * contents nobody can tell from the other by looking at it. That is not a
+ * collision anyone would notice: the second write succeeds, the timestamp moves,
+ * and the record you meant to keep is the one that is gone.
  */
-function outFile(cwd: string, study: Study, round: Round, flag: string | undefined): string {
-  const name = `atelier-${study.slug}-${round.name}.html`
+function outFile(
+  cwd: string,
+  study: Study,
+  round: Round,
+  flag: string | undefined,
+  tweakable: boolean,
+): string {
+  const name = `atelier-${study.slug}-${round.name}${tweakable ? '-tweakable' : ''}.html`
   if (flag === undefined) return path.resolve(cwd, name)
 
   const target = path.resolve(cwd, flag)
