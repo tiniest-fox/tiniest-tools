@@ -18,8 +18,6 @@ over frozen rounds.
 - A pin on a specimen that appends to `notes.md`, carrying the design, the specimen and the
   region it landed in — so the user's own words reach the record without the agent retyping
   them, and the pointing survives.
-- Click-to-edit: selecting a region opens the knobs scoped to it. Larger than the pin, and
-  probably obvious or unnecessary once the pin exists.
 - A `refs/` directory inside a round for comps, listed by `atelier brief` — the skill says
   to ask for comps and there is nowhere to put them.
 - `atelier land <ref> --print` — the saved values as a constants object, CSS custom
@@ -40,6 +38,8 @@ over frozen rounds.
   directions that are one design with different padding.
 - A machine-readable failure format for `atelier check`, so a hook or a CI step can read
   what broke rather than parsing the text. `--json` already emits it; nothing consumes it.
-- Click-to-edit: the frame reports tagged elements' boxes over the existing postMessage
-  channel and the parent draws over the iframe. On hover or behind a toggle, never a
-  permanent affordance, since looking at the design cleanly is the product.
+- Click-to-edit: selecting a region opens the knobs scoped to it — the frame reports tagged
+  elements' boxes over the existing postMessage channel and the parent draws over the
+  iframe. On hover or behind a toggle, never a permanent affordance, since looking at the
+  design cleanly is the product. Larger than the pin, and probably obvious or unnecessary
+  once the pin exists.

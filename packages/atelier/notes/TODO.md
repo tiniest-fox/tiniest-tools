@@ -33,15 +33,11 @@ handful and nothing warns you: `atelier shot` gives five unreadable columns at n
 exploration cell gives eleven rows inside one grid cell, the index thumb gives a wall of
 specks. `--specimen` is the escape hatch for the shot; the other two have none.
 
-The exploration cell has a defect rather than a cost — it scales by CSS transform, which is
-width-only, so the block keeps its unscaled height under `overflow: hidden` and the cell is
-taller than it draws in.
-
 **Settles when:** a round runs past about a dozen specimens.
 
 ## A widget still thumbnails as a page on the index
 
-`ExplorationsIndex` spans every study and never imports a design, so it has no `meta` to
+`StudiesIndex` spans every study and never imports a design, so it has no `meta` to
 read a frame off, and a widget renders as a speck in a scaled-down page. Bounded, because
 the common path there is the saved PNG. Both fixes cost: put the frame in the manifest
 (needs the CLI to parse a `.tsx`, and its whole parsing budget is one regex), or have the
@@ -126,29 +122,6 @@ boundary to cross, and `src/cli/shot.ts` even reasons about "a person poking at
 
 **Settles when:** someone needs to query a render and reaches for the gallery URL.
 
-## A knob gated by another knob looks exactly as live as one that is not
-
-Full note: `2026-08/dependent-knobs.md`, costed in `2026-08/dependent-knobs-build.md`,
-drawn in `.atelier/2026-08/panel-inert/v1`. None of the five fields in `app/ui/fields/` has
-a disabled or inert state, so a knob that cannot currently do anything looks exactly as live
-as every knob beside it. The treatment is already decided and built for header chrome
-(`notes/2026-07/the-exhibit.md`, `app/ui/header/Cell.tsx`) — but it transfers as a look and
-not as a mechanism: `Cell` kills its tab stop by swapping its tag, and a field has no
-equivalent single lever, so the stamp is one edit and the behaviour is five.
-
-The panel treatment is now **decided**: Withheld, saved in that round's
-`saved/withheld.json` — a knob that cannot act is not drawn, and a two-column list at the
-foot of its section names each absent knob against what it is waiting on. That is the
-opposite of what the header does, deliberately: `the-exhibit.md` chose inert-rather-than-
-hidden for a fixed cell row, where removing a cell moves the layout, and a scrolling list
-has no such cost. What remains unbuilt is the declaration underneath it.
-
-The half of this that was about tooling is done: `atelier check` satisfies a knob's `when`
-before turning it, so a correctly-inert knob is no longer reported as dead. What is left is
-entirely the panel.
-
-**Settles when:** a design ships a toggle that gates another control.
-
 ## A widget that imports the live chrome is photographed at the viewport's height
 
 `@app/chrome.css` sets `html, body, #root { height: 100% }` — right for the gallery, wrong
@@ -181,3 +154,22 @@ tagging a habit. `2026-08/reading-a-render-built.md` records the reasoning.
 
 **Settles when:** a round's designs carry enough shared tags to pair, and three directions
 turn out to be one design with different padding.
+
+## Authoring a round does not fan out, and the order is what would make it safe
+
+`2026-08/reviewing-a-round.md` proposed it and flagged itself as *"the part to argue before
+building"*; the review half of that note shipped and this half was never argued.
+`2026-08/reviewing-a-round-built.md` records which is which. Step 2 today has one context
+writing every design in the round.
+
+The shape, if it is ever built: the main agent settles the axis *with the user*, writes
+`shared.tsx` and the fixtures, then hands each subagent one declared position on that axis.
+Each reads `shared.tsx` and never writes it, and each owns one `.tsx`, so there is nothing to
+isolate. **The axis-first order is the whole safety property, not a nicety** — subagents each
+told "build a design" from one prompt is the condition measured to produce
+individually-creative and collectively-similar output, so fanning out without fixing the axis
+first commits the exact failure `references/comparing.md` exists to prevent, and commits it
+faster.
+
+**Settles when:** one context cannot write a round without running out, or a round written in
+one comes back as several designs with one idea between them.
