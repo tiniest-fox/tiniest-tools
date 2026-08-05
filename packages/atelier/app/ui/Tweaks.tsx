@@ -415,17 +415,27 @@ export function Tweaks({
             >
               json
             </button>
-            <button
-              className="at-btn at-btn--word"
-              onClick={() =>
-                void copy(
-                  `${location.origin}${location.pathname}?d=${encodeURIComponent(designId)}&s=${encodeValues(values)}`,
-                  'shareable link',
-                )
-              }
-            >
-              link
-            </button>
+            {/* No link out of an export. What it copies is
+                `location.origin + location.pathname`, which on a `file://`
+                document is the reader's own absolute path — a link that works
+                for them and is meaningless to anyone they send it to. Same
+                treatment as the header's Prompt cell, and for the same reason:
+                a verb whose output assumes a shared server has no job in a file
+                that was made to travel without one. `json` still carries the
+                values for anyone who wants them. */}
+            {exported === null && (
+              <button
+                className="at-btn at-btn--word"
+                onClick={() =>
+                  void copy(
+                    `${location.origin}${location.pathname}?d=${encodeURIComponent(designId)}&s=${encodeValues(values)}`,
+                    'shareable link',
+                  )
+                }
+              >
+                link
+              </button>
+            )}
             <button
               className="at-btn at-btn--word"
               onClick={() => {
