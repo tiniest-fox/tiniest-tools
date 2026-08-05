@@ -396,6 +396,11 @@ so read it before writing one and again before opening the next.
    atelier. `.atelier/` is gitignored, so without this a round is invisible to
    everyone but you.
 
+   It lands in `.atelier/.exports/`, which is ignored like every other derived
+   thing here — so it costs the repo nothing and there is nothing to tidy up
+   afterwards. Send it somewhere deliberate with `--out` when it is going to be
+   committed rather than attached. The command prints the path either way.
+
    It is read-only: there is nowhere for a static file to save to. `--tweakable`
    leaves the control panel live for someone who should be able to explore the
    space rather than just be shown the answer.

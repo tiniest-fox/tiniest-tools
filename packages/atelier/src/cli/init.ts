@@ -20,7 +20,15 @@ const GITIGNORE_LINE = `${DIR}/`
  * away, and a log whose whole value is accumulating over weeks should not share
  * that fate.
  */
-const DERIVED_LINES = [`${DIR}/**/.shots/`, `${DIR}/.cache/`, `${DIR}/.log`]
+const DERIVED_LINES = [
+  `${DIR}/**/.shots/`,
+  `${DIR}/.cache/`,
+  `${DIR}/.log`,
+  // The same argument as `.shots/`, and it matters for the same repos: an export
+  // is a build of a round, rebuilt whenever anyone asks, and three-quarters of a
+  // megabyte of it. A repo that commits its studies wants the studies.
+  `${DIR}/.exports/`,
+]
 
 const HEADINGS: Record<string, string> = {
   [GITIGNORE_LINE]: '# atelier design studies',

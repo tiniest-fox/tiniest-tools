@@ -18,3 +18,5 @@ node_modules
 .playwright-cli/
 
 .atelier/.log
+
+.atelier/.exports/

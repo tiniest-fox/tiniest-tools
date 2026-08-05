@@ -5,6 +5,9 @@ import { discover, requireAtelierDir, resolveRef, type Round, type Study } from 
 import { bundleGallery } from '../vite/bundle.ts'
 import { savedValues } from './brief.ts'
 
+/** Where exports land inside `.atelier/`, beside `.cache/` and `.log`. */
+const EXPORTS = '.exports'
+
 /**
  * A round as one HTML file that runs anywhere.
  *
@@ -38,7 +41,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   const { study, round } = roundFrom(studies, ref)
 
   const tweakable = flags['tweakable'] === true
-  const out = outFile(cwd, study, round, asString(flags['out']), tweakable)
+  const out = outFile({ dir, cwd, study, round, flag: asString(flags['out']), tweakable })
 
   console.log(`\n  building ${round.id} — the gallery, not a picture of it`)
 
@@ -60,35 +63,59 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
 /**
  * Where the file lands.
  *
- * Outside `.atelier/`, and that is the entire point of the command — writing it
- * back into the gitignored directory it exists to escape would be a joke at the
- * reader's expense. The name carries the study and the round because a person
- * ends up with several of these in a downloads folder.
+ * `.atelier/.exports/` by default, beside `.cache/` and `.log` — the other two
+ * things atelier writes for itself at that level.
+ *
+ * Putting it *inside* the gitignored directory looks like a contradiction, since
+ * the command exists because a round trapped in `.atelier/` reaches nobody. It is
+ * not one: what is trapped is the round, and this is the copy that leaves. Where
+ * a file is born has no bearing on whether it can be attached to a pull request,
+ * and being born somewhere predictable means never hunting for the last one
+ * through whichever directory the command happened to be run from. It also costs
+ * a host repo nothing — `.atelier/` is already ignored, so no new line reaches
+ * anyone's `.gitignore`. Nothing prunes it either: `discover` only descends into
+ * `YYYY-MM` directories, and `init` prunes inside the skill and the shipped
+ * examples and nowhere else.
+ *
+ * **The name carries the mode, because the two modes are two artifacts.** They
+ * differ only inside — same round, same designs, same size to within a byte — so
+ * a shared name means running the command twice leaves one file whose contents
+ * nobody can tell from the other by looking at it. Not a collision anyone would
+ * notice: the second write succeeds, the timestamp moves, and the artifact you
+ * meant to keep is the one that is gone.
+ *
+ * **`atelier-` is added only when the file lands somewhere else.** In
+ * `.exports/` the directory already says what these are and the prefix stutters;
+ * sent anywhere by `--out` — a downloads folder, an attachment — the filename is
+ * the only thing that says so, and it has to.
  *
  * The month is left out, so two rounds of the same slug in different months
  * collide. That is what `--out` is for, and naming every file `2026-08-…` to fix
  * a case nobody has hit yet costs every other file its readability.
- *
- * **The mode is in the name, because the two modes are two artifacts.** They
- * differ only inside — same round, same designs, same size to within a few
- * bytes — so a shared name means running the command twice leaves one file whose
- * contents nobody can tell from the other by looking at it. That is not a
- * collision anyone would notice: the second write succeeds, the timestamp moves,
- * and the record you meant to keep is the one that is gone.
  */
-function outFile(
-  cwd: string,
-  study: Study,
-  round: Round,
-  flag: string | undefined,
-  tweakable: boolean,
-): string {
-  const name = `atelier-${study.slug}-${round.name}${tweakable ? '-tweakable' : ''}.html`
-  if (flag === undefined) return path.resolve(cwd, name)
+function outFile({
+  dir,
+  cwd,
+  study,
+  round,
+  flag,
+  tweakable,
+}: {
+  /** The host repo's `.atelier`, which is where the default lands. */
+  dir: string
+  cwd: string
+  study: Study
+  round: Round
+  /** `--out`, a file or a directory. */
+  flag: string | undefined
+  tweakable: boolean
+}): string {
+  const stem = `${study.slug}-${round.name}${tweakable ? '-tweakable' : ''}.html`
+  if (flag === undefined) return path.join(dir, EXPORTS, stem)
 
   const target = path.resolve(cwd, flag)
   const isDir = fs.existsSync(target) && fs.statSync(target).isDirectory()
-  return isDir || flag.endsWith(path.sep) ? path.join(target, name) : target
+  return isDir || flag.endsWith(path.sep) ? path.join(target, `atelier-${stem}`) : target
 }
 
 function roundFrom(studies: Study[], ref: string | undefined): { study: Study; round: Round } {
