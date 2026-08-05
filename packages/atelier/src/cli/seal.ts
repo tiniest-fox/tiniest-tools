@@ -1,5 +1,6 @@
 import { webcrypto } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
+import { MARK_HALF, MARK_PATH, MARK_RIGHT } from './mark.ts'
 
 /**
  * How hard one guess is made to be.
@@ -106,45 +107,124 @@ export async function seal(html: string, password: string): Promise<string> {
 }
 
 /**
- * Enough of a face to look deliberate, and no font to wait for.
+ * The gate's face — *Frontispiece*, settled in
+ * `.atelier/2026-08/export-gate/2026-08-05-v1`.
  *
- * A gate that depends on a typeface arriving is a gate that fails open on a
- * plane — and the chrome's own faces are inside the encryption, unreachable
- * until after the thing this screen is guarding. So the type here is whatever
- * the machine already has.
+ * The screen this replaced was a dark card with an indigo button, built from
+ * colours nobody chose. atelier is warm paper and plum, light-first with a dark
+ * mode, and it draws a lockup rather than a word. A reader arriving at a sealed
+ * file has nothing else to recognise, so looking like the tool is the only job
+ * this screen has besides taking a password.
+ *
+ * **Every string here is mono, and that is inherited rather than invented.** The
+ * chrome reserves `--mono` for anything you act on rather than read — its own
+ * primary button says so where it is defined — and a gate is nothing but a thing
+ * to act on. Which is also what makes it free: the slab never applies, so no face
+ * has to be carried past the lock, and the fallback stack is a system font
+ * everywhere.
+ *
+ * The numbers are the chrome's at its 12px `--ui-size`: 11.04px for the button
+ * and the word, 10.32px for the label, 0.08em of track. The mark is 30.8px with
+ * the word at 0.552 of it and 0.4 of a gap, which are the header's own
+ * proportions held as ratios so the lockup scales without drifting.
+ *
+ * Two things here are not the chrome's. The dark `--danger` is lifted, because
+ * `chrome.css` never re-solves it and #b3261e is 2.84:1 on the dark ground. And
+ * the field takes a 6px corner rather than `--radius-field`'s 2px, which is the
+ * one value the saved round moved off its default. The button stays square: the
+ * chrome puts no radius on a button anywhere.
  */
 const LOOK = `<style>
-      :root { color-scheme: dark }
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f6f3; --sunk: #efeee9; --line: #dcdad3;
+        --ink: #1f1e1b; --ink-dim: #5f5d56;
+        --accent: #6d2f56; --accent-hover: #501f3e; --accent-ink: #ffffff;
+        --danger: #b3261e;
+        --mark-solid: #6d2f56; --mark-tint: #c9a1b4;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #131312; --sunk: #211f1d; --line: #2e2d2a;
+          --ink: #ecebe5; --ink-dim: #9c988f;
+          --accent: #a9548a; --accent-hover: #c26ea2; --accent-ink: #16100f;
+          /* Lifted. The chrome's own danger is under 3:1 on this ground. */
+          --danger: #e4776a;
+          /* The mark re-solves both halves on a dark ground rather than
+             recolouring one: the solid half becomes the page's ink. */
+          --mark-solid: #ecebe5; --mark-tint: #b89aab;
+        }
+      }
       * { box-sizing: border-box }
       body {
         margin: 0; min-height: 100vh; display: grid; place-items: center;
-        background: #0e0e11; color: #e8e8ea; gap: 0;
-        font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        padding: 24px; background: var(--bg); color: var(--ink);
+        font: 13px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       }
-      form { display: grid; gap: 10px; width: min(320px, calc(100vw - 48px)) }
-      h1 {
-        margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: .18em;
-        text-transform: uppercase; color: #9b9ba4;
+      form {
+        display: grid; gap: 16px; justify-items: center; text-align: center;
+        width: min(320px, 100%);
       }
-      input {
+      .lock { display: inline-flex; align-items: center; gap: 12.3px }
+      .lock b {
+        font-size: 17px; font-weight: 600; letter-spacing: .08em;
+        text-transform: uppercase; color: var(--ink);
+      }
+      .ask { display: grid; gap: 14px; width: 100% }
+      input[type=password] {
         font: inherit; letter-spacing: .08em; padding: 10px 12px; width: 100%;
-        color: #e8e8ea; background: #17171c; border: 1px solid #2c2c34; border-radius: 6px;
+        color: var(--ink); background: var(--sunk);
+        border: 1px solid var(--sunk); border-radius: 6px;
       }
-      input:focus { outline: none; border-color: #5b5bd6 }
-      button {
-        font: inherit; padding: 10px 12px; border: 0; border-radius: 6px; cursor: pointer;
-        color: #fff; background: #5b5bd6;
-      }
-      button:disabled { opacity: .6; cursor: default }
-      p { margin: 0; min-height: 1.5em; color: #8a8a93 }
-      p.bad { color: #e5786d }
+      input[type=password]:focus { outline: none; border-color: var(--accent) }
+      /* The one place a wrong password is visible besides the message: the field
+         is what would be retyped, so it is what takes the mark. */
+      form.bad input[type=password] { border-color: var(--danger) }
       label {
-        display: flex; align-items: center; gap: 8px; color: #8a8a93;
-        cursor: pointer; user-select: none;
+        display: flex; align-items: center; gap: 8px;
+        font-size: 10.32px; letter-spacing: .08em; text-transform: uppercase;
+        color: var(--ink-dim); cursor: pointer; user-select: none;
       }
-      label input { width: auto; accent-color: #5b5bd6; margin: 0 }
+      label input { width: auto; margin: 0; accent-color: var(--accent) }
       label[hidden] { display: none }
+      .act { display: grid; gap: 6px }
+      button {
+        font: inherit; font-size: 11.04px; font-weight: 500;
+        letter-spacing: .08em; text-transform: uppercase;
+        padding: 11px 14px; width: 100%; cursor: pointer;
+        color: var(--accent-ink); background: var(--accent);
+        border: 1px solid transparent; border-radius: 0;
+      }
+      button:not(:disabled):hover { background: var(--accent-hover) }
+      button:disabled { opacity: .6; cursor: default }
+      /* Holds its height at rest, so a refusal cannot shove the button out from
+         under the cursor about to press it again. */
+      p { margin: 0; min-height: 1.4em; font-size: 12px; color: var(--ink-dim) }
+      p.bad { color: var(--danger) }
     </style>`
+
+/**
+ * The lockup, drawn the way the header draws it.
+ *
+ * Two rects clipped to one even-odd path, so the wells and the thumb hole show
+ * the ground behind them rather than being painted — which is why it carries two
+ * inks and deliberately does not draw the third.
+ *
+ * `src/cli/mark.ts` is a second output of `scripts/icon.mjs` rather than an
+ * import from `app/`: the two halves are separate TypeScript programs and
+ * nothing crosses between them, so the gate gets its own copy from the same
+ * generator. One source, no drift.
+ */
+const LOCKUP = `<span class="lock">
+        <svg width="30.8" height="30.8" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+          <defs><clipPath id="m"><path d="${MARK_PATH}" clip-rule="evenodd" /></clipPath></defs>
+          <g clip-path="url(#m)">
+            <rect x="-60" y="-60" width="${String(MARK_HALF)}" height="220" fill="var(--mark-solid)" />
+            <rect x="${String(MARK_RIGHT)}" y="-60" width="${String(MARK_HALF)}" height="220" fill="var(--mark-tint)" />
+          </g>
+        </svg>
+        <b>atelier</b>
+      </span>`
 
 /**
  * Remembering a machine that has already been let in.
@@ -292,7 +372,14 @@ function gate({ salt, iv, payload }: { salt: string; iv: string; payload: string
         var box = document.getElementById('box')
         var hold = document.getElementById('hold')
 
-        function tell(text, bad) { say.textContent = text; say.className = bad ? 'bad' : '' }
+        // The message and the field are marked together. A refusal names the one
+        // thing that would be retyped, so the field carries it too rather than
+        // leaving a red line beside a box that looks untouched.
+        function tell(text, bad) {
+          say.textContent = text
+          say.className = bad ? 'bad' : ''
+          form.className = bad ? 'bad' : ''
+        }
         function ready(text, bad) { go.disabled = false; tell(text, bad) }
 
         // Not a permission the page can ask for: WebCrypto is absent outside a
@@ -390,11 +477,20 @@ function shell(parts: { salt: string; iv: string; payload: string }): string {
   </head>
   <body>
     <form id="gate">
-      <h1>atelier</h1>
-      <input id="pw" type="password" autocomplete="off" autofocus placeholder="password" />
-      <label id="hold"><input id="box" type="checkbox" checked /> remember for a week</label>
-      <button id="go" type="submit">Unlock</button>
-      <p id="say"></p>
+      ${LOCKUP}
+      <div class="ask">
+        <input id="pw" type="password" autocomplete="off" autofocus placeholder="password" />
+        <!-- Left, against the field's edge, though the page is centred: a
+             checkbox centred with its label as a pair lands the box itself on
+             no axis at all, which reads as a mistake rather than as symmetry. -->
+        <label id="hold"><input id="box" type="checkbox" checked /> remember for a week</label>
+        <!-- The action and what it answers are one pair, tighter than the
+             column's own gap, or the message reads as the form trailing off. -->
+        <div class="act">
+          <button id="go" type="submit">Unlock</button>
+          <p id="say"></p>
+        </div>
+      </div>
     </form>
     ${gate(parts)}
   </body>
