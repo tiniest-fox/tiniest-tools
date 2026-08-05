@@ -69,6 +69,29 @@ function Preview({
   )
 }
 
+/** `--rule`, which the paper draws on all four sides. */
+const HAIRLINE = 1
+
+/**
+ * How wide the paper under one specimen is: the width the design declared, plus
+ * what the paper puts around it.
+ *
+ * Half the declared pad, which is the half the frame's own all-at-once view
+ * takes and for the same reason — these papers sit beside each other on one
+ * surface rather than alone on a canvas. Read from the design rather than
+ * written in CSS because a design declaring `pad: 0` owns its whole ground and
+ * should get no inset here either, and because the block's width has to be known
+ * before any of it is laid out: it is what the scale is worked out from.
+ *
+ * The paper is border-box, so this is the outer number and the design gets
+ * exactly the width it asked for. Sized wrong, it was the *frame* that
+ * overflowed — 26px past the paper's right edge, which put the design flush
+ * against the gap between the papers and read as a grey box in the corner.
+ */
+function paperWidth(cell: SpecimenCell) {
+  return cell.frame.width + cell.frame.pad + HAIRLINE * 2
+}
+
 /**
  * A design that produces several widgets, previewed as several.
  *
@@ -93,9 +116,9 @@ function SpecimenPreview({
   const [ref, size] = useElementSize<HTMLDivElement>()
   const [blockRef, block] = useElementSize<HTMLDivElement>()
   const columns = Math.min(cells.length, 2)
-  const widest = Math.max(...cells.map((cell) => cell.frame.width))
   const gap = 16
-  // What the block wants before it is shrunk: the widest specimen times the
+  const widest = Math.max(...cells.map(paperWidth))
+  // What the block wants before it is shrunk: the widest paper times the
   // columns, plus the gaps between them. The inset around it belongs to the cell
   // and stays put, the same way the single-widget case's does.
   const natural = widest * columns + gap * (columns - 1)
@@ -127,7 +150,11 @@ function SpecimenPreview({
                 <figcaption>{cell.name}</figcaption>
                 <div
                   className="at-design__specPaper"
-                  style={cell.frame.ground ? { background: cell.frame.ground } : undefined}
+                  style={{
+                    width: paperWidth(cell),
+                    padding: cell.frame.pad / 2,
+                    ...(cell.frame.ground ? { background: cell.frame.ground } : {}),
+                  }}
                 >
                   <DesignFrame
                     designId={designId}

@@ -151,8 +151,11 @@
    all-at-once view: four specimens on one surface is the shape having specimens
    exists to avoid, so a cell drawn that way would say the opposite of what the
    design is. */
+/* Width and inset are set inline, from the pad the design declared — see
+   `paperWidth`. They cannot live here: the block has to be measured before it is
+   laid out, so the same numbers are needed in JS anyway, and a second copy in
+   CSS is one that goes quietly wrong. */
 .at-design__specPaper {
-  padding: var(--space-12);
   background: var(--frame-bg);
   border: var(--rule) solid var(--line);
   box-shadow: var(--shadow-card);
