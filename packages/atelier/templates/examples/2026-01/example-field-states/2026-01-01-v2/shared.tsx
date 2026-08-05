@@ -85,7 +85,11 @@ export const SAMPLE = 'rosalind.fell@example.org'
 const VALUES: Record<FieldState, string> = {
   rest: 'you@company.com',
   focus: SAMPLE,
-  error: SAMPLE,
+  // A dot where the `@` should be — the message below says the address is
+  // missing one, and it has to be true of what is on screen. An exhibit whose
+  // caption contradicts its own picture teaches the reader to stop reading
+  // either.
+  error: 'rosalind.fell.example.org',
   off: SAMPLE,
   long: 'rosalind.fell-mackworth@procurement.northern-devices.example.org',
   wrapped: 'rosalind.fell@example',

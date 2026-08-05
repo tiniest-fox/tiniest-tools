@@ -62,10 +62,20 @@ export const SURFACE = '#ffffff'
  */
 export const SAMPLE = 'rosalind.fell@example.org'
 
+/*
+ * The error message says something that is true of the value on screen.
+ *
+ * Every state here draws the same well-formed `SAMPLE` — that is the point of
+ * this round, and what v2 exists to argue against — so the message cannot be
+ * about syntax. A delivery failure is the honest error for an address that is
+ * correctly formed and still wrong, and it costs this round none of its shape.
+ * v2 gives the error state its own malformed value instead, which is the fix
+ * available once a set has per-state fixtures at all.
+ */
 const HINTS: Record<FieldState, string> = {
   rest: 'We only use this for receipts.',
   focus: 'We only use this for receipts.',
-  error: 'That address is missing an @.',
+  error: 'We could not deliver to that address.',
   off: 'Set by your administrator.',
 }
 
