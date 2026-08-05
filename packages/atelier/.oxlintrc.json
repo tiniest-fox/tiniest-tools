@@ -65,7 +65,10 @@
           "__atelierManifest",
           "__atelierInject",
           "__atelierSize",
-          "__atelierFrame"
+          "__atelierFrame",
+          "__atelierRead",
+          "__atelierSet",
+          "__atelierFingerprint"
         ]
       }
     ],

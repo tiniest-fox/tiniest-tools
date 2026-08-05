@@ -58,3 +58,47 @@ export function parseSetValue(raw: string): ScalarValue {
   if (raw !== '' && !Number.isNaN(Number(raw))) return Number(raw)
   return raw
 }
+
+/**
+ * `--set heading.size=32` reaches into a scope. One dot, because the manifest is
+ * one level deep.
+ *
+ * Here rather than in a command because `shot` and `read` both take `--set` and
+ * mean exactly the same thing by it — and this is argv-to-values decoding, which
+ * is what this file is. Exporting it from `shot.ts` would have made a command the
+ * home of a thing two commands share.
+ */
+export function overridesFrom(pairs: string[]): Values {
+  const overrides: Values = {}
+
+  for (const pair of pairs) {
+    const index = pair.indexOf('=')
+    if (index < 0) throw new Error(`--set expects key=value, got "${pair}"`)
+    const key = pair.slice(0, index)
+    const value = parseSetValue(pair.slice(index + 1))
+
+    const dot = key.indexOf('.')
+    if (dot < 0) {
+      overrides[key] = value
+      continue
+    }
+
+    const scope = key.slice(0, dot)
+    const existing = overrides[scope]
+    const scoped: Record<string, ScalarValue> = typeof existing === 'object' ? existing : {}
+    overrides[scope] = { ...scoped, [key.slice(dot + 1)]: value }
+  }
+
+  return overrides
+}
+
+/** `--set` and `--sweep` can name the same scope, so this merges rather than replaces. */
+export function withOverride(values: Values, key: string, value: ScalarValue): Values {
+  const dot = key.indexOf('.')
+  if (dot < 0) return { ...values, [key]: value }
+
+  const scope = key.slice(0, dot)
+  const existing = values[scope]
+  const scoped: Record<string, ScalarValue> = typeof existing === 'object' ? existing : {}
+  return { ...values, [scope]: { ...scoped, [key.slice(dot + 1)]: value } }
+}

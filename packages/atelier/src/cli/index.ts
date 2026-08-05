@@ -1,13 +1,16 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { findAtelierDir } from '../lib/paths.ts'
 import { adopt } from './adopt.ts'
 import { inject } from './inject.ts'
 import { brief } from './brief.ts'
+import { check } from './check.ts'
 import { dev } from './dev.ts'
 import { ensureInit, init } from './init.ts'
 import { list } from './list.ts'
 import { newStudy } from './new.ts'
 import { note } from './note.ts'
+import { read } from './read.ts'
 import { shot } from './shot.ts'
 
 const HELP = `
@@ -17,7 +20,12 @@ const HELP = `
                                              start a study; run it again on the same
                                              name to open the next round
   atelier dev [--port 4321] [--open]         serve the gallery + control panel
-  atelier shot [ref] [--all] [--set k=v]     headless PNGs (for the agent's own eyes)
+                                             — already running? it says so and stops
+  atelier read [ref] [--scope <name>]        what is actually on screen, as text
+                                             — reach for this first; it is ~40x cheaper
+  atelier check [ref]                        is anything broken? the one command that fails
+                                             — renders, manifest, then every knob
+  atelier shot [ref] [--set k=v]             headless PNGs — when you have to *see* it
   atelier adopt <path>... [--round <ref>]    copy real components in, frozen, imports repointed
   atelier inject <target> <host>            replace a component inside a live one, no copies
   atelier inject <host>                     design something new inside a live one
@@ -35,6 +43,12 @@ const HELP = `
     checkout/b          latest round, b     checkout/v1/b    that round, b
     2026-07/checkout/b  pinned to a month
 
+  read options   --scope <name>       one data-atelier region — the common call
+                 --specimen <name>    one exhibit of a design that draws several
+                 --set dark=true      read a particular combination of knobs
+                 --css font-family    any computed property, by name
+                 --only contrast      one advisory check on its own
+
   shot options   --width 1280  --height 900  --dpr 1  --full  --out <dir>
                  --scope <name>       crop to one data-atelier region — a cheap look
                  --specimen <name>    one exhibit of a design that produces several
@@ -51,6 +65,8 @@ type Command = (argv: string[], cwd: string) => void | Promise<void>
 const COMMANDS: Record<string, Command> = {
   new: newStudy,
   dev,
+  read,
+  check,
   shot,
   adopt,
   inject,
@@ -89,6 +105,39 @@ function refreshGenerated(command: string, cwd: string): void {
   ensureInit(path.dirname(existing))
 }
 
+/**
+ * What was actually reached for, one line per invocation.
+ *
+ * Several things shipped at once here — five flags on `read`, and a skill that
+ * argues for reading over shooting — and each was a judgement about what would get
+ * used rather than an observation. This is how those get revisited on evidence:
+ * which flags are ever passed, and what the read-to-shot ratio settles at once
+ * looking is cheap. A month of it is worth more than another argument.
+ *
+ * The whole CLI rather than `read` alone, because "how is `read` used" is a
+ * narrower question than the one worth asking, and the interesting number is a
+ * ratio between two commands.
+ *
+ * Flag *names* without their values: the point is which questions get asked, and a
+ * `--set` value is the answer to one, not the shape of it. Best-effort — a command
+ * that cannot write this still runs, because failing a `shot` over a log file
+ * would be a much worse trade than the one being made here.
+ */
+function log(command: string, rest: string[], cwd: string): void {
+  const dir = findAtelierDir(cwd)
+  if (dir === null) return
+  const flags = rest
+    .filter((arg) => arg.startsWith('--'))
+    .map((arg) => arg.split('=')[0])
+    .join(' ')
+  const line = `${new Date().toISOString()}  ${command}${flags === '' ? '' : ` ${flags}`}\n`
+  try {
+    fs.appendFileSync(path.join(dir, '.log'), line)
+  } catch {
+    // Not recorded is survivable; not running is not.
+  }
+}
+
 export async function run(argv: string[]): Promise<void> {
   const [command, ...rest] = argv
   const cwd = process.cwd()
@@ -102,6 +151,7 @@ export async function run(argv: string[]): Promise<void> {
   if (handler === undefined) throw new Error(`unknown command "${command}"\n${HELP}`)
 
   refreshGenerated(command, cwd)
+  log(command, rest, cwd)
 
   await handler(rest, cwd)
 }

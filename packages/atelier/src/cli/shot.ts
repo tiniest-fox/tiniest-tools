@@ -2,10 +2,18 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Browser, Page } from 'playwright'
 import { asList, asString, parseArgs } from '../lib/args.ts'
-import { encodeValues, parseSetValue, type ScalarValue, type Values } from '../lib/encode.ts'
+import {
+  encodeValues,
+  overridesFrom,
+  parseSetValue,
+  withOverride,
+  type ScalarValue,
+  type Values,
+} from '../lib/encode.ts'
 import { discover, requireAtelierDir, resolveRef, type Design, type Round } from '../lib/paths.ts'
 import { startServer } from '../vite/server.ts'
-import { launch } from './manifest.ts'
+import { launch, watchPage } from './manifest.ts'
+import { problemsOf } from './problems.ts'
 
 const DEFAULTS = { width: 1280, height: 900, dpr: 1 }
 
@@ -118,32 +126,38 @@ export async function captureDesign(
   if (specimen !== null) query.set('i', specimen)
 
   const errors: string[] = []
-  page.on('pageerror', (err) => errors.push(err.message))
+  const watched = watchPage(page)
 
   await page.goto(`${baseUrl}/frame.html?${query.toString()}`, { waitUntil: 'load' })
-  await page.waitForSelector('html[data-atelier-ready]', { timeout: 15_000 }).catch(() => {
-    errors.push('design did not signal ready within 15s')
-  })
+  const ready = await page
+    .waitForSelector('html[data-atelier-ready]', { timeout: 15_000 })
+    .then(() => true)
+    .catch(() => false)
   await page.waitForTimeout(150) // let fonts and transitions settle
 
-  // The frame checked its own manifest against what it rendered. Reported here
-  // alongside page errors so it lands in the agent's own review of its work,
-  // rather than waiting for the user to move a knob that does nothing.
-  const nothingRead: { issues: string[]; missed: string[]; down: string[] } = {
-    issues: [],
+  /*
+   * Everything the page says is wrong with itself, ordered and collapsed by
+   * `problemsOf` — the same function `atelier check` and `atelier read` use, so all
+   * three say the same thing about the same design rather than three different
+   * things. It stops at the first stage that fails, which is why a design that did
+   * not render reports its `TypeError` and not the twenty knobs that look dead in
+   * consequence.
+   */
+  const nothingRead: { errors: string[]; lint: string[]; missed: string[] } = {
+    errors: [],
+    lint: [],
     missed: [],
-    down: [],
   }
-  const found = await page
+  const signals = await page
     .evaluate(() => ({
-      issues: [...(window.__atelierErrors ?? []), ...(window.__atelierLint ?? [])],
+      errors: window.__atelierErrors ?? [],
+      lint: window.__atelierLint ?? [],
       missed: window.__atelierInject?.missed ?? [],
-      // `report(msg, true)` writes this prefix, and it is the difference between
-      // a design with a broken click handler and a frame showing a stack trace.
-      down: (window.__atelierErrors ?? []).filter((e) => e.startsWith('not rendering')),
     }))
     .catch(() => nothingRead)
-  errors.push(...found.issues)
+
+  const problems = problemsOf({ ready, ...signals, watched })
+  errors.push(...problems.lines)
 
   /*
    * A widget is photographed at the width it declared, on the ground it declared,
@@ -199,8 +213,7 @@ export async function captureDesign(
    * review, and off for the Save button, where a person is looking at the thing
    * already and an image they asked for is not the tool's to refuse.
    */
-  // Deduped: StrictMode renders twice, so a fatal error is reported twice.
-  const blocked = [...new Set([...found.missed, ...found.down])]
+  const blocked = problems.blocking ? problems.lines : []
   if (strict && blocked.length > 0) {
     await page.close()
     return { out: null, errors, blocked }
@@ -247,34 +260,6 @@ async function scopeBox(page: Page, scope: string): Promise<Box | null> {
   const x = Math.max(0, box.left - MARGIN)
   const y = Math.max(0, box.top - MARGIN)
   return { x, y, width: box.right - x + MARGIN, height: box.bottom - y + MARGIN }
-}
-
-/**
- * `--set heading.size=32` reaches into a scope. One dot, because the manifest is
- * one level deep.
- */
-function overridesFrom(pairs: string[]): Values {
-  const overrides: Values = {}
-
-  for (const pair of pairs) {
-    const index = pair.indexOf('=')
-    if (index < 0) throw new Error(`--set expects key=value, got "${pair}"`)
-    const key = pair.slice(0, index)
-    const value = parseSetValue(pair.slice(index + 1))
-
-    const dot = key.indexOf('.')
-    if (dot < 0) {
-      overrides[key] = value
-      continue
-    }
-
-    const scope = key.slice(0, dot)
-    const existing = overrides[scope]
-    const scoped: Record<string, ScalarValue> = typeof existing === 'object' ? existing : {}
-    overrides[scope] = { ...scoped, [key.slice(dot + 1)]: value }
-  }
-
-  return overrides
 }
 
 /** The widest a contact sheet is worth making: past this an agent's reader downscales anyway. */
@@ -466,17 +451,6 @@ async function specimenNames(
   }
 }
 
-/** `--set` and `--sweep` can name the same scope, so this merges rather than replaces. */
-function withOverride(values: Values, key: string, value: ScalarValue): Values {
-  const dot = key.indexOf('.')
-  if (dot < 0) return { ...values, [key]: value }
-
-  const scope = key.slice(0, dot)
-  const existing = values[scope]
-  const scoped: Record<string, ScalarValue> = typeof existing === 'object' ? existing : {}
-  return { ...values, [scope]: { ...scoped, [key.slice(dot + 1)]: value } }
-}
-
 function sheetHtml(tiles: { label: string; data: string }[], cols: number): string {
   const cells = tiles
     .map(
@@ -515,7 +489,7 @@ type Target = { round: Round; design: Design }
 const targetsOf = (round: Round): Target[] => round.designs.map((design) => ({ round, design }))
 
 export async function shot(argv: string[], cwd: string): Promise<void> {
-  const { flags, positional } = parseArgs(argv, { booleans: ['all', 'full'] })
+  const { flags, positional } = parseArgs(argv, { booleans: ['full'] })
   const dir = requireAtelierDir(cwd)
 
   const studies = discover(dir)
@@ -527,12 +501,20 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
   const overrides = overridesFrom(asList(flags['set']).map((pair) => String(pair)))
   const ref = positional[0]
 
-  // --all sweeps every round; a bare ref means the latest one, which is almost
-  // always the round you are working in.
+  /*
+   * A bare ref means the latest round, which is almost always the one you are
+   * working in; naming one narrows to it, down to a single design.
+   *
+   * There used to be an `--all` that swept every round in the repo. It is gone,
+   * and the reason is worth keeping: it was read *before* the positional, so
+   * `shot example-field-states --all` ignored the ref beside it and shot
+   * everything — which is why `check:examples` was doing double the work it
+   * needed across two invocations that each swept the lot. Shooting by ref costs
+   * one boot per round and says which round you meant, which was the whole of
+   * what the flag was for.
+   */
   let targets: Target[]
-  if (flags['all'] === true) {
-    targets = studies.flatMap((p) => p.rounds.flatMap(targetsOf))
-  } else if (ref !== undefined) {
+  if (ref !== undefined) {
     const found = resolveRef(studies, ref)
     if (found === null) throw new Error(`no study or design matching "${ref}"`)
     // Name the round, not just the study: a bare ref silently means the
@@ -556,6 +538,22 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
   const sweep = sweepFrom(asString(flags['sweep']))
   const outFlag = asString(flags['out'])
 
+  /*
+   * Its own server, every time, and deliberately — `atelier read` attaches to a
+   * running `dev` and this does not.
+   *
+   * `port: 0` is an ephemeral port, so this can never collide with a `dev` here
+   * or in another repo. The reason not to attach is that this is the only guard
+   * on the shipped examples, and a server that has been up for an hour carries an
+   * hour of accumulated HMR state and a dep optimizer that can decide to
+   * re-bundle mid-session and fail requests in flight. A freshly booted server
+   * cannot serve a stale module; a long-lived one can. That costs about 300 ms of
+   * first transform, measured — a bad trade to take in the one direction this
+   * repo has already been burned.
+   *
+   * `read` is exempt from that argument because it asks what the DOM says now,
+   * rather than producing a picture to be trusted later.
+   */
   const { server, url } = await startServer({ dir, port: 0 })
   let browser: Browser | undefined
   const results: Capture[] = []
@@ -626,6 +624,19 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
   console.log()
   printResults(results)
   console.log()
+
+  /*
+   * Non-zero when a capture was refused. This is the entry `notes/TODO.md` carried
+   * about a guard that could not fail: `printResults` said no PNG was written and
+   * returned normally, so `pnpm check:examples` passed when every example failed to
+   * render.
+   *
+   * Bounded, and worth saying so — the examples have to be looked at either way,
+   * and this catches the loud failure rather than the quiet one. It buys a cheap
+   * signal, not a safety net.
+   */
+  const blocked = results.filter((result) => result.blocked.length > 0)
+  if (blocked.length > 0) process.exitCode = 1
 }
 
 /**

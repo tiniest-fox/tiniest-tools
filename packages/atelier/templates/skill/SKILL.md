@@ -181,16 +181,83 @@ so read it before writing one and again before opening the next.
    `specimens.md` and `existing-code.md` your answers pointed at, and read them now
    rather than after the first draft.
 
-3. **Look at your own work before showing it.**
+   **Read back what you just changed, while you are still changing it.**
+
+   ```
+   atelier read checkout-flow/quiet-ledger --scope totals
+   ```
+
+   You can check that code is correct by reading it back. You cannot check that a design
+   is — reading your own source tells you what you *intended*, and whether the intention
+   survived the render is not in it. That is the gap this closes, for about forty tokens:
+
+   ```
+   totals  320×64  at 0,0
+     bg      #dc2626
+     ink     #ffffff   4.8:1
+     pad     16px 24px
+     3 text nodes, none clipped
+   ```
+
+   Tag anything you want to be able to ask about with `data-atelier="<name>"`. It costs
+   nothing, it is not a knob, and it does not have to become one — `--scope` is how you
+   point at a region, and tagging liberally is the habit that makes the pointing cheap.
+
+3. **Check it, then have it reviewed.**
+
+   **3a — is anything actually broken?**
+
+   ```
+   atelier check checkout-flow
+   ```
+
+   The one command here that fails. Everything else reports; this rules, because what it
+   asks has answers rather than opinions — did each design render, does its manifest still
+   match the harness, and does every knob move something when you turn it. It exits
+   non-zero and names what broke.
+
+   Run it before you look at anything. A screenshot of a design that threw is a picture of
+   a stack trace, and a read of one reports `0 text nodes` as though that were an answer.
+
+   It works in stages and stops at the first that fails, which is why the output is short:
+   a design that did not render has *every* knob look dead, so reporting twenty findings
+   for one `TypeError` would bury the only line that matters.
+
+   The knob sweep is the part nothing else can do. A knob wired to nothing looks exactly
+   like a knob that works until someone drags it — no error, no warning, and a screenshot
+   that is correct. It is checked by turning each one and re-reading the whole render, and
+   a knob declared `when` is turned with its gate satisfied, so a correctly-inert knob is
+   not reported as dead.
+
+   **3b — did what you intended happen?** This is the reading in step 2, not a phase of its
+   own. Confirm the values you set are the values on screen, region by region, as you go.
+   It is cheap enough that it should not be an event.
+
+   **3c — does each design deliver the claim it makes?** One pass, dispatched to a
+   subagent that did not watch the designs get written, handed the shots and
+   `atelier brief`. The question is not *is this good* — it is **where does this design
+   fail its own argument**, against the rubric each one wrote about itself in `meta.claim`
+   and `meta.why`.
+
+   Ask for problems, never a score. On real heuristic evaluation of interfaces a frontier
+   model finds about a fifth of what human experts find, and severity ratings across models
+   agree with each other at almost exactly chance — a severity number would be noise
+   printed with a decimal point. Running the pass twice does not improve it. So: once, in
+   prose, then stop.
+
+   Set your expectations to match. At a fifth of expert recall **this is a filter, not a
+   gate.** It exists to catch a design that fails its own stated claim before a person
+   spends attention on it, and most of what is wrong will still be found by the user in
+   step 4.
 
    ```
    atelier shot checkout-flow
    ```
 
-   Writes PNGs to `.atelier/<month>/checkout-flow/<round>/.shots/`. Read them, critique
-   them honestly, and fix what is wrong. It also prints anything wrong with the
-   manifests — a default that is not one of its own options, a scope with nothing on
-   screen to point at. Do this before handing anything to the user.
+   Writes PNGs to `.atelier/<month>/checkout-flow/<round>/.shots/`, and refuses to write
+   one for a design that is not rendering — a picture of a stack trace costs a full image
+   to learn what the text already said. Anything wrong with a *manifest* is `atelier
+   check`'s to report, in 3a, before you get here.
 
    **Looking is the most expensive thing you do here, so aim it.** A screenshot is
    priced by its pixels and never leaves the conversation once read — in real sessions
@@ -199,35 +266,58 @@ so read it before writing one and again before opening the next.
 
    | what you are asking | how to look | cost |
    |---|---|---|
+   | did *that change* land | `atelier read <ref> --scope <name>` | ~40 |
+   | what is this design actually made of | `atelier read <ref>` | ~300 |
    | did the whole design come out | `atelier shot <ref>` | ~1,500 |
-   | did *that one change* land | `atelier shot <ref> --scope <name>` | ~200 |
    | is *this one state* right | `atelier shot <ref> --specimen off` | ~150 |
    | which value of this knob is right | `atelier shot <ref> --sweep gap=8,16,24` | one sheet, ~800 |
    | is it right on a phone | `--width 390 --height 844` | ~440 |
 
-   `--scope` crops to everything tagged `data-atelier="<name>"`, so a check costs the
-   size of the thing you changed. `--sweep` is both cheaper than three shots and a better
-   answer, because the comparison is the question. They compose one way —
-   `--specimen focus --sweep radius=0,6,14` is the cheapest real look the tool has — while
-   `--scope` and `--specimen` each name the axis you look along, so reach for one or the
-   other rather than both. Nothing stops you pairing them; it just is not a question.
+   **The cheapest look is not looking.** Read the values before you photograph the pixels.
+   A picture is the right instrument for a question about *composition* — balance, rhythm,
+   whether the emphasis lands where you meant — and the wrong one for any question with a
+   determinate answer. "Is the header the red I asked for" and "did the total end up
+   right-aligned" are arithmetic, and asking a model to judge them from an image is both
+   the most expensive way to ask and the least reliable: colour ratios and small
+   misalignments are exactly what visual judgement is worst at.
+
+   So **reach for `shot` when you need to see it, and for `read` the rest of the time.**
+
+   `read` also says, without being asked, what it noticed while it was in there: text under
+   4.5:1 against the colour actually painted behind it, text clipped with nothing declaring
+   it should be, something painted over something else, a box with no area, and how many
+   distinct type sizes, colours, radii and spacings the design used. All of that is
+   advisory — nothing fails, nothing is blocked, and a flag you disagree with is a line you
+   skip.
+
+   `--scope` crops or reads everything tagged `data-atelier="<name>"`. `--sweep` is both
+   cheaper than three shots and a better answer, because the comparison is the question.
+   They compose one way — `--specimen focus --sweep radius=0,6,14` is the cheapest real
+   *picture* the tool has — while `--scope` and `--specimen` each name the axis you look
+   along, so reach for one or the other rather than both.
 
    Two rules that follow:
 
-   - **Do not shot while writing the first pass.** Write every design, then look once
-     with `atelier shot <study>`. Shooting after each design costs a full image to
-     learn something you will re-check anyway.
-   - **When a look is routine — "did that land?" — send a subagent** with the file path
-     and have it report back in a sentence or two. The image lands in its context, not
-     yours. Look yourself when the answer decides something.
+   - **Do read while writing; do not shot while writing.** Reading back the region you
+     just changed belongs in step 2, next to the change. A photograph does not: write
+     every design, then look once with `atelier shot <study>`.
+   - **Send 3c to a subagent** — not to save tokens, but for accuracy. It is the one look
+     that most decides something, and the reason to delegate it is that a reader who did
+     not write the designs is not defending them. It buys no tokens and that is fine.
 
-4. **Serve it and hand over the URL.**
+4. **Serve it and hand over the URL — the user is the gate.**
+
+   Nothing before this point decides anything. `check` gates, `read` reports, `shot` shows, 3c filters;
+   the design is chosen here, by a person, and this step is the terminal state of the
+   workflow rather than the last of four chores.
 
    ```
    atelier dev
    ```
 
-   This blocks, so run it in the background. It prints `http://localhost:4321`. The
+   This blocks, so run it in the background. **It prints the URL it actually got — read
+   it rather than assuming 4321**, because a port already in use silently becomes the next
+   one, and a link to the wrong port is a link to nothing. The
    gallery already shows each design's name, claim and reasoning, so your handover
    message does not need to repeat them — say what is worth looking at first, and what
    you are unsure about.
@@ -239,9 +329,13 @@ so read it before writing one and again before opening the next.
    are rewritten to full ids once the page loads, so what you copy back out of the bar
    is unambiguous. "Start with Split Rail" is better said as a link to Split Rail.
 
-   **Leave it running.** Adding, editing or removing a design reloads the open page, so
-   a later round needs no restart — and starting `dev` a second time only fights the
-   first one for the port.
+   **Leave it running.** Adding, editing or removing a design reloads the open page, so a
+   later round needs no restart. Running `atelier dev` again is safe and does nothing: it
+   finds the one already serving this `.atelier`, prints that URL and exits. So you never
+   have to track whether the user started one — ask, and you are told.
+
+   Leaving it up also makes `atelier read` quicker, because it attaches to the running
+   gallery instead of booting its own.
 
    **Say which knobs are the question**, and which are a detail riding along — the panel
    draws the two identically, so nothing on screen tells them apart.
@@ -420,10 +514,17 @@ design has a nesting problem; the harness will tell you so.
 ```
 
 The attribute is what connects a panel section to the thing it controls. Declaring a
-scope is the opt-in: it asserts there is a thing on screen, so it has to be named there.
-`atelier shot` checks both directions — a scope with no tag, and a tag with no scope.
+scope is the opt-in: it asserts there is a thing on screen, so it has to be named there,
+and a scope with no tag is reported.
 
-It is not an id. A scope appearing in four cells of a specimen grid tags all four.
+**The reverse is not true, and tagging widely is encouraged.** `data-atelier` is also how
+you *address* a region — `atelier read --scope totals`, `atelier shot --scope totals` —
+so tag anything you might want to ask about later, whether or not it will ever hold a
+knob. Nothing warns about a tag with no scope: the cost of tagging a region is meant to
+be nothing, because pointing at what you just changed is the most common thing you do.
+
+It is not an id. A scope appearing in four cells of a specimen grid tags all four, and
+`read` reports each of them.
 
 That is the contract. **The five control types and their fields are in
 `references/controls.md`** — along with how many knobs the design space wants and how to
@@ -537,7 +638,16 @@ like, which pairs are worth checking — those are the design question, and they
 ```
 atelier new <name> [--names a,b] [--count 3] [--empty]   start a study
 atelier dev [--port 4321] [--open]         serve gallery + panel (blocks; run in background)
-atelier shot [ref] [--all]                 headless PNGs for your own review
+                                           already serving this .atelier? says where, exits
+atelier check [ref]                        is anything broken? renders, manifest, every knob
+                                           — the one command that exits non-zero
+atelier read [ref]                         what a design is actually made of, as text
+atelier read <ref> --scope totals          one data-atelier region — the cheapest look there is
+atelier read <ref> --specimen off          one exhibit of a design that draws several
+atelier read <ref> --set dark=true         read a particular combination of knobs
+atelier read <ref> --css font-family       any computed property, and which face is painting
+atelier read <ref> --only contrast         one advisory check on its own
+atelier shot [ref]                         headless PNGs — when you need to *see* it
 atelier shot <ref> --set pad=lg            render a specific knob combination
 atelier shot <ref> --set heading.size=32   a knob inside a scope
 atelier shot <ref> --scope fields          crop to one data-atelier region — a cheap look

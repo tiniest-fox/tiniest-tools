@@ -16,3 +16,5 @@ node_modules
 
 # playwright cli sessions — snapshots, console logs, screenshots
 .playwright-cli/
+
+.atelier/.log

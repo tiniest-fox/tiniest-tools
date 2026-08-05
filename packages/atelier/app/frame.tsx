@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { loaders } from 'virtual:atelier-manifest'
 import {
@@ -22,6 +23,7 @@ import {
   type Values,
 } from './lib/controls'
 import { parseMessage } from './lib/messages'
+import { fingerprint, read, type ReadOptions } from './lib/read'
 import { decodeValues } from './lib/state'
 import { getInjectReport } from './lib/inject'
 import { getTweakReport, TweakContext, type TweakBinding } from './lib/tweak'
@@ -307,6 +309,8 @@ function Frame() {
     Object.defineProperty(window, '__atelierInject', { ...channel, get: () => look().injection })
     Object.defineProperty(window, '__atelierLint', { ...channel, get: () => look().issues })
 
+    hangDrivers(designId, loaded, setValues)
+
     /*
      * The same reasoning one step further, for `atelier brief`. A design's
      * `meta` and `controls` are only readable by importing it, and importing it
@@ -426,6 +430,64 @@ function Frame() {
 }
 
 /**
+ * The three channels a driver uses — `atelier read` and `atelier check`.
+ *
+ * Split out of `Frame` because it is one job with one reason, not because the
+ * function grew: these three exist for a process outside the page, where
+ * everything else in that effect is the gallery talking to itself.
+ *
+ * Read and set at call time, like the lint getters beside them, because the DOM
+ * they describe is the one standing at the moment of the question.
+ */
+function hangDrivers(id: string, loaded: Loaded, setValues: (next: Values) => void): void {
+  /*
+   * What is actually on screen, as data. A function rather than a getter, unlike
+   * the lint channels, because it takes options: which scope, which specimen,
+   * which extra properties.
+   *
+   * The walking is in `app/lib/read.ts`, not here and certainly not in the CLI:
+   * `src/cli/shot.ts` says of itself that it "has no DOM and must not grow one",
+   * and this is the seam that already carries everything needing a browser.
+   */
+  ;(window as { __atelierRead?: unknown }).__atelierRead = (options: ReadOptions = {}) =>
+    read(options, {
+      designId: id,
+      meta: loaded.meta,
+      specimens: loaded.specimens,
+      controls: loaded.controls,
+    })
+
+  /*
+   * Move the knobs without reloading the page.
+   *
+   * `?s=` is the other way to say this and it costs a navigation, an import, a
+   * mount and a settle — fine for `atelier shot`, where a fresh page is wanted
+   * anyway, and not fine for anything walking a design through every value it has.
+   * Re-rendering with new props is what React is for.
+   *
+   * Through `reconcile` for the same reason the URL path is: a value the manifest
+   * cannot hold must not reach the design, and defaults fill in for what was not
+   * named.
+   *
+   * **`flushSync`, and it is the whole performance story.** React batches, so a
+   * plain `setValues` leaves the DOM untouched until the next frame and a caller
+   * has to wait one out before measuring. Measured on a 27-knob design that wait
+   * *was* the cost — 33 ms a knob, of which the work was under one. Flushing
+   * synchronously means the DOM is current when this returns, so a driver can set
+   * and measure in one pass with nothing to wait for.
+   */
+  ;(window as { __atelierSet?: unknown }).__atelierSet = (next: Values) => {
+    flushSync(() => {
+      setValues(reconcile(loaded.controls, next))
+    })
+  }
+
+  // Everything on screen as one number, for `atelier check` to ask whether a knob
+  // moved anything at all.
+  ;(window as { __atelierFingerprint?: unknown }).__atelierFingerprint = fingerprint
+}
+
+/**
  * What this frame is actually showing: one specimen, all of them, or the design.
  *
  * Split out of `Frame` because it is the one part that is a decision rather than
@@ -500,7 +562,21 @@ function AllSpecimens({ loaded, props }: { loaded: Loaded; props: Record<string,
             >
               {cell.name}
             </span>
+            {/*
+             * Tagged so `atelier read` can tell one specimen from another.
+             *
+             * A React `key` is not a DOM attribute, so without this nothing in the
+             * document says which section is which — and reading the set would
+             * have to either trust that DOM order matches `specimensOf` order, or
+             * pay one page load per specimen. The first is the silently-wrong
+             * class; the second is expensive in the one command whose whole
+             * argument is that it is cheap.
+             *
+             * On the paper rather than the section, because the caption above it
+             * is the harness talking, not the design.
+             */}
             <div
+              data-atelier-specimen={cell.key}
               style={{
                 boxSizing: 'content-box',
                 width: cell.frame.width,

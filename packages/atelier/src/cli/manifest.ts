@@ -1,4 +1,4 @@
-import type { Browser } from 'playwright'
+import type { Browser, Page } from 'playwright'
 import { messageOf } from '../lib/errors.ts'
 import { isRecord } from '../lib/json.ts'
 
@@ -49,6 +49,69 @@ declare const window: {
   __atelierLint?: string[]
   __atelierErrors?: string[]
   __atelierInject?: unknown
+}
+
+/**
+ * Everything the page says about itself going wrong, collected from the moment it
+ * opens.
+ *
+ * `pageerror` was already watched everywhere; **`console` was watched nowhere**,
+ * which is a real hole rather than a tidy-up. React reports a missing `key`, an
+ * invalid prop, a hydration mismatch and a failed `useEffect` through
+ * `console.error` and nothing else — none of it throws, so none of it reached any
+ * command, and a design could log a stack trace on every render while every tool
+ * called it fine.
+ *
+ * **Errors only.** `app/frame.tsx` writes its own manifest lint out through
+ * `console.warn`, so watching warnings would mean the harness reporting itself.
+ *
+ * Attached before navigation, because a message logged during module evaluation is
+ * gone by the time a listener added afterwards could hear it.
+ */
+export type Watched = { console: string[]; thrown: string[] }
+
+export function watchPage(page: Page): Watched {
+  const found: Watched = { console: [], thrown: [] }
+  page.on('pageerror', (err) => found.thrown.push(err.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') found.console.push(readable(message.text()))
+  })
+  return found
+}
+
+/**
+ * A console error as something you can act on.
+ *
+ * Two things make one unreadable and neither is the message. React's development
+ * build logs through `console.error` with a format string, so the text arrives as
+ * `"%o\n\n%s\n\n%s\n TypeError: …"` — the placeholders are console's punctuation
+ * rather than anything the design said. And most of the length is the stack.
+ *
+ * So this **drops the noise and keeps the rest**, rather than keeping one line and
+ * dropping the rest. An earlier version took the first non-placeholder line, which
+ * worked only because it matched the shape React happens to emit: a `console.error`
+ * whose message runs to two lines lost the second for no reason anyone could state.
+ *
+ * The stack is not wasted on the way out — the innermost frame naming a real file
+ * becomes `(foundry.tsx:652)`, which is the difference between a report you can
+ * open and one you have to investigate.
+ */
+export function readable(text: string): string {
+  const message = text
+    .split('\n')
+    .map((line) => line.trim())
+    // `%o`, `%s`, `%d`, `%i`, `%f`, `%c` and any run of them.
+    .filter((line) => line !== '' && !/^(?:%[osdifc]\s*)+$/.test(line))
+    // Stack frames and React's component stack, which the position below replaces.
+    .filter((line) => !/^(?:at|in)\s/.test(line))
+    .join(' ')
+
+  // The first frame naming a real file — the design, rather than React or the
+  // harness. The `@fs` prefix and any query string are Vite's, not the author's.
+  const frame = /(?:\/)([\w.-]+\.(?:tsx|ts|jsx|js)):(\d+):\d+/.exec(text)
+  const where = frame === null ? '' : `  (${frame[1]}:${frame[2]})`
+
+  return `${(message === '' ? text.trim() : message).slice(0, 200)}${where}`
 }
 
 /**

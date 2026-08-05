@@ -116,6 +116,13 @@ So when using atelier here:
   component-testing skill, deliberately not kept: there is no test suite here, and a
   skill arguing for one is a decision nobody has made. Do not re-add it by re-running
   that command without saying so.
+- **Ask `atelier read` before you reach for a picture.** It reports what is actually on
+  screen — computed colour against the backdrop actually painted behind it, real geometry,
+  what is clipped or covered — as text, for a fraction of what an image costs. A
+  screenshot is the right instrument for a question about composition and the wrong one
+  for any question with a determinate answer. That does not soften *read the pictures*
+  above: the two answer different questions, and only one of them has an arithmetic
+  answer.
 - **Navigate by URL — the chrome is addressable.** A bare URL is the library, `?p=<round>`
   a round's grid, `?d=<design>` a design in focus, `?s=` a specific set of knob
   values. Both refs are loose, the same way the CLI's are — `?p=checkout` is that

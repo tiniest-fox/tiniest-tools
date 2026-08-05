@@ -134,6 +134,15 @@ export default function Design(v: PageValues) {
             </p>
 
             <div style={{ display: 'flex', gap: 22, alignItems: 'baseline', paddingTop: 26 }}>
+              {/*
+                The one rounded thing on the page, and it defaults to 0 — a
+                broadsheet has square corners and that is the position this design
+                takes. It still *reads* the knob rather than ignoring it: a slider
+                that does nothing when you drag it is worse than one that is absent,
+                and `atelier check` reports a knob that moves nothing anywhere as a
+                defect. The trade this design offers is "square, but see for
+                yourself", not "square, and the control is a lie".
+              */}
               <span
                 style={{
                   background: v.accent,
@@ -141,6 +150,7 @@ export default function Design(v: PageValues) {
                   fontSize: v.body,
                   letterSpacing: '0.04em',
                   padding: '12px 26px',
+                  borderRadius: v.radius,
                   fontFamily: FACES.mono,
                   textTransform: 'uppercase',
                 }}

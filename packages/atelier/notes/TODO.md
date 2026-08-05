@@ -13,66 +13,6 @@ did the latter and all six had drifted off their target before anyone noticed.
 
 ---
 
-## `atelier shot` never exits non-zero, so `check:examples` cannot fail
-
-`printResults` (`src/cli/shot.ts`) reports that no PNG was written and returns normally;
-`bin/atelier.ts` only exits 1 on a thrown error. So `pnpm check:examples` passes when every
-example fails to render, and a guard that cannot fail is not a guard.
-
-Bounded, though: the examples have to be looked at either way, so the exit code was never
-going to catch the failure mode that actually matters. This buys a cheap signal, not a
-safety net.
-
-One line: set `process.exitCode` when any result came back blocked. Note this is *not*
-solved by `reading-a-render.md`, which deliberately has no exit code.
-
-**Settles when:** a blocked render makes the command exit non-zero.
-
-## `--all` ignores the positional ref, so `check:examples` shoots everything twice
-
-`shot` takes the `--all` branch before the positional (`src/cli/shot.ts`), so
-`shot example-field-states --all && shot example-marketing --all` runs every round in the
-repo, twice. The ten minutes the entry below complains about is roughly double what the
-work requires.
-
-**Settles when:** `--all` is scoped to the ref beside it, or the script stops passing both.
-
-Decided 2026-08-04: **stop reaching for `--all`, and expect to remove it.** Shooting by ref
-— `shot example-field-states/v1` — costs one boot per round and says which round you meant,
-which is the whole of what the flag was for. It stays for now because removing it is a
-separate change from stopping using it, and `check:examples` is still passing both.
-
-## `atelier shot` boots a server per invocation, so the only guard on the examples is ten minutes long
-
-`templates/examples/` is the only shipped code that renders and `pnpm verify` deliberately
-does not prove it still does. Measured: five designs across three rounds, over ten minutes —
-because `shot` takes one ref, so covering two studies means two boots. A command nobody
-waits for is a command nobody runs.
-
-Cheapest fix is `shot` accepting several refs; a month-level ref would also work, since
-`discover` already treats `YYYY-MM` as real everywhere except in a ref. Worth deciding
-alongside: whether a host repo shoots the examples at all, given `.shots/` is gitignored
-and nobody looks.
-
-**Settles when:** one invocation covers both studies, or the entry above makes the current
-runtime tolerable.
-
-## `--scope` should crop to any tag, not only a declared scope
-
-`checkTags` (`app/lib/validate.ts`) warns on every `data-atelier` that is not also a
-declared control scope, so aiming a camera at a region costs you an invented knob group. In
-the `atelier-icon` round it fired on every design, on every shot, all round — while
-producing the crop anyway, which is worse than failing.
-
-Cheapest fix is deleting the check: the reverse one already catches the typo case.
-`reading-a-render.md` makes this considerably more urgent — if `--scope` is how an agent
-addresses its own questions, the warning is fighting the primary use case.
-
-Either way `templates/skill/SKILL.md` needs a line under the `--scope` row of the looking
-table saying what you are allowed to tag.
-
-**Settles when:** tagging a region for a crop stops producing a warning.
-
 ## The sheet cannot group a set, so a long inventory still becomes a page
 
 `notes/2026-07/the-exhibit.md` makes an inventory a first-class specimen set, but the sheet has no
@@ -186,7 +126,7 @@ boundary to cross, and `src/cli/shot.ts` even reasons about "a person poking at
 
 **Settles when:** someone needs to query a render and reaches for the gallery URL.
 
-## A knob gated by another knob is invisible to the panel and to `read`
+## A knob gated by another knob looks exactly as live as one that is not
 
 Full note: `2026-08/dependent-knobs.md`, costed in `2026-08/dependent-knobs-build.md`,
 drawn in `.atelier/2026-08/panel-inert/v1`. None of the five fields in `app/ui/fields/` has
@@ -202,6 +142,10 @@ foot of its section names each absent knob against what it is waiting on. That i
 opposite of what the header does, deliberately: `the-exhibit.md` chose inert-rather-than-
 hidden for a fixed cell row, where removing a cell moves the layout, and a scrolling list
 has no such cost. What remains unbuilt is the declaration underneath it.
+
+The half of this that was about tooling is done: `atelier check` satisfies a knob's `when`
+before turning it, so a correctly-inert knob is no longer reported as dead. What is left is
+entirely the panel.
 
 **Settles when:** a design ships a toggle that gates another control.
 
@@ -223,19 +167,17 @@ chrome into a widget costs.
 
 **Settles when:** a widget round imports `@app/chrome.css` and its shot has dead ground under it.
 
-## An agent has no cheap way to check what it just built
+## Round divergence needs tags nobody has written yet
 
-Full note: `2026-08/reading-a-render.md`. `atelier read` — a paint-level read of the render,
-so confirming the header actually went red costs about thirty tokens instead of a
-screenshot. An instrument, not a gate; no exit code by design.
+`2026-08/reading-a-render.md` wants Scout's spatial metric over a round. Scout compared
+variants of *one* layout, where elements correspond; a round holds different files with
+different trees, so it needs a pairing rule, and `data-atelier` name is the only candidate.
+Measured at the time of writing: `example-field-states` carries no tags at all and all three
+`example-marketing` designs carry exactly one, the same one. One paired region computes
+nothing.
 
-**Settles when:** a session spends more on pictures than on writing the designs, which the
-skill already reports at 30–43%.
+Circular, and that is why it waits: divergence-by-tag works only once `read` has made
+tagging a habit. `2026-08/reading-a-render-built.md` records the reasoning.
 
-## Step 3 is one gate doing three jobs
-
-Full note: `2026-08/reviewing-a-round.md`. "Read them, critique them honestly, and fix what
-is wrong" is unaided self-diagnosis of a render, and it is also the only gate in the
-workflow. Depends on the entry above, which is what its first half would call.
-
-**Settles when:** `read` exists.
+**Settles when:** a round's designs carry enough shared tags to pair, and three directions
+turn out to be one design with different padding.

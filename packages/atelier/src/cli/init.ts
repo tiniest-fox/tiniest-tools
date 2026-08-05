@@ -13,8 +13,14 @@ const GITIGNORE_LINE = `${DIR}/`
  * `atelier shot` on every run, so committing it means a binary diff on every
  * review pass that records nothing, and `.cache/` is the dev server's. What
  * stays committable is the designs and `saved/` — the argument and the decision.
+ *
+ * `.log` is a record of which commands and flags actually got reached for. Ignored
+ * for the same reason but not for the same lifetime: it lives beside `.cache/`
+ * rather than inside it precisely because the cache is scratch that gets blown
+ * away, and a log whose whole value is accumulating over weeks should not share
+ * that fate.
  */
-const DERIVED_LINES = [`${DIR}/**/.shots/`, `${DIR}/.cache/`]
+const DERIVED_LINES = [`${DIR}/**/.shots/`, `${DIR}/.cache/`, `${DIR}/.log`]
 
 const HEADINGS: Record<string, string> = {
   [GITIGNORE_LINE]: '# atelier design studies',

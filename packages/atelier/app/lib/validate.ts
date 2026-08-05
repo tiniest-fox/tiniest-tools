@@ -418,13 +418,25 @@ export function checkControls(controls: Controls): string[] {
 }
 
 /**
- * Scopes against tags, both directions.
+ * Every declared scope, against the tag it needs on screen.
  *
- * A scope with no tag is a panel section pointing at nothing; a tag with no
- * scope breaks click-to-edit silently and looks like nothing at all. Read from
- * the DOM rather than the source, because what matters is that the thing is on
- * screen — a tag inside a branch that never renders is the same problem as no
- * tag at all.
+ * A scope with no tag is a panel section pointing at nothing. Read from the DOM
+ * rather than the source, because what matters is that the thing is on screen — a
+ * tag inside a branch that never renders is the same problem as no tag at all.
+ *
+ * **One direction only, deliberately.** This used to warn the other way too, for a
+ * `data-atelier` that was not also a declared control scope. That was right when a
+ * tag existed to wire up a panel section and nothing else; it is wrong now that
+ * `atelier read --scope <name>` is how an agent points at the thing it just
+ * changed. Under that reading, tagging a region liberally is a virtue and the cost
+ * of tagging one should be nothing — and a warning fired at someone for tagging a
+ * region they have no intention of putting a knob on is fighting the primary use
+ * case, not catching a mistake. It also fired on every design in a real round, on
+ * every shot, all round, while producing the crop anyway.
+ *
+ * The typo case it was nominally guarding — a tag misspelled against its scope —
+ * is still caught, by the loop below, from the side that has a declaration to
+ * compare against.
  */
 export function checkTags(controls: Controls, root: ParentNode): string[] {
   const issues: string[] = []
@@ -449,11 +461,6 @@ export function checkTags(controls: Controls, root: ParentNode): string[] {
   for (const scope of declared) {
     if (!tagged.has(scope)) {
       issues.push(`scope "${scope}" has no data-atelier="${scope}" on screen`)
-    }
-  }
-  for (const tag of tagged) {
-    if (!declared.has(tag)) {
-      issues.push(`data-atelier="${tag}" is not a declared scope`)
     }
   }
 

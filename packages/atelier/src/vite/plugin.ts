@@ -8,6 +8,7 @@ import { isRecord } from '../lib/json.ts'
 import {
   discover,
   findDesign,
+  COLOUR_RUNTIME,
   INJECT_RUNTIME,
   JSX_SHIM,
   TWEAK_RUNTIME,
@@ -20,6 +21,7 @@ const RESOLVED_ID = '\0' + VIRTUAL_ID
 const CSS_ID = 'virtual:atelier-css'
 const INJECT_ID = 'atelier/inject'
 const TWEAK_ID = 'atelier/tweak'
+const COLOUR_ID = 'atelier/colour'
 const JSX_ID = 'react/jsx-runtime'
 const JSX_DEV_ID = 'react/jsx-dev-runtime'
 
@@ -451,6 +453,12 @@ export function atelierPlugin({ dir, cssEntry, onSaved }: AtelierPluginOptions):
       // Same rule for the same reason: a second copy of this module has its own
       // context, so `useTweak` would find no binding and every write would throw.
       if (id === TWEAK_ID) return normalizeId(TWEAK_RUNTIME)
+      // Not for that reason — the colour maths is pure, so a second copy would
+      // work fine. It is aliased so there is one *implementation*: `atelier read`
+      // measures contrast over computed colours and prints the number, and an
+      // arithmetic that disagrees with the design's by a rounding is a
+      // discrepancy nobody would ever find.
+      if (id === COLOUR_ID) return normalizeId(COLOUR_RUNTIME)
       if (id === JSX_ID || id === JSX_DEV_ID) {
         return shouldShim(importer, options) ? normalizeId(JSX_SHIM) : undefined
       }
@@ -470,6 +478,22 @@ export function atelierPlugin({ dir, cssEntry, onSaved }: AtelierPluginOptions):
         server.ws.send({ type: 'full-reload' })
       })
 
+      /*
+       * Which `.atelier` this server is serving, for anything deciding whether to
+       * attach to it rather than boot its own.
+       *
+       * Identity rather than liveness, and that is the whole point of the route:
+       * the record under `.cache/` that names this port is a hint, a crash strands
+       * it, and the OS reuses ports freely. Answering "something is listening" is
+       * not enough — attaching to another repo's gallery would read the wrong
+       * designs and report them confidently.
+       */
+      server.middlewares.use('/__atelier/whoami', (_req, res) => {
+        res.statusCode = 200
+        res.setHeader('content-type', 'application/json')
+        res.setHeader('cache-control', 'no-store')
+        res.end(JSON.stringify({ atelier: true, dir }))
+      })
       server.middlewares.use('/__atelier/preview', previewRoute(dir))
       server.middlewares.use('/__atelier/save', (req, res, next) => {
         if (req.method !== 'POST') {
