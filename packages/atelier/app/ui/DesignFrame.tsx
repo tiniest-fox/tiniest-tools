@@ -138,13 +138,32 @@ export function DesignFrame({
     )
   }
 
+  const src = frameUrl(designId, specimen)
+
   return (
     <div style={{ width: width * scale, height: box * scale, overflow: 'hidden' }}>
       <iframe
+        /*
+         * The frame's identity *is* its address, so a new address is a new
+         * element.
+         *
+         * Without this, switching designs inside focus reuses one iframe and
+         * only mutates `src` — which reloads it on the dev server, where the
+         * design id is a query parameter, and does nothing at all in an export,
+         * where it is a fragment on a shared blob URL. A fragment-only change is
+         * a same-document navigation: the browser scrolls to an anchor and stops.
+         * So the tab strip moved its highlight, the URL and the title updated,
+         * and the design on screen stayed the design you had left.
+         *
+         * Keyed here rather than at the call sites because it is this component's
+         * promise to keep, and the grid only escaped the bug by accident — it
+         * mounts one of these per card, so its frames were never reused.
+         */
+        key={src}
         ref={ref}
         className="at-frame"
         title={designId}
-        src={frameUrl(designId, specimen)}
+        src={src}
         // A preview is a picture. Without this, Tab walks into every frame on the
         // grid before it reaches the next thing you can actually operate.
         tabIndex={interactive ? undefined : -1}
