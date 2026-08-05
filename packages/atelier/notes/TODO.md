@@ -173,3 +173,19 @@ faster.
 
 **Settles when:** one context cannot write a round without running out, or a round written in
 one comes back as several designs with one idea between them.
+
+## An export still has to be carried somewhere by hand
+
+`atelier export` writes a file and stops. Getting it in front of anyone is a drag onto a host,
+an attachment, or a copy into a shared drive, done by a person every time.
+
+Deliberately not built, and `notes/2026-08/sealing-an-export.md` records why the obvious version
+was worse: an upload built against whichever host looked best that week commits the tool to that
+host's account, tier and quirks before there is any evidence about which one gets used. Sealing
+removed the pressure that made it feel urgent — the file is safe to put anywhere now, so the
+choice is a convenience rather than a prerequisite. When it does get built, the thing to check
+first is that the free tier still says what it said: Netlify's moved to credits under an earlier
+recommendation in this very repo, and the note has the probes to redo.
+
+**Settles when:** the same round gets carried to the same host by hand often enough to be a
+chore — or a host gets chosen for some other reason and the upload is a few lines on top.

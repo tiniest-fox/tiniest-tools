@@ -35,6 +35,7 @@ const HELP = `
                                              — read this after a context clear, not the .tsx
   atelier export [ref] [--tweakable]         the round as one HTML file that runs anywhere
                                              — the real gallery, no Node, no checkout, no server
+                     [--password]            seal it behind a password that ships inside the file
   atelier note [ref] "<text>"                write down what was decided, for that brief
   atelier list                               what exists
   atelier init                               set up .atelier/ without creating a study

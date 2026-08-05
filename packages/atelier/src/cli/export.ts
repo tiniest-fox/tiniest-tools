@@ -1,9 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { asString, parseArgs } from '../lib/args.ts'
+import { asString, type FlagValue, parseArgs } from '../lib/args.ts'
 import { discover, requireAtelierDir, resolveRef, type Round, type Study } from '../lib/paths.ts'
 import { bundleGallery } from '../vite/bundle.ts'
 import { savedValues } from './brief.ts'
+import { makePassword, seal } from './seal.ts'
 
 /** Where exports land inside `.atelier/`, beside `.cache/` and `.log`. */
 const EXPORTS = '.exports'
@@ -28,9 +29,19 @@ const EXPORTS = '.exports'
  * adds ~2 KB against ~150.
  *
  * What it cannot do is save, and that is the only thing removed.
+ *
+ * `--password` seals it. The gate travels inside the file rather than sitting in
+ * front of it on a host, which is what keeps the guarantee true of an export
+ * that gets emailed, copied to a stick, or opened straight off a disk — and what
+ * keeps it free, since every hosted equivalent is a paid tier.
  */
 export async function exportRound(argv: string[], cwd: string): Promise<void> {
-  const { flags, positional } = parseArgs(argv, { booleans: ['tweakable'] })
+  // `password` is listed as a boolean so a bare `--password` cannot swallow the
+  // ref after it — `export --password checkout` means the checkout round behind
+  // a generated password, not the newest round behind the password "checkout".
+  // An explicit `--password=…` is unaffected: an inline value is read before
+  // this list is consulted.
+  const { flags, positional } = parseArgs(argv, { booleans: ['tweakable', 'password'] })
   const dir = requireAtelierDir(cwd)
   const studies = discover(dir)
 
@@ -41,12 +52,22 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   const { study, round } = roundFrom(studies, ref)
 
   const tweakable = flags['tweakable'] === true
-  const out = outFile({ dir, cwd, study, round, flag: asString(flags['out']), tweakable })
+  const password = passwordFrom(flags['password'])
+  const out = outFile({
+    dir,
+    cwd,
+    study,
+    round,
+    flag: asString(flags['out']),
+    tweakable,
+    locked: password !== null,
+  })
 
   console.log(`\n  building ${round.id} — the gallery, not a picture of it`)
 
   const { chrome, frame } = await bundleGallery(dir, round)
-  const html = stitch(chrome, frame, tweakable, settled(round))
+  const built = stitch(chrome, frame, tweakable, settled(round))
+  const html = password === null ? built : await seal(built, password)
 
   fs.mkdirSync(path.dirname(out), { recursive: true })
   fs.writeFileSync(out, html)
@@ -55,9 +76,33 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   console.log(`  ${path.relative(cwd, out)}   ${kb} KB`)
   console.log(
     tweakable
-      ? `  the panel is live; there is nowhere to save\n`
-      : `  read-only — pass --tweakable for a panel someone can drag\n`,
+      ? `  the panel is live; there is nowhere to save`
+      : `  read-only — pass --tweakable for a panel someone can drag`,
   )
+
+  if (password !== null) {
+    console.log(`\n  password  ${password}`)
+    console.log(`  it is held nowhere but here — export again to change it\n`)
+  } else {
+    console.log('')
+  }
+}
+
+/**
+ * The password a sealed export is built around, or `null` for an open one.
+ *
+ * `--password` on its own generates one, which is the way it is meant to be
+ * reached: the flag exists to put a gate up, and the gate is only worth the
+ * bytes if what it asks for could not have been guessed. Passing a value is
+ * still allowed, because someone re-exporting a round that is already out there
+ * with a password people hold needs to be able to keep it — and an empty one is
+ * read as the bare flag, since `--password=` is nobody's way of saying they want
+ * no password at all.
+ */
+function passwordFrom(flag: FlagValue | FlagValue[] | undefined): string | null {
+  if (flag === undefined) return null
+  const given = asString(flag)
+  return given === undefined || given === '' ? makePassword() : given
 }
 
 /**
@@ -77,12 +122,16 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
  * `YYYY-MM` directories, and `init` prunes inside the skill and the shipped
  * examples and nowhere else.
  *
- * **The name carries the mode, because the two modes are two artifacts.** They
+ * **The name carries the mode, because the modes are separate artifacts.** They
  * differ only inside — same round, same designs, same size to within a byte — so
  * a shared name means running the command twice leaves one file whose contents
  * nobody can tell from the other by looking at it. Not a collision anyone would
  * notice: the second write succeeds, the timestamp moves, and the artifact you
- * meant to keep is the one that is gone.
+ * meant to keep is the one that is gone. `-locked` earns its place the same way:
+ * a sealed export and an open one are the same round, and only one of them is
+ * safe to hand over. What the suffix does not do is keep two *sealed* exports
+ * apart — re-sealing replaces the last one with a file that answers to a
+ * different password, and the printed password is the only record there is.
  *
  * **`atelier-` is added only when the file lands somewhere else.** In
  * `.exports/` the directory already says what these are and the prefix stutters;
@@ -100,6 +149,7 @@ function outFile({
   round,
   flag,
   tweakable,
+  locked,
 }: {
   /** The host repo's `.atelier`, which is where the default lands. */
   dir: string
@@ -109,8 +159,10 @@ function outFile({
   /** `--out`, a file or a directory. */
   flag: string | undefined
   tweakable: boolean
+  locked: boolean
 }): string {
-  const stem = `${study.slug}-${round.name}${tweakable ? '-tweakable' : ''}.html`
+  const mode = `${tweakable ? '-tweakable' : ''}${locked ? '-locked' : ''}`
+  const stem = `${study.slug}-${round.name}${mode}.html`
   if (flag === undefined) return path.join(dir, EXPORTS, stem)
 
   const target = path.resolve(cwd, flag)

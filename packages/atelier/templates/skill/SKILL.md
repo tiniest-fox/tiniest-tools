@@ -405,6 +405,14 @@ so read it before writing one and again before opening the next.
    leaves the control panel live for someone who should be able to explore the
    space rather than just be shown the answer.
 
+   `--password` seals it: the file is encrypted and asks for a password before it
+   will render, and the command prints the password once. Reach for it when a round
+   is going somewhere you do not control — a link, a shared drive, an inbox that
+   forwards. The gate is inside the file, so it holds wherever the file goes,
+   including off a disk. It is a lock against someone who should not wander in, not
+   against someone determined: whoever holds the file can guess at it forever, and
+   the only way to change the password is to export again.
+
    **A round that no longer renders cannot be exported**, and says so — naming the
    file and the symbol. That is deliberate: an export is read by someone who cannot
    check it, so failing is better than shipping a convincing picture of a design
@@ -720,6 +728,7 @@ atelier inject <target> <host>             replace a component inside a live one
 atelier inject <host>                      design something new inside a live one
 atelier brief [ref] [--json]               the round in a page — read this after a clear
 atelier export [ref] [--tweakable]         the round as one HTML file that runs anywhere
+atelier export [ref] --password            the same, sealed behind a password
 atelier note [ref] "<text>"                write down what was decided
 atelier list                               what exists
 atelier init                               set up .atelier/ without starting a study
