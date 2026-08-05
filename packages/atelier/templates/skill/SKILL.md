@@ -5,7 +5,7 @@ description: Design screen options the user can look at and tweak live. Use when
 
 # atelier
 
-A local design scaffold. You write React designs; the user views them in a gallery,
+A local design harness. You write React designs; the user views them in a gallery,
 tweaks knobs in a side panel, and saves the state they like as JSON.
 
 Spend your effort on the design. The harness handles display, controls, and saving.

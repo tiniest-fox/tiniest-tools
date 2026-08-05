@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A plug-and-play design scaffold: an agent writes screen variants, you tweak them in a live side panel, and the chosen state saves as JSON.",
+  "description": "A plug-and-play design harness: an agent writes screen variants, you tweak them in a live side panel, and the chosen state saves as JSON.",
   "bin": {
     "atelier": "./bin/atelier.ts"
   },

@@ -1,6 +1,6 @@
-# design-scaffold
+# atelier
 
-atelier — a local design scaffold. `src/` is the CLI and Vite plugin, `app/` is the
+atelier — a local design harness. `src/` is the CLI and Vite plugin, `app/` is the
 gallery chrome, `templates/` is what gets seeded into a host repo. `.atelier/` is
 scratch space for exploration: gitignored, but force-added here on purpose, because
 this repo's own mockups are the record of how the chrome was decided.

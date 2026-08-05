@@ -14,7 +14,7 @@ import { read } from './read.ts'
 import { shot } from './shot.ts'
 
 const HELP = `
-  atelier — design scaffold
+  atelier — design harness
 
   atelier new <name> [--names a,b|--count 3] [--empty]
                                              start a study; run it again on the same

@@ -1,6 +1,6 @@
 # atelier
 
-A design scaffold you install once and use from any repo. An agent writes screen
+A design harness you install once and use from any repo. An agent writes screen
 designs; you view them in a gallery, tweak them in a live side panel, and save the
 state you like as JSON.
 
