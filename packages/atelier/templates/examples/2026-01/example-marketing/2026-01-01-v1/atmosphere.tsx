@@ -6,7 +6,7 @@
  * *verdict* rather than a choice. Three reads as a range, and the third
  * position is usually the one nobody had asked for.
  */
-import { alpha, blend, defineMeta, mix, readableOn } from 'atelier'
+import { alpha, blend, defineMeta, mix, readableOn, useTweak } from 'atelier'
 import {
   CLAIM,
   CUSTOMERS,
@@ -44,6 +44,7 @@ export const controls = pageControls({
 export default function Design(v: PageValues) {
   const tint = blend(v.accent, 0.08, v.paper)
   const onAccent = readableOn(v.accent, [v.paper, v.ink])
+  const setSection = useTweak('nav.section')
 
   return (
     <div
@@ -67,10 +68,18 @@ export default function Design(v: PageValues) {
           }}
         >
           <span style={{ fontSize: 19, fontWeight: 600, letterSpacing: '-0.015em' }}>{PRODUCT}</span>
-          <nav style={{ display: 'flex', gap: 26, alignItems: 'center' }}>
-            {NAV.map((n) => (
-              <span key={n} style={{ fontSize: v.body - 2, color: v.muted }}>
-                {n}
+          <nav data-atelier="nav" style={{ display: 'flex', gap: 26, alignItems: 'center' }}>
+            {Object.entries(NAV).map(([key, text]) => (
+              <span
+                key={key}
+                onClick={() => setSection(key)}
+                style={{
+                  fontSize: v.body - 2,
+                  cursor: 'pointer',
+                  color: v.nav.section === text ? v.nav.active : v.nav.rest,
+                }}
+              >
+                {text}
               </span>
             ))}
             <span
@@ -134,7 +143,7 @@ export default function Design(v: PageValues) {
           >
             {SUB}
           </p>
-          <div style={{ display: 'flex', gap: 12, paddingTop: 30 }}>
+          <div data-atelier="cta" style={{ display: 'flex', gap: 12, paddingTop: 30 }}>
             <span
               style={{
                 background: v.accent,

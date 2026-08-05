@@ -111,22 +111,20 @@ so read it before writing one and again before opening the next.
 
 ## Workflow
 
-0. **Learn the format from a real one if this repo has one.** `atelier list` says whether
-   it does, for almost nothing: a study named `example-…` is shipped with the tool, and
-   anything else is one somebody here wrote.
+0. **Optional — a worked reference, if you want one.** The contract is three exports and
+   the section below states all three. If that is enough, start at 1. Reach for an
+   example when you are about to do something you have not done here before: `specimens`,
+   an injection, a design that owns its own dark ground.
 
-   A study somebody here wrote beats the shipped examples on every axis — it uses this
-   repo's fixtures, its tokens and its own `shared.tsx`, and it is the house style you
-   are about to be consistent with. Open the newest round's one file that most resembles
-   what you are about to write. One file, not the round.
+   **Prefer one this repo already has.** `atelier list` says whether there is one — a
+   study named `example-…` ships with the tool, anything else somebody here wrote — and
+   theirs wins, because it carries this repo's fixtures and tokens and is the house style
+   you are about to match. Open one file, not the round; reading a round back is
+   `atelier brief`'s job and a different one.
 
-   That is not in tension with **Picking the work back up**, which says not to read a
-   round back — that rule is about recovering the *argument* after a clear, which
-   `atelier brief` answers for a fraction of the tokens. Only a file teaches the format.
-
-   **If the repo has none, worked examples ship in `.atelier/2026-01/`.** They are
-   regenerated on every command, so copy one into a study of your own rather than
-   editing it in place — an edit there is gone on the next run.
+   **The shipped examples are in `.atelier/2026-01/`.** They are regenerated on every
+   command, so copy one into a study of your own rather than editing it in place — an
+   edit there is gone on the next run.
 
    | | when |
    |---|---|

@@ -83,9 +83,20 @@ export function Field({ v, state }: { v: FieldValues; state: FieldState }) {
         opacity: disabled ? 0.55 : 1,
       }}
     >
-      <label style={{ fontSize: v.size - 1, color: v.ink, fontWeight: 550 }}>{v.label}</label>
+      {/*
+        Three bare tags, and none of them is a scope — this manifest has no
+        scopes at all, because a field is one thing and its knobs are properties
+        of it. They are here purely to be *addressable*: `atelier read --scope
+        input` reports what the box actually came out as, per specimen, for a
+        fraction of what a picture costs. Tag anything you might want to ask
+        about; nothing warns about a tag that never holds a knob.
+      */}
+      <label data-atelier="label" style={{ fontSize: v.size - 1, color: v.ink, fontWeight: 550 }}>
+        {v.label}
+      </label>
 
       <div
+        data-atelier="input"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -114,7 +125,10 @@ export function Field({ v, state }: { v: FieldValues; state: FieldState }) {
       </div>
 
       {v.hint && (
-        <span style={{ fontSize: v.size - 2, color: state === 'error' ? v.danger : v.muted }}>
+        <span
+          data-atelier="hint"
+          style={{ fontSize: v.size - 2, color: state === 'error' ? v.danger : v.muted }}
+        >
           {HINTS[state]}
         </span>
       )}

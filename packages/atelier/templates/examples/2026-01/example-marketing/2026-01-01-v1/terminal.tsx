@@ -5,7 +5,7 @@
  * `shared.tsx` here holds the copy and the manifest and nothing you can see.
  * Two candidates that share a button share an answer.
  */
-import { alpha, blend, defineMeta, readableOn } from 'atelier'
+import { alpha, blend, defineMeta, readableOn, useTweak } from 'atelier'
 import {
   CLAIM,
   CUSTOMERS,
@@ -46,6 +46,7 @@ export default function Design(v: PageValues) {
   // Never guessed. The accent is bright, so its label is near-black — and if
   // the accent knob is turned down, this follows without anything else changing.
   const onAccent = readableOn(v.accent, [v.paper, v.ink])
+  const setSection = useTweak('nav.section')
 
   const label = {
     fontFamily: FACES.mono,
@@ -80,9 +81,18 @@ export default function Design(v: PageValues) {
               {PRODUCT.toLowerCase()}
             </span>
           </span>
-          <span style={{ ...label, display: 'flex', gap: 22 }}>
-            {NAV.map((n) => (
-              <span key={n}>{n.toLowerCase()}</span>
+          <span data-atelier="nav" style={{ ...label, display: 'flex', gap: 22 }}>
+            {Object.entries(NAV).map(([key, text]) => (
+              <span
+                key={key}
+                onClick={() => setSection(key)}
+                style={{
+                  cursor: 'pointer',
+                  color: v.nav.section === text ? v.nav.active : v.nav.rest,
+                }}
+              >
+                {text.toLowerCase()}
+              </span>
             ))}
           </span>
         </header>
@@ -120,7 +130,7 @@ export default function Design(v: PageValues) {
             >
               {SUB}
             </p>
-            <div style={{ display: 'flex', gap: 10, paddingTop: 28 }}>
+            <div data-atelier="cta" style={{ display: 'flex', gap: 10, paddingTop: 28 }}>
               <span
                 style={{
                   background: v.accent,

@@ -13,7 +13,7 @@
  * held at identical settings. They share a manifest, which is as close as the
  * format gets.
  */
-import { alpha, blend, defineMeta } from 'atelier'
+import { alpha, blend, defineMeta, useTweak } from 'atelier'
 import {
   CLAIM,
   CUSTOMERS,
@@ -49,6 +49,11 @@ export const controls = pageControls({
 
 export default function Design(v: PageValues) {
   const rule = `1px solid ${alpha(v.ink, 0.16)}`
+
+  // The knob stays the only state. Clicking a nav item writes the panel rather
+  // than a `useState` beside it — two truths is what that would buy, and the
+  // saved handoff would record the one nobody clicked.
+  const setSection = useTweak('nav.section')
   return (
     <div
       style={{
@@ -70,15 +75,30 @@ export default function Design(v: PageValues) {
         >
           <span style={{ fontSize: 22, letterSpacing: '0.02em', fontWeight: 600 }}>{PRODUCT}</span>
           <span
+            data-atelier="nav"
             style={{
+              display: 'flex',
+              gap: 26,
               fontSize: 11,
               letterSpacing: '0.22em',
               textTransform: 'uppercase',
-              color: v.muted,
               fontFamily: FACES.mono,
             }}
           >
-            {NAV.join('    ')}
+            {Object.entries(NAV).map(([key, text]) => (
+              <span
+                key={key}
+                onClick={() => setSection(key)}
+                style={{
+                  cursor: 'pointer',
+                  // Against the value, never the key. `v.nav.section` carries
+                  // what `product` resolved to; the name only goes the other way.
+                  color: v.nav.section === text ? v.nav.active : v.nav.rest,
+                }}
+              >
+                {text}
+              </span>
+            ))}
           </span>
         </header>
 
@@ -133,7 +153,16 @@ export default function Design(v: PageValues) {
               {SUB.slice(1)}
             </p>
 
-            <div style={{ display: 'flex', gap: 22, alignItems: 'baseline', paddingTop: 26 }}>
+            {/*
+              A bare tag. `cta` is not a scope and holds no knob — it is here so
+              the region has an address, and `atelier read --scope cta` can say
+              what this button actually came out as without a screenshot. Tagging
+              costs a word; nothing warns about a tag that never becomes a knob.
+            */}
+            <div
+              data-atelier="cta"
+              style={{ display: 'flex', gap: 22, alignItems: 'baseline', paddingTop: 26 }}
+            >
               {/*
                 The one rounded thing on the page, and it defaults to 0 — a
                 broadsheet has square corners and that is the position this design
@@ -171,7 +200,7 @@ export default function Design(v: PageValues) {
 
           {/* The stack of standfirsts, set narrow, the way a paper runs a
               sidebar. Rules rather than boxes — nothing here has a background. */}
-          <aside style={{ borderLeft: rule, paddingLeft: 26 }}>
+          <aside data-atelier="metrics" style={{ borderLeft: rule, paddingLeft: 26 }}>
             {METRICS.map((m, i) => (
               <div
                 key={m.label}

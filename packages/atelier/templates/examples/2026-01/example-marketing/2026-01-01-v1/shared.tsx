@@ -20,6 +20,18 @@
  */
 import { defineControls } from 'atelier'
 
+/**
+ * The nav, as an options map rather than a list.
+ *
+ * The keys are what the knob stores; the values are what the page prints. That
+ * split is the one thing to know about `useTweak`: it writes the option's
+ * **name** — `setSection('pricing')` — while the prop carries whatever `pricing`
+ * resolved to. A design cannot read its own prop back as a name, which is why
+ * the map is exported and the designs iterate it rather than hard-coding three
+ * spans.
+ */
+export const NAV = { product: 'Product', pricing: 'Pricing', docs: 'Docs' }
+
 /** System-safe stacks. No webfont loads, so these resolve or fall back cleanly. */
 export const FACES = {
   oldStyle: `'Iowan Old Style', 'Palatino Linotype', Palatino, P052, Georgia, serif`,
@@ -66,6 +78,22 @@ export function pageControls(d: {
       weight: { type: 'range', min: 300, max: 800, step: 50, default: d.weight },
       tracking: { type: 'range', min: -0.055, max: 0.02, step: 0.005, unit: 'em', default: d.tracking },
     },
+
+    /*
+     * A second scope, and the clearer case for one: the nav paints two things
+     * that need different answers to the same question. The item you are on and
+     * the items you are not are both "nav colour", and one value cannot serve
+     * both — which is the whole test for whether something deserves a scope
+     * rather than another word in front of a root knob.
+     *
+     * `section` sits in here too, because which item is lit is a fact about the
+     * nav and nothing else on the page reads it.
+     */
+    nav: {
+      section: { type: 'enum', options: NAV, default: 'product', label: 'Active item' },
+      active: { type: 'color', default: d.ink, label: 'Active colour' },
+      rest: { type: 'color', default: d.muted, label: 'Other items' },
+    },
   })
 }
 
@@ -78,10 +106,10 @@ export type PageValues = {
   accent: string
   radius: number
   display: { size: number; weight: number; tracking: number }
+  nav: { section: string; active: string; rest: string }
 }
 
 export const PRODUCT = 'Ravelin'
-export const NAV = ['Product', 'Pricing', 'Docs']
 
 export const CLAIM = 'Every reconciliation, closed the same day'
 export const SUB =
