@@ -111,9 +111,22 @@ so read it before writing one and again before opening the next.
 
 ## Workflow
 
-0. **Two worked examples ship in `.atelier/2026-01/`.** They are regenerated on every
-   command, so copy one into a study of your own rather than editing it in place — an
-   edit there is gone on the next run.
+0. **Learn the format from a real one if this repo has one.** `atelier list` says whether
+   it does, for almost nothing: a study named `example-…` is shipped with the tool, and
+   anything else is one somebody here wrote.
+
+   A study somebody here wrote beats the shipped examples on every axis — it uses this
+   repo's fixtures, its tokens and its own `shared.tsx`, and it is the house style you
+   are about to be consistent with. Open the newest round's one file that most resembles
+   what you are about to write. One file, not the round.
+
+   That is not in tension with **Picking the work back up**, which says not to read a
+   round back — that rule is about recovering the *argument* after a clear, which
+   `atelier brief` answers for a fraction of the tokens. Only a file teaches the format.
+
+   **If the repo has none, worked examples ship in `.atelier/2026-01/`.** They are
+   regenerated on every command, so copy one into a study of your own rather than
+   editing it in place — an edit there is gone on the next run.
 
    | | when |
    |---|---|
@@ -250,6 +263,15 @@ so read it before writing one and again before opening the next.
    spends attention on it, and most of what is wrong will still be found by the user in
    step 4.
 
+   **This is the one place a picture is not optional.** Its question — does the emphasis
+   land where the claim says it does — is about composition, and composition is the one
+   thing an image is the right instrument for. Everything else in the loop has a
+   determinate answer and a cheaper way to get it.
+
+   **Skip 3c when the round is not offering a choice.** A repair, or a v2 dialling a
+   direction the user already picked, has no claim on trial — so it has nothing for a
+   reviewer to hold a design against, and no reason to shoot.
+
    ```
    atelier shot checkout-flow
    ```
@@ -282,6 +304,8 @@ so read it before writing one and again before opening the next.
    misalignments are exactly what visual judgement is worst at.
 
    So **reach for `shot` when you need to see it, and for `read` the rest of the time.**
+   In practice that leaves 3c as the only place a round shoots at all — and never to
+   confirm that a value landed, which is what `read` is for.
 
    `read` also says, without being asked, what it noticed while it was in there: text under
    4.5:1 against the colour actually painted behind it, text clipped with nothing declaring
@@ -525,6 +549,17 @@ be nothing, because pointing at what you just changed is the most common thing y
 
 It is not an id. A scope appearing in four cells of a specimen grid tags all four, and
 `read` reports each of them.
+
+**Name it for what it is, not where it sits.** `totals`, `heading`, `cta` — a role
+survives the layout moving and `right-column` does not, and the name is what you type six
+turns later, once the column is on the left. These are also the words you and the user
+use pointing at the screen, so pick ones a person would say out loud.
+
+**A manifest scope is always a tag; a tag is usually not a manifest scope.** That is the
+asymmetry above said once more, because one other place says `scopes` and means the
+manifest kind specifically: a design exporting `specimens` can attribute its knobs to one
+competing candidate with a `scopes` array, and only a declared scope can be attributed.
+`references/specimens.md` has it.
 
 That is the contract. **The five control types and their fields are in
 `references/controls.md`** — along with how many knobs the design space wants and how to
