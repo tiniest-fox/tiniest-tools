@@ -25,6 +25,15 @@ export type MenuOption<T> = {
   disabled?: boolean
   /** Names the choice, so the list is scannable by shape as well as by word. */
   icon?: GlyphName
+  /**
+   * What choosing this row would *do*, set against the right edge — the same
+   * label-and-value split the cells use, turned on its side.
+   *
+   * Only worth a word when the rows differ in more than which one is on:
+   * picking a viewport is picking a viewport, but picking a worktree either
+   * follows a gallery that is up or waits for one to start.
+   */
+  note?: string
 }
 
 export type CellProps = {

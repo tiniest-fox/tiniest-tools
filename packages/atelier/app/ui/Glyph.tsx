@@ -72,6 +72,9 @@ export type GlyphName =
   // reads as "done" at 13px without a word beside it.
   | 'copy'
   | 'check'
+  // The Worktree cell. Two lines of work off one history, which is the thing
+  // being switched between — the checkout, not the branch name on it.
+  | 'branch'
 
 export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
   return (
@@ -90,6 +93,15 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
         </g>
       )}
       {name === 'check' && <path d="M2.5 8.6 6.2 12.3 13.5 4.4" {...stroke} />}
+      {name === 'branch' && (
+        <g {...stroke}>
+          <circle cx="4.6" cy="3.6" r="1.7" />
+          <circle cx="4.6" cy="12.4" r="1.7" />
+          <circle cx="11.4" cy="3.6" r="1.7" />
+          <path d="M4.6 5.3v5.4" />
+          <path d="M11.4 5.3v1.3a2.4 2.4 0 0 1-2.4 2.4H7a2.4 2.4 0 0 0-2.4 2.4" />
+        </g>
+      )}
       {name === 'frame' && (
         <g {...stroke}>
           <rect x="1.5" y="3" width="13" height="9.5" rx="1" />

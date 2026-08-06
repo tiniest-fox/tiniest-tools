@@ -189,3 +189,17 @@ recommendation in this very repo, and the note has the probes to redo.
 
 **Settles when:** the same round gets carried to the same host by hand often enough to be a
 chore — or a host gets chosen for some other reason and the upload is a few lines on top.
+
+## A gallery the switcher started dies with the one that started it, silently
+
+`galleries()` (`src/lib/galleries.ts`) kills its children from `dev`'s shutdown, which is the
+right default — a detached gallery nobody can Ctrl-C is worse. But the tab you are *in* may be
+one of those children. Stop the first gallery while looking at the second and the page stays up,
+looking healthy, until the next navigation fails.
+
+Cheap fix on the chrome side rather than the process side: the switcher already refetches on
+window focus, so the same fetch failing against your own origin is the signal, and a line in the
+header saying which gallery went away is enough. Do not make the child outlive the parent to
+avoid this — `notes/2026-08/switching-checkouts.md` records why ownership is where it is.
+
+**Settles when:** someone loses a page this way and cannot tell what happened.

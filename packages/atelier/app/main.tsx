@@ -25,6 +25,7 @@ import { decodeValues, loadPrefs, loadValues, storePrefs, storeValues } from './
 import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
 import { exported } from './lib/exported'
+import { fetchWorktrees, openWorktree, type Worktree } from './lib/worktrees'
 import { Grid } from './ui/Grid'
 import { Header, type Screen } from './ui/header/Header'
 import { StudiesIndex } from './ui/Index'
@@ -577,6 +578,71 @@ function App() {
     [say],
   )
 
+  /*
+   * The other checkouts, and going to one.
+   *
+   * Refetched on focus as well as at mount, because the list has a second author:
+   * a gallery can be started or stopped in a terminal, and a worktree added or
+   * removed, while this page sits there. Coming back to the tab is the cheapest
+   * honest moment to ask again.
+   *
+   * Staleness here is cosmetic by construction. It only changes the word on the
+   * row — the server re-probes before it starts anything, so a row that says
+   * "start" over a gallery someone has since brought up attaches to that one.
+   */
+  const [worktrees, setWorktrees] = useState<Worktree[]>([])
+  const [opening, setOpening] = useState<string | null>(null)
+
+  useEffect(() => {
+    let live = true
+    const refresh = (): void => {
+      void fetchWorktrees().then((found) => {
+        if (live) setWorktrees(found)
+      })
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      live = false
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+
+  const here = worktrees.find((wt) => wt.current)
+
+  const worktreeOptions = worktrees.map((wt) => ({
+    label: wt.branch,
+    value: wt.root,
+    // What the row would do, not what it is: the interesting difference between
+    // two checkouts here is whether picking one is a navigation or a wait.
+    note: wt.current ? undefined : opening === wt.root ? 'starting' : wt.url ? 'live' : 'start',
+    // While one is starting, the others are held rather than removed — the same
+    // rule the rail follows everywhere else.
+    disabled: opening !== null,
+  }))
+
+  const goWorktree = (root: string): void => {
+    const target = worktrees.find((wt) => wt.root === root)
+    if (target === undefined || target.current) return
+
+    if (target.url !== null) {
+      window.location.href = target.url
+      return
+    }
+
+    setOpening(root)
+    say(`Starting the gallery for ${target.branch}…`)
+    openWorktree(root).then(
+      (gallery) => {
+        window.location.href = gallery
+      },
+      (err: unknown) => {
+        setOpening(null)
+        say(err instanceof Error ? err.message : `Could not open ${target.branch}`, 'error')
+      },
+    )
+  }
+
   const copyPrompt = () => {
     // Named `ref` rather than `round`: the round itself is already in scope, and
     // this is the string a CLI ref would be written as.
@@ -616,6 +682,10 @@ function App() {
         screen={screen}
         studyTitle={study?.title ?? null}
         summary={summary}
+        worktrees={worktreeOptions}
+        worktree={here?.root ?? ''}
+        worktreeLabel={here?.branch ?? '—'}
+        onWorktree={goWorktree}
         viewport={viewport}
         viewports={viewportOptions}
         viewportLabel={viewport === 0 ? 'Full' : String(viewport)}

@@ -15,6 +15,7 @@ import {
   type Design,
   type Round,
 } from '../lib/paths.ts'
+import { listWorktrees, liveWorktrees } from '../lib/worktrees.ts'
 
 const VIRTUAL_ID = 'virtual:atelier-manifest'
 const RESOLVED_ID = '\0' + VIRTUAL_ID
@@ -36,11 +37,23 @@ const JSX_DEV_ID = 'react/jsx-dev-runtime'
 export type SavePayload = { designId: string; values: Values; savedDir: string; name: string }
 export type OnSaved = (payload: SavePayload) => Promise<string | null> | string | null
 
+/**
+ * Give me the URL of the gallery for this checkout, starting one if it has to.
+ *
+ * The same seam as `onSaved`, for the same reason and against a heavier
+ * dependency: `atelier dev` answers this by attaching to a running gallery or
+ * spawning one, and no other command answers it at all. Null is "this server
+ * cannot open galleries" rather than a failure — an `export` build and `shot`'s
+ * ephemeral server both have nothing to spawn *from*.
+ */
+export type OpenWorktree = (root: string) => Promise<string> | null
+
 export type AtelierPluginOptions = {
   dir: string
   /** Absolute path to the generated Tailwind entry — see src/vite/config.ts. */
   cssEntry: string
   onSaved: OnSaved
+  openWorktree: OpenWorktree
   /**
    * One round, or every round in the repo when omitted. Only `atelier export`
    * passes it, and the reason is that **a build is whole-program where the dev
@@ -329,7 +342,8 @@ function buildManifest(dir: string, only: Round | null, served: boolean): string
 /** A save request, believed only as far as it has been checked. */
 type SaveRequest = { designId: string; values: Values; shot: boolean }
 
-async function readSaveRequest(req: IncomingMessage): Promise<SaveRequest> {
+/** The whole request body as a JSON object. An empty body is an empty object. */
+async function readBody(req: IncomingMessage, what: string): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = []
   for await (const chunk of req) {
     if (typeof chunk === 'string') chunks.push(Buffer.from(chunk, 'utf8'))
@@ -338,7 +352,12 @@ async function readSaveRequest(req: IncomingMessage): Promise<SaveRequest> {
 
   const text = Buffer.concat(chunks).toString('utf8')
   const body: unknown = JSON.parse(text === '' ? '{}' : text)
-  if (!isRecord(body)) throw new Error('save body must be an object')
+  if (!isRecord(body)) throw new Error(`${what} body must be an object`)
+  return body
+}
+
+async function readSaveRequest(req: IncomingMessage): Promise<SaveRequest> {
+  const body = await readBody(req, 'save')
 
   const designId = body['designId']
   if (typeof designId !== 'string') throw new Error('save body needs a designId')
@@ -447,6 +466,66 @@ async function save(
 }
 
 /**
+ * The other checkouts, and where their galleries are.
+ *
+ * Read fresh per request rather than cached at boot, because both halves of the
+ * answer move under a long-lived server: worktrees are added and removed, and a
+ * gallery is started or stopped in a terminal this process cannot see.
+ */
+async function worktreesRoute(dir: string, res: ServerResponse): Promise<void> {
+  try {
+    const worktrees = await liveWorktrees(dir)
+    sendJson(res, 200, {
+      worktrees: worktrees.map((wt) => ({
+        root: wt.root,
+        branch: wt.branch,
+        current: wt.current,
+        url: wt.url,
+      })),
+    })
+  } catch (err) {
+    sendJson(res, 500, { error: messageOf(err) })
+  }
+}
+
+/**
+ * Open the gallery for another checkout, starting it if it is not up.
+ *
+ * **The requested path is checked against the list, never trusted.** Any page in
+ * the browser can POST to a dev server on localhost, and the hook behind this
+ * starts a process — so the only paths reachable through it are the checkouts
+ * this repository already has, each of which already holds an `.atelier/`. A
+ * path that is not one of them is a 404 rather than an error, because from the
+ * caller's side there is nothing there.
+ */
+async function openRoute(
+  dir: string,
+  openWorktree: OpenWorktree,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    const root = (await readBody(req, 'open'))['root']
+    if (typeof root !== 'string') throw new Error('open body needs a root')
+
+    const known = listWorktrees(dir).find((wt) => wt.root === root)
+    if (known === undefined) {
+      sendJson(res, 404, { ok: false, error: `not a worktree of this repository: ${root}` })
+      return
+    }
+
+    const pending = openWorktree(known.root)
+    if (pending === null) {
+      throw new Error('this gallery cannot start another — run `atelier dev` in that worktree')
+    }
+
+    sendJson(res, 200, { ok: true, url: await pending })
+  } catch (err) {
+    sendJson(res, 500, { ok: false, error: messageOf(err) })
+  }
+}
+
+/**
  * Output folders live alongside designs, so saving a JSON or a PNG must not
  * look like the design set changed.
  */
@@ -484,6 +563,7 @@ export function atelierPlugin({
   dir,
   cssEntry,
   onSaved,
+  openWorktree,
   only = null,
 }: AtelierPluginOptions): Plugin {
   // Which of the two import forms the manifest may use. Read off the resolved
@@ -551,6 +631,29 @@ export function atelierPlugin({
         res.setHeader('content-type', 'application/json')
         res.setHeader('cache-control', 'no-store')
         res.end(JSON.stringify({ atelier: true, dir }))
+      })
+      /*
+       * The other checkouts of this repository, and a way into them.
+       *
+       * A gallery is bound to one checkout — see `src/lib/worktrees.ts` — so the
+       * chrome switches between galleries rather than merging them, and these two
+       * routes are the whole of what it needs: which checkouts there are, and the
+       * URL of the one you picked.
+       */
+      server.middlewares.use('/__atelier/worktrees', (req, res, next) => {
+        if (req.method !== 'GET') {
+          next()
+          return
+        }
+        void worktreesRoute(dir, res)
+      })
+      server.middlewares.use('/__atelier/open', (req, res, next) => {
+        if (req.method !== 'POST') {
+          next()
+          return
+        }
+        // Answers its own failures with a 500 body, like `save` above.
+        void openRoute(dir, openWorktree, req, res)
       })
       server.middlewares.use('/__atelier/preview', previewRoute(dir))
       server.middlewares.use('/__atelier/save', (req, res, next) => {

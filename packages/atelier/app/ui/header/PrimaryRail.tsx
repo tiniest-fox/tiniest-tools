@@ -8,7 +8,8 @@ import type { MenuOption, Screen } from './Cell'
 export type { MenuOption, Screen }
 
 /**
- * The strip of cells across the top — library, set, prompt, viewport, zoom.
+ * The strip of cells across the top — worktree, library, set, prompt, viewport,
+ * zoom.
  *
  * Was `Header` until the header grew a second strip below it; the composition
  * moved up to `./Header.tsx` and this kept the cells.
@@ -17,6 +18,26 @@ export type PrimaryRailProps = {
   screen: Screen
   studyTitle: string | null
   summary: string
+  /**
+   * The other checkouts of this repository, if there are any.
+   *
+   * Outermost of everything the rail names — a checkout holds a collection holds
+   * a study — so it sits first, and picking one leaves this gallery for another
+   * origin rather than changing anything on this page. A gallery is bound to one
+   * checkout, which is why this is a switch and not a filter; see
+   * `app/lib/worktrees.ts`.
+   *
+   * Empty when there is nothing to choose between — one checkout, or an export —
+   * and the cell is then absent rather than inert. That is the locked-panel case
+   * from `notes/2026-07/the-exhibit.md` rather than the viewport one: a second
+   * worktree does not appear and disappear while you use the page, so nothing
+   * can jump under a pointer already moving.
+   */
+  worktrees: MenuOption<string>[]
+  /** The current checkout: which row is ticked, and what the cell reads. */
+  worktree: string
+  worktreeLabel: string
+  onWorktree: (root: string) => void
   viewport: number
   viewports: MenuOption<number>[]
   viewportLabel: string
@@ -51,6 +72,10 @@ export function PrimaryRail({
   screen,
   studyTitle,
   summary,
+  worktrees,
+  worktree,
+  worktreeLabel,
+  onWorktree,
   viewport,
   viewports,
   viewportLabel,
@@ -92,6 +117,28 @@ export function PrimaryRail({
           </span>
         }
       />
+
+      {/* Before Collection, because it contains it: this checkout's studies are
+          what the rest of the rail is about. */}
+      {worktrees.length > 1 && (
+        <Cell
+          label="Worktree"
+          value={worktreeLabel}
+          icon="branch"
+          steady
+          caret
+          on={menu.open === 'worktree'}
+          onClick={() => menu.toggle('worktree')}
+        >
+          {menu.open === 'worktree' && (
+            <Dropdown
+              options={worktrees}
+              value={worktree}
+              onSelect={pick('worktree', onWorktree)}
+            />
+          )}
+        </Cell>
+      )}
 
       {/* Gone in an export, which holds one round: the library is a choice
           between studies and there is nothing to choose between. */}

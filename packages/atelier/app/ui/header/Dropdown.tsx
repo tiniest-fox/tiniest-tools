@@ -27,6 +27,7 @@ export function Dropdown<T extends string | number>({
           <span className="at-menu__tick">{option.value === value ? '›' : ''}</span>
           {option.icon && <Glyph name={option.icon} size={13} />}
           <span>{option.label}</span>
+          {option.note && <span className="at-menu__note">{option.note}</span>}
         </button>
       ))}
     </div>

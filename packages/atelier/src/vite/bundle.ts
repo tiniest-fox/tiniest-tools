@@ -160,10 +160,17 @@ function inlineAll(emitted: Emitted): string {
 }
 
 export async function bundleGallery(dir: string, only: Round): Promise<Bundled> {
-  // Never called: the save route it belongs to is a dev-server middleware, and a
-  // built document has no server behind it. Saving is the one thing an export
-  // cannot do, whichever mode it is in.
-  const base = createViteConfig({ dir, port: 0, onSaved: () => null, only })
+  // Neither is ever called: both belong to dev-server middlewares, and a built
+  // document has no server behind it. Saving is the one thing an export cannot
+  // do, whichever mode it is in, and an export holds one round of one checkout —
+  // there is no second gallery for it to reach.
+  const base = createViteConfig({
+    dir,
+    port: 0,
+    onSaved: () => null,
+    openWorktree: () => null,
+    only,
+  })
 
   // Serial. They share a Tailwind entry and a cache directory, and the second
   // build reading a half-written one is a failure nobody would enjoy diagnosing.

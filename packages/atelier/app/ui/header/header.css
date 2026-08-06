@@ -209,6 +209,22 @@ button.at-cell[data-on]:hover {
   color: var(--accent);
 }
 
+/*
+ * Against the right edge, with a gap the label can never close — the note says
+ * what the row would do, and it has to stay legible as a second column rather
+ * than reading as the tail of the name beside it.
+ */
+.at-menu__note {
+  margin-left: auto;
+  padding-left: var(--space-16);
+  color: var(--ink-faint);
+}
+
+.at-menu__item[data-on] .at-menu__note,
+.at-menu__item:hover:not(:disabled) .at-menu__note {
+  color: var(--ink-dim);
+}
+
 /* Named by shape, not emphasised — the label is still what you read. */
 .at-menu__item .at-glyph {
   flex: 0 0 auto;

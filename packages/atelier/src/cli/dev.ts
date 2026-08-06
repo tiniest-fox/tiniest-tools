@@ -1,8 +1,10 @@
 import path from 'node:path'
 import type { Browser } from 'playwright'
 import { asString, parseArgs } from '../lib/args.ts'
+import { galleries } from '../lib/galleries.ts'
 import { discover, requireAtelierDir } from '../lib/paths.ts'
 import { clearRunning, findRunning, noteRunning } from '../lib/running.ts'
+import { listWorktrees } from '../lib/worktrees.ts'
 import type { Hooks } from '../vite/server.ts'
 import { startServer } from '../vite/server.ts'
 import { captureDesign } from './shot.ts'
@@ -49,7 +51,20 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   const studies = discover(dir)
 
   const browser = lazyBrowser()
-  const hooks: Hooks = {}
+
+  /*
+   * The Worktree cell's other half.
+   *
+   * A gallery is bound to one *checkout*, not one directory — the aliases, the
+   * Tailwind sources and the bare-specifier fallback all come from it, so a
+   * design that imports the branch's components only renders truthfully under a
+   * server booted in the branch's worktree. So the chrome switches between
+   * galleries rather than merging them, and this is what it switches *to*: an
+   * existing one where there is one, a new child where there is not.
+   */
+  const sisters = galleries((line) => console.log(line))
+
+  const hooks: Hooks = { onOpenWorktree: (root) => sisters.open(root) }
 
   const { server, url, port } = await startServer({
     dir,
@@ -105,6 +120,15 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
     console.log(`  Nothing to show yet — run \`atelier new <study>\` in another shell.\n`)
   }
 
+  // Only when there is a choice to make. The cell is hidden in the chrome under
+  // the same condition, so the banner and the header agree about whether this
+  // repository has more than one checkout worth looking at.
+  const others = listWorktrees(dir).filter((wt) => !wt.current)
+  if (others.length > 0) {
+    console.log(`  other checkouts: ${others.map((wt) => wt.branch).join(', ')}`)
+    console.log(`  the Worktree cell opens one, starting its gallery if it has none\n`)
+  }
+
   if (flags['open'] === true) {
     const { spawn } = await import('node:child_process')
     const opener =
@@ -120,6 +144,9 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
     // a server on its way down. A crash still strands it, which is why the probe
     // confirms identity rather than trusting the file.
     clearRunning(dir)
+    // Only the ones this process started. A gallery it merely attached to
+    // belongs to whoever ran it and outlives this one.
+    sisters.closeAll()
     await browser.close()
     await server.close()
     process.exit(0)

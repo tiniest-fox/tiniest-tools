@@ -359,6 +359,13 @@ so read it before writing one and again before opening the next.
    Leaving it up also makes `atelier read` quicker, because it attaches to the running
    gallery instead of booting its own.
 
+   **A gallery is one checkout, and every command follows the one you are in.** A round
+   living in another git worktree is not in this gallery and not in `atelier list` — a
+   design there imports that branch's code, and only a server booted there resolves it.
+   The chrome's Worktree cell is the user's way across: it opens that checkout's gallery,
+   starting one if it has none. You have no equivalent, so to *work* on a round in
+   another worktree, run the CLI with that worktree as the working directory.
+
    **Say which knobs are the question**, and which are a detail riding along — the panel
    draws the two identically, so nothing on screen tells them apart.
    `references/comparing.md` says why that one sentence decides what gets answered.
