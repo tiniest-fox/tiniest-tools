@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { asString, type FlagValue, parseArgs } from '../lib/args.ts'
 import { discover, requireAtelierDir, resolveRef, type Round, type Study } from '../lib/paths.ts'
+import { TARGETS, targetFrom } from '../publish/index.ts'
+import { keyFor, repoName } from '../publish/naming.ts'
 import { bundleGallery } from '../vite/bundle.ts'
 import { savedValues } from './brief.ts'
 import { makePassword, seal } from './seal.ts'
@@ -41,7 +43,9 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   // a generated password, not the newest round behind the password "checkout".
   // An explicit `--password=…` is unaffected: an inline value is read before
   // this list is consulted.
-  const { flags, positional } = parseArgs(argv, { booleans: ['tweakable', 'password'] })
+  const { flags, positional } = parseArgs(argv, {
+    booleans: ['tweakable', 'password', ...TARGETS.map((t) => t.flag)],
+  })
   const dir = requireAtelierDir(cwd)
   const studies = discover(dir)
 
@@ -53,6 +57,16 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
 
   const tweakable = flags['tweakable'] === true
   const password = passwordFrom(flags['password'])
+
+  // Before the build, not after. Bundling a round takes long enough that
+  // discovering the login expired at the end of it is a minute spent to be told
+  // something that was knowable at the start.
+  const target = targetFrom((flag) => flags[flag] === true)
+  if (target !== null) {
+    const why = await target.blocked()
+    if (why !== null) throw new Error(`cannot publish to ${target.flag}: ${why}`)
+  }
+
   const out = outFile({
     dir,
     cwd,
@@ -82,10 +96,23 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
 
   if (password !== null) {
     console.log(`\n  password  ${password}`)
-    console.log(`  it is held nowhere but here — export again to change it\n`)
-  } else {
-    console.log('')
+    console.log(`  it is held nowhere but here — export again to change it`)
   }
+
+  if (target !== null) {
+    const repo = repoName(cwd)
+    const key = keyFor(repo, study, round)
+    console.log(`\n  publishing to ${target.flag} — ${key}`)
+    const url = await target.send({ file: out, key, bucket: asString(flags['bucket']) })
+    console.log(`  ${url}`)
+    if (password === null) {
+      // Worth one line. An open export on a public URL is readable by anyone
+      // who finds it, and the flag that fixes it is one word.
+      console.log(`  anyone with the link can read it — add --password to seal it`)
+    }
+  }
+
+  console.log('')
 }
 
 /**

@@ -413,6 +413,14 @@ so read it before writing one and again before opening the next.
    against someone determined: whoever holds the file can guess at it forever, and
    the only way to change the password is to export again.
 
+   `--r2` puts it on the internet and prints the link. It goes through the account
+   holder's own `wrangler login`, so atelier never holds a credential, and it does the
+   one-time setup itself — creating the bucket and turning on public reading. Every
+   round lands at the same shape of address, `<repo>/<study>-<round>.html`, so a link
+   is guessable, stable when the round is republished, and unchanged but for its host
+   if the bucket ever moves. **Pair it with `--password`** unless the round is one you
+   would be happy for a stranger to read.
+
    A machine that unlocks one is offered the chance to be remembered for a week, so a
    round under review is not a password hunt every morning. What it keeps is the
    derived key rather than the password — same access to that one file, nothing
