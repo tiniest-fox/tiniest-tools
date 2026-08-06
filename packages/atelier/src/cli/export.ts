@@ -105,7 +105,14 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
     const key = keyFor(repo, study, round)
     const bucket = bucketFrom(asString(flags['bucket']), cwd, dir)
     console.log(`\n  publishing to ${target.flag} — ${bucket}/${key}`)
-    const url = await target.send({ file: out, key, bucket })
+    const url = await target.send({
+      file: out,
+      key,
+      bucket,
+      note: (text) => {
+        console.log(`  ${text}`)
+      },
+    })
     console.log(`  ${url}`)
     if (password === null) {
       // Worth one line. An open export on a public URL is readable by anyone

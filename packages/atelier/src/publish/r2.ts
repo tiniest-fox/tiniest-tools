@@ -95,7 +95,7 @@ export const r2: Target = {
     return null
   },
 
-  async send({ file, key, bucket }) {
+  async send({ file, key, bucket, note }) {
     const base = await ensure(bucket)
 
     // `--remote` is not optional. Without it wrangler writes to a *local*
@@ -115,8 +115,60 @@ export const r2: Target = {
     ])
     if (!put.ok) throw new Error(`wrangler could not write ${bucket}/${key}:\n${put.out.trim()}`)
 
-    return `${base}/${key}`
+    const url = `${base}/${key}`
+    await waitForLive(url, note)
+    return url
   },
+}
+
+/** How long to wait for a just-enabled bucket to start serving. */
+const LIVE_WAIT = 60_000
+const LIVE_GAP = 2_000
+
+/**
+ * Hold the link back until it works.
+ *
+ * `dev-url enable` returns before the edge is serving. Measured on the first
+ * publish to a new bucket: the object was already in R2 — pulled back byte for
+ * byte — while the public URL answered 401 for about twenty seconds. Everything
+ * had succeeded and the link was still dead.
+ *
+ * That is the worst moment for it. A link is handed straight to somebody, and
+ * the one who opens it first is the one who sees the 401 and reports the feature
+ * broken. Waiting costs the person publishing a few seconds; not waiting costs
+ * the person reading it their only impression.
+ *
+ * Only the first publish to a bucket ever pays: the enablement is what
+ * propagates, not the object, so afterwards this returns on its first look.
+ *
+ * A timeout is not a failure. The upload is done and the URL is right — it is
+ * the edge that is slow, and a round that is genuinely published should not be
+ * reported as an error because Cloudflare took longer than a minute.
+ */
+async function waitForLive(url: string, note: (text: string) => void): Promise<void> {
+  const until = Date.now() + LIVE_WAIT
+  let announced = false
+
+  while (Date.now() < until) {
+    try {
+      // Sequential on purpose. The lint rule wants concurrent promises, which is
+      // the opposite of a retry: each look only means anything after the last
+      // one failed, and firing thirty at once would ask a slow edge thirty
+      // questions in the same instant.
+      // oxlint-disable-next-line no-await-in-loop
+      const res = await fetch(url, { method: 'HEAD' })
+      if (res.ok) return
+    } catch {
+      // A network hiccup here is not worth distinguishing from a slow edge —
+      // both mean "not yet", and the loop is already bounded.
+    }
+    if (!announced) {
+      note('waiting for the bucket to start serving…')
+      announced = true
+    }
+    // oxlint-disable-next-line no-await-in-loop
+    await new Promise((wake) => setTimeout(wake, LIVE_GAP))
+  }
 }
 
 /**
