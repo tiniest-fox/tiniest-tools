@@ -52,8 +52,15 @@ export const r2: Target = {
     const version = await wrangler(['--version'])
     if (!version.ok) return 'wrangler is not installed — `npm i -g wrangler`, then `wrangler login`'
 
+    // **`wrangler whoami` exits 0 when nobody is logged in.** It prints "You are
+    // not authenticated" and returns success, so an exit code alone says ready
+    // when it is not — and the cost of believing it is a round bundled in full
+    // before the upload fails. What it says has to be read, not just whether it
+    // ran. Measured against wrangler 4.119.
     const who = await wrangler(['whoami'])
-    if (!who.ok) return 'wrangler is installed but not logged in — run `wrangler login`'
+    if (!who.ok || /not authenticated/i.test(who.out)) {
+      return 'wrangler is installed but not logged in — run `wrangler login`'
+    }
     return null
   },
 
