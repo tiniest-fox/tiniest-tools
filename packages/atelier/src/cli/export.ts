@@ -3,7 +3,7 @@ import path from 'node:path'
 import { asString, type FlagValue, parseArgs } from '../lib/args.ts'
 import { discover, requireAtelierDir, resolveRef, type Round, type Study } from '../lib/paths.ts'
 import { TARGETS, targetFrom } from '../publish/index.ts'
-import { keyFor, repoName } from '../publish/naming.ts'
+import { bucketFor, keyFor, ownerName, repoName } from '../publish/naming.ts'
 import { bundleGallery } from '../vite/bundle.ts'
 import { savedValues } from './brief.ts'
 import { makePassword, seal } from './seal.ts'
@@ -102,8 +102,9 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   if (target !== null) {
     const repo = repoName(cwd)
     const key = keyFor(repo, study, round)
-    console.log(`\n  publishing to ${target.flag} — ${key}`)
-    const url = await target.send({ file: out, key, bucket: asString(flags['bucket']) })
+    const bucket = bucketFrom(asString(flags['bucket']), cwd)
+    console.log(`\n  publishing to ${target.flag} — ${bucket}/${key}`)
+    const url = await target.send({ file: out, key, bucket })
     console.log(`  ${url}`)
     if (password === null) {
       // Worth one line. An open export on a public URL is readable by anyone
@@ -113,6 +114,31 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   }
 
   console.log('')
+}
+
+/**
+ * Which bucket a publish writes to.
+ *
+ * `--bucket` first, because it is the answer to every case the default cannot
+ * serve: a name already held by a stranger, an owner S3 will not accept, a team
+ * that keeps its exports somewhere decided years ago.
+ *
+ * Without a remote there is no owner, and a default with no owner in it is
+ * `atelier-exports` — a name so guessable that on S3's global namespace it is
+ * either already taken or about to be, by someone who is not you. Refusing is
+ * the honest answer: the flag is one word, and the alternative is publishing
+ * under a name nobody can keep.
+ */
+function bucketFrom(flag: string | undefined, cwd: string): string {
+  if (flag !== undefined && flag !== '') return flag
+
+  const owner = ownerName(cwd)
+  if (owner === null) {
+    throw new Error(
+      'no git remote, so there is no owner to name a bucket after — pass --bucket <name>',
+    )
+  }
+  return bucketFor(owner)
 }
 
 /**

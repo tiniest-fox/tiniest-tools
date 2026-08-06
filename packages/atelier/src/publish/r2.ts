@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { DEFAULT_BUCKET } from './naming.ts'
 import type { Target } from './target.ts'
 
 const run = promisify(execFile)
@@ -59,10 +58,7 @@ export const r2: Target = {
   },
 
   async send({ file, key, bucket }) {
-    // R2 namespaces buckets per account, so a shared default is safe here in a
-    // way it would not be on S3. See `naming.ts`.
-    const name = bucket ?? DEFAULT_BUCKET
-    const base = await ensure(name)
+    const base = await ensure(bucket)
 
     // `--remote` is not optional. Without it wrangler writes to a *local*
     // simulator and exits zero, so the publish reports success, prints a URL,
@@ -72,14 +68,14 @@ export const r2: Target = {
       'r2',
       'object',
       'put',
-      `${name}/${key}`,
+      `${bucket}/${key}`,
       '--file',
       file,
       '--content-type',
       'text/html; charset=utf-8',
       '--remote',
     ])
-    if (!put.ok) throw new Error(`wrangler could not write ${name}/${key}:\n${put.out.trim()}`)
+    if (!put.ok) throw new Error(`wrangler could not write ${bucket}/${key}:\n${put.out.trim()}`)
 
     return `${base}/${key}`
   },

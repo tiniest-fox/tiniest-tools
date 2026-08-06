@@ -36,7 +36,8 @@ const HELP = `
   atelier export [ref] [--tweakable]         the round as one HTML file that runs anywhere
                                              — the real gallery, no Node, no checkout, no server
                      [--password]            seal it behind a password that ships inside the file
-                     [--r2]                  publish it, and print the link — via your own wrangler login
+                     [--r2] [--bucket <name>]  publish it, and print the link — via your own wrangler login
+                                             — one bucket per owner, named after the git remote
   atelier note [ref] "<text>"                write down what was decided, for that brief
   atelier list                               what exists
   atelier init                               set up .atelier/ without creating a study

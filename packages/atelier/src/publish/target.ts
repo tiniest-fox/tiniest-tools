@@ -34,7 +34,7 @@ export type Target = {
    * provider lets you compute the public address from the bucket name, and one
    * that is guessed at is a link that 404s after everything else succeeded.
    */
-  send: (input: { file: string; key: string; bucket: string | undefined }) => Promise<string>
+  send: (input: { file: string; key: string; bucket: string }) => Promise<string>
 }
 
 /**

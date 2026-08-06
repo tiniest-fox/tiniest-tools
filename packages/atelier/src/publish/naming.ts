@@ -24,20 +24,21 @@ import type { Round, Study } from '../lib/paths.ts'
  * so a publish from one would silently land under a different name — a bug that
  * looks like nothing at all until two people compare links.
  */
-export function repoName(cwd: string): string {
-  const git = (args: string[]): string | null => {
-    try {
-      return execFileSync('git', args, {
-        cwd,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim()
-    } catch {
-      return null
-    }
+/** git, or `null` when it fails — which includes "there is no remote". */
+function git(cwd: string, args: string[]): string | null {
+  try {
+    return execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    return null
   }
+}
 
-  const remote = git(['remote', 'get-url', 'origin'])
+export function repoName(cwd: string): string {
+  const remote = git(cwd, ['remote', 'get-url', 'origin'])
   if (remote !== null && remote !== '') {
     // Both shapes of remote end in the repository's name, with or without .git.
     const tail = remote
@@ -47,7 +48,7 @@ export function repoName(cwd: string): string {
     if (tail !== undefined && tail !== '') return slug(tail)
   }
 
-  const common = git(['rev-parse', '--git-common-dir'])
+  const common = git(cwd, ['rev-parse', '--git-common-dir'])
   if (common !== null && common !== '')
     return slug(path.basename(path.dirname(path.resolve(cwd, common))))
 
@@ -85,12 +86,72 @@ export function keyFor(repo: string, study: Study, round: Round): string {
   return `${repo}/${slug(study.slug)}-${slug(round.name)}.html`
 }
 
+/** What every default bucket is called, before the owner is appended. */
+const PREFIX = 'atelier-exports'
+
 /**
- * The bucket, and the one piece of this that cannot be standardised.
- *
- * **S3 bucket names are globally unique; R2's are per account.** So a shared
- * default like `atelier-exports` is fine on R2 and will simply be taken on S3 —
- * by a stranger, years ago. A target that can default it says so; the rest have
- * to be told, and being told is not a failure of the design.
+ * S3 forbids these at the end of a bucket name; each is reserved for something
+ * else it can address. R2 has no such rule — but a name that works on one and
+ * not the other is not a shared naming scheme, so the strictest ruleset wins or
+ * the standardisation is a fiction.
  */
-export const DEFAULT_BUCKET = 'atelier-exports'
+const RESERVED_TAILS = ['-s3alias', '--ol-s3', '--x-s3', '--table-s3', '.mrap', '-an']
+
+/** S3's ceiling, and the only length anything here has to fit inside. */
+const MAX_BUCKET = 63
+
+/**
+ * The account or organisation the remote belongs to, or `null` without one.
+ *
+ * Everything before the repository and after the host, so `acme/checkout` gives
+ * `acme` and a nested GitLab group gives `group-subgroup`. That is the part that
+ * is globally unique and the part a team shares — the repository adds nothing to
+ * uniqueness and would cost a bucket, a public hostname and a setup each.
+ */
+export function ownerName(cwd: string): string | null {
+  const remote = git(cwd, ['remote', 'get-url', 'origin'])
+  if (remote === null || remote === '') return null
+
+  const parts = remote
+    .replace(/\.git$/, '')
+    .replace(/^[a-z+]+:\/\//i, '')
+    .replace(/^[^@]+@/, '')
+    .split(/[:/]/)
+    .filter((part) => part !== '')
+
+  // host, then owner…, then repository. Both ends are dropped.
+  const owner = parts.slice(1, -1)
+  return owner.length === 0 ? null : slug(owner.join('-'))
+}
+
+/**
+ * The bucket a round is published to by default.
+ *
+ * **One per owner, not per repository.** The owner is what is globally unique,
+ * so it is all the name needs to stop a stranger holding it — and on R2 the
+ * public hostname is a property of the *bucket*, so one per repository would
+ * mean a different `pub-<hash>.r2.dev` for every repository and the one-time
+ * setup repeated each time. One bucket gives one hostname and one setup, with
+ * repositories kept apart by the key instead. Expiry survives that: both
+ * providers scope lifecycle rules by key prefix, so a repository can still be
+ * given its own.
+ *
+ * Throws rather than mangling. A name S3 will refuse is better said now, in a
+ * sentence naming the flag that fixes it, than sent and rejected with an API
+ * error nobody can act on — and quietly altering somebody's bucket name to make
+ * it legal is worse than either.
+ */
+export function bucketFor(owner: string): string {
+  const name = `${PREFIX}--${owner}`
+
+  if (name.length > MAX_BUCKET) {
+    throw new Error(
+      `"${name}" is ${String(name.length)} characters and a bucket may be ${String(MAX_BUCKET)} — pass --bucket <name>`,
+    )
+  }
+  const tail = RESERVED_TAILS.find((reserved) => name.endsWith(reserved))
+  if (tail !== undefined) {
+    throw new Error(`"${name}" ends with "${tail}", which S3 reserves — pass --bucket <name>`)
+  }
+  return name
+}

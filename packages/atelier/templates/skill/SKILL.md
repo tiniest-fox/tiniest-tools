@@ -421,6 +421,15 @@ so read it before writing one and again before opening the next.
    if the bucket ever moves. **Pair it with `--password`** unless the round is one you
    would be happy for a stranger to read.
 
+   The bucket is **one per owner**, named after the git remote —
+   `atelier-exports--<owner>` — and created in the account already logged in, so it is
+   theirs and not atelier's. One bucket rather than one per repository because R2
+   gives each bucket its own public hostname, and repositories are kept apart by the
+   key instead; expiry still works per repository, since lifecycle rules are scoped by
+   key prefix. `--bucket <name>` overrides it, which is the answer when a name is
+   already taken, when there is no remote to name one after, or when a team keeps its
+   exports somewhere already decided.
+
    A machine that unlocks one is offered the chance to be remembered for a week, so a
    round under review is not a password hunt every morning. What it keeps is the
    derived key rather than the password — same access to that one file, nothing
