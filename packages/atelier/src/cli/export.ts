@@ -3,7 +3,8 @@ import path from 'node:path'
 import { asString, type FlagValue, parseArgs } from '../lib/args.ts'
 import { discover, requireAtelierDir, resolveRef, type Round, type Study } from '../lib/paths.ts'
 import { TARGETS, targetFrom } from '../publish/index.ts'
-import { bucketFor, keyFor, ownerName, repoName } from '../publish/naming.ts'
+import { bucketFor, inventBucket, keyFor, ownerName, repoName } from '../publish/naming.ts'
+import { rememberBucket, rememberedBucket } from '../publish/remember.ts'
 import { bundleGallery } from '../vite/bundle.ts'
 import { savedValues } from './brief.ts'
 import { makePassword, seal } from './seal.ts'
@@ -102,7 +103,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   if (target !== null) {
     const repo = repoName(cwd)
     const key = keyFor(repo, study, round)
-    const bucket = bucketFrom(asString(flags['bucket']), cwd)
+    const bucket = bucketFrom(asString(flags['bucket']), cwd, dir)
     console.log(`\n  publishing to ${target.flag} — ${bucket}/${key}`)
     const url = await target.send({ file: out, key, bucket })
     console.log(`  ${url}`)
@@ -129,16 +130,25 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
  * the honest answer: the flag is one word, and the alternative is publishing
  * under a name nobody can keep.
  */
-function bucketFrom(flag: string | undefined, cwd: string): string {
+function bucketFrom(flag: string | undefined, cwd: string, dir: string): string {
   if (flag !== undefined && flag !== '') return flag
 
   const owner = ownerName(cwd)
-  if (owner === null) {
-    throw new Error(
-      'no git remote, so there is no owner to name a bucket after — pass --bucket <name>',
-    )
-  }
-  return bucketFor(owner)
+  if (owner !== null) return bucketFor(owner)
+
+  // No remote, so no owner — and no collaborators either, since there is
+  // nothing for anyone to clone. So a name is invented rather than demanded,
+  // and written down, because the half of this that matters is that the *same*
+  // one comes back tomorrow.
+  const held = rememberedBucket(dir)
+  if (held !== null) return held
+
+  const made = inventBucket()
+  rememberBucket(dir, made)
+  console.log(`\n  no git remote, so this repo gets a bucket of its own:`)
+  console.log(`    ${made}`)
+  console.log(`  written to .atelier/atelier.config.json — it will not change again`)
+  return made
 }
 
 /**

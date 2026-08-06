@@ -406,7 +406,8 @@ so read it before writing one and again before opening the next.
    space rather than just be shown the answer.
 
    `--password` seals it: the file is encrypted and asks for a password before it
-   will render, and the command prints the password once. Reach for it when a round
+   will render, and the command prints the password once — four words,
+   `visa-unpaired-wagon-outspoken`, because it gets read down a phone and typed back. Reach for it when a round
    is going somewhere you do not control — a link, a shared drive, an inbox that
    forwards. The gate is inside the file, so it holds wherever the file goes,
    including off a disk. It is a lock against someone who should not wander in, not
@@ -423,7 +424,9 @@ so read it before writing one and again before opening the next.
 
    The bucket is **one per owner**, named after the git remote —
    `atelier-exports--<owner>` — and created in the account already logged in, so it is
-   theirs and not atelier's. One bucket rather than one per repository because R2
+   theirs and not atelier's. A repo with no remote has no owner to be named after, so
+   one is invented — `atelier-exports--barn-tableful-survivor` — and written to
+   `.atelier/atelier.config.json` so it never changes again. One bucket rather than one per repository because R2
    gives each bucket its own public hostname, and repositories are kept apart by the
    key instead; expiry still works per repository, since lifecycle rules are scoped by
    key prefix. `--bucket <name>` overrides it, which is the answer when a name is

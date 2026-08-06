@@ -1,5 +1,6 @@
 import { webcrypto } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
+import { phrase } from '../lib/phrase.ts'
 import { MARK_HALF, MARK_PATH, MARK_RIGHT } from './mark.ts'
 
 /**
@@ -15,9 +16,6 @@ import { MARK_HALF, MARK_PATH, MARK_RIGHT } from './mark.ts'
  * unlocking, in the time it takes them to let go of the return key.
  */
 const ITERATIONS = 600_000
-
-/** Crockford's alphabet: no `I`, `L`, `O` or `U`, so nothing reads as something else. */
-const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
 /**
  * How long a machine may remember an export it has already been let into.
@@ -40,22 +38,33 @@ const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const KEEP_DAYS = 7
 
 /**
+ * How many words a generated password is.
+ *
+ * Four, which is 51.7 bits — about 3,600 GPU-years at the rate 600k iterations
+ * allows, against the median guess. Three would be 38.8 and fall in an
+ * afternoon, which is the whole reason this is a named constant with an
+ * argument attached rather than a number inline.
+ *
+ * The bar is not "unbreakable". It is that guessing costs more than asking
+ * somebody for the link, and four words clears that by a wide margin.
+ */
+const PASSWORD_WORDS = 4
+
+/**
  * A password to hand out with the link.
  *
  * Generated rather than asked for, because a typed one is the failure: the
- * attack this has to survive is somebody running a wordlist against the file at
- * their leisure, and `design123` does not survive it however many iterations sit
- * on top. Sixty bits does, and stays short enough to read down a phone.
+ * attack this survives or does not is somebody running a wordlist against the
+ * file at their leisure, and `design123` does not survive it however many
+ * iterations sit on top.
  *
- * Grouped into fours for the same reason a card number is — it is going to be
- * read aloud at least once.
+ * Words rather than characters because of what happens to it next — it gets
+ * pasted under a link, read down a phone, typed back with a letter wrong. The
+ * list is chosen so every word is told apart by its first three letters, which
+ * is what makes that last one recoverable.
  */
 export function makePassword(): string {
-  const bytes = webcrypto.getRandomValues(new Uint8Array(12))
-  // 256 is a whole number of alphabets, so the low five bits are unbiased and
-  // there is nothing to reject and redraw.
-  const chars = Array.from(bytes, (b) => ALPHABET[b & 31] ?? '0').join('')
-  return `${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}`
+  return phrase(PASSWORD_WORDS)
 }
 
 /**

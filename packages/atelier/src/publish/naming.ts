@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { phrase } from '../lib/phrase.ts'
 import path from 'node:path'
 import type { Round, Study } from '../lib/paths.ts'
 
@@ -122,6 +123,36 @@ export function ownerName(cwd: string): string | null {
   // host, then owner…, then repository. Both ends are dropped.
   const owner = parts.slice(1, -1)
   return owner.length === 0 ? null : slug(owner.join('-'))
+}
+
+/**
+ * How many words name a bucket that has no owner to be named after.
+ *
+ * Three, where a password takes four, and the difference is the point: a bucket
+ * name is a namespace, not a secret. It has to be unlikely to collide with a
+ * stranger's, which 12.9 bits a word settles at three, and it has to be short
+ * enough to sit in a URL. Nobody is guessing it to get in — the gate does that
+ * job, and the bucket being found is not the same as it being readable.
+ */
+const BUCKET_WORDS = 3
+
+/**
+ * A bucket name for a repository with no remote.
+ *
+ * **Generated once and written down, never re-rolled.** A fresh name per publish
+ * would leave a new bucket behind every time and scatter the links across them,
+ * so this is only half the feature — `rememberBucket` is the other half, and one
+ * without the other is worse than neither.
+ *
+ * Refusing was the previous behaviour and it was too strict. The objection was
+ * that a name nobody can keep is worse than an error, which is true of a
+ * guessable default like `atelier-exports` and not true of this: it is unique,
+ * it is in the account that made it, and it is recorded. There is also nobody to
+ * disagree with — a repository with no remote has no collaborators, because
+ * there is nothing for them to clone.
+ */
+export function inventBucket(): string {
+  return `${PREFIX}--${phrase(BUCKET_WORDS)}`
 }
 
 /**
