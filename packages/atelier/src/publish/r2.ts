@@ -17,6 +17,28 @@ async function wrangler(args: string[]): Promise<{ ok: boolean; out: string }> {
 }
 
 /**
+ * The sentence in wrangler's output a person can act on.
+ *
+ * It reports failure over several lines — a banner, the API path, the reason,
+ * an invitation to file a bug, where the log went — and only one of them says
+ * what to do. The reason is the line after the `✘ [ERROR]` banner and before the
+ * blank one, so that is what is lifted; anything unrecognised falls back to the
+ * whole thing, because a long message beats a confidently wrong short one.
+ */
+function gist(out: string): string {
+  const lines = out
+    // Wrangler colours its output, and the escape codes make every match miss.
+    .replace(/\[[\d;]*m/g, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+
+  const at = lines.findIndex((line) => line.includes('[ERROR]'))
+  const reason = at < 0 ? undefined : lines.slice(at + 1).find((line) => !line.startsWith('If you'))
+  return reason ?? lines.join(' ').slice(0, 300)
+}
+
+/**
  * Everything a failed child process left behind.
  *
  * Kept whole rather than reduced to a message, because wrangler says the useful
@@ -61,6 +83,15 @@ export const r2: Target = {
     if (!who.ok || /not authenticated/i.test(who.out)) {
       return 'wrangler is installed but not logged in — run `wrangler login`'
     }
+
+    // Logged in is not the same as able to publish. R2 has to be switched on for
+    // the account before any of it answers — a first-time account is logged in,
+    // authorised, and still cannot create a bucket. The cheapest question that
+    // distinguishes them is to ask R2 something, so this asks for the bucket
+    // list and hands back whatever it objected to rather than guessing which
+    // objection it was.
+    const reach = await wrangler(['r2', 'bucket', 'list'])
+    if (!reach.ok) return `R2 did not answer — ${gist(reach.out)}`
     return null
   },
 
