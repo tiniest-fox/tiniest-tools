@@ -87,6 +87,24 @@ export function keyFor(repo: string, study: Study, round: Round): string {
   return `${repo}/${slug(study.slug)}-${slug(round.name)}.html`
 }
 
+/**
+ * One shot's path inside the bucket.
+ *
+ * Beside the round's own export rather than beneath it: the same repository
+ * prefix, the same `<study>-<round>` stem, then which design and `.png`.
+ * Somebody holding the link to a round can work out the link to a picture of one
+ * of its designs, which is the whole reason both keys are built in this file
+ * instead of at the two call sites.
+ *
+ * `stem` is the filename `shot` already settled on, without its extension. That
+ * is what carries a `--specimen` or `--sweep` qualifier through to the bucket,
+ * and it is what stops a sheet and a single specimen of the same design
+ * overwriting each other up there the way the suffix stops them doing it on disk.
+ */
+export function shotKeyFor(repo: string, study: Study, round: Round, stem: string): string {
+  return `${repo}/${slug(study.slug)}-${slug(round.name)}-${slug(stem)}.png`
+}
+
 /** What every default bucket is called, before the owner is appended. */
 const PREFIX = 'atelier-exports'
 

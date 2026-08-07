@@ -39,6 +39,16 @@ export type Target = {
     key: string
     bucket: string
     /**
+     * The MIME type to serve it as.
+     *
+     * Said by the caller rather than sniffed from the extension, because a
+     * bucket serves whatever it was told and there is no second chance: an
+     * export sent as `application/octet-stream` downloads instead of opening,
+     * and a PNG sent as `text/html` does the same. The command knows what it
+     * built, so it is the one that says.
+     */
+    type: string
+    /**
      * Somewhere to say what is taking so long.
      *
      * A target does not print — `.oxlintrc.json` keeps `no-console` on outside

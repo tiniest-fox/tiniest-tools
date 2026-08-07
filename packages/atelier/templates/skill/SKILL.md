@@ -452,6 +452,59 @@ so read it before writing one and again before opening the next.
    already taken, when there is no remote to name one after, or when a team keeps its
    exports somewhere already decided.
 
+   **`atelier shot <ref> --r2` publishes a picture** to the same bucket, at
+   `<repo>/<study>-<round>-<design>.png`, so it sits beside the round's own export and
+   the link is guessable from it. It takes the same `--bucket`, and it publishes the
+   file `shot` just wrote, whatever qualified it — a `--sweep` sheet, one `--specimen`,
+   a `--scope` crop or a `--set` combination all go up as captured.
+
+   **It renders for a person, because that is who opens a link.** Every other default
+   on `shot` is priced for an agent reading the picture back, and the two that would
+   cost a human something move: the capture is taken at `--dpr 2` rather than 1, and a
+   contact sheet is no longer squeezed to fit one agent-sized image — a three-value
+   sweep of a page design comes back with each tile at full size instead of a 2.6×
+   downscale of each. Name `--dpr` or shoot without `--r2` to get the cheap picture
+   back. Expect a published sheet to be several thousand pixels wide and a few hundred
+   KB; that is the right size for something someone clicks to zoom, and the wrong size
+   to read back into a conversation.
+
+   **It is for putting a picture in a pull request**, which is the one place an export
+   cannot go: the link serves `image/png`, so `![](<url>)` renders inline in a
+   description, a comment or an issue, where an HTML attachment is a download prompt at
+   best. That is also the honest reason it exists rather than dragging the PNG into the
+   comment box — dragging needs hands, and an agent that has just shot a design has
+   none.
+
+   ```
+   atelier shot checkout-flow/v2/ledger --r2
+   ```
+
+   Three things to know before leaning on the link.
+
+   **The key is stable, so republishing rewrites what an already-posted comment shows.**
+   There is no date and no content hash in it — not the width, not the specimen, not the
+   day. Shooting that design again with `--r2` replaces the object at the same address
+   the moment the command returns, with no propagation delay to hide behind. What that
+   means for a comment posted yesterday depends on a cache you do not control: a reader
+   may get today's picture, or the old one if whatever proxies images for that host is
+   still holding it. You cannot tell which, which is worse than either. Treat a
+   published shot as *the current picture of that design*, never as a record of what a
+   review saw. When you need the record, `--out` it somewhere with a name of your own
+   and attach the file.
+
+   **It cannot be sealed.** A gate rides inside an exported HTML file; a PNG has nowhere
+   to put one, so the link is the whole of the access control and anyone who finds it
+   can read it. `--password` does not apply here and there is no substitute.
+
+   **The ref has to name a design.** A bare ref shoots a whole round, and six pictures
+   should not reach a public bucket because a word was left out. `atelier shot
+   checkout-flow --r2` refuses and prints the ref it wanted.
+
+   Prefer `atelier export` whenever the reader could open an HTML file. It ships the
+   round live and on its saved values, where a shot is a picture of the declared
+   defaults unless `--set` says otherwise — so a link to a *round* is worth more than a
+   link to a picture of one, wherever both are possible.
+
    A machine that unlocks one is offered the chance to be remembered for a week, so a
    round under review is not a password hunt every morning. What it keeps is the
    derived key rather than the password — same access to that one file, nothing
@@ -781,6 +834,7 @@ atelier shot <ref> --sweep gap=8,16,24     one labelled sheet comparing a knob's
 atelier shot <ref> --full                  full-page capture, past the fold
 atelier shot <ref> --width 390 --dpr 2     a phone frame / retina, when detail is the subject
 atelier shot <ref> --out <dir>             write the PNGs somewhere other than .shots/
+atelier shot <ref>/<design> --r2           publish that one PNG and print the link
 atelier proof <path> [--as <name>]         one throwaway file rendering a real component
                                            no study, no round — see atelier-proof skill
 atelier proof                              what is on the proof, and how to clear it

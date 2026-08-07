@@ -21,6 +21,7 @@ atelier proof src/ui/UserCard.tsx     seeds .atelier/proof/user-card.tsx
 atelier check proof/user-card         does it render? any console errors? — exits non-zero
 atelier read proof/user-card          what is actually on screen, as text — do this first
 atelier shot proof/user-card          a PNG, when you need to see it
+atelier shot proof/user-card --r2     …and a link to it, for a pull request
 rm .atelier/proof/user-card.tsx       done
 ```
 
@@ -133,6 +134,40 @@ file at the root of `.atelier/`, and import it from the proof.
 
 Mock the wire, not the hook. Stub `fetch` and let the real client decode the response — a
 stubbed hook will happily render a state the server cannot produce.
+
+## Putting one in a pull request
+
+`--r2` publishes the PNG and prints a link, through the account holder's own `wrangler
+login`. It serves `image/png`, so `![](<url>)` renders inline in a description, a comment
+or an issue — which is what makes it the way to show a reviewer the component you just
+changed. Dragging the file into the comment box does the same thing and needs hands; this
+does not.
+
+```
+atelier shot proof/user-card --r2
+```
+
+It renders at `--dpr 2` rather than the usual 1, because a link is opened by a person on
+a real screen rather than read back into a conversation. That also makes the PNG left in
+`.shots/` the expensive one — shoot without `--r2` when you are the one looking.
+
+**The picture outlives the proof, and that is the point.** You delete the file when you
+have looked, so the link is the only thing left — nothing can regenerate it, and nobody
+can check it against the source it came from. Say in the comment which commit it is a
+picture of, because the image cannot.
+
+**Republishing rewrites what an already-posted comment shows.** The key is
+`<repo>/proof-v1-<name>.png` — no date, no content hash — so it is the proof's *name*
+that decides the address. Proof the component again after a fix and the old comment
+silently updates, which is usually what you want while a pull request is open. Proof a
+*different* component under a name you have used before and that same old comment now
+shows something else entirely. Give a proof a name you will not reuse if its picture is
+going anywhere someone might scroll back to.
+
+**Anyone with the link can read it.** There is no password on a picture. A proof renders
+the real component against whatever you handed it, so publishing one publishes the
+fixture — invent the names, addresses and amounts rather than pasting a row out of a
+database. *Realistic* is what makes a proof true; *real* is what makes it a leak.
 
 ## Rules
 

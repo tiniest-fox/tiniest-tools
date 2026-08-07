@@ -17,12 +17,34 @@ import {
   withProof,
   type Design,
   type Round,
+  type Study,
 } from '../lib/paths.ts'
+import { TARGETS, targetFrom } from '../publish/index.ts'
+import { repoName, shotKeyFor } from '../publish/naming.ts'
+import type { Target } from '../publish/target.ts'
 import { startServer } from '../vite/server.ts'
+import { bucketFrom } from './bucket.ts'
 import { launch, watchPage } from './manifest.ts'
 import { problemsOf } from './problems.ts'
 
 const DEFAULTS = { width: 1280, height: 900, dpr: 1 }
+
+/**
+ * What a publish renders at instead, unless `--dpr` says otherwise.
+ *
+ * Every default on this command is priced for an agent, and a publish is the one
+ * call where that premise is wrong: the picture is going into a pull request, so
+ * a person on a retina display is the reader and a 1× render is visibly soft to
+ * them. `dev` already saves the user's PNG at 2 for exactly this reason — this
+ * is the same rule reaching the other command that produces a picture for a
+ * human.
+ *
+ * It changes the file on disk too, because there is only ever one render. That
+ * is the intended trade and not a leak: an agent that passed `--r2` was
+ * publishing rather than looking, and `--dpr 1` is there for anyone who wants
+ * the cheap picture back.
+ */
+const PUBLISHED_DPR = 2
 
 /**
  * The two `__atelier*` arrays are set by app/frame.tsx, inside the page. They
@@ -300,8 +322,29 @@ async function scopeBox(page: Page, scope: string): Promise<Box | null> {
   return { x, y, width: box.right - x + MARGIN, height: box.bottom - y + MARGIN }
 }
 
-/** The widest a contact sheet is worth making: past this an agent's reader downscales anyway. */
+/**
+ * The widest a contact sheet is worth making: past this an agent's reader
+ * downscales anyway.
+ *
+ * It is a cap on the *sheet*, so it lands on the tiles — three 1280px pages
+ * tiled inside it come back about 490px each, a 2.6× downscale, which is the
+ * point when one image has to answer "which value of this knob". A publish lifts
+ * it, because nobody looking at a pull request asked for that trade.
+ */
 const SHEET_WIDTH = 1568
+
+/**
+ * How a contact sheet is composed, as distinct from what is on it.
+ *
+ * `dpr` is here because the tiles arrive as finished PNGs and go in at their own
+ * pixel size, so a 2× capture is 2560 CSS px wide inside the sheet document. The
+ * sheet's own chrome — the gap, the caption, the hairline round each tile — is
+ * written in the same units, and at that point a 12px caption beside a 2560px
+ * picture is a caption nobody can read. Everything the sheet draws is multiplied
+ * by the same number the pictures already were, so the composition is identical
+ * and only its density changes.
+ */
+type Sheet = { capped: boolean; dpr: number }
 
 /** `--sweep pad=sm,md,lg` — one knob, the values to walk it through. */
 function sweepFrom(raw: string | undefined): { key: string; values: ScalarValue[] } | null {
@@ -337,6 +380,7 @@ async function captureSweep(
   base: Omit<CaptureOptions, 'out'>,
   sweep: { key: string; values: ScalarValue[] },
   out: string,
+  capped: boolean,
 ): Promise<Capture> {
   const errors: string[] = []
   const tiles: { label: string; data: string }[] = []
@@ -363,7 +407,7 @@ async function captureSweep(
     fs.rmSync(tile, { force: true })
   }
 
-  return tileSheet(browser, tiles, out, errors)
+  return tileSheet(browser, tiles, out, errors, { capped, dpr: base.dpr })
 }
 
 /**
@@ -379,6 +423,7 @@ async function tileSheet(
   tiles: { label: string; data: string }[],
   out: string,
   errors: string[],
+  sheet: Sheet,
 ): Promise<Capture> {
   const cols = Math.min(
     tiles.length,
@@ -386,9 +431,13 @@ async function tileSheet(
   )
   const page = await browser.newPage({
     viewport: { width: SHEET_WIDTH, height: 900 },
+    // 1 whatever the captures were taken at. The tiles are already-rendered PNGs
+    // at whatever `--dpr` asked for, and they go in at their own pixel size — so
+    // scaling this page as well would double the density of the labels against
+    // the pictures and change nothing about the pictures themselves.
     deviceScaleFactor: 1,
   })
-  await page.setContent(sheetHtml(tiles, cols))
+  await page.setContent(sheetHtml(tiles, cols, sheet))
   fs.mkdirSync(path.dirname(out), { recursive: true })
   // The grid, not the page: `fullPage` would pad the sheet out to the viewport
   // height, and on a row of short crops that is mostly blank pixels — which an
@@ -417,6 +466,7 @@ async function captureSpecimens(
   base: Omit<CaptureOptions, 'out'>,
   names: string[],
   out: string,
+  capped: boolean,
 ): Promise<Capture> {
   const errors: string[] = []
   const tiles: { label: string; data: string }[] = []
@@ -436,7 +486,7 @@ async function captureSpecimens(
     fs.rmSync(tile, { force: true })
   }
 
-  return tileSheet(browser, tiles, out, errors)
+  return tileSheet(browser, tiles, out, errors, { capped, dpr: base.dpr })
 }
 
 /**
@@ -489,7 +539,17 @@ async function specimenNames(
   }
 }
 
-function sheetHtml(tiles: { label: string; data: string }[], cols: number): string {
+function sheetHtml(
+  tiles: { label: string; data: string }[],
+  cols: number,
+  { capped, dpr }: Sheet,
+): string {
+  // Every measurement the sheet draws, in the units the tiles came in at.
+  const pad = 16 * dpr
+  const type = 12 * dpr
+  const rule = dpr
+  const caption = 6 * dpr
+
   const cells = tiles
     .map(
       ({ label, data }) => `<figure>
@@ -500,15 +560,19 @@ function sheetHtml(tiles: { label: string; data: string }[], cols: number): stri
     .join('')
 
   return `<style>
-    body { margin: 0; padding: 16px; background: #fafafa;
-           color: #3f3f46; font: 12px ui-monospace, Menlo, monospace; }
+    body { margin: 0; padding: ${pad}px; background: #fafafa;
+           color: #3f3f46; font: ${type}px ui-monospace, Menlo, monospace; }
     /* Tracks that can be their content's width but are allowed to shrink below
        it, and a grid that is only as wide as it needs to be. Three 1280px pages
        still compress to fit the sheet; four 308px widgets leave the sheet 1264
        wide instead of 1568 with 900px of nothing in it, which an agent would
        have paid for. */
+    /* max-width is the whole cap. Without it the grid is max-content — every
+       tile at its own pixel size, nothing scaled — and main grows past the
+       viewport, which is fine because the screenshot targets main rather than
+       the page. That is the uncapped sheet a publish gets. */
     main { display: grid; grid-template-columns: repeat(${cols}, minmax(0, max-content));
-           gap: 16px; width: max-content; max-width: 100%; }
+           gap: ${pad}px; width: max-content; max-width: ${capped ? '100%' : 'none'}; }
     figure { margin: 0; }
     /* max-width, never width. A tile wider than its column is scaled down — a
        1280px page has to be. A tile *narrower* than its column is left alone: a
@@ -517,62 +581,181 @@ function sheetHtml(tiles: { label: string; data: string }[], cols: number): stri
        design. This is the whole difference between tiling pages and tiling
        widgets, and it is one word. */
     img { display: block; max-width: 100%; height: auto;
-          border: 1px solid #e4e4e7; }
-    figcaption { padding-top: 6px; }
+          border: ${rule}px solid #e4e4e7; }
+    figcaption { padding-top: ${caption}px; }
   </style><main>${cells}</main>`
 }
 
-type Target = { round: Round; design: Design }
+/**
+ * One design to photograph, and where it came from.
+ *
+ * The study is carried alongside the round because a publish needs it for the
+ * key — and because deriving it back from the round afterwards would mean
+ * searching for the round that produced a shot we already had in hand.
+ */
+type Subject = { study: Study; round: Round; design: Design }
 
-const targetsOf = (round: Round): Target[] => round.designs.map((design) => ({ round, design }))
+const subjectsOf = (study: Study, round: Round): Subject[] =>
+  round.designs.map((design) => ({ study, round, design }))
+
+/**
+ * Which designs a ref asks for, and whether it went all the way down to one.
+ *
+ * A bare ref means the latest round, which is almost always the one you are
+ * working in; naming one narrows to it, down to a single design.
+ *
+ * There used to be an `--all` that swept every round in the repo. It is gone,
+ * and the reason is worth keeping: it was read *before* the positional, so
+ * `shot example-field-states --all` ignored the ref beside it and shot
+ * everything — which is why `check:examples` was doing double the work it needed
+ * across two invocations that each swept the lot. Shooting by ref costs one boot
+ * per round and says which round you meant, which was the whole of what the flag
+ * was for.
+ *
+ * `named` rides alongside the list because it cannot be recovered from it: a
+ * round holding one design produces the same one-element list as a ref that
+ * picked that design out by name, and a publish has to tell those apart.
+ */
+function subjectsFrom(
+  studies: Study[],
+  ref: string | undefined,
+): { subjects: Subject[]; named: boolean } {
+  const newest = studies[0]
+  if (newest === undefined) {
+    throw new Error('no designs found — run `atelier new <study>` first')
+  }
+  if (ref === undefined) return { subjects: subjectsOf(newest, newest.latest), named: false }
+
+  const found = resolveRef(studies, ref)
+  if (found === null) throw new Error(`no study or design matching "${ref}"`)
+  // Name the round, not just the study: a bare ref silently means the latest
+  // one, so "not found" is confusing without saying where it looked.
+  if (found.missing !== null) {
+    throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
+  }
+  return found.design === null
+    ? { subjects: subjectsOf(found.study, found.round), named: false }
+    : { subjects: [{ study: found.study, round: found.round, design: found.design }], named: true }
+}
+
+/**
+ * One picture, sent, and the link printed.
+ *
+ * The file on disk is still the artifact and this is a copy of it. There is only
+ * ever one render, so the published picture cannot disagree with the local one —
+ * a `--sweep` sheet, one `--specimen`, a `--scope` crop and a `--set`
+ * combination all go up as whatever the capture produced.
+ *
+ * What `--r2` does change is two *defaults*, and it changes them for the file on
+ * disk too: the capture is taken at `PUBLISHED_DPR`, and a contact sheet is not
+ * capped to `SHEET_WIDTH`. Both of those numbers are priced for an agent reading
+ * the result, and this is the one call where the reader is a person. Naming
+ * either flag outranks it.
+ *
+ * **It publishes the defaults unless `--set` said otherwise.** `atelier shot`
+ * has never read `saved/` and this does not change that — what goes up is the
+ * image that was asked for, so what a shot shows stays the one sentence it
+ * already was. `atelier export` is the command that ships settled values, and it
+ * ships the gallery rather than a picture of one.
+ */
+async function publish({
+  target,
+  subject,
+  file,
+  bucket,
+  cwd,
+}: {
+  target: Target
+  subject: Subject
+  /** The PNG `shot` just wrote. Its basename is what the key is built from. */
+  file: string
+  bucket: string
+  cwd: string
+}): Promise<void> {
+  const stem = path.basename(file, '.png')
+  const key = shotKeyFor(repoName(cwd), subject.study, subject.round, stem)
+  console.log(`  publishing to ${target.flag} — ${bucket}/${key}`)
+
+  const link = await target.send({
+    file,
+    key,
+    bucket,
+    type: 'image/png',
+    note: (text) => {
+      console.log(`  ${text}`)
+    },
+  })
+
+  console.log(`  ${link}`)
+  // The asymmetry with `export --password`, said once and where it bites. A
+  // sealed export carries its gate inside the file; a picture has nowhere to put
+  // one, so the link is the whole of the access control there is.
+  console.log(`  anyone with the link can read it — a picture cannot be sealed`)
+  console.log('')
+}
 
 export async function shot(argv: string[], cwd: string): Promise<void> {
-  const { flags, positional } = parseArgs(argv, { booleans: ['full'] })
+  // The target flags are listed as booleans so `atelier shot --r2 checkout` puts
+  // the checkout round up rather than reading "checkout" as `--r2`'s value and
+  // shooting the newest round instead.
+  const { flags, positional } = parseArgs(argv, {
+    booleans: ['full', ...TARGETS.map((entry) => entry.flag)],
+  })
   const dir = requireAtelierDir(cwd)
 
   // Appended, so `studies[0]` still means the newest real round and a bare
   // `atelier shot` still shoots what you are working in.
   const studies = withProof(dir, discover(dir))
-  const newest = studies[0]
-  if (newest === undefined) {
-    throw new Error('no designs found — run `atelier new <study>` first')
-  }
 
   const overrides = overridesFrom(asList(flags['set']).map((pair) => String(pair)))
-  const ref = positional[0]
+  const { subjects, named } = subjectsFrom(studies, positional[0])
 
   /*
-   * A bare ref means the latest round, which is almost always the one you are
-   * working in; naming one narrows to it, down to a single design.
+   * Where the picture goes afterwards, if anywhere.
    *
-   * There used to be an `--all` that swept every round in the repo. It is gone,
-   * and the reason is worth keeping: it was read *before* the positional, so
-   * `shot example-field-states --all` ignored the ref beside it and shot
-   * everything — which is why `check:examples` was doing double the work it
-   * needed across two invocations that each swept the lot. Shooting by ref costs
-   * one boot per round and says which round you meant, which was the whole of
-   * what the flag was for.
+   * Both checks happen before the browser boots, for the reason `export` settles
+   * its target before bundling: an expired login is a message either way, and
+   * the only question is whether you waited through a render to read it.
+   *
+   * **A publish names one design.** A bare ref shoots a whole round, and putting
+   * six pictures on a public bucket should not be something you can do by
+   * leaving a word out. The rule is about the ref rather than the count — "there
+   * was only one design in the round, so it went up" is a rule that changes
+   * meaning the day somebody adds a second one.
    */
-  let targets: Target[]
-  if (ref !== undefined) {
-    const found = resolveRef(studies, ref)
-    if (found === null) throw new Error(`no study or design matching "${ref}"`)
-    // Name the round, not just the study: a bare ref silently means the
-    // latest one, so "not found" is confusing without saying where it looked.
-    if (found.missing !== null) {
-      throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
+  const target = targetFrom((flag) => flags[flag] === true)
+  if (target !== null) {
+    if (!named) {
+      const one = subjects[0]
+      const example =
+        one === undefined
+          ? `<study>/<design>`
+          : `${one.study.slug}/${one.round.name}/${one.design.name}`
+      throw new Error(
+        `--${target.flag} publishes one picture, so name the design:\n` +
+          `      atelier shot ${example} --${target.flag}`,
+      )
     }
-    targets =
-      found.design === null
-        ? targetsOf(found.round)
-        : [{ round: found.round, design: found.design }]
-  } else {
-    targets = targetsOf(newest.latest)
+    const why = await target.blocked()
+    if (why !== null) throw new Error(`cannot publish to ${target.flag}: ${why}`)
   }
 
+  /*
+   * Read after the target, because the target moves two of them.
+   *
+   * Every default here is priced for an agent reading the result — 1× pixels,
+   * and a contact sheet capped at the width past which an agent's reader
+   * downscales anyway. A publish is the one call where the reader is a person,
+   * so both stop being savings and start being damage: a soft picture, and on a
+   * tiled sheet a real 2.6× downscale of every tile.
+   *
+   * Only the *defaults* move. `--dpr 1 --r2` still publishes the cheap picture,
+   * because someone who names the number has said what they want.
+   */
   const width = Number(asString(flags['width']) ?? DEFAULTS.width)
   const height = Number(asString(flags['height']) ?? DEFAULTS.height)
-  const dpr = Number(asString(flags['dpr']) ?? DEFAULTS.dpr)
+  const dpr = Number(asString(flags['dpr']) ?? (target === null ? DEFAULTS.dpr : PUBLISHED_DPR))
+  const capped = target === null
   const scope = asString(flags['scope']) ?? null
   const only = asString(flags['specimen']) ?? null
   const sweep = sweepFrom(asString(flags['sweep']))
@@ -600,7 +783,7 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
 
   try {
     browser = await launch()
-    for (const { round, design } of targets) {
+    for (const { round, design } of subjects) {
       const outDir = outFlag === undefined ? round.shotsDir : path.resolve(cwd, outFlag)
       // A specimen and a sweep each qualify what the file shows, so both are
       // said in its name — otherwise the second shot of the day overwrites the
@@ -650,9 +833,9 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
       // output is a review of a design, so a fast blur is worth nothing.
       // oxlint-disable-next-line eslint/no-await-in-loop
       const capture = await (sweep !== null
-        ? captureSweep(browser, options, sweep, out)
+        ? captureSweep(browser, options, sweep, out, capped)
         : specimens.length > 0
-          ? captureSpecimens(browser, options, specimens, out)
+          ? captureSpecimens(browser, options, specimens, out, capped)
           : captureDesign(browser, { ...options, out }))
       results.push(capture)
     }
@@ -664,6 +847,18 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
   console.log()
   printResults(results)
   console.log()
+
+  /*
+   * Nothing goes up when nothing came back. `strict` is on here, so a design
+   * that failed to render has already said why, and sending the stale PNG left
+   * on disk would put a picture of yesterday behind a link handed over today.
+   */
+  const subject = subjects[0]
+  const written = results[0]?.out ?? null
+  if (target !== null && subject !== undefined && written !== null) {
+    const bucket = bucketFrom(asString(flags['bucket']), cwd, dir)
+    await publish({ target, subject, file: written, bucket, cwd })
+  }
 
   /*
    * Non-zero when a capture was refused. This is the entry `notes/TODO.md` carried

@@ -63,6 +63,10 @@ const HELP = `
                  --specimen <name>    one exhibit of a design that produces several
                  --set dark=true      render one combination of the design's knobs
                  --sweep pad=sm,md,lg one sheet comparing a knob's values
+                 --r2 [--bucket <name>]  publish that PNG, and print the link
+                                      — renders at --dpr 2 and never shrinks a sheet:
+                                        the reader is a person, not an agent
+                                      — the ref must name a design; it cannot be sealed
 `
 
 /**

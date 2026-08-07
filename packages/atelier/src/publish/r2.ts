@@ -95,7 +95,7 @@ export const r2: Target = {
     return null
   },
 
-  async send({ file, key, bucket, note }) {
+  async send({ file, key, bucket, type, note }) {
     const base = await ensure(bucket)
 
     // `--remote` is not optional. Without it wrangler writes to a *local*
@@ -110,7 +110,7 @@ export const r2: Target = {
       '--file',
       file,
       '--content-type',
-      'text/html; charset=utf-8',
+      type,
       '--remote',
     ])
     if (!put.ok) throw new Error(`wrangler could not write ${bucket}/${key}:\n${put.out.trim()}`)
