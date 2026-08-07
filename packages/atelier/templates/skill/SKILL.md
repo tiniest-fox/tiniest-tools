@@ -481,16 +481,21 @@ so read it before writing one and again before opening the next.
 
    Three things to know before leaning on the link.
 
-   **The key is stable, so republishing rewrites what an already-posted comment shows.**
-   There is no date and no content hash in it — not the width, not the specimen, not the
-   day. Shooting that design again with `--r2` replaces the object at the same address
-   the moment the command returns, with no propagation delay to hide behind. What that
-   means for a comment posted yesterday depends on a cache you do not control: a reader
-   may get today's picture, or the old one if whatever proxies images for that host is
-   still holding it. You cannot tell which, which is worse than either. Treat a
-   published shot as *the current picture of that design*, never as a record of what a
-   review saw. When you need the record, `--out` it somewhere with a name of your own
-   and attach the file.
+   **Republishing does not reliably refresh a picture someone has already been shown.**
+   The key is stable — no date, no content hash, not the width and not the specimen — so
+   shooting that design again with `--r2` replaces the object at the same address the
+   moment the command returns. What a reader sees is a different question. A host that
+   renders images inline generally proxies them to a domain of its own first, GitHub
+   included, and then serves the copy it took: the comment you republished to fix goes
+   on showing the old picture. Post a new comment, or hang a throwaway `?v=2` on the
+   URL. Another republish is the one thing that will not help.
+
+   It cuts the other way too, and that is the half worth relying on least. A proxy is a
+   cache and not an archive, so it may re-fetch whenever it likes — an old comment is
+   *usually* frozen at what it was posted with, never guaranteed to be. So a published
+   shot is **the current picture of that design** and not a record of what a review saw.
+   When the record is the point, `--out` it under a name of your own and attach the
+   file, where nothing can replace it.
 
    **It cannot be sealed.** A gate rides inside an exported HTML file; a PNG has nowhere
    to put one, so the link is the whole of the access control and anyone who finds it
