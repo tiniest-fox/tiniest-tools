@@ -233,6 +233,32 @@
   --switch-h: 16px;
   --tweaks-w: 316px;
   --cell-measure: 5ch;
+  /*
+   * How much of a name the header will show before cutting it, in the cell and
+   * in the menu a cell opens.
+   *
+   * The rail's other values are ones the tool chose — Phone, 100%, Studies — and
+   * are short because it named them. A branch name is the one value someone else
+   * wrote, `spike/try-the-other-gutter` is an ordinary thing to call one, and
+   * without a cap it sets the width of the cell it sits in and of every row of
+   * the menu below it. Both are the same measure because they are the same name
+   * read twice; the full one is on the element's title either way.
+   *
+   * In `ch` for the reason --cell-measure is: it tracks the type rather than
+   * fighting it. Both are set on the element carrying the name, so both are that
+   * element's own ch — the header face in the cell, the rows' mono in the menu —
+   * and the two numbers differ because those faces do, not because the two
+   * places disagree about how much name is enough.
+   *
+   * --menu-name caps the label alone rather than the menu around it. It is what
+   * bounds the menu's width, since everything else in a row is fixed: the tick
+   * column, an optional glyph, and a note this tool wrote. Capping the box
+   * instead was tried first and the unit lied — `ch` on the menu is the face the
+   * box inherits, not the mono inside it, and 30 of them cut the name at twelve
+   * characters.
+   */
+  --cell-max: 15ch;
+  --menu-name: 24ch;
   --stage-inset: 28px;
   --split: 50%;
   /* How far the toast stands off the top of the window — the window, not the

@@ -134,6 +134,12 @@ button.at-cell[data-on]:hover {
 .at-cell__measure {
   display: inline-block;
   min-width: var(--cell-measure);
+  /* And a ceiling, for the one value the tool did not choose the length of — see
+     --cell-max. Harmless on the cells that cycle between words this tool wrote:
+     none of them comes near it, so nothing here is ever cut. */
+  max-width: var(--cell-max);
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: left;
   font-variant-numeric: tabular-nums;
 }
@@ -158,6 +164,9 @@ button.at-cell[data-on]:hover {
   top: 100%;
   left: 0;
   z-index: var(--z-menu);
+  /* Sized by its longest row, with the floor being the cell it hangs off so a
+     menu never comes out narrower than the thing that opened it. What stops a
+     branch name setting that width is --menu-name, on the label itself. */
   min-width: 100%;
   border: var(--rule) solid var(--line);
   border-top: 0;
@@ -210,11 +219,29 @@ button.at-cell[data-on]:hover {
 }
 
 /*
+ * The only part of a row that gives way, and the measure that decides how wide
+ * the menu can get. `min-width: 0` because a flex item will not otherwise shrink
+ * below its own content, and the row would push the menu wider rather than cut
+ * the name.
+ */
+.at-menu__label {
+  min-width: 0;
+  max-width: var(--menu-name);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
  * Against the right edge, with a gap the label can never close — the note says
  * what the row would do, and it has to stay legible as a second column rather
  * than reading as the tail of the name beside it.
+ *
+ * Which is also why it does not shrink: a note squeezed to `sta…` by a long name
+ * beside it would be the one word in the row you cannot reconstruct, while a cut
+ * branch name is still recognisably the branch you know.
  */
 .at-menu__note {
+  flex: 0 0 auto;
   margin-left: auto;
   padding-left: var(--space-16);
   color: var(--ink-faint);

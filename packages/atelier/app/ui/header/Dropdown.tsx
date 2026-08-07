@@ -22,11 +22,14 @@ export function Dropdown<T extends string | number>({
           className="at-menu__item"
           data-on={option.value === value || undefined}
           disabled={option.disabled}
+          /* The whole row, not the label: a name cut by the menu's ceiling has to
+             be readable in full from wherever the pointer already is. */
+          title={option.label}
           onClick={() => onSelect(option.value)}
         >
           <span className="at-menu__tick">{option.value === value ? '›' : ''}</span>
           {option.icon && <Glyph name={option.icon} size={13} />}
-          <span>{option.label}</span>
+          <span className="at-menu__label">{option.label}</span>
           {option.note && <span className="at-menu__note">{option.note}</span>}
         </button>
       ))}
