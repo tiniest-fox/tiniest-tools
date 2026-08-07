@@ -4,7 +4,7 @@ import { asString, parseArgs } from '../lib/args.ts'
 import { galleries } from '../lib/galleries.ts'
 import { discover, requireAtelierDir } from '../lib/paths.ts'
 import { clearRunning, findRunning, noteRunning } from '../lib/running.ts'
-import { listWorktrees } from '../lib/worktrees.ts'
+import { switchable } from '../lib/worktrees.ts'
 import type { Hooks } from '../vite/server.ts'
 import { startServer } from '../vite/server.ts'
 import { captureDesign } from './shot.ts'
@@ -121,9 +121,10 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   }
 
   // Only when there is a choice to make. The cell is hidden in the chrome under
-  // the same condition, so the banner and the header agree about whether this
-  // repository has more than one checkout worth looking at.
-  const others = listWorktrees(dir).filter((wt) => !wt.current)
+  // the same condition — both read `switchable`, so the banner and the header
+  // agree about which checkouts are worth looking at, not merely about how many
+  // exist.
+  const others = switchable(dir).filter((wt) => !wt.current)
   if (others.length > 0) {
     console.log(`  other checkouts: ${others.map((wt) => wt.branch).join(', ')}`)
     console.log(`  the Worktree cell opens one, starting its gallery if it has none\n`)

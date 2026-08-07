@@ -15,9 +15,10 @@
  * before anyone attaches to it.
  */
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { DIR, hostRoot } from './paths.ts'
+import { DIR, discover, hostRoot } from './paths.ts'
 import { findRunning } from './running.ts'
 
 /** One checkout that could hold a gallery. */
@@ -30,6 +31,14 @@ export type Worktree = {
   branch: string
   /** True for the checkout the asking server is itself serving. */
   current: boolean
+  /**
+   * True for the checkout git calls the repository's main worktree — the one the
+   * others were added from, and the baseline `switchable` reads them against.
+   *
+   * False on every row when git could not be asked, which is a list of one, so
+   * there is nothing to be a baseline for.
+   */
+  main: boolean
 }
 
 /** A worktree plus the gallery serving it right now, if there is one. */
@@ -98,7 +107,7 @@ export function listWorktrees(dir: string): Worktree[] {
   // it are ones where git could not be asked or did not answer about this
   // checkout. A directory name is always true of a worktree; a branch guessed
   // from nothing is not.
-  const here: Worktree = { root, dir, branch: path.basename(root), current: true }
+  const here: Worktree = { root, dir, branch: path.basename(root), current: true, main: false }
 
   let text: string
   try {
@@ -114,12 +123,18 @@ export function listWorktrees(dir: string): Worktree[] {
 
   const found = parse(text)
     .filter((record) => record.bare !== true)
-    .flatMap((record) => {
+    .flatMap((record, index) => {
       const wt = record.worktree
       if (wt === undefined) return []
       const atelier = path.join(wt, DIR)
       if (!fs.existsSync(atelier)) return []
-      return [{ root: wt, dir: atelier, branch: nameOf(record), current: same(wt, root) }]
+      // The main worktree is the first record git prints — part of the format
+      // rather than a guess, and the reason this reads an index instead of
+      // asking `rev-parse --git-common-dir` in a second call. Read before the
+      // checkouts without an `.atelier` are dropped, so a main that has none
+      // leaves the list with no baseline rather than promoting the next row.
+      const main = index === 0
+      return [{ root: wt, dir: atelier, branch: nameOf(record), current: same(wt, root), main }]
     })
 
   // Our own checkout has an .atelier by construction — we are serving it — but a
@@ -128,8 +143,104 @@ export function listWorktrees(dir: string): Worktree[] {
   return found.some((wt) => wt.current) ? found : [here, ...found]
 }
 
+function safeReaddir(dir: string): string[] {
+  try {
+    return fs.readdirSync(dir)
+  } catch {
+    return []
+  }
+}
+
 /**
- * The same list, each entry carrying the gallery serving it, or null.
+ * Everything a checkout's rounds render from, as a path and a hash of the file.
+ *
+ * Every `.tsx` in a round directory, not just the ones `discover` calls designs:
+ * a round's `shared.tsx` and its `_`-prefixed helpers are imported by the designs
+ * beside them, so a branch that touched only those has changed what every
+ * specimen in that round looks like. Filtering them out here would hide exactly
+ * the checkout most worth opening.
+ *
+ * The unit is one file, so a branch that edited a single design of a round main
+ * also has reads as loudly as one that added a whole round.
+ *
+ * Contents rather than mtimes, and that is not a preference: git rewrites mtimes
+ * on checkout, which is why a round's date lives in its directory name and not
+ * on disk (see `VERSION_RE` in `src/lib/paths.ts`). A worktree added this morning
+ * has today's mtime on every design it inherited unchanged.
+ *
+ * What this cannot see is the branch's own code. A design imports the components
+ * of the checkout it sits in — that is the whole reason a gallery is bound to one
+ * — so a worktree that changed only those renders differently and is not listed.
+ * Following imports out of `.atelier` to find that is a build, not a readdir, and
+ * the answer it would give is "the same round, against different code", which is
+ * a comparison the round would be made to hold rather than something to switch to.
+ */
+function roundMarks(dir: string): Set<string> {
+  const marks = new Set<string>()
+
+  // Flattened rather than nested two deep, because the study a round sits under
+  // says nothing here — a round's id already carries it.
+  for (const round of discover(dir).flatMap((study) => study.rounds)) {
+    for (const name of safeReaddir(round.dir)) {
+      if (!name.endsWith('.tsx')) continue
+      let body: Buffer
+      try {
+        body = fs.readFileSync(path.join(round.dir, name))
+      } catch {
+        // A directory named `.tsx`, or a file gone between the readdir and the
+        // read. Not something this checkout is offering either way.
+        continue
+      }
+      marks.add(`${round.id}/${name}:${createHash('sha1').update(body).digest('base64')}`)
+    }
+  }
+
+  return marks
+}
+
+/**
+ * The checkouts worth offering as somewhere to go.
+ *
+ * `listWorktrees` enumerates; this drops the rows that would say nothing. A
+ * worktree whose designs are all main's designs, unchanged, holds nothing you
+ * cannot already see from here — and with several worktrees open at once those
+ * rows are most of the list. What survives is the checkout you are in, the main
+ * one, and any checkout holding a file main does not have or has differently.
+ *
+ * Main stays whether or not it differs from itself, because it is the way back.
+ *
+ * **Deletion is not a difference.** A checkout that only removes designs is a
+ * subset of main's and is dropped: there is nothing there to look at, which is
+ * the only question this list answers.
+ *
+ * **No baseline means no filter.** Where `init` gitignored `.atelier/` the main
+ * checkout may hold none, and it is then not in the list at all — every other
+ * checkout's designs are its own by construction, so there is nothing to hide
+ * and this returns what it was given.
+ *
+ * Cost is a readdir walk and a hash per file, per checkout, and it is paid on
+ * every fetch because the answer moves when anyone saves. Tens of milliseconds
+ * across a handful of checkouts holding a few dozen rounds each, alongside a
+ * `findRunning` per row that answers over HTTP.
+ */
+export function switchable(dir: string): Worktree[] {
+  const all = listWorktrees(dir)
+
+  const main = all.find((wt) => wt.main)
+  if (main === undefined) return all
+
+  const theirs = roundMarks(main.dir)
+  const differs = (wt: Worktree): boolean =>
+    [...roundMarks(wt.dir)].some((mark) => !theirs.has(mark))
+
+  return all.filter((wt) => wt.current || wt.main || differs(wt))
+}
+
+/**
+ * The switcher's list, each entry carrying the gallery serving it, or null.
+ *
+ * `switchable` rather than `listWorktrees`, so a checkout that would only repeat
+ * main is never probed, never sent and never drawn.
  *
  * The current checkout is deliberately not probed. It is being served by the
  * process asking, so the answer is already known — and the caller with the best
@@ -141,11 +252,12 @@ export function listWorktrees(dir: string): Worktree[] {
  */
 export async function liveWorktrees(dir: string): Promise<LiveWorktree[]> {
   return Promise.all(
-    listWorktrees(dir).map(async (wt) => ({
+    switchable(dir).map(async (wt) => ({
       root: wt.root,
       dir: wt.dir,
       branch: wt.branch,
       current: wt.current,
+      main: wt.main,
       url: wt.current ? null : await findRunning(wt.dir),
     })),
   )

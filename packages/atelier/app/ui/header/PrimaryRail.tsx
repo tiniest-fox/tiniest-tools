@@ -27,11 +27,16 @@ export type PrimaryRailProps = {
    * checkout, which is why this is a switch and not a filter; see
    * `app/lib/worktrees.ts`.
    *
-   * Empty when there is nothing to choose between — one checkout, or an export —
-   * and the cell is then absent rather than inert. That is the locked-panel case
-   * from `notes/2026-07/the-exhibit.md` rather than the viewport one: a second
-   * worktree does not appear and disappear while you use the page, so nothing
-   * can jump under a pointer already moving.
+   * Holds the checkouts worth going to rather than all of them: one whose
+   * designs are all main's, unchanged, is not listed, because picking it would
+   * show you what you are already looking at. `src/lib/worktrees.ts` decides it.
+   *
+   * Empty when there is nothing to choose between — one checkout, an export, or
+   * a repository whose other checkouts hold nothing of their own — and the cell
+   * is then absent rather than inert. That is the locked-panel case from
+   * `notes/2026-07/the-exhibit.md` rather than the viewport one: the list is
+   * re-read on mount and on window focus, so it can only change while the page
+   * is away from you, and never under a pointer already moving toward the cell.
    */
   worktrees: MenuOption<string>[]
   /** The current checkout: which row is ticked, and what the cell reads. */
@@ -127,6 +132,9 @@ export function PrimaryRail({
           icon="branch"
           steady
           caret
+          /* The only cell whose value someone else named, so the only one that
+             can be cut to fit — see --cell-max. */
+          title={worktreeLabel}
           on={menu.open === 'worktree'}
           onClick={() => menu.toggle('worktree')}
         >

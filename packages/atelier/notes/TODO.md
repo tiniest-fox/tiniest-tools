@@ -203,3 +203,15 @@ header saying which gallery went away is enough. Do not make the child outlive t
 avoid this — `notes/2026-08/switching-checkouts.md` records why ownership is where it is.
 
 **Settles when:** someone loses a page this way and cannot tell what happened.
+
+## The switcher's list is scanned from scratch on every fetch
+
+`switchable` (`src/lib/worktrees.ts`) hashes every `.tsx` in every round of every checkout to
+decide which rows are worth showing, synchronously, on mount and on every window focus. It is
+tens of milliseconds across a few checkouts today and it scales with checkouts times files.
+`notes/2026-08/only-what-differs.md` records why the comparison has to read contents rather than
+trust a cheaper signal, so the room is in *when* it runs, not in what it reads: the per-checkout
+walks are independent and could go concurrent, and a result could survive until something under
+one of those directories changes.
+
+**Settles when:** opening the Worktree cell after coming back to the tab feels like it waited.

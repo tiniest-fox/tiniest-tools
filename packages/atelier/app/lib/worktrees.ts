@@ -53,8 +53,12 @@ function parse(raw: unknown): Worktree[] {
 }
 
 /**
- * Every checkout, freshly probed. An empty list on any failure, which the cell
- * reads as "nothing to switch between" and hides itself over.
+ * Every checkout worth going to, freshly probed. An empty list on any failure,
+ * which the cell reads as "nothing to switch between" and hides itself over.
+ *
+ * The server decides which those are — a checkout repeating main's designs
+ * unchanged never arrives here — so this list is short by construction and the
+ * chrome does no filtering of its own.
  *
  * An export has no server to ask — and holds one round of one checkout, so there
  * would be nothing to answer.

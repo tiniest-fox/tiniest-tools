@@ -497,6 +497,12 @@ async function worktreesRoute(dir: string, res: ServerResponse): Promise<void> {
  * this repository already has, each of which already holds an `.atelier/`. A
  * path that is not one of them is a 404 rather than an error, because from the
  * caller's side there is nothing there.
+ *
+ * `listWorktrees` and not `switchable`: which rows the switcher *offers* is a
+ * display decision that moves as work lands, and a page held open across that
+ * change should still be able to open the row it is showing. What is checked
+ * here is the thing that has to be true — that the path is a checkout of this
+ * repository — and that does not move.
  */
 async function openRoute(
   dir: string,
