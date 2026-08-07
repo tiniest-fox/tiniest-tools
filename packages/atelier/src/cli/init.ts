@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { isRecord } from '../lib/json.ts'
-import { atelierDir, DIR, TEMPLATES } from '../lib/paths.ts'
+import { atelierDir, DIR, PROOF, TEMPLATES } from '../lib/paths.ts'
 
 const GITIGNORE_LINE = `${DIR}/`
 
@@ -20,10 +20,25 @@ const GITIGNORE_LINE = `${DIR}/`
  * away, and a log whose whole value is accumulating over weeks should not share
  * that fate.
  */
-const DERIVED_LINES = [
+const EXCLUDED_LINES = [
   `${DIR}/**/.shots/`,
   `${DIR}/.cache/`,
   `${DIR}/.log`,
+  /*
+   * The odd one out, and the only line here that is not derived: a proof is
+   * hand-written. It is excluded for the opposite reason to the rest — those
+   * are output nobody reads, this is a look at a component that already exists,
+   * so the record it might belong to is the source tree rather than this
+   * directory. A repo that commits its studies is committing an argument, and a
+   * proof makes none.
+   *
+   * It is also the only entry without a leading dot, deliberately rather than
+   * by oversight. A dot marks the tool's own output — do not open this — and
+   * the proof is the one place in here a person goes to work. `.atelier/` is
+   * hidden already; hiding a working directory inside a hidden one costs an
+   * `ls` every time and buys nothing.
+   */
+  `${DIR}/${PROOF}/`,
   // The same argument as `.shots/`, and it matters for the same repos: an export
   // is a build of a round, rebuilt whenever anyone asks, and three-quarters of a
   // megabyte of it. A repo that commits its studies wants the studies.
@@ -33,6 +48,9 @@ const DERIVED_LINES = [
 const HEADINGS: Record<string, string> = {
   [GITIGNORE_LINE]: '# atelier design studies',
   [`${DIR}/**/.shots/`]: '# derived, even if you commit the studies themselves',
+  // Its own heading rather than a reword of the one above, which is already
+  // written into every .gitignore that has ever run init.
+  [`${DIR}/${PROOF}/`]: '# spot checks — thrown away, not kept',
 }
 
 /**
@@ -45,7 +63,7 @@ function ensureGitignore(root: string, notes: string[]): void {
   const lines = new Set((existing ?? '').split('\n').map((l) => l.trim()))
 
   const wanted = lines.has(GITIGNORE_LINE) || lines.has(DIR) ? [] : [GITIGNORE_LINE]
-  const missing = [...wanted, ...DERIVED_LINES.filter((l) => !lines.has(l))]
+  const missing = [...wanted, ...EXCLUDED_LINES.filter((l) => !lines.has(l))]
   if (missing.length === 0) return
 
   const block = missing.flatMap((line) => {
@@ -120,9 +138,9 @@ function pruneReferences(destDir: string, shipped: Set<string>): string[] {
  * nobody makes on purpose if the files simply appear. Hence the note: it says they
  * are committable rather than only that they were written.
  */
-function ensureSkill(root: string, notes: string[]): void {
-  const destDir = path.join(root, '.claude', 'skills', 'atelier')
-  const sourceDir = path.join(TEMPLATES, 'skill')
+function ensureSkill(root: string, notes: string[], name: string, source: string): void {
+  const destDir = path.join(root, '.claude', 'skills', name)
+  const sourceDir = path.join(TEMPLATES, source)
   const shipped = filesUnder(sourceDir)
 
   const written = syncTree(sourceDir, destDir, shipped)
@@ -136,7 +154,7 @@ function ensureSkill(root: string, notes: string[]): void {
         ` — not ignored, so it is yours to commit or not`,
     )
   }
-  for (const name of removed) notes.push(`${where}/references/${name}  removed — no longer shipped`)
+  for (const gone of removed) notes.push(`${where}/references/${gone}  removed — no longer shipped`)
 }
 
 /*
@@ -279,6 +297,31 @@ function warnTsconfig(root: string, notes: string[]): void {
   }
 }
 
+/**
+ * The proof's own brief, written only once the directory exists.
+ *
+ * A nested `CLAUDE.md` does not replace the one above it — both are in context
+ * — so a proof cannot get its rules by omission from the brief beside it. It has
+ * to contradict them, and an explicit override is only reliable as its own
+ * document. Every load-bearing rule in `scratch-CLAUDE.md` inverts here.
+ *
+ * On demand rather than always, and the directory is deliberately not created:
+ * an empty `proof/` in every host repo solicits files and buys nothing, and this
+ * is scratch rather than furniture.
+ */
+function ensureProofBrief(dir: string, notes: string[]): void {
+  const root = path.join(dir, PROOF)
+  if (!fs.existsSync(root)) return
+
+  const dest = path.join(root, 'CLAUDE.md')
+  const next = fs.readFileSync(path.join(TEMPLATES, 'proof-CLAUDE.md'), 'utf8')
+  if (fs.existsSync(dest) && fs.readFileSync(dest, 'utf8') === next) return
+
+  const existed = fs.existsSync(dest)
+  fs.writeFileSync(dest, next)
+  notes.push(`${DIR}/${PROOF}/CLAUDE.md  ${existed ? 'updated' : 'created'}`)
+}
+
 export type InitResult = { dir: string; notes: string[] }
 
 /** Idempotent. Safe to call from every command. */
@@ -308,8 +351,21 @@ export function ensureInit(cwd: string = process.cwd()): InitResult {
   }
 
   ensureGitignore(cwd, notes)
-  ensureSkill(cwd, notes)
+  /*
+   * Two skills, because they are reached under different conditions and only one
+   * of them is about designing anything.
+   *
+   * `atelier` is loaded when the job is to produce options someone will choose
+   * between. `proof` is loaded when the job is to look at a component that
+   * already exists — an agent that has just written one and wants to see it will
+   * never match a description about comparing visual directions, so it would
+   * never find the thing that helps and would boot the host app instead. The
+   * trigger is the whole reason for the split; each points at the other.
+   */
+  ensureSkill(cwd, notes, 'atelier', 'skill')
+  ensureSkill(cwd, notes, 'atelier-proof', 'proof-skill')
   ensureExamples(dir, notes)
+  ensureProofBrief(dir, notes)
   warnTsconfig(cwd, notes)
 
   return { dir, notes }

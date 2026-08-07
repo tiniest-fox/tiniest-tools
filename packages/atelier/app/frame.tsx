@@ -140,10 +140,48 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
   }
 }
 
+/**
+ * The rightmost edge anything inside the mount actually paints to.
+ *
+ * **A fit lays out at the full cap and is only *photographed* smaller.** The
+ * first attempt sized the mount `max-content` instead, and it was wrong in a way
+ * that took a picture to see: `max-content` only ever shrinks, so anything that
+ * expects to be handed a width gets its content width, every internal `1fr` or
+ * `flex: 1` collapses, and a panel row 316px wide in the app came out at 241 —
+ * wrapping a line that does not wrap in the app. A harness that manufactures the
+ * defect you are looking for is worse than one that shows you nothing.
+ *
+ * So nothing is resized and the measurement moves to the capture. A design that
+ * paints to the cap reports the cap; a 64px mark reports 64. What it cannot do
+ * is recover a width the component never had — a row whose width comes from its
+ * parent has to be given that parent, which is what the proof brief means by
+ * reproducing the container.
+ *
+ * Zero-area elements are skipped: an empty wrapper stretched by a flex parent
+ * would otherwise report the cap on behalf of a design drawing nothing near it.
+ */
+function paintedWidth(mount: HTMLElement): number {
+  const bounds = mount.getBoundingClientRect()
+  let right = bounds.left
+  for (const el of mount.querySelectorAll('*')) {
+    const box = el.getBoundingClientRect()
+    if (box.width <= 0 || box.height <= 0) continue
+    if (box.right > right) right = box.right
+  }
+  // Clamped: overflow past the cap is content the picture would cut off anyway.
+  return Math.ceil(Math.min(right - bounds.left, bounds.width)) || Math.ceil(bounds.width)
+}
+
 function Frame() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [values, setValues] = useState<Values>({})
+  /*
+   * Whether this design is measured rather than sized. Read here so both the
+   * measuring effect and the frame-publishing one below agree without either
+   * having to look at what the other parked on `window`.
+   */
+  const fits = frameOf(loaded?.meta) === 'fit'
 
   useEffect(() => {
     const load = loaders[designId]
@@ -266,15 +304,25 @@ function Frame() {
 
     const measure = () => {
       const height = mount.scrollHeight
-      ;(window as { __atelierSize?: number }).__atelierSize = height
-      if (parent !== window) parent.postMessage({ type: 'atelier:size', designId, height }, '*')
+      /*
+       * A fit reports what it painted; everything else reports the width it was
+       * given, which is what its consumers already assume. The walk is only paid
+       * for by the mode that needs it.
+       */
+      const width = fits ? paintedWidth(mount) : Math.ceil(mount.getBoundingClientRect().width)
+      const size = window as { __atelierSize?: number; __atelierWidth?: number }
+      size.__atelierSize = height
+      size.__atelierWidth = width
+      if (parent !== window) {
+        parent.postMessage({ type: 'atelier:size', designId, height, width }, '*')
+      }
     }
 
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(mount)
     return () => observer.disconnect()
-  }, [loaded, values])
+  }, [loaded, values, fits])
 
   useEffect(() => {
     if (!loaded) return undefined
@@ -399,7 +447,9 @@ function Frame() {
      * On `documentElement`, not `body`: canvas propagation starts at the root and
      * only falls through to the body when the root has nothing.
      */
-    document.documentElement.style.background = resolved?.ground ?? 'var(--design-surface)'
+    document.documentElement.style.background =
+      resolved === 'fit' ? 'var(--design-surface)' : (resolved?.ground ?? 'var(--design-surface)')
+
     /*
      * The gallery is told rather than asked, so it needs the second look the
      * getters above give `atelier shot` for free. Once more after a beat, and

@@ -37,6 +37,36 @@
   padding: var(--stage-inset);
 }
 
+/*
+ * A proof has no caption, so it has no bands to line up.
+ *
+ * `span 1` rather than the four above, because the four exist to make papers
+ * land level under captions of different heights. With no name, no claim and no
+ * argument there is nothing to level against, and leaving the span at four
+ * would place the paper in the first band and reserve three empty ones under a
+ * multi-specimen proof.
+ */
+.at-sheet--bare {
+  /* `auto-fit`, not the `auto-fill` above, and that is what makes centring
+     possible at all: `auto-fill` keeps the empty tracks it created, so the row
+     is always full width and `justify-content` has nothing left to distribute.
+     `auto-fit` collapses them to zero and the occupied tracks centre as a
+     group. The track minimum is unchanged, so the reason `auto-fill` was chosen
+     — a floor below the widest paper lets grid draw one paper over the case
+     beside it — still holds.
+
+     A study keeps the left edge: papers there start where the captions above
+     them start, and captions read from the left. With no caption there is
+     nothing to align to, and a lone widget pinned to the left of a wide canvas
+     reads as the page having failed to load the rest. */
+  grid-template-columns: repeat(auto-fit, minmax(var(--sheet-track, 360px), max-content));
+  justify-content: center;
+}
+
+.at-sheet__case--bare {
+  grid-row: span 1;
+}
+
 .at-sheet__case {
   display: grid;
   grid-template-rows: subgrid;

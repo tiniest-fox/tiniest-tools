@@ -16,6 +16,10 @@ export type { MenuOption, Screen }
  */
 export type PrimaryRailProps = {
   screen: Screen
+  /**
+   * The study this screen is inside, or null for a screen that is inside none —
+   * the collection, and a proof, which has no round-level screen to step back to.
+   */
   studyTitle: string | null
   summary: string
   /**
@@ -71,6 +75,17 @@ export type PrimaryRailProps = {
   onPrompt: () => void
   /** "Round" or the design's name — whichever the cell would copy right now. */
   promptTarget: string
+  /**
+   * There is a panel, but what is on screen has nothing for it to hold — a
+   * proof, which declares no knobs by definition.
+   *
+   * Inert rather than absent, which is the distinction the Panel cell below
+   * already draws for a locked export: the panel *can* exist in this document,
+   * just not for this design, so the cell comes back the moment you focus one
+   * that has knobs. A cell that vanished and returned would jump the row under
+   * a pointer already moving toward it.
+   */
+  tweakless?: boolean
 }
 
 export function PrimaryRail({
@@ -96,6 +111,7 @@ export function PrimaryRail({
   onTweaks,
   onPrompt,
   promptTarget,
+  tweakless = false,
 }: PrimaryRailProps) {
   const menu = useMenu()
   const inFocus = screen === 'focus'
@@ -228,8 +244,14 @@ export function PrimaryRail({
           label="Panel"
           value="Tweaks"
           icon="sliders"
-          inert={!inFocus}
-          on={inFocus && tweaksOpen}
+          inert={!inFocus || tweakless}
+          /* Never both inert and on: `tweaksOpen` reports the stored preference,
+             which survives walking onto a design that has no panel to apply it
+             to. Filled says *this is showing right now*, and dimmed says *you
+             cannot reach it* — together they say the panel is open somewhere you
+             are not allowed to look. The preference is untouched, so the fill
+             comes back with the panel on the next design that has one. */
+          on={inFocus && tweaksOpen && !tweakless}
           onClick={onTweaks}
         />
       )}

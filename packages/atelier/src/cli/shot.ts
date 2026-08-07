@@ -10,7 +10,14 @@ import {
   type ScalarValue,
   type Values,
 } from '../lib/encode.ts'
-import { discover, requireAtelierDir, resolveRef, type Design, type Round } from '../lib/paths.ts'
+import {
+  discover,
+  requireAtelierDir,
+  resolveRef,
+  withProof,
+  type Design,
+  type Round,
+} from '../lib/paths.ts'
 import { startServer } from '../vite/server.ts'
 import { launch, watchPage } from './manifest.ts'
 import { problemsOf } from './problems.ts'
@@ -27,10 +34,15 @@ declare const window: {
   __atelierErrors?: string[]
   __atelierLint?: string[]
   __atelierInject?: { missed?: string[] }
-  /** `frameOf(meta)` — null for a page. Resolved in the frame; see app/frame.tsx. */
-  __atelierFrame?: { width: number; ground: string | null; pad: number } | null
+  /**
+   * `frameOf(meta)` — null for a page, `'fit'` for one sized by its content, an
+   * object for a widget. Resolved in the frame; see app/frame.tsx.
+   */
+  __atelierFrame?: { width: number; ground: string | null; pad: number } | 'fit' | null
   /** The mount's measured height. Only a widget's caller cares. */
   __atelierSize?: number
+  /** The mount's measured width. Only a fit consumes it — see `atelier:size`. */
+  __atelierWidth?: number
   /** Names only — the render functions are no use outside that document. */
   __atelierManifest?: { specimens?: unknown }
 }
@@ -173,7 +185,33 @@ export async function captureDesign(
    * should be read with it in mind: a widget that can say how
    * big it is does not need a tag to be cropped to.
    */
-  const widget = await page.evaluate(() => window.__atelierFrame ?? null).catch(() => null)
+  const declared = await page.evaluate(() => window.__atelierFrame ?? null).catch(() => null)
+  /*
+   * A fit is photographed at whatever it turned out to be, inside the viewport
+   * it was given. `--width` therefore stops being the picture's width and
+   * becomes its *cap*, which is the whole point of the mode: the file says
+   * nothing about size and the capture says how much room there is.
+   *
+   * No pad and no ground, because a fit declares neither — those belong to an
+   * exhibit on a page of paper, and this is a measurement.
+   */
+  let fitClip: Box | null = null
+  if (declared === 'fit') {
+    await page.waitForTimeout(80)
+    const box = await page
+      .evaluate(() => ({
+        width: window.__atelierWidth ?? 0,
+        height: window.__atelierSize ?? 0,
+      }))
+      .catch(() => ({ width: 0, height: 0 }))
+    if (box.width > 0 && box.height > 0) {
+      fitClip = { x: 0, y: 0, width: Math.min(box.width, width), height: box.height }
+    } else {
+      errors.push('fit reported no size — photographed as a page instead')
+    }
+  }
+
+  const widget = declared === 'fit' ? null : declared
   let widgetClip: Box | null = null
   if (widget) {
     const outer = widget.width + widget.pad * 2
@@ -202,7 +240,7 @@ export async function captureDesign(
   }
   // An explicit `--scope` outranks the frame: it is the more specific request,
   // the same way it already outranks `--full`.
-  const clip = scopeClip ?? widgetClip
+  const clip = scopeClip ?? widgetClip ?? fitClip
 
   /*
    * Two ways to waste an image, and the same argument against both: a design
@@ -492,7 +530,9 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
   const { flags, positional } = parseArgs(argv, { booleans: ['full'] })
   const dir = requireAtelierDir(cwd)
 
-  const studies = discover(dir)
+  // Appended, so `studies[0]` still means the newest real round and a bare
+  // `atelier shot` still shoots what you are working in.
+  const studies = withProof(dir, discover(dir))
   const newest = studies[0]
   if (newest === undefined) {
     throw new Error('no designs found — run `atelier new <study>` first')

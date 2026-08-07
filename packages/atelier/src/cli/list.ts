@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { discover, findAtelierDir } from '../lib/paths.ts'
+import { discover, findAtelierDir, proofStudy } from '../lib/paths.ts'
 
 /** Local calendar day as `YYYY-MM-DD`. Mirrors dayKey in app/ui/Index.tsx. */
 function dayKey(ms: number): string {
@@ -17,7 +17,8 @@ export function list(_argv: string[], cwd: string): void {
   }
 
   const studies = discover(dir)
-  if (studies.length === 0) {
+  const proof = proofStudy(dir)
+  if (studies.length === 0 && proof === null) {
     console.log(`\n  ${path.relative(cwd, dir) || dir} is empty — run \`atelier new <study>\`\n`)
     return
   }
@@ -44,6 +45,23 @@ export function list(_argv: string[], cwd: string): void {
         const mark = fs.existsSync(saved) ? '  saved' : ''
         console.log(`        ${design.name}${mark}`)
       }
+    }
+  }
+
+  /*
+   * A trailing block of its own, deliberately outside the day loop above: a
+   * proof records no day, and `dayKey(0)` is "1970-01-01" — a heading that
+   * would be read as a bug rather than as "undated".
+   *
+   * It is listed at all because this is the only command that would ever
+   * mention a proof again. One left behind still renders, so nothing else in
+   * the tool goes looking for it, and "what exists" is the question this
+   * command answers.
+   */
+  if (proof !== null) {
+    console.log(`  proof`)
+    for (const design of proof.latest.designs) {
+      console.log(`    ${design.name}`)
     }
   }
   console.log()

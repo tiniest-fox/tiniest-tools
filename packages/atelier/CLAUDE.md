@@ -2,12 +2,15 @@
 
 atelier — a local design harness. `src/` is the CLI and Vite plugin, `app/` is the
 gallery chrome, `templates/` is what gets seeded into a host repo. `.atelier/` is
-scratch space for exploration: gitignored, but force-added here on purpose, because
-this repo's own mockups are the record of how the chrome was decided.
+scratch space for exploration: gitignored, but **rounds** here are force-added on
+purpose, because this repo's own mockups are the record of how the chrome was decided.
+`.atelier/proof/` is the exception and is never added — it holds throwaway looks at
+components that already exist, and a look argues nothing.
 
 The vocabulary is settled and written down once, in `docs/terms.md` — **study → round
 → design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read
-it before naming anything new.
+it before naming anything new. A **proof** sits beside that hierarchy rather than in it:
+one throwaway file looking at a component the source tree already has.
 
 **The root and `docs/` are kept true; `notes/` is working.** Three files under `notes/`,
 separated by size and commitment at the moment of writing: `IDEAS.md` for a line with no

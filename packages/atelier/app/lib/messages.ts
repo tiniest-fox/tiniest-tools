@@ -40,7 +40,7 @@ export type AtelierMessage =
    * problem the declaration exists to avoid. Pages ignore this entirely: their
    * height is the viewport's.
    */
-  | { type: 'atelier:size'; designId: string; height: number }
+  | { type: 'atelier:size'; designId: string; height: number; width: number }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -107,10 +107,18 @@ export function parseMessage(data: unknown): AtelierMessage | null {
 
     case 'atelier:size': {
       const height = data['height']
+      const width = data['width']
       // A height that is not a finite number would size an iframe to `NaNpx` and
-      // collapse it, which looks like the design failing to render.
+      // collapse it, which looks like the design failing to render. The width
+      // falls back to 0, which every reader treats as "not measured" — only a
+      // fit consumes it, and an older frame document does not send it at all.
       return typeof height === 'number' && Number.isFinite(height)
-        ? { type, designId, height }
+        ? {
+            type,
+            designId,
+            height,
+            width: typeof width === 'number' && Number.isFinite(width) ? width : 0,
+          }
         : null
     }
 

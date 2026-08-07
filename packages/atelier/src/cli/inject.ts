@@ -184,7 +184,7 @@ function titleOf(code: string): string | null {
  * opens a browser.
  */
 /** What a file offers, and how the seed has to ask for it. */
-type Main = { name: string; isDefault: boolean }
+export type Main = { name: string; isDefault: boolean }
 
 /**
  * The component a file exports, and whether it is the default one.
@@ -195,7 +195,7 @@ type Main = { name: string; isDefault: boolean }
  * one gets `undefined` — which React renders as a blank frame with no error worth
  * reading. The identifier is the same either way; only the braces differ.
  */
-function mainExport(file: string): Main {
+export function mainExport(file: string): Main {
   const code = fs.readFileSync(file, 'utf8')
   const fallback = pascal(path.basename(file, path.extname(file)))
 
@@ -216,7 +216,7 @@ function mainExport(file: string): Main {
 }
 
 /** The whole import line, because the braces depend on the file being imported. */
-function importLine({ name, isDefault }: Main, specifier: string): string {
+export function importLine({ name, isDefault }: Main, specifier: string): string {
   return isDefault ? `import ${name} from '${specifier}'` : `import { ${name} } from '${specifier}'`
 }
 

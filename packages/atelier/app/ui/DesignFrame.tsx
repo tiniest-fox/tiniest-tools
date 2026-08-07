@@ -30,6 +30,15 @@ type Props = {
    * `height` prop stands in.
    */
   grows?: boolean
+  /**
+   * A fit shrinks to its content on *both* axes, where `grows` is height alone.
+   *
+   * `width` stays the cap and the iframe still lays out at it, so `max-width`
+   * inside resolves against a real viewport and media queries fire honestly.
+   * Only the visible box narrows — the content sits at the left of that
+   * viewport, so trimming the right is exactly the empty part.
+   */
+  fits?: boolean
   interactive?: boolean
   /** What to call the design if it has to be reported as down. */
   label?: string
@@ -49,6 +58,7 @@ export function DesignFrame({
   height,
   scale = 1,
   grows = false,
+  fits = false,
   interactive = true,
   label,
   onError,
@@ -57,6 +67,7 @@ export function DesignFrame({
   const [ready, setReady] = useState(false)
   const [down, setDown] = useState(false)
   const [grown, setGrown] = useState<number | null>(null)
+  const [grownWidth, setGrownWidth] = useState<number | null>(null)
 
   // A frame can announce itself before this listener is attached — on a warm
   // reload it often does. Keep the latest values in a ref and answer every
@@ -76,6 +87,7 @@ export function DesignFrame({
     // A measurement belongs to what reported it. Keeping it across a swap would
     // draw the next widget in the last one's box until it answered.
     setGrown(null)
+    setGrownWidth(null)
   }, [designId, specimen])
 
   useEffect(() => {
@@ -106,7 +118,10 @@ export function DesignFrame({
       // Recorded whether or not this frame grows: `grows` can change between
       // screens for the same design, and a height already in hand means the
       // widget draws at its own size on the first frame rather than at the floor.
-      if (message.type === 'atelier:size') setGrown(message.height)
+      if (message.type === 'atelier:size') {
+        setGrown(message.height)
+        if (message.width > 0) setGrownWidth(message.width)
+      }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
@@ -127,11 +142,33 @@ export function DesignFrame({
    * Until the first report the floor stands in, so there is something on screen
    * for the first paint rather than a collapsed frame that reads as a failure.
    */
-  const box = grows ? Math.max(grown ?? height, 1) : height
+  /*
+   * A fit has not been measured yet, so nothing about its size is known.
+   *
+   * The obvious placeholder is the cap, and it is the wrong one: a fit lays out
+   * at the full viewport, so the first paint would be a full-width, full-height
+   * design that snaps to a fraction of itself a frame later. That flash reads as
+   * the page loading twice.
+   *
+   * A collapsed box instead, which is the opposite of the floor a widget gets —
+   * a widget's floor exists so an unmeasured frame is not mistaken for a failure,
+   * and that reasoning depends on the floor being roughly right. Here it would be
+   * wrong by the width of the screen, and appearing at the correct size beats
+   * shrinking into it.
+   *
+   * Nothing stays collapsed: the frame document measures its mount on every
+   * commit, including the one that renders a caught error, so every state of it
+   * reports a size.
+   */
+  const unmeasured = fits && grownWidth === null
+  const box = unmeasured ? 0 : grows ? Math.max(grown ?? height, 1) : height
+  // Clamped to the cap, never above it — overflow past it is content the picture
+  // would cut off anyway.
+  const shown = fits ? Math.min(grownWidth ?? 0, width) : width
 
   if (down && !interactive) {
     return (
-      <div className="at-frame__down" style={{ width: width * scale, height: box * scale }}>
+      <div className="at-frame__down" style={{ width: shown * scale, height: box * scale }}>
         {label && <b>{label}</b>}
         <span>not rendering</span>
       </div>
@@ -141,7 +178,7 @@ export function DesignFrame({
   const src = frameUrl(designId, specimen)
 
   return (
-    <div style={{ width: width * scale, height: box * scale, overflow: 'hidden' }}>
+    <div style={{ width: shown * scale, height: box * scale, overflow: 'hidden' }}>
       <iframe
         /*
          * The frame's identity *is* its address, so a new address is a new
@@ -169,7 +206,14 @@ export function DesignFrame({
         tabIndex={interactive ? undefined : -1}
         style={{
           width,
-          height: box,
+          /*
+           * The *iframe's* box, which is not the wrapper's while a fit is still
+           * unmeasured: the wrapper is collapsed so nothing is on screen, and
+           * the iframe keeps a real viewport so the design has somewhere to lay
+           * out and something to measure. Collapsing both would leave the mount
+           * with no height, no report, and a frame stuck at zero forever.
+           */
+          height: unmeasured ? height : box,
           transform: scale === 1 ? undefined : `scale(${scale})`,
           transformOrigin: '0 0',
           pointerEvents: interactive ? undefined : 'none',

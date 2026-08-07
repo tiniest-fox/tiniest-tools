@@ -29,6 +29,19 @@ export const COLOUR_RUNTIME = path.join(APP_ROOT, 'lib', 'colour.ts')
 
 export const DIR = '.atelier'
 
+/**
+ * The flat directory of proofs, and the one name under `.atelier/` that is not
+ * a month.
+ *
+ * A proof is a look at a component the source tree already has: one file that
+ * imports it live and hands it a fixture, kept only until you have your answer.
+ * Nothing is being chosen, so there is no study above it and nothing is dated.
+ *
+ * It is deliberately not `.proof` — a leading dot marks the tool's own output,
+ * and this is the one directory in here a person opens on purpose.
+ */
+export const PROOF = 'proof'
+
 /** One design file. `id` is built here and nowhere else — see `findDesign`. */
 export type Design = {
   id: string
@@ -153,6 +166,32 @@ function createdFrom(stamp: string | undefined): number {
   return Number.isFinite(at) ? at : 0
 }
 
+/**
+ * The designs in one directory, with their ids.
+ *
+ * Extracted so that `readRounds` and `proofStudy` share it rather than each
+ * building `${roundId}/${name}` its own way. `Design.id` says ids are built in
+ * one place and `findDesign` says they are resolved in one place; a second
+ * construction site is how a save lands in the wrong file and still reports
+ * success. That is also why `IGNORED_VARIANT` lives here and not at either
+ * caller — `_fixtures.tsx` and `shared.tsx` are fixtures on the proof for the
+ * same reason they are fixtures in a round.
+ */
+function designsIn(roundDir: string, roundId: string): Design[] {
+  return safeReaddir(roundDir)
+    .filter((f) => f.isFile() && f.name.endsWith('.tsx') && !IGNORED_VARIANT.test(f.name))
+    .map((f) => {
+      const name = f.name.replace(/\.tsx$/, '')
+      return {
+        name,
+        basename: f.name,
+        id: `${roundId}/${name}`,
+        file: path.join(roundDir, f.name),
+      }
+    })
+    .toSorted((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
+}
+
 /** Every round under one study directory, oldest first. Empty rounds are skipped. */
 function readRounds(studyDir: string, studyId: string): Round[] {
   const rounds: Round[] = []
@@ -171,19 +210,7 @@ function readRounds(studyDir: string, studyId: string): Round[] {
     // renaming its directory would strand both.
     const roundId = `${studyId}/v${n}`
 
-    const designs = safeReaddir(roundDir)
-      .filter((f) => f.isFile() && f.name.endsWith('.tsx') && !IGNORED_VARIANT.test(f.name))
-      .map((f) => {
-        const name = f.name.replace(/\.tsx$/, '')
-        return {
-          name,
-          basename: f.name,
-          id: `${roundId}/${name}`,
-          file: path.join(roundDir, f.name),
-        }
-      })
-      .toSorted((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
-
+    const designs = designsIn(roundDir, roundId)
     if (designs.length === 0) continue
 
     rounds.push({
@@ -250,6 +277,96 @@ export function discover(dir: string): Study[] {
   // Newest first, because the thing you just made is the thing you came back
   // for. Slug only breaks ties — two rounds scaffolded in the same millisecond.
   return studies.toSorted((a, b) => b.created - a.created || a.slug.localeCompare(b.slug))
+}
+
+/** Where proofs live. Not created here — `atelier proof` makes it on demand. */
+export function proofDir(dir: string): string {
+  return path.join(dir, PROOF)
+}
+
+/**
+ * The proof directory, shaped as a study so that nothing downstream has to
+ * learn a fourth structure.
+ *
+ * The alternative was a shape of its own, and it costs more than it looks:
+ * `findDesign`, `resolveRef`, the manifest's loader map, the save route and
+ * `?d=` all key off one four-segment id, and a second shape means a second
+ * answer at every one of them. A study with one round is a disguise, but it is
+ * a disguise only the reader has to see through, and `discover` never returns
+ * it — see `withProof`.
+ *
+ * `null` rather than an empty study when there is nothing there, so an absent
+ * or emptied proof directory costs nothing anywhere and disappears from the
+ * chrome the moment its last file is deleted.
+ *
+ * Three of the fabricated fields are load-bearing:
+ *
+ *   - `month: ''` because there is no `YYYY-MM` directory. `MONTH_RE` can never
+ *     produce an empty string, so `resolveRef`'s month test can never match it
+ *     and `2026-08/proof` names nothing.
+ *   - `created: 0` already means "the directory records no day", which is
+ *     exactly true of a flat one. There is deliberately no mtime fallback here
+ *     for the same reason `createdFrom` refuses one. It also keeps the proof
+ *     from ever winning the newest-first sort a bare ref reads.
+ *   - `name: 'v1'` because both ref grammars — here and in `app/lib/refs.ts` —
+ *     recognise a round segment by /^v\d+$/. Any other name would be read as a
+ *     design name, and the grammar would fork.
+ *
+ * `shotsDir` sits *inside* the proof directory rather than beside it, so that
+ * `rm -rf .atelier/proof` takes the whole thing. A proof that leaves artefacts
+ * behind after it is deleted is the one way this could quietly accumulate.
+ *
+ * `savedDir` is named and never written: the chrome draws no panel for a proof
+ * and the save route resolves through `discover` alone, so there is no path to
+ * it. It is here because `Round` requires it and because `currentShot` looks
+ * there first for a thumbnail — a miss, always, which costs one `existsSync`.
+ */
+export function proofStudy(dir: string): Study | null {
+  const roundDir = proofDir(dir)
+  const designs = designsIn(roundDir, `${PROOF}/v1`)
+  if (designs.length === 0) return null
+
+  const round: Round = {
+    id: `${PROOF}/v1`,
+    name: 'v1',
+    n: 1,
+    dir: roundDir,
+    savedDir: path.join(roundDir, 'saved'),
+    shotsDir: path.join(roundDir, '.shots'),
+    created: 0,
+    designs,
+  }
+
+  return {
+    id: PROOF,
+    month: '',
+    slug: PROOF,
+    title: 'Proof',
+    dir: roundDir,
+    created: 0,
+    rounds: [round],
+    latest: round,
+  }
+}
+
+/**
+ * `discover` plus the proof, for the readers that should see it.
+ *
+ * The split is the safety property, not tidiness. Every command that *writes* —
+ * `adopt`, `inject`, `new`, `note`, `export` — reaches its target through
+ * `discover`, and `roundDirFrom` with no ref returns the first study's latest
+ * round. A proof inside `discover` would therefore make a bare `atelier adopt`
+ * copy a frozen component into a directory defined as deletable, and say it
+ * worked. Keeping it out means those commands cannot reach it at all, and a
+ * command written next year is right without knowing the proof exists.
+ *
+ * **Appended, never prepended.** Five call sites read `studies[0]` as "the
+ * newest real study", which is what a bare ref means; putting the proof first
+ * would silently redirect every one of them.
+ */
+export function withProof(dir: string, studies: Study[]): Study[] {
+  const proof = proofStudy(dir)
+  return proof === null ? studies : [...studies, proof]
 }
 
 export type Located = { study: Study; round: Round; design: Design }

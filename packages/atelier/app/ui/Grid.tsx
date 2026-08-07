@@ -1,7 +1,7 @@
 import type { ManifestDesign } from 'virtual:atelier-manifest'
 import {
   describe,
-  frameOf,
+  widgetFrameOf,
   sectionsOf,
   specimensOf,
   type Controls,
@@ -270,7 +270,7 @@ export function Grid({
                 designId={design.id}
                 label={about.name}
                 values={valuesMap[design.id] ?? {}}
-                frame={frameOf(metaMap[design.id])}
+                frame={widgetFrameOf(metaMap[design.id])}
               />
             )}
           </article>

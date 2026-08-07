@@ -1,6 +1,6 @@
 ---
 name: atelier
-description: Design screen options the user can look at and tweak live. Use whenever the user asks for UI/screen/page/layout designs, mockups, "some options for", "a few directions", or wants to compare visual approaches before committing to an implementation. Renders React designs in a gallery with a control panel for typography, color, spacing, and any custom prop, and saves the chosen state as JSON.
+description: Design screen options the user can look at and tweak live. Use whenever the user asks for UI/screen/page/layout designs, mockups, "some options for", "a few directions", or wants to compare visual approaches before committing to an implementation. Renders React designs in a gallery with a control panel for typography, color, spacing, and any custom prop, and saves the chosen state as JSON. For looking at a component that already exists — checking, screenshotting or verifying UI you have just built rather than choosing between new options — use the `atelier-proof` skill instead.
 ---
 
 # atelier
@@ -13,6 +13,19 @@ Spend your effort on the design. The harness handles display, controls, and savi
 **A knob is one line; a round trip is a message, a rebuild, and a reload of the user's
 attention.** So expose generously — but only within the question being asked. A knob on
 something already decided is not generosity, it is a fourth thing to read.
+
+## Not every look is a study
+
+If the component already exists and the job is to **see** it — check a state, look at a
+screen after a refactor, find out what a spacing change did — there is no question being
+asked, so there is nothing to open here. That is a **proof**: one throwaway file that
+imports the real component, gives it props and renders it on its own.
+
+**It has its own skill — `atelier-proof` — and that is where the whole of it lives.** Read that
+instead of this one. Do not boot the host application for it, and do not open a study
+either: a study is dated and kept, and a look at what already shipped is neither.
+
+Everything from here down is about a study.
 
 ## Before you open a study
 
@@ -103,7 +116,7 @@ You never declare which space you are in. **Options do.** A knob with `options` 
 choice the system already made; a knob without them offers a free value. That is the
 whole distinction, and it is expressed once, in the manifest.
 
-Those four files are the rest of the skill. Read what the table asks for and no more —
+The files that table names are the rest of the skill. Read what the table asks for and no more —
 the point of the split is that a greenfield page never pays for `adopt` — and they
 cross-reference each other by filename when you need the next one. `comparing.md` is the
 one to read on time rather than on demand: it is about the round rather than the design,
@@ -390,7 +403,6 @@ so read it before writing one and again before opening the next.
 5. **When they pick one**, read `.atelier/<month>/<study>/<round>/saved/<design>.json`
    for the exact values they landed on, and implement the real thing in the actual
    source tree. `.atelier/` is scratch space — production code never lives there.
-
    **If the round has to reach someone who is not at this checkout**, export it:
 
    ```
@@ -452,6 +464,13 @@ so read it before writing one and again before opening the next.
    check it, so failing is better than shipping a convincing picture of a design
    that stopped working.
 
+6. **Then look at what you built, and stop using this skill for it.** Once the design is
+   a real component in the real source tree it has real props, and checking it is a
+   **proof** rather than a round — one throwaway file importing it, `atelier check` to
+   prove it renders, `atelier read` for the geometry, `atelier shot` when you need to see
+   it. The **`atelier-proof` skill** has the whole of it. Do not open a v2 to inspect your own
+   implementation, and do not boot the host application for it either.
+
 ## When they come back with something
 
 The gallery is live, so most of what comes back is not a round. Sort it by altitude
@@ -468,6 +487,10 @@ Only the middle two open a round. The first is what the panel is for, and the la
 repair — treating either as a round spends a rebuild answering a question the user never
 asked. The failure that costs most is the first row misread as the second: a round trip
 and a new round to settle something they could have settled by dragging.
+
+**And if what they are pointing at is the shipped component rather than the mockup, none
+of these rows apply** — that is a proof, not a round — the `atelier-proof` skill. A study is for choosing between
+things that do not exist yet; a look at what already ships has its own skill.
 
 ## Picking the work back up
 
@@ -732,7 +755,8 @@ like, which pairs are worth checking — those are the design question, and they
   earlier one. That is not a promise it renders forever — a round reaching into live
   code stops working when the app moves, which is the trade `references/existing-code.md`
   describes.
-- Never edit `.atelier/atelier.ts` or `.atelier/CLAUDE.md` — both are regenerated.
+- Never edit `.atelier/atelier.ts`, `.atelier/CLAUDE.md` or `.atelier/proof/CLAUDE.md` —
+  all three are regenerated.
 
 ## Commands
 
@@ -757,6 +781,9 @@ atelier shot <ref> --sweep gap=8,16,24     one labelled sheet comparing a knob's
 atelier shot <ref> --full                  full-page capture, past the fold
 atelier shot <ref> --width 390 --dpr 2     a phone frame / retina, when detail is the subject
 atelier shot <ref> --out <dir>             write the PNGs somewhere other than .shots/
+atelier proof <path> [--as <name>]         one throwaway file rendering a real component
+                                           no study, no round — see atelier-proof skill
+atelier proof                              what is on the proof, and how to clear it
 atelier adopt <path>... [--round <ref>]    copy real components in, frozen, imports repointed
 atelier inject <target> <host>             replace a component inside a live one, no copies
 atelier inject <host>                      design something new inside a live one

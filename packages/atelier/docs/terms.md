@@ -1,6 +1,6 @@
 # Terms
 
-**Updated 2026-08-04.** One word per thing, so the code, the chrome and
+**Updated 2026-08-07.** One word per thing, so the code, the chrome and
 `templates/skill/` read as one vocabulary. Anything in `.atelier/` older than this date
 may use different words, and may not render against today's harness.
 
@@ -33,27 +33,54 @@ comparison that failed to pick a winner — and `scopes` is the only thing that 
 apart on the page.
 
 *Study* is meant in the atelier sense — preparatory work toward a finished piece, made
-repeatedly and kept. That is what `.atelier/` holds.
+repeatedly and kept. That is what `.atelier/` mostly holds.
+
+## The proof
+
+`.atelier/proof/` is a flat directory of `.tsx` files. Each imports a component the source
+tree already has and renders it against a fixture, so you can look at the built thing. A
+**proof** is what you check with and then delete — the sense is the trial pull, not the
+verification.
+
+**It sits beside the hierarchy rather than under it.** There is no study above a proof and
+no specimen below it: the four levels are what a study is made of, and this is not one.
+Nothing is being chosen, so nothing is kept — no claim, no argument, no date, and no round
+to belong to. It gets a section on the collection and the same focus screen a design gets,
+and it adds no screen and no address of its own.
+
+The rules a round lives by are the ones a proof inverts, which is why it carries its own
+brief rather than a paragraph in the other one. `notes/2026-08/the-proof.md` is that
+argument.
 
 ## Frames
 
-What a design is *sized by*, declared as `meta.frame`. It decides which of the two focus
-screens draws it, and there is no third answer.
+What a design is *sized by*, declared as `meta.frame`. Three answers, and they divide by
+**who decides the width**.
 
 | | |
 |---|---|
-| **page** | takes its width from the chrome — viewport presets, zoom, fit, no caption. A whole screen, or how one responds across sizes. The default |
-| **widget** | takes its width from the design — a declared width and ground, no viewport. A part, shown at a width you choose |
+| **page** | the chrome decides — viewport presets, zoom, fit, no caption. A whole screen, or how one responds across sizes. The default |
+| **fit** | nobody decides — laid out at the viewport like a page, and the *picture* cropped to what it actually painted. For looking at something whose width you do not yet want to commit to |
+| **widget** | the design decides — a declared width and ground, no viewport. A part, shown at a width you choose |
 
-The width is the only real difference, and the choice is a judgement about what is being
-looked at rather than a fact about the component. A fluid part is still a widget: you pick
-a width so there is something to look at, the way you pick a ground. Responsiveness is one
-reason to want a page, not the definition of one.
+A page and a fit both go to the stage; only a widget goes to the sheet, because only a
+widget has a number for the sheet to lay a track out at. That is also why a **specimen may
+not be a fit** any more than it may be a page: a measurement arrives too late.
 
-A page goes to the **stage**, where Viewport, Zoom and Fit mean something. A widget goes to
-the **specimen sheet**: true size, with its claim and its argument on the canvas beside it.
-A page gets no caption — it fills its frame, and there is no margin to put one in that is
-not taken from the design.
+A fit cannot invent a container. A component that takes its width from the pane holding it
+has no width of its own to measure, and the file has to reproduce that pane — the same way
+it reproduces the class names the component's layout is keyed to.
+
+The choice is a judgement about what is being looked at rather than a fact about the
+component. A fluid part becomes a **widget** the moment you want it beside its siblings on
+one sheet with a claim under it — you pick a width so there is something to compare, the
+way you pick a ground. It is a **fit** while you are still only looking. Responsiveness is
+one reason to want a page, not the definition of one.
+
+The **stage** is where Viewport, Zoom and Fit mean something, and it draws both a page and
+a fit. The **specimen sheet** draws a widget at true size, with its claim and its argument
+on the canvas beside it. Neither a page nor a fit gets a caption: there is no margin to put
+one in that is not taken from the design.
 
 **Ground** is the colour behind a widget, declared as `frame.ground`. Omit it and the
 harness paints its own product surface rather than a colour the design chose — deliberately
@@ -74,7 +101,7 @@ screen and answer different questions about them.
 
 | | in the code | address | |
 |---|---|---|---|
-| **collection** | `index` | a bare URL | every study there is. Where the tool starts and returns to |
+| **collection** | `index` | a bare URL | every study there is, and the proof when it holds anything. Where the tool starts and returns to |
 | **grid** | `grid` | `?p=<round>` | the round's designs — name, claim, argument, thumbnail. The *reading* surface |
 | **focus · stage** | `focus` | `?d=<design>` | one page at a chosen viewport and zoom |
 | **focus · sheet** | `focus` | `?d=<design>` | a design's specimens at true size under one panel. The *examining* surface |

@@ -13,6 +13,11 @@ renaming or recreating one moves the exploration to a different day. Everything
 that refers to a round — refs, URLs, saved JSON — calls it `v1`, without the
 date, and is unaffected.
 
+`proof/` is not part of this. It holds throwaway files that render components
+the source tree already has — no study, no round, no date, nothing kept.
+**Everything below is about studies and none of it reaches there**;
+`proof/CLAUDE.md` has its own rules, and they invert four of these.
+
 ## It is scratch, and it is dated
 
 Everything here records what was being considered at a particular moment. It is
@@ -67,4 +72,4 @@ screen rather than after.
 
 `.atelier/` is gitignored by default. A repo that wants to keep the design record
 can commit it deliberately — worth doing when the mockups are the argument for
-how something ended up the way it did.
+how something ended up the way it did. `proof/` is excluded either way.

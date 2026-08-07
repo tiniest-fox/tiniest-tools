@@ -2,7 +2,14 @@ import path from 'node:path'
 import type { Browser, Page } from 'playwright'
 import { parseArgs } from '../lib/args.ts'
 import { isRecord } from '../lib/json.ts'
-import { discover, requireAtelierDir, resolveRef, type Design, type Round } from '../lib/paths.ts'
+import {
+  discover,
+  requireAtelierDir,
+  resolveRef,
+  withProof,
+  type Design,
+  type Round,
+} from '../lib/paths.ts'
 import { findRunning } from '../lib/running.ts'
 import { startServer } from '../vite/server.ts'
 import { launch, watchPage } from './manifest.ts'
@@ -46,7 +53,9 @@ export async function check(argv: string[], cwd: string): Promise<void> {
   const { flags, positional } = parseArgs(argv, { booleans: ['json'] })
   const dir = requireAtelierDir(cwd)
 
-  const studies = discover(dir)
+  // Appended, so `studies[0]` still means the newest real round and a bare
+  // `atelier check` still checks what you are working in.
+  const studies = withProof(dir, discover(dir))
   const newest = studies[0]
   if (newest === undefined) throw new Error('no designs found — run `atelier new <study>` first')
 

@@ -6,6 +6,7 @@ import {
   discover,
   findAtelierDir,
   nextRound,
+  PROOF,
   slugify,
   TEMPLATES,
 } from '../lib/paths.ts'
@@ -50,6 +51,15 @@ export function newStudy(argv: string[], cwd: string): void {
 
   const slug = slugify(raw)
   if (slug === '') throw new Error(`"${raw}" does not reduce to a usable name`)
+  // `proof` already names the flat directory, and a study taking the slug would
+  // shadow it in every loose ref — `proof/field` would resolve to one or the
+  // other depending on which sorted first, and both would look right.
+  if (slug === PROOF) {
+    throw new Error(
+      `"${PROOF}" is reserved — it names .atelier/${PROOF}/.\n` +
+        `  A look at a component that already exists is \`atelier proof <path>\`.`,
+    )
+  }
 
   // Init is idempotent, so `atelier new` in a fresh repo is a single step — and
   // running it unconditionally means an existing repo also picks up a newer

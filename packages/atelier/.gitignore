@@ -11,8 +11,9 @@ node_modules
 .atelier/.cache/
 .DS_Store
 
-# dogfooding this repo regenerates a copy of templates/SKILL.md
+# dogfooding this repo regenerates copies of the skills it ships
 .claude/skills/atelier
+.claude/skills/atelier-proof
 
 # playwright cli sessions — snapshots, console logs, screenshots
 .playwright-cli/
@@ -20,3 +21,6 @@ node_modules
 .atelier/.log
 
 .atelier/.exports/
+
+# spot checks — thrown away, not kept
+.atelier/proof/

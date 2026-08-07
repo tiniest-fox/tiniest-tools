@@ -274,8 +274,34 @@ export type WidgetFrame = {
   pad?: number
 }
 
-/** `'page'` is the default and the old behaviour: the design fills the viewport. */
-export type Frame = 'page' | 'widget' | WidgetFrame
+/**
+ * How a design is sized. `'page'` is the default: it fills the viewport.
+ *
+ * **`'fit'` is the third answer, and it is the one that needs no number.** The
+ * design is laid out at the full viewport, exactly as a page is, and only the
+ * *picture* is cropped to what it actually painted. So a 64px mark comes back
+ * 64px wide, a header row that fills its bar comes back at the bar's width, and
+ * neither had to say so.
+ *
+ * That makes the width a question you answer *while looking* — the Viewport cell
+ * in the gallery, `--width` on `atelier shot` — rather than one the file answers
+ * in advance.
+ *
+ * **What it cannot do is invent a container.** A component whose width comes
+ * from the pane holding it — a 316px panel row — has no width of its own to
+ * measure, so the proof has to reproduce that pane, exactly as it reproduces the
+ * class names its layout is keyed to. Sizing the mount `max-content` was tried
+ * instead and is the wrong answer: it only ever shrinks, so every internal `1fr`
+ * collapses and a 316px row came out at 241, wrapping a line that does not wrap
+ * in the app.
+ *
+ * A specimen may not be `'fit'` any more than it may be `'page'`: the sheet lays
+ * its papers out on a declared track, and a measurement arrives too late.
+ *
+ * The trade against `'widget'`: fit gets no paper, no ground and no caption,
+ * because those belong to an exhibit and this is a measurement.
+ */
+export type Frame = 'page' | 'fit' | 'widget' | WidgetFrame
 
 export function defineMeta<const T extends Meta>(meta: T): T {
   return meta

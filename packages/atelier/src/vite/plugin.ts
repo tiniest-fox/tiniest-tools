@@ -8,9 +8,11 @@ import { isRecord } from '../lib/json.ts'
 import {
   discover,
   findDesign,
+  withProof,
   COLOUR_RUNTIME,
   INJECT_RUNTIME,
   JSX_SHIM,
+  PROOF,
   TWEAK_RUNTIME,
   type Design,
   type Round,
@@ -91,6 +93,12 @@ type ManifestStudy = {
   title: string
   created: number
   rounds: ManifestRound[]
+  /**
+   * The proof directory rather than a study. Carried as a field rather than left
+   * for the chrome to infer from the id, because a magic string in the browser
+   * is a second definition of what the proof is.
+   */
+  proof: boolean
 }
 
 /** Vite serves files outside the study root through this prefix. */
@@ -289,7 +297,12 @@ function buildManifest(dir: string, only: Round | null, served: boolean): string
   // The study is carried beside its surviving rounds rather than rebuilt with
   // them swapped in — a `Study` holds more than this needs, and a copy with one
   // field replaced is a second definition of what a study is.
-  const studies = discover(dir)
+  // The proof is in the gallery and nowhere else. An export builds one round, so
+  // the `only` filter below already drops it — which is the right outcome and
+  // worth saying rather than leaving to be re-derived: a self-contained file
+  // handed to someone else has no business carrying a scratch look at a
+  // component only this checkout has.
+  const studies = withProof(dir, discover(dir))
     .map((study) => ({
       study,
       rounds: only === null ? study.rounds : study.rounds.filter((ver) => ver.id === only.id),
@@ -302,6 +315,7 @@ function buildManifest(dir: string, only: Round | null, served: boolean): string
     slug: p.slug,
     title: p.title,
     created: p.created,
+    proof: p.id === PROOF,
     rounds: rounds.map((ver) => ({
       id: ver.id,
       name: ver.name,
@@ -398,7 +412,7 @@ function previewRoute(dir: string): Connect.NextHandleFunction {
     }
 
     const id = new URL(req.url ?? '', 'http://localhost').searchParams.get('d') ?? ''
-    const found = findDesign(discover(dir), id)
+    const found = findDesign(withProof(dir, discover(dir)), id)
     if (found === null) {
       sendMissing(res)
       return
@@ -436,6 +450,10 @@ async function save(
     // Ask the thing that builds ids where this one lives, rather than rebuilding
     // the path from string surgery — a wrong path here writes the user's chosen
     // state somewhere else and still reports success.
+    // `discover` alone, so a proof cannot be saved. The chrome draws no panel
+    // for one, so nothing reaches here anyway — but a route that would happily
+    // write a decision into a directory defined as deletable is a capability
+    // waiting for the next caller, not a dead branch.
     const found = findDesign(discover(dir), designId)
     if (found === null) throw new Error(`unknown design: ${designId}`)
     const { round, design } = found

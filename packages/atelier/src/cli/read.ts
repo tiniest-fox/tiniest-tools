@@ -2,7 +2,14 @@ import type { Browser, Page } from 'playwright'
 import { asList, asString, parseArgs } from '../lib/args.ts'
 import { encodeValues, overridesFrom, type Values } from '../lib/encode.ts'
 import { isRecord } from '../lib/json.ts'
-import { discover, requireAtelierDir, resolveRef, type Design, type Round } from '../lib/paths.ts'
+import {
+  discover,
+  requireAtelierDir,
+  resolveRef,
+  withProof,
+  type Design,
+  type Round,
+} from '../lib/paths.ts'
 import { findRunning } from '../lib/running.ts'
 import { startServer } from '../vite/server.ts'
 import { launch, watchPage } from './manifest.ts'
@@ -86,7 +93,7 @@ type RegionRead = {
 type SpecimenRead = {
   key: string | null
   name: string | null
-  frame: { width: number; ground: string | null; groundSource: string } | null
+  frame: { width: number; ground: string | null; groundSource: string; fit?: boolean } | null
   regions: RegionRead[]
 }
 
@@ -119,7 +126,9 @@ export async function read(argv: string[], cwd: string): Promise<void> {
   const { flags, positional } = parseArgs(argv, { booleans: ['json'] })
   const dir = requireAtelierDir(cwd)
 
-  const studies = discover(dir)
+  // Appended, so `studies[0]` still means the newest real round and a bare
+  // `atelier read` still reads what you are working in.
+  const studies = withProof(dir, discover(dir))
   const newest = studies[0]
   if (newest === undefined) throw new Error('no designs found — run `atelier new <study>` first')
 
@@ -268,6 +277,7 @@ declare const window: {
   __atelierErrors?: string[]
   __atelierInject?: { missed?: string[] }
   __atelierSize?: number
+  __atelierWidth?: number
 }
 
 declare const document: {
@@ -361,6 +371,16 @@ async function readDesign(
  */
 async function layOut(page: Page): Promise<void> {
   const frame = await page.evaluate(() => window.__atelierFrame ?? null).catch(() => null)
+
+  /*
+   * A fit is left alone, unlike a widget. It was laid out at the full cap on
+   * purpose — that is what keeps its internal fractions resolving the way they
+   * do in the app — so narrowing the window to what it happened to paint would
+   * reflow the very thing being measured. The width is reported instead, from
+   * the same measurement `atelier shot` crops to.
+   */
+  if (frame === 'fit') return
+
   if (!isRecord(frame)) return
 
   const width = num(frame['width'])
@@ -438,6 +458,12 @@ function specimenFrom(raw: unknown): SpecimenRead {
             width: num(frame['width']),
             ground: nullableStr(frame['ground']),
             groundSource: str(frame['groundSource']),
+            // Every field the page sends has to be named here or it is dropped
+            // at this boundary, silently — which is what this rebuild is for and
+            // also its one hazard. `fit` was added to the walk and to the
+            // printer and reached neither, reporting a fit as a widget with the
+            // right number beside it.
+            fit: frame['fit'] === true,
           },
     regions: Array.isArray(r['regions']) ? r['regions'].map(regionFrom) : [],
   }
@@ -623,7 +649,11 @@ function printDesign(design: Design, report: ReadReport, only: Check | null): vo
   const shape =
     first?.frame === null || first?.frame === undefined
       ? 'page'
-      : `widget, ${first.frame.width}px${first.frame.groundSource === 'themed' ? ' (themed ground)' : ''}`
+      : first.frame.fit === true
+        ? // Measured rather than declared, so the number is an outcome. Named so
+          // it cannot be read as a width someone chose.
+          `fit, ${first.frame.width}px`
+        : `widget, ${first.frame.width}px${first.frame.groundSource === 'themed' ? ' (themed ground)' : ''}`
   const count = specimens.length
   console.log(`  ${design.name}  ·  ${count} specimen${count === 1 ? '' : 's'} · ${shape}`)
   console.log()

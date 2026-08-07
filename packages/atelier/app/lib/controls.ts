@@ -203,8 +203,15 @@ export type WidgetFrame = {
   pad?: number
 }
 
-/** `'page'` is the default and today's behaviour: the design fills the viewport. */
-export type Frame = 'page' | 'widget' | WidgetFrame
+/**
+ * How a design is sized. Mirrors `templates/atelier.ts`, which has the argument.
+ *
+ * `'page'` fills the viewport. `'fit'` is laid out at the viewport too and only
+ * *photographed* at what it painted — no paper, no ground, no caption, because
+ * those belong to an exhibit and this is a measurement. A `WidgetFrame` declares
+ * a width and gets all three.
+ */
+export type Frame = 'page' | 'fit' | 'widget' | WidgetFrame
 
 /**
  * A design's optional `meta` export. Nothing here is required — it exists so a
@@ -295,8 +302,13 @@ const WIDGET_DEFAULTS: ResolvedFrame = { width: 360, ground: null, pad: 24 }
  * the unit the chrome puts on a page of paper; a design is a source of one or
  * more of them.
  */
-export function resolveFrame(frame: Frame | undefined): ResolvedFrame | null {
+export function resolveFrame(frame: Frame | undefined): ResolvedFrame | 'fit' | null {
   if (frame === undefined || frame === 'page') return null
+  // Carried through as the string it was written as. There is nothing to
+  // normalise — a fit design declares no width, no ground and no padding, which
+  // is the whole of what it is — and a caller that has to branch on it should
+  // have to say so rather than read a width off an object that guessed one.
+  if (frame === 'fit') return 'fit'
   if (frame === 'widget') return WIDGET_DEFAULTS
   return {
     width: frame.width ?? WIDGET_DEFAULTS.width,
@@ -308,8 +320,21 @@ export function resolveFrame(frame: Frame | undefined): ResolvedFrame | null {
 }
 
 /** The design's own frame — what its specimens fall back to. */
-export function frameOf(meta: Meta | undefined | null): ResolvedFrame | null {
+export function frameOf(meta: Meta | undefined | null): ResolvedFrame | 'fit' | null {
   return resolveFrame(meta?.frame)
+}
+
+/**
+ * The declared width, or null when there is not one — a page or a fit.
+ *
+ * Most callers only ever wanted this. Both of the frames without a width belong
+ * on the stage, where the viewport decides, so collapsing them here keeps the
+ * three-way branch to the two places that genuinely need it: the frame document,
+ * which has to style the mount, and the capture, which has to measure it.
+ */
+export function widgetFrameOf(meta: Meta | undefined | null): ResolvedFrame | null {
+  const frame = frameOf(meta)
+  return frame === 'fit' ? null : frame
 }
 
 /**
@@ -348,7 +373,12 @@ export type SpecimenCell = {
 }
 
 export function specimensOf(meta: Meta | undefined | null, specimens: Specimens | undefined) {
-  const own = frameOf(meta)
+  // `widgetFrameOf`, so a design declaring `frame: 'fit'` does not hand a
+  // width-less frame down to specimens that need one. Fit is a page-shaped
+  // answer for this purpose: the sheet has no number to lay a track out at, so
+  // the specimens fall through to the widget defaults exactly as they would
+  // under a design declaring a page. `checkSpecimens` reports the contradiction.
+  const own = widgetFrameOf(meta)
   const entries = Object.entries(specimens ?? {})
   if (entries.length === 0) return null
 
@@ -366,8 +396,8 @@ export function specimensOf(meta: Meta | undefined | null, specimens: Specimens 
     // only then to the widget defaults. `=== undefined` rather than `??`,
     // because `resolveFrame` returns null for *both* "undeclared" and "a page",
     // and a specimen that declared a page must not silently inherit a width.
-    const frame =
-      (specimen.frame === undefined ? own : resolveFrame(specimen.frame)) ?? WIDGET_DEFAULTS
+    const declared = specimen.frame === undefined ? own : resolveFrame(specimen.frame)
+    const frame = (declared === 'fit' ? null : declared) ?? WIDGET_DEFAULTS
     return {
       key,
       name: specimen.name?.trim() || titleCase(key),
@@ -403,7 +433,7 @@ export function describe(designName: string, meta: Meta | null | undefined) {
  * than this silently swallowing it.
  */
 export function minWidthOf(meta: Meta | undefined | null): number {
-  if (!meta || frameOf(meta)) return 0
+  if (!meta || widgetFrameOf(meta)) return 0
   if (typeof meta.minWidth === 'number') return meta.minWidth
   return meta.desktopOnly ? 1024 : 0
 }

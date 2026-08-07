@@ -267,6 +267,15 @@ export function checkMeta(meta: unknown): string[] {
 
   if (frame === null) return issues
 
+  /*
+   * A fit takes its width from its content and is capped by the viewport, so it
+   * has nothing to check: no declared width, no pad, no ground. `minWidth` and
+   * `desktopOnly` *do* still mean something on one, unlike on a widget — the cap
+   * is a viewport, so a floor under it is a real claim — which is why this
+   * returns before the widget rules below rather than sharing them.
+   */
+  if (frame === 'fit') return issues
+
   if (declared.minWidth !== undefined || declared.desktopOnly === true) {
     const said =
       declared.desktopOnly === true ? 'desktopOnly' : `minWidth: ${String(declared.minWidth)}`

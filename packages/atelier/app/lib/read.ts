@@ -1,5 +1,12 @@
 import { blend, contrast, hexOf, parseComputed, type Rgba } from './colour'
-import { specimensOf, type Controls, type Meta, type Specimens } from './controls'
+import {
+  frameOf,
+  widgetFrameOf,
+  specimensOf,
+  type Controls,
+  type Meta,
+  type Specimens,
+} from './controls'
 
 /*
  * What is actually on screen, as data.
@@ -107,7 +114,13 @@ export type SpecimenRead = {
   key: string | null
   name: string | null
   /** A widget's declared size, or null for a page. */
-  frame: { width: number; ground: string | null; groundSource: 'declared' | 'themed' } | null
+  frame: {
+    width: number
+    ground: string | null
+    groundSource: 'declared' | 'themed'
+    /** Sized by its own content rather than by a number anyone wrote down. */
+    fit?: boolean
+  } | null
   regions: RegionRead[]
 }
 
@@ -148,24 +161,53 @@ export function read(options: ReadOptions, context: ReadContext): ReadReport {
   const cells = specimensOf(context.meta, context.specimens)
   const roots = rootsOf(cells, options.specimen ?? null)
 
+  /*
+   * A design that exports no `specimens` produces exactly one — itself — and
+   * `specimensOf` returns null for that case rather than a set of one. So the
+   * frame has to come off `meta` directly here, or every lone widget reports
+   * itself as a page: laid out at its declared width, described as taking its
+   * width from the chrome.
+   *
+   * `widgetFrameOf` returns null for an actual page, so that case is unchanged. It
+   * went unnoticed because every widget round in this repo happens to export
+   * specimens; `atelier proof` seeds a lone widget, which is what made it
+   * routine.
+   */
+  const own = widgetFrameOf(context.meta)
+  /*
+   * A fit declares no width, so it is reported at the one it turned out to be.
+   * Saying `page` here would be the same lie the lone-widget case above used to
+   * tell: laid out at one size, described as taking another.
+   */
+  const fits = frameOf(context.meta) === 'fit'
+
   const specimens = roots.map(({ key, root }): SpecimenRead => {
     const cell = cells?.find((c) => c.key === key) ?? null
-    const declared = cell?.frame.ground ?? null
+    const frame = cell?.frame ?? own
+    const declared = frame?.ground ?? null
     const regions = regionsOf(root, options, { notices, skipped, where: key ?? 'design' })
+    // What was painted, not what the window offered: a fit lays out at the cap,
+    // so the root's own box is always the cap and would say nothing. This is the
+    // number `atelier shot` crops to, so a read and a shot describe one object.
+    const painted = (window as { __atelierWidth?: number }).__atelierWidth ?? 0
+    const measured = fits && cell === null ? painted : 0
     return {
       key,
       name: cell?.name ?? null,
-      frame: cell
-        ? {
-            width: cell.frame.width,
-            ground: declared,
-            // A ground nobody declared is painted by the harness from
-            // `var(--design-surface)`, which is a different colour in light and
-            // dark. Every ratio measured against it is a ratio for the scheme this
-            // page happened to render in, and saying so is cheaper than a footnote.
-            groundSource: declared === null ? 'themed' : 'declared',
-          }
-        : null,
+      frame:
+        measured > 0
+          ? { width: measured, ground: null, groundSource: 'themed' as const, fit: true }
+          : frame
+            ? {
+                width: frame.width,
+                ground: declared,
+                // A ground nobody declared is painted by the harness from
+                // `var(--design-surface)`, which is a different colour in light and
+                // dark. Every ratio measured against it is a ratio for the scheme this
+                // page happened to render in, and saying so is cheaper than a footnote.
+                groundSource: declared === null ? 'themed' : 'declared',
+              }
+            : null,
       regions,
     }
   })

@@ -11,6 +11,7 @@ import {
   defaults,
   describe,
   frameOf,
+  widgetFrameOf,
   minWidthOf,
   reconcile,
   specimensOf,
@@ -124,7 +125,7 @@ function cellsOf(
   const owned = controls ?? {}
 
   if (!cells) {
-    const frame = frameOf(meta)
+    const frame = widgetFrameOf(meta)
     if (frame === null) return []
     return [
       {
@@ -335,7 +336,21 @@ function App() {
 
   const focusDesign = designs.find((v) => v.id === focusId) ?? null
 
-  const screen: Screen = atIndex ? 'index' : focusDesign ? 'focus' : 'grid'
+  /*
+   * The proof has no grid, and `?p=proof/v1` names nothing.
+   *
+   * A grid is the surface for choosing between designs in a round — name, claim,
+   * argument, side by side. A proof has no claim and no siblings it is competing
+   * with, so the screen would be a wall of *no claim — add meta.claim* over
+   * things nobody is choosing between. The collection already lists them, one
+   * card each, and that is the only place they are gathered.
+   *
+   * Falling back to the collection rather than refusing: the round resolves, it
+   * simply has no round-level screen, and the front door is where its files are.
+   */
+  const inProof = study?.proof === true
+  const screen: Screen =
+    atIndex || (inProof && !focusDesign) ? 'index' : focusDesign ? 'focus' : 'grid'
 
   /*
    * A widget's frame, or null for a page. In focus it decides three things at
@@ -371,6 +386,21 @@ function App() {
     return cellsOf(focusDesign, metaMap[id], specimensMap[id], controlsMap[id])
   }, [focusDesign, metaMap, specimensMap, controlsMap])
 
+  /*
+   * Whether what focus is drawing takes the viewport as a cap rather than a
+   * size. Only ever true on the stage: `cellsOf` sends a fit there because it
+   * has no declared width for the sheet to lay a track out at.
+   */
+  const focusFits = focusDesign ? frameOf(metaMap[focusDesign.id]) === 'fit' : false
+  /*
+   * The manifest is imported, so for the first frames of a design there is no
+   * `meta` and nothing knows what it is. Treated as a fit rather than as a page,
+   * because the two disagree about the whole screen: guessing page draws the
+   * design at full stage size and then collapses it to a fraction of that once
+   * the import lands, which is the flash this pair exists to remove. Guessing
+   * fit draws nothing for a frame or two and then draws it once, at its size.
+   */
+  const focusPending = focusDesign !== null && metaMap[focusDesign.id] === undefined
   const focusMinWidth = minWidthOf(focusDesign ? metaMap[focusDesign.id] : null)
 
   useEffect(() => {
@@ -406,6 +436,21 @@ function App() {
     setAtIndex(false)
   }, [])
 
+  /*
+   * Straight from the index to one design, which is how a proof card opens.
+   *
+   * Both ids, and that is the whole point of it existing beside `openFocus`:
+   * `focusDesign` is looked up in the *current* round's designs, so setting only
+   * the focus id from a card in some other round leaves it unfound, and the
+   * screen falls through to the grid of wherever `roundId` still pointed —
+   * silently, with no error and the wrong thing on screen.
+   */
+  const openDesign = useCallback((intoRound: string, designId: string) => {
+    setRoundId(intoRound)
+    setFocusId(designId)
+    setAtIndex(false)
+  }, [])
+
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null
@@ -414,8 +459,11 @@ function App() {
       if (event.key === 'Escape') {
         // The round is as far out as an export goes, so Escape stops there
         // rather than stranding the reader on a library of one.
-        if (focusId) goGrid()
-        else if (!atIndex && exported === null) goIndex()
+        // Out of a proof is out to the collection: there is no grid under it.
+        if (focusId) {
+          if (inProof) goIndex()
+          else goGrid()
+        } else if (!atIndex && exported === null) goIndex()
         return
       }
       if (!focusDesign) return
@@ -427,7 +475,7 @@ function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [designs, focusId, focusDesign, atIndex, goGrid, goIndex])
+  }, [designs, focusId, focusDesign, atIndex, inProof, goGrid, goIndex])
 
   // A menu has room to show a preset the design was never drawn for rather than
   // skipping it silently the way a cycling cell had to. It used to say why, in
@@ -439,13 +487,17 @@ function App() {
     disabled: v.width > 0 && v.width < focusMinWidth,
   }))
 
-  const totalDesigns = studies.reduce(
+  // Studies, so the proof is not counted as one. It has its own heading on the
+  // index saying how many files are on it, and folding it in here would make
+  // this line disagree with the page under it.
+  const real = studies.filter((p) => !p.proof)
+  const totalDesigns = real.reduce(
     (n, p) => n + p.rounds.reduce((m, v) => m + v.designs.length, 0),
     0,
   )
   const summary =
     screen === 'index'
-      ? `${studies.length} stud${studies.length === 1 ? 'y' : 'ies'} · ${totalDesigns} designs`
+      ? `${real.length} stud${real.length === 1 ? 'y' : 'ies'} · ${totalDesigns} designs`
       : screen === 'grid' && round
         ? `${designs.length} design${designs.length === 1 ? '' : 's'} · ${round.name}`
         : ''
@@ -460,10 +512,21 @@ function App() {
    * — so what is on screen is the state that was chosen, shown rather than
    * offered.
    */
+  /*
+   * A proof gets no panel at all.
+   *
+   * There is nothing in one for it to hold: a proof declares no `controls` — the
+   * brief in `.atelier/proof/` says that if you want a knob you want a study —
+   * so the panel arrives empty apart from its own explanation of why it is
+   * empty. Its Save would write a `saved/*.json` into a directory whose whole
+   * definition is that it gets deleted, which is a record of a decision nobody
+   * made about a file that will not exist.
+   */
   const showTweaks =
     !tweaks.hidden &&
     screen === 'focus' &&
     focusDesign !== null &&
+    !inProof &&
     (exported === null || exported.tweakable)
   const focusName = focusDesign ? describe(focusDesign.name, metaMap[focusDesign.id]).name : null
 
@@ -651,9 +714,20 @@ function App() {
       say('Nothing on screen to reference yet', 'error')
       return
     }
-    const line = focusDesign
-      ? `Let's work on ${ref} (${promptTarget}). Run \`atelier brief ${focusDesign.id}\` to get up to speed.`
-      : `Let's work on ${ref}. Run \`atelier brief ${ref}\` to get up to speed.`
+    /*
+     * A proof gets a different line, because `atelier brief` cannot resolve one
+     * and handing over a command that errors is worse than handing over nothing.
+     * `brief` reports claims, knobs, saves and notes — a proof has none of them
+     * by definition, which is why it is not in the set `brief` searches. What is
+     * worth saying about a proof is where the file is and how to look at it.
+     */
+    const line = inProof
+      ? focusDesign
+        ? `Look at \`.atelier/proof/${focusDesign.name}.tsx\` — \`atelier read proof/${focusDesign.name}\`.`
+        : `Look at what is in \`.atelier/proof/\` — \`atelier proof\` lists it.`
+      : focusDesign
+        ? `Let's work on ${ref} (${promptTarget}). Run \`atelier brief ${focusDesign.id}\` to get up to speed.`
+        : `Let's work on ${ref}. Run \`atelier brief ${ref}\` to get up to speed.`
 
     navigator.clipboard.writeText(line).then(
       () => say(`Copied handoff prompt for ${where}`),
@@ -680,7 +754,13 @@ function App() {
     <div className="at-app">
       <Header
         screen={screen}
-        studyTitle={study?.title ?? null}
+        /*
+         * No cell for a proof. The Study cell names the round-level screen you
+         * would step back to, and a proof has none — the Collection cell beside
+         * it is already the whole way out, so a second cell pointing at the same
+         * place is a route that looks like a choice.
+         */
+        studyTitle={inProof ? null : (study?.title ?? null)}
         summary={summary}
         worktrees={worktreeOptions}
         worktree={here?.root ?? ''}
@@ -702,6 +782,7 @@ function App() {
         onIndex={goIndex}
         onGrid={goGrid}
         tweaksOpen={!tweaks.hidden}
+        tweakless={inProof}
         onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
         onPrompt={copyPrompt}
         promptTarget={promptTarget}
@@ -747,7 +828,9 @@ function App() {
         {showTweaks && tweaks.mode === 'attached' && focusCard}
 
         <div className="at-canvas" ref={stageRef}>
-          {screen === 'index' && <StudiesIndex studies={studies} onOpen={openStudy} />}
+          {screen === 'index' && (
+            <StudiesIndex studies={studies} onOpen={openStudy} onOpenDesign={openDesign} />
+          )}
 
           {screen === 'grid' && round && (
             <Grid
@@ -778,6 +861,7 @@ function App() {
               cells={focusCells}
               values={valuesMap[focusDesign.id] ?? {}}
               onCopy={copyCell}
+              proof={inProof}
             />
           )}
 
@@ -790,6 +874,12 @@ function App() {
                   width={frameWidth}
                   height={frameHeight}
                   scale={scale}
+                  /* A fit takes the viewport as a *cap* rather than a size, so
+                     the surface shrinks to whatever the content actually wanted
+                     and the Viewport cell becomes the ceiling you are testing
+                     against rather than the width you are stuck with. */
+                  grows={focusFits || focusPending}
+                  fits={focusFits || focusPending}
                 />
               </div>
             </div>

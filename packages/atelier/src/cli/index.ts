@@ -11,6 +11,7 @@ import { ensureInit, init } from './init.ts'
 import { list } from './list.ts'
 import { newStudy } from './new.ts'
 import { note } from './note.ts'
+import { proof } from './proof.ts'
 import { read } from './read.ts'
 import { shot } from './shot.ts'
 
@@ -27,6 +28,8 @@ const HELP = `
   atelier check [ref]                        is anything broken? the one command that fails
                                              — renders, manifest, then every knob
   atelier shot [ref] [--set k=v]             headless PNGs — when you have to *see* it
+  atelier proof <path> [--as <name>]         look at a component that already exists
+                                             — no study, no round; delete it when done
   atelier adopt <path>... [--round <ref>]    copy real components in, frozen, imports repointed
   atelier inject <target> <host>            replace a component inside a live one, no copies
   atelier inject <host>                     design something new inside a live one
@@ -74,6 +77,7 @@ const COMMANDS: Record<string, Command> = {
   read,
   check,
   shot,
+  proof,
   adopt,
   inject,
   brief,

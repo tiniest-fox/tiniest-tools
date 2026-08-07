@@ -35,13 +35,15 @@ round this is developed against.
 
 ```
 orkestra/
-  .gitignore                          + one line:  .atelier/
+  .gitignore                          + .atelier/, and the parts never committed
   .claude/skills/atelier/             the agent's instructions
     SKILL.md                          the entry point — what every round needs
     references/*.md                   read under a condition, not front to back
   .atelier/                           ignored — all exploration lives here
     atelier.ts                        the control manifest's types (generated)
     CLAUDE.md                         what this directory is (generated)
+    proof/                            looks at components that already exist
+      user-card.tsx                   throwaway — never committed, deleted when done
     2026-07/
       checkout-flow/
         2026-07-31-v1/                a round: everything a pass produced

@@ -27,6 +27,12 @@ declare module 'virtual:atelier-manifest' {
     created: number
     /** Oldest round first, so the last entry is the current one. */
     rounds: ManifestRound[]
+    /**
+     * `.atelier/proof/` rather than a study: a flat directory of looks at
+     * components that already exist. It gets its own section on the collection
+     * and is not a day in it — nothing here is dated, claimed or kept.
+     */
+    proof: boolean
   }
   export const studies: ManifestStudy[]
   export const loaders: Record<string, () => Promise<Record<string, unknown>>>
