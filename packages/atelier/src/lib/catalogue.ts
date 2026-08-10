@@ -521,13 +521,18 @@ function isElement(checker: Checker, type: TsType): boolean {
  * picture of the wrong thing — and every fixture is still there singly, since one row is
  * exactly what you want when the question is how a row looks.
  *
- * It also offers **none**, and that is not the same as the ∅ square. ∅ declines to send an
- * optional prop; `none` sends an empty array, which is a value a required prop can take and
+ * It also offers **NONE**, and that is not the same as the ∅ square. ∅ declines to send an
+ * optional prop; `NONE` sends an empty array, which is a value a required prop can take and
  * a state components routinely branch on — a row whose sub-list is empty is how that row is
  * drawn most of the time, and without this there was no way to reach it at all. The zero
  * state the rules already ask every fixture set to include.
  *
- * Both give way to a fixture that has claimed the name rather than shadowing it.
+ * **Both are set upper-case, and that is the whole of what tells them apart.** Every other
+ * option on the row is a name somebody exported, and these two are instructions to the
+ * panel — `all` sitting in a column of `composing` and `working` reads as a third fixture
+ * that happens to be called that. Nothing renders these differently, so the case is doing
+ * the work, which is also why they still give way to a fixture that claims the name: two
+ * options reading `ALL` would be worse than the ambiguity it was avoiding.
  */
 function fixtureKnob(
   name: string,
@@ -538,16 +543,16 @@ function fixtureKnob(
   const labelled = labelFixtures(hits)
   const options: Record<string, string[]> = {}
   const taken = (label: string): boolean => labelled.some((one) => one.label === label)
-  const all = list && !taken('all')
-  if (all) options['all'] = hits.map((one) => one.id)
-  if (list && !taken('none')) options['none'] = []
+  const all = list && !taken('ALL')
+  if (all) options['ALL'] = hits.map((one) => one.id)
+  if (list && !taken('NONE')) options['NONE'] = []
   for (const one of labelled) options[one.label] = [one.fixture.id]
 
   return {
     name,
     type: 'fixture',
     options,
-    default: all ? 'all' : (labelled[0]?.label ?? ''),
+    default: all ? 'ALL' : (labelled[0]?.label ?? ''),
     optional,
     list,
     from: [...new Set(hits.map((one) => one.id.split('#')[0] ?? ''))],

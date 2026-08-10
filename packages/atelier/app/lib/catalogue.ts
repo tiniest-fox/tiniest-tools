@@ -221,7 +221,17 @@ export function entryProps(
      * change count, none of which an object in the state would survive.
      */
     if (knob.type === 'fixture') {
-      const chosenIds = knob.options[String(values[knob.name] ?? knob.default)]
+      /*
+       * A stored value naming an option that no longer exists falls back to the default
+       * rather than sending nothing.
+       *
+       * Saved state outlives the fixtures it names — delete an export, rename one, and any
+       * link or saved card still asking for it arrives here. Dropping the prop is the worst
+       * of the three answers available: a required one then arrives `undefined` and the
+       * component throws somewhere that looks nothing like a stale name.
+       */
+      const asked = String(values[knob.name] ?? knob.default)
+      const chosenIds = knob.options[asked] ?? knob.options[knob.default]
       if (chosenIds === undefined) continue
       const held = chosenIds.map((id) => fixtures[id]).filter((one) => one !== undefined)
       if (held.length < chosenIds.length) continue
