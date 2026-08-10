@@ -131,7 +131,7 @@ import { App, serve } from '@atelier/live'
 
 Three rules, each of which cost something to learn:
 
-- **Share the plumbing, freeze the fixtures.** The mount is context and should drift
+- **Share the plumbing, freeze the fixtures.** The wrapper is context and should drift
   with the app; the data is the argument and belongs to the round. A shared wrapper is
   referenced rather than applied, so a round that does not import it is untouched —
   which is what keeps this on the right side of the `alias`/`css` line above.
@@ -147,6 +147,12 @@ Three rules, each of which cost something to learn:
 Mirror the host's own test setup where it has one — it has already decided what a page
 needs in order to mount, and disagreeing with it means your mockup and its tests are
 rendering two different applications.
+
+**A round imports its wrapper; the catalogue is given one.** The difference is not
+arbitrary. A round is written by hand and is a frozen snapshot, so it says what it needs
+and one that says nothing keeps drawing what it always drew. The catalogue is derived and
+covers everything the repo declares, so it has nobody to ask — see `catalogue.md`, "The
+wrapper".
 
 **A round built this way is alive, not archived.** It renders until the app moves far
 enough and then it stops, and that is the trade for it having been accurate when it was

@@ -10,6 +10,8 @@ import {
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { loaders } from 'virtual:atelier-manifest'
+import { loadEntry } from './lib/catalogue'
+import { CATALOGUE } from './lib/frameUrl'
 import {
   frameOf,
   propsOf,
@@ -60,7 +62,24 @@ type Loaded = {
 const params = new URLSearchParams(
   location.search === '' ? location.hash.slice(1) : location.search,
 )
-const designId = params.get('d') ?? ''
+/**
+ * A catalogue entry rather than a design — `?cat=client/src/components/Chip`.
+ *
+ * It keys everything else the same way a design id does, because to every handshake,
+ * measurement and lint below it *is* the design: `loadEntry` hands back the same
+ * `{ Component, controls, meta }` a design module would, so nothing downstream of the
+ * load has to know which it got.
+ */
+const catId = params.get('cat') ?? ''
+/**
+ * The id every handshake uses — and for a catalogue entry it carries the `cat:` prefix,
+ * because that is what the *parent* built the frame with.
+ *
+ * They have to be the same string. `DesignFrame` matches the ready announcement against
+ * the id it passed in, so a frame announcing the bare path is a frame the parent never
+ * hears from: it stays hidden, forever, with its content rendered perfectly inside it.
+ */
+const designId = params.get('d') ?? (catId === '' ? '' : CATALOGUE + catId)
 /*
  * Which specimen this frame is showing, for a design that produces several.
  *
@@ -80,8 +99,8 @@ const initialFromUrl = seedParam === null ? null : decodeValues(seedParam)
  * design standing, so the index must not swap a working preview for a
  * placeholder over one broken button.
  */
-function report(message: string, fatal: boolean) {
-  parent.postMessage({ type: 'atelier:error', designId, message, fatal }, '*')
+function report(message: string, fatal: boolean, stack?: string) {
+  parent.postMessage({ type: 'atelier:error', designId, message, fatal, stack }, '*')
   /*
    * Parked on the window as well, because `atelier shot` cannot see this any
    * other way: Playwright's `pageerror` never fires for an error a boundary
@@ -125,7 +144,7 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
   }
 
   override componentDidCatch(error: Error) {
-    report(error.message, true)
+    report(error.message, true, error.stack)
   }
 
   override render() {
@@ -172,6 +191,97 @@ function paintedWidth(mount: HTMLElement): number {
   return Math.ceil(Math.min(right - bounds.left, bounds.width)) || Math.ceil(bounds.width)
 }
 
+/** What both load paths hand their result to. Named so the catalogue's can live outside `Frame`. */
+type Sink = {
+  setLoaded: (loaded: Loaded) => void
+  setValues: (update: (prev: Values) => Values) => void
+  setFailure: (message: string) => void
+  report: (message: string, fatal: boolean) => void
+}
+
+/**
+ * A catalogue entry, loaded.
+ *
+ * Outside `Frame` because it is self-contained and `Frame` is already at its line budget
+ * — but the shape is the point: an entry is *assembled* rather than imported, so it skips
+ * the export checks a design module has to pass and arrives at `setLoaded` looking
+ * identical to one.
+ */
+function loadCatalogue(id: string, sink: Sink): () => void {
+  let cancelled = false
+  loadEntry(id)
+    .then((entry) => {
+      if (cancelled) return
+      const { controls } = entry
+      sink.setLoaded({
+        Component: entry.Component,
+        specimens: undefined,
+        controls,
+        meta: entry.meta,
+      })
+      sink.setValues((prev) =>
+        reconcile(controls, Object.keys(prev).length > 0 ? prev : initialFromUrl),
+      )
+      parent.postMessage({ type: 'atelier:controls', designId: CATALOGUE + id, controls }, '*')
+    })
+    .catch((err: Error) => {
+      if (cancelled) return
+      sink.setFailure(err.message)
+      sink.report(err.message, true)
+    })
+  return () => {
+    cancelled = true
+  }
+}
+
+/**
+ * A design module, loaded.
+ *
+ * The mirror of `loadCatalogue`, and pulled out for the same reason: the two paths differ
+ * only in where the four things come from, so putting them side by side is what keeps the
+ * catalogue from becoming a second rendering path rather than a second *source*.
+ */
+function loadDesign(id: string, sink: Sink): (() => void) | undefined {
+  const load = loaders[id]
+  if (!load) {
+    sink.setFailure(`Unknown design: ${id || '(none)'}`)
+    return undefined
+  }
+  let cancelled = false
+  load()
+    .then((mod) => {
+      if (cancelled) return
+      const exported = mod['default'] as Loaded['Component'] | undefined
+      const specimens = mod['specimens'] as Specimens | undefined
+      // One or the other. A design that exports specimens *is* several
+      // widgets, and a default export beside them would be a fifth nobody
+      // asked for; a design with neither has nothing to render at all.
+      if (typeof exported !== 'function' && specimens === undefined) {
+        throw new Error(
+          'design has neither a default export nor `specimens` — it needs one of them',
+        )
+      }
+      const controls = (mod['controls'] ?? {}) as Controls
+      const meta = (mod['meta'] ?? {}) as Meta
+      sink.setLoaded({ Component: exported ?? null, specimens, controls, meta })
+      // The parent may have answered the handshake before this import
+      // resolved. Reconcile onto whatever is already here rather than
+      // resetting to defaults and losing the user's tweaks.
+      sink.setValues((prev: Values) =>
+        reconcile(controls, Object.keys(prev).length > 0 ? prev : initialFromUrl),
+      )
+      parent.postMessage({ type: 'atelier:controls', id, controls }, '*')
+    })
+    .catch((err: Error) => {
+      if (cancelled) return
+      sink.setFailure(err.message)
+      sink.report(err.message, true)
+    })
+  return () => {
+    cancelled = true
+  }
+}
+
 function Frame() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -184,44 +294,8 @@ function Frame() {
   const fits = frameOf(loaded?.meta) === 'fit'
 
   useEffect(() => {
-    const load = loaders[designId]
-    if (!load) {
-      setFailure(`Unknown design: ${designId || '(none)'}`)
-      return undefined
-    }
-    let cancelled = false
-    load()
-      .then((mod) => {
-        if (cancelled) return
-        const exported = mod['default'] as Loaded['Component'] | undefined
-        const specimens = mod['specimens'] as Specimens | undefined
-        // One or the other. A design that exports specimens *is* several
-        // widgets, and a default export beside them would be a fifth nobody
-        // asked for; a design with neither has nothing to render at all.
-        if (typeof exported !== 'function' && specimens === undefined) {
-          throw new Error(
-            'design has neither a default export nor `specimens` — it needs one of them',
-          )
-        }
-        const controls = (mod['controls'] ?? {}) as Controls
-        const meta = (mod['meta'] ?? {}) as Meta
-        setLoaded({ Component: exported ?? null, specimens, controls, meta })
-        // The parent may have answered the handshake before this import
-        // resolved. Reconcile onto whatever is already here rather than
-        // resetting to defaults and losing the user's tweaks.
-        setValues((prev) =>
-          reconcile(controls, Object.keys(prev).length > 0 ? prev : initialFromUrl),
-        )
-        parent.postMessage({ type: 'atelier:controls', designId, controls }, '*')
-      })
-      .catch((err: Error) => {
-        if (cancelled) return
-        setFailure(err.message)
-        report(err.message, true)
-      })
-    return () => {
-      cancelled = true
-    }
+    if (catId !== '') return loadCatalogue(catId, { setLoaded, setValues, setFailure, report })
+    return loadDesign(designId, { setLoaded, setValues, setFailure, report })
   }, [])
 
   /*

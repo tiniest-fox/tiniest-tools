@@ -5,7 +5,7 @@ import './surface.css'
 import './chrome.css'
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { loaders, studies } from 'virtual:atelier-manifest'
+import { catalogue, loaders, studies } from 'virtual:atelier-manifest'
 import {
   controlAt,
   defaults,
@@ -27,6 +27,16 @@ import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
 import { exported } from './lib/exported'
 import { fetchWorktrees, openWorktree, type Worktree } from './lib/worktrees'
+import { CATALOGUE } from './lib/frameUrl'
+import { entryValues, hasWrapper, loadEntry } from './lib/catalogue'
+import {
+  CatalogueBlocked,
+  CatalogueBroken,
+  CatalogueDir,
+  CatalogueIndex,
+  trailTo,
+} from './ui/Catalogue'
+import { Trail } from './ui/header/Trail'
 import { Grid } from './ui/Grid'
 import { Header, type Screen } from './ui/header/Header'
 import { StudiesIndex } from './ui/Index'
@@ -74,6 +84,12 @@ function useUrlState() {
      */
     const round = resolveRound(params.get('p'), studies)
     return {
+      /*
+       * Absent → not the catalogue at all. Present and empty → its index. Present with
+       * an id → that entry. Three states in one parameter, which is what keeps the
+       * catalogue addressable without a second flag saying which screen you are on.
+       */
+      cat: params.get('cat'),
       // A round id contains its study's, so one parameter locates both.
       round,
       design: resolveDesign(params.get('d'), studies, round),
@@ -178,6 +194,32 @@ function App() {
 
   const [roundId, setRoundId] = useState<string | null>(initialRound?.round.id ?? null)
   const [focusId, setFocusId] = useState<string | null>(url.design)
+  /*
+   * Where in the catalogue you are — null for "not in it at all".
+   *
+   * State rather than a read of `url`, which is frozen at mount: `useUrlState` is a seed
+   * and every other screen is state below it. Held as one value for the same reason the
+   * parameter is one — index, directory and entry are depths of the same place — and it
+   * is the only screen here with real history entries under it, because it is the only
+   * one you navigate *into* repeatedly rather than switch between.
+   */
+  const [cat, setCat] = useState<string | null>(url.cat)
+  /**
+   * Glyphs the panel sets beside knob names, for the entry it is showing.
+   *
+   * Not keyed by card like `controlsMap` is: marks are derived from the entry rather than
+   * edited, so there is nothing to preserve across a switch, and the load effect below
+   * replaces them wholesale whenever the entry changes.
+   */
+  const [marks, setMarks] = useState<Record<string, string>>({})
+  /**
+   * The catalogue entry that threw, if the one on screen did.
+   *
+   * Only knowable by rendering — which is why it is state fed by the frame rather than a
+   * field on the entry like `blockedBy`. Cleared whenever the entry changes, so an old
+   * failure never explains a new component.
+   */
+  const [catBroke, setCatBroke] = useState<{ message: string; stack?: string } | null>(null)
   /*
    * The library is the front door. A bare URL is the index, and you get anywhere
    * else by asking for it — which is also what makes the address honest: there is
@@ -288,13 +330,26 @@ function App() {
 
   useEffect(() => {
     const params = new URLSearchParams()
-    // Nothing at the index, so a bare URL is where the tool starts and where it
-    // returns to. Writing `p` here would put you back inside a study on reload.
-    if (!atIndex && roundId) params.set('p', roundId)
-    if (!atIndex && focusId) params.set('d', focusId)
+    /*
+     * Built from nothing rather than from the URL, so anything not written here is
+     * dropped — which is deliberate for `p` and `d` and was a silent bug for the
+     * catalogue: it navigated correctly and then this erased its address a frame later,
+     * so a reload or a copied link came back to the collection.
+     *
+     * The catalogue is exclusive. It is not inside a study, so writing `p` beside it
+     * would name a round that has nothing to do with what is on screen.
+     */
+    if (cat !== null) {
+      params.set('cat', cat)
+    } else {
+      // Nothing at the index, so a bare URL is where the tool starts and where it
+      // returns to. Writing `p` here would put you back inside a study on reload.
+      if (!atIndex && roundId) params.set('p', roundId)
+      if (!atIndex && focusId) params.set('d', focusId)
+    }
     const query = params.toString()
     history.replaceState(null, '', query ? `${location.pathname}?${query}` : location.pathname)
-  }, [roundId, focusId, atIndex])
+  }, [roundId, focusId, atIndex, cat])
 
   const setValues = useCallback((designId: string, values: Values) => {
     setValuesMap((prev) => ({ ...prev, [designId]: values }))
@@ -349,8 +404,66 @@ function App() {
    * simply has no round-level screen, and the front door is where its files are.
    */
   const inProof = study?.proof === true
+
+  /*
+   * Which of the catalogue's three screens `?cat=` names, decided by whether the value
+   * matches an entry. One parameter carrying index / directory / entry keeps the
+   * catalogue addressable without a second flag saying which depth you are at — the
+   * same trick `?p=` plays for a round inside a study.
+   */
+  const catEntry = cat !== null && catalogue.some((e) => e.id === cat) ? cat : null
+  /** The entry on screen, when what it is waiting on is a fixture rather than a knob. */
+  const openEntry = catalogue.find((one) => one.id === catEntry) ?? null
+  const blockedEntry = openEntry?.blockedBy != null ? openEntry : null
+  const catDir = cat !== null && cat !== '' && catEntry === null ? cat : null
+  /*
+   * Stepping deeper into the catalogue, and the one navigation here that pushes.
+   *
+   * Everything else in this file writes the address with `replaceState`, because
+   * switching between two designs of a round is not somewhere you came *from*. Going
+   * from the catalogue's index into a directory into a component is, and the back button
+   * is how anyone would expect to reverse it — so those get entries, and `popstate`
+   * below reads them back.
+   *
+   * It reloaded the page instead, at first, which is what a frozen `cat` forced: the
+   * only way to change a value read at mount is to mount again. That also took the back
+   * button with it — every entry pointed at a document that re-derived its screen and
+   * then overwrote the address on the way past.
+   */
+  const openCat = useCallback((id: string) => {
+    history.pushState(null, '', `?cat=${encodeURIComponent(id)}`)
+    setCat(id)
+  }, [])
+
+  // The trail's steps are history entries, so the browser's own back is the same gesture.
+  useEffect(() => {
+    const onPop = () => setCat(new URLSearchParams(location.search).get('cat'))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  /*
+   * The catalogue is checked first because it is not inside a study: `?cat=` names a
+   * screen that has no round and no design, so letting the study logic answer first
+   * would put it on a grid of whatever `?p=` still pointed at.
+   */
+  /*
+   * One screen for both the catalogue's index and one of its entries, told apart by
+   * whether `?cat=` names one.
+   *
+   * The first attempt reused `focus` for an entry, and every other branch keyed on that
+   * name fired with the last study's data: the rounds rail, the designs rail and the
+   * Study cell all appeared above a component that belongs to no study. A catalogue
+   * entry in focus is not a design in focus, and borrowing the word made the chrome
+   * disagree with the page under it.
+   */
   const screen: Screen =
-    atIndex || (inProof && !focusDesign) ? 'index' : focusDesign ? 'focus' : 'grid'
+    cat !== null
+      ? 'catalogue'
+      : atIndex || (inProof && !focusDesign)
+        ? 'index'
+        : focusDesign
+          ? 'focus'
+          : 'grid'
 
   /*
    * A widget's frame, or null for a page. In focus it decides three things at
@@ -407,12 +520,21 @@ function App() {
     if (focusMinWidth && viewport !== 0 && viewport < focusMinWidth) setViewport(0)
   }, [focusMinWidth, viewport])
 
+  /*
+   * Every way into the collection is also a way *out of the catalogue*, and each of these
+   * has to say so. The two are exclusive screens sharing one header, so a cell that only
+   * moved the collection's own state left `cat` set and the catalogue simply stayed up —
+   * the Collection cell was inert from inside it, which is what a screen deciding itself
+   * from two independent pieces of state will always do eventually.
+   */
   const goIndex = useCallback(() => {
+    setCat(null)
     setAtIndex(true)
     setFocusId(null)
   }, [])
 
   const goGrid = useCallback(() => {
+    setCat(null)
     setAtIndex(false)
     setFocusId(null)
   }, [])
@@ -421,6 +543,7 @@ function App() {
   const openStudy = useCallback((id: string) => {
     const latest = studies.find((p) => p.id === id)?.rounds.at(-1)
     if (!latest) return
+    setCat(null)
     setRoundId(latest.id)
     setFocusId(null)
     setAtIndex(false)
@@ -432,6 +555,7 @@ function App() {
   }, [])
 
   const openFocus = useCallback((id: string) => {
+    setCat(null)
     setFocusId(id)
     setAtIndex(false)
   }, [])
@@ -446,6 +570,7 @@ function App() {
    * silently, with no error and the wrong thing on screen.
    */
   const openDesign = useCallback((intoRound: string, designId: string) => {
+    setCat(null)
     setRoundId(intoRound)
     setFocusId(designId)
     setAtIndex(false)
@@ -522,11 +647,43 @@ function App() {
    * definition is that it gets deleted, which is a record of a decision nobody
    * made about a file that will not exist.
    */
+  /**
+   * A catalogue entry's panel is keyed by the same prefixed id its frame announces.
+   *
+   * Null while the entry is waiting on a fixture: there is nothing to derive from a prop
+   * no type describes, so a panel there would be an empty pane beside a page whose whole
+   * subject is what is missing.
+   */
+  const catCardId = catEntry === null || blockedEntry !== null ? null : CATALOGUE + catEntry
+
+  /*
+   * The gallery derives an entry's controls itself rather than waiting for its frame to
+   * announce them, which is what it already does for a design: the effect above imports
+   * the design module for its `controls` export. Same reason — the panel has to be able
+   * to draw before, and independently of, the iframe that shows the thing.
+   */
+  useEffect(() => {
+    if (catEntry === null || catCardId === null) return undefined
+    if (controlsMap[catCardId]) return undefined
+    let cancelled = false
+    void loadEntry(catEntry).then((entry) => {
+      if (cancelled) return
+      setControlsMap((prev) => ({ ...prev, [catCardId]: entry.controls }))
+      setMarks(entry.marks)
+      setCatBroke(null)
+      // Only where nothing is held yet: a saved or linked state is the user's answer to
+      // the same question and outranks the one derivation would have opened on.
+      setValuesMap((prev) =>
+        prev[catCardId] === undefined ? { ...prev, [catCardId]: entry.values } : prev,
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [catEntry, catCardId, controlsMap])
   const showTweaks =
     !tweaks.hidden &&
-    screen === 'focus' &&
-    focusDesign !== null &&
-    !inProof &&
+    (catCardId !== null || (screen === 'focus' && focusDesign !== null && !inProof)) &&
     (exported === null || exported.tweakable)
   const focusName = focusDesign ? describe(focusDesign.name, metaMap[focusDesign.id]).name : null
 
@@ -598,6 +755,23 @@ function App() {
     onDock: (dock: { side: Side; mode: Mode }) => setTweaks((prev) => ({ ...prev, ...dock })),
     onClose: () => setTweaks((prev) => ({ ...prev, hidden: true })),
   }
+
+  const catCard = catCardId !== null && catEntry !== null && (
+    <Tweaks
+      key={catCardId}
+      designId={catCardId}
+      title={catEntry.split('/').pop() ?? catEntry}
+      subtitle={catEntry}
+      subject="its props"
+      opening={entryValues(controlsMap[catCardId] ?? {})}
+      marks={marks}
+      where={where}
+      controls={controlsMap[catCardId] ?? {}}
+      values={valuesMap[catCardId] ?? {}}
+      onChange={(values) => setValues(catCardId, values)}
+      {...dockProps}
+    />
+  )
 
   const focusCard = focusDesign && (
     <Tweaks
@@ -754,13 +928,19 @@ function App() {
     <div className="at-app">
       <Header
         screen={screen}
+        catalogueCount={catalogue.length}
+        catIndex={cat === ''}
+        onEntry={catEntry !== null}
+        onCatalogue={() => {
+          openCat('')
+        }}
         /*
          * No cell for a proof. The Study cell names the round-level screen you
          * would step back to, and a proof has none — the Collection cell beside
          * it is already the whole way out, so a second cell pointing at the same
          * place is a route that looks like a choice.
          */
-        studyTitle={inProof ? null : (study?.title ?? null)}
+        studyTitle={inProof || screen === 'catalogue' ? null : (study?.title ?? null)}
         summary={summary}
         worktrees={worktreeOptions}
         worktree={here?.root ?? ''}
@@ -782,12 +962,17 @@ function App() {
         onIndex={goIndex}
         onGrid={goGrid}
         tweaksOpen={!tweaks.hidden}
-        tweakless={inProof}
+        tweakless={inProof || blockedEntry !== null}
         onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
         onPrompt={copyPrompt}
         promptTarget={promptTarget}
         rail={
-          /* Both rails in focus, outermost first: which round you are in, then
+          /* The catalogue's own, and first: it is not a study, so none of the rails
+             below apply to it. A trail rather than tabs — those offer siblings to
+             switch between, and this names ancestors to go back to. */
+          screen === 'catalogue' ? (
+            <Trail crumbs={trailTo(cat ?? '')} onOpen={openCat} />
+          ) : /* Both rails in focus, outermost first: which round you are in, then
              which of its designs. Two levels of the hierarchy stacked in the
              order they nest, so the strip nearest the canvas is the one whose
              tabs change what the canvas draws. */
@@ -825,9 +1010,81 @@ function App() {
         className="at-body"
         data-tweaks={showTweaks && tweaks.mode === 'attached' ? tweaks.side : undefined}
       >
-        {showTweaks && tweaks.mode === 'attached' && focusCard}
+        {showTweaks && tweaks.mode === 'attached' && (catCard || focusCard)}
 
         <div className="at-canvas" ref={stageRef}>
+          {/*
+            One entry, on the stage. It keys its knob values by the same id everything
+            else does, so a catalogue entry's tweaks persist and share a link exactly as
+            a design's do — the panel above has no idea which it is driving.
+          */}
+          {/*
+            A component whose props type cannot supply a required value gets the reason
+            and the remedy instead of a frame. Not an error page — nothing failed, and
+            mounting it to watch it throw would turn a missing fixture into a stack trace.
+          */}
+          {screen === 'catalogue' && blockedEntry !== null && (
+            <CatalogueBlocked entry={blockedEntry} />
+          )}
+
+          {/*
+            Broken is not blocked, and they get different screens. Blocked is static and
+            known before anything runs; this is only knowable by rendering, and is usually
+            missing context rather than missing data. The frame stays mounted underneath —
+            hidden rather than removed — so the failure is not also a dead end: change a
+            knob and it renders again, and clears this if it recovers.
+          */}
+          {screen === 'catalogue' && openEntry !== null && blockedEntry === null && catBroke && (
+            <CatalogueBroken
+              entry={openEntry}
+              message={catBroke.message}
+              wrapped={hasWrapper}
+              {...(catBroke.stack === undefined ? {} : { stack: catBroke.stack })}
+            />
+          )}
+
+          {/*
+            The stage is hidden by inline style rather than the `hidden` attribute, because
+            `.at-stage` sets `display` in the stylesheet and beats the attribute's UA rule —
+            which left the raw stack sitting directly under the screen explaining it.
+          */}
+          {screen === 'catalogue' && catEntry !== null && blockedEntry === null && (
+            <div className="at-stage" style={catBroke === null ? undefined : { display: 'none' }}>
+              <div className="at-stage__surface">
+                <DesignFrame
+                  designId={CATALOGUE + catEntry}
+                  values={valuesMap[CATALOGUE + catEntry] ?? {}}
+                  width={frameWidth}
+                  height={frameHeight}
+                  scale={scale}
+                  /*
+                   * Both, and they are not the same switch: `fits` shrinks the width to
+                   * what was painted, `grows` takes the height from it too. With only
+                   * `fits`, a catalogue entry got its measured width and kept the stage's
+                   * height — a chip drew as a 35px column 570px tall.
+                   */
+                  grows
+                  fits
+                  label={catEntry}
+                  onError={(message, fatal, stack) => {
+                    // Only fatal: an error out of a click handler leaves the component on
+                    // screen, and swapping it for an explanation would be a worse picture
+                    // than the working one it replaced.
+                    setCatBroke(
+                      fatal ? { message, ...(stack === undefined ? {} : { stack }) } : null,
+                    )
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {screen === 'catalogue' && cat === '' && <CatalogueIndex onOpen={openCat} />}
+
+          {screen === 'catalogue' && catDir !== null && (
+            <CatalogueDir path={catDir} onOpen={openCat} />
+          )}
+
           {screen === 'index' && (
             <StudiesIndex studies={studies} onOpen={openStudy} onOpenDesign={openDesign} />
           )}
@@ -888,7 +1145,7 @@ function App() {
 
         {showTweaks && tweaks.mode === 'detached' && (
           <div className="at-tweaks__anchor" data-side={tweaks.side}>
-            {focusCard}
+            {catCard || focusCard}
           </div>
         )}
       </div>

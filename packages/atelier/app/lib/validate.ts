@@ -63,7 +63,7 @@ function checkWhen(path: string, control: Control, controls: Controls, issues: s
   if (!control.when) return
   const [scope] = path.split('.')
 
-  for (const [target, want] of Object.entries(control.when)) {
+  for (const [target, asked] of Object.entries(control.when)) {
     if (target === path) {
       issues.push(`${path}: when refers to itself`)
       continue
@@ -84,19 +84,24 @@ function checkWhen(path: string, control: Control, controls: Controls, issues: s
       continue
     }
 
-    if (gate.type === 'toggle' && typeof want !== 'boolean') {
-      issues.push(`${path}: when wants ${JSON.stringify(want)} from "${target}", a toggle`)
-      continue
-    }
+    // A list asks for any of its values, so every one of them has to be a value the
+    // gate can hold — an unreachable member is the same silent defect as a wrong
+    // single value, only harder to spot because the knob still shows sometimes.
+    for (const want of Array.isArray(asked) ? asked : [asked]) {
+      if (gate.type === 'toggle' && typeof want !== 'boolean') {
+        issues.push(`${path}: when wants ${JSON.stringify(want)} from "${target}", a toggle`)
+        continue
+      }
 
-    // Against the option *names*, because `when` is compared with state and
-    // state records the name. A design writing the resolved value here gets a
-    // knob that is never shown and no reason why.
-    const options = optionsOf(gate)
-    if (options && !(String(want) in options)) {
-      issues.push(
-        `${path}: when wants "${String(want)}" from "${target}", which offers ${Object.keys(options).join(', ')}`,
-      )
+      // Against the option *names*, because `when` is compared with state and
+      // state records the name. A design writing the resolved value here gets a
+      // knob that is never shown and no reason why.
+      const options = optionsOf(gate)
+      if (options && !(String(want) in options)) {
+        issues.push(
+          `${path}: when wants "${String(want)}" from "${target}", which offers ${Object.keys(options).join(', ')}`,
+        )
+      }
     }
   }
 }

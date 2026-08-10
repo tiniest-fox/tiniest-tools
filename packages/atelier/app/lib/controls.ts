@@ -23,6 +23,23 @@ import type { ReactNode } from 'react'
  */
 
 export type ControlBase = {
+  /**
+   * The prop this knob stands for is `foo?:` — the knob may decline to send it.
+   *
+   * **Unset is not the same as empty, and not the same as the default.** A component
+   * with `dot = true` in its own destructuring renders a dot when nobody passes one, so
+   * a two-state toggle resting at `false` describes a component that does not exist.
+   * Measured across one real client, eleven components have a default that is neither
+   * false nor empty.
+   *
+   * Stored as `null`, and rendered by **omitting the key** rather than passing
+   * `undefined`. Those are the same thing to a destructuring default and different to
+   * `'loading' in props`, which is a real narrowing pattern — passing `undefined` leaves
+   * the key present and resolves a discriminated union to the wrong branch.
+   *
+   * Set by the catalogue from the props type. A hand-written manifest may set it too.
+   */
+  optional?: boolean
   /** Human label. Defaults to a title-cased round of the key. */
   label?: string
   /** Extra help text under the control. */
@@ -50,10 +67,15 @@ export type ControlBase = {
    * resolves to — because that is what the panel holds and what the saved file
    * records. `when: { size: 'lg' }`, never `when: { size: 'text-lg' }`.
    *
+   * **A list means any of them.** `when: { as: ['AsButton', 'AsLink'] }` is a knob that
+   * applies under either, which is what a prop shared by two branches of a union props
+   * type needs and what a single value cannot say. One value stays the common case and
+   * reads better for it, so both are allowed rather than everything becoming a list.
+   *
    * Every entry must hold, and a dependency whose own `when` fails counts as
    * failed, so a chain resolves to its first unmet link.
    */
-  when?: Record<string, Primitive>
+  when?: Record<string, Primitive | Primitive[]>
 }
 
 export type RangeControl = ControlBase & {
@@ -154,7 +176,15 @@ export type Controls = Record<string, Control | Scope>
  * on the way to the props and never stored, so the shape still says which is
  * which without consulting the manifest.
  */
-export type Values = Record<string, Primitive | Record<string, Primitive>>
+/**
+ * What the panel is holding.
+ *
+ * `null` is **not sent** — the one value a knob can hold that is not a value. It is
+ * outside `Primitive` on purpose, so nothing that reads a knob can mistake it for a
+ * string, and it survives JSON, which is what lets a saved handoff and a `?s=` link both
+ * carry it without a second encoding.
+ */
+export type Values = Record<string, Primitive | null | Record<string, Primitive | null>>
 
 export const CONTROL_TYPES = ['range', 'color', 'enum', 'toggle', 'text'] as const
 
@@ -560,15 +590,29 @@ export function propsOf(controls: Controls, values: Values): Record<string, unkn
   for (const [key, node] of Object.entries(controls)) {
     const stored = values[key]
     if (isControl(node)) {
+      // Not sent: the key is left off entirely rather than set to undefined. See
+      // `ControlBase.optional` — the two differ to `'key' in props`, and a component
+      // whose props are a discriminated union narrows on exactly that.
+      if (stored === null && node.optional === true) continue
       // A scope's worth of values under a knob's name means the manifest changed
       // shape since this was saved; the knob's own default is the answer.
-      out[key] = resolve(node, isRecord(stored) ? undefined : stored)
+      // `typeof` rather than `isRecord`: a Record<string, Primitive | null> still
+      // satisfies Record<string, unknown>, so the guard's false branch does not exclude
+      // it and the narrowing never happens.
+      const held = stored === null || typeof stored === 'object' ? undefined : stored
+      out[key] = resolve(node, held)
       continue
     }
-    const saved = isRecord(stored) ? stored : {}
+    // Same reason as the `typeof` above: `isRecord` cannot narrow a scope's record out
+    // of this union, so its values would arrive as `unknown` and `null` would not read
+    // as the not-sent state it is.
+    const saved = typeof stored === 'object' && stored !== null ? stored : {}
     const scope: Record<string, Primitive | Bundle> = {}
     for (const [inner, control] of Object.entries(node)) {
-      if (isControl(control)) scope[inner] = resolve(control, saved[inner])
+      if (!isControl(control)) continue
+      const held = saved[inner]
+      if (held === null && control.optional === true) continue
+      scope[inner] = resolve(control, held ?? undefined)
     }
     out[key] = scope
   }
@@ -597,14 +641,21 @@ export function controlAt(controls: Controls, path: string): Control | null {
   return child !== undefined && isControl(child) ? child : null
 }
 
-/** The value a dotted path holds in state, or undefined. The reader for `writeValue`. */
-export function readValue(values: Values, path: string): Primitive | undefined {
+/**
+ * The value a dotted path holds in state, or undefined.
+ *
+ * `null` is returned as itself rather than folded into undefined: it is the *not sent*
+ * state, and a caller that cannot tell it from "nothing stored yet" would draw a voided
+ * knob as an untouched one.
+ */
+export function readValue(values: Values, path: string): Primitive | null | undefined {
   const [head, inner] = path.split('.')
   if (head === undefined) return undefined
 
   const node = values[head]
-  if (inner === undefined) return isRecord(node) ? undefined : node
-  return isRecord(node) ? node[inner] : undefined
+  if (node === null) return inner === undefined ? null : undefined
+  if (inner === undefined) return typeof node === 'object' ? undefined : node
+  return typeof node === 'object' ? node[inner] : undefined
 }
 
 /**
@@ -622,6 +673,25 @@ export function readValue(values: Values, path: string): Primitive | undefined {
  * and must not hang while someone is still typing the manifest, so a path already
  * being resolved counts as met and the render completes.
  */
+/**
+ * Whether state holds what a `when` entry asked for. A list asks for any of its values.
+ *
+ * **A knob nobody has touched holds its default, not nothing.** State records what has
+ * been *changed*, so an untouched enum reads back `undefined` — and a gate comparing that
+ * against a value hides a knob whose dependency is already sitting where it wanted it,
+ * until you click the option it is on. `Field` resolves the same way, which is what makes
+ * the panel show a selected option for a key state does not have. `null` is different and
+ * does not fall through: it is the deliberate not-sent, and it satisfies nothing.
+ */
+function wanted(
+  gate: Control | null,
+  held: Primitive | null | undefined,
+  want: Primitive | Primitive[],
+): boolean {
+  const value = held === undefined && gate !== null ? defaultValue(gate) : held
+  return Array.isArray(want) ? want.some((one) => one === value) : value === want
+}
+
 export function satisfied(
   control: Control,
   values: Values,
@@ -631,8 +701,8 @@ export function satisfied(
   if (!control.when) return true
   return Object.entries(control.when).every(([path, want]) => {
     if (seen.has(path)) return true
-    if (readValue(values, path) !== want) return false
     const gate = controlAt(controls, path)
+    if (!wanted(gate, readValue(values, path), want)) return false
     return gate ? satisfied(gate, values, controls, new Set([...seen, path])) : true
   })
 }
@@ -657,8 +727,8 @@ export function blockerOf(
   if (!control.when) return null
   for (const [path, want] of Object.entries(control.when)) {
     if (seen.has(path)) continue
-    if (readValue(values, path) !== want) return path
     const gate = controlAt(controls, path)
+    if (!wanted(gate, readValue(values, path), want)) return path
     if (gate && !satisfied(gate, values, controls, new Set([...seen, path]))) {
       return blockerOf(gate, values, controls, new Set([...seen, path]))
     }
@@ -674,7 +744,7 @@ export function blockerOf(
  * is the point — `useTweak` and a click in the panel have to land in the same
  * shape or the two would disagree about what the design is showing.
  */
-export function writeValue(values: Values, path: string, value: Primitive): Values {
+export function writeValue(values: Values, path: string, value: Primitive | null): Values {
   const [head, inner] = path.split('.')
   if (head === undefined) return values
   if (inner === undefined) return { ...values, [head]: value }

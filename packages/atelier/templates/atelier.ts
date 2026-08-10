@@ -85,6 +85,11 @@ export type ControlBase = {
    * The value is compared against **state** — an option's *name*, not what it
    * resolves to. `when: { size: 'lg' }`, never `when: { size: 'text-lg' }`.
    *
+   * **A list means any of them.** `when: { as: ['AsButton', 'AsLink'] }` is a knob that
+   * applies under either, which is what a prop shared by two branches of a union props
+   * type needs and what a single value cannot say. One value stays the common case and
+   * reads better for it, so both are allowed rather than everything becoming a list.
+   *
    * Every entry must hold, and a dependency whose own `when` fails counts as
    * failed, so a chain resolves to its first unmet link.
    *
@@ -94,7 +99,7 @@ export type ControlBase = {
    * the cheaper fix where it fits, and it loses only "remember my choice while it
    * is switched off".
    */
-  when?: Record<string, Primitive>
+  when?: Record<string, Primitive | Primitive[]>
 }
 
 export type RangeControl = ControlBase & {
@@ -406,10 +411,20 @@ type ValueOf<C> = C extends { type: 'range' }
  *     return <button className={`${pad} ${solid.bg}`} data-atelier="solid" />
  *   }
  */
+/**
+ * A knob that may decline to send its prop hands the design `undefined` for it.
+ *
+ * Which is the honest type: the panel can withhold it, so the design has to be able to
+ * be handed nothing. Note the *rendering* omits the key rather than passing undefined —
+ * see `ControlBase.optional` — but from inside the component the two are the same thing,
+ * and this is the type of what it receives.
+ */
+type Held<C extends Control> = C extends { optional: true } ? ValueOf<C> | undefined : ValueOf<C>
+
 export type Props<T extends Controls> = {
   [K in keyof T]: T[K] extends Control
-    ? ValueOf<T[K]>
-    : { [J in keyof T[K]]: ValueOf<T[K][J]> }
+    ? Held<T[K]>
+    : { [J in keyof T[K]]: T[K][J] extends Control ? Held<T[K][J]> : never }
 }
 
 /* ------------------------------------------------------------------------- *

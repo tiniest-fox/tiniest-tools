@@ -6,10 +6,19 @@ import { messageOf } from '../lib/errors.ts'
 import { parseValues, type Values } from '../lib/encode.ts'
 import { isRecord } from '../lib/json.ts'
 import {
+  componentFiles,
+  nearestTsconfig,
+  survey,
+  type Entry,
+  type Survey,
+} from '../lib/catalogue.ts'
+import { readUserConfig } from '../lib/hostConfig.ts'
+import {
   discover,
   findDesign,
   withProof,
   COLOUR_RUNTIME,
+  hostRoot,
   INJECT_RUNTIME,
   JSX_SHIM,
   PROOF,
@@ -18,6 +27,28 @@ import {
   type Round,
 } from '../lib/paths.ts'
 import { listWorktrees, liveWorktrees } from '../lib/worktrees.ts'
+
+/**
+ * The catalogue is surveyed **once per server**, not per manifest rebuild.
+ *
+ * The walk costs a few hundred milliseconds against a real client — nothing per boot,
+ * and unacceptable on every keystroke, because the manifest is rebuilt whenever a design
+ * file changes. So it is a promise created on first use and reused.
+ *
+ * What that buys is a stale catalogue when a *component's props type* changes while the
+ * server is up. That is the known gap and it is deliberate for now: a watcher over the
+ * included paths that re-surveys on change is the fix, and it wants its own pass rather
+ * than being smuggled in here.
+ */
+function surveyOnce(dir: string): Promise<Survey | null> {
+  const config = readUserConfig(dir)
+  if (config.catalogue === null) return Promise.resolve(null)
+  const root = hostRoot(dir)
+  const tsconfig = nearestTsconfig(root, config.catalogue.include)
+  if (tsconfig === null) return Promise.resolve(null)
+  const files = componentFiles(root, config.catalogue.include, config.catalogue.exclude)
+  return survey(root, tsconfig, files).catch(() => null)
+}
 
 const VIRTUAL_ID = 'virtual:atelier-manifest'
 const RESOLVED_ID = '\0' + VIRTUAL_ID
@@ -293,7 +324,12 @@ function currentShot(round: Round, design: Design): { file: string; size: number
  * study root in dev; Rollup has no such route and cannot resolve one, so a build
  * gets the plain path instead.
  */
-function buildManifest(dir: string, only: Round | null, served: boolean): string {
+function buildManifest(
+  dir: string,
+  only: Round | null,
+  served: boolean,
+  found: Survey | null,
+): string {
   // The study is carried beside its surviving rounds rather than rebuilt with
   // them swapped in — a `Study` holds more than this needs, and a copy with one
   // field replaced is a second definition of what a study is.
@@ -350,7 +386,99 @@ function buildManifest(dir: string, only: Round | null, served: boolean): string
   return [
     `export const studies = ${JSON.stringify(meta, null, 2)}`,
     `export const loaders = {\n${entries}\n}`,
+    ...catalogueSource(dir, found),
+    wrapperSource(dir, served),
   ].join('\n\n')
+}
+
+/**
+ * The catalogue's three exports, or nothing at all.
+ *
+ * `entries` is data — ids, names and derived knobs — and is what the chrome lists and
+ * builds a panel from. The two loader maps are the live imports: the component itself,
+ * and its preview if one exists beside it.
+ *
+ * **A preview is optional and its absence is not an error.** An entry with no preview
+ * renders from derived values alone and says so; one with a preview renders what its
+ * author chose. That is the whole ladder in two maps.
+ */
+/**
+ * The host's wrapper, as a lazy import — or `null`, which is the ordinary case.
+ *
+ * Lazy on purpose and not merely for weight: the wrapper is browser code, importing the
+ * host's providers and very often its CSS, and the config that names it is read in **Node**
+ * to build the Vite config itself (see `readUserConfig` in `src/vite/config.ts`). That is
+ * why the config declares a *path* rather than exporting a component — a module Node had
+ * to evaluate to learn the include paths would be evaluating a router to read an array.
+ *
+ * Missing on disk is an error rather than a shrug: the host said it was there, and a
+ * wrapper that silently fails to load is a catalogue where nothing renders for a reason
+ * nothing on screen explains.
+ */
+function wrapperSource(dir: string, served: boolean): string {
+  const config = readUserConfig(dir)
+  const declared = config.catalogue?.wrapper ?? null
+  if (declared === null) return 'export const wrapperLoader = null'
+
+  const abs = path.resolve(hostRoot(dir), declared)
+  if (!fs.existsSync(abs)) {
+    throw new Error(
+      `atelier.config.json names a catalogue wrapper that is not there:\n  ${declared}\n` +
+        `  looked at ${abs}`,
+    )
+  }
+  const specifier = served ? fsUrl(abs) : normalizeId(abs)
+  return `export const wrapperLoader = () => import(${JSON.stringify(specifier)})`
+}
+
+function catalogueSource(dir: string, found: Survey | null): string[] {
+  if (found === null)
+    return [
+      'export const catalogue = []',
+      'export const entryLoaders = {}',
+      'export const previewLoaders = {}',
+      'export const fixtureLoaders = {}',
+    ]
+
+  const root = hostRoot(dir)
+  const componentOf = (entry: Entry): string => path.resolve(root, entry.file)
+  const previewOf = (entry: Entry): string | null => {
+    const abs = componentOf(entry)
+    const candidate = abs.replace(/\.tsx$/, '.preview.tsx')
+    return fs.existsSync(candidate) ? candidate : null
+  }
+
+  const entries = found.entries.map((entry) => ({
+    ...entry,
+    preview: previewOf(entry) !== null,
+  }))
+
+  const loader = (id: string, abs: string): string =>
+    `  ${JSON.stringify(id)}: () => import(${JSON.stringify(fsUrl(abs))}),`
+
+  const components = found.entries.map((entry) => loader(entry.id, componentOf(entry))).join('\n')
+  const previews = found.entries
+    .map((entry) => {
+      const file = previewOf(entry)
+      return file === null ? null : loader(entry.id, file)
+    })
+    .filter((line): line is string => line !== null)
+    .join('\n')
+
+  /*
+   * Keyed by the fixture's own file rather than by entry, because that is the shape of the
+   * thing: one fixture file feeds every component whose props it happens to fit, and which
+   * ones those are is the checker's answer rather than a location's. A map per entry would
+   * import the same module once per component that matched it.
+   */
+  const fixtures = found.fixtures.map((rel) => loader(rel, path.resolve(root, rel))).join('\n')
+
+  return [
+    `export const catalogue = ${JSON.stringify(entries, null, 2)}`,
+    `export const entryLoaders = {\n${components}\n}`,
+    `export const previewLoaders = {\n${previews}\n}`,
+    `export const fixtureLoaders = {\n${fixtures}\n}`,
+  ]
 }
 
 /** A save request, believed only as far as it has been checked. */
@@ -594,6 +722,8 @@ export function atelierPlugin({
   // config rather than inferred from `only`, because they answer different
   // questions and nothing guarantees they stay in step.
   let served = true
+  /** One survey per server. See `surveyOnce`. */
+  let catalogued: Promise<Survey | null> | null = null
 
   return {
     name: 'atelier',
@@ -601,6 +731,9 @@ export function atelierPlugin({
 
     configResolved(config) {
       served = config.command === 'serve'
+      // Kicked off here rather than on first request so the walk overlaps with the rest
+      // of start-up instead of delaying the first page.
+      if (served) catalogued ??= surveyOnce(dir)
     },
 
     resolveId(id, importer, options) {
@@ -627,8 +760,12 @@ export function atelierPlugin({
       return undefined
     },
 
-    load(id) {
-      return id === RESOLVED_ID ? buildManifest(dir, only, served) : undefined
+    async load(id) {
+      if (id !== RESOLVED_ID) return undefined
+      // An export has no catalogue: it bundles one round, and a catalogue is a live read
+      // of a source tree that an exported file has nothing behind.
+      const found = served ? ((await (catalogued ??= surveyOnce(dir))) ?? null) : null
+      return buildManifest(dir, only, served, found)
     },
 
     configureServer(server) {

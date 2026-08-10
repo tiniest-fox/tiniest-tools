@@ -41,6 +41,10 @@
   --accent: #6d2f56;
   --accent-hover: #501f3e;
   --accent-ink: #ffffff;
+  /* The one colour here that is a warning rather than a brand. Held back from a signal
+     red — it names work outstanding, not something on fire — and kept off the accent's
+     hue so the two never read as the same statement in different weights. */
+  --warn: #8c3323;
   --danger: #b3261e;
   /* The mark's two halves — the only part of it that is not geometry, and the
      only pair of colours here that is not also used for something else. Rose is
@@ -281,6 +285,7 @@
     /* Plum at its light-mode value reads as a bruise on a dark ground; the
        filled cells survive it but plum-as-text does not. Lifted, not swapped. */
     --accent: #a9548a;
+    --warn: #d98a76;
     /* The mark does not take the lifted plum. On a dark ground the design's
        rule is to re-solve *both* halves against it rather than recolour one, so
        the solid half becomes the page's ink — light, here — and the other is

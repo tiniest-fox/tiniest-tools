@@ -215,3 +215,46 @@ walks are independent and could go concurrent, and a result could survive until 
 one of those directories changes.
 
 **Settles when:** opening the Worktree cell after coming back to the tab feels like it waited.
+
+## A catalogue entry that only breaks when rendered is invisible until you click it
+
+The index bands entries by what the walk knows, and the walk has not drawn anything — so a
+component that resolves every prop and then throws for want of a provider sits in the same band
+as one that works. `notes/2026-08/fixtures-and-context.md` records why predicting it statically
+was rejected rather than deferred.
+
+Rendering every entry is the only way to know, and it is minutes rather than milliseconds, so it
+cannot go on the dev server's path. The shape is a command that renders each entry headlessly —
+`src/cli/check.ts` already renders, waits for ready and records what threw, so most of it exists.
+A **band** in the index needs more than that: it needs the result persisted, which is a cached
+artifact that goes stale against every source edit, and `src/lib/catalogue.ts` opens by refusing
+exactly that. Decide those two separately; the command is cheap and honest, the band is not.
+
+**Settles when:** a catalogue has enough broken entries that finding them by clicking is the slow
+part — or a wrapper change breaks entries nobody notices.
+
+## A new fixture or wrapper needs the server restarted
+
+The survey runs once per server and the watcher is looking at `.atelier/`, so a fixture written
+while the gallery is up does nothing until it is bounced. `surveyOnce` (`src/vite/plugin.ts`)
+already names this as the known gap for props types and wants a watcher over the included paths;
+fixtures and the wrapper join the same list and want the same fix.
+
+Worth doing together rather than twice, and worth knowing the failure is *silent* — adding a
+fixture and seeing no change is indistinguishable from writing one nothing matched.
+
+**Settles when:** someone writes a fixture, sees nothing happen, and goes looking for the bug in
+their types.
+
+## The catalogue wrapper remounts every entry on every knob turn
+
+A router renders its own matched route rather than its children, so the wrapper has to bake the
+children into a throwaway route — which means rebuilding it whenever they change. Invisible for a
+static specimen and a state-reset for anything holding its own, so the cost lands exactly on the
+components most worth twiddling.
+
+The fix is a stable router with the children passed through a context instead. Whether a route
+component re-renders on an outer context change is the thing to verify first; it was not, which
+is why the seeded wrapper takes the simple version and says so.
+
+**Settles when:** an entry with internal state is worth sweeping and loses it on every move.

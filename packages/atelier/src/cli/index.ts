@@ -4,6 +4,7 @@ import { findAtelierDir } from '../lib/paths.ts'
 import { adopt } from './adopt.ts'
 import { inject } from './inject.ts'
 import { brief } from './brief.ts'
+import { catalogue } from './catalogue.ts'
 import { check } from './check.ts'
 import { dev } from './dev.ts'
 import { exportRound } from './export.ts'
@@ -42,6 +43,10 @@ const HELP = `
                      [--r2] [--bucket <name>]  publish it, and print the link — via your own wrangler login
                                              — one bucket per owner, named after the git remote
   atelier note [ref] "<text>"                write down what was decided, for that brief
+  atelier catalogue list                     every component the repo declares, and the
+                                             knobs its props types imply — no files, nothing
+                                             generated; configure it with "catalogue" in
+                                             .atelier/atelier.config.json
   atelier list                               what exists
   atelier init                               set up .atelier/ without creating a study
 
@@ -85,6 +90,7 @@ const COMMANDS: Record<string, Command> = {
   adopt,
   inject,
   brief,
+  catalogue,
   // Not `export` — a reserved word cannot be a function name. `new: newStudy`
   // above set the same precedent for the same reason.
   export: exportRound,

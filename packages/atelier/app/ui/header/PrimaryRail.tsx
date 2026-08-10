@@ -16,6 +16,22 @@ export type { MenuOption, Screen }
  */
 export type PrimaryRailProps = {
   screen: Screen
+  /** How many catalogue entries this repo declares. Zero hides the cell entirely. */
+  catalogueCount: number
+  /**
+   * At the catalogue's front door, rather than anywhere below it.
+   *
+   * A separate flag because the catalogue is one `screen` for three depths — index,
+   * directory, entry — which is what keeps `?cat=` a single parameter. The cell wants the
+   * narrower fact: Collection lights at its index and goes quiet inside a study, and this
+   * is the same statement about the same kind of place. Lit all the way down, it stopped
+   * reading as *where you are* and started reading as *which half of the tool you are in*,
+   * which the trail underneath already says better.
+   */
+  catIndex: boolean
+  onCatalogue: () => void
+  /** A single catalogue entry is on the stage: focused, but belonging to no study. */
+  onEntry: boolean
   /**
    * The study this screen is inside, or null for a screen that is inside none —
    * the collection, and a proof, which has no round-level screen to step back to.
@@ -90,6 +106,10 @@ export type PrimaryRailProps = {
 
 export function PrimaryRail({
   screen,
+  catalogueCount,
+  catIndex,
+  onCatalogue,
+  onEntry,
   studyTitle,
   summary,
   worktrees,
@@ -114,7 +134,13 @@ export function PrimaryRail({
   tweakless = false,
 }: PrimaryRailProps) {
   const menu = useMenu()
-  const inFocus = screen === 'focus'
+  /*
+   * A catalogue entry is focused too — it has a thing on the stage and a panel beside
+   * it — so everything keyed on "am I looking at one thing" has to admit it. The cells
+   * that do NOT are the ones naming a study: Prompt copies a round reference, and there
+   * is no round.
+   */
+  const inFocus = screen === 'focus' || onEntry
   // Viewport and Zoom answer the same question — how big is the window this is
   // in — and a widget does not have one, however many of them are on screen.
   const sizing = inFocus && !widget
@@ -164,6 +190,28 @@ export function PrimaryRail({
         </Cell>
       )}
 
+      {/*
+        Beside Collection rather than under it, and before it, because the two are
+        peers: a checkout holds both a collection of studies and — if the repo has
+        declared one — a catalogue of what it already ships. Absent when it has not,
+        which is most repos and is not a lack.
+
+        It reads like Collection, icon and all, for the same reason it sits beside it:
+        the pair is one choice between two kinds of thing. It said the *number* of
+        components first, which was the wrong statement twice over — the count is not
+        what you are choosing between, and it made the two peers look like different
+        kinds of cell when the whole point is that they are not.
+      */}
+      {exported === null && catalogueCount > 0 && (
+        <Cell
+          label="Catalogue"
+          value="Components"
+          icon="blocks"
+          on={catIndex}
+          onClick={onCatalogue}
+        />
+      )}
+
       {/* Gone in an export, which holds one round: the library is a choice
           between studies and there is nothing to choose between. */}
       {exported === null && (
@@ -193,7 +241,7 @@ export function PrimaryRail({
           Gone in an export. What it copies is a sentence telling an agent to run
           `atelier brief <round>`, and the reader of an export is the one person
           who has no checkout to run it in. */}
-      {exported === null && (
+      {exported === null && screen !== 'catalogue' && (
         <Cell label="Prompt" value={promptTarget} icon="copy" onClick={onPrompt} />
       )}
 
@@ -242,7 +290,12 @@ export function PrimaryRail({
       {!locked && (
         <Cell
           label="Panel"
-          value="Tweaks"
+          /*
+             Not "Tweaks" here. What the panel holds for a catalogue entry is the
+             component's own contract, read off its props type — the word for that is
+             props, and calling it tweaks would suggest a designer put them there.
+          */
+          value={onEntry ? 'Props' : 'Tweaks'}
           icon="sliders"
           inert={!inFocus || tweakless}
           /* Never both inert and on: `tweaksOpen` reports the stored preference,

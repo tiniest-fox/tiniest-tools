@@ -75,6 +75,15 @@ export type GlyphName =
   // The Worktree cell. Two lines of work off one history, which is the thing
   // being switched between — the checkout, not the branch name on it.
   | 'branch'
+  // The section of the catalogue holding components that cannot be drawn yet. The one
+  // glyph here that is a warning rather than a noun, which is why it is the one shape
+  // nothing else in the set could be mistaken for.
+  | 'warn'
+  // The Catalogue cell, beside Collection's roof. Three squares of four, because
+  // a catalogue is a set of parts and the missing corner is what stops it reading
+  // as a window — `frame`, `full` and `laptop` are all four-cornered rectangles at
+  // this size, and a complete grid would join them.
+  | 'blocks'
 
 export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
   return (
@@ -124,6 +133,20 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
       )}
       {name === 'home' && (
         <path d="M2 7.2 8 2.5l6 4.7V13a.8.8 0 0 1-.8.8H2.8A.8.8 0 0 1 2 13Z" {...stroke} />
+      )}
+      {name === 'warn' && (
+        <g {...stroke}>
+          <path d="M8 2.2 14.6 13.4a.8.8 0 0 1-.7 1.2H2.1a.8.8 0 0 1-.7-1.2Z" />
+          <path d="M8 6.4v3.4" />
+          <circle cx="8" cy="12" r="0.5" fill="currentColor" stroke="none" />
+        </g>
+      )}
+      {name === 'blocks' && (
+        <g {...stroke}>
+          <rect x="2" y="2" width="5.6" height="5.6" rx="1" />
+          <rect x="8.4" y="2" width="5.6" height="5.6" rx="1" />
+          <rect x="2" y="8.4" width="5.6" height="5.6" rx="1" />
+        </g>
       )}
       {name === 'close' && <path d="M4 4l8 8M12 4l-8 8" {...stroke} />}
       {name === 'dock' && (

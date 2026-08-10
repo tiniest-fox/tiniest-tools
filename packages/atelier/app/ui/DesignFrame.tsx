@@ -42,7 +42,8 @@ type Props = {
   interactive?: boolean
   /** What to call the design if it has to be reported as down. */
   label?: string
-  onError?: (message: string, fatal: boolean) => void
+  /** `stack` is present when the frame's boundary caught it — see `atelier:error`. */
+  onError?: (message: string, fatal: boolean, stack?: string) => void
 }
 
 /**
@@ -113,7 +114,7 @@ export function DesignFrame({
       }
       if (message.type === 'atelier:error') {
         if (message.fatal) setDown(true)
-        onError?.(message.message, message.fatal)
+        onError?.(message.message, message.fatal, message.stack)
       }
       // Recorded whether or not this frame grows: `grows` can change between
       // screens for the same design, and a height already in hand means the

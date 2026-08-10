@@ -42,6 +42,18 @@ type Props = {
   onChange: (next: string) => void
   open: boolean
   onToggle: () => void
+  /**
+   * The prop is optional, so absence is one of the answers.
+   *
+   * **A row, not a button beside the control** — the same rule `Enum` follows, and the
+   * one this file already argued for the escape: a list offers a choice between named
+   * things and not sending the prop is another of them. It costs a row, and it rides free
+   * of `LIST_MAX` the way the enum's does, because being optional is a property of the
+   * prop rather than growth of the palette.
+   *
+   * A *free* colour has no list to grow, so it gets the square instead, from `Field`.
+   */
+  unset?: { on: boolean; onSelect: () => void }
 }
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -59,6 +71,19 @@ const HEX = /^#[0-9a-f]{6}$/i
  */
 const OTHER = 'Other'
 const ESCAPE = ' other'
+
+/**
+ * The unset row: what it is called, and its key in the keyboard order.
+ *
+ * Two cells rather than the enum's one string. `Enum` writes `∅  not sent` into its only
+ * cell because it has only one; here the grid already holds a swatch, a name and a value,
+ * and the mark belongs in the swatch — that cell is *what you would get*, and what you
+ * would get is nothing. Splitting it keeps the three columns aligned down the list.
+ *
+ * The order key holds a leading space so it cannot collide with a declared option name.
+ */
+const NONE = 'not sent'
+const UNSET = ' unset'
 
 /** A colour nobody has picked yet: the mid-grey the OS picker opens on. */
 const NEUTRAL = '#808080'
@@ -158,6 +183,7 @@ function TokenRow({
   onClick,
   extra,
   hex,
+  none,
 }: {
   token: Token
   on: boolean
@@ -173,6 +199,8 @@ function TokenRow({
    * belongs is nonsense.
    */
   hex?: string
+  /** The unset row: the swatch cell carries the mark for absence instead of a colour. */
+  none?: boolean
 }) {
   return (
     <button
@@ -180,7 +208,13 @@ function TokenRow({
       className="at-token"
       data-on={on || undefined}
       data-trigger={trigger || undefined}
-      title={token.value === token.swatch ? token.name : `${token.name} — ${token.value}`}
+      title={
+        none
+          ? 'Leave the prop out'
+          : token.value === token.swatch
+            ? token.name
+            : `${token.name} — ${token.value}`
+      }
       role={role}
       {...(role === 'radio' ? { 'aria-checked': on } : {})}
       {...(role === 'option' ? { 'aria-selected': on } : {})}
@@ -189,7 +223,13 @@ function TokenRow({
       onClick={onClick}
     >
       {!trigger && <span className="at-option__dot" />}
-      <span className="at-token__swatch" style={{ background: token.swatch }} />
+      {none ? (
+        <span className="at-token__swatch" data-none>
+          ∅
+        </span>
+      ) : (
+        <span className="at-token__swatch" style={{ background: token.swatch }} />
+      )}
       <span className="at-token__name">{token.name}</span>
       <span className="at-token__hex">
         <span>{hex ?? token.swatch}</span>
@@ -277,30 +317,84 @@ function EscapeRow({
   )
 }
 
+/** The unset row, in whichever list or menu it is sitting in. */
+function NoneRow({
+  on = false,
+  role,
+  tabIndex,
+  trigger,
+  extra,
+  onSelect,
+}: {
+  on?: boolean
+  role?: 'radio' | 'option'
+  tabIndex?: number
+  /** Closed, with the prop unset: the trigger has to say so rather than name a token. */
+  trigger?: boolean
+  extra?: ReactNode
+  onSelect: () => void
+}) {
+  return (
+    <TokenRow
+      token={{ name: NONE, swatch: '', value: '' }}
+      on={on}
+      role={role}
+      tabIndex={tabIndex}
+      trigger={trigger}
+      extra={extra}
+      onClick={onSelect}
+      // The column prints a value on every other row, and a blank one reads as loading.
+      hex="—"
+      none
+    />
+  )
+}
+
+/** The rows a palette offers, in keyboard order, with the escapes it admits. */
+function order(tokens: Token[], free: boolean, unset: boolean): string[] {
+  return [
+    ...tokens.map((token) => token.name),
+    ...(free ? [ESCAPE] : []),
+    ...(unset ? [UNSET] : []),
+  ]
+}
+
 /** Four or fewer: the whole palette on screen, legible without clicking. */
 function List({
   tokens,
   value,
   onChange,
+  unset,
 }: {
   tokens: Token[]
   value: string
   onChange: (next: string) => void
+  unset?: Props['unset']
 }) {
-  const names = tokens.map((token) => token.name)
-  const tabbable = focusIndex(names, value)
+  const names = order(tokens, false, unset !== undefined)
+  const on = unset?.on === true ? UNSET : value
+  const pick = (name: string) => (name === UNSET ? unset?.onSelect() : onChange(name))
+  const tabbable = focusIndex(names, on)
   return (
-    <div className="at-options" role="radiogroup" onKeyDown={optionKeys(names, value, onChange)}>
+    <div className="at-options" role="radiogroup" onKeyDown={optionKeys(names, on, pick)}>
       {tokens.map((token, index) => (
         <TokenRow
           key={token.name}
           token={token}
-          on={token.name === value}
+          on={token.name === on}
           role="radio"
           tabIndex={index === tabbable ? 0 : -1}
           onClick={() => onChange(token.name)}
         />
       ))}
+      {unset && (
+        <NoneRow
+          on={on === UNSET}
+          role="radio"
+          tabIndex={names.length - 1 === tabbable ? 0 : -1}
+          onSelect={unset.onSelect}
+        />
+      )}
     </div>
   )
 }
@@ -312,30 +406,37 @@ function Select({
   onChange,
   open,
   onToggle,
+  unset,
 }: {
   tokens: Token[]
   value: string
   onChange: (next: string) => void
   open: boolean
   onToggle: () => void
+  unset?: Props['unset']
 }) {
   const current = tokens.find((token) => token.name === value) ?? tokens[0]
   if (!current) return null
 
   return (
     <div className="at-select" data-open={open || undefined}>
-      <TokenRow token={current} on={false} trigger onClick={onToggle} extra={<Chevron />} />
+      {unset?.on === true ? (
+        <NoneRow trigger extra={<Chevron />} onSelect={onToggle} />
+      ) : (
+        <TokenRow token={current} on={false} trigger onClick={onToggle} extra={<Chevron />} />
+      )}
       {open && (
         <Menu>
           {tokens.map((token) => (
             <TokenRow
               key={token.name}
               token={token}
-              on={token.name === value}
+              on={unset?.on !== true && token.name === value}
               role="option"
               onClick={() => onChange(token.name)}
             />
           ))}
+          {unset && <NoneRow on={unset.on} role="option" onSelect={unset.onSelect} />}
         </Menu>
       )}
     </div>
@@ -348,11 +449,13 @@ function EscapeList({
   value,
   onChange,
   mixed,
+  unset,
 }: {
   tokens: Token[]
   value: string
   onChange: (next: string) => void
   mixed: string
+  unset?: Props['unset']
 }) {
   const free = !tokens.some((token) => token.name === value)
   /*
@@ -362,30 +465,42 @@ function EscapeList({
    * selection follows focus here, and a radio group that opened a modal on every
    * arrow press would be unusable.
    */
-  const names = [...tokens.map((token) => token.name), ESCAPE]
-  const current = free ? ESCAPE : value
-  const move = (next: string) => onChange(next === ESCAPE ? mixed || NEUTRAL : next)
+  const names = order(tokens, true, unset !== undefined)
+  const current = unset?.on === true ? UNSET : free ? ESCAPE : value
+  const move = (next: string) => {
+    if (next === UNSET) unset?.onSelect()
+    else onChange(next === ESCAPE ? mixed || NEUTRAL : next)
+  }
   const tabbable = focusIndex(names, current)
+  const at = (name: string) => (names.indexOf(name) === tabbable ? 0 : -1)
 
   return (
     <div className="at-options" role="radiogroup" onKeyDown={optionKeys(names, current, move)}>
-      {tokens.map((token, index) => (
+      {tokens.map((token) => (
         <TokenRow
           key={token.name}
           token={token}
-          on={token.name === value}
+          on={token.name === current}
           role="radio"
-          tabIndex={index === tabbable ? 0 : -1}
+          tabIndex={at(token.name)}
           onClick={() => onChange(token.name)}
         />
       ))}
       <EscapeRow
         mixed={mixed}
-        on={free}
+        on={current === ESCAPE}
         role="radio"
-        tabIndex={names.length - 1 === tabbable ? 0 : -1}
+        tabIndex={at(ESCAPE)}
         onChange={onChange}
       />
+      {unset && (
+        <NoneRow
+          on={current === UNSET}
+          role="radio"
+          tabIndex={at(UNSET)}
+          onSelect={unset.onSelect}
+        />
+      )}
     </div>
   )
 }
@@ -407,6 +522,7 @@ function EscapeSelect({
   open,
   onToggle,
   mixed,
+  unset,
 }: {
   tokens: Token[]
   value: string
@@ -414,32 +530,39 @@ function EscapeSelect({
   open: boolean
   onToggle: () => void
   mixed: string
+  unset?: Props['unset']
 }) {
   const found = tokens.find((token) => token.name === value)
   const current: Token = found ?? { name: OTHER, swatch: value, value }
+  const off = unset?.on === true
 
   return (
     <div className="at-select" data-open={open || undefined}>
-      <TokenRow token={current} on={false} trigger onClick={onToggle} extra={<Chevron />} />
+      {off ? (
+        <NoneRow trigger extra={<Chevron />} onSelect={onToggle} />
+      ) : (
+        <TokenRow token={current} on={false} trigger onClick={onToggle} extra={<Chevron />} />
+      )}
       {open && (
         <Menu>
           {tokens.map((token) => (
             <TokenRow
               key={token.name}
               token={token}
-              on={token.name === value}
+              on={!off && token.name === value}
               role="option"
               onClick={() => onChange(token.name)}
             />
           ))}
-          <EscapeRow mixed={mixed} on={!found} role="option" onChange={onChange} />
+          <EscapeRow mixed={mixed} on={!off && !found} role="option" onChange={onChange} />
+          {unset && <NoneRow on={off} role="option" onSelect={unset.onSelect} />}
         </Menu>
       )}
     </div>
   )
 }
 
-export function Colour({ options, free, value, onChange, open, onToggle }: Props) {
+export function Colour({ options, free, value, onChange, open, onToggle, unset }: Props) {
   /*
    * The last colour mixed on this knob, kept while a token is selected.
    *
@@ -453,15 +576,24 @@ export function Colour({ options, free, value, onChange, open, onToggle }: Props
    */
   const [mixed, setMixed] = useState(() => (options && !(value in options) ? value : ''))
 
+  // A free colour is a bar, and a bar has no list to grow a row in — `Field` gives it the
+  // square instead, on the same right edge every non-list control puts one.
   if (!options) return <Bar value={value} onChange={onChange} />
 
   const tokens = tokensOf(options)
 
   if (!free) {
     return tokens.length <= LIST_MAX ? (
-      <List tokens={tokens} value={value} onChange={onChange} />
+      <List tokens={tokens} value={value} onChange={onChange} unset={unset} />
     ) : (
-      <Select tokens={tokens} value={value} onChange={onChange} open={open} onToggle={onToggle} />
+      <Select
+        tokens={tokens}
+        value={value}
+        onChange={onChange}
+        open={open}
+        onToggle={onToggle}
+        unset={unset}
+      />
     )
   }
 
@@ -471,7 +603,7 @@ export function Colour({ options, free, value, onChange, open, onToggle }: Props
   }
 
   return tokens.length <= LIST_MAX ? (
-    <EscapeList tokens={tokens} value={value} onChange={change} mixed={mixed} />
+    <EscapeList tokens={tokens} value={value} onChange={change} mixed={mixed} unset={unset} />
   ) : (
     <EscapeSelect
       tokens={tokens}
@@ -480,6 +612,7 @@ export function Colour({ options, free, value, onChange, open, onToggle }: Props
       open={open}
       onToggle={onToggle}
       mixed={mixed}
+      unset={unset}
     />
   )
 }

@@ -37,6 +37,25 @@ type Props = {
    */
   subtitle?: string
   /**
+   * What the unscoped section holds, when it is not a design's own knobs.
+   *
+   * A catalogue entry is a component the host wrote, so calling its section "the design"
+   * names something that does not exist — there is no design here, only props.
+   */
+  subject?: string
+  /** Values this card opened on, where they are not simply the control defaults. */
+  opening?: Values
+  /**
+   * A glyph to set beside a knob's name, by knob name.
+   *
+   * For what the panel knows about a knob that the knob does not claim about itself — a
+   * catalogue entry's fixture-fed rows wear `{}`, because their options read exactly like
+   * a derived string union and are not one. Kept off `Control` deliberately: that type is
+   * the contract every host repo carries in its own `atelier.ts`, and no hand-written
+   * design would ever set this.
+   */
+  marks?: Record<string, string>
+  /**
    * "Chrome type / Iowan Old Style" — what the toast names when it reports.
    * The panel knows which design it is editing; it does not know which set that
    * design belongs to, and a confirmation that floats at the top of the window
@@ -167,6 +186,9 @@ export function Tweaks({
   designId,
   title,
   subtitle,
+  subject = 'the design',
+  opening,
+  marks,
   controls,
   values,
   onChange,
@@ -205,15 +227,24 @@ export function Tweaks({
   const menu = useMenu()
   const say = useToast()
 
-  const base = defaults(controls)
+  /*
+   * What "unchanged" means for this card.
+   *
+   * Usually the control defaults, and for a catalogue entry not quite: a derived optional
+   * string opens *unset*, because sending `''` where the component wrote `kbd?: string`
+   * draws a shortcut chip nothing in the app renders. That is the state it opened in, so
+   * it is the state Reset returns to and the one the count measures against — otherwise
+   * the panel opens claiming a change nobody made, and Reset undoes the correctness.
+   */
+  const base = { ...defaults(controls), ...opening }
 
   /** One knob, in the subject or in a scope. Scopes are one level, so this is too. */
-  const set = (scope: string | null, key: string, next: Primitive) => {
+  const set = (scope: string | null, key: string, next: Primitive | null) => {
     // Choosing from a menu is the end of the choice, so the menu goes away.
     // Lists never opened one, and closing what is already closed costs nothing.
     menu.close()
     if (!scope) return onChange({ ...values, [key]: next })
-    const current = (values[scope] ?? {}) as Record<string, Primitive>
+    const current = (values[scope] ?? {}) as Record<string, Primitive | null>
     onChange({ ...values, [scope]: { ...current, [key]: next } })
   }
 
@@ -326,7 +357,7 @@ export function Tweaks({
           const id = section.scope ?? ''
           // The unscoped section is the design itself; the card is already
           // titled with its name, so the heading says what it holds instead.
-          const name = section.scope ?? 'the design'
+          const name = section.scope ?? subject
           const on = openId === id
           const { shown, hidden } = split(section.entries, values, controls)
           const count = movedIn(shown, values, base, section.scope)
@@ -352,12 +383,17 @@ export function Tweaks({
               {on && (
                 <div className="at-tweaks__knobs">
                   {shown.map(([key, control]) => {
-                    // A knob the stored state has never held falls back to its
-                    // own default, which is what `reconcile` would have put
-                    // there anyway.
+                    /*
+                     * A knob the stored state has never held falls back to its own
+                     * default, which is what `reconcile` would have put there anyway.
+                     *
+                     * `null` is NOT that case and must survive: it is the not-sent state,
+                     * and coalescing it into the default is the difference between a knob
+                     * declining to send a prop and one sending its default value.
+                     */
                     const stored = section.scope
-                      ? ((values[section.scope] ?? {}) as Record<string, Primitive>)[key]
-                      : (values[key] as Primitive | undefined)
+                      ? ((values[section.scope] ?? {}) as Record<string, Primitive | null>)[key]
+                      : (values[key] as Primitive | null | undefined)
                     // Scoped, because two scopes may each declare a `radius`.
                     const fieldId = section.scope ? `${section.scope}.${key}` : key
                     return (
@@ -365,10 +401,11 @@ export function Tweaks({
                         key={key}
                         name={key}
                         control={control}
-                        value={stored ?? defaultValue(control)}
+                        value={stored === undefined ? defaultValue(control) : stored}
                         onChange={(v) => set(section.scope, key, v)}
                         open={menu.open === fieldId}
                         onToggle={() => menu.toggle(fieldId)}
+                        {...(marks?.[key] === undefined ? {} : { mark: marks[key] })}
                       />
                     )
                   })}

@@ -36,6 +36,90 @@ declare module 'virtual:atelier-manifest' {
   }
   export const studies: ManifestStudy[]
   export const loaders: Record<string, () => Promise<Record<string, unknown>>>
+
+  /**
+   * A knob the checker derived from a component's props type.
+   *
+   * Declared here a second time — `src/lib/catalogue.ts` has the original — for the same
+   * reason `ManifestStudy` is: the two halves cannot import from each other. Renaming a
+   * field on one side is not caught by the other's lint pass.
+   *
+   * `absent` is what the component renders when the prop is not passed, read off its own
+   * parameter destructuring. It is not the default; it is what unset *means*, and it is
+   * the only thing here the manifest could not have guessed.
+   */
+  export type CatalogueKnob = CatalogueOnly & {
+    name: string
+    optional: boolean
+    absent?: string
+  } & (
+      | { type: 'text'; default: string }
+      | { type: 'number'; default: number }
+      | { type: 'toggle'; default: boolean }
+      | { type: 'enum'; options: Record<string, string>; default: string }
+      /**
+       * A prop no type could describe, answered by values somebody wrote.
+       *
+       * The option's value is a list of fixture ids rather than one, because an array
+       * prop takes several: `all` sends every match and each name sends itself alone.
+       */
+      | {
+          type: 'fixture'
+          options: Record<string, string[]>
+          default: string
+          list: boolean
+          from: string[]
+        }
+    )
+
+  /**
+   * The branches a prop belongs to, absent when it belongs to all of them.
+   *
+   * A union props type — `AsButton | AsLink` — is one component, so it is one entry, and
+   * the branch becomes a knob. The props both shapes share are always there; the ones
+   * that are not are gated on that knob and left out of what is sent.
+   */
+  type CatalogueOnly = { only?: string[] }
+
+  /** One shape the props can take, and what stops that shape rendering. */
+  export type CatalogueBranch = { label: string; blockedBy: string | null }
+
+  /** A prop no panel can hold, and what the entry passes instead. */
+  export type CatalogueFixed = CatalogueOnly &
+    (
+      | { name: string; kind: 'callback' }
+      | { name: string; kind: 'component'; required: boolean }
+      | { name: string; kind: 'const'; value: string }
+    )
+
+  export type CatalogueEntry = {
+    /** `client/src/components/Chip`, and the address: `?cat=…`. */
+    id: string
+    name: string
+    file: string
+    isDefault: boolean
+    /** The shapes its props can take when the type is a union; empty when it is not. */
+    branches: CatalogueBranch[]
+    knobs: CatalogueKnob[]
+    fixed: CatalogueFixed[]
+    /** A required prop no type can supply. The entry needs a preview to render. */
+    blockedBy: string | null
+    /** A `<Component>.preview.tsx` sits beside it. */
+    preview: boolean
+  }
+
+  export const catalogue: CatalogueEntry[]
+  export const entryLoaders: Record<string, () => Promise<Record<string, unknown>>>
+  export const previewLoaders: Record<string, () => Promise<Record<string, unknown>>>
+  /** Keyed by the fixture file, not the entry — one file feeds every prop it fits. */
+  export const fixtureLoaders: Record<string, () => Promise<Record<string, unknown>>>
+  /**
+   * The host's providers, wrapped around every entry — `null` when it declares none.
+   *
+   * Catalogue only. Designs are frozen snapshots and must keep drawing what they drew, so
+   * wrapping an old round in today's providers would change it without anyone touching it.
+   */
+  export const wrapperLoader: (() => Promise<Record<string, unknown>>) | null
 }
 
 declare module 'virtual:atelier-css'

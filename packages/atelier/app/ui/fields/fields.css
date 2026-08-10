@@ -392,6 +392,17 @@
   background: repeating-conic-gradient(#c9c7c0 0% 25%, #f3f2ee 0% 50%) 50% / 8px 8px;
 }
 
+/* The unset row. The swatch cell is *what you would get*, and what you would get is
+   nothing — so it carries the mark rather than a fill, and keeps the inset hairline so
+   the cell still reads as the same cell down the column. The glyph sits where a colour
+   would, which is why this row needs no label of its own the way the enum's does. */
+.at-token__swatch[data-none] {
+  display: grid;
+  place-items: center;
+  font: 400 13px/1 var(--sans);
+  color: var(--ink-faint);
+}
+
 /* Kept in the tree so the row can open it, and out of the layout entirely. Not
    `display: none` — a hidden input's picker cannot be opened. */
 .at-token__picker {
@@ -527,4 +538,91 @@
 
 .at-paper:hover {
   border-color: var(--ink-faint);
+}
+/*
+ * Not sent.
+ *
+ * One square at one size, on the row's right edge, for the controls that are not lists —
+ * an enum and a colour admit absence as a row inside themselves, and a slider, a switch
+ * and a textarea have no row to grow. It never scales with the control beside it: a
+ * textarea is two lines tall and a two-line-tall button is a different object from the
+ * one on a stepper's row.
+ *
+ * Settled in `.atelier/2026-08/unset-knob/v4`.
+ */
+.at-void {
+  flex: none;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  padding: 0;
+  font: 400 13px/1 var(--sans);
+  color: var(--ink-faint);
+  background: none;
+  border: var(--rule) solid var(--line);
+  border-radius: var(--radius-2);
+  cursor: pointer;
+}
+
+/*
+ * Full ink on the accent, never the accent at 40%: the square sits outside the dimming
+ * below, because the one thing that must stay legible while a row is quiet cannot be
+ * inside the quieting. `--accent-ink` exists for this and flips in dark mode.
+ */
+.at-void[data-on] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/*
+ * A toggle's row is one column and its switch is in the head, so its square goes there
+ * too — immediately after the switch, not at the far edge.
+ *
+ * The head is `space-between` with two children: label at one end, switch at the other.
+ * A third makes it spread three ways and the switch lands in the middle. So pack from
+ * the start and push the switch over instead, and the switch and its square stay
+ * together on the right. Found by looking, twice — `.atelier/2026-08/unset-knob/v4`
+ * hit it first and its notes record the same cause.
+ */
+.at-tweaks__knobs > .at-field[data-kind='toggle'] > .at-field__head {
+  justify-content: flex-start;
+}
+
+.at-field[data-kind='toggle'] .at-switch {
+  margin-left: auto;
+}
+
+.at-field[data-kind='toggle'] .at-void {
+  align-self: center;
+  margin: 0 0 0 var(--space-6);
+}
+
+/* A row that carries a square needs somewhere to put it. */
+.at-tweaks__knobs > .at-field[data-optional]:not([data-kind='toggle']) {
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+}
+
+/*
+ * Voided is not disabled, and this is the line that says so.
+ *
+ * Never `pointer-events: none` — the control keeps working, and touching it re-sends the
+ * prop. The fade lifts on hover and focus so the row says *you can still use this* while
+ * still looking quiet at rest, and it is safe to lift because the square carries the
+ * meaning and stays lit either way.
+ */
+.at-field[data-unset] > :not(.at-field__head):not(.at-void),
+.at-field[data-unset] .at-switch {
+  opacity: 0.4;
+  transition: opacity 120ms ease;
+}
+
+.at-field[data-unset]:hover > :not(.at-field__head):not(.at-void),
+.at-field[data-unset]:focus-within > :not(.at-field__head):not(.at-void),
+.at-field[data-unset]:hover .at-switch,
+.at-field[data-unset]:focus-within .at-switch {
+  opacity: 1;
 }

@@ -813,6 +813,15 @@ like, which pairs are worth checking — those are the design question, and they
   earlier one. That is not a promise it renders forever — a round reaching into live
   code stops working when the app moves, which is the trade `references/existing-code.md`
   describes.
+- **An undefined custom property kills the whole declaration, not just itself.**
+  `padding: var(--space-48)` where the scale stops at 40 leaves the element with no padding
+  at all, and nothing anywhere says so — CSS drops the declaration and moves on. It reads
+  as a layout that ignored you rather than a name that does not exist, which is why it gets
+  looked for last. Check the token exists before hunting the rule.
+- **A backtick inside a CSS comment ends the template literal.** Styles written as
+  `` <style>{`…`}</style> `` are a JS string first, so a comment mentioning a
+  `--property` in backticks terminates it and the error surfaces somewhere else entirely.
+  Write those names bare.
 - Never edit `.atelier/atelier.ts`, `.atelier/CLAUDE.md` or `.atelier/proof/CLAUDE.md` —
   all three are regenerated.
 
@@ -850,9 +859,17 @@ atelier brief [ref] [--json]               the round in a page — read this aft
 atelier export [ref] [--tweakable]         the round as one HTML file that runs anywhere
 atelier export [ref] --password            the same, sealed behind a password
 atelier note [ref] "<text>"                write down what was decided
+atelier catalogue list                     every component the repo declares, and the knobs
+                                           its props types imply — see references/catalogue.md
 atelier list                               what exists
 atelier init                               set up .atelier/ without starting a study
 ```
+
+**`atelier catalogue` is not a study and does not make one.** It is what already exists,
+derived from the types and never written down — where the collection holds decisions. It
+needs a `catalogue` key in `.atelier/atelier.config.json` and is absent without one.
+`references/catalogue.md` covers fixtures, the wrapper a host with providers needs, and the
+difference between an entry that is *blocked* and one that is *broken*.
 
 `--empty` opens the round with no seeded files, for when you are about to write or copy
 them all in anyway. `--json` gives `brief` the same content as an object — `{ round,

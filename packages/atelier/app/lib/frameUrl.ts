@@ -19,8 +19,20 @@
  * `DesignFrame` has an opinion about it, and threading it through would put the
  * question in five signatures that do not care.
  */
+/**
+ * A catalogue entry rather than a design, marked at the one place both are strings.
+ *
+ * Both ids contain slashes — `2026-08/study/v1/design` and
+ * `client/src/components/Chip` — so nothing about their shape tells them apart, and a
+ * chrome that guessed would be wrong the first time a repo had a `2026-08` directory.
+ * The prefix is added by whatever knows which it is holding and stripped here.
+ */
+export const CATALOGUE = 'cat:'
+
 export function frameUrl(designId: string, specimen: string | null): string {
-  const params = new URLSearchParams({ d: designId })
+  const params = designId.startsWith(CATALOGUE)
+    ? new URLSearchParams({ cat: designId.slice(CATALOGUE.length) })
+    : new URLSearchParams({ d: designId })
   if (specimen !== null) params.set('i', specimen)
 
   const doc = (window as { __atelierFrameDoc?: unknown }).__atelierFrameDoc

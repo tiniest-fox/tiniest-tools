@@ -529,6 +529,19 @@
 }
 
 /*
+ * The mark after a knob's name — `{}` where its options come from a fixture file.
+ *
+ * Quieter than the name and not uppercased: it is a literal, and `{}` has no case to
+ * take. Weight comes off too, so a column of names still reads as the names.
+ */
+.at-field__mark {
+  margin-left: var(--space-4);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-faint);
+}
+
+/*
  * The mark, and the words it offers.
  *
  * A circled question mark rather than a bare one: at this size a lone glyph

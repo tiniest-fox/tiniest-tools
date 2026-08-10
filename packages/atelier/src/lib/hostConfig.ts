@@ -13,8 +13,48 @@ import { messageOf } from './errors.ts'
 import { isRecord } from './json.ts'
 import { hostRoot } from './paths.ts'
 
-/** The escape hatch's two answers, after the file has been read rather than trusted. */
-export type UserConfig = { alias: Record<string, string>; css: string[] }
+/**
+ * Where the catalogue looks, and what it is told to leave alone.
+ *
+ * `include` is the only required part: paths relative to the repo root, walked for
+ * exported components. There is no list of components anywhere — a catalogue that names
+ * its entries is a catalogue somebody has to maintain, and the whole argument for this
+ * shape is that nobody does.
+ *
+ * `exclude` is the cheapest thing in the file on purpose. A component whose props cannot
+ * be derived breaks loudly, and on a repo with a few of those the first useful day
+ * depends on being able to say so in one line.
+ */
+export type CatalogueConfig = {
+  include: string[]
+  exclude: string[]
+  /**
+   * A component every entry is rendered inside — the providers a host needs before any of
+   * its components will run at all.
+   *
+   * **Declared, not discovered**, which is the opposite of how fixtures are found and for
+   * a reason that generalises: fixtures are many and scattered, so a filename convention
+   * is the only thing that scales, while there is exactly one wrapper and it is app-wide,
+   * so naming it costs a line and removes every ambiguity a walk would introduce — no
+   * magic filename, no rule about what happens when two turn up, and a config you can read
+   * to find out whether a wrapper exists at all.
+   *
+   * It must **supply context and draw nothing.** Every entry renders inside it, so a
+   * wrapper that adds chrome silently reframes all of them, and showing the component
+   * unadorned is what the catalogue is for. The trap is real and specific: reaching for
+   * the app's own router usually means reaching for its root route, which is usually the
+   * app's chrome.
+   */
+  wrapper: string | null
+}
+
+/** The escape hatch's answers, after the file has been read rather than trusted. */
+export type UserConfig = {
+  alias: Record<string, string>
+  css: string[]
+  /** Absent → this repo has no catalogue, which is the default and not an error. */
+  catalogue: CatalogueConfig | null
+}
 
 /** Every string-valued entry, and nothing else. Both fields are paths. */
 function stringMap(raw: unknown): Record<string, string> {
@@ -27,7 +67,7 @@ function stringMap(raw: unknown): Record<string, string> {
 /** Optional escape hatch: `.atelier/atelier.config.json` opts into host repo internals. */
 export function readUserConfig(dir: string): UserConfig {
   const file = path.join(dir, 'atelier.config.json')
-  if (!fs.existsSync(file)) return { alias: {}, css: [] }
+  if (!fs.existsSync(file)) return { alias: {}, css: [], catalogue: null }
 
   let parsed: unknown
   try {
@@ -41,6 +81,29 @@ export function readUserConfig(dir: string): UserConfig {
   return {
     alias: stringMap(parsed['alias']),
     css: Array.isArray(css) ? css.filter((entry) => typeof entry === 'string') : [],
+    catalogue: readCatalogue(parsed['catalogue'], file),
+  }
+}
+
+/** Every string in an array, and nothing else. Mirrors `stringMap` above. */
+function stringList(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((entry): entry is string => typeof entry === 'string') : []
+}
+
+/** Strings only, and an empty `include` is the same as having said nothing. */
+function readCatalogue(raw: unknown, file: string): CatalogueConfig | null {
+  if (raw === undefined) return null
+  if (!isRecord(raw)) throw new Error(`${file}: "catalogue" must be an object`)
+  const include = stringList(raw['include'])
+  if (include.length === 0)
+    throw new Error(`${file}: "catalogue" needs at least one "include" path`)
+  const wrapper = raw['wrapper']
+  if (wrapper !== undefined && typeof wrapper !== 'string')
+    throw new Error(`${file}: "catalogue.wrapper" must be a path to a component`)
+  return {
+    include,
+    exclude: stringList(raw['exclude']),
+    wrapper: wrapper ?? null,
   }
 }
 

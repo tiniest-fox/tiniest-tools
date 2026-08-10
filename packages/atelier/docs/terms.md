@@ -52,6 +52,32 @@ The rules a round lives by are the ones a proof inverts, which is why it carries
 brief rather than a paragraph in the other one. `notes/2026-08/the-proof.md` is that
 argument.
 
+## The catalogue
+
+Every component the source tree declares, with knobs derived from its props types. Where
+the collection holds decisions, the catalogue holds what exists. One of its entries is an
+**entry**, not a design — nothing about it was chosen and nothing about it is kept.
+
+It sits beside the hierarchy the way a proof does, and for the same reason: no study above
+and no specimen below. `templates/skill/references/catalogue.md` is the operative account.
+
+## Fixture and wrapper
+
+Both were in use before either was defined, which is why they are here rather than invented.
+
+A **fixture** is sample data written so a component can be looked at — the value a proof
+renders against, the data a round argues with, and in the catalogue a typed value matched
+to a prop by assignability. One sense throughout: *sample data, written by a person, for
+looking at something.* The catalogue's is that sense plus a matching rule, not a second
+meaning.
+
+A **wrapper** is the context a component needs before it will run at all — providers, a
+router, a query client. It supplies context and draws nothing, which is what separates it
+from chrome. A round imports one; the catalogue is given one by configuration.
+
+Not **mount**, which this vocabulary used to say and which React has already spent on
+something else: mounting is attaching to the DOM, and every reader arrives knowing that.
+
 ## Frames
 
 What a design is *sized by*, declared as `meta.frame`. Three answers, and they divide by

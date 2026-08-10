@@ -27,8 +27,15 @@ export type AtelierMessage =
   | { type: 'atelier:set'; designId: string; path: string; value: Primitive }
   /** frame → chrome: the manifest it loaded, once the module resolved. */
   | { type: 'atelier:controls'; designId: string; controls: Controls }
-  /** frame → chrome: the design threw. `fatal` means nothing is on screen. */
-  | { type: 'atelier:error'; designId: string; message: string; fatal: boolean }
+  /**
+   * frame → chrome: the design threw. `fatal` means nothing is on screen.
+   *
+   * `stack` is carried because the message alone rarely says what went wrong. A component
+   * that needs a provider fails as *"Cannot read properties of null (reading 'isServer')"*,
+   * which names neither the package nor the cause — the stack does, and the catalogue's
+   * broken screen reads it to say which dependency the failure came out of.
+   */
+  | { type: 'atelier:error'; designId: string; message: string; fatal: boolean; stack?: string }
   /** frame → chrome: what the design's own manifest check found. */
   | { type: 'atelier:lint'; designId: string; issues: string[] }
   /**
@@ -94,6 +101,7 @@ export function parseMessage(data: unknown): AtelierMessage | null {
         designId,
         message: typeof data['message'] === 'string' ? data['message'] : 'unknown error',
         fatal: data['fatal'] === true,
+        ...(typeof data['stack'] === 'string' ? { stack: data['stack'] } : {}),
       }
 
     case 'atelier:lint': {
