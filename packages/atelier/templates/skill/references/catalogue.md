@@ -48,9 +48,11 @@ object turns into something you can sweep on every component that takes one.
   state and into a link. `t1` and `t2` are a working fixture set and a useless panel.
 - **The filename is for you.** Matching ignores it, so organise into one file or twenty. It
   surfaces only when two files export the same name and one of them has to be told apart.
-- **An array prop offers all of them and each of them.** A list drawn with one row is a
-  picture of the wrong thing, and one row is exactly what you want when the question is how
-  a row looks.
+- **An array prop offers all of them, each of them, and none.** A list drawn with one row
+  is a picture of the wrong thing, and one row is exactly what you want when the question
+  is how a row looks. `none` is the empty array, which is not the same as the ∅ square —
+  ∅ declines to send an optional prop, where an empty array is a value a *required* prop
+  can take and the state a component with a sub-list is usually in.
 - **A factory does not match, and should not.** `(running: boolean) => Trak` is not
   assignable to `Trak`, so it is ignored without a special case — and a knob needs a value
   it can name, not a function it would have to call.

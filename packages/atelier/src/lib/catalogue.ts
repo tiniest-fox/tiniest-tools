@@ -519,8 +519,15 @@ function isElement(checker: Checker, type: TsType): boolean {
  *
  * An array prop opens on **all** of them, because a list component drawn with one row is a
  * picture of the wrong thing — and every fixture is still there singly, since one row is
- * exactly what you want when the question is how a row looks. `all` gives way to a fixture
- * that has claimed the name rather than shadowing it.
+ * exactly what you want when the question is how a row looks.
+ *
+ * It also offers **none**, and that is not the same as the ∅ square. ∅ declines to send an
+ * optional prop; `none` sends an empty array, which is a value a required prop can take and
+ * a state components routinely branch on — a row whose sub-list is empty is how that row is
+ * drawn most of the time, and without this there was no way to reach it at all. The zero
+ * state the rules already ask every fixture set to include.
+ *
+ * Both give way to a fixture that has claimed the name rather than shadowing it.
  */
 function fixtureKnob(
   name: string,
@@ -530,8 +537,10 @@ function fixtureKnob(
 ): Knob & { type: 'fixture' } {
   const labelled = labelFixtures(hits)
   const options: Record<string, string[]> = {}
-  const all = list && !labelled.some((one) => one.label === 'all')
+  const taken = (label: string): boolean => labelled.some((one) => one.label === label)
+  const all = list && !taken('all')
   if (all) options['all'] = hits.map((one) => one.id)
+  if (list && !taken('none')) options['none'] = []
   for (const one of labelled) options[one.label] = [one.fixture.id]
 
   return {
