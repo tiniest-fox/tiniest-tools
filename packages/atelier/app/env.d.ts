@@ -102,7 +102,7 @@ declare module 'virtual:atelier-manifest' {
     branches: CatalogueBranch[]
     knobs: CatalogueKnob[]
     fixed: CatalogueFixed[]
-    /** A required prop no type can supply. The entry needs a preview to render. */
+    /** A required prop no type can supply. The entry needs a fixture or a preview. */
     blockedBy: string | null
     /** A `<Component>.preview.tsx` sits beside it. */
     preview: boolean

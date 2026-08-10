@@ -7,11 +7,15 @@
  * does not. Text, so it is cheap to run and cheap to read.
  *
  * It prints three things and they are not the same question. **Ready** entries render
- * with nothing written by hand. **Needs a preview** entries have a required prop no type
- * can supply — a domain object, an array, a tagged union — and the fix is one
- * `<Component>.preview.tsx` beside the component. **Skipped** entries take no props at
- * all, which sounds like the easy case and is the hard one: they are routed pages that
- * want a router and a query client, and nothing about a props type touches that.
+ * with nothing written by hand. **Needs a value** entries have a required prop no type
+ * can supply — a domain object, an array, a tagged union — and the fix is a value in a
+ * `*.fixtures.ts`, which every prop that type fits can reach, or a `<Component>.preview.tsx`
+ * where only one component wants it. **Skipped** entries take no props at all, which
+ * sounds like the easy case and is the hard one: they are routed pages that want a router
+ * and a query client, and nothing about a props type touches that.
+ *
+ * And *ready* is what the walk knows, not what a browser proved. Nothing here has drawn
+ * anything, so an entry that resolves every prop can still throw for want of context.
  */
 
 import path from 'node:path'
@@ -65,12 +69,20 @@ export async function catalogue(argv: string[], cwd: string): Promise<void> {
   console.log(`  ${path.relative(root, tsconfig)}\n`)
 
   if (ready.length > 0) {
-    console.log('  ready — no preview needed')
+    console.log('  ready — nothing to write')
     for (const entry of ready) console.log(`    ${line(entry)}`)
   }
 
+  /*
+   * "Needs a value", not "needs a preview".
+   *
+   * A preview was the only answer when this was written and is now usually the wrong one:
+   * what blocks an entry is a *type* nothing can invent a value for, and a type is shared,
+   * so the value belongs in a `*.fixtures.ts` where every prop it fits can reach it. Naming
+   * only the older route sent a reader to write the same domain object once per component.
+   */
   if (blocked.length > 0) {
-    console.log('\n  needs a preview')
+    console.log('\n  needs a value — a fixture, or a preview where only one component wants it')
     for (const entry of blocked) {
       console.log(`    ${entry.id.padEnd(38)} ${entry.blockedBy} cannot come from a type`)
     }

@@ -260,7 +260,10 @@ export function CatalogueDir({ path, onOpen }: { path: string; onOpen: (id: stri
 
       {blocked.length > 0 && (
         <>
-          <Band title="Needs a preview" count={String(blocked.length)} warn />
+          {/* "A value", not "a preview": what blocks these is a type nothing can invent a
+              value for, and a type is shared — so the answer is usually one fixture that
+              every prop it fits can reach, not a preview written once per component. */}
+          <Band title="Needs a value" count={String(blocked.length)} warn />
           <div className="at-index__grid">
             {blocked.map((entry) => (
               <EntryCard key={entry.id} entry={entry} onOpen={onOpen} />
