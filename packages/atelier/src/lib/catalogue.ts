@@ -497,6 +497,24 @@ function labelFixtures(hits: Fixture[]): { label: string; fixture: Fixture }[] {
 }
 
 /**
+ * A fixture that is an **element**, which is the only kind a `ReactNode` prop may take.
+ *
+ * Asked as a positive test rather than by ruling out primitives, and that distinction was
+ * measured: `ReactNode` admits `Iterable<ReactNode>`, so a `ReadonlySet<string>` written
+ * for an unrelated prop is assignable to it and turned up offered as a row of buttons. Any
+ * filter that lists what to exclude will keep meeting another shape that qualifies —
+ * strings, numbers, arrays of them, a `Set`, a generator.
+ *
+ * What earns the knob is the one thing a text field cannot express, so that is what is
+ * tested for. The pattern is `classify`'s, deliberately: the question here is the same one
+ * asked of a *prop* there, and two spellings of "is this an element" would drift.
+ */
+function isElement(checker: Checker, type: TsType): boolean {
+  const bare = checker.getNonNullableType(type) ?? type
+  return /ReactNode|ReactElement|JSX\.Element|^Element$/.test(checker.typeToString(bare))
+}
+
+/**
  * A matched prop, as a knob.
  *
  * An array prop opens on **all** of them, because a list component drawn with one row is a
@@ -563,8 +581,46 @@ function derive(
     }
 
     switch (kind.kind) {
+      /*
+       * `ReactNode` is two props wearing one type, and the panel cannot tell them apart
+       * from the type alone. A **label** — `children`, a title, a caption — is served
+       * exactly right by a text field. A **slot** is not: `CardShell`'s `actions` is a row
+       * of buttons, and a string typed into it draws a component the app never renders.
+       *
+       * So an element fixture wins where one exists, and the field is what is left. That
+       * ordering is the whole rule — it costs nothing where nobody wrote a fixture, and a
+       * host that has a slot can say what goes in it once and have every slot it fits
+       * offer it.
+       */
+      case 'node': {
+        /*
+         * `children` keeps its field, whatever is assignable to it.
+         *
+         * It is not a prop like the others — it is what the component *contains*, and what
+         * a component contains is prose far more often than it is controls. Offered a slot
+         * fixture instead, a `Line` whose children are a sentence would have had only a
+         * row of buttons to choose from and no way to type the sentence at all.
+         *
+         * The same carve-out `placeholder` makes, on the same grounds and stated there.
+         */
+        const elements =
+          prop.name === 'children' ? [] : fixtures.filter((one) => isElement(checker, one.type))
+        const matched =
+          propType === undefined
+            ? { list: false, hits: [] }
+            : matchFixtures(checker, elements, propType)
+        if (matched.hits.length > 0) {
+          knobs.push(fixtureKnob(prop.name, optional, matched.list, matched.hits))
+          break
+        }
+        knobs.push({
+          ...common,
+          type: 'text',
+          default: fallback ?? placeholder(prop.name, optional),
+        })
+        break
+      }
       case 'text':
-      case 'node':
         knobs.push({
           ...common,
           type: 'text',
