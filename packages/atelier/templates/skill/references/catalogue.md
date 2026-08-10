@@ -93,11 +93,16 @@ rendering two different applications.
 
 ## What it will not tell you
 
-**A new fixture or wrapper needs the server restarted.** The walk runs once per server,
-and the file watcher is looking at `.atelier/`, not the host's source. Adding one and
-seeing no change means exactly that and nothing more interesting.
-
 **A misnamed fixture file fails silently.** Nothing is looking for `traks.fixture.ts`, so
 it is not an error, it is an absence — the component simply stays blocked as though you had
 never written it. `atelier catalogue list` reports what was found, and zero is the answer
 worth checking first.
+
+**A fixture that matches more than you meant is invisible too.** Assignability is exact but
+it is structural, so a loosely typed value can fit props you were not thinking about. The
+knob names the file its options came from; that is the thing to read when an option turns
+up somewhere surprising.
+
+Changes to the host's own source — a new fixture, a new component, a changed props type —
+are picked up while the server runs, so the catalogue does not need restarting to notice
+them.

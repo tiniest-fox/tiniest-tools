@@ -233,19 +233,6 @@ exactly that. Decide those two separately; the command is cheap and honest, the 
 **Settles when:** a catalogue has enough broken entries that finding them by clicking is the slow
 part — or a wrapper change breaks entries nobody notices.
 
-## A new fixture or wrapper needs the server restarted
-
-The survey runs once per server and the watcher is looking at `.atelier/`, so a fixture written
-while the gallery is up does nothing until it is bounced. `surveyOnce` (`src/vite/plugin.ts`)
-already names this as the known gap for props types and wants a watcher over the included paths;
-fixtures and the wrapper join the same list and want the same fix.
-
-Worth doing together rather than twice, and worth knowing the failure is *silent* — adding a
-fixture and seeing no change is indistinguishable from writing one nothing matched.
-
-**Settles when:** someone writes a fixture, sees nothing happen, and goes looking for the bug in
-their types.
-
 ## The catalogue wrapper remounts every entry on every knob turn
 
 A router renders its own matched route rather than its children, so the wrapper has to bake the

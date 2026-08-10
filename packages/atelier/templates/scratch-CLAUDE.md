@@ -45,12 +45,17 @@ not part of the application, and it is deliberately not kept in step with it.
   every round here, finished ones included; `alias` does not.
 
   A host that needs runtime context to render at all — providers, a router —
-  gets it the same way. Put the mount in one file at the root of this directory
+  gets it the same way. Put the wrapper in one file at the root of this directory
   and let the rounds that need it import it; keep the fixtures in the round,
   because the data is the argument and the plumbing is not. Sharing it is the
   point: a mockup rendering live components inside a provider stack copied
   months ago is the worst of both, since the components move and the copy does
   not.
+
+  **A round imports its wrapper rather than being given one**, which is what keeps
+  a frozen round frozen: one that says nothing keeps drawing what it always drew.
+  The catalogue is the other case and takes its wrapper from configuration, because
+  it is derived from the whole source tree and has nobody to ask.
 - **So some rounds are frozen and some are alive, and it matters which.** A
   round that only holds copies and fixtures renders forever. A round that
   reaches into live code — injected, imported live, or mounted through a shared

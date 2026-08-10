@@ -29,16 +29,16 @@ import {
 import { listWorktrees, liveWorktrees } from '../lib/worktrees.ts'
 
 /**
- * The catalogue is surveyed **once per server**, not per manifest rebuild.
+ * The catalogue is surveyed once and the result held, not walked per manifest rebuild.
  *
- * The walk costs a few hundred milliseconds against a real client — nothing per boot,
- * and unacceptable on every keystroke, because the manifest is rebuilt whenever a design
- * file changes. So it is a promise created on first use and reused.
+ * The walk costs a few hundred milliseconds against a real client — nothing per boot, and
+ * unacceptable on every keystroke, because the manifest is rebuilt whenever a design file
+ * changes. So it is a promise created on first use and reused.
  *
- * What that buys is a stale catalogue when a *component's props type* changes while the
- * server is up. That is the known gap and it is deliberate for now: a watcher over the
- * included paths that re-surveys on change is the fix, and it wants its own pass rather
- * than being smuggled in here.
+ * **What clears it is `watchCatalogue`**, on a change under the host's own source. Held
+ * without that, everything the walk decided was frozen for the life of the process while a
+ * fixture's *value* went on reloading — so editing a fixture's text worked, adding an
+ * export to the same file did nothing, and a page reload did not tell them apart.
  */
 function surveyOnce(dir: string): Promise<Survey | null> {
   const config = readUserConfig(dir)
@@ -707,6 +707,65 @@ function watchDesigns(dir: string, server: ViteDevServer, invalidate: () => void
 }
 
 /**
+ * The host's own source, watched so the catalogue stops going stale under you.
+ *
+ * **Everything the survey decided is frozen for the life of the process** — the entries,
+ * their knobs, which fixture values a prop can reach — because the walk is memoised. Only
+ * a fixture's *value* escapes that, since the chrome imports the real module and Vite
+ * serves the new one. So editing a fixture's text updates the render, and adding an export
+ * to the same file does nothing at all, including after a full page reload.
+ *
+ * That asymmetry is what makes it worth watching: the failure reads as the tool ignoring
+ * you rather than as a cache, and there is nothing on screen to suggest a restart.
+ *
+ * Two things have to happen together and each is useless alone — clearing the memo, so the
+ * next build walks again, and invalidating the manifest, so there *is* a next build.
+ *
+ * Debounced because one save is several events and an editor may touch a directory at
+ * once, and because the walk costs a few hundred milliseconds against a real client. That
+ * cost is also why this is not the design watcher: a design changes on every keystroke and
+ * must stay cheap, where host source does not.
+ */
+function watchCatalogue(dir: string, server: ViteDevServer, resurvey: () => void): void {
+  const config = readUserConfig(dir)
+  if (config.catalogue === null) return
+  const root = hostRoot(dir)
+
+  /*
+   * Watched wider than the include paths, because two of the things that matter are
+   * outside them: a `*.fixtures.ts` may sit anywhere in the TypeScript project, and the
+   * wrapper is wherever the config says. The tsconfig's directory is the boundary the
+   * survey itself uses, so it is the one to watch.
+   */
+  const tsconfig = nearestTsconfig(root, config.catalogue.include)
+  const watched =
+    tsconfig === null
+      ? path.resolve(root, config.catalogue.include[0] ?? '.')
+      : path.dirname(tsconfig)
+  server.watcher.add(watched)
+
+  const matters = (file: string): boolean => {
+    if (!file.startsWith(watched + path.sep)) return false
+    const rel = path.relative(watched, file)
+    if (rel.split(path.sep).some((s) => s === 'node_modules' || s.startsWith('.'))) return false
+    return /\.tsx?$/.test(file)
+  }
+
+  let pending: NodeJS.Timeout | null = null
+  const bump = (file: string): void => {
+    if (!matters(file)) return
+    if (pending !== null) clearTimeout(pending)
+    pending = setTimeout(resurvey, 250)
+  }
+
+  server.watcher.on('add', bump)
+  server.watcher.on('unlink', bump)
+  // `change` too, and it is the case the other watcher does not need: a design's *content*
+  // is loaded live, where a props type or a fixture's export list is read at survey time.
+  server.watcher.on('change', bump)
+}
+
+/**
  * Bridges the harness (which lives in the atelier package) to the host repo's
  * .atelier directory: exposes the design manifest, keeps it live as files come
  * and go, and handles saves.
@@ -771,10 +830,20 @@ export function atelierPlugin({
     configureServer(server) {
       server.watcher.add(dir)
 
-      watchDesigns(dir, server, () => {
+      const rebuild = (): void => {
         const mod = server.moduleGraph.getModuleById(RESOLVED_ID)
         if (mod !== undefined) server.moduleGraph.invalidateModule(mod)
         server.ws.send({ type: 'full-reload' })
+      }
+
+      watchDesigns(dir, server, rebuild)
+
+      // The memo is cleared *before* the manifest is invalidated, and not after: `load`
+      // reads `catalogued` and would otherwise be free to run against the old promise and
+      // put the stale survey straight back.
+      watchCatalogue(dir, server, () => {
+        catalogued = null
+        rebuild()
       })
 
       /*
