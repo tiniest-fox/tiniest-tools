@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { isRecord } from './json.ts'
+import { portFor } from './port.ts'
 
 /**
  * Finding the gallery that is already running, so a second one is not started.
@@ -66,9 +67,29 @@ export function clearRunning(dir: string): void {
  * to work.
  */
 export async function findRunning(dir: string): Promise<string | null> {
-  const port = portFrom(recordPath(dir))
-  if (port === null) return null
+  const noted = portFrom(recordPath(dir))
+  if (noted !== null) {
+    const found = await probe(noted, dir)
+    if (found !== null) return found
+  }
 
+  /*
+   * No record, or one that led nowhere — ask this checkout's own port anyway.
+   *
+   * Only worth doing since the port became a property of the checkout. A gallery
+   * that crashed hard left its record behind and its port occupied, and `dev`
+   * would then boot a second one *next door* to it; now the obvious place to look
+   * is somewhere the answer can actually be. Costs nothing when nothing is there:
+   * a closed port refuses immediately rather than waiting out the timeout.
+   *
+   * Still the same probe, so a collision — another checkout that happens to hash
+   * here — is rejected on identity rather than attached to.
+   */
+  const pinned = portFor(dir)
+  return pinned === noted ? null : probe(pinned, dir)
+}
+
+async function probe(port: number, dir: string): Promise<string | null> {
   const url = `http://localhost:${port}`
   // Short: this is on the critical path of a command whose whole argument is that
   // it is cheap, and a stranded record pointing at something that is listening but

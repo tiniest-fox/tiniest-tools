@@ -13,16 +13,18 @@ import type { OnSaved, OpenWorktree } from './plugin.ts'
  */
 export type Hooks = { onSaved?: OnSaved | null; onOpenWorktree?: OpenWorktree | null }
 
-export type StartServerOptions = { dir: string; port?: number; hooks?: Hooks }
+/**
+ * `port` has no default on purpose. The two answers are miles apart — `dev` wants
+ * the port pinned to this checkout, `shot` and `read` want an ephemeral 0 that
+ * cannot collide with it — and a default here would be one of them silently
+ * standing in for the other.
+ */
+export type StartServerOptions = { dir: string; port: number; hooks?: Hooks }
 
 export type Started = { server: ViteDevServer; port: number; url: string }
 
 /** Boots the harness against a host repo's .atelier directory. */
-export async function startServer({
-  dir,
-  port = 4321,
-  hooks = {},
-}: StartServerOptions): Promise<Started> {
+export async function startServer({ dir, port, hooks = {} }: StartServerOptions): Promise<Started> {
   const { createServer } = await import('vite')
 
   const config = createViteConfig({

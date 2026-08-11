@@ -3,6 +3,7 @@ import type { Browser } from 'playwright'
 import { asString, parseArgs } from '../lib/args.ts'
 import { galleries } from '../lib/galleries.ts'
 import { discover, requireAtelierDir } from '../lib/paths.ts'
+import { portFor } from '../lib/port.ts'
 import { clearRunning, findRunning, noteRunning } from '../lib/running.ts'
 import { switchable } from '../lib/worktrees.ts'
 import type { Hooks } from '../vite/server.ts'
@@ -66,11 +67,12 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
 
   const hooks: Hooks = { onOpenWorktree: (root) => sisters.open(root) }
 
-  const { server, url, port } = await startServer({
-    dir,
-    port: Number(asString(flags['port']) ?? 4321),
-    hooks,
-  })
+  // Pinned to the checkout rather than to whoever booted first — see `portFor`.
+  // `--port` still wins, because there is no way for this to know that something
+  // else on the machine wants the port it picked.
+  const wanted = Number(asString(flags['port']) ?? portFor(dir))
+
+  const { server, url, port } = await startServer({ dir, port: wanted, hooks })
 
   // Saving writes JSON immediately; the PNG is a best-effort companion so the
   // saved/ folder stays browsable without running the server.
@@ -113,6 +115,12 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
 
   console.log(`\n  atelier  ${url}`)
   console.log(`  watching ${path.relative(cwd, dir) || dir}`)
+  // Worth a line now that the port is meant to be the same every time: a bump
+  // means something else took this checkout's port, and the next `dev` here will
+  // ask for the pinned one again and may well land somewhere else again.
+  if (port !== wanted) {
+    console.log(`  ${wanted} is this checkout's port and was taken — using ${port} this time`)
+  }
   console.log(
     `  ${studies.length} stud${studies.length === 1 ? 'y' : 'ies'}, ${designCount} design${designCount === 1 ? '' : 's'}\n`,
   )

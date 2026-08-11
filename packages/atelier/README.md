@@ -9,7 +9,7 @@ design; the harness handles display, controls, saving, and screenshots.
 
 ```
 atelier new checkout-flow --names "Quiet Ledger,Split Rail"   # named design files
-atelier dev                            # gallery + control panel at :4321
+atelier dev                            # gallery + control panel; port pinned to this checkout
 atelier shot checkout-flow             # headless PNGs, for the agent to review
 ```
 

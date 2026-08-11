@@ -22,7 +22,7 @@ const HELP = `
   atelier new <name> [--names a,b|--count 3] [--empty]
                                              start a study; run it again on the same
                                              name to open the next round
-  atelier dev [--port 4321] [--open]         serve the gallery + control panel
+  atelier dev [--port <n>] [--open]          serve the gallery + control panel
                                              — already running? it says so and stops
   atelier read [ref] [--scope <name>]        what is actually on screen, as text
                                              — reach for this first; it is ~40x cheaper

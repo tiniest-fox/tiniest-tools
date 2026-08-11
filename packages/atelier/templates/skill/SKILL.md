@@ -350,9 +350,10 @@ so read it before writing one and again before opening the next.
    atelier dev
    ```
 
-   This blocks, so run it in the background. **It prints the URL it actually got — read
-   it rather than assuming 4321**, because a port already in use silently becomes the next
-   one, and a link to the wrong port is a link to nothing. The
+   This blocks, so run it in the background. Its port is derived from this checkout, so
+   it is the same one every time here and a different one in the worktree next door —
+   but **read the URL it prints rather than assuming a port**, because a port already in
+   use silently becomes the next one, and a link to the wrong port is a link to nothing. The
    gallery already shows each design's name, claim and reasoning, so your handover
    message does not need to repeat them — say what is worth looking at first, and what
    you are unsure about.
@@ -829,7 +830,7 @@ like, which pairs are worth checking — those are the design question, and they
 
 ```
 atelier new <name> [--names a,b] [--count 3] [--empty]   start a study
-atelier dev [--port 4321] [--open]         serve gallery + panel (blocks; run in background)
+atelier dev [--port <n>] [--open]          serve gallery + panel (blocks; run in background)
                                            already serving this .atelier? says where, exits
 atelier check [ref]                        is anything broken? renders, manifest, every knob
                                            — the one command that exits non-zero
