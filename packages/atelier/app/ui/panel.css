@@ -45,14 +45,23 @@
  * shadow is a claim that something is temporary, and an attached column is part
  * of the furniture.
  *
- * The height is capped in viewport units rather than per cent. It is a flex item
- * of `.at-body` here, a flex line grows to its tallest item, and a long manifest
- * would otherwise have the card setting the height of the row instead of the row
- * setting the height of the card — putting the footer under the fold.
+ * A `max-height: calc(100vh - var(--header-h))` was here, to stop a long manifest
+ * setting the height of the row instead of the row setting the height of the card.
+ * Removed, because it could never fire and its reasoning had gone false twice
+ * over. It called `.at-body` a flex container whose line grows to its tallest
+ * item; `.at-body` is a grid, and its row comes from `.at-app` — so the row bounds
+ * the card before any cap applies. And it read `--header-h` as the height of the
+ * header *region* when that variable is the top strip alone: the region is the
+ * strip plus whatever rails the screen carries, so it is never smaller than
+ * `--header-h` and `100vh - --header-h` is never smaller than the space actually
+ * left. A ceiling that is provably always above the floor is not a ceiling.
+ *
+ * What the rule was reaching for is real, and `min-height: 0` above already does
+ * it: that is what lets the card be shorter than its contents so the scroller
+ * inside can take over. The panel really was overflowing when this was looked at,
+ * and the cause was nowhere near here — `.at-tweaks` had lost its `display: flex`,
+ * which `tweaks.css` now explains at the rule that restores it.
  */
-.at-panel[data-mode='attached'] {
-  max-height: calc(100vh - var(--header-h));
-}
 
 .at-panel[data-mode='attached'][data-side='right'] {
   border-top: 0;

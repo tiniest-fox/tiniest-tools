@@ -1,6 +1,32 @@
 /*
- * The floating tweaks card: its head, its panes and its foot. Imported by Tweaks.tsx.
+ * The tweaks panel: its head, its panes and its foot. Imported by Tweaks.tsx.
+ *
+ * It is a tab in the shared panel rather than a card of its own — `Panel.tsx` owns
+ * the box and this owns what is in it, exactly as `notes.css` says of the other tab.
  */
+
+/*
+ * The column everything below is a flex item of.
+ *
+ * **This rule went missing and the panel stopped scrolling.** When the box moved to
+ * `.at-panel` the old `.at-tweaks` rule was deleted with it, but the div is still
+ * rendered — so it fell back to `display: block`, and in a block container every
+ * `flex: 1 1 0%` and `min-height: 0` below is inert. Nothing then hands
+ * `.at-tweaks__knobs` a bounded height, so it sizes to its content, the head/panes/
+ * foot stack sums past the card, and a long manifest walks out of the bottom with
+ * the Save row below the fold. The designated scroller never overflows, which is
+ * exactly why it never scrolls.
+ *
+ * `.at-notes` is the same four declarations and kept them, which is the whole
+ * reason the other tab was unaffected. The two tabs are peers; anything true of one
+ * box here is true of both.
+ */
+.at-tweaks {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
 
 /* ---------- the card's head ---------- */
 
