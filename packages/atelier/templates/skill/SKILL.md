@@ -401,6 +401,15 @@ so read it before writing one and again before opening the next.
    the app moves, a question the round turned out not to answer. `atelier brief` prints
    the lot, and by the time anyone reads them nobody remembers who said which.
 
+   **They can write their own, by pointing.** The Pin cell in the header turns the design
+   into a surface that catches clicks: they click a spot, type one line, and it lands in
+   the same `notes.md` carrying what the point resolved to — the element, its own text,
+   its size, and any knob already filed under the region it sits in. So a line in a brief
+   that ends `⟨ledger · button[submit] "Continue" · 148×32 · at 24,412⟩` is theirs rather
+   than yours, and the bracket is the part you act on. **Read the bracket before asking
+   which one they meant** — a pin exists precisely because the answer was hard to say in
+   words, and asking for it back in words spends the whole thing.
+
 5. **When they pick one**, read `.atelier/<month>/<study>/<round>/saved/<design>.json`
    for the exact values they landed on, and implement the real thing in the actual
    source tree. `.atelier/` is scratch space — production code never lives there.
@@ -546,6 +555,13 @@ Only the middle two open a round. The first is what the panel is for, and the la
 repair — treating either as a round spends a rebuild answering a question the user never
 asked. The failure that costs most is the first row misread as the second: a round trip
 and a new round to settle something they could have settled by dragging.
+
+**A pin sorts itself for the first row.** What lands in `notes.md` from the Pin cell
+carries the knobs already filed under the region it hit, so a note saying *this should be
+bigger* with `knobs: card.size` in its bracket has answered its own altitude question —
+that is a knob they should be dragging, and the honest reply is to say so and point at it
+rather than to build anything. An empty knobs list is the opposite signal: there is
+nothing to drag, so the row is real.
 
 **And if what they are pointing at is the shipped component rather than the mockup, none
 of these rows apply** — that is a proof, not a round — the `atelier-proof` skill. A study is for choosing between

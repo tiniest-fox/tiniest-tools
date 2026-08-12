@@ -338,7 +338,13 @@ function rootsOf(cells: ReturnType<typeof specimensOf>, only: string | null): Ro
   return [{ key, root: mount }]
 }
 
-type Walk = { notices: Notice[]; skipped: string[]; where: string }
+/**
+ * The running record a walk keeps beside its answer.
+ *
+ * Exported for `app/lib/pin.ts`, which asks the same questions of one element
+ * that this asks of every element — see the note on `regionOf` below.
+ */
+export type Walk = { notices: Notice[]; skipped: string[]; where: string }
 
 /**
  * The regions inside one specimen.
@@ -362,7 +368,16 @@ function regionsOf(root: Element, options: ReadOptions, walk: Walk): RegionRead[
   return found.map((el, index) => regionOf(el, scope, index, options, walk))
 }
 
-function regionOf(
+/**
+ * One element, measured.
+ *
+ * Exported because a pin asks this exact question of the element under a point —
+ * see `app/lib/pin.ts`. Recomputing it there would be a second answer to a
+ * question with one right one, and the two would drift the first time either the
+ * backdrop flattening or the clipping rule moved. A pin adds *identity* on top of
+ * this; it does not do its own arithmetic.
+ */
+export function regionOf(
   el: Element,
   scope: string | null,
   index: number,
@@ -730,7 +745,7 @@ function occlusionOf(
       if (hit === el || el.contains(hit) || hit.contains(el)) break
       if (!paints(hit)) continue
       covered++
-      by = describe(hit)
+      by = describeElement(hit)
       break
     }
   }
@@ -756,7 +771,14 @@ function paints(el: Element): boolean {
 const inViewport = (r: DOMRect): boolean =>
   r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight
 
-function describe(el: Element): string {
+/**
+ * An element in a few characters — `button[submit]`, `div.row`, `span`.
+ *
+ * Exported as `describeElement` because `app/lib/controls.ts` already exports a
+ * `describe` about designs, and a file importing both would have to rename one of
+ * them at every call site.
+ */
+export function describeElement(el: Element): string {
   const tag = el.localName
   const tagged = el.getAttribute('data-atelier')
   if (tagged !== null) return `${tag}[${tagged}]`
@@ -776,7 +798,7 @@ function describe(el: Element): string {
  * A tagged region keeps its border box, because there the padding belongs to
  * whoever wrote the tag.
  */
-function originOf(el: Element, style: CSSStyleDeclaration): DOMRect {
+export function originOf(el: Element, style: CSSStyleDeclaration): DOMRect {
   const rect = el.getBoundingClientRect()
 
   if (el.hasAttribute('data-atelier-specimen')) {
@@ -799,7 +821,7 @@ function originOf(el: Element, style: CSSStyleDeclaration): DOMRect {
 }
 
 /** Relative to the specimen, never the viewport — see `rootsOf`. */
-const boxOf = (r: DOMRect, origin: DOMRect): Box => ({
+export const boxOf = (r: DOMRect, origin: DOMRect): Box => ({
   x: round2(r.left - origin.left),
   y: round2(r.top - origin.top),
   width: round2(r.width),

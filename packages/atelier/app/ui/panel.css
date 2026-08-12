@@ -1,0 +1,184 @@
+/*
+ * The panel shell: where the card sits, how it docks, and its tab strip.
+ * Imported by Panel.tsx. What goes *in* it brings its own stylesheet.
+ *
+ * These rules were `.at-tweaks*` and moved here whole when the notes panel arrived,
+ * because two panels each implementing docking is two chances to disagree — and
+ * they did, badly enough that one of them ended up under the canvas.
+ */
+/*
+ * The card is anchored inside `.at-body`, which is why a detached one is bounded
+ * by the work area rather than by the window. Attached, it is not in here at all
+ * — it becomes a column of the body grid and the canvas reflows beside it.
+ */
+.at-panel__anchor {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-panel);
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  /* The gutter: what stands a detached card off the window, and the clearest of
+     the three signals that the grid carries on underneath it. */
+  padding: var(--space-8);
+  pointer-events: none;
+}
+
+.at-panel__anchor[data-side='left'] {
+  justify-content: flex-start;
+}
+
+.at-panel {
+  display: flex;
+  flex-direction: column;
+  width: var(--tweaks-w);
+  flex: none;
+  min-height: 0;
+  background: var(--panel);
+  border: var(--rule) solid var(--line);
+  pointer-events: auto;
+}
+
+/*
+ * Attached, the outer edges belong to the window, so only the inward-facing rule
+ * is drawn — and which one that is changes with the side. No lift either: a
+ * shadow is a claim that something is temporary, and an attached column is part
+ * of the furniture.
+ *
+ * The height is capped in viewport units rather than per cent. It is a flex item
+ * of `.at-body` here, a flex line grows to its tallest item, and a long manifest
+ * would otherwise have the card setting the height of the row instead of the row
+ * setting the height of the card — putting the footer under the fold.
+ */
+.at-panel[data-mode='attached'] {
+  max-height: calc(100vh - var(--header-h));
+}
+
+.at-panel[data-mode='attached'][data-side='right'] {
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.at-panel[data-mode='attached'][data-side='left'] {
+  border-top: 0;
+  border-left: 0;
+  border-bottom: 0;
+}
+
+/* Detached: four edges, the gutter around it, and a lift. */
+.at-panel[data-mode='detached'] {
+  box-shadow: var(--shadow-card);
+}
+
+/* ---------- the dock row ---------- */
+
+/* Its own row above the tabs rather than sharing one with them. A strip of two tabs
+   and three icon buttons reads as five things of equal weight, and only two of them
+   change what the panel is showing.
+
+   On the sunk ground, with the tabs, and that is the fix rather than a preference:
+   the dock row and the *selected* tab were both `--panel`, so the two ran together
+   into one pale band and the selection stopped reading as a selection. Now the whole
+   top of the card is sunk and the chosen tab is the one thing punched through it in
+   the panel's own colour — the tab-folder idiom, where the selected tab is
+   continuous with the content it belongs to. */
+.at-panel__dock {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-6) 0;
+  background: var(--sunk);
+}
+
+.at-panel__edge,
+.at-panel__close {
+  display: flex;
+  padding: var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.at-panel__edge:hover,
+.at-panel__close:hover {
+  color: var(--ink);
+}
+
+/* The edge the card is already on: filled, so the pair reads as a position rather
+   than as two buttons that do the same thing. */
+.at-panel__edge[data-here] {
+  color: var(--accent);
+}
+
+.at-panel__edge[data-edge='left'] .at-glyph {
+  transform: scaleX(-1);
+}
+
+/* ---------- the tabs ---------- */
+
+.at-panel__tabs {
+  display: flex;
+  background: var(--sunk);
+  border-bottom: var(--rule) solid var(--line);
+}
+
+.at-panel__tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  border: 0;
+  /* The rule under the strip is the shared baseline; the selected tab overdraws it
+     in the accent. Two pixels so it reads at the same weight as the header cell
+     that selects it. */
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.at-panel__tab:hover {
+  color: var(--ink-dim);
+}
+
+.at-panel__tab[aria-selected='true'] {
+  background: var(--panel);
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+}
+
+/* What is waiting behind the tab you are not on — the only reason to look at the
+   strip while you are working in the other one. */
+.at-panel__count {
+  padding: 0 var(--space-4);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--text-2xs);
+}
+
+.at-panel__tabs:not(:first-child) {
+  border-top: 0;
+}
+
+/* With one tab there is no strip, so the dock row carries the edge the strip would
+   have. Without this the card's top reads as a floating grey band. */
+.at-panel__dock:last-of-type {
+  padding-bottom: var(--space-6);
+  border-bottom: var(--rule) solid var(--line);
+}
+
+.at-panel__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}

@@ -22,7 +22,15 @@ import {
   type Values,
 } from './lib/controls'
 import { resolveRound, resolveDesign } from './lib/refs'
-import { decodeValues, loadPrefs, loadValues, storePrefs, storeValues } from './lib/state'
+import {
+  decodeValues,
+  loadPass,
+  loadPrefs,
+  loadValues,
+  storePass,
+  storePrefs,
+  storeValues,
+} from './lib/state'
 import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
 import { exported } from './lib/exported'
@@ -42,12 +50,20 @@ import { Header, type Screen } from './ui/header/Header'
 import { StudiesIndex } from './ui/Index'
 import { TabRail } from './ui/header/TabRail'
 import { Toasts, useToast } from './ui/Toast'
-import { Tweaks, type Mode, type Side } from './ui/Tweaks'
+import { Tweaks } from './ui/Tweaks'
+import { Panel, type Mode, type Side } from './ui/Panel'
 import { Specimens, type SheetCell } from './ui/Specimens'
 import { DesignFrame } from './ui/DesignFrame'
+import { Notes } from './ui/Notes'
+import { pinLine, type Anchor, type Pinned, type PinRead } from './lib/pin'
+import { fetchNotes, markAddressed, type Note } from './lib/notes'
+import { isRecord } from './lib/json'
 
 /** .at-stage padding (28px) plus the surface border (1px), both sides. */
 const STAGE_INSET = 58
+
+/** "1 note" or "3 notes" — what a toast says about how much just moved. */
+const tally = (n: number): string => (n === 1 ? '1 note' : `${n} notes`)
 const GRID_COLUMNS = 2
 
 const VIEWPORTS = [
@@ -681,10 +697,69 @@ function App() {
       cancelled = true
     }
   }, [catEntry, catCardId, controlsMap])
-  const showTweaks =
+  /*
+   * The review pass: pin mode, the pins dropped so far, and the one being written.
+   *
+   * Held here rather than in `DesignFrame` because a pass is allowed to span
+   * designs — you walk a round, point at three things on one and two on another,
+   * and write the lot at once. `notes.md` is per round and every line names its own
+   * design, so nothing about the record needs the pass to stay on one screen.
+   */
+  /*
+   * Seeded from the sitting's own storage, so the pass survives the thing most
+   * likely to destroy it: editing the design you are pinning, which re-executes
+   * `main.tsx` and remounts this whole component. See `loadPass`.
+   */
+  const [pins, setPins] = useState<Pinned[]>(() => loadPass<Pinned>())
+  const [pending, setPending] = useState<Pinned | null>(null)
+  const [writing, setWriting] = useState(false)
+
+  /*
+   * The notes panel is showing, so it holds the slot.
+   *
+   * `.at-body` is a grid with one column and a second only when a panel asks for
+   * one, so *both* panels asking is not a fight over the slot — it is a second
+   * grid row, and the loser lands underneath the canvas. Which is exactly what it
+   * did the first time this shipped.
+   */
+  /*
+   * Which tab is in front — and, for Notes, whether the design is catching clicks.
+   *
+   * **Pin mode is not a state of its own any more.** It used to be, with its own
+   * header cell, and the result was two toggles over one panel whose open states
+   * could disagree: opening Notes showed two tabs, opening Tweaks showed none, and
+   * shutting the thing took one click or two depending on which you had opened
+   * first. There is one panel, so there is one toggle for it, and the tab you are on
+   * says what the design does — which is honest, because the Notes tab *is* the
+   * pinning surface and there is nothing else you would be doing on it.
+   */
+  const [tab, setTab] = useState<'tweaks' | 'notes'>(
+    // A locked export opens on the only thing it has.
+    exported !== null && !exported.tweakable ? 'notes' : 'tweaks',
+  )
+
+  /*
+   * The one open state there is.
+   *
+   * It was two — a Pin cell with its own and a Panel cell with another — over a
+   * single card, which is why opening one showed tabs and opening the other showed
+   * none, and why shutting it took one click or two depending on which you had
+   * reached for first.
+   */
+  const showPanel =
     !tweaks.hidden &&
     (catCardId !== null || (screen === 'focus' && focusDesign !== null && !inProof)) &&
-    (exported === null || exported.tweakable)
+    /*
+     * A locked export has no knobs to offer — and it still has the record.
+     *
+     * `tweakable` used to gate the whole panel, which was right while the panel was
+     * only knobs. Now it holds the round's notes too, and those are the half of an
+     * export that cannot be reconstructed from the designs: which direction was
+     * liked, what was rejected, what is still outstanding. Withholding them from the
+     * *read-only* version is exactly backwards, since that is the version sent to
+     * someone who was not there.
+     */
+    (exported === null || exported.tweakable || exported.notes.length > 0)
   const focusName = focusDesign ? describe(focusDesign.name, metaMap[focusDesign.id]).name : null
 
   /*
@@ -749,13 +824,6 @@ function App() {
       />
     ) : null
 
-  const dockProps = {
-    side: tweaks.side,
-    mode: tweaks.mode,
-    onDock: (dock: { side: Side; mode: Mode }) => setTweaks((prev) => ({ ...prev, ...dock })),
-    onClose: () => setTweaks((prev) => ({ ...prev, hidden: true })),
-  }
-
   const catCard = catCardId !== null && catEntry !== null && (
     <Tweaks
       key={catCardId}
@@ -769,7 +837,6 @@ function App() {
       controls={controlsMap[catCardId] ?? {}}
       values={valuesMap[catCardId] ?? {}}
       onChange={(values) => setValues(catCardId, values)}
-      {...dockProps}
     />
   )
 
@@ -782,7 +849,6 @@ function App() {
       controls={controlsMap[focusDesign.id] ?? {}}
       values={valuesMap[focusDesign.id] ?? {}}
       onChange={(values) => setValues(focusDesign.id, values)}
-      {...dockProps}
     />
   )
 
@@ -814,6 +880,255 @@ function App() {
     },
     [say],
   )
+
+  const onPin = useCallback(
+    (designId: string, design: string, specimen: string | null, pin: PinRead | null) => {
+      if (pin === null) {
+        say('Nothing there to pin — the point landed outside the design', 'error')
+        return
+      }
+      setPending({
+        // Keyed off the point rather than a counter, so a re-render cannot
+        // renumber the list under React and swap two pins' words.
+        key: `${designId}:${specimen ?? ''}:${pin.at.x},${pin.at.y}`,
+        designId,
+        // Carried rather than looked up when the pass is written. A pass may span
+        // designs and rounds, and a name resolved later would be resolved against
+        // whichever round happened to be loaded then.
+        design,
+        specimen,
+        pin,
+        words: '',
+      })
+    },
+    [say],
+  )
+
+  /*
+   * The pins whose elements the frame could not find.
+   *
+   * Held rather than derived here, because only the frame can answer it — the chrome
+   * has no way into the iframe — and it is the one thing about a pin that changes
+   * without anybody touching the pin.
+   */
+  const [orphans, setOrphans] = useState<string[]>([])
+  const noteOrphans = useCallback((keys: string[]) => {
+    setOrphans((prev) => (prev.join() === keys.join() ? prev : keys))
+  }, [])
+
+  /** The written ones, by line index — the panel's half of the same answer. */
+  const orphanLines = useMemo(
+    () => orphans.filter((key) => key.startsWith('n')).map((key) => Number(key.slice(1))),
+    [orphans],
+  )
+
+  /*
+   * The round's record, read back.
+   *
+   * Re-read whenever the round changes or a pass lands, because the file has two
+   * authors: an agent writing a decision with `atelier note` while the panel is open
+   * is the ordinary case, not an edge one.
+   */
+  const [notes, setNotes] = useState<Note[]>([])
+  const reloadNotes = useCallback(() => {
+    if (focusId === null) {
+      setNotes([])
+      return
+    }
+    void fetchNotes(focusId).then(setNotes, () => setNotes([]))
+  }, [focusId])
+  useEffect(reloadNotes, [reloadNotes])
+
+  const toggleAddressed = useCallback(
+    (index: number, addressed: boolean) => {
+      if (focusId === null) return
+      // Moved locally first: the round trip is a file write on localhost and the tick
+      // should not wait on it. A failure re-reads, which puts the truth back.
+      setNotes((prev) =>
+        prev.map((note) =>
+          note.index === index
+            ? { ...note, addressed: addressed ? { by: 'you' as const, day: '' } : null }
+            : note,
+        ),
+      )
+      void markAddressed(focusId, index, addressed).then((ok) => {
+        if (!ok) reloadNotes()
+      })
+    },
+    [focusId, reloadNotes],
+  )
+
+  /*
+   * The markers to draw on one frame — the committed pins and, if it is on this
+   * frame, the one still being written.
+   *
+   * The pending pin is drawn too, and it has to be: the mark is the only thing on
+   * screen saying *this* is the spot you are typing about, and without it a pass
+   * of five looks identical whichever one has the cursor in it.
+   *
+   * **Anchors, not points.** The chrome hands the frame the elements these pins
+   * were left on and draws wherever the frame says those elements now are, so a
+   * marker survives a re-render and a reflow rather than only a scroll. A pin whose
+   * element is gone gets no marker at all, and `orphans` below is what says so.
+   */
+  const pinsFor = useCallback(
+    (designId: string, specimen: string | null) => [
+      /*
+       * The written half, and this is where anchoring earns its keep.
+       *
+       * A note in `notes.md` from last week still knows which element it was left
+       * on, so opening the round puts its mark back — *"where were the unaddressed
+       * notes"* is the capability the whole model was for, and it is the one thing a
+       * stage coordinate could never do across sessions, because the design has been
+       * edited since. Addressed notes get no mark: they have stopped asking.
+       */
+      ...notes
+        .filter(
+          (note) =>
+            note.addressed === null &&
+            note.anchor !== null &&
+            note.pinnedOn === designId &&
+            note.specimen === specimen,
+        )
+        .map((note) => ({ key: `n${note.index}`, anchor: note.anchor as Anchor })),
+      ...[...pins, ...(pending === null ? [] : [pending])]
+        .filter((p) => p.designId === designId && p.specimen === specimen)
+        .map((p) => ({ key: p.key, anchor: p.pin.anchor })),
+    ],
+    [notes, pins, pending],
+  )
+
+  /*
+   * The pins whose elements the frame could not find.
+   *
+   * Held rather than derived, because only the frame can answer it — the chrome has
+   * no way into the iframe — and it is the one thing about a pin that changes
+   * without anybody touching the pin. `notes/2026-08/a-note-that-can-be-done.md`
+   * calls this derived rather than set, and this is where it is derived.
+   */
+
+  // Written on every change rather than on unload: a remount gives no warning and
+  // no chance to save on the way out, which is exactly the case this exists for.
+  useEffect(() => {
+    storePass(pins)
+  }, [pins])
+
+  /*
+   * A pass with words in it does not leave quietly.
+   *
+   * Kept alongside `storePass` rather than replaced by it, because the two answer
+   * different halves. Storage covers the silent case — a remount, a reload — by
+   * bringing the pass back. This covers the case where coming back is not enough:
+   * navigating away deliberately with unwritten words, where the useful thing is to
+   * be asked rather than to find them again later in a tab you had moved on from.
+   */
+  useEffect(() => {
+    if (pins.length === 0) return undefined
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [pins.length])
+
+  /*
+   * The pass as lines — the clipboard's copy and the file's, built once.
+   *
+   * One formatter, so what you paste at an agent and what `atelier brief` reads
+   * back cannot disagree. `pinLine` puts the words first and the anchor in a
+   * trailing bracket for the same reason: `notes.md` is read by a person before it
+   * is read by anything that parses.
+   */
+  const passLines = useMemo(
+    () => pins.map((p) => ({ designId: p.designId, text: pinLine(p.pin, p.design, p.words) })),
+    [pins],
+  )
+
+  /*
+   * Everything still asking for something: the notes nobody has dealt with, and the
+   * pins not written yet.
+   *
+   * **One definition, because there were three.** The tab badge counted notes *and*
+   * pins, the handoff prompt counted notes alone, and Copy put only the pins on the
+   * clipboard — so a footer could offer you "copy" and "copy prompt" side by side
+   * and mean two different sets by it, under a tab badge meaning a third. Nothing
+   * was wrong with any one of them; they had simply never been asked to agree.
+   *
+   * The pass counts as outstanding because it is: those words exist and nobody has
+   * dealt with them. Addressed notes do not, which is what the state is for.
+   */
+  const outstandingNotes = useMemo(() => notes.filter((note) => note.addressed === null), [notes])
+  const outstanding = outstandingNotes.length + pins.length
+
+  /*
+   * The whole handoff, on the clipboard, from one button.
+   *
+   * **This was two, and the split was arbitrary.** One copied the pending pins, the
+   * other copied a sentence telling an agent to run `atelier brief` — a distinction
+   * between *the content* and *a pointer at the content* that nobody asked for and
+   * no label could carry. Worse, the second was a re-implementation of the Prompt
+   * cell in the header, which exists to point an agent at the round you are looking
+   * at. Two buttons, three counts between them, and one of them already had a home.
+   *
+   * So: the instruction and the items together. Self-contained enough to paste at an
+   * agent with no checkout, and it still names the round for one that has it.
+   *
+   * Outstanding only. The addressed notes are folded away in the panel, and copying
+   * what you have hidden is not copying what you can see.
+   */
+  const copyPass = useCallback(() => {
+    const ref = round?.id ?? 'this round'
+    const items = [
+      ...passLines.map((line) => line.text),
+      ...outstandingNotes.map((note) => note.text),
+    ]
+    const text = [
+      `${items.length === 1 ? 'There is 1 note' : `There are ${items.length} notes`} outstanding on ${ref}.` +
+        ` Address them and mark each one done as you go — \`atelier brief ${ref}\` has the round.`,
+      '',
+      ...items.map((line) => (line.startsWith('- ') ? line : `- ${line}`)),
+    ].join('\n')
+    navigator.clipboard.writeText(text).then(
+      () => say(`Copied ${tally(items.length)}`),
+      () => say('Clipboard blocked — nothing was copied', 'error'),
+    )
+  }, [passLines, outstandingNotes, round, say])
+
+  /*
+   * The pass, appended to `notes.md`.
+   *
+   * Each line carries its own design and the server resolves each to its own
+   * round, so a pass that walked two rounds lands in two files rather than being
+   * refused or flattened into whichever round happened to be open. Nothing about
+   * the pass has to stay on one screen for that to be true.
+   */
+  const writePass = useCallback(() => {
+    setWriting(true)
+    void fetch('/__atelier/note', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ lines: passLines }),
+    })
+      .then(async (res) => {
+        const body: unknown = await res.json()
+        if (!isRecord(body) || body['ok'] !== true) {
+          throw new Error(
+            isRecord(body) && typeof body['error'] === 'string'
+              ? body['error']
+              : 'the pass was not written',
+          )
+        }
+        const count = passLines.length
+        // The panel is showing the file these just joined, so it has to be re-read
+        // — otherwise the pass vanishes from the top and does not reappear below.
+        reloadNotes()
+        setPins([])
+        setPending(null)
+        // Stays on the Notes tab: what you just wrote is now in the list below, and
+        // being thrown out of the mode after writing would hide the result of it.
+        say(`Wrote ${tally(count)} to notes.md`)
+      })
+      .catch((err: unknown) => say((err as Error).message, 'error'))
+      .finally(() => setWriting(false))
+  }, [passLines, reloadNotes, say])
 
   /*
    * The other checkouts, and going to one.
@@ -924,6 +1239,82 @@ function App() {
   const scale = zoom === 0 ? fitScale : zoom
   const frameHeight = Math.max(400, Math.floor(stageHeight / scale))
 
+  /*
+   * The design catches clicks when you are on the Notes tab and can see it.
+   *
+   * Both halves matter: a shut panel has no field to type into, so a design
+   * swallowing clicks for it would be taking them for nothing.
+   */
+  const pinning = showPanel && tab === 'notes' && screen === 'focus'
+
+  /*
+   * The two tabs' contents. Neither carries a shell any more — `Panel` owns where
+   * the card sits and how it docks, so a tab is only what goes inside it.
+   */
+  const notesCard = (
+    <Notes
+      notes={notes}
+      pending={pins.map((one) => ({ key: one.key, words: one.words, pin: one.pin }))}
+      draft={pending?.pin ?? null}
+      orphans={orphanLines}
+      busy={writing}
+      round={round?.id ?? null}
+      onCommit={(words) => {
+        if (pending === null) return
+        setPins((prev) => [...prev, { ...pending, words }])
+        setPending(null)
+      }}
+      onDiscard={() => setPending(null)}
+      onDrop={(key) => setPins((prev) => prev.filter((p) => p.key !== key))}
+      onToggle={toggleAddressed}
+      onCopy={copyPass}
+      onWrite={writePass}
+    />
+  )
+
+  /*
+   * One card, whichever tab is on.
+   *
+   * Nothing suppresses the knobs any more. They were evicted while pinning — first
+   * as a guard against two panels wanting one grid column, then as a design
+   * decision that guard was wearing. Both are gone: the knobs are a tab away, which
+   * matters exactly when a pin says there is already a control for the thing you
+   * were about to describe in prose.
+   */
+  const panel = showPanel && (
+    <Panel
+      side={tweaks.side}
+      mode={tweaks.mode}
+      active={tab}
+      /*
+       * Always both, wherever both exist. A tab that appears only once you have
+       * opened it from somewhere else is not a tab — it is a second window wearing
+       * one, and it was what made shutting this take one click or two. A catalogue
+       * entry has props and no round to hold notes, so it gets one tab and, by
+       * `Panel`'s own rule, no strip at all.
+       */
+      tabs={[
+        // No knobs in a locked export, so no tab claiming there are.
+        ...(exported === null || exported.tweakable
+          ? [{ id: 'tweaks', label: catCardId === null ? 'Tweaks' : 'Props' }]
+          : []),
+        ...(catCardId === null && round !== null
+          ? [{ id: 'notes', label: 'Notes', count: outstanding }]
+          : []),
+      ]}
+      onTab={(id) => setTab(id === 'notes' ? 'notes' : 'tweaks')}
+      onDock={(dock: { side: Side; mode: Mode }) => setTweaks((prev) => ({ ...prev, ...dock }))}
+      /* One thing to close, and it does one thing. Pinning stops with it, because
+         `pinning` is derived from the panel being open on the Notes tab. */
+      onClose={() => {
+        setPending(null)
+        setTweaks((prev) => ({ ...prev, hidden: true }))
+      }}
+    >
+      {tab === 'notes' ? notesCard : catCard || focusCard}
+    </Panel>
+  )
+
   return (
     <div className="at-app">
       <Header
@@ -966,6 +1357,7 @@ function App() {
         onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
         onPrompt={copyPrompt}
         promptTarget={promptTarget}
+        panelTab={catCardId !== null ? 'Props' : tab === 'notes' ? 'Notes' : 'Tweaks'}
         rail={
           /* The catalogue's own, and first: it is not a study, so none of the rails
              below apply to it. A trail rather than tabs — those offer siblings to
@@ -1008,9 +1400,9 @@ function App() {
        */}
       <div
         className="at-body"
-        data-tweaks={showTweaks && tweaks.mode === 'attached' ? tweaks.side : undefined}
+        data-panel={showPanel && tweaks.mode === 'attached' ? tweaks.side : undefined}
       >
-        {showTweaks && tweaks.mode === 'attached' && (catCard || focusCard)}
+        {tweaks.mode === 'attached' && panel}
 
         <div className="at-canvas" ref={stageRef}>
           {/*
@@ -1119,6 +1511,17 @@ function App() {
               values={valuesMap[focusDesign.id] ?? {}}
               onCopy={copyCell}
               proof={inProof}
+              pinning={pinning}
+              pinsFor={pinsFor}
+              onOrphans={noteOrphans}
+              /* The *design's* name, not the cell's. A specimen cell's `name` is
+                 that specimen's caption, so passing it wrote lines reading
+                 `⟨Focused · focus · span …⟩` — the specimen twice, in two
+                 spellings, and the design nowhere. `notes.md` is per round, so
+                 the design is the one thing a line has to name to be findable. */
+              onPin={(cell, pin) =>
+                onPin(cell.designId, focusName ?? focusDesign.name, cell.specimen, pin)
+              }
             />
           )}
 
@@ -1137,15 +1540,19 @@ function App() {
                      against rather than the width you are stuck with. */
                   grows={focusFits || focusPending}
                   fits={focusFits || focusPending}
+                  pinning={pinning}
+                  pins={pinsFor(focusDesign.id, null)}
+                  onOrphans={noteOrphans}
+                  onPin={(pin) => onPin(focusDesign.id, focusName ?? focusDesign.name, null, pin)}
                 />
               </div>
             </div>
           )}
         </div>
 
-        {showTweaks && tweaks.mode === 'detached' && (
-          <div className="at-tweaks__anchor" data-side={tweaks.side}>
-            {catCard || focusCard}
+        {tweaks.mode === 'detached' && panel && (
+          <div className="at-panel__anchor" data-side={tweaks.side}>
+            {panel}
           </div>
         )}
       </div>

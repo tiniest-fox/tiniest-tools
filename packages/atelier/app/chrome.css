@@ -475,18 +475,93 @@ button {
 }
 
 /* Attached, the card is a second column of this grid rather than an overlay, so
-   which side it is on is a column order rather than an alignment. */
-.at-body[data-tweaks='right'] {
+   which side it is on is a column order rather than an alignment.
+
+   One attribute, because there is one panel. It used to be two — `data-tweaks` and
+   `data-notes` — and that was the bug rather than the fix: this grid has a single
+   column until something asks for a second, so two things asking made the loser a
+   *row*, under the canvas. `Panel` is now the only asker. */
+.at-body[data-panel='right'] {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.at-body[data-tweaks='left'] {
+.at-body[data-panel='left'] {
   grid-template-columns: auto minmax(0, 1fr);
 }
 
-.at-body[data-tweaks='right'] > .at-tweaks {
+.at-body[data-panel='right'] > .at-panel {
   order: 1;
 }
+/* ---------- buttons ---------- */
+
+/*
+ * The chrome's button, and the two things it can be.
+ *
+ * Lived in `tweaks.css` while the panel had one tenant. The notes panel is the
+ * second, and it arrived with a button of its own — same job, different face, in a
+ * sans where everything else you *act on* rather than read is mono and in caps. Two
+ * definitions of a button is how a chrome stops looking like one thing, so this
+ * moved to the base sheet and the second definition went away.
+ */
+.at-btn {
+  padding: var(--space-6) var(--space-12);
+  border: var(--rule) solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+
+.at-btn:not(:disabled):hover {
+  background: var(--sunk);
+}
+
+/*
+ * Save: twice the width it would take at its own size, in the mono, and in caps.
+ * The mono is the face this panel uses for anything you act on rather than read,
+ * and `font-size-adjust` goes off with it the way it does everywhere else mono
+ * sits inside an adjusted element — the adjustment normalises x-height across
+ * the chrome's own faces, and applying it here only makes the two agree with
+ * each other. Caps are tracked, or they read as a run of letters, not a word.
+ */
+.at-btn--primary {
+  width: 128px;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--mono);
+  font-size-adjust: none;
+  font-weight: var(--weight-face-strong);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* Written after the plain hover so it wins the tie: otherwise Save loses its
+   fill to the grey and reads as if it had switched off. */
+.at-btn--primary:not(:disabled):hover {
+  background: var(--accent-hover);
+}
+
+/* A verb as a word. Reached once a session, and three more filled rectangles
+   beside Save would make the footer read as four equal choices. */
+.at-btn--word {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+}
+
+.at-btn--word:hover {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 /* ---------- canvas ---------- */
 
 .at-canvas {
@@ -560,6 +635,40 @@ button {
 .at-frame__down b {
   font-weight: 600;
   color: var(--ink-dim);
+}
+
+/* One dropped pin. The teardrop's tip is its point, so the glyph hangs above and
+   left of the coordinate rather than being centred on it — a marker centred on
+   the spot covers the thing it is about. */
+.at-pin__mark {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  line-height: 0;
+}
+
+/* Filled and outlined, not the rail's outline glyph.
+
+   The rail draws this shape in stroke against a surface the chrome chose. Here it
+   sits on a surface the *design* chose, which may be any colour and is often close
+   to the accent — the first version was plum-on-plum over a heading and read as a
+   smudge on the type rather than as a marker. So the fill carries it, a light rim
+   separates it from whatever is behind, and the shadow does the rest. The one
+   place in the chrome that cannot assume its own palette is behind it. */
+.at-pin__mark svg {
+  overflow: visible;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5));
+}
+
+.at-pin__mark svg path {
+  fill: var(--accent);
+  stroke: var(--accent-ink);
+  stroke-width: 1.4;
+}
+
+.at-pin__mark svg circle {
+  fill: var(--accent-ink);
+  stroke: none;
 }
 
 .at-empty {

@@ -1,6 +1,6 @@
 # Terms
 
-**Updated 2026-08-07.** One word per thing, so the code, the chrome and
+**Updated 2026-08-11.** One word per thing, so the code, the chrome and
 `templates/skill/` read as one vocabulary. Anything in `.atelier/` older than this date
 may use different words, and may not render against today's harness.
 
@@ -60,6 +60,27 @@ the collection holds decisions, the catalogue holds what exists. One of its entr
 
 It sits beside the hierarchy the way a proof does, and for the same reason: no study above
 and no specimen below. `templates/skill/references/catalogue.md` is the operative account.
+
+## Pin and pass
+
+A **pin** is one point on a design with one line of the user's words on it. A **pass** is
+the pins dropped before they are sent — the unit you write or abandon, never a thing the
+design keeps.
+
+The distinction is what stops this becoming an annotation layer. A pass is ephemeral by
+construction: it holds words that have not landed anywhere yet, and it leaves by being
+appended to the round's `notes.md` or by being dropped. Nothing about a design changes
+because someone pinned it, and no file records a pin except the one that already records
+everything else said about the round.
+
+What a pin carries is **the point, what the point resolved to, and what is true about it** —
+the element and its own text, so the line can be traced back to the source; its box and its
+colours, so *too small* has a number. Those are three jobs and none substitutes for another:
+the coordinate reaches what has no name, the identity finds the `.tsx`, the measurements
+make the complaint checkable. `notes/2026-08/pointing-at-a-design.md` is the argument.
+
+Not **annotation** or **comment**, which every other tool in this space uses and which both
+suggest something that stays attached.
 
 ## Fixture and wrapper
 

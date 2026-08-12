@@ -19,11 +19,8 @@ import { exported } from '../lib/exported'
 import { isRecord } from '../lib/json'
 import { encodeValues } from '../lib/state'
 import { Field } from './Field'
-import { Chevron, Glyph } from './Glyph'
+import { Chevron } from './Glyph'
 import './tweaks.css'
-
-export type Side = 'left' | 'right'
-export type Mode = 'attached' | 'detached'
 
 type Props = {
   designId: string
@@ -65,10 +62,6 @@ type Props = {
   controls: Controls
   values: Values
   onChange: (values: Values) => void
-  side: Side
-  mode: Mode
-  onDock: (dock: { side: Side; mode: Mode }) => void
-  onClose: () => void
 }
 
 /**
@@ -192,10 +185,6 @@ export function Tweaks({
   controls,
   values,
   onChange,
-  side,
-  mode,
-  onDock,
-  onClose,
   where,
 }: Props) {
   const [saving, setSaving] = useState(false)
@@ -285,31 +274,6 @@ export function Tweaks({
     }
   }
 
-  /**
-   * One button per edge. Pressing the far edge moves the card there in the mode
-   * it is already in; pressing the edge it is already on leaves it there and
-   * changes the mode. Two buttons, four states, and neither of them a switch you
-   * have to hold in your head — each draws the state it would put you in.
-   */
-  function edge(at: Side) {
-    const here = side === at
-    const next: Mode = here ? (mode === 'detached' ? 'attached' : 'detached') : mode
-    const label = `${next === 'detached' ? 'Detached' : 'Attached'}, ${at} edge`
-    return (
-      <button
-        type="button"
-        className="at-tweaks__edge"
-        data-edge={at}
-        data-here={here || undefined}
-        title={label}
-        aria-label={label}
-        onClick={() => onDock({ side: at, mode: next })}
-      >
-        <Glyph name={next === 'detached' ? 'float' : 'dock'} size={13} />
-      </button>
-    )
-  }
-
   // Over the knobs actually on screen: a knob that is not drawn cannot have been
   // moved by anyone, and a badge counting one is a badge pointing at nothing.
   const moved = sections.reduce(
@@ -317,8 +281,14 @@ export function Tweaks({
     0,
   )
 
+  /*
+   * No shell of its own any more — `Panel` owns where the card sits and how it
+   * docks, and this is one of the two things that go in it. What stays here is the
+   * part that is *about the knobs*: which design they belong to, and how many of
+   * them have been moved.
+   */
   return (
-    <aside className="at-tweaks" data-side={side} data-mode={mode} ref={menu.ref}>
+    <div className="at-tweaks" ref={menu.ref as React.Ref<HTMLDivElement>}>
       <div className="at-tweaks__head">
         <div className="at-tweaks__ident">
           <b>{title}</b>
@@ -329,16 +299,6 @@ export function Tweaks({
             {moved}
           </span>
         )}
-        {edge('left')}
-        {edge('right')}
-        <button
-          type="button"
-          className="at-tweaks__close"
-          aria-label="Close tweaks"
-          onClick={onClose}
-        >
-          <Glyph name="close" size={13} />
-        </button>
       </div>
 
       {/*
@@ -485,6 +445,6 @@ export function Tweaks({
           </span>
         </div>
       </div>
-    </aside>
+    </div>
   )
 }

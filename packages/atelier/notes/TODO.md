@@ -13,6 +13,68 @@ did the latter and all six had drifted off their target before anyone noticed.
 
 ---
 
+## Editing any design remounts the whole gallery
+
+A change to a design invalidates the virtual manifest, `app/main.tsx` imports it, and
+`main.tsx` cannot Fast Refresh — so Vite re-executes it, `createRoot` runs a second time
+on a container that already has a root, and React throws away the mounted tree. The
+console says so on every design edit: *"You are calling ReactDOMClient.createRoot() on a
+container that has already been passed to createRoot() before."*
+
+It went unnoticed for as long as it did because almost nothing in the chrome held state
+worth losing — viewport, zoom and knob values are all in `localStorage` and come straight
+back. The pin pass was the first thing that did not, which is how it surfaced: two pins,
+one source edit, zero marks and no warning of any kind. `storePass` now brings the pass
+back, so the symptom is gone and the cause is not.
+
+What it still costs: a full remount and re-render of every frame on the grid on every
+keystroke-triggered rebuild, plus scroll position and focus. The fix is either to keep
+`main.tsx` off the manifest's importer chain, or to give it an `import.meta.hot.accept`
+that re-renders an existing root instead of creating one — the second is a few lines and
+does not on its own preserve React state, because a re-executed module gives `App` a new
+identity.
+
+**Settles when:** something else in the chrome holds state across an edit, or the remount
+cost is felt on a round with many frames.
+
+## A note written on a seeded example is destroyed by the next command
+
+`refreshGenerated` (`src/cli/index.ts`) runs `ensureInit` before every command, which
+rewrites `templates/examples/` over `.atelier/<month>/example-*` wherever the contents
+differ — and a note appended to one of those rounds *is* a difference. So the line lands,
+`notes.md` reads correctly, and the next `atelier list` silently reverts it. Verified on
+`example-marketing` with both `atelier note` and the chrome's pin route; the two behave
+identically, which is the point — this is older than the pin and not caused by it.
+
+It matters more now than it did. `atelier note` is written by the agent, which does not
+generally leave notes on the worked examples; the Pin cell is written by the *user*, and the
+examples are the first thing there is to point at in a fresh repo. So the first pin somebody
+ever drops is the one most likely to vanish.
+
+Cheapest honest fix is probably for `ensureInit` to leave a round's `notes.md` alone once it
+differs — seeding is about the code teaching the right shape, and the notes are the one file
+in there a person may have added to. Refusing the write outright would be worse: the examples
+have to stay renderable against today's contract, which is the whole reason for the refresh.
+
+**Settles when:** someone pins on a seeded example and loses it — or an example's notes are
+worth keeping for any other reason.
+
+## Pin mode is the one screen state with no address
+
+`docs/terms.md` says every screen has an address and `CLAUDE.md` calls a state with no URL a
+finding rather than an omission. Pin mode is one: it is a header toggle and nothing in the
+bar says it is on, so it cannot be reached with a `goto` and an agent cannot put the user
+into it. The pass itself is correctly unaddressable — it is ephemeral by design, see
+`notes/2026-08/pointing-at-a-design.md` — but the *mode* is a boolean and a boolean is a
+parameter.
+
+Cheap, and deliberately not done in the first cut: nothing has yet wanted to open a gallery
+already pinning, and a parameter added before there is a caller is a parameter whose shape
+was guessed.
+
+**Settles when:** something needs to hand someone a link that opens in pin mode — a skill
+step telling the user to go point at something, or a second person being asked to review.
+
 ## The sheet cannot group a set, so a long inventory still becomes a page
 
 `notes/2026-07/the-exhibit.md` makes an inventory a first-class specimen set, but the sheet has no
@@ -245,3 +307,38 @@ component re-renders on an outer context change is the thing to verify first; it
 is why the seeded wrapper takes the simple version and says so.
 
 **Settles when:** an entry with internal state is worth sweeping and loses it on every move.
+
+## The chrome imports every design into its own document, and wears its CSS
+
+`app/main.tsx` calls `loaders[design.id]()` in the gallery's own page to read `controls`,
+`meta` and `specimens` before it lays anything out. Nothing renders there — but importing a
+module executes it, and executing a design that imports a global stylesheet injects that
+stylesheet into the chrome. Found in a host repo whose designs import the game's `app.css`:
+both sheets declare `:root { --ink; --panel }` and a `body` rule, the design's arrives second,
+and the whole tool comes up in the host's palette and font.
+
+Invisible in this repo because every round here imports `@app/chrome.css` — the chrome's own
+stylesheet — so leaking it changes nothing. `references/existing-code.md` steers a host
+straight into it: a live component carries its stylesheet through the import graph, which is
+exactly the advice that makes the chrome wear it.
+
+The channel is half-built. `app/frame.tsx` already posts `atelier:controls` up; it is declared
+in the protocol and handled in `parseMessage`, and nothing in the chrome consumes it. It also
+posts the key as `id` where `parseMessage` requires `designId` and returns null without it, so
+that message has never once been delivered — which is how it stayed unnoticed.
+
+Widening it to carry `meta` and the specimen descriptors is small, and the chrome needs no
+`render`, so it is all cloneable. The work is the ordering: the chrome sizes the grid from the
+specimen count *before* it opens a frame, so over the wire it has to open one frame per design
+and re-lay when that frame says it is four widgets. `main.tsx` defends the current arrangement
+as avoiding a flash of defaults — that probably inverts, since the frame already reconciles
+values against the manifest and the chrome can send stored values raw at the handshake.
+
+`app/lib/catalogue.ts` loads host components and the wrapper into the parent the same way, and
+needs the same treatment or the catalogue stays dirty.
+
+A design can work around it by importing the sheet `?inline` and rendering it, which is what
+that host now does. A host whose *component* imports its own CSS cannot — the design does not
+own that import.
+
+**Settles when:** a host repo hits this where the design cannot control the import form.

@@ -84,6 +84,16 @@ export type PrimaryRailProps = {
   tweaksOpen: boolean
   onTweaks: () => void
   /**
+   * Which face the panel is showing — "Tweaks", "Props", "Notes".
+   *
+   * The rail has one pattern and this follows it: every label names a thing and
+   * every value names the state of that thing. Worktree says which branch, Viewport
+   * says which width, Zoom says which scale. Panel says which of its two faces, so
+   * the cell reads as *what you would be looking at* rather than as an integer with
+   * no noun attached.
+   */
+  panelTab: string
+  /**
    * Copies a line naming what is on screen, for pasting at an agent. What it
    * takes follows the screen: a design when you are looking at one, the round
    * otherwise — so the cell reads as the answer to "which of these do I mean".
@@ -131,6 +141,7 @@ export function PrimaryRail({
   onTweaks,
   onPrompt,
   promptTarget,
+  panelTab,
   tweakless = false,
 }: PrimaryRailProps) {
   const menu = useMenu()
@@ -144,8 +155,6 @@ export function PrimaryRail({
   // Viewport and Zoom answer the same question — how big is the window this is
   // in — and a widget does not have one, however many of them are on screen.
   const sizing = inFocus && !widget
-  // An export with no `--tweakable`: there is no panel for this cell to toggle.
-  const locked = exported !== null && !exported.tweakable
 
   const pick =
     <T extends string | number>(id: string, onSelect: (value: T) => void) =>
@@ -287,27 +296,63 @@ export function PrimaryRail({
           case: the panel cannot exist in any state of this document, so the cell
           never comes back, and holding a permanent dead space in the row is a
           lie with a dimmer on it. Nothing jumps, because nothing changes. */}
-      {!locked && (
-        <Cell
-          label="Panel"
-          /*
-             Not "Tweaks" here. What the panel holds for a catalogue entry is the
-             component's own contract, read off its props type — the word for that is
-             props, and calling it tweaks would suggest a designer put them there.
-          */
-          value={onEntry ? 'Props' : 'Tweaks'}
-          icon="sliders"
-          inert={!inFocus || tweakless}
-          /* Never both inert and on: `tweaksOpen` reports the stored preference,
-             which survives walking onto a design that has no panel to apply it
-             to. Filled says *this is showing right now*, and dimmed says *you
-             cannot reach it* — together they say the panel is open somewhere you
-             are not allowed to look. The preference is untouched, so the fill
-             comes back with the panel on the next design that has one. */
-          on={inFocus && tweaksOpen && !tweakless}
-          onClick={onTweaks}
-        />
-      )}
+      <PanelCell
+        tab={panelTab}
+        inert={!inFocus || tweakless}
+        on={inFocus && tweaksOpen && !tweakless}
+        onClick={onTweaks}
+      />
     </header>
+  )
+}
+
+/**
+ * The one toggle for the one panel, and the state of it.
+ *
+ * Its own component because the rail is at its line budget.
+ *
+ * The value is the face the panel is showing and nothing else — no count. A number
+ * in the rail is a second place to read something the panel already says, and the
+ * rail's job is *where you are*, not *how much is left*. The tab inside carries the
+ * count, next to the thing it counts.
+ *
+ * **Absent in a locked export.** Deliberately a departure from
+ * `notes/2026-07/the-exhibit.md`'s inert-rather-than-hidden: that rule is about a
+ * cell unavailable *right now*, where a vanishing cell would jump the row under a
+ * pointer already moving toward it. A locked export is the other case — the panel
+ * cannot exist in any state of that document, so the cell never comes back, and
+ * holding permanent dead space for it is a lie with a dimmer on.
+ */
+function PanelCell({
+  tab,
+  inert,
+  on,
+  onClick,
+}: {
+  tab: string
+  inert: boolean
+  on: boolean
+  onClick: () => void
+}) {
+  if (exported !== null && !exported.tweakable) return null
+  return (
+    <Cell
+      label="Panel"
+      /*
+         Not "Tweaks" here. What the panel holds for a catalogue entry is the
+         component's own contract, read off its props type — the word for that is
+         props, and calling it tweaks would suggest a designer put them there. Which
+         face it is showing is what `tab` carries.
+      */
+      value={tab}
+      icon="sliders"
+      inert={inert}
+      /* Never both inert and on: the stored preference survives walking onto a
+         design that has no panel to apply it to. Filled says *this is showing right
+         now*, dimmed says *you cannot reach it* — together they say the panel is
+         open somewhere you are not allowed to look. */
+      on={on}
+      onClick={onClick}
+    />
   )
 }

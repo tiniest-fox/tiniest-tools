@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Values } from '../lib/controls'
 import { frameUrl } from '../lib/frameUrl'
 import { parseMessage } from '../lib/messages'
+import type { Anchor, Placed, PinRead } from '../lib/pin'
+import { Glyph } from './Glyph'
 
 type Props = {
   designId: string
@@ -40,6 +42,38 @@ type Props = {
    */
   fits?: boolean
   interactive?: boolean
+  /**
+   * Pin mode: the frame catches its own clicks and reports what they landed on.
+   *
+   * Passed down rather than acted on here. The chrome cannot hit-test into an
+   * iframe and must not put a sheet in front of one — see `atelier:pinning` for
+   * why the overlay this used to draw was the wrong mechanism. All this side does
+   * is say the word and draw the markers.
+   *
+   * It is a *mode* rather than the invisible affordance `IDEAS.md` wanted, because
+   * a design's own handlers cannot otherwise be told apart from a pin. Looking at
+   * the design cleanly stays the product, so nothing is drawn at all when it is off.
+   */
+  pinning?: boolean
+  /** A point was pinned. Null when it landed on nothing — see `pinAt`. */
+  onPin?: (pin: PinRead | null) => void
+  /**
+   * Markers to draw, given as *anchors* rather than as coordinates.
+   *
+   * The chrome no longer knows where a pin belongs. It knows which element the pin
+   * was left on, asks the frame where that element is now, and draws the answer —
+   * so a marker follows its element through a re-render, a knob turn that reflows
+   * the design, and a scroll, none of which a stored coordinate survives. When the
+   * frame cannot find the element the answer is `null`, and null is the orphan: the
+   * marker is not drawn, and the panel is what says why.
+   *
+   * Each carries the pass's own key rather than being identified by its position
+   * in the array: two pins can land on the same element, and a list keyed by index
+   * would have React reuse the wrong marker when one in the middle is dropped.
+   */
+  pins?: ReadonlyArray<{ key: string; anchor: Anchor }>
+  /** Which of them could not be found. The chrome shows the reason; this just stops drawing. */
+  onOrphans?: (keys: string[]) => void
   /** What to call the design if it has to be reported as down. */
   label?: string
   /** `stack` is present when the frame's boundary caught it — see `atelier:error`. */
@@ -61,6 +95,10 @@ export function DesignFrame({
   grows = false,
   fits = false,
   interactive = true,
+  pinning = false,
+  onPin,
+  pins,
+  onOrphans,
   label,
   onError,
 }: Props) {
@@ -73,8 +111,18 @@ export function DesignFrame({
   // A frame can announce itself before this listener is attached — on a warm
   // reload it often does. Keep the latest values in a ref and answer every
   // announcement directly, so a missed first one costs nothing.
-  const latest = useRef({ values })
-  latest.current = { values }
+  //
+  // `onPin` rides along for a different reason: the caller passes a closure over
+  // its own pin list, so a fresh one arrives on every render, and putting it in
+  // the effect's deps would tear down and rebuild the message listener each time.
+  const latest = useRef({ values, onPin, onOrphans, pins })
+  latest.current = { values, onPin, onOrphans, pins }
+
+  /** Where the frame last said each anchor was, positionally against `pins`. */
+  const [placed, setPlaced] = useState<Placed[]>([])
+
+  /** How far the design has scrolled inside this frame, as it last reported. */
+  const [scrolled, setScrolled] = useState({ x: 0, y: 0 })
 
   /*
    * Both, because the `src` is built from both. Two specimens of one design post
@@ -89,6 +137,13 @@ export function DesignFrame({
     // draw the next widget in the last one's box until it answered.
     setGrown(null)
     setGrownWidth(null)
+    // Same reasoning as the measurement above: a scroll offset belongs to the
+    // document that reported it, and keeping one across a swap would place the
+    // next design's markers against the last one's scroll until it said otherwise.
+    setScrolled({ x: 0, y: 0 })
+    // Placements belong to the document that answered them. Keeping them across a
+    // swap would draw the next design's markers at the last one's boxes.
+    setPlaced([])
   }, [designId, specimen])
 
   useEffect(() => {
@@ -123,6 +178,15 @@ export function DesignFrame({
         setGrown(message.height)
         if (message.width > 0) setGrownWidth(message.width)
       }
+      if (message.type === 'atelier:pin') latest.current.onPin?.(message.pin)
+      if (message.type === 'atelier:scrolled') setScrolled({ x: message.x, y: message.y })
+      if (message.type === 'atelier:placed') {
+        setPlaced(message.placed)
+        const gone = (latest.current.pins ?? [])
+          .filter((_, i) => message.placed[i] === null)
+          .map((pin) => pin.key)
+        latest.current.onOrphans?.(gone)
+      }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
@@ -132,6 +196,32 @@ export function DesignFrame({
     if (!ready || !values) return
     ref.current?.contentWindow?.postMessage({ type: 'atelier:values', designId, values }, '*')
   }, [ready, designId, values])
+
+  /*
+   * Hand the frame the anchors to place, and re-hand them when the set changes.
+   *
+   * The frame holds the request rather than answering once, so this is the only
+   * time the chrome has to speak: everything after — a knob turn, a reflow, a font
+   * landing — is re-answered from inside, where the change actually happens.
+   */
+  useEffect(() => {
+    if (!ready) return
+    ref.current?.contentWindow?.postMessage(
+      { type: 'atelier:place', designId, anchors: (pins ?? []).map((pin) => pin.anchor) },
+      '*',
+    )
+  }, [ready, designId, pins])
+
+  /*
+   * Tell the frame whether it is catching clicks.
+   *
+   * On `ready` as well as on `pinning`, because a frame that reloads — a design
+   * file saved mid-pass — comes back knowing nothing about the mode it was in.
+   */
+  useEffect(() => {
+    if (!ready) return
+    ref.current?.contentWindow?.postMessage({ type: 'atelier:pinning', designId, on: pinning }, '*')
+  }, [ready, designId, pinning])
 
   /*
    * A stack trace is the right thing to see in focus, where you are debugging.
@@ -178,8 +268,34 @@ export function DesignFrame({
 
   const src = frameUrl(designId, specimen)
 
+  /*
+   * A pin's stored point into a place on the glass.
+   *
+   * Two terms and both are needed. The **scroll** because the point is in the
+   * design's coordinates and the design moves under the frame; the **scale**
+   * because the iframe lays out at `width` and is only visually shrunk by
+   * `transform`, so a design pixel is `scale` screen pixels. Markers are drawn as
+   * siblings of the iframe rather than inside the transformed box, which is what
+   * keeps them the same size at every zoom — a marker that scaled with the design
+   * would be a speck at Fit, which is the zoom a whole page is usually looked at.
+   */
+  const place = (at: { x: number; y: number }) => ({
+    left: (at.x - scrolled.x) * scale,
+    top: (at.y - scrolled.y) * scale,
+  })
+
   return (
-    <div style={{ width: shown * scale, height: box * scale, overflow: 'hidden' }}>
+    <div
+      style={{
+        width: shown * scale,
+        height: box * scale,
+        overflow: 'hidden',
+        // Only when there is something to place. A stacking context around every
+        // frame on the grid would be paid for by nine cards to serve a mode none
+        // of them is in.
+        position: pinning || pins?.length ? 'relative' : undefined,
+      }}
+    >
       <iframe
         /*
          * The frame's identity *is* its address, so a new address is a new
@@ -220,6 +336,28 @@ export function DesignFrame({
           pointerEvents: interactive ? undefined : 'none',
         }}
       />
+
+      {/*
+       * The markers already dropped.
+       *
+       * Outside any pinning guard, so a pass stays visible while you go back to
+       * looking — they are the record of where you have been, and having them
+       * vanish with the mode would make the mode the only place the pass exists.
+       * `pointer-events: none` in the stylesheet: a marker is a drawing, and it
+       * must not be what receives a click aimed at the design under it.
+       */}
+      {pins?.map((pin, i) => {
+        // Not yet answered, or answered `null` — either way there is nothing
+        // truthful to draw. An orphan's absence is the point rather than a gap:
+        // the design no longer contains what this pointed at.
+        const found = placed[i]
+        if (!found) return null
+        return (
+          <span className="at-pin__mark" key={pin.key} style={place(found.at)}>
+            <Glyph name="pin" size={16} />
+          </span>
+        )
+      })}
     </div>
   )
 }

@@ -26,6 +26,7 @@ import {
 } from './lib/controls'
 import { parseMessage } from './lib/messages'
 import { fingerprint, read, type ReadOptions } from './lib/read'
+import { pinAt, placeAll, type Anchor, type PinAt, type PinRead } from './lib/pin'
 import { decodeValues } from './lib/state'
 import { getInjectReport } from './lib/inject'
 import { getTweakReport, TweakContext, type TweakBinding } from './lib/tweak'
@@ -282,10 +283,142 @@ function loadDesign(id: string, sink: Sink): (() => void) | undefined {
   }
 }
 
+/**
+ * Pin mode, from inside the design's own document.
+ *
+ * **Capture on `window`, so nothing is in front of the design.** React binds its
+ * handlers at the root container, which is a descendant of `window`, so a
+ * capture-phase listener here runs first and `stopPropagation` means the design
+ * never sees the click at all — a link does not navigate and a button does not
+ * fire. That is the whole reason this is not an overlay in the chrome: an overlay
+ * catches the wheel as well as the click, and a page taller than the stage then
+ * cannot be scrolled while you are pinning it.
+ *
+ * The scroll position is reported for the same reason. A pin's point is stored in
+ * the design's coordinates, so the chrome places its marker by subtracting this —
+ * otherwise the marker sits on the glass while the content slides away underneath.
+ *
+ * Outside `Frame` because it is one job with one reason, like `hangDrivers` below,
+ * and because `Frame` is at its line budget.
+ */
+function usePinning(pinning: boolean): void {
+  useEffect(() => {
+    if (!pinning || parent === window) return undefined
+
+    const reportScroll = () => {
+      parent.postMessage(
+        { type: 'atelier:scrolled', designId, x: window.scrollX, y: window.scrollY },
+        '*',
+      )
+    }
+
+    const onClick = (event: MouseEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      /*
+       * Through `__atelierPin` rather than calling `pinAt` here, so the resolver
+       * has the manifest and specimens as they stand at the moment of the question
+       * — the same reasoning as the lint getters, and the same channel a browser
+       * tool reaches this page through.
+       */
+      const ask = (window as { __atelierPin?: (point: PinAt) => PinRead | null }).__atelierPin
+      parent.postMessage(
+        {
+          type: 'atelier:pin',
+          designId,
+          pin: ask ? ask({ x: event.clientX, y: event.clientY }) : null,
+        },
+        '*',
+      )
+      // The frame may have scrolled since the last report — a pin dropped straight
+      // after a scroll would otherwise be placed against a stale offset.
+      reportScroll()
+    }
+
+    window.addEventListener('click', onClick, true)
+    window.addEventListener('scroll', reportScroll, { passive: true })
+    // Set here rather than by the chrome: the cursor over an iframe is decided by
+    // the document under it, so a rule in the gallery's stylesheet cannot reach.
+    const previous = document.documentElement.style.cursor
+    document.documentElement.style.cursor = 'crosshair'
+    reportScroll()
+
+    return () => {
+      window.removeEventListener('click', onClick, true)
+      window.removeEventListener('scroll', reportScroll)
+      document.documentElement.style.cursor = previous
+    }
+  }, [pinning])
+}
+
+/**
+ * Answer the chrome's standing placement request, and again whenever anything moves.
+ *
+ * The request is *held* rather than answered once, and that is the whole design: a
+ * knob turn reflows the design without the chrome knowing to ask again, so a marker
+ * placed on the reply to a single question would be correct exactly until you touched
+ * the panel. Re-answering from inside means the answer comes from where the change
+ * happens.
+ *
+ * **Both triggers are needed and neither is redundant.** `values` in the deps covers a
+ * knob commit; the `ResizeObserver` covers what moves without one — a font landing, an
+ * image decoding, the viewport preset changing under it. Dropping `values` and leaning
+ * on the observer alone *appears* to work, because a knob that reflows the design
+ * usually resizes `#root` too and the observer fires on the way past. It is luck: a
+ * knob that rearranges within an unchanged root box — a flex realignment, a colour
+ * that swaps a font — commits without resizing anything, and every marker would sit
+ * still while the design moved under it. Measured in a browser, so this is a repair
+ * rather than a precaution.
+ *
+ * Cheap enough to run on every commit: one `getBoundingClientRect` per pin against a
+ * handful of pins, the same order as the height measurement beside it.
+ *
+ * What neither trigger catches is a mutation from outside React that changes nothing
+ * about the root's box. Nothing in a design does that — it is what a browser tool
+ * poking at the DOM does — so it is left alone rather than answered with a
+ * `MutationObserver` over the whole subtree.
+ *
+ * Outside `Frame` for the reason `usePinning` is: one job, one reason, and `Frame` is
+ * at its line budget.
+ */
+function usePlacement(anchors: Anchor[], loaded: Loaded | null, values: Values): void {
+  useEffect(() => {
+    if (anchors.length === 0 || loaded === null || parent === window) return undefined
+
+    const answer = () => {
+      parent.postMessage(
+        {
+          type: 'atelier:placed',
+          designId,
+          placed: placeAll(anchors, {
+            designId,
+            meta: loaded.meta,
+            specimens: loaded.specimens,
+            controls: loaded.controls,
+            specimenKey,
+          }),
+        },
+        '*',
+      )
+    }
+
+    answer()
+    const mount = document.getElementById('root')
+    if (mount === null) return undefined
+    const observer = new ResizeObserver(answer)
+    observer.observe(mount)
+    return () => observer.disconnect()
+  }, [anchors, loaded, values])
+}
+
 function Frame() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [values, setValues] = useState<Values>({})
+  /** The chrome has put this frame in pin mode — see `atelier:pinning`. */
+  const [pinning, setPinning] = useState(false)
+  /** The anchors the chrome is holding, so their boxes can be re-answered on reflow. */
+  const [anchors, setAnchors] = useState<Anchor[]>([])
   /*
    * Whether this design is measured rather than sized. Read here so both the
    * measuring effect and the frame-publishing one below agree without either
@@ -333,6 +466,22 @@ function Frame() {
         answered = true
         setValues(message.values)
       }
+      if (message.type === 'atelier:pinning' && message.designId === designId) {
+        setPinning(message.on)
+      }
+      /*
+       * Where these anchors are now.
+       *
+       * Held rather than answered-and-forgotten, because the answer goes stale on
+       * its own: a knob turn reflows the design and every box moves without the
+       * chrome having asked anything. Keeping the request lets the effect below
+       * re-answer it whenever the document changes shape, which is the difference
+       * between a marker that follows its element and one that follows it *until
+       * you touch a knob*.
+       */
+      if (message.type === 'atelier:place' && message.designId === designId) {
+        setAnchors(message.anchors)
+      }
     }
     window.addEventListener('message', onMessage)
 
@@ -351,6 +500,10 @@ function Frame() {
       window.removeEventListener('message', onMessage)
     }
   }, [])
+
+  usePinning(pinning)
+
+  usePlacement(anchors, loaded, values)
 
   /*
    * How tall this turned out, for a chrome showing it as a widget.
@@ -621,6 +774,26 @@ function hangDrivers(id: string, loaded: Loaded, setValues: (next: Values) => vo
   // Everything on screen as one number, for `atelier check` to ask whether a knob
   // moved anything at all.
   ;(window as { __atelierFingerprint?: unknown }).__atelierFingerprint = fingerprint
+
+  /*
+   * What is at a point — the chrome's pin, and anything else driving this page.
+   *
+   * Hung here beside the other drivers rather than wired straight into the
+   * message handler, because the chrome is not the only caller that matters:
+   * `playwright-cli eval` reaches `frame.html` directly, and a pin resolved from
+   * a browser tool has to be the same object the panel would have got. One
+   * resolver, two callers, no second answer to compare.
+   */
+  ;(window as { __atelierPin?: unknown }).__atelierPin = (point: PinAt) =>
+    pinAt(point, {
+      designId: id,
+      meta: loaded.meta,
+      specimens: loaded.specimens,
+      controls: loaded.controls,
+      // The sheet gives each specimen its own frame, so this document's `?i=` is
+      // the only thing in it that says which one — see `PinContext`.
+      specimenKey,
+    })
 }
 
 /**

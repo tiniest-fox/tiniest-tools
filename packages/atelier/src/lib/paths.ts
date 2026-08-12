@@ -133,6 +133,20 @@ export function currentDay(now: Date = new Date()): string {
   return `${currentMonth(now)}-${String(now.getDate()).padStart(2, '0')}`
 }
 
+/**
+ * Where a round's notes live.
+ *
+ * Here rather than beside its readers, because it now has three of them — `atelier
+ * note` writing one line, `atelier brief` reading them all back, and the chrome's
+ * `/__atelier/note` landing a review pass. The plugin is forbidden from importing a
+ * command (`no-restricted-imports`, and the message is right: a plugin is
+ * configuration, not a command), so a path shared by both halves belongs with the
+ * other paths.
+ */
+export function notesFile(round: Round): string {
+  return path.join(round.dir, 'notes.md')
+}
+
 export function slugify(name: string): string {
   return name
     .trim()

@@ -79,6 +79,10 @@ export type GlyphName =
   // glyph here that is a warning rather than a noun, which is why it is the one shape
   // nothing else in the set could be mistaken for.
   | 'warn'
+  // The Pin cell, and the marker each pin leaves on the design. A teardrop,
+  // because it is the one shape in the set that points at something — every other
+  // glyph here names a thing, and this one names a place on it.
+  | 'pin'
   // The Catalogue cell, beside Collection's roof. Three squares of four, because
   // a catalogue is a set of parts and the missing corner is what stops it reading
   // as a window — `frame`, `full` and `laptop` are all four-cornered rectangles at
@@ -146,6 +150,12 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
           <rect x="2" y="2" width="5.6" height="5.6" rx="1" />
           <rect x="8.4" y="2" width="5.6" height="5.6" rx="1" />
           <rect x="2" y="8.4" width="5.6" height="5.6" rx="1" />
+        </g>
+      )}
+      {name === 'pin' && (
+        <g {...stroke}>
+          <path d="M8 14.6c0 0 4.8-4.9 4.8-8.2a4.8 4.8 0 1 0-9.6 0c0 3.3 4.8 8.2 4.8 8.2Z" />
+          <circle cx="8" cy="6.3" r="1.7" />
         </g>
       )}
       {name === 'close' && <path d="M4 4l8 8M12 4l-8 8" {...stroke} />}

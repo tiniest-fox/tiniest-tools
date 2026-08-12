@@ -1,4 +1,5 @@
 import { forCell, type Controls, type ResolvedFrame, type Values } from '../lib/controls'
+import type { Anchor, PinRead } from '../lib/pin'
 import { DesignFrame } from './DesignFrame'
 import './specimens.css'
 
@@ -48,12 +49,31 @@ export function Specimens({
   values,
   onCopy,
   proof = false,
+  pinning = false,
+  pinsFor,
+  onPin,
+  onOrphans,
 }: {
   cells: SheetCell[]
   /** One object for the whole sheet. Every frame is handed this same one. */
   values: Values
   /** Copy one widget's handoff. The panel's own Copy JSON is the whole design. */
   onCopy: (cell: SheetCell, json: string) => void
+  /**
+   * Pin mode, passed straight through to every paper on the sheet.
+   *
+   * The sheet is where pinning earns the most: a widget is at true size here, so
+   * the thing you are pointing at is the size it will really be, and a specimen
+   * set is exactly the case where "this one, the third" needs a coordinate rather
+   * than a name.
+   */
+  pinning?: boolean
+  pinsFor?: (
+    designId: string,
+    specimen: string | null,
+  ) => ReadonlyArray<{ key: string; anchor: Anchor }>
+  onPin?: (cell: SheetCell, pin: PinRead | null) => void
+  onOrphans?: (keys: string[]) => void
   /**
    * A look at a component that already exists, rather than a design.
    *
@@ -194,6 +214,10 @@ export function Specimens({
               height={1}
               grows
               label={cell.name}
+              pinning={pinning}
+              pins={pinsFor?.(cell.designId, cell.specimen)}
+              onPin={(pin) => onPin?.(cell, pin)}
+              onOrphans={onOrphans}
             />
           </div>
         </section>

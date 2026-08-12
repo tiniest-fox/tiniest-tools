@@ -12,12 +12,14 @@ The argument for and against most of these is `2026-08/field-survey.md`, which a
 three outright — an absolute design score, ingesting the host's design tokens, and a CI gate
 over frozen rounds.
 
+- A **group feedback round**: an export that strangers can pin on. It has no server by
+  construction, so a reviewer's pins live in their own browser storage and leave as a JSON
+  blob they copy out and send back, which an agent re-imports into `notes.md`. The pass is
+  already a copyable list, so the transport exists — what is new is many passes, each
+  needing to say who left it and against which export.
 - `atelier export <ref>` — one self-contained HTML file holding the shots, the brief, each
   design's claim and why, the saved values and the notes, openable by someone with no Node
   and no checkout. The survey found nothing else that produces this.
-- A pin on a specimen that appends to `notes.md`, carrying the design, the specimen and the
-  region it landed in — so the user's own words reach the record without the agent retyping
-  them, and the pointing survives.
 - A `refs/` directory inside a round for comps, listed by `atelier brief` — the skill says
   to ask for comps and there is nowhere to put them.
 - `atelier land <ref> --print` — the saved values as a constants object, CSS custom
@@ -41,5 +43,6 @@ over frozen rounds.
 - Click-to-edit: selecting a region opens the knobs scoped to it — the frame reports tagged
   elements' boxes over the existing postMessage channel and the parent draws over the
   iframe. On hover or behind a toggle, never a permanent affordance, since looking at the
-  design cleanly is the product. Larger than the pin, and probably obvious or unnecessary
-  once the pin exists.
+  design cleanly is the product. The pin shipped and took the cheap half with it: a pin
+  already names the knobs filed under whatever it hit, so what is left here is the *jump*
+  to them. `notes/2026-08/pointing-at-a-design.md` says what to watch for before building it.

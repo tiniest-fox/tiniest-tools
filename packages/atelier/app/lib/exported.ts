@@ -19,8 +19,26 @@ import type { Values } from './controls'
  * `tweakable` decides whether the panel is offered at all. The default is the
  * record — a document that says what was decided — and the flag opts into the
  * explorable version.
+ *
+ * **`notes` is the other half of the record, and it was missing.** A round's
+ * argument — which direction was liked and why, what was rejected, what is still
+ * outstanding — lives in `notes.md`, and `.atelier/` is gitignored, so before this
+ * an export could carry every design and none of the reasoning about them. The one
+ * thing that cannot be reconstructed from the `.tsx` files was the one thing left
+ * behind. Read-only here: there is no server to mark anything against.
  */
-export type Exported = { tweakable: boolean; values: Record<string, Values> }
+export type ExportedNote = {
+  index: number
+  day: string | null
+  text: string
+  addressed: { by: 'you' | 'agent'; day: string } | null
+}
+
+export type Exported = {
+  tweakable: boolean
+  values: Record<string, Values>
+  notes: ExportedNote[]
+}
 
 function read(): Exported | null {
   const raw = (window as { __atelierExport?: unknown }).__atelierExport
@@ -34,7 +52,28 @@ function read(): Exported | null {
     }
   }
 
-  return { tweakable: raw['tweakable'] === true, values }
+  const notes: ExportedNote[] = []
+  const list = raw['notes']
+  if (Array.isArray(list)) {
+    for (const entry of list) {
+      if (!isRecord(entry)) continue
+      const text = entry['text']
+      const index = entry['index']
+      if (typeof text !== 'string' || typeof index !== 'number') continue
+      const done = entry['addressed']
+      notes.push({
+        index,
+        text,
+        day: typeof entry['day'] === 'string' ? entry['day'] : null,
+        addressed:
+          isRecord(done) && typeof done['day'] === 'string'
+            ? { by: done['by'] === 'agent' ? 'agent' : 'you', day: done['day'] }
+            : null,
+      })
+    }
+  }
+
+  return { tweakable: raw['tweakable'] === true, values, notes }
 }
 
 /*

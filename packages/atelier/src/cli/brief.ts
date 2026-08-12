@@ -4,6 +4,7 @@ import type { Browser } from 'playwright'
 import { parseArgs } from '../lib/args.ts'
 import { isRecord } from '../lib/json.ts'
 import { discover, requireAtelierDir, resolveRef, type Round } from '../lib/paths.ts'
+import { noteLines } from '../lib/notes.ts'
 import { startServer } from '../vite/server.ts'
 import { launch, readManifest, type DesignManifest } from './manifest.ts'
 
@@ -113,18 +114,15 @@ export function savedValues(round: Round, name: string): Record<string, unknown>
   return isRecord(values) ? values : parsed
 }
 
-export function notesFile(round: Round): string {
-  return path.join(round.dir, 'notes.md')
-}
-
-function notesOf(round: Round): string[] {
-  const file = notesFile(round)
-  if (!fs.existsSync(file)) return []
-  return fs
-    .readFileSync(file, 'utf8')
-    .split('\n')
-    .filter((line) => line.trim() !== '')
-}
+/*
+ * The same definition of "a note" the panel uses, rather than a second one here.
+ *
+ * This read the file as lines and called each a note, which is how a round with a
+ * markdown document in its `notes.md` briefed as fifty. `src/lib/notes.ts` owns the
+ * answer now — a note begins at `- ` and runs until the next one does — so the
+ * brief and the panel cannot disagree about how many there are.
+ */
+const notesOf = noteLines
 
 /** A scope's values read better as `{ size: 38 }` than as `[object Object]`. */
 function show(value: unknown): string {

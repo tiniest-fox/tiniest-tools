@@ -1,7 +1,14 @@
 import fs from 'node:fs'
+import { oneLine } from '../lib/notes.ts'
 import { parseArgs } from '../lib/args.ts'
-import { currentDay, discover, requireAtelierDir, resolveRef, type Round } from '../lib/paths.ts'
-import { notesFile } from './brief.ts'
+import {
+  currentDay,
+  discover,
+  notesFile,
+  requireAtelierDir,
+  resolveRef,
+  type Round,
+} from '../lib/paths.ts'
 
 /**
  * Writes down what was said about a round.
@@ -44,6 +51,6 @@ export function note(argv: string[], cwd: string): void {
   if (text.trim() === '') throw new Error('nothing to note — give the text as one argument')
 
   const file = notesFile(round)
-  fs.appendFileSync(file, `- ${currentDay()}  ${text.trim()}\n`)
-  console.log(`\n  noted on ${round.id}\n    ${text.trim()}\n`)
+  fs.appendFileSync(file, `- ${currentDay()}  ${oneLine(text)}\n`)
+  console.log(`\n  noted on ${round.id}\n    ${oneLine(text)}\n`)
 }

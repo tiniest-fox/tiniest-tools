@@ -7,6 +7,7 @@ import { keyFor, repoName } from '../publish/naming.ts'
 import { bundleGallery } from '../vite/bundle.ts'
 import { bucketFrom } from './bucket.ts'
 import { savedValues } from './brief.ts'
+import { notesWithState } from '../lib/notes.ts'
 import { makePassword, seal } from './seal.ts'
 
 /** Where exports land inside `.atelier/`, beside `.cache/` and `.log`. */
@@ -81,7 +82,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   console.log(`\n  building ${round.id} — the gallery, not a picture of it`)
 
   const { chrome, frame } = await bundleGallery(dir, round)
-  const built = stitch(chrome, frame, tweakable, settled(round))
+  const built = stitch(chrome, frame, tweakable, settled(round), recorded(round))
   const html = password === null ? built : await seal(built, password)
 
   fs.mkdirSync(path.dirname(out), { recursive: true })
@@ -240,6 +241,33 @@ function settled(round: Round): Record<string, Record<string, unknown>> {
 }
 
 /**
+ * The round's notes, so the record travels with the designs.
+ *
+ * **The gap this closes.** `notes/2026-08/field-survey.md` specified an export as
+ * "the shots, the brief, each design's claim and why, the saved values *and the
+ * notes*", and everything but the last shipped. Which meant `.atelier/` being
+ * gitignored had a sharper consequence than it looked: a round could be sent to
+ * someone, and the argument about it could not. The one thing in a round that
+ * cannot be reconstructed from the files — which direction was liked and why — was
+ * the one thing left behind.
+ *
+ * Carried with their state, so an addressed note reads as addressed in the file
+ * somebody else opens. Not with their anchors: a marker needs a live frame to place
+ * it against and an export has those, but placing it also needs the design to be
+ * the one the pin was left on, and an export is a snapshot of a moment the notes
+ * may already be older than. The words and what they pointed at, in text, are
+ * honest at any distance; a marker drawn from a stale anchor is not.
+ */
+function recorded(round: Round): unknown[] {
+  return notesWithState(round).map(({ line, index, state }) => ({
+    index,
+    text: line.replace(/^-\s+\d{4}-\d{2}-\d{2}\s+/, '').replace(/^-\s+/, ''),
+    day: /^-\s+(\d{4}-\d{2}-\d{2})/.exec(line)?.[1] ?? null,
+    addressed: state?.addressed ?? null,
+  }))
+}
+
+/**
  * The frame document, folded into the chrome as a blob the runtime can point
  * iframes at.
  *
@@ -255,16 +283,18 @@ function stitch(
   frame: string,
   tweakable: boolean,
   values: Record<string, Record<string, unknown>>,
+  notes: unknown[],
 ): string {
   const payload = JSON.stringify(frame).replace(/<\//g, '<\\/')
   const saved = JSON.stringify(values).replace(/<\//g, '<\\/')
+  const record = JSON.stringify(notes).replace(/<\//g, '<\\/')
 
   const boot = `<script type="module">
   {
     const doc = ${payload}
     const url = URL.createObjectURL(new Blob([doc], { type: 'text/html' }))
     window.__atelierFrameDoc = url
-    window.__atelierExport = { tweakable: ${String(tweakable)}, values: ${saved} }
+    window.__atelierExport = { tweakable: ${String(tweakable)}, values: ${saved}, notes: ${record} }
   }
 </script>`
 

@@ -70,6 +70,7 @@
           "__atelierRead",
           "__atelierSet",
           "__atelierFingerprint",
+          "__atelierPin",
           // Written by `atelier export` into the file it emits, read by the
           // bundle as it mounts. Same reason as the rest: they are a boundary
           // between the harness and the page, not a private field.

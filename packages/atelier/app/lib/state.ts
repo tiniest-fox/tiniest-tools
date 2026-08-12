@@ -32,6 +32,56 @@ export function storeValues(designId: string, values: Values): void {
   }
 }
 
+const PASS_KEY = PREFIX + 'pass'
+
+/**
+ * The review pass, so that editing a design does not throw away what you typed.
+ *
+ * **This reverses a decision, and the evidence is why.**
+ * `notes/2026-08/pointing-at-a-design.md` argued a pass must not be persisted: an
+ * unwritten pin that outlives the looking becomes a second record competing with
+ * `notes.md`, which is the one thing that survives a context clear. That reasoning
+ * still holds for a pass outliving a *session*. It turned out to be answering the
+ * wrong question.
+ *
+ * What actually destroys a pass is not a stray reload — it is **editing the design
+ * you are pinning**, which is the single most likely thing to happen next. A change
+ * to any design invalidates the manifest, the manifest is imported by `main.tsx`,
+ * `main.tsx` cannot Fast Refresh, so Vite re-executes it and React remounts the
+ * whole gallery. Measured in a browser: two committed pins, one source edit, zero
+ * marks left and no warning of any kind. The `beforeunload` guard beside this does
+ * not fire, because nothing unloaded.
+ *
+ * So this is a **draft, not a record** — the distinction the original argument
+ * needed and did not draw. `sessionStorage` rather than `localStorage` scopes it to
+ * the tab and the sitting; writing the pass clears it. Nothing here outlives the
+ * looking, which is all the original rule ever asked for.
+ *
+ * The comment on `storePrefs` below already made this argument about a different
+ * kind of state: losing it on every hot reload is the single most annoying thing
+ * this tool can do.
+ */
+export function loadPass<T>(): T[] {
+  try {
+    const raw = sessionStorage.getItem(PASS_KEY)
+    if (raw === null) return []
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as T[]) : []
+  } catch {
+    /* private browsing, or a shape written by an older build — start empty */
+    return []
+  }
+}
+
+export function storePass(pass: readonly unknown[]): void {
+  try {
+    if (pass.length === 0) sessionStorage.removeItem(PASS_KEY)
+    else sessionStorage.setItem(PASS_KEY, JSON.stringify(pass))
+  } catch {
+    /* quota, or private browsing — pinning still works, it just will not survive */
+  }
+}
+
 /**
  * View preferences — viewport, zoom and the tweaks card. These belong to the
  * person, not to a design, so they live under one key and survive reloads.

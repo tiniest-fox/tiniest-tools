@@ -1,4 +1,5 @@
 import type { Controls, Primitive, Values } from './controls'
+import type { Anchor, Placed, PinRead } from './pin'
 
 /**
  * The chrome ↔ frame protocol, in one place.
@@ -48,6 +49,60 @@ export type AtelierMessage =
    * height is the viewport's.
    */
   | { type: 'atelier:size'; designId: string; height: number; width: number }
+  /**
+   * chrome → frame: catch clicks and tell me where they landed.
+   *
+   * **The frame catches its own, rather than the chrome holding a sheet over it.**
+   * The first cut did the latter — an absolutely-positioned div across the iframe,
+   * converting its coordinates through the scale — and it was wrong in the way an
+   * overlay always is: it took the wheel too. A page taller than the stage could
+   * not be scrolled while pinning, so two thirds of it were unreachable without
+   * leaving the mode, and forwarding the delta would still have scrolled the
+   * document rather than whatever nested scroller was under the cursor.
+   *
+   * A capture-phase listener on the frame's own window has none of that. Scroll,
+   * hover and every other native behaviour are untouched, because nothing is in
+   * front of the design — and it still beats the design's own handlers, since
+   * React binds at the root container and a capture listener on `window` runs
+   * first. Clicking a link in pin mode leaves a pin instead of navigating.
+   */
+  | { type: 'atelier:pinning'; designId: string; on: boolean }
+  /**
+   * frame → chrome: what was there. Null when the point landed on nothing.
+   *
+   * The frame reports the point as well as what was under it, because after the
+   * overlay went away the chrome no longer knows where the click was — which is
+   * the right way round. `pin.at` is in the design's own coordinates and survives
+   * a scroll; the chrome subtracts the scroll below to place the marker.
+   */
+  | { type: 'atelier:pin'; designId: string; pin: PinRead | null }
+  /**
+   * frame → chrome: how far the design is scrolled, so markers can follow it.
+   *
+   * Without this a marker is painted at a stage coordinate and the content slides
+   * out from under it — the pin stays where it was on the glass while the thing it
+   * points at scrolls away. A pin's stored point is design-relative precisely so
+   * that this is a subtraction rather than a second source of truth.
+   */
+  | { type: 'atelier:scrolled'; designId: string; x: number; y: number }
+  /**
+   * chrome → frame: where are these anchors now?
+   *
+   * The chrome holds the pins and cannot see into the iframe, so placement has to
+   * be a round trip — the same reason pinning is. Sent as a set rather than one at
+   * a time because the answers are only coherent together: they are all measured
+   * against one layout, and asking singly would place markers against a document
+   * free to reflow between questions.
+   */
+  | { type: 'atelier:place'; designId: string; anchors: Anchor[] }
+  /**
+   * frame → chrome: where each of them is, in order, `null` for gone.
+   *
+   * **`null` is the orphan**, and it is derived here rather than stored anywhere:
+   * either the element is found or it is not. Positional against the request so the
+   * chrome can match answers to pins without either side inventing an id.
+   */
+  | { type: 'atelier:placed'; designId: string; placed: Placed[] }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -128,6 +183,42 @@ export function parseMessage(data: unknown): AtelierMessage | null {
             width: typeof width === 'number' && Number.isFinite(width) ? width : 0,
           }
         : null
+    }
+
+    case 'atelier:pinning':
+      return { type, designId, on: data['on'] === true }
+
+    case 'atelier:scrolled': {
+      const x = data['x']
+      const y = data['y']
+      // Anything but two finite numbers would place every marker at `NaNpx`,
+      // which collapses them into the corner rather than failing visibly.
+      return typeof x === 'number' &&
+        Number.isFinite(x) &&
+        typeof y === 'number' &&
+        Number.isFinite(y)
+        ? { type, designId, x, y }
+        : null
+    }
+
+    case 'atelier:place': {
+      const anchors = data['anchors']
+      // Checked as far as being an array, like `values` and `controls` above: this
+      // bundle built these a moment ago, and `placeAnchor` refuses anything whose
+      // path leads nowhere rather than trusting the shape.
+      return { type, designId, anchors: Array.isArray(anchors) ? (anchors as Anchor[]) : [] }
+    }
+
+    case 'atelier:placed': {
+      const placed = data['placed']
+      return { type, designId, placed: Array.isArray(placed) ? (placed as Placed[]) : [] }
+    }
+
+    case 'atelier:pin': {
+      const pin = data['pin']
+      // Checked as far as being an object, like `values` and `controls` above and
+      // for the same reason: this bundle built it a moment ago.
+      return { type, designId, pin: isRecord(pin) ? (pin as PinRead) : null }
     }
 
     default:

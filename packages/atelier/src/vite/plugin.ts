@@ -14,8 +14,19 @@ import {
 } from '../lib/catalogue.ts'
 import { readUserConfig } from '../lib/hostConfig.ts'
 import {
+  noteLines,
+  notesWithState,
+  oneLine,
+  readNotes,
+  stampOf,
+  writeNotes,
+  type NoteState,
+} from '../lib/notes.ts'
+import {
+  currentDay,
   discover,
   findDesign,
+  notesFile,
   withProof,
   COLOUR_RUNTIME,
   hostRoot,
@@ -612,6 +623,202 @@ async function save(
 }
 
 /**
+ * A review pass, appended to `notes.md`.
+ *
+ * The chrome's half of `atelier note`, and deliberately the same file rather than a
+ * store of its own. `notes.md` is described in `src/cli/note.ts` as the cheapest
+ * thing in the tool and the only one surviving a context clear, and that is true
+ * because a decision and the thing that prompted it sit in one list in the order
+ * they were said. A pins file beside it would be a second record to reconcile, and
+ * the reconciliation is exactly what nobody would do.
+ *
+ * **Lines arrive formatted.** `pinLine` in `app/lib/pin.ts` builds what goes on the
+ * clipboard and what goes in the file, so the two cannot drift — this adds the
+ * bullet and the day, which is what `atelier note` adds, and nothing else. A
+ * formatter here would be a second opinion about the same string.
+ *
+ * Each line names its own design and is resolved to its own round, so a pass that
+ * walked two rounds lands in both files rather than being flattened into one.
+ */
+async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  try {
+    const body = await readBody(req, 'note')
+    const lines = body['lines']
+    if (!Array.isArray(lines) || lines.length === 0) {
+      throw new Error('note body needs a non-empty `lines` array')
+    }
+
+    // `discover` alone, so a pin cannot write into the proof — the same guard
+    // `save` states above, and for the same reason: `.atelier/proof/` is defined
+    // as deletable, and a route that would append a decision to it is a capability
+    // waiting for its next caller.
+    const studies = discover(dir)
+    const day = currentDay()
+    const written = new Map<Round, string[]>()
+    /* The machine half of each line, in the order the lines will be appended. */
+    const meta = new Map<Round, NoteState[]>()
+
+    for (const line of lines) {
+      if (!isRecord(line)) throw new Error('every line must be an object')
+      const designId = line['designId']
+      const text = line['text']
+      if (typeof designId !== 'string' || typeof text !== 'string' || text.trim() === '') {
+        throw new Error('every line needs a designId and non-empty text')
+      }
+      const found = findDesign(studies, designId)
+      if (found === null) throw new Error(`unknown design: ${designId}`)
+      const bullet = `- ${day}  ${oneLine(text)}`
+      const pending = written.get(found.round) ?? []
+      pending.push(bullet)
+      written.set(found.round, pending)
+
+      /*
+       * The anchor rides in the sibling rather than in the sentence.
+       *
+       * It is machine data with no business in prose — a JSON blob in the middle of
+       * a line somebody reads — and leaving it out entirely would mean a written pin
+       * could never be drawn back onto the design, which is most of what anchoring
+       * is for. `src/lib/notes.ts` argues the split.
+       */
+      const side = meta.get(found.round) ?? []
+      side.push({
+        stamp: stampOf(bullet),
+        ...(line['anchor'] === undefined ? {} : { anchor: line['anchor'] }),
+        designId,
+        specimen: typeof line['specimen'] === 'string' ? line['specimen'] : null,
+      })
+      meta.set(found.round, side)
+    }
+
+    /*
+     * Every line resolved before anything is written, so a pass with one bad
+     * design in it fails whole rather than leaving half of itself on disk. The
+     * chrome clears the pass on success, and a partial write would clear the words
+     * that never landed.
+     */
+    for (const [round, pending] of written) {
+      // The index a line will have is its position in the file *after* the append,
+      // so the count before it is read first and nothing is guessed.
+      const before = noteLines(round).length
+      fs.appendFileSync(notesFile(round), pending.map((one) => `${one}\n`).join(''))
+      const state = readNotes(round)
+      ;(meta.get(round) ?? []).forEach((entry, i) => {
+        state[String(before + i)] = entry
+      })
+      writeNotes(round, state)
+    }
+
+    sendJson(res, 200, {
+      ok: true,
+      files: [...written.keys()].map((round) => path.relative(path.dirname(dir), notesFile(round))),
+    })
+  } catch (err) {
+    sendJson(res, 500, { ok: false, error: messageOf(err) })
+  }
+}
+
+/**
+ * A round's notes, with everything known about each one.
+ *
+ * The chrome could only ever *write* here before, which was an odd asymmetry: the
+ * user puts words into a file they cannot read back in the tool, and only `atelier
+ * brief` — that is, the agent — ever sees them. This is the other half.
+ *
+ * Read fresh per request. The file has two authors, `atelier note` on one side and
+ * the chrome on the other, so anything cached would be a copy that goes wrong the
+ * moment an agent writes a line while the panel is open.
+ */
+async function notesRoute(dir: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  try {
+    const asked = await readBody(req, 'notes')
+    const designId = asked['designId']
+    if (typeof designId !== 'string') throw new Error('notes body needs a designId')
+    const found = findDesign(discover(dir), designId)
+    if (found === null) throw new Error(`unknown design: ${designId}`)
+
+    sendJson(res, 200, {
+      ok: true,
+      round: found.round.id,
+      notes: notesWithState(found.round).map(({ line, index, state }) => {
+        // Split back into the day and the words. `atelier note` writes
+        // `- YYYY-MM-DD  text`, and a line that does not match — an older note, or
+        // something a person typed by hand — keeps its whole self as the text
+        // rather than being dropped for failing to look the way this expects.
+        const { day, text } = splitLine(line)
+        return {
+          index,
+          day,
+          text,
+          addressed: state?.addressed ?? null,
+          anchor: state?.anchor ?? null,
+          pinnedOn: state?.designId ?? null,
+          specimen: state?.specimen ?? null,
+        }
+      }),
+    })
+  } catch (err) {
+    sendJson(res, 500, { ok: false, error: messageOf(err) })
+  }
+}
+
+const LINE = /^-\s+(\d{4}-\d{2}-\d{2})\s+(.*)$/s
+
+function splitLine(line: string): { day: string | null; text: string } {
+  const match = LINE.exec(line.trim())
+  return match === null
+    ? { day: null, text: line.replace(/^-\s+/, '') }
+    : { day: match[1] ?? null, text: match[2] ?? '' }
+}
+
+/**
+ * Mark a note dealt with, or put it back.
+ *
+ * **The one mutable thing about a written note**, and it never touches `notes.md`:
+ * the words stay exactly as they were appended and this writes a sibling. The actor
+ * is carried because an agent ticking its own work is making a claim, and a claim
+ * you can see is one you can check — `notes/2026-08/a-note-that-can-be-done.md`.
+ *
+ * The stamp is rewritten on every mark rather than trusted from before, so a tick
+ * always describes the line that is there now.
+ */
+async function addressedRoute(
+  dir: string,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    const asked = await readBody(req, 'addressed')
+    const designId = asked['designId']
+    const index = asked['index']
+    if (typeof designId !== 'string' || typeof index !== 'number') {
+      throw new Error('addressed body needs a designId and an index')
+    }
+    const found = findDesign(discover(dir), designId)
+    if (found === null) throw new Error(`unknown design: ${designId}`)
+
+    const lines = noteLines(found.round)
+    const line = lines[index]
+    if (line === undefined) throw new Error(`no note at ${index}`)
+
+    const state = readNotes(found.round)
+    const entry: NoteState = { ...state[String(index)], stamp: stampOf(line) }
+    if (asked['addressed'] === false) delete entry.addressed
+    else {
+      entry.addressed = {
+        by: asked['by'] === 'agent' ? 'agent' : 'you',
+        day: currentDay(),
+      }
+    }
+    state[String(index)] = entry
+    writeNotes(found.round, state)
+
+    sendJson(res, 200, { ok: true, addressed: entry.addressed ?? null })
+  } catch (err) {
+    sendJson(res, 500, { ok: false, error: messageOf(err) })
+  }
+}
+
+/**
  * The other checkouts, and where their galleries are.
  *
  * Read fresh per request rather than cached at boot, because both halves of the
@@ -884,6 +1091,45 @@ export function atelierPlugin({
         }
         // Answers its own failures with a 500 body, like `save` above.
         void openRoute(dir, openWorktree, req, res)
+      })
+      /*
+       * The user's own words, reaching the record without an agent retyping them.
+       *
+       * The one route here that writes something a person wrote. Everything else
+       * the chrome sends is state it was handed — values it rendered, a checkout it
+       * was told about — and this is the gap `notes/2026-08/field-survey.md` named:
+       * `notes.md` was writable only through the CLI, so what the user said reached
+       * it second-hand or not at all.
+       */
+      server.middlewares.use('/__atelier/note', (req, res, next) => {
+        if (req.method !== 'POST') {
+          next()
+          return
+        }
+        // Answers its own failures with a 500 body, like `save` and `open`.
+        void noteRoute(dir, req, res)
+      })
+      /*
+       * Reading the record, and marking a line dealt with.
+       *
+       * The pair that turns `notes.md` from a sink into a surface. Both POST, even
+       * the read: it takes a design id in a body rather than a query, which keeps
+       * the ref-resolving identical to every other route here and avoids a second
+       * spelling of the same lookup.
+       */
+      server.middlewares.use('/__atelier/notes', (req, res, next) => {
+        if (req.method !== 'POST') {
+          next()
+          return
+        }
+        void notesRoute(dir, req, res)
+      })
+      server.middlewares.use('/__atelier/addressed', (req, res, next) => {
+        if (req.method !== 'POST') {
+          next()
+          return
+        }
+        void addressedRoute(dir, req, res)
       })
       server.middlewares.use('/__atelier/preview', previewRoute(dir))
       server.middlewares.use('/__atelier/save', (req, res, next) => {
