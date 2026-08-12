@@ -55,6 +55,7 @@ import { Panel, type Mode, type Side } from './ui/Panel'
 import { Specimens, type SheetCell } from './ui/Specimens'
 import { DesignFrame } from './ui/DesignFrame'
 import { Notes } from './ui/Notes'
+import { Spine } from './ui/Spine'
 import { pinLine, type Anchor, type Pinned, type PinRead } from './lib/pin'
 import { fetchNotes, markAddressed, type Note } from './lib/notes'
 import { isRecord } from './lib/json'
@@ -1317,14 +1318,29 @@ function App() {
 
   return (
     <div className="at-app">
-      <Header
-        screen={screen}
+      {/* Beside the header, not under it — the spine is the outermost thing on the
+          page, and `.at-app` becomes a two-column grid when one is present. It
+          holds the four destinations that used to be the strip's first four cells;
+          `notes/2026-08/the-spine.md` is why. */}
+      <Spine
+        /* The screen, not `atIndex` — that state means the URL carries no round and
+           no design, which the catalogue satisfies too, and wiring it here lit
+           Studies while you were standing in the catalogue. */
+        atCollection={screen === 'index'}
+        onIndex={goIndex}
         catalogueCount={catalogue.length}
         catIndex={cat === ''}
-        onEntry={catEntry !== null}
         onCatalogue={() => {
           openCat('')
         }}
+        worktrees={worktreeOptions}
+        worktree={here?.root ?? ''}
+        worktreeLabel={here?.branch ?? '—'}
+        onWorktree={goWorktree}
+      />
+      <Header
+        screen={screen}
+        onEntry={catEntry !== null}
         /*
          * No cell for a proof. The Study cell names the round-level screen you
          * would step back to, and a proof has none — the Collection cell beside
@@ -1333,10 +1349,6 @@ function App() {
          */
         studyTitle={inProof || screen === 'catalogue' ? null : (study?.title ?? null)}
         summary={summary}
-        worktrees={worktreeOptions}
-        worktree={here?.root ?? ''}
-        worktreeLabel={here?.branch ?? '—'}
-        onWorktree={goWorktree}
         viewport={viewport}
         viewports={viewportOptions}
         viewportLabel={viewport === 0 ? 'Full' : String(viewport)}
@@ -1350,7 +1362,6 @@ function App() {
            that matter are its specimens'. Reading only `focusFrame` left
            viewport and zoom live over a screen that ignores both. */
         widget={focusCells.length > 0}
-        onIndex={goIndex}
         onGrid={goGrid}
         tweaksOpen={!tweaks.hidden}
         tweakless={inProof || blockedEntry !== null}

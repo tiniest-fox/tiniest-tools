@@ -342,3 +342,26 @@ that host now does. A host whose *component* imports its own CSS cannot — the 
 own that import.
 
 **Settles when:** a host repo hits this where the design cannot control the import form.
+
+## `?s=` does not survive the load, so knob state is not addressable
+
+`CLAUDE.md` and `docs/terms.md` both promise `?s=` carries a specific set of knob values, and
+the URL is documented as the way to reach any state. It does not hold. Navigating to a URL with
+`?s=<encoded>` renders the right values once, and then the chrome rewrites the query to `?p=…&d=…`
+— dropping `s` — after which the design reverts to its defaults. Changing a knob in the panel
+never writes `s` back either, so there is no way to produce such a URL by hand or by copying one
+out of the bar.
+
+Found while measuring `.atelier/2026-08/header-load/v1` from the outside: a headless pass that
+wanted the focus screen could not ask for it by address and had to click the enum in the panel.
+That is the shape of the cost — anything driving the chrome from outside has to reach state
+through the UI, which is the thing an address exists to avoid, and `atelier shot --set` exists
+precisely because this does not work.
+
+The second half is smaller and related: with two rounds in one study, `?p=<slug>&d=<design>`
+resolved `p` to the *newest* round while `d` still named a design in the older one, and the page
+rendered the round grid rather than the design. The full ref `?d=<month>/<study>/<round>/<design>`
+was reliable. A loose `d` and a loose `p` can disagree, and nothing notices.
+
+**Settles when:** something outside the chrome needs to reach a knob state by URL — a shared
+link to a tweaked design, or a headless check that reads more than `--set` can express.

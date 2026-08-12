@@ -220,6 +220,11 @@
    * proportion that reads as a switch.
    */
   --header-h: 56px;
+  /* Wide enough for a 15px glyph and a comfortable target either side of it, and
+     no wider: the spine carries no words, so anything past this is padding
+     pretending to be a sidebar. Settled at 48 in
+     `.atelier/2026-08/header-load/v2/saved/side-rail.json`. */
+  --spine-w: 48px;
   --field-h: 26px;
   --option-h: 22px;
   --dot-size: 6px;
@@ -372,7 +377,6 @@ button {
   font-size-adjust: var(--x-adjust);
 }
 
-.at-brand b,
 .at-tab__trailing {
   font-size-adjust: none;
 }
@@ -461,7 +465,29 @@ button {
      rows here, which meant every caller had to know the tab rail was a sibling
      of the header rather than part of it. */
   grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
+}
+
+/* A second column, only when there is a spine to put in it — so an export, which
+   has no collection, no catalogue and no checkout to switch to, is laid out
+   exactly as this was before the spine existed rather than holding 48px open for
+   a column with one mark in it.
+
+   `:has` rather than an attribute on `.at-app`, because the condition *is* "does
+   this element have that child": an attribute would be a second place to keep the
+   same fact true, and `Spine` already decides not to render. */
+.at-app:has(> .at-spine) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* Beside the header rather than under it, which is the whole point: the spine is
+   the outermost thing on the page. Auto-placement puts the header in the second
+   column of row 1 and the body in the second column of row 2 once this has taken
+   the first column of both. */
+.at-spine {
+  grid-row: 1 / -1;
+  grid-column: 1;
 }
 
 /* The tweaks card floats over this, not beside it — which is what gives the

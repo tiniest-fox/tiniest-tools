@@ -1,7 +1,15 @@
 import { Glyph } from '../Glyph'
+import './menu.css'
 import type { MenuOption } from './Cell'
 
-/** The menu a cell opens. Its own component for the same reason `Cell` is. */
+/**
+ * The menu a control opens. Its own component for the same reason `Cell` is.
+ *
+ * It imports its own CSS, which it did not until the spine grew a checkout: the
+ * rules lived in `header.css`, so a `Dropdown` rendered anywhere the header was
+ * not came out `position: static` and fell into the normal flow. It worked in the
+ * application only because the header always mounts.
+ */
 export function Dropdown<T extends string | number>({
   options,
   value,

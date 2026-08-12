@@ -63,6 +63,21 @@
   color: #ffffff;
 }
 
+/*
+ * Centred on the work area rather than on the window, when there is a spine taking
+ * a column off the left.
+ *
+ * The toast is `position: fixed` and renders outside `.at-app` (`main.tsx` puts
+ * `Toasts` around `App`), so it cannot inherit the grid and has to be told. Half
+ * the spine's width is the whole correction. Keyed on the spine *existing* rather
+ * than on the token, because the token is always 48 and the column is not always
+ * drawn — an export has no collection, no catalogue and no checkout, so `Spine`
+ * returns null and this rule correctly does not apply.
+ */
+body:has(.at-spine) .at-toast {
+  left: calc(50% + var(--spine-w) / 2);
+}
+
 .at-toast__what {
   /* Break inside a word only when a word genuinely will not fit — a path split
      mid-segment is harder to read than one that wraps at its slashes. */

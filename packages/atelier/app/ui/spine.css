@@ -1,0 +1,131 @@
+/*
+ * The column of destinations down the left edge. Imported by Spine.tsx.
+ *
+ * Its width is `--spine-w` in chrome.css, because the stage measures itself with a
+ * ResizeObserver and never reads this — nothing has to agree with the number, so
+ * the number lives in one place.
+ */
+
+/* No `overflow` here, deliberately, and the same reason `.at-headers` states for
+   itself: the checkout's menu hangs sideways out of this column, and clipping is
+   what would eat it. */
+.at-spine {
+  /* Named because the menu has to undo it: the checkout's slot is inset by this
+     much, so a menu anchored to the slot at `left: 100%` stops short of the
+     column's outer edge by exactly one of these and lands on top of the rule
+     below. One declaration, read in two places, rather than a 4 written twice. */
+  --spine-pad: 4px;
+
+  /* Above the header, so the header's bottom rule stops at the spine's edge
+     rather than running under it — the spine is the outer container and the rule
+     belongs to what it contains. */
+  position: relative;
+  z-index: var(--z-header);
+  display: flex;
+  width: var(--spine-w);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: var(--space-8) var(--spine-pad);
+  border-right: var(--rule) solid var(--line);
+  background: var(--panel);
+}
+
+/* Standing where the wordmark cell's mark stood, so the one fixed point on the
+   screen has not moved. Not a button: it went to the collection, which is the
+   `home` item directly underneath, and two adjacent controls doing one thing is
+   the route that looks like a choice. */
+.at-spine__mark {
+  display: grid;
+  height: var(--space-40);
+  flex: 0 0 auto;
+  place-items: center;
+  margin-bottom: var(--space-8);
+}
+
+/* `width: 100%` rather than relying on the column's `align-items: stretch`: the
+   checkout sits inside a positioning slot rather than directly in the flex column,
+   so stretch reaches the slot and stops. Without this it was the one item in the
+   spine narrower than the rest. */
+.at-spine__item {
+  display: grid;
+  width: 100%;
+  height: 36px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  place-items: center;
+}
+
+.at-spine__item:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+/* The same pair the cells use, so a lit destination reads the same whether it is
+   in this column or the strip. */
+.at-spine__item[data-on] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.at-spine__item[data-on]:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Pushes the checkout to the foot of the column. */
+.at-spine__gap {
+  flex: 1;
+  min-height: var(--space-16);
+}
+
+.at-spine__slot {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+/*
+ * Sideways out of the column, bottom-aligned to the item that opened it.
+ *
+ * This re-points `.at-menu` itself rather than wrapping it, and wrapping it was
+ * the bug: `Dropdown` renders an element that is *already* `position: absolute;
+ * top: 100%; left: 0`, so a positioned wrapper around it only gave it a new box to
+ * hang below — the menu still opened downward, now off a zero-height anchor.
+ * Every one of the four declarations below overrides one the header version makes,
+ * and each is wrong here for its own reason:
+ *
+ *   - `top: 100%` drops the menu below the item. The checkout is the last thing in
+ *     a full-height column, so below it is off the foot of the window.
+ *   - `left: 0` opens it over the column. There is no room; it has to go sideways.
+ *   - `min-width: 100%` floors the menu at the width of what opened it, which is a
+ *     48px spine. A branch name needs its own width, which the rows already ask for.
+ *   - `border-top: 0` is right for a menu hanging off the header's bottom rule and
+ *     taking it as its own top edge. Hanging off a vertical edge there is no rule
+ *     to borrow, so the box has to close itself.
+ */
+.at-spine__slot .at-menu {
+  top: auto;
+  bottom: 0;
+  /*
+   * The slot is the anchor because the *vertical* alignment has to be the
+   * button's, not the column's — the column's bottom is a padding's distance below
+   * it. Horizontally that costs two things the slot is inset by, and both have to
+   * be added back to reach the column's outer edge: its padding, and the column's
+   * own border.
+   *
+   * Then `border-left: 0`, which is this design's whole point turned on its side.
+   * The header's version takes the header's bottom rule as its own top edge and
+   * drops `border-top` so the two do not double; hanging off a vertical edge, the
+   * spine's right rule is the menu's left edge and the same applies. Land at 48
+   * *and* draw a left border and the column reads as 2px thick for the menu's
+   * height.
+   */
+  left: calc(100% + var(--spine-pad) + var(--rule));
+  min-width: 0;
+  border-top: var(--rule) solid var(--line);
+  border-left: 0;
+}

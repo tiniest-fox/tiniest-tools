@@ -1,6 +1,5 @@
 import { exported } from '../../lib/exported'
 import { useMenu } from '../../lib/useMenu'
-import { Mark } from '../Glyph'
 import { Cell } from './Cell'
 import { Dropdown } from './Dropdown'
 import type { MenuOption, Screen } from './Cell'
@@ -8,28 +7,22 @@ import type { MenuOption, Screen } from './Cell'
 export type { MenuOption, Screen }
 
 /**
- * The strip of cells across the top — worktree, library, set, prompt, viewport,
- * zoom.
+ * The strip of cells across the top — study, summary, prompt, viewport, zoom,
+ * panel.
  *
  * Was `Header` until the header grew a second strip below it; the composition
  * moved up to `./Header.tsx` and this kept the cells.
+ *
+ * **One rule decides what belongs here: every cell is about the thing on screen.**
+ * The wordmark, Worktree, Catalogue and Collection were the first four cells and
+ * are now `app/ui/Spine.tsx`, because they are destinations — where you could go,
+ * not what you are looking at. Splitting on that line is what lets the spine drop
+ * its labels and this keep them: you never have to ask whether an unlabelled icon
+ * is a viewport, because a viewport is never in the column.
+ * `notes/2026-08/the-spine.md` is the argument.
  */
 export type PrimaryRailProps = {
   screen: Screen
-  /** How many catalogue entries this repo declares. Zero hides the cell entirely. */
-  catalogueCount: number
-  /**
-   * At the catalogue's front door, rather than anywhere below it.
-   *
-   * A separate flag because the catalogue is one `screen` for three depths — index,
-   * directory, entry — which is what keeps `?cat=` a single parameter. The cell wants the
-   * narrower fact: Collection lights at its index and goes quiet inside a study, and this
-   * is the same statement about the same kind of place. Lit all the way down, it stopped
-   * reading as *where you are* and started reading as *which half of the tool you are in*,
-   * which the trail underneath already says better.
-   */
-  catIndex: boolean
-  onCatalogue: () => void
   /** A single catalogue entry is on the stage: focused, but belonging to no study. */
   onEntry: boolean
   /**
@@ -38,31 +31,6 @@ export type PrimaryRailProps = {
    */
   studyTitle: string | null
   summary: string
-  /**
-   * The other checkouts of this repository, if there are any.
-   *
-   * Outermost of everything the rail names — a checkout holds a collection holds
-   * a study — so it sits first, and picking one leaves this gallery for another
-   * origin rather than changing anything on this page. A gallery is bound to one
-   * checkout, which is why this is a switch and not a filter; see
-   * `app/lib/worktrees.ts`.
-   *
-   * Holds the checkouts worth going to rather than all of them: one whose
-   * designs are all main's, unchanged, is not listed, because picking it would
-   * show you what you are already looking at. `src/lib/worktrees.ts` decides it.
-   *
-   * Empty when there is nothing to choose between — one checkout, an export, or
-   * a repository whose other checkouts hold nothing of their own — and the cell
-   * is then absent rather than inert. That is the locked-panel case from
-   * `notes/2026-07/the-exhibit.md` rather than the viewport one: the list is
-   * re-read on mount and on window focus, so it can only change while the page
-   * is away from you, and never under a pointer already moving toward the cell.
-   */
-  worktrees: MenuOption<string>[]
-  /** The current checkout: which row is ticked, and what the cell reads. */
-  worktree: string
-  worktreeLabel: string
-  onWorktree: (root: string) => void
   viewport: number
   viewports: MenuOption<number>[]
   viewportLabel: string
@@ -75,11 +43,12 @@ export type PrimaryRailProps = {
    * Whether what is on screen is a widget rather than a page.
    *
    * A widget has no viewport to be 390 wide and is looked at at 1:1, so both
-   * cells stop meaning anything — held in place and greyed rather than removed,
-   * the way they already are outside focus.
+   * cells stop meaning anything — and this is now the *only* case that keeps them
+   * held in place and greyed. Outside focus they are gone; here they stay, because
+   * you reach a specimen sheet by choosing a design rather than by changing screen,
+   * which is a step inside one screen and is what the old rule was about.
    */
   widget?: boolean
-  onIndex: () => void
   onGrid: () => void
   tweaksOpen: boolean
   onTweaks: () => void
@@ -103,29 +72,24 @@ export type PrimaryRailProps = {
   promptTarget: string
   /**
    * There is a panel, but what is on screen has nothing for it to hold — a
-   * proof, which declares no knobs by definition.
+   * proof, which declares no knobs by definition, or a blocked catalogue entry.
    *
-   * Inert rather than absent, which is the distinction the Panel cell below
-   * already draws for a locked export: the panel *can* exist in this document,
-   * just not for this design, so the cell comes back the moment you focus one
-   * that has knobs. A cell that vanished and returned would jump the row under
-   * a pointer already moving toward it.
+   * **Inert rather than absent, and now one of only two cases left that are.** The
+   * panel *can* exist in this document, just not for this design, so the cell comes
+   * back the moment you focus one that has knobs — and that is a step between
+   * designs, inside focus, under a pointer already moving toward the cell. Which is
+   * exactly the case `notes/2026-07/the-exhibit.md` wrote the rule for and the
+   * reason it survives here while the outside-focus states no longer do. The other
+   * survivor is `widget`; see `notes/2026-08/the-spine.md`.
    */
   tweakless?: boolean
 }
 
 export function PrimaryRail({
   screen,
-  catalogueCount,
-  catIndex,
-  onCatalogue,
   onEntry,
   studyTitle,
   summary,
-  worktrees,
-  worktree,
-  worktreeLabel,
-  onWorktree,
   viewport,
   viewports,
   viewportLabel,
@@ -135,7 +99,6 @@ export function PrimaryRail({
   zoomLabel,
   onZoom,
   widget = false,
-  onIndex,
   onGrid,
   tweaksOpen,
   onTweaks,
@@ -163,85 +126,81 @@ export function PrimaryRail({
       menu.close()
     }
 
+  /*
+   * A strip with nothing in it is not drawn.
+   *
+   * The only screen that reaches this is the catalogue's index and its directories:
+   * no study to name, no summary, no round for Prompt to reference, and nothing
+   * focused for Viewport, Zoom or Panel to act on. It used to be full of greyed
+   * cells; hiding them left 56px of blank band with a rule under it and the trail
+   * pushed below, which is the same dead space this change exists to remove — one
+   * level up.
+   *
+   * An *empty* summary counts for nothing on purpose, which is what makes the sum
+   * reach zero there: the summary is a cell when it has something to say and pure
+   * slack when it does not. `Header` still draws the rails, so on the catalogue the
+   * trail becomes the top row, which is where a path belongs anyway.
+   */
+  const cells =
+    (screen !== 'index' && studyTitle ? 1 : 0) +
+    (summary ? 1 : 0) +
+    (exported === null && screen !== 'catalogue' && screen !== 'index' ? 1 : 0) +
+    (sizing || widget ? 2 : 0) +
+    (inFocus ? 1 : 0)
+  if (cells === 0) return null
+
+  /*
+   * Which cell takes the slack — and there is exactly one, because the slack is not
+   * a thing in the row, it is the last thing in the row being wider.
+   *
+   * A cell of its own for it was wrong twice. Bordered, it read as an empty cell
+   * with something missing from it; unbordered, the cell to its right lost the rule
+   * on its left and floated. The rule has to sit immediately before the sizing
+   * group, and the way to get it there is to widen the cell that already owns it
+   * rather than to insert a box that has to borrow one.
+   *
+   * So on the grid the summary grows, in focus — where there is no summary — Study
+   * grows, and `blank` is the last resort for a screen with neither.
+   */
+  const grows = summary ? 'summary' : screen !== 'index' && studyTitle ? 'study' : 'blank'
+
   return (
     <header className="at-header" ref={menu.ref}>
-      <Cell
-        value={
-          <span className="at-brand">
-            <Mark />
-            <b>atelier</b>
-          </span>
-        }
-      />
+      {/* The wordmark, Worktree, Catalogue and Collection were the first four cells
+          here and are now `app/ui/Spine.tsx`, a column down the left edge. Four
+          cells for 48px of width, and the reason was arithmetic rather than taste:
+          measured at 1280 the strip wanted 1349px against 1222 available, and the
+          one flexible cell was absorbing the whole deficit and clipping its own
+          text away while `scrollWidth` reported perfect health. See
+          `notes/2026-08/the-spine.md`.
 
-      {/* Before Collection, because it contains it: this checkout's studies are
-          what the rest of the rail is about. */}
-      {worktrees.length > 1 && (
-        <Cell
-          label="Worktree"
-          value={worktreeLabel}
-          icon="branch"
-          steady
-          caret
-          /* The only cell whose value someone else named, so the only one that
-             can be cut to fit — see --cell-max. */
-          title={worktreeLabel}
-          on={menu.open === 'worktree'}
-          onClick={() => menu.toggle('worktree')}
-        >
-          {menu.open === 'worktree' && (
-            <Dropdown
-              options={worktrees}
-              value={worktree}
-              onSelect={pick('worktree', onWorktree)}
-            />
-          )}
-        </Cell>
-      )}
-
-      {/*
-        Beside Collection rather than under it, and before it, because the two are
-        peers: a checkout holds both a collection of studies and — if the repo has
-        declared one — a catalogue of what it already ships. Absent when it has not,
-        which is most repos and is not a lack.
-
-        It reads like Collection, icon and all, for the same reason it sits beside it:
-        the pair is one choice between two kinds of thing. It said the *number* of
-        components first, which was the wrong statement twice over — the count is not
-        what you are choosing between, and it made the two peers look like different
-        kinds of cell when the whole point is that they are not.
-      */}
-      {exported === null && catalogueCount > 0 && (
-        <Cell
-          label="Catalogue"
-          value="Components"
-          icon="blocks"
-          on={catIndex}
-          onClick={onCatalogue}
-        />
-      )}
-
-      {/* Gone in an export, which holds one round: the library is a choice
-          between studies and there is nothing to choose between. */}
-      {exported === null && (
-        <Cell
-          label="Collection"
-          value="Studies"
-          icon="home"
-          on={screen === 'index'}
-          onClick={onIndex}
-        />
-      )}
+          What is left is one rule: **every cell here is about the thing on
+          screen.** A destination is in the spine; a property of what you are
+          looking at is in the strip. That is what lets the spine drop its labels
+          and this keep them. */}
 
       {/* Only inside a study. The library is a list of studies and you are in none
           of them, so the cell there would name one the page has not singled out. */}
       {screen !== 'index' && studyTitle && (
-        <Cell label="Study" value={<b>{studyTitle}</b>} on={screen === 'grid'} onClick={onGrid} />
+        <Cell
+          label="Study"
+          value={<b>{studyTitle}</b>}
+          grow={grows === 'study'}
+          on={screen === 'grid'}
+          onClick={onGrid}
+        />
       )}
 
       {/* Focus adds no cell of its own: the Set cell is already the way back,
           and stepping between designs belongs to the rail below. */}
-      <Cell grow value={<span className="at-summary">{summary}</span>} />
+      {grows === 'summary' && <Cell grow value={<span className="at-summary">{summary}</span>} />}
+
+      {/* Nothing on the left to widen and nothing to say — a focused catalogue
+          entry, which belongs to no study and has no summary. An empty cell is the
+          right thing here precisely because it is *not* empty of purpose: it is
+          what holds the sizing cells against the right edge, and its rule is the
+          divider before them. */}
+      {grows === 'blank' && <Cell grow value={null} />}
 
       {/* Last of the cells that describe *what you are looking at* — the summary
           and the reference to it stay together, and the ones that describe how
@@ -249,59 +208,90 @@ export function PrimaryRail({
 
           Gone in an export. What it copies is a sentence telling an agent to run
           `atelier brief <round>`, and the reader of an export is the one person
-          who has no checkout to run it in. */}
-      {exported === null && screen !== 'catalogue' && (
+          who has no checkout to run it in.
+
+          Gone on the collection too, and that one was a bug wearing a cell: what
+          it copies is a reference to a round, `copyPrompt` resolves none from a
+          list of studies, and the only thing the button could ever do there was
+          raise "Nothing on screen to reference yet". It survived being useless
+          because it was one of nine cells; with the strip down to three it was the
+          only control on the screen. */}
+      {exported === null && screen !== 'catalogue' && screen !== 'index' && (
         <Cell label="Prompt" value={promptTarget} icon="copy" onClick={onPrompt} />
       )}
 
-      <Cell
-        label="Viewport"
-        value={widget ? '—' : viewportLabel}
-        icon="frame"
-        steady
-        caret
-        inert={!sizing}
-        on={menu.open === 'viewport'}
-        onClick={() => menu.toggle('viewport')}
-      >
-        {menu.open === 'viewport' && (
-          <Dropdown options={viewports} value={viewport} onSelect={pick('viewport', onViewport)} />
-        )}
-      </Cell>
+      {/*
+        Absent rather than inert outside focus, and that reverses
+        `notes/2026-07/the-exhibit.md`'s inert-rather-than-hidden. That rule's
+        reason was the pointer: a cell that vanishes and comes back jumps the row
+        under a hand already moving toward it. It still holds *within* a screen,
+        and these do not change within one — there is no stage on the index or the
+        grid and there is no route from either to a viewport. Crossing between
+        screens repaints the strip, the rails and the whole canvas, so the jump it
+        protects against has already happened for other reasons.
 
-      <Cell
-        label="Zoom"
-        value={widget ? '100%' : zoomLabel}
-        icon="zoom"
-        steady
-        caret
-        inert={!sizing}
-        on={menu.open === 'zoom'}
-        onClick={() => menu.toggle('zoom')}
-      >
-        {menu.open === 'zoom' && (
-          <Dropdown options={zooms} value={zoom} onSelect={pick('zoom', onZoom)} />
-        )}
-      </Cell>
+        The widget case is the one that keeps the old rule, because it is the one
+        the old rule was written about: a specimen sheet has knobs and a design and
+        no viewport, and you reach it by choosing a design rather than by changing
+        screen. Held in place and greyed there.
 
-      {/* Held in place outside focus, like Viewport and Zoom: there are no knobs
-          to open from a list of designs, but the header should not resize on
-          the way in.
+        `notes/2026-08/the-spine.md` records the reversal.
+      */}
+      {(sizing || widget) && (
+        <Cell
+          label="Viewport"
+          value={widget ? '—' : viewportLabel}
+          icon="frame"
+          steady
+          caret
+          inert={!sizing}
+          on={menu.open === 'viewport'}
+          onClick={() => menu.toggle('viewport')}
+        >
+          {menu.open === 'viewport' && (
+            <Dropdown
+              options={viewports}
+              value={viewport}
+              onSelect={pick('viewport', onViewport)}
+            />
+          )}
+        </Cell>
+      )}
 
-          Gone entirely in a locked export, and that is a deliberate departure
-          from `notes/2026-07/the-exhibit.md`'s inert-rather-than-hidden. That
-          rule is about a cell that is unavailable *right now* — you leave focus
-          and come back, and a cell that vanishes and returns makes the row jump
-          under a pointer already moving toward it. A locked export is the other
-          case: the panel cannot exist in any state of this document, so the cell
-          never comes back, and holding a permanent dead space in the row is a
-          lie with a dimmer on it. Nothing jumps, because nothing changes. */}
-      <PanelCell
-        tab={panelTab}
-        inert={!inFocus || tweakless}
-        on={inFocus && tweaksOpen && !tweakless}
-        onClick={onTweaks}
-      />
+      {(sizing || widget) && (
+        <Cell
+          label="Zoom"
+          value={widget ? '100%' : zoomLabel}
+          icon="zoom"
+          steady
+          caret
+          inert={!sizing}
+          on={menu.open === 'zoom'}
+          onClick={() => menu.toggle('zoom')}
+        >
+          {menu.open === 'zoom' && (
+            <Dropdown options={zooms} value={zoom} onSelect={pick('zoom', onZoom)} />
+          )}
+        </Cell>
+      )}
+
+      {/* Absent outside focus, like Viewport and Zoom now, and for the same reason:
+          there is nothing to open from a list of designs, and you cannot arrive at
+          one without a repaint.
+
+          `tweakless` is the case that stays inert rather than joining them — a
+          proof, or a blocked catalogue entry. You are *in* focus there and the
+          panel simply has nothing for this design, so it comes back the moment you
+          step onto one that has knobs, which is a step within the screen and
+          exactly what the old rule was protecting. */}
+      {inFocus && (
+        <PanelCell
+          tab={panelTab}
+          inert={tweakless}
+          on={tweaksOpen && !tweakless}
+          onClick={onTweaks}
+        />
+      )}
     </header>
   )
 }

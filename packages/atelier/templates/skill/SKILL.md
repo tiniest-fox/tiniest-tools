@@ -376,8 +376,8 @@ so read it before writing one and again before opening the next.
    **A gallery is one checkout, and every command follows the one you are in.** A round
    living in another git worktree is not in this gallery and not in `atelier list` — a
    design there imports that branch's code, and only a server booted there resolves it.
-   The chrome's Worktree cell is the user's way across: it opens that checkout's gallery,
-   starting one if it has none. You have no equivalent, so to *work* on a round in
+   The checkout at the foot of the chrome's spine is the user's way across: it opens that
+   checkout's gallery, starting one if it has none. You have no equivalent, so to *work* on a round in
    another worktree, run the CLI with that worktree as the working directory.
 
    **Say which knobs are the question**, and which are a detail riding along — the panel

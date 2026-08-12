@@ -154,9 +154,16 @@ screen and answer different questions about them.
 | **focus · sheet** | `focus` | `?d=<design>` | a design's specimens at true size under one panel. The *examining* surface |
 
 The collection is **`index`** in code — `Screen = 'index'`, `StudiesIndex`, `.at-index` —
-and that is deliberate rather than a leftover: *collection* is what it holds and what the
-header cell says, *index* is what a list view is called. Focus is one `Screen` and two
-pictures; which you get is decided by `meta.frame`, not by the URL.
+and that is deliberate rather than a leftover: *collection* is what it holds, *index* is what
+a list view is called. Focus is one `Screen` and two pictures; which you get is decided by
+`meta.frame`, not by the URL.
+
+Two surfaces hold the chrome and the division between them is a rule rather than a layout.
+The **spine** is the column down the left edge and holds **places you could go**; the
+**header** is the strip across the top and every cell in it is **about the thing on screen**.
+That is what pays for the spine carrying no words: an unlabelled glyph there is never a
+viewport, because a viewport is not a place. Not a *rail* — that word already means the
+horizontal strips of tabs under the header. `notes/2026-08/the-spine.md`.
 
 Both refs are loose — `?p=checkout` is that study's newest round, `?d=ledger` is a design by
 name — and both are rewritten to full ids once the page loads. `?s=` carries a specific set
