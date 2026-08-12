@@ -48,6 +48,7 @@ import { Trail } from './ui/header/Trail'
 import { Grid } from './ui/Grid'
 import { Header, type Screen } from './ui/header/Header'
 import { StudiesIndex } from './ui/Index'
+import { ProofIndex } from './ui/Proof'
 import { TabRail } from './ui/header/TabRail'
 import { Toasts, useToast } from './ui/Toast'
 import { Tweaks } from './ui/Tweaks'
@@ -119,6 +120,25 @@ function useUrlState() {
 const rounds = new Map(
   studies.flatMap((p) => p.rounds.map((v) => [v.id, { study: p, round: v }] as const)),
 )
+
+/**
+ * The proof directory's round, or null when there is nothing in it.
+ *
+ * Module level, beside `rounds`, because it is derived from an import and can
+ * therefore never change within a render — and because two things need it as a
+ * constant: the spine's count, and the navigation onto its screen.
+ *
+ * `.atelier/proof/` is shaped as a study with one round so that nothing downstream
+ * has to learn a fourth structure — `src/lib/paths.ts` argues that — which is why
+ * this is a `.find` on a flag rather than a field of its own. The disguise is only
+ * the reader's to see through, and these two lines are where this file sees through
+ * it.
+ */
+const proofRound = studies.find((p) => p.proof)?.rounds.at(-1) ?? null
+const proofDesigns = proofRound?.designs ?? []
+
+/** Every study that is one — the collection, without the proof wearing its shape. */
+const realStudies = studies.filter((p) => !p.proof)
 
 /** A round by id, tolerating the id being absent — which is the usual case here. */
 function roundOf(id: string | null | undefined) {
@@ -409,16 +429,16 @@ function App() {
   const focusDesign = designs.find((v) => v.id === focusId) ?? null
 
   /*
-   * The proof has no grid, and `?p=proof/v1` names nothing.
+   * The proof still has no grid — but it now has a screen, and `?p=proof/v1` is
+   * its address.
    *
-   * A grid is the surface for choosing between designs in a round — name, claim,
-   * argument, side by side. A proof has no claim and no siblings it is competing
-   * with, so the screen would be a wall of *no claim — add meta.claim* over
-   * things nobody is choosing between. The collection already lists them, one
-   * card each, and that is the only place they are gathered.
-   *
-   * Falling back to the collection rather than refusing: the round resolves, it
-   * simply has no round-level screen, and the front door is where its files are.
+   * The grid half is unchanged and settled: a grid is where you choose between
+   * designs in a round, and a proof has no claim and no siblings it competes with,
+   * so that screen would be a wall of *no claim — add meta.claim* over things
+   * nobody is choosing between. What changed is where the files are *listed*. That
+   * was a band at the top of the collection, and `?p=proof/v1` fell through to it;
+   * it is now `ProofIndex` on its own screen, reached from the spine, and the round
+   * ref that used to name nothing names it. See `notes/2026-08/a-place-for-scratch.md`.
    */
   const inProof = study?.proof === true
 
@@ -473,14 +493,30 @@ function App() {
    * entry in focus is not a design in focus, and borrowing the word made the chrome
    * disagree with the page under it.
    */
+  /*
+   * The proof's list is its own screen rather than a fall-through to the
+   * collection. It sits *after* `focusDesign`, because a proof in focus is a design
+   * in focus and belongs on that branch, and after `atIndex`, because a bare URL is
+   * the collection whatever round is still selected underneath it.
+   *
+   * The last arm is the one that is not a screen anybody asks for: `roundId` naming
+   * no round. It is reachable now in a way it was not before — delete the last file
+   * in `.atelier/proof/` while looking at this screen and the manifest reloads
+   * without the round the address names — and the alternative to falling back is a
+   * blank canvas under a full set of chrome.
+   */
   const screen: Screen =
     cat !== null
       ? 'catalogue'
-      : atIndex || (inProof && !focusDesign)
+      : atIndex
         ? 'index'
         : focusDesign
           ? 'focus'
-          : 'grid'
+          : inProof
+            ? 'proof'
+            : round
+              ? 'grid'
+              : 'index'
 
   /*
    * A widget's frame, or null for a page. In focus it decides three things at
@@ -566,6 +602,23 @@ function App() {
     setAtIndex(false)
   }, [])
 
+  /*
+   * Into the proof directory, which is a round like any other as far as this file
+   * is concerned — the whole point of `paths.ts` shaping it as one.
+   *
+   * `setAtIndex(false)` is what puts `?p=proof/v1` in the address, since the URL
+   * effect writes `p` for any screen that is not the collection. That is the
+   * difference between this and where the proof used to live: the band on the
+   * collection had no address, so there was no way to hand someone the list.
+   */
+  const goProof = useCallback(() => {
+    if (proofRound === null) return
+    setCat(null)
+    setRoundId(proofRound.id)
+    setFocusId(null)
+    setAtIndex(false)
+  }, [])
+
   const openRound = useCallback((id: string) => {
     setRoundId(id)
     setFocusId(null)
@@ -578,7 +631,7 @@ function App() {
   }, [])
 
   /*
-   * Straight from the index to one design, which is how a proof card opens.
+   * Straight to one design in a named round, which is how a proof card opens.
    *
    * Both ids, and that is the whole point of it existing beside `openFocus`:
    * `focusDesign` is looked up in the *current* round's designs, so setting only
@@ -601,9 +654,14 @@ function App() {
       if (event.key === 'Escape') {
         // The round is as far out as an export goes, so Escape stops there
         // rather than stranding the reader on a library of one.
-        // Out of a proof is out to the collection: there is no grid under it.
+        //
+        // Out of a proof is out to the list of proofs. It used to be out to the
+        // collection, because that is where the files were listed and there was
+        // nowhere nearer to go; now there is, and Escape steps out one level the
+        // way it does everywhere else. A second Escape is what reaches the
+        // collection, since the branch below sees a screen that is not the index.
         if (focusId) {
-          if (inProof) goIndex()
+          if (inProof) goProof()
           else goGrid()
         } else if (!atIndex && exported === null) goIndex()
         return
@@ -617,7 +675,7 @@ function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [designs, focusId, focusDesign, atIndex, inProof, goGrid, goIndex])
+  }, [designs, focusId, focusDesign, atIndex, inProof, goGrid, goIndex, goProof])
 
   // A menu has room to show a preset the design was never drawn for rather than
   // skipping it silently the way a cycling cell had to. It used to say why, in
@@ -629,17 +687,15 @@ function App() {
     disabled: v.width > 0 && v.width < focusMinWidth,
   }))
 
-  // Studies, so the proof is not counted as one. It has its own heading on the
-  // index saying how many files are on it, and folding it in here would make
-  // this line disagree with the page under it.
-  const real = studies.filter((p) => !p.proof)
-  const totalDesigns = real.reduce(
+  // `realStudies`, so the proof is not counted as one — it is not on this screen
+  // at all any more, and its own count is the badge on the spine.
+  const totalDesigns = realStudies.reduce(
     (n, p) => n + p.rounds.reduce((m, v) => m + v.designs.length, 0),
     0,
   )
   const summary =
     screen === 'index'
-      ? `${real.length} stud${real.length === 1 ? 'y' : 'ies'} · ${totalDesigns} designs`
+      ? `${realStudies.length} stud${realStudies.length === 1 ? 'y' : 'ies'} · ${totalDesigns} designs`
       : screen === 'grid' && round
         ? `${designs.length} design${designs.length === 1 ? '' : 's'} · ${round.name}`
         : ''
@@ -931,13 +987,20 @@ function App() {
    * is the ordinary case, not an edge one.
    */
   const [notes, setNotes] = useState<Note[]>([])
+  /*
+   * Never for a proof. The route resolves through `discover`, which does not return
+   * the proof, so asking about one is a 500 in the console every time you open a
+   * file — and it was always waste, since a proof gets no panel and there is
+   * therefore nothing for the answer to fill. The refusal is right and belongs
+   * where it is; asking was the mistake.
+   */
   const reloadNotes = useCallback(() => {
-    if (focusId === null) {
+    if (focusId === null || inProof) {
       setNotes([])
       return
     }
     void fetchNotes(focusId).then(setNotes, () => setNotes([]))
-  }, [focusId])
+  }, [focusId, inProof])
   useEffect(reloadNotes, [reloadNotes])
 
   const toggleAddressed = useCallback(
@@ -1210,6 +1273,11 @@ function App() {
      * `brief` reports claims, knobs, saves and notes — a proof has none of them
      * by definition, which is why it is not in the set `brief` searches. What is
      * worth saying about a proof is where the file is and how to look at it.
+     *
+     * The directory line is a fallback rather than a live path: the Prompt cell is
+     * drawn on a grid and in focus, and a proof has no grid, so the only way to
+     * reach this function from inside one is with a design focused. It is kept
+     * because it is the right answer for the state, not because something calls it.
      */
     const line = inProof
       ? focusDesign
@@ -1333,6 +1401,9 @@ function App() {
         onCatalogue={() => {
           openCat('')
         }}
+        proofCount={proofDesigns.length}
+        atProof={screen === 'proof'}
+        onProof={goProof}
         worktrees={worktreeOptions}
         worktree={here?.root ?? ''}
         worktreeLabel={here?.branch ?? '—'}
@@ -1342,10 +1413,11 @@ function App() {
         screen={screen}
         onEntry={catEntry !== null}
         /*
-         * No cell for a proof. The Study cell names the round-level screen you
-         * would step back to, and a proof has none — the Collection cell beside
-         * it is already the whole way out, so a second cell pointing at the same
-         * place is a route that looks like a choice.
+         * No cell for a proof, on its own screen or in focus on one. The Study
+         * cell names the round-level screen you would step back to, and a proof
+         * has none — Escape and the spine's own entry are both already the way
+         * back, so a cell pointing at the same place is a route that looks like a
+         * choice.
          */
         studyTitle={inProof || screen === 'catalogue' ? null : (study?.title ?? null)}
         summary={summary}
@@ -1488,8 +1560,16 @@ function App() {
             <CatalogueDir path={catDir} onOpen={openCat} />
           )}
 
-          {screen === 'index' && (
-            <StudiesIndex studies={studies} onOpen={openStudy} onOpenDesign={openDesign} />
+          {screen === 'index' && <StudiesIndex studies={realStudies} onOpen={openStudy} />}
+
+          {/* One card per file, each opening focus. `openDesign` rather than
+              `openFocus` because these belong to a round that is not the one
+              selected underneath — see its comment. */}
+          {screen === 'proof' && proofRound !== null && (
+            <ProofIndex
+              designs={proofDesigns}
+              onOpen={(designId) => openDesign(proofRound.id, designId)}
+            />
           )}
 
           {screen === 'grid' && round && (

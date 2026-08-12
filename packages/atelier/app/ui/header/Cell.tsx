@@ -11,10 +11,10 @@ import { Chevron, Glyph, type GlyphName } from '../Glyph'
 /*
  * re-exported by PrimaryRail; declared here so Cell stands alone.
  *
- * Four now, and `catalogue` is the odd one: the other three are places inside a study,
- * and this is a peer of the whole collection — every component the repo declares, which
- * is not a design question and has no round. It sits beside Collection in the rail for
- * that reason rather than under it.
+ * Three of these are places inside a study — the collection of them, a round's grid,
+ * one design. `catalogue` and `proof` are the two that are not: each is a peer of the
+ * whole collection rather than a level inside it, which is exactly why both are
+ * destinations in the spine and neither has a cell in the strip.
  *
  * `focus` is two things wearing one name: a page on the stage, where
  * Viewport and Zoom are the design question, or a design's widgets on the
@@ -22,7 +22,7 @@ import { Chevron, Glyph, type GlyphName } from '../Glyph'
  * `widget` rather than by screen, because both have knobs and both are one
  * design — the difference is only what sizes it.
  */
-export type Screen = 'index' | 'grid' | 'focus' | 'catalogue'
+export type Screen = 'index' | 'grid' | 'focus' | 'catalogue' | 'proof'
 
 export type MenuOption<T> = {
   label: string

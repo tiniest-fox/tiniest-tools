@@ -45,12 +45,19 @@ verification.
 **It sits beside the hierarchy rather than under it.** There is no study above a proof and
 no specimen below it: the four levels are what a study is made of, and this is not one.
 Nothing is being chosen, so nothing is kept — no claim, no argument, no date, and no round
-to belong to. It gets a section on the collection and the same focus screen a design gets,
-and it adds no screen and no address of its own.
+to belong to.
+
+**It is its own screen, reached from the spine, and never appears on the collection.** That
+is the same standing the catalogue has and it follows from the same fact: the collection is
+the record, and a proof is by definition not part of it. It still has no grid — there is
+nothing to choose between — so its screen is a list of files, and each opens the focus
+screen a design gets. Its entry in the spine exists only while `.atelier/proof/` holds
+something, and carries a count, because nothing prunes a proof.
 
 The rules a round lives by are the ones a proof inverts, which is why it carries its own
 brief rather than a paragraph in the other one. `notes/2026-08/the-proof.md` is that
-argument.
+argument, and `notes/2026-08/a-place-for-scratch.md` is why it stopped being a band on the
+collection.
 
 ## The catalogue
 
@@ -148,10 +155,15 @@ screen and answer different questions about them.
 
 | | in the code | address | |
 |---|---|---|---|
-| **collection** | `index` | a bare URL | every study there is, and the proof when it holds anything. Where the tool starts and returns to |
+| **collection** | `index` | a bare URL | every study there is. Where the tool starts and returns to |
 | **grid** | `grid` | `?p=<round>` | the round's designs — name, claim, argument, thumbnail. The *reading* surface |
 | **focus · stage** | `focus` | `?d=<design>` | one page at a chosen viewport and zoom |
 | **focus · sheet** | `focus` | `?d=<design>` | a design's specimens at true size under one panel. The *examining* surface |
+| **catalogue** | `catalogue` | `?cat=` | what the source tree declares. One parameter, three depths: empty is the index, a path is a directory, an id is an entry |
+| **proof** | `proof` | `?p=proof/v1` | the files in `.atelier/proof/`, one card each |
+
+The last two are the screens that are not levels of a study, which is why both are reached
+from the spine rather than by stepping inward from the collection.
 
 The collection is **`index`** in code — `Screen = 'index'`, `StudiesIndex`, `.at-index` —
 and that is deliberate rather than a leftover: *collection* is what it holds, *index* is what

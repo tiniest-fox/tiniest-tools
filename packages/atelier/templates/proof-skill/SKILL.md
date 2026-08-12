@@ -177,9 +177,10 @@ database. *Realistic* is what makes a proof true; *real* is what makes it a leak
 
 - **Never commit a proof.** `.atelier/proof/` is git-ignored, and stays ignored even in a
   repo that deliberately commits the rest of `.atelier/`.
-- **Delete it when you have looked.** Nothing in the tool will mention a stale proof again
-  except `atelier proof` and `atelier list`. One kept "in case" is an unowned copy of a
-  question nobody is asking.
+- **Delete it when you have looked.** The gallery keeps a count of them on the Proofs entry
+  in its spine, and `atelier proof` and `atelier list` will name them, so a stale one is
+  visible rather than lost — but nothing removes it for you. One kept "in case" is an
+  unowned copy of a question nobody is asking.
 - **No claim, no knobs, no saving.** A proof draws no control panel and saves nothing;
   `controls` exported here would not render. It is a look, not a record.
 - **Look at what came back, not at whether the command exited 0.** A broken import is

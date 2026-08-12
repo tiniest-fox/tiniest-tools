@@ -158,6 +158,9 @@ plus its own.
   size on one canvas under one panel, each with its name, claim and argument beside it, so
   candidates are compared at identical settings rather than at whatever each was last left
   at. `←` / `→` step designs, `Esc` returns to the gallery.
+- **Places** are a column down the left edge, not cells in the top strip: the collection,
+  the catalogue of what the source tree declares, and `.atelier/proof/` when it holds
+  anything. Each is a screen with an address of its own.
 - Viewport presets (390 / 768 / 1280 / full) and zoom. Both go inert for a widget, which
   has no viewport to be 390 wide.
 - Each design renders in its own iframe, so width media queries behave like a real

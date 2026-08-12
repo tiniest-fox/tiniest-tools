@@ -29,8 +29,9 @@ declare module 'virtual:atelier-manifest' {
     rounds: ManifestRound[]
     /**
      * `.atelier/proof/` rather than a study: a flat directory of looks at
-     * components that already exist. It gets its own section on the collection
-     * and is not a day in it — nothing here is dated, claimed or kept.
+     * components that already exist. Nothing here is dated, claimed or kept, which
+     * is why it is a flag rather than a study the collection could show — it has
+     * its own screen off the spine, and the collection filters it out by this.
      */
     proof: boolean
   }

@@ -58,9 +58,10 @@ between several of them have somewhere to live.
 - **Nothing here is committed**, including in a repo that deliberately commits
   `.atelier/` because its mockups are the argument for how something ended up
   the way it did. A proof argues nothing.
-- **Delete it when you have looked.** Nothing in the tool will mention a stale
-  proof again except `atelier list`, and one kept "in case" is an unowned copy
-  of a question nobody is asking.
+- **Delete it when you have looked.** The gallery counts what is here on the
+  Proofs entry in its spine and `atelier list` names them, so a stale one stays
+  visible — but nothing removes it for you, and one kept "in case" is an unowned
+  copy of a question nobody is asking.
 - **No claim, no reasoning, no notes.** `atelier brief` and `atelier export`
   both refuse a proof, because there is nothing in one for them to report.
 - **No knobs, and the tool means it.** There is no tweaks panel on a proof and

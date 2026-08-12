@@ -10,7 +10,7 @@ import './spine.css'
  * The column of destinations down the left edge, beside the header rather than
  * under it.
  *
- * Four cells used to be here and were horizontal: the wordmark, Worktree,
+ * This began as four cells that were horizontal: the wordmark, Worktree,
  * Catalogue and Collection. They came off the strip because the strip had run out
  * — measured at 1280 it wanted 1349px against 1222 available, and the one flexible
  * cell was absorbing the whole deficit and clipping its own text away while
@@ -46,6 +46,28 @@ export type SpineProps = {
   catIndex: boolean
   onCatalogue: () => void
   /**
+   * How many files are in `.atelier/proof/`, and whether you are looking at them.
+   *
+   * The proof used to be a section at the top of the collection, above the studies,
+   * and it is a destination by the same rule everything else here is: it is a place,
+   * not a property of what is on screen. Taking it off the collection also settles
+   * something the section got wrong — the collection is the record, and the proof is
+   * explicitly not part of it, so scratch had top billing on the one screen whose
+   * whole subject is what was kept.
+   *
+   * **The count is drawn, and it is the only one in this column.** Nothing prunes a
+   * proof, so the directory grows until someone empties it, and the section on the
+   * collection was the only thing that ever mentioned one again. Behind an icon that
+   * would be a loss; with a count on it, it is a gain — the number is on screen on
+   * *every* screen rather than on the one you rarely return to, and it goes away by
+   * itself when the last file is deleted. The catalogue gets no count for the
+   * opposite reason: components are a fact about the repo and there is nothing to
+   * act on.
+   */
+  proofCount: number
+  atProof: boolean
+  onProof: () => void
+  /**
    * The other checkouts, or empty when there is nothing to choose between.
    *
    * Bottom of the column rather than top, and that is a change of meaning rather
@@ -68,6 +90,9 @@ export function Spine({
   catalogueCount,
   catIndex,
   onCatalogue,
+  proofCount,
+  atProof,
+  onProof,
   worktrees,
   worktree,
   worktreeLabel,
@@ -76,8 +101,9 @@ export function Spine({
   const menu = useMenu()
 
   /*
-   * An export has no collection to reach, no catalogue and no other checkout, so
-   * every item here is gated off and what would be left is a 48px column holding a
+   * An export has no collection to reach, no catalogue, no proof and no other
+   * checkout, so every item here is gated off and what would be left is a 48px
+   * column holding a
    * mark. That is the dead space the whole change exists to remove, so there is no
    * column: `.at-app` drops back to one grid track via `:has(> .at-spine)`, and the
    * exported document is laid out exactly as it was before the spine existed.
@@ -95,12 +121,12 @@ export function Spine({
       </span>
 
       {/*
-        Both close the menu as well as navigating, and that is not belt-and-braces.
-        `useMenu` exempts everything inside the element holding its ref — which is
-        this whole column, so that a click on the menu itself is not a click
-        outside it — and these two are inside it as well. Without the close, going
-        to the collection with the checkout list open left the list hanging over the
-        screen you had just moved to.
+        Every destination below closes the menu as well as navigating, and that is
+        not belt-and-braces. `useMenu` exempts everything inside the element holding
+        its ref — which is this whole column, so that a click on the menu itself is
+        not a click outside it — and these are inside it as well. Without the close,
+        going to the collection with the checkout list open left the list hanging
+        over the screen you had just moved to.
       */}
 
       {/* Gone in an export, which holds one round and has no collection to reach. */}
@@ -126,6 +152,24 @@ export function Spine({
           onClick={() => {
             menu.close()
             onCatalogue()
+          }}
+        />
+      )}
+
+      {/* Last, and the one that comes and goes most. A repo has a collection and it
+          has a source tree; this exists only while there is something in
+          `.atelier/proof/`, which is the whole signal — an extra destination appears
+          when there is scratch lying around, and vanishes when it is cleared. */}
+      {places && proofCount > 0 && (
+        <Item
+          icon="file"
+          name="Proofs"
+          hint="The proof directory"
+          count={proofCount}
+          on={atProof}
+          onClick={() => {
+            menu.close()
+            onProof()
           }}
         />
       )}
@@ -168,31 +212,38 @@ export function Spine({
  * spike/try-the-other-gutter* — because a 13px branch glyph tells you the kind of
  * thing and not which one. The label is the destination alone, since a screen
  * reader is reading a list of places and not a tooltip.
+ *
+ * `count` is the exception to that split, and it goes in both: a badge is the
+ * visible half and there is no second place for a screen reader to read it from.
  */
 function Item({
   icon,
   name,
   hint,
   on,
+  count,
   onClick,
 }: {
   icon: GlyphName
   name: string
   hint: string
   on?: boolean
+  count?: number
   onClick: () => void
 }) {
+  const said = count === undefined ? name : `${name} · ${count}`
   return (
     <button
       type="button"
       className="at-spine__item"
       data-on={on || undefined}
-      title={`${hint} · ${name}`}
-      aria-label={name}
+      title={`${hint} · ${said}`}
+      aria-label={said}
       aria-pressed={Boolean(on)}
       onClick={onClick}
     >
       <Glyph name={icon} size={15} />
+      {count !== undefined && <span className="at-spine__count">{count}</span>}
     </button>
   )
 }

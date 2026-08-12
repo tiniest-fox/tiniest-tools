@@ -53,10 +53,10 @@ export function list(_argv: string[], cwd: string): void {
    * proof records no day, and `dayKey(0)` is "1970-01-01" — a heading that
    * would be read as a bug rather than as "undated".
    *
-   * It is listed at all because this is the only command that would ever
-   * mention a proof again. One left behind still renders, so nothing else in
-   * the tool goes looking for it, and "what exists" is the question this
-   * command answers.
+   * It is listed at all because this is the only *command* that would ever
+   * mention a proof again — the gallery has a Proofs entry in its spine with a
+   * count on it, and that is the whole of the rest. One left behind still
+   * renders, and "what exists" is the question this command answers.
    */
   if (proof !== null) {
     console.log(`  proof`)

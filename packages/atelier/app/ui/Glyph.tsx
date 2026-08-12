@@ -88,6 +88,12 @@ export type GlyphName =
   // as a window — `frame`, `full` and `laptop` are all four-cornered rectangles at
   // this size, and a complete grid would join them.
   | 'blocks'
+  // The Proofs destination. One loose sheet, because that is literally what a proof
+  // is — one `.tsx` file rendering one component, deleted once it has answered. The
+  // dog-eared corner is what keeps it apart from the other rectangles at this size:
+  // `frame`, `full` and `laptop` all have four corners, and `blocks` has three
+  // squares. A folded corner is also the one mark in the set that says *provisional*.
+  | 'file'
 
 export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
   return (
@@ -150,6 +156,12 @@ export function Glyph({ name, size = 13 }: { name: GlyphName; size?: number }) {
           <rect x="2" y="2" width="5.6" height="5.6" rx="1" />
           <rect x="8.4" y="2" width="5.6" height="5.6" rx="1" />
           <rect x="2" y="8.4" width="5.6" height="5.6" rx="1" />
+        </g>
+      )}
+      {name === 'file' && (
+        <g {...stroke}>
+          <path d="M3.6 3.2a1.2 1.2 0 0 1 1.2-1.2h4.6l3 3v7.8a1.2 1.2 0 0 1-1.2 1.2H4.8a1.2 1.2 0 0 1-1.2-1.2Z" />
+          <path d="M9.4 2v1.8a1.2 1.2 0 0 0 1.2 1.2h1.8" />
         </g>
       )}
       {name === 'pin' && (

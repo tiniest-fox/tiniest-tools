@@ -49,25 +49,23 @@ function dayLabel(key: string, today: string, yesterday: string, thisYear: numbe
   })
 }
 
+/**
+ * The collection: every study there is, bucketed by the day it was made.
+ *
+ * **Studies only.** The proof used to arrive in this list and be lifted back out
+ * here, because it is shaped as a study — one round, `created: 0` — and would
+ * otherwise have filed itself under a heading claiming history. It is now its own
+ * screen off the spine, so nothing about a proof is known in this file; `studies`
+ * is a list of studies and the caller does the filtering, which is the version of
+ * this that has no way to go wrong.
+ */
 export function StudiesIndex({
   studies,
   onOpen,
-  onOpenDesign,
 }: {
   studies: ManifestStudy[]
   onOpen: (studyId: string) => void
-  /** A proof goes straight to focus — see the section below for why. */
-  onOpenDesign: (roundId: string, designId: string) => void
 }) {
-  /*
-   * The proof is not a day, so it is lifted out before anything is bucketed.
-   * Its `created` is 0, which `dayKey` reads as `UNDATED` — a bucket that means
-   * "a round from before dates were recorded", which is a different thing and
-   * would file scratch under a heading claiming history.
-   */
-  const proof = studies.find((study) => study.proof) ?? null
-  const real = useMemo(() => studies.filter((study) => !study.proof), [studies])
-  const proofDesigns = proof?.rounds.at(-1)?.designs ?? []
   // The one thing the deleted sidebar was good for.
   //
   // `studies` arrives newest-created-first, and a day key only ever decreases
@@ -75,22 +73,20 @@ export function StudiesIndex({
   // here re-sorts: the heading order and the card order have one source.
   const byDay = useMemo(() => {
     const map = new Map<string, ManifestStudy[]>()
-    for (const study of real) {
+    for (const study of studies) {
       const key = dayKey(new Date(study.created))
       const day = map.get(key) ?? []
       day.push(study)
       map.set(key, day)
     }
     return [...map.entries()]
-  }, [real])
+  }, [studies])
 
   const now = new Date()
   const today = dayKey(now)
   const yesterday = dayKey(dayBefore(now))
 
-  // Both, or a repo holding only proofs renders "No studies yet" over a section
-  // that plainly has things in it.
-  if (real.length === 0 && proofDesigns.length === 0) {
+  if (studies.length === 0) {
     return (
       <div className="at-empty">
         <p>No studies yet.</p>
@@ -104,62 +100,6 @@ export function StudiesIndex({
 
   return (
     <div className="at-index">
-      {/*
-        First, and not in date order with the rest, because it is not part of
-        the record — it is what is being looked at right now, in front of it. A
-        proof is one file rendering a component that already exists, and it is
-        deleted once its question is answered.
-
-        One card per file rather than one for the directory, and each opens
-        *focus* rather than a grid: the grid is the surface for choosing between
-        designs, and a proof is not in competition with anything.
-      */}
-      {proof && proofDesigns.length > 0 && (
-        <section>
-          <div className="at-index__day">
-            <b>Proof</b>
-            <span className="at-spacer" />
-            <span className="at-index__count">
-              {proofDesigns.length} file{proofDesigns.length === 1 ? '' : 's'}
-            </span>
-          </div>
-
-          <div className="at-index__grid">
-            {proofDesigns.map((design) => (
-              <button
-                key={design.id}
-                type="button"
-                className="at-card"
-                onClick={() => onOpenDesign(proof.rounds.at(-1)?.id ?? '', design.id)}
-              >
-                {/* The same three-column strip a study card uses, holding one
-                  thumb rather than three. Widening it to fill the card was
-                  tried and is wrong twice over: it makes the scratch directory
-                  the largest thing on a page that is otherwise the record, and
-                  a widget's shot is wide and short, so `cover` in a taller box
-                  crops the design out of its own thumbnail. */}
-                <div className="at-card__strip">
-                  <Thumb design={design} frame={null} />
-                </div>
-
-                <div className="at-card__title">
-                  <b>{design.name}</b>
-                </div>
-
-                {/* The ref rather than a count: there is one of it, and the
-                  thing you are most likely to want next is to type
-                  `atelier read proof/<name>` at a terminal. */}
-                <div className="at-card__meta">
-                  <span>proof/{design.name}</span>
-                </div>
-              </button>
-            ))}
-
-            {proofDesigns.length % 2 === 1 && <div className="at-card at-card--ghost" />}
-          </div>
-        </section>
-      )}
-
       {byDay.map(([day, list]) => (
         <section key={day}>
           <div className="at-index__day">

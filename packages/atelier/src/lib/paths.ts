@@ -324,7 +324,9 @@ export function proofDir(dir: string): string {
  *     from ever winning the newest-first sort a bare ref reads.
  *   - `name: 'v1'` because both ref grammars — here and in `app/lib/refs.ts` —
  *     recognise a round segment by /^v\d+$/. Any other name would be read as a
- *     design name, and the grammar would fork.
+ *     design name, and the grammar would fork. The resulting id is also the
+ *     gallery's address for the proof screen, `?p=proof/v1`, which it reached by
+ *     costing nothing: a round id is what that parameter already carried.
  *
  * `shotsDir` sits *inside* the proof directory rather than beside it, so that
  * `rm -rf .atelier/proof` takes the whole thing. A proof that leaves artefacts

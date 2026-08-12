@@ -27,7 +27,10 @@ export type PrimaryRailProps = {
   onEntry: boolean
   /**
    * The study this screen is inside, or null for a screen that is inside none —
-   * the collection, and a proof, which has no round-level screen to step back to.
+   * the collection, the catalogue, and a proof, which has no round-level screen to
+   * step back to. (`.atelier/proof/` is *shaped* as a study so that nothing
+   * downstream needs a fourth structure, but the disguise stops at the chrome:
+   * naming it here would offer a Study cell leading to a grid that does not exist.)
    */
   studyTitle: string | null
   summary: string
@@ -72,7 +75,8 @@ export type PrimaryRailProps = {
   promptTarget: string
   /**
    * There is a panel, but what is on screen has nothing for it to hold — a
-   * proof, which declares no knobs by definition, or a blocked catalogue entry.
+   * proof in focus, which declares no knobs by definition, or a blocked catalogue
+   * entry.
    *
    * **Inert rather than absent, and now one of only two cases left that are.** The
    * panel *can* exist in this document, just not for this design, so the cell comes
@@ -119,6 +123,22 @@ export function PrimaryRail({
   // in — and a widget does not have one, however many of them are on screen.
   const sizing = inFocus && !widget
 
+  /*
+   * Whether there is anything for Prompt to reference, written as the two screens
+   * where there is rather than as the list of screens where there is not.
+   *
+   * What the cell copies is a round, or a design in one. Three screens list things
+   * that are neither — the collection lists studies, the catalogue lists components
+   * and the proof lists loose files — and on each of them the cell could only ever
+   * raise "Nothing on screen to reference yet". Said positively, a fourth such
+   * screen is right by default instead of arriving with the bug.
+   *
+   * Gone in an export as well. What it copies is a sentence telling an agent to run
+   * `atelier brief <round>`, and the reader of an export is the one person who has
+   * no checkout to run it in.
+   */
+  const referable = exported === null && (screen === 'grid' || screen === 'focus')
+
   const pick =
     <T extends string | number>(id: string, onSelect: (value: T) => void) =>
     (value: T) => {
@@ -129,22 +149,23 @@ export function PrimaryRail({
   /*
    * A strip with nothing in it is not drawn.
    *
-   * The only screen that reaches this is the catalogue's index and its directories:
-   * no study to name, no summary, no round for Prompt to reference, and nothing
-   * focused for Viewport, Zoom or Panel to act on. It used to be full of greyed
-   * cells; hiding them left 56px of blank band with a rule under it and the trail
-   * pushed below, which is the same dead space this change exists to remove — one
-   * level up.
+   * Two screens reach this — the catalogue's index and its directories, and the
+   * proof's list. Neither has a study to name, a summary, a round for Prompt to
+   * reference or anything focused for Viewport, Zoom or Panel to act on. It used to
+   * be full of greyed cells; hiding them left 56px of blank band with a rule under
+   * it and the trail pushed below, which is the same dead space this change exists
+   * to remove — one level up.
    *
    * An *empty* summary counts for nothing on purpose, which is what makes the sum
    * reach zero there: the summary is a cell when it has something to say and pure
    * slack when it does not. `Header` still draws the rails, so on the catalogue the
-   * trail becomes the top row, which is where a path belongs anyway.
+   * trail becomes the top row — which is where a path belongs anyway — and on the
+   * proof its own band does.
    */
   const cells =
     (screen !== 'index' && studyTitle ? 1 : 0) +
     (summary ? 1 : 0) +
-    (exported === null && screen !== 'catalogue' && screen !== 'index' ? 1 : 0) +
+    (referable ? 1 : 0) +
     (sizing || widget ? 2 : 0) +
     (inFocus ? 1 : 0)
   if (cells === 0) return null
@@ -206,19 +227,12 @@ export function PrimaryRail({
           and the reference to it stay together, and the ones that describe how
           it is being shown come after.
 
-          Gone in an export. What it copies is a sentence telling an agent to run
-          `atelier brief <round>`, and the reader of an export is the one person
-          who has no checkout to run it in.
-
-          Gone on the collection too, and that one was a bug wearing a cell: what
-          it copies is a reference to a round, `copyPrompt` resolves none from a
-          list of studies, and the only thing the button could ever do there was
-          raise "Nothing on screen to reference yet". It survived being useless
-          because it was one of nine cells; with the strip down to three it was the
-          only control on the screen. */}
-      {exported === null && screen !== 'catalogue' && screen !== 'index' && (
-        <Cell label="Prompt" value={promptTarget} icon="copy" onClick={onPrompt} />
-      )}
+          `referable` above says which screens have anything for it to name. The
+          collection was the case that taught the rule: the cell survived being
+          useless there because it was one of nine, and with the strip down to three
+          it was the only control on a screen where the one thing it could do was
+          raise "Nothing on screen to reference yet". */}
+      {referable && <Cell label="Prompt" value={promptTarget} icon="copy" onClick={onPrompt} />}
 
       {/*
         Absent rather than inert outside focus, and that reverses
@@ -280,7 +294,7 @@ export function PrimaryRail({
           one without a repaint.
 
           `tweakless` is the case that stays inert rather than joining them — a
-          proof, or a blocked catalogue entry. You are *in* focus there and the
+          proof in focus, or a blocked catalogue entry. You are *in* focus there and the
           panel simply has nothing for this design, so it comes back the moment you
           step onto one that has knobs, which is a step within the screen and
           exactly what the old rule was protecting. */}
