@@ -118,8 +118,11 @@ So when using atelier here:
   `playwright-cli` skill is installed and documents the whole command set — sessions,
   snapshots, `eval`, tracing. Read it there rather than working from memory. What it
   cannot know about this repo: it defaults to branded Chrome, which is not installed
-  here, so `.playwright/cli.config.json` pins it to the bundled chromium, and its
-  artifacts land in a gitignored `.playwright-cli/`. For a single picture of a design,
+  here, so `.playwright/cli.config.json` pins it to the bundled chromium, and the
+  artifacts it names itself land in a gitignored `.playwright-cli/`. **The ones you
+  name do not** — `--filename` resolves against the working directory, so a bare
+  `--filename=shot.png` drops a PNG in the repo root. Pass an absolute path under
+  `.playwright-cli/` whenever you name a file. For a single picture of a design,
   `atelier shot` is still shorter than any of it. `playwright init-skills` also ships a
   component-testing skill, deliberately not kept: there is no test suite here, and a
   skill arguing for one is a decision nobody has made. Do not re-add it by re-running
