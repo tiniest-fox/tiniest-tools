@@ -39,6 +39,15 @@ export function Dropdown<T extends string | number>({
           {option.icon && <Glyph name={option.icon} size={13} />}
           <span className="at-menu__label">{option.label}</span>
           {option.note && <span className="at-menu__note">{option.note}</span>}
+          {/* Its own `title`, which overrides the row's on hover: the glyph and a
+              number are the compact form, and the words are what say which of the
+              two is which. */}
+          {option.tag && (
+            <span className="at-menu__tag" title={option.tag.title}>
+              <Glyph name={option.tag.icon} size={13} />
+              {option.tag.text}
+            </span>
+          )}
         </button>
       ))}
     </div>

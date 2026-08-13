@@ -18,7 +18,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { DIR, discover, hostRoot } from './paths.ts'
+import { DIR, discover, hostRoot, proofStudy } from './paths.ts'
 import { findRunning } from './running.ts'
 
 /** One checkout that could hold a gallery. */
@@ -39,6 +39,15 @@ export type Worktree = {
    * there is nothing to be a baseline for.
    */
   main: boolean
+  /**
+   * How many files are in that checkout's `.atelier/proof/`, and the second reason
+   * a row survives `switchable`.
+   *
+   * Counted with `proofStudy` rather than a readdir of its own, so the switcher and
+   * the gallery's own Proofs entry can never disagree about what a proof is —
+   * `shared.*` and `_`-prefixed files are fixtures in both.
+   */
+  proofs: number
 }
 
 /** A worktree plus the gallery serving it right now, if there is one. */
@@ -92,6 +101,11 @@ function same(a: string, b: string): boolean {
   }
 }
 
+/** What is sitting in that checkout's `.atelier/proof/`. Zero for no directory at all. */
+function countProofs(dir: string): number {
+  return proofStudy(dir)?.latest.designs.length ?? 0
+}
+
 /**
  * Every checkout of this repository that holds an `.atelier/`, in git's own
  * order — the main worktree first, then the others as they were added.
@@ -107,7 +121,14 @@ export function listWorktrees(dir: string): Worktree[] {
   // it are ones where git could not be asked or did not answer about this
   // checkout. A directory name is always true of a worktree; a branch guessed
   // from nothing is not.
-  const here: Worktree = { root, dir, branch: path.basename(root), current: true, main: false }
+  const here: Worktree = {
+    root,
+    dir,
+    branch: path.basename(root),
+    current: true,
+    main: false,
+    proofs: countProofs(dir),
+  }
 
   let text: string
   try {
@@ -134,7 +155,16 @@ export function listWorktrees(dir: string): Worktree[] {
       // checkouts without an `.atelier` are dropped, so a main that has none
       // leaves the list with no baseline rather than promoting the next row.
       const main = index === 0
-      return [{ root: wt, dir: atelier, branch: nameOf(record), current: same(wt, root), main }]
+      return [
+        {
+          root: wt,
+          dir: atelier,
+          branch: nameOf(record),
+          current: same(wt, root),
+          main,
+          proofs: countProofs(atelier),
+        },
+      ]
     })
 
   // Our own checkout has an .atelier by construction — we are serving it — but a
@@ -209,6 +239,25 @@ function roundMarks(dir: string): Set<string> {
  *
  * Main stays whether or not it differs from itself, because it is the way back.
  *
+ * **A proof keeps a checkout too, and it is the second rule rather than part of
+ * the first.** `roundMarks` reads `discover`, which never returns the proof, so
+ * until this existed a worktree whose only difference was its proofs was dropped
+ * and there was no way to reach it from the chrome. That is the wrong answer for
+ * the case that produces proofs: `roundMarks` says of itself that it cannot see
+ * the branch's own code, and a proof is exactly what you make when the branch's
+ * own code is the thing you want to look at — a checkout can hold every one of
+ * main's rounds unchanged and still be where the work is.
+ *
+ * **Presence, not a comparison.** Proof files are deliberately never committed, so
+ * main's proofs and a branch's proofs are two unrelated scratch pads; hashing one
+ * against the other would make every checkout that has ever held a proof differ,
+ * which is not a signal. A count of what is there is.
+ *
+ * The cost is that nothing prunes a proof, so a checkout kept by this rule stays
+ * kept until someone empties it. That is why the count travels to the chrome and
+ * the row is marked: a row whose only reason is a proof says so, rather than
+ * appearing for no visible cause.
+ *
  * **Deletion is not a difference.** A checkout that only removes designs is a
  * subset of main's and is dropped: there is nothing there to look at, which is
  * the only question this list answers.
@@ -233,7 +282,7 @@ export function switchable(dir: string): Worktree[] {
   const differs = (wt: Worktree): boolean =>
     [...roundMarks(wt.dir)].some((mark) => !theirs.has(mark))
 
-  return all.filter((wt) => wt.current || wt.main || differs(wt))
+  return all.filter((wt) => wt.current || wt.main || wt.proofs > 0 || differs(wt))
 }
 
 /**
@@ -258,6 +307,7 @@ export async function liveWorktrees(dir: string): Promise<LiveWorktree[]> {
       branch: wt.branch,
       current: wt.current,
       main: wt.main,
+      proofs: wt.proofs,
       url: wt.current ? null : await findRunning(wt.dir),
     })),
   )

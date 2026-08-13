@@ -1232,6 +1232,22 @@ function App() {
     // What the row would do, not what it is: the interesting difference between
     // two checkouts here is whether picking one is a navigation or a wait.
     note: wt.current ? undefined : opening === wt.root ? 'starting' : wt.url ? 'live' : 'start',
+    /*
+     * What is waiting there, and half the reason the row exists: `switchable`
+     * keeps a checkout that holds proofs even when its rounds are all main's, so
+     * without this a row could be on the list for a cause nothing on screen names.
+     * Drawn for the current checkout too — the spine's own badge says the same
+     * number, and suppressing it here would make the one row you can compare
+     * against the odd one out.
+     */
+    tag:
+      wt.proofs > 0
+        ? {
+            icon: 'file' as const,
+            text: String(wt.proofs),
+            title: `${wt.proofs} file${wt.proofs === 1 ? '' : 's'} in .atelier/proof/`,
+          }
+        : undefined,
     // While one is starting, the others are held rather than removed — the same
     // rule the rail follows everywhere else.
     disabled: opening !== null,

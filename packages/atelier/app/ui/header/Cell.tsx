@@ -39,6 +39,21 @@ export type MenuOption<T> = {
    * follows a gallery that is up or waits for one to start.
    */
   note?: string
+  /**
+   * Something waiting at the far end, as a glyph and a number — outside the
+   * right edge, past the note.
+   *
+   * A second slot rather than more words in `note`, because the two answer
+   * different questions and only one of them is about the *choosing*. The note
+   * says what picking this row would do; this says what is there when you arrive,
+   * which is a property of the destination and would go stale in the note's voice.
+   * Its only user is the checkout list, where it carries the proof count — the
+   * mark that says why a row with no round differences is on the list at all.
+   *
+   * Not on the left with `icon`: an icon on some rows and not others indents those
+   * labels and nothing else, so a list of branch names stops lining up.
+   */
+  tag?: { icon: GlyphName; text: string; title: string }
 }
 
 export type CellProps = {

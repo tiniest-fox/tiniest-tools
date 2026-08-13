@@ -833,6 +833,10 @@ async function worktreesRoute(dir: string, res: ServerResponse): Promise<void> {
         root: wt.root,
         branch: wt.branch,
         current: wt.current,
+        // What that checkout has waiting in `.atelier/proof/`. Sent because it is
+        // one of the two reasons a row is on this list at all, and a row that
+        // cannot say why it is here is a row you have to visit to find out.
+        proofs: wt.proofs,
         url: wt.url,
       })),
     })

@@ -118,3 +118,33 @@
   flex: 0 0 auto;
   color: var(--ink-faint);
 }
+
+/*
+ * What is waiting at the far end of a row: a glyph and a number, past the note.
+ *
+ * `margin-left: auto` here as well as on the note, so a row with only a tag still
+ * sets it against the right edge — the note is the usual thing pushing, and it is
+ * absent on the checkout you are already in.
+ *
+ * Read rather than skimmed, so it takes the ink the note gives up: the note is a
+ * status you glance at, and this is the reason the row is on the list.
+ */
+.at-menu__tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: var(--space-12);
+  color: var(--ink-dim);
+}
+
+/* Overriding the rule above, which greys every glyph in a row: this one is not
+   naming the choice, it is the thing being counted. */
+.at-menu__tag .at-glyph {
+  color: inherit;
+}
+
+.at-menu__note + .at-menu__tag {
+  margin-left: 0;
+}

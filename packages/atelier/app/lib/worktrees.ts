@@ -19,6 +19,15 @@ export type Worktree = {
   /** True for the checkout this gallery is serving. */
   current: boolean
   /**
+   * How many files are in that checkout's `.atelier/proof/`.
+   *
+   * Not decoration: holding any is one of the two reasons a checkout is on this
+   * list at all — see `switchable` in `src/lib/worktrees.ts` — so a row with
+   * proofs and no round differences is a row that would otherwise have looked
+   * unexplained. It is marked for that reason rather than counted for interest.
+   */
+  proofs: number
+  /**
    * The gallery serving it, or null for one that is not running.
    *
    * Always null for `current`, whose URL is `location.origin` and does not need
@@ -41,11 +50,16 @@ function parse(raw: unknown): Worktree[] {
     const branch = entry['branch']
     if (typeof root !== 'string' || typeof branch !== 'string') return []
     const url = entry['url']
+    const proofs = entry['proofs']
     return [
       {
         root,
         branch,
         current: entry['current'] === true,
+        // Zero for anything that is not a number, including a server older than
+        // this field: a missing count reads as "no proofs", which is the answer
+        // that draws nothing rather than the one that draws a wrong mark.
+        proofs: typeof proofs === 'number' && Number.isFinite(proofs) ? proofs : 0,
         url: typeof url === 'string' ? url : null,
       },
     ]
