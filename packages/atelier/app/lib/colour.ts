@@ -77,11 +77,24 @@ export function hexOf([r, g, b, a]: Rgba): string {
  * wrong-but-plausible ratio, which is the exact failure class this package is
  * written against.
  *
- * So anything else goes through a canvas, which normalises to legacy sRGB because
- * that is the 2d context's storage. Out-of-gamut colours clip on the way, which is
- * correct here: an sRGB screen clips them too, and the ratio wanted is the one a
- * person is looking at. `transparent` and `rgba(0, 0, 0, 0)` both read as alpha 0,
- * which is what the backdrop fold treats as "not a layer".
+ * So anything else goes through a canvas — but by *drawing* a pixel and reading it
+ * back, not by assigning `fillStyle` and reading the string. Assigning was what
+ * this did, on the belief that the 2d context normalises to legacy sRGB because
+ * that is its storage. It does not: Chromium round-trips `oklch()`, `lab()` and
+ * `color(display-p3 …)` in their own syntax and serialises only legacy colours to
+ * `#rrggbb`. The digit-scraping fallback below then read an oklch triple as if it
+ * were R/G/B, so `text-red-800` — `oklch(0.444 0.177 26.899)` — came back as
+ * rgb(0, 0, 27), a near-black, and every ratio computed against it was wrong by an
+ * order of magnitude while looking entirely plausible. That is the failure this
+ * module exists to prevent, committed by the module itself; it went unnoticed
+ * because nothing renders differently when `read` lies.
+ *
+ * Drawing forces the conversion through the browser rather than through arithmetic
+ * written here, which is the same argument the rest of this file makes. Out-of-gamut
+ * colours clip on the way, which is correct: an sRGB screen clips them too, and the
+ * ratio wanted is the one a person is looking at. `transparent` and
+ * `rgba(0, 0, 0, 0)` both read as alpha 0, which is what the backdrop fold treats
+ * as "not a layer".
  */
 export function parseComputed(css: string): Rgba | null {
   const raw = css.trim()
@@ -104,7 +117,11 @@ export function parseComputed(css: string): Rgba | null {
 let ctx: CanvasRenderingContext2D | null | undefined
 
 function viaCanvas(css: string): Rgba | null {
-  if (ctx === undefined) ctx = document.createElement('canvas').getContext('2d')
+  if (ctx === undefined) {
+    // `willReadFrequently` because this is a parser: a walk asks about several
+    // hundred colours and every one of them ends in a `getImageData`.
+    ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  }
   if (ctx === null) return null
 
   // An unparseable value leaves `fillStyle` at whatever it was, so it is reset to
@@ -117,12 +134,26 @@ function viaCanvas(css: string): Rgba | null {
   if (typeof answer !== 'string') return null
   if (answer === SENTINEL && css.trim().toLowerCase() !== SENTINEL) return null
 
-  // Canvas normalises to `#rrggbb` when opaque and `rgba(…)` when not.
+  // Legacy syntax is exact as written, so take it rather than round-tripping it
+  // through a pixel — `getImageData` un-premultiplies, and that is worth avoiding
+  // wherever the answer is already sRGB.
   if (answer.startsWith('#')) return parseHex(answer)
-  const parts = answer.match(/[\d.]+/g)
-  if (!parts || parts.length < 3) return null
-  const [r, g, b, a] = parts.map(Number) as [number, number, number, number?]
-  return [r, g, b, a ?? 1]
+  if (answer.startsWith('rgb')) {
+    const parts = answer.match(/[\d.]+/g)
+    if (parts && parts.length >= 3) {
+      const [r, g, b, a] = parts.map(Number) as [number, number, number, number?]
+      return [r, g, b, a ?? 1]
+    }
+  }
+
+  // Anything else is a modern colour space the browser will not serialise for us.
+  // Clear first: `fillRect` composites, so a translucent colour drawn over the
+  // last one would read back as the two of them together.
+  ctx.clearRect(0, 0, 1, 1)
+  ctx.fillRect(0, 0, 1, 1)
+  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+  if (r === undefined || g === undefined || b === undefined || a === undefined) return null
+  return [r, g, b, a / 255]
 }
 
 /** One channel, 0–255, gamma-expanded to linear light. */
