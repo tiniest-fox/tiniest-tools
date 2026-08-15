@@ -24,3 +24,6 @@ node_modules
 
 # spot checks — thrown away, not kept
 .atelier/proof/
+
+# built for consumers only; the checkout runs bin/atelier.ts directly
+dist/

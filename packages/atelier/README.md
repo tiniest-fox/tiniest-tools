@@ -15,21 +15,33 @@ atelier shot checkout-flow             # headless PNGs, for the agent to review
 
 ## Install
 
+As a dependency of the repo you want to design against — which is how a team gets it,
+since the version is pinned in the lockfile and nobody sets anything up by hand:
+
+```sh
+pnpm add -D @tiniestfox/atelier
+pnpm exec atelier init
+```
+
+Or onto your PATH from a checkout, so one copy serves every repo on the machine:
+
 ```sh
 pnpm install
 ./scripts/install.sh /opt/homebrew/bin
 ```
 
-This writes an `atelier` launcher onto your PATH, and nothing else. There is no global
-copy of the skill — `atelier init` writes it into each repo that asks for it, and
+That writes an `atelier` launcher and nothing else. There is no global copy of the
+skill — `atelier init` writes it into each repo that asks for it, and
 `scripts/install.sh` says why. The launcher resolves Node through mise when it isn't
 already on PATH, so it works from non-interactive shells — which is how an agent
 invokes it. Re-run it if you move this repo.
 
-Needs **Node 22.18 or newer**. The package is TypeScript and is run as TypeScript:
-Node strips the types and executes what is left, so there is no build step and
-nothing that can go stale between the source and what runs. `mise.toml` pins the
-round this is developed against.
+Needs **Node 22.18 or newer**. Developing atelier needs no build step: the source is
+TypeScript, Node strips the types and executes what is left, and `node bin/atelier.ts`
+runs straight from a checkout. The *published* package is compiled, because Node
+refuses to strip types under `node_modules` — see `tsconfig.build.json`, which is the
+only place that build is described. `mise.toml` pins the round this is developed
+against.
 
 ## What it puts in a host repo
 
