@@ -3,6 +3,8 @@ import path from 'node:path'
 import { isRecord } from '../lib/json.ts'
 import { atelierDir, DIR, PROOF, TEMPLATES } from '../lib/paths.ts'
 
+const HOUSE = 'HOUSE.md'
+
 const GITIGNORE_LINE = `${DIR}/`
 
 /*
@@ -322,6 +324,43 @@ function ensureProofBrief(dir: string, notes: string[]): void {
   notes.push(`${DIR}/${PROOF}/CLAUDE.md  ${existed ? 'updated' : 'created'}`)
 }
 
+/**
+ * `HOUSE.md` — the one file this command writes that the host owns.
+ *
+ * **Seeded once and never touched again**, which makes it the odd one out: every
+ * other file here is regenerated, so a stale copy heals on the next run. This one
+ * cannot work that way, because the whole point is that its contents are the repo's
+ * rather than the package's. Overwriting it would delete the only copy of something
+ * nobody else has.
+ *
+ * It exists because the shipped skill is generic and every repo has facts it cannot
+ * know — how a component gets rendered into a round here, which stylesheet has to be
+ * loaded before anything looks right, what needs a database record before it will
+ * draw at all. Without a slot those end up in a root `CLAUDE.md`, which the design
+ * workflow never opens, and are rediscovered from scratch every round.
+ *
+ * **Not a third skill**, for the reason the existing two are split (see `ensureSkill`):
+ * a skill is reached by matching its description, so one whose description overlaps
+ * both of these makes it *less* likely the right thing loads, and the failure is
+ * silent. A file the skill points at is reached whenever the skill is.
+ *
+ * **At the skill root rather than in `.atelier/`**, which is not where it looks like
+ * it belongs. Two reasons, and the second is the hard one. `pruneReferences` above
+ * already declares this directory's top level as somewhere a repo may keep something
+ * of its own, so nothing here will ever delete it. And `.atelier/` is gitignored:
+ * git cannot re-include a file whose parent directory is excluded, so no negation
+ * rescues it, and a house file nobody gets on clone is worse than none.
+ */
+function ensureHouse(root: string, notes: string[]): void {
+  const dir = path.join(root, '.claude', 'skills', 'atelier')
+  const dest = path.join(dir, HOUSE)
+  if (fs.existsSync(dest)) return
+
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(dest, fs.readFileSync(path.join(TEMPLATES, 'house.md'), 'utf8'))
+  notes.push(`.claude/skills/atelier/${HOUSE}  created — yours, and never overwritten`)
+}
+
 export type InitResult = { dir: string; notes: string[] }
 
 /** Idempotent. Safe to call from every command. */
@@ -364,6 +403,7 @@ export function ensureInit(cwd: string = process.cwd()): InitResult {
    */
   ensureSkill(cwd, notes, 'atelier', 'skill')
   ensureSkill(cwd, notes, 'atelier-proof', 'proof-skill')
+  ensureHouse(cwd, notes)
   ensureExamples(dir, notes)
   ensureProofBrief(dir, notes)
   warnTsconfig(cwd, notes)

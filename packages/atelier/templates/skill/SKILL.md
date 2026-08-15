@@ -124,7 +124,18 @@ so read it before writing one and again before opening the next.
 
 ## Workflow
 
-0. **Optional — a worked reference, if you want one.** The contract is three exports and
+0. **Read `HOUSE.md` beside this file, if there is one.** Everything in this skill is
+   generic; that file is where this repo says what is true only here — how its code gets
+   rendered into a round, what has to be loaded before anything looks right, which
+   subjects cost a database record before they will draw at all. It is written by the
+   people who work in this repo and never overwritten by the tool, so where it disagrees
+   with this skill about anything local, it wins.
+
+   Nothing else here depends on it and a repo without one is not misconfigured. But a
+   round that rediscovers a house fact the hard way is a round that should have added a
+   line to it — do that while you still remember what you had to work out.
+
+0b. **Optional — a worked reference, if you want one.** The contract is three exports and
    the section below states all three. If that is enough, start at 1. Reach for an
    example when you are about to do something you have not done here before: `specimens`,
    an injection, a design that owns its own dark ground.
