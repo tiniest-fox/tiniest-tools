@@ -12,6 +12,7 @@ import { createRoot } from 'react-dom/client'
 import { loaders } from 'virtual:atelier-manifest'
 import { loadEntry } from './lib/catalogue'
 import { CATALOGUE } from './lib/frameUrl'
+import { isRecord } from './lib/json'
 import {
   frameOf,
   propsOf,
@@ -242,6 +243,32 @@ function loadCatalogue(id: string, sink: Sink): () => void {
  * only in where the four things come from, so putting them side by side is what keeps the
  * catalogue from becoming a second rendering path rather than a second *source*.
  */
+/**
+ * The reason a design would not load, asked of the server that refused it.
+ *
+ * A failed dynamic import tells the importer one thing — *"Failed to fetch
+ * dynamically imported module"* — and withholds the response body that says
+ * why, so the useful half of the message is only ever on the other side of the
+ * wire. `/__atelier/why` re-runs that module's transform and hands back what it
+ * threw: the specifier that would not resolve, and where.
+ *
+ * Falls back to the browser's wording whenever the asking itself fails — in an
+ * export, where there is no server to ask, and in a gallery that has since been
+ * stopped. A design that will not render has already gone wrong once, and a
+ * second error about the asking would bury the first.
+ */
+async function explain(id: string, fallback: string): Promise<string> {
+  try {
+    const answer: unknown = await fetch(`/__atelier/why?d=${encodeURIComponent(id)}`).then((res) =>
+      res.ok ? res.json() : null,
+    )
+    if (isRecord(answer) && typeof answer['reason'] === 'string') return answer['reason']
+  } catch {
+    // No server, or one answering something else. Say what we already knew.
+  }
+  return fallback
+}
+
 function loadDesign(id: string, sink: Sink): (() => void) | undefined {
   const load = loaders[id]
   if (!load) {
@@ -275,8 +302,14 @@ function loadDesign(id: string, sink: Sink): (() => void) | undefined {
     })
     .catch((err: Error) => {
       if (cancelled) return
-      sink.setFailure(err.message)
-      sink.report(err.message, true)
+      // Shown once, with the better sentence if there is one. Setting the
+      // browser's wording first and replacing it would flash one message and
+      // then another for a cell nobody has looked at yet.
+      void explain(id, err.message).then((reason) => {
+        if (cancelled) return
+        sink.setFailure(reason)
+        sink.report(reason, true)
+      })
     })
   return () => {
     cancelled = true

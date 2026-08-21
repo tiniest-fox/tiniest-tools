@@ -212,6 +212,25 @@ export function createViteConfig({
     server: {
       port,
       strictPort: false,
+      /*
+       * A design that fails to load is one broken cell, not a broken gallery.
+       *
+       * Vite pushes a transform error to *every* connected client over HMR, so a
+       * single design whose import has rotted paints its splash over the chrome
+       * — on the library, on other studies, on rounds that have nothing to do
+       * with it — and it comes back on navigation because the page never stops
+       * being a client. That is exactly backwards here. `.atelier/CLAUDE.md`
+       * says a round reaching into live code is *expected* to stop rendering
+       * once the app moves far enough, so this is a routine state for a gallery
+       * to be in and not an emergency to blank the screen for.
+       *
+       * Nothing is lost by turning it off, because the frame already reports it
+       * where it belongs: a design whose module fails sets a failure on its own
+       * sink and posts it up to the chrome, so the broken specimen says it is
+       * broken and everything beside it stays usable. The server still logs the
+       * error to the terminal, which is where the person who can fix it is.
+       */
+      hmr: { overlay: false },
       fs: {
         // Designs, the harness, and the package's node_modules all sit outside root.
         allow: [APP_ROOT, PKG_ROOT, dir, hostRoot(dir)],

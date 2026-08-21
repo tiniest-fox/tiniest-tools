@@ -889,6 +889,58 @@ async function openRoute(
 }
 
 /**
+ * Why a design will not load, in the words of whatever refused it.
+ *
+ * The frame already knows that a module failed, and knows nothing else: a 500 on
+ * a dynamic import reaches the importer as *"Failed to fetch dynamically
+ * imported module"* and no more, because the browser will not hand a script's
+ * error body to the script that asked for it. The sentence worth reading —
+ * which import, from which file, at which line — has only ever existed on this
+ * side. It went to the terminal, and it went into Vite's error overlay, which is
+ * off here because a broken cell was painting itself over the whole gallery.
+ *
+ * So the frame asks instead. `transformRequest` re-runs the pipeline for that
+ * one module and throws whatever the plugin threw, which is where the missing
+ * specifier and its line number are.
+ *
+ * **A routine question, not an emergency.** `.atelier/CLAUDE.md` says a round
+ * reaching into live code is expected to stop rendering once the app moves far
+ * enough, and calls that the price of it having been accurate on the day it was
+ * made. This route exists so that a round which has reached that day can say so
+ * in the cell, rather than the gallery going dark over it.
+ *
+ * **It answers about the design's own module and no further.** A design that
+ * transforms cleanly while something it imports does not is reported as no
+ * reason at all, and the frame keeps the browser's wording. Following the
+ * import graph to find the real culprit is a build, and the answer would arrive
+ * long after the person had read the terminal.
+ */
+async function whyRoute(
+  dir: string,
+  server: ViteDevServer,
+  id: string,
+  res: ServerResponse,
+): Promise<void> {
+  const found = findDesign(withProof(dir, discover(dir)), id)
+  if (found === null) {
+    sendJson(res, 404, { ok: false, error: `no such design: ${id}` })
+    return
+  }
+
+  try {
+    await server.transformRequest(fsUrl(found.design.file))
+    // It transforms now. Either the file was fixed between the frame's failure
+    // and this question, or what broke was never this module.
+    sendJson(res, 200, { ok: true, reason: null })
+  } catch (err) {
+    // A 200 carrying the bad news, because the *asking* worked. A 500 here would
+    // make the frame fall back to the browser's wording, which is the wording
+    // this route exists to replace.
+    sendJson(res, 200, { ok: true, reason: messageOf(err) })
+  }
+}
+
+/**
  * Output folders live alongside designs, so saving a JSON or a PNG must not
  * look like the design set changed.
  */
@@ -981,6 +1033,120 @@ function watchCatalogue(dir: string, server: ViteDevServer, resurvey: () => void
  * .atelier directory: exposes the design manifest, keeps it live as files come
  * and go, and handles saves.
  */
+/**
+ * The `/__atelier/*` surface, mounted in one place.
+ *
+ * Its own function because `configureServer` had grown past what the lint rule
+ * allows in one body, and that is a fair reading of it: the watcher wiring it
+ * still holds and the routes below are two different jobs that happened to
+ * share a hook.
+ */
+function mountRoutes(
+  server: ViteDevServer,
+  dir: string,
+  onSaved: OnSaved,
+  openWorktree: OpenWorktree,
+): void {
+  /*
+   * Which `.atelier` this server is serving, for anything deciding whether to
+   * attach to it rather than boot its own.
+   *
+   * Identity rather than liveness, and that is the whole point of the route:
+   * the record under `.cache/` that names this port is a hint, a crash strands
+   * it, and the OS reuses ports freely. Answering "something is listening" is
+   * not enough — attaching to another repo's gallery would read the wrong
+   * designs and report them confidently.
+   */
+  server.middlewares.use('/__atelier/whoami', (_req, res) => {
+    res.statusCode = 200
+    res.setHeader('content-type', 'application/json')
+    res.setHeader('cache-control', 'no-store')
+    res.end(JSON.stringify({ atelier: true, dir }))
+  })
+  /*
+   * The other checkouts of this repository, and a way into them.
+   *
+   * A gallery is bound to one checkout — see `src/lib/worktrees.ts` — so the
+   * chrome switches between galleries rather than merging them, and these two
+   * routes are the whole of what it needs: which checkouts there are, and the
+   * URL of the one you picked.
+   */
+  server.middlewares.use('/__atelier/worktrees', (req, res, next) => {
+    if (req.method !== 'GET') {
+      next()
+      return
+    }
+    void worktreesRoute(dir, res)
+  })
+  server.middlewares.use('/__atelier/open', (req, res, next) => {
+    if (req.method !== 'POST') {
+      next()
+      return
+    }
+    // Answers its own failures with a 500 body, like `save` above.
+    void openRoute(dir, openWorktree, req, res)
+  })
+  // What the frame cannot see for itself — see `whyRoute`. `?d=`, the same
+  // spelling the preview route uses for the same thing.
+  server.middlewares.use('/__atelier/why', (req, res, next) => {
+    if (req.method !== 'GET') {
+      next()
+      return
+    }
+    const id = new URL(req.url ?? '', 'http://localhost').searchParams.get('d') ?? ''
+    void whyRoute(dir, server, id, res)
+  })
+  /*
+   * The user's own words, reaching the record without an agent retyping them.
+   *
+   * The one route here that writes something a person wrote. Everything else
+   * the chrome sends is state it was handed — values it rendered, a checkout it
+   * was told about — and this is the gap `notes/2026-08/field-survey.md` named:
+   * `notes.md` was writable only through the CLI, so what the user said reached
+   * it second-hand or not at all.
+   */
+  server.middlewares.use('/__atelier/note', (req, res, next) => {
+    if (req.method !== 'POST') {
+      next()
+      return
+    }
+    // Answers its own failures with a 500 body, like `save` and `open`.
+    void noteRoute(dir, req, res)
+  })
+  /*
+   * Reading the record, and marking a line dealt with.
+   *
+   * The pair that turns `notes.md` from a sink into a surface. Both POST, even
+   * the read: it takes a design id in a body rather than a query, which keeps
+   * the ref-resolving identical to every other route here and avoids a second
+   * spelling of the same lookup.
+   */
+  server.middlewares.use('/__atelier/notes', (req, res, next) => {
+    if (req.method !== 'POST') {
+      next()
+      return
+    }
+    void notesRoute(dir, req, res)
+  })
+  server.middlewares.use('/__atelier/addressed', (req, res, next) => {
+    if (req.method !== 'POST') {
+      next()
+      return
+    }
+    void addressedRoute(dir, req, res)
+  })
+  server.middlewares.use('/__atelier/preview', previewRoute(dir))
+  server.middlewares.use('/__atelier/save', (req, res, next) => {
+    if (req.method !== 'POST') {
+      next()
+      return
+    }
+    // The handler owns its own failures — it answers 500 rather than
+    // throwing — so nothing here is left to a rejection handler.
+    void save(dir, onSaved, server, req, res)
+  })
+}
+
 export function atelierPlugin({
   dir,
   cssEntry,
@@ -1057,94 +1223,7 @@ export function atelierPlugin({
         rebuild()
       })
 
-      /*
-       * Which `.atelier` this server is serving, for anything deciding whether to
-       * attach to it rather than boot its own.
-       *
-       * Identity rather than liveness, and that is the whole point of the route:
-       * the record under `.cache/` that names this port is a hint, a crash strands
-       * it, and the OS reuses ports freely. Answering "something is listening" is
-       * not enough — attaching to another repo's gallery would read the wrong
-       * designs and report them confidently.
-       */
-      server.middlewares.use('/__atelier/whoami', (_req, res) => {
-        res.statusCode = 200
-        res.setHeader('content-type', 'application/json')
-        res.setHeader('cache-control', 'no-store')
-        res.end(JSON.stringify({ atelier: true, dir }))
-      })
-      /*
-       * The other checkouts of this repository, and a way into them.
-       *
-       * A gallery is bound to one checkout — see `src/lib/worktrees.ts` — so the
-       * chrome switches between galleries rather than merging them, and these two
-       * routes are the whole of what it needs: which checkouts there are, and the
-       * URL of the one you picked.
-       */
-      server.middlewares.use('/__atelier/worktrees', (req, res, next) => {
-        if (req.method !== 'GET') {
-          next()
-          return
-        }
-        void worktreesRoute(dir, res)
-      })
-      server.middlewares.use('/__atelier/open', (req, res, next) => {
-        if (req.method !== 'POST') {
-          next()
-          return
-        }
-        // Answers its own failures with a 500 body, like `save` above.
-        void openRoute(dir, openWorktree, req, res)
-      })
-      /*
-       * The user's own words, reaching the record without an agent retyping them.
-       *
-       * The one route here that writes something a person wrote. Everything else
-       * the chrome sends is state it was handed — values it rendered, a checkout it
-       * was told about — and this is the gap `notes/2026-08/field-survey.md` named:
-       * `notes.md` was writable only through the CLI, so what the user said reached
-       * it second-hand or not at all.
-       */
-      server.middlewares.use('/__atelier/note', (req, res, next) => {
-        if (req.method !== 'POST') {
-          next()
-          return
-        }
-        // Answers its own failures with a 500 body, like `save` and `open`.
-        void noteRoute(dir, req, res)
-      })
-      /*
-       * Reading the record, and marking a line dealt with.
-       *
-       * The pair that turns `notes.md` from a sink into a surface. Both POST, even
-       * the read: it takes a design id in a body rather than a query, which keeps
-       * the ref-resolving identical to every other route here and avoids a second
-       * spelling of the same lookup.
-       */
-      server.middlewares.use('/__atelier/notes', (req, res, next) => {
-        if (req.method !== 'POST') {
-          next()
-          return
-        }
-        void notesRoute(dir, req, res)
-      })
-      server.middlewares.use('/__atelier/addressed', (req, res, next) => {
-        if (req.method !== 'POST') {
-          next()
-          return
-        }
-        void addressedRoute(dir, req, res)
-      })
-      server.middlewares.use('/__atelier/preview', previewRoute(dir))
-      server.middlewares.use('/__atelier/save', (req, res, next) => {
-        if (req.method !== 'POST') {
-          next()
-          return
-        }
-        // The handler owns its own failures — it answers 500 rather than
-        // throwing — so nothing here is left to a rejection handler.
-        void save(dir, onSaved, server, req, res)
-      })
+      mountRoutes(server, dir, onSaved, openWorktree)
     },
   }
 }
