@@ -1,11 +1,12 @@
 import path from 'node:path'
 import type { Browser } from 'playwright'
 import { asString, parseArgs } from '../lib/args.ts'
-import { galleries } from '../lib/galleries.ts'
+import { galleries } from './galleries.ts'
 import { discover, requireAtelierDir } from '../lib/paths.ts'
 import { portFor } from '../lib/port.ts'
 import { clearRunning, findRunning, noteRunning } from '../lib/running.ts'
 import { switchable } from '../lib/worktrees.ts'
+import type { OnSaved } from '../vite/plugin.ts'
 import type { Hooks } from '../vite/server.ts'
 import { startServer } from '../vite/server.ts'
 import { captureDesign } from './shot.ts'
@@ -54,34 +55,24 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   const browser = lazyBrowser()
 
   /*
-   * The Worktree cell's other half.
+   * The picture that goes beside a saved JSON — written for whichever gallery
+   * the save came from.
    *
-   * A gallery is bound to one *checkout*, not one directory — the aliases, the
-   * Tailwind sources and the bare-specifier fallback all come from it, so a
-   * design that imports the branch's components only renders truthfully under a
-   * server booted in the branch's worktree. So the chrome switches between
-   * galleries rather than merging them, and this is what it switches *to*: an
-   * existing one where there is one, a new child where there is not.
+   * A function of the base URL rather than a closure over this server's, because
+   * `galleries` now builds one of these per sibling checkout and holds those
+   * servers in this process. A save made in a sibling's chrome has to photograph
+   * *that* gallery; a hook that captured this URL would quietly shoot the wrong
+   * checkout's design and file it under the right name.
+   *
+   * Saving writes the JSON immediately; the PNG is a best-effort companion so
+   * the saved/ folder stays browsable without running the server.
    */
-  const sisters = galleries((line) => console.log(line))
-
-  const hooks: Hooks = { onOpenWorktree: (root) => sisters.open(root) }
-
-  // Pinned to the checkout rather than to whoever booted first — see `portFor`.
-  // `--port` still wins, because there is no way for this to know that something
-  // else on the machine wants the port it picked.
-  const wanted = Number(asString(flags['port']) ?? portFor(dir))
-
-  const { server, url, port } = await startServer({ dir, port: wanted, hooks })
-
-  // Saving writes JSON immediately; the PNG is a best-effort companion so the
-  // saved/ folder stays browsable without running the server.
-  hooks.onSaved =
+  const savedHook = (baseUrl: string): OnSaved | null =>
     flags['no-shot'] === true
       ? null
       : async ({ designId, values, savedDir, name }) => {
           const { out } = await captureDesign(await browser.get(), {
-            baseUrl: url,
+            baseUrl,
             designId,
             values,
             width: 1280,
@@ -101,6 +92,29 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
           })
           return out
         }
+
+  /*
+   * The Worktree cell's other half.
+   *
+   * A gallery is bound to one *checkout*, not one directory — the aliases, the
+   * Tailwind sources and the bare-specifier fallback all come from it, so a
+   * design that imports the branch's components only renders truthfully under a
+   * server booted in that branch's worktree. So the chrome switches between
+   * galleries rather than merging them, and this is what it switches *to*: an
+   * existing one where there is one, a server held here where there is not.
+   */
+  const sisters = galleries((line) => console.log(line), savedHook)
+
+  const hooks: Hooks = { onOpenWorktree: (root) => sisters.open(root) }
+
+  // Pinned to the checkout rather than to whoever booted first — see `portFor`.
+  // `--port` still wins, because there is no way for this to know that something
+  // else on the machine wants the port it picked.
+  const wanted = Number(asString(flags['port']) ?? portFor(dir))
+
+  const { server, url, port } = await startServer({ dir, port: wanted, hooks })
+
+  hooks.onSaved = savedHook(url)
 
   // The *resolved* port, which `startServer` reads off the listening socket. The
   // requested one is not the same thing — `strictPort` is false, so a busy 4321
@@ -153,9 +167,16 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
     // a server on its way down. A crash still strands it, which is why the probe
     // confirms identity rather than trusting the file.
     clearRunning(dir)
-    // Only the ones this process started. A gallery it merely attached to
+    // Only the ones this process opened. A gallery it merely attached to
     // belongs to whoever ran it and outlives this one.
-    sisters.closeAll()
+    //
+    // Awaited, unlike the kill it replaces. A signalled child was fire-and-
+    // forget — the parent exited without waiting, and anything slow to die was
+    // re-parented to init and became unkillable by every later `dev`, since
+    // `closeAll` only ever knew what the current process had spawned. These are
+    // servers in this heap, so closing them is something this process can
+    // actually finish.
+    await sisters.closeAll()
     await browser.close()
     await server.close()
     process.exit(0)
