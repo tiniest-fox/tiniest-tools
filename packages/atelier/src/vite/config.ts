@@ -102,6 +102,23 @@ function writeEntryCss(dir: string, userConfig: UserConfig): string {
     ...extra,
     '@import "tailwindcss";',
     /*
+     * Never the cache, and this is the mistake below rather than a new one.
+     *
+     * The extension filter is what keeps `saved/*.json` and `.shots/*.png` out,
+     * and it does nothing here: `.cache/vite/deps/` is pre-bundled *JavaScript*
+     * and matches exactly. So Tailwind was scanning Vite's own output and
+     * regenerating this stylesheet every time the optimizer rewrote a dep,
+     * which reaches an idle gallery as an `hmr update` every few seconds. The
+     * churn scales with how much the host's designs import, which is backwards
+     * — the busier the repo, the worse it gets.
+     *
+     * Its own line rather than an exclusion paired with the glob below, because
+     * `@source not` applies to the whole set. That also covers a host that
+     * aliases `.atelier` itself and so sends it through `hostSources` a second
+     * time, where a paired exclusion would miss the duplicate.
+     */
+    `@source not ${JSON.stringify(`${dir}/.cache/**`)};`,
+    /*
      * The design files, and only those.
      *
      * Pointing Tailwind at the whole directory swept in `saved/*.json` and
