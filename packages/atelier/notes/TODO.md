@@ -308,41 +308,6 @@ is why the seeded wrapper takes the simple version and says so.
 
 **Settles when:** an entry with internal state is worth sweeping and loses it on every move.
 
-## The chrome imports every design into its own document, and wears its CSS
-
-`app/main.tsx` calls `loaders[design.id]()` in the gallery's own page to read `controls`,
-`meta` and `specimens` before it lays anything out. Nothing renders there — but importing a
-module executes it, and executing a design that imports a global stylesheet injects that
-stylesheet into the chrome. Found in a host repo whose designs import the game's `app.css`:
-both sheets declare `:root { --ink; --panel }` and a `body` rule, the design's arrives second,
-and the whole tool comes up in the host's palette and font.
-
-Invisible in this repo because every round here imports `@app/chrome.css` — the chrome's own
-stylesheet — so leaking it changes nothing. `references/existing-code.md` steers a host
-straight into it: a live component carries its stylesheet through the import graph, which is
-exactly the advice that makes the chrome wear it.
-
-The channel is half-built. `app/frame.tsx` already posts `atelier:controls` up; it is declared
-in the protocol and handled in `parseMessage`, and nothing in the chrome consumes it. It also
-posts the key as `id` where `parseMessage` requires `designId` and returns null without it, so
-that message has never once been delivered — which is how it stayed unnoticed.
-
-Widening it to carry `meta` and the specimen descriptors is small, and the chrome needs no
-`render`, so it is all cloneable. The work is the ordering: the chrome sizes the grid from the
-specimen count *before* it opens a frame, so over the wire it has to open one frame per design
-and re-lay when that frame says it is four widgets. `main.tsx` defends the current arrangement
-as avoiding a flash of defaults — that probably inverts, since the frame already reconciles
-values against the manifest and the chrome can send stored values raw at the handshake.
-
-`app/lib/catalogue.ts` loads host components and the wrapper into the parent the same way, and
-needs the same treatment or the catalogue stays dirty.
-
-A design can work around it by importing the sheet `?inline` and rendering it, which is what
-that host now does. A host whose *component* imports its own CSS cannot — the design does not
-own that import.
-
-**Settles when:** a host repo hits this where the design cannot control the import form.
-
 ## `?s=` does not survive the load, so knob state is not addressable
 
 `CLAUDE.md` and `docs/terms.md` both promise `?s=` carries a specific set of knob values, and

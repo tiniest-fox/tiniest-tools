@@ -5,7 +5,7 @@ import './surface.css'
 import './chrome.css'
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { catalogue, loaders, studies } from 'virtual:atelier-manifest'
+import { catalogue, studies } from 'virtual:atelier-manifest'
 import {
   controlAt,
   defaults,
@@ -18,7 +18,7 @@ import {
   writeValue,
   type Controls,
   type Meta,
-  type Specimens as SpecimenMap,
+  type SpecimenDeclarations as SpecimenMap,
   type Values,
 } from './lib/controls'
 import { resolveRound, resolveDesign } from './lib/refs'
@@ -36,7 +36,7 @@ import { useElementSize } from './lib/useElementSize'
 import { exported } from './lib/exported'
 import { fetchWorktrees, openWorktree, type Worktree } from './lib/worktrees'
 import { CATALOGUE } from './lib/frameUrl'
-import { entryValues, hasWrapper, loadEntry } from './lib/catalogue'
+import { entryMarks, entryValues, hasWrapper } from './lib/catalogue'
 import {
   CatalogueBlocked,
   CatalogueBroken,
@@ -46,6 +46,7 @@ import {
 } from './ui/Catalogue'
 import { Trail } from './ui/header/Trail'
 import { Grid } from './ui/Grid'
+import { Reader } from './ui/Reader'
 import { Header, type Screen } from './ui/header/Header'
 import { StudiesIndex } from './ui/Index'
 import { ProofIndex } from './ui/Proof'
@@ -307,45 +308,56 @@ function App() {
     storePrefs({ viewport, zoom, tweaks })
   }, [viewport, zoom, tweaks])
 
-  // Read each design's control manifest up front so previews render with the
-  // user's stored tweaks rather than flashing defaults first.
-  //
-  // `controlsMap` is both read and written here, so this re-enters once per load
-  // it finishes — and each pass then skips everything already in hand. The seed
-  // is applied at most once whatever happens, which is what `seeded` is for.
+  /*
+   * What each design declares, as the reader finds it out.
+   *
+   * The panel, the cell's name and claim, and the number of frames a design opens
+   * are all read off these, so the chrome holds them before it lays anything out —
+   * which is why they arrive from a document that draws nothing rather than from
+   * the frames that draw. **This is not the chrome importing designs any more.**
+   * It used to be, and importing a module is executing it: a design that pulls in a
+   * stylesheet — or imports a live component that pulls in its own — injected that
+   * stylesheet here, into the gallery's document, and the tool came up in the host
+   * repo's palette. `app/lib/declare.ts` is the whole argument.
+   *
+   * Values are still settled here rather than sent, because they are the chrome's
+   * own business: what is stored, what a `?s=` link asked for, and what the
+   * manifest will still accept. The seed is applied at most once whatever order
+   * the declarations arrive in, which is what `seeded` is for.
+   */
   useEffect(() => {
-    if (!round) return undefined
-    let cancelled = false
-    for (const design of round.designs) {
-      if (controlsMap[design.id]) continue
-      loaders[design.id]?.()
-        .then((mod) => {
-          if (cancelled) return
-          const controls = (mod['controls'] ?? {}) as Controls
-          const seed = !seeded.current && url.design === design.id ? url.seed : null
-          if (seed) seeded.current = true
-          setControlsMap((prev) => ({ ...prev, [design.id]: controls }))
-          setMetaMap((prev) => ({ ...prev, [design.id]: mod['meta'] ?? {} }))
-          // Read here rather than over the wire for the same reason `controls`
-          // is: the chrome has to know how many things a design produces before
-          // it can lay any of them out, and the module is already in hand.
-          setSpecimensMap((prev) => ({
-            ...prev,
-            [design.id]: mod['specimens'] as SpecimenMap | undefined,
-          }))
-          setValuesMap((prev) => ({
-            ...prev,
-            [design.id]: reconcile(controls, seed ?? loadValues(design.id)),
-          }))
-        })
-        .catch(() => {
-          /* the frame surfaces the real error with a stack */
-        })
+    function onMessage(event: MessageEvent) {
+      const message = parseMessage(event.data)
+      if (message === null || message.type !== 'atelier:declared') return
+      const { designId, controls, meta, specimens } = message
+      const seed = !seeded.current && url.design === designId ? url.seed : null
+      if (seed) seeded.current = true
+      setControlsMap((prev) => ({ ...prev, [designId]: controls }))
+      setMetaMap((prev) => ({ ...prev, [designId]: meta }))
+      setSpecimensMap((prev) => ({ ...prev, [designId]: specimens }))
+      /*
+       * Whatever is already held outranks what this would open on: a knob the user
+       * has moved is stored the moment it moves, and a re-declaration — a second
+       * round read, a reader remounted — must not walk it back.
+       *
+       * A catalogue entry opens on what its props type implies rather than on
+       * anything stored, which is `entryValues`' whole subject: optional and empty
+       * means the prop is *unsent*, and that is the component's own picture.
+       */
+      setValuesMap((prev) =>
+        prev[designId] === undefined
+          ? {
+              ...prev,
+              [designId]: designId.startsWith(CATALOGUE)
+                ? entryValues(controls)
+                : reconcile(controls, seed ?? loadValues(designId)),
+            }
+          : prev,
+      )
     }
-    return () => {
-      cancelled = true
-    }
-  }, [round, controlsMap, url.design, url.seed])
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [url.design, url.seed])
 
   /*
    * Manifest problems the frame found — a default that is not one of its own
@@ -730,30 +742,36 @@ function App() {
   const catCardId = catEntry === null || blockedEntry !== null ? null : CATALOGUE + catEntry
 
   /*
-   * The gallery derives an entry's controls itself rather than waiting for its frame to
-   * announce them, which is what it already does for a design: the effect above imports
-   * the design module for its `controls` export. Same reason — the panel has to be able
-   * to draw before, and independently of, the iframe that shows the thing.
+   * An entry's controls come down the same wire a design's do, and for the sharper
+   * version of the same reason: an entry *is* a component out of the host's own
+   * source, so the stylesheet it carries through the import graph is the one thing a
+   * design could never work around. The panel still draws before, and independently
+   * of, the iframe showing the thing — the reader is not the frame.
+   *
+   * What is left here is what the manifest already knew. Marks are derived from the
+   * entry rather than from the module, so deriving them locally is both cheaper and
+   * more honest than putting them on the wire — and it fixes a small stale: an entry
+   * that failed to load used to leave the previous entry's marks beside it.
    */
   useEffect(() => {
-    if (catEntry === null || catCardId === null) return undefined
-    if (controlsMap[catCardId]) return undefined
-    let cancelled = false
-    void loadEntry(catEntry).then((entry) => {
-      if (cancelled) return
-      setControlsMap((prev) => ({ ...prev, [catCardId]: entry.controls }))
-      setMarks(entry.marks)
-      setCatBroke(null)
-      // Only where nothing is held yet: a saved or linked state is the user's answer to
-      // the same question and outranks the one derivation would have opened on.
-      setValuesMap((prev) =>
-        prev[catCardId] === undefined ? { ...prev, [catCardId]: entry.values } : prev,
-      )
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [catEntry, catCardId, controlsMap])
+    const entry = catEntry === null ? undefined : catalogue.find((one) => one.id === catEntry)
+    setMarks(entry === undefined ? {} : entryMarks(entry))
+    // Cleared by the entry changing, so an old failure never explains a new component.
+    setCatBroke(null)
+  }, [catEntry])
+
+  /*
+   * Everything the reader is asked to declare: the round on screen, plus the
+   * catalogue entry if you are standing on one. One list and one document — the
+   * reader tells the two apart by the `cat:` prefix, exactly as `frameUrl` does.
+   */
+  const declaring = useMemo(
+    () =>
+      catCardId === null
+        ? designs.map((one) => one.id)
+        : [...designs.map((one) => one.id), catCardId],
+    [designs, catCardId],
+  )
   /*
    * The review pass: pin mode, the pins dropped so far, and the one being written.
    *
@@ -1663,6 +1681,10 @@ function App() {
           </div>
         )}
       </div>
+
+      {/* Nothing to see. It executes the designs so this document does not have
+          to — `app/ui/Reader.tsx`, and `app/lib/declare.ts` for why. */}
+      <Reader ids={declaring} />
     </div>
   )
 }

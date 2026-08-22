@@ -315,6 +315,19 @@ export type Specimen = {
 
 export type Specimens = Record<string, Specimen>
 
+/**
+ * A specimen set with the drawing taken out — every specimen minus its `render`.
+ *
+ * What the *chrome* holds. It lays a set out, captions it and sizes the grid from
+ * it, and it never draws one: the frames do that, each in its own document. So
+ * the one field it cannot use is also the one field that cannot cross
+ * `postMessage`, and dropping it is what lets the declarations travel as data.
+ *
+ * `Specimens` is assignable to this, which is the point — the frame keeps handing
+ * `specimensOf` the real thing and nothing about that path changes.
+ */
+export type SpecimenDeclarations = Record<string, Omit<Specimen, 'render'>>
+
 /** A widget's frame with every default filled in, or null for a page. */
 export type ResolvedFrame = { width: number; ground: string | null; pad: number }
 
@@ -402,7 +415,10 @@ export type SpecimenCell = {
   drop: readonly string[]
 }
 
-export function specimensOf(meta: Meta | undefined | null, specimens: Specimens | undefined) {
+export function specimensOf(
+  meta: Meta | undefined | null,
+  specimens: SpecimenDeclarations | undefined,
+) {
   // `widgetFrameOf`, so a design declaring `frame: 'fit'` does not hand a
   // width-less frame down to specimens that need one. Fit is a page-shaped
   // answer for this purpose: the sheet has no number to lay a track out at, so

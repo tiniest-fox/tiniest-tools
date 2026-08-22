@@ -29,14 +29,39 @@
  */
 export const CATALOGUE = 'cat:'
 
+function address(params: URLSearchParams): string {
+  const doc = (window as { __atelierFrameDoc?: unknown }).__atelierFrameDoc
+  return typeof doc === 'string'
+    ? `${doc}#${params.toString()}`
+    : `/frame.html?${params.toString()}`
+}
+
 export function frameUrl(designId: string, specimen: string | null): string {
   const params = designId.startsWith(CATALOGUE)
     ? new URLSearchParams({ cat: designId.slice(CATALOGUE.length) })
     : new URLSearchParams({ d: designId })
   if (specimen !== null) params.set('i', specimen)
+  return address(params)
+}
 
-  const doc = (window as { __atelierFrameDoc?: unknown }).__atelierFrameDoc
-  return typeof doc === 'string'
-    ? `${doc}#${params.toString()}`
-    : `/frame.html?${params.toString()}`
+/**
+ * The reader: this same document, asked for declarations instead of a picture.
+ *
+ * The chrome needs a design's `controls`, `meta` and `specimens` before it can lay
+ * anything out — how many frames a design opens is read off its specimen set — and
+ * the only way to know them is to execute the module. Doing that in the chrome's
+ * own document means wearing whatever the design imports: a host component carries
+ * its stylesheet through the import graph, and a `:root` rule in it repaints the
+ * tool. So the execution happens here instead, in a document with nothing in it,
+ * and the declarations come back over `postMessage`.
+ *
+ * `frame.html` rather than a document of its own, because `atelier export` inlines
+ * exactly two of these and hands the frame out as one shared blob — a third entry
+ * would be a third build and a second blob for a page that draws nothing.
+ *
+ * Ids travel in the address rather than in a message, so the reader needs no
+ * handshake to know its work: it is one document per round and it starts on load.
+ */
+export function readerUrl(ids: readonly string[]): string {
+  return address(new URLSearchParams({ declare: ids.join(',') }))
 }

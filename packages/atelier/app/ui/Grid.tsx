@@ -8,7 +8,7 @@ import {
   type Meta,
   type ResolvedFrame,
   type SpecimenCell,
-  type Specimens,
+  type SpecimenDeclarations,
   type Values,
 } from '../lib/controls'
 import { useElementSize } from '../lib/useElementSize'
@@ -189,7 +189,7 @@ export function Grid({
 }: {
   designs: ManifestDesign[]
   metaMap: Record<string, Meta>
-  specimensMap: Record<string, Specimens | undefined>
+  specimensMap: Record<string, SpecimenDeclarations | undefined>
   controlsMap: Record<string, Controls>
   valuesMap: Record<string, Values>
   activeId: string | null
@@ -259,7 +259,18 @@ export function Grid({
               </div>
             </div>
 
-            {set ? (
+            {/*
+             * Nothing is opened until the design has said what it is.
+             *
+             * How many frames a cell holds is read off the specimen set, so drawing
+             * before the declaration lands means guessing one — and the guess is a
+             * single frame, which is wrong for every design that produces four. It
+             * would mount, be replaced a beat later, and a specimens-only design
+             * would render its own "no default export" in the meantime. The text
+             * above needs none of this: name, claim and basename are in the
+             * manifest already, so the cell is never blank while it waits.
+             */}
+            {metaMap[design.id] === undefined ? null : set ? (
               <SpecimenPreview
                 designId={design.id}
                 values={valuesMap[design.id] ?? {}}

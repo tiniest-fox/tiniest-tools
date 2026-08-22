@@ -1,4 +1,4 @@
-import type { Controls, Primitive, Values } from './controls'
+import type { Controls, Meta, Primitive, SpecimenDeclarations, Values } from './controls'
 import type { Anchor, Placed, PinRead } from './pin'
 
 /**
@@ -26,8 +26,29 @@ export type AtelierMessage =
    * edit itself, so the two sides cannot fight over the rest.
    */
   | { type: 'atelier:set'; designId: string; path: string; value: Primitive }
-  /** frame → chrome: the manifest it loaded, once the module resolved. */
-  | { type: 'atelier:controls'; designId: string; controls: Controls }
+  /**
+   * reader → chrome: what a design declares about itself, once its module resolved.
+   *
+   * The chrome's whole layout is a function of these — the panel is derived from
+   * `controls`, the cell's name and claim from `meta`, and how many frames a design
+   * opens from `specimens` — so it has to hold them *before* it opens a frame. It
+   * used to get them by importing the design module itself, which is what made it
+   * wear the design's stylesheet; `readerUrl` is where that moved and why.
+   *
+   * `specimens` arrives without its `render`, which is both what the chrome wants
+   * and the only part of a declaration that could not travel. Everything else is
+   * data by type: an option's value is a string or a bundle of primitives, so a
+   * manifest clones. A design that lies to that type is reported as a lint issue
+   * rather than dropped, since a design with no panel and no explanation is the
+   * failure this protocol is least able to describe.
+   */
+  | {
+      type: 'atelier:declared'
+      designId: string
+      controls: Controls
+      meta: Meta
+      specimens?: SpecimenDeclarations
+    }
   /**
    * frame → chrome: the design threw. `fatal` means nothing is on screen.
    *
@@ -145,9 +166,24 @@ export function parseMessage(data: unknown): AtelierMessage | null {
         : null
     }
 
-    case 'atelier:controls': {
+    case 'atelier:declared': {
       const controls = data['controls']
-      return isRecord(controls) ? { type, designId, controls: controls as Controls } : null
+      const meta = data['meta']
+      const specimens = data['specimens']
+      return isRecord(controls) && isRecord(meta)
+        ? {
+            type,
+            designId,
+            controls: controls as Controls,
+            meta,
+            ...(isRecord(specimens)
+              ? { specimens: specimens as SpecimenDeclarations }
+              : /* A design that produces exactly itself declares no set at all,
+                   and `specimensOf` reads undefined as that. An empty object
+                   would read as a set with nothing in it. */
+                {}),
+          }
+        : null
     }
 
     case 'atelier:error':

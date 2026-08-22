@@ -11,6 +11,7 @@ import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { loaders } from 'virtual:atelier-manifest'
 import { loadEntry } from './lib/catalogue'
+import { declareAll, declaring } from './lib/declare'
 import { CATALOGUE } from './lib/frameUrl'
 import { isRecord } from './lib/json'
 import {
@@ -224,7 +225,6 @@ function loadCatalogue(id: string, sink: Sink): () => void {
       sink.setValues((prev) =>
         reconcile(controls, Object.keys(prev).length > 0 ? prev : initialFromUrl),
       )
-      parent.postMessage({ type: 'atelier:controls', designId: CATALOGUE + id, controls }, '*')
     })
     .catch((err: Error) => {
       if (cancelled) return
@@ -298,7 +298,6 @@ function loadDesign(id: string, sink: Sink): (() => void) | undefined {
       sink.setValues((prev: Values) =>
         reconcile(controls, Object.keys(prev).length > 0 ? prev : initialFromUrl),
       )
-      parent.postMessage({ type: 'atelier:controls', id, controls }, '*')
     })
     .catch((err: Error) => {
       if (cancelled) return
@@ -935,11 +934,28 @@ function AllSpecimens({ loaded, props }: { loaded: Loaded; props: Record<string,
   )
 }
 
-const root = document.getElementById('root')
-if (!root) throw new Error('frame.html has no #root to render into')
+/*
+ * Two documents wearing one name, told apart by the address.
+ *
+ * `?declare=<ids>` is the reader: it imports the designs it was given, posts what
+ * each one declares, and mounts nothing. `app/lib/declare.ts` has the argument for
+ * why that work is not done in the chrome. Everything else is a frame drawing one
+ * design, which is what this file otherwise is.
+ *
+ * Sharing the document is what keeps it free: `atelier export` builds exactly two
+ * entries and hands this one out as a single blob, so a reader of its own would be
+ * a third build and a second blob for a page with nothing on it.
+ */
+const asked = declaring(params)
+if (asked === null) {
+  const root = document.getElementById('root')
+  if (!root) throw new Error('frame.html has no #root to render into')
 
-createRoot(root).render(
-  <StrictMode>
-    <Frame />
-  </StrictMode>,
-)
+  createRoot(root).render(
+    <StrictMode>
+      <Frame />
+    </StrictMode>,
+  )
+} else {
+  declareAll(asked)
+}
