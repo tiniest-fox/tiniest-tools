@@ -457,3 +457,27 @@ export type Props<T extends Controls> = {
  * generated version the path of least resistance.
  * ------------------------------------------------------------------------- */
 export * from 'atelier/colour'
+
+/**
+ * The wireframe kit — `Wireframe`, `WireOverlay`, `WireSteps`, `WirePicker`,
+ * `WireCheck`, `WireField`, `WireButton`, `WireBox`, `WireDevice`, plus `WireNote`
+ * and `WireAsk` for annotation and the `wireOverlay`/`wireSteps`/`wirePicker`/
+ * `wireNotes` manifest fragments.
+ *
+ * Re-exported here for the same one-import reason as the rest, and aliased by
+ * `atelier dev` for a reason of its own: the components import their stylesheet,
+ * and the vendored borders and font resolve relative to it.
+ *
+ * **A wireframe is a fidelity, not a shortcut.** Reach for it when the round's
+ * question is structure, flow or hierarchy and the treatment is the control you
+ * are holding still — and not when the treatment *is* the question, where a
+ * detail left rough reads as the direction being wrong rather than as unfinished.
+ * `references/wireframe.md` in the skill is the whole of when to use it.
+ *
+ * The kit is deliberately smaller than the twenty-odd parts a mature wireframe
+ * tool ships, because **every part here absorbs a silent failure** — a state the
+ * harness cannot see, a platform default a utility layer deleted, a specificity
+ * collision. A part with no gotcha behind it is a `<div>` and some Tailwind, and
+ * wrapping that trades an API every agent knows for one it does not.
+ */
+export * from 'atelier/wire'

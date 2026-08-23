@@ -17,14 +17,17 @@ import {
   frameOf,
   isControl,
   optionsOf,
+  propsOf,
   type Bundle,
   type ColorOptions,
   type Control,
   type Controls,
   type Meta,
   type Options,
+  type Values,
 } from './controls'
 import type { InjectReport } from './inject'
+import type { WireDeclared } from './wireReport'
 
 function isColor(value: string): boolean {
   // `atelier shot` runs this in a real browser, but a manifest can also be
@@ -498,6 +501,75 @@ export function checkTweaks(controls: Controls, paths: readonly string[]): strin
   return paths
     .filter((path) => controlAt(controls, path) === null)
     .map((path) => `useTweak("${path}") names no knob in this manifest — the write would throw`)
+}
+
+/**
+ * The wireframe kit, against the manifest it says it is driving.
+ *
+ * Two failures, and both are the class this whole file exists for — the design
+ * renders, the picture looks right, and the thing that is wrong is a
+ * disagreement no screenshot can show.
+ *
+ * **A part whose value disagrees with its knob.** `<WireDialog open={x} knob="modal">`
+ * is handed a value and told a path, and nothing in the type system says the two
+ * are the same thing. Pass a `useState` boolean and the panel says one thing while
+ * the screen shows another, the saved handoff records the panel's, and both halves
+ * are behaving — which is exactly why `SKILL.md` forbids it and why nothing
+ * previously reported it. The knob sweep catches it eventually, by finding the knob
+ * dead; this catches it on the first render, and says which part.
+ *
+ * **A value that is not in its own `of` map.** `optionName` falls back to the first
+ * option, so a stale or mismatched map renders a plausible wrong answer. That one
+ * the part can see and nothing else can, so it is carried up rather than derived.
+ *
+ * A knob naming nothing is deliberately *not* reported here — every part calls
+ * `useTweak` with its path, so `checkTweaks` already has it, and two messages for
+ * one mistake sends you looking twice.
+ */
+export function checkWire(
+  controls: Controls,
+  values: Values,
+  report: readonly WireDeclared[],
+): string[] {
+  const issues: string[] = []
+  if (report.length === 0) return issues
+  const props = propsOf(controls, values)
+
+  for (const { part, knob, given, unmatched } of report) {
+    if (unmatched !== undefined) {
+      issues.push(
+        `<${part} knob="${knob}"> was given ${JSON.stringify(unmatched)}, which is not a value in ` +
+          `its \`of\` map — the first option is being shown instead. Pass the same options object ` +
+          `the manifest declares`,
+      )
+    }
+
+    // Reported by `checkTweaks` from the `useTweak` side. Saying it twice sends
+    // you looking for two mistakes.
+    if (controlAt(controls, knob) === null) continue
+
+    const [head, inner] = knob.split('.')
+    if (head === undefined) continue
+    const scope = props[head]
+    const held =
+      inner === undefined
+        ? scope
+        : ((scope as Record<string, unknown> | undefined)?.[inner] ?? null)
+    // A bundle reaches the design as an object, and comparing one to the scalar a
+    // part was handed would fire on every correctly-wired enum. Those are out of
+    // scope for this check rather than passing it.
+    if (held !== null && typeof held === 'object') continue
+
+    if (held !== given) {
+      issues.push(
+        `<${part} knob="${knob}"> was given ${JSON.stringify(given)} but the knob holds ` +
+          `${JSON.stringify(held)} — two truths. The value must be the one this design received ` +
+          `as a prop, never local state`,
+      )
+    }
+  }
+
+  return issues
 }
 
 /**

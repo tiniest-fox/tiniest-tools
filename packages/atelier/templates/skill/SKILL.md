@@ -111,6 +111,8 @@ wrong here that no amount of care in the designs recovers from.
 | **choosing, dialling or showing** | between directions | several designs, one altitude | `comparing.md` |
 | | how far in one direction | one design, a generous manifest | `comparing.md` |
 | | every state one thing has to survive | one design exporting `specimens` | `specimens.md` |
+| **finished or wireframe** | the treatment is part of the question | finished — the default, and nothing to do | `comparing.md` |
+| | the question is structure or flow, and treatment is held still | the wireframe kit, inside `<Wireframe>` | `wireframe.md` |
 
 You never declare which space you are in. **Options do.** A knob with `options` offers a
 choice the system already made; a knob without them offers a free value. That is the
@@ -154,6 +156,7 @@ so read it before writing one and again before opening the next.
    |---|---|
    | `example-marketing` | several whole screens compared. Three designs, one round, `frame: 'page'` |
    | `example-field-states` | one part under every input it has to survive. `specimens`, `frame: 'widget'`, a v1 → v2 showing `shared.tsx` carried forward, and a knob declared `when` another is off |
+   | `example-wireframe` | two information architectures at one treatment. The wireframe kit, and every knob an interaction rather than a value |
 
    Read the one that matches what you are about to do. Reading both costs tokens and
    teaches you nothing the other does not.
@@ -257,6 +260,10 @@ so read it before writing one and again before opening the next.
    It works in stages and stops at the first that fails, which is why the output is short:
    a design that did not render has *every* knob look dead, so reporting twenty findings
    for one `TypeError` would bury the only line that matters.
+
+   A design using the wireframe kit is checked further: each part's value is compared
+   against the knob it names, so local state where a prop belongs is caught on the first
+   render rather than by the sweep. `references/wireframe.md` has both messages.
 
    The knob sweep is the part nothing else can do. A knob wired to nothing looks exactly
    like a knob that works until someone drags it — no error, no warning, and a screenshot
@@ -393,7 +400,9 @@ so read it before writing one and again before opening the next.
 
    **Say which knobs are the question**, and which are a detail riding along — the panel
    draws the two identically, so nothing on screen tells them apart.
-   `references/comparing.md` says why that one sentence decides what gets answered.
+   `references/comparing.md` says why that one sentence decides what gets answered. A
+   wireframe round can put it on the design instead, with `WireAsk`, where it survives a
+   context clear — `references/wireframe.md`.
 
    **Write down what they say, as they say it.**
 

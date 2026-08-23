@@ -49,6 +49,16 @@ export const JSX_SHIM = path.join(APP_ROOT, 'lib', 'jsx-inject.ts')
 export const INJECT_RUNTIME = path.join(APP_ROOT, 'lib', 'inject.ts')
 export const TWEAK_RUNTIME = path.join(APP_ROOT, 'lib', 'tweak.ts')
 export const COLOUR_RUNTIME = path.join(APP_ROOT, 'lib', 'colour.ts')
+/**
+ * `WIRE_RUNTIME` is aliased for a third reason again, and the weakest of the
+ * three: it is components rather than state or arithmetic, so a second copy
+ * would render identically. What it carries that a copy would not is the
+ * *stylesheet* — `wire.tsx` imports `wire.css`, which imports the vendored SVG
+ * borders and the font beside it, and those resolve relative to this file. A
+ * design reaching the components any other way gets the markup without the skin,
+ * which is the exact failure the kit's own gate exists to refuse.
+ */
+export const WIRE_RUNTIME = path.join(APP_ROOT, 'lib', 'wire.tsx')
 
 export const DIR = '.atelier'
 

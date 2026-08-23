@@ -32,6 +32,7 @@ import { pinAt, placeAll, type Anchor, type PinAt, type PinRead } from './lib/pi
 import { decodeValues } from './lib/state'
 import { getInjectReport } from './lib/inject'
 import { getTweakReport, TweakContext, type TweakBinding } from './lib/tweak'
+import { getWireReport } from './lib/wireReport'
 import {
   checkControls,
   checkInjection,
@@ -39,6 +40,7 @@ import {
   checkSpecimens,
   checkTags,
   checkTweaks,
+  checkWire,
 } from './lib/validate'
 import './surface.css'
 import 'virtual:atelier-css'
@@ -598,6 +600,7 @@ function Frame() {
           ...checkControls(loaded.controls),
           ...checkTags(loaded.controls, document),
           ...checkTweaks(loaded.controls, getTweakReport()),
+          ...checkWire(loaded.controls, values, getWireReport()),
           ...checkInjection(injection),
         ],
       }

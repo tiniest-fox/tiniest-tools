@@ -34,6 +34,7 @@ import {
   JSX_SHIM,
   PROOF,
   TWEAK_RUNTIME,
+  WIRE_RUNTIME,
   type Design,
   type Round,
 } from '../lib/paths.ts'
@@ -67,6 +68,7 @@ const CSS_ID = 'virtual:atelier-css'
 const INJECT_ID = 'atelier/inject'
 const TWEAK_ID = 'atelier/tweak'
 const COLOUR_ID = 'atelier/colour'
+const WIRE_ID = 'atelier/wire'
 const JSX_ID = 'react/jsx-runtime'
 const JSX_DEV_ID = 'react/jsx-dev-runtime'
 
@@ -1190,6 +1192,10 @@ export function atelierPlugin({
       // arithmetic that disagrees with the design's by a rounding is a
       // discrepancy nobody would ever find.
       if (id === COLOUR_ID) return normalizeId(COLOUR_RUNTIME)
+      // Weaker again — the wireframe parts are stateless, so a second copy would
+      // render the same. It is aliased so the *stylesheet* it imports resolves,
+      // since the vendored borders and font sit relative to that file.
+      if (id === WIRE_ID) return normalizeId(WIRE_RUNTIME)
       if (id === JSX_ID || id === JSX_DEV_ID) {
         return shouldShim(importer, options) ? normalizeId(JSX_SHIM) : undefined
       }
