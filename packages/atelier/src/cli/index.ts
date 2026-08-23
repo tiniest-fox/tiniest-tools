@@ -13,6 +13,7 @@ import { list } from './list.ts'
 import { newStudy } from './new.ts'
 import { note } from './note.ts'
 import { proof } from './proof.ts'
+import { prune } from './prune.ts'
 import { read } from './read.ts'
 import { shot } from './shot.ts'
 
@@ -48,6 +49,10 @@ const HELP = `
                                              generated; configure it with "catalogue" in
                                              .atelier/atelier.config.json
   atelier list                               what exists
+  atelier prune [study|study/round|proof]    what is taking up room, and the only thing
+                     [--derived]             that removes any of it — bare, it just reports
+                                             — --derived frees shots, exports and cache,
+                                               all of which come back on demand
   atelier init                               set up .atelier/ without creating a study
 
   Designs live at .atelier/<month>/<study>/<round>/<design>.tsx
@@ -96,6 +101,7 @@ const COMMANDS: Record<string, Command> = {
   export: exportRound,
   note,
   list,
+  prune,
   init,
 }
 

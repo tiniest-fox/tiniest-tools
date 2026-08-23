@@ -262,8 +262,9 @@ function roundMarks(dir: string): Set<string> {
  * subset of main's and is dropped: there is nothing there to look at, which is
  * the only question this list answers.
  *
- * **No baseline means no filter.** Where `init` gitignored `.atelier/` the main
- * checkout may hold none, and it is then not in the list at all — every other
+ * **No baseline means no filter.** The main checkout may hold no designs at all —
+ * a repo that put `.atelier/` back in its `.gitignore`, or one where nobody has
+ * started a study on main yet — and it is then not in the list. Every other
  * checkout's designs are its own by construction, so there is nothing to hide
  * and this returns what it was given.
  *

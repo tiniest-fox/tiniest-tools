@@ -16,11 +16,15 @@ const EXPORTS = '.exports'
 /**
  * A round as one HTML file that runs anywhere.
  *
- * `.atelier/` is gitignored, so a round is invisible to everyone but the person
- * sitting at that checkout — no PR artifact, no link for a colleague, nothing in
- * the repo's history saying why the page ended up like this. This repo hit that
- * and solved it by hand for itself, by force-adding `.atelier/`; that instinct is
- * right and does not travel to a host repo.
+ * A round is committed, so anyone with the repo can already run it. This is for
+ * everyone else: a reviewer reading a pull request in a browser, someone who has
+ * never installed Node, a client who is never getting a checkout. What they would
+ * otherwise get is screenshots, which is the thing this exists to beat.
+ *
+ * It used to answer a sharper problem — `.atelier/` was gitignored, so a round
+ * reached nobody at all — and the fix for that was to stop ignoring it rather
+ * than to keep building a way out. What remains is the part committing could
+ * never solve, which is everyone without the repo.
  *
  * **It emits the gallery, not a report about the gallery.** The obvious build is a
  * page of screenshots with the claims typed underneath, and it is worse in every
@@ -149,16 +153,19 @@ function passwordFrom(flag: FlagValue | FlagValue[] | undefined): string | null 
  * `.atelier/.exports/` by default, beside `.cache/` and `.log` — the other two
  * things atelier writes for itself at that level.
  *
- * Putting it *inside* the gitignored directory looks like a contradiction, since
- * the command exists because a round trapped in `.atelier/` reaches nobody. It is
- * not one: what is trapped is the round, and this is the copy that leaves. Where
- * a file is born has no bearing on whether it can be attached to a pull request,
- * and being born somewhere predictable means never hunting for the last one
- * through whichever directory the command happened to be run from. It also costs
- * a host repo nothing — `.atelier/` is already ignored, so no new line reaches
- * anyone's `.gitignore`. Nothing prunes it either: `discover` only descends into
- * `YYYY-MM` directories, and `init` prunes inside the skill and the shipped
- * examples and nowhere else.
+ * Being born somewhere predictable means never hunting for the last one through
+ * whichever directory the command happened to be run from. Send it somewhere
+ * deliberate with `--out` when it is going to a person rather than a pull request.
+ *
+ * **`.exports/` is ignored even though `.atelier/` is committed**, and it is the
+ * clearest case for that split: an export is a build of a round, rebuilt whenever
+ * anyone asks, at three-quarters of a megabyte a time. A *sealed* one is worth
+ * naming separately, because committing it looks clever and is not — `seal.ts`
+ * sizes its defence for a review window, and git history has no window.
+ *
+ * `init` never deletes it: that command prunes inside the skill and the shipped
+ * examples and nowhere else. `atelier prune --derived` is what clears it, along
+ * with the shots and the cache, and everything it removes comes back on demand.
  *
  * **The name carries the mode, because the modes are separate artifacts.** They
  * differ only inside — same round, same designs, same size to within a byte — so
@@ -245,9 +252,8 @@ function settled(round: Round): Record<string, Record<string, unknown>> {
  *
  * **The gap this closes.** `notes/2026-08/field-survey.md` specified an export as
  * "the shots, the brief, each design's claim and why, the saved values *and the
- * notes*", and everything but the last shipped. Which meant `.atelier/` being
- * gitignored had a sharper consequence than it looked: a round could be sent to
- * someone, and the argument about it could not. The one thing in a round that
+ * notes*", and everything but the last shipped. So a round could be sent to
+ * someone and the argument about it could not: the one thing in a round that
  * cannot be reconstructed from the files — which direction was liked and why — was
  * the one thing left behind.
  *

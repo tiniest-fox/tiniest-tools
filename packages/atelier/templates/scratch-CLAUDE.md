@@ -75,6 +75,16 @@ round leaves behind once it stops rendering, along with whatever `atelier note`
 recorded — which is the reason to write the note while the picture is still on
 screen rather than after.
 
-`.atelier/` is gitignored by default. A repo that wants to keep the design record
-can commit it deliberately — worth doing when the mockups are the argument for
-how something ended up the way it did. `proof/` is excluded either way.
+**`.atelier/` is committed by default**, because the mockups are the argument for
+how something ended up the way it did, and an argument kept on one person's disk
+is an argument nobody can read. What stays out is everything in here that is not
+that argument: `.shots/`, `.exports/` and `.cache/` are derived and come back on
+demand, `proof/` is a look at existing code and makes no argument, and the
+`example-` studies are shipped by the package rather than written here. A repo
+that would rather keep the whole directory out of git can put `.atelier/` back in
+its `.gitignore`; nothing here will put it back.
+
+`atelier prune` says what is taking up room and is the only thing that removes
+any of it. Nothing runs on a timer and nothing goes by age — a round's value does
+not decay on a schedule, and the ones worth keeping longest are the ones some
+shipped comment points at.

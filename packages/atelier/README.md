@@ -47,11 +47,11 @@ against.
 
 ```
 orkestra/
-  .gitignore                          + .atelier/, and the parts never committed
+  .gitignore                          + the parts of .atelier/ never committed
   .claude/skills/atelier/             the agent's instructions
     SKILL.md                          the entry point — what every round needs
     references/*.md                   read under a condition, not front to back
-  .atelier/                           ignored — all exploration lives here
+  .atelier/                           committed — all exploration lives here
     atelier.ts                        the control manifest's types (generated)
     CLAUDE.md                         what this directory is (generated)
     proof/                            looks at components that already exist
@@ -62,9 +62,17 @@ orkestra/
           quiet-ledger.tsx  ...       the designs
           shared.tsx                  fixtures the round has in common
           saved/    quiet-ledger.json  .png    what you chose
-          .shots/                     agent's review screenshots
+          .shots/                     agent's review screenshots — ignored
         2026-08-02-v2/                the next pass; v1 stays as it was
 ```
+
+The studies are committed because they are the argument for why a screen ended up
+the way it did, and that argument belongs beside the code it explains rather than
+on the disk of whoever happened to run the tool. What stays out of git is
+everything in here that is *not* that argument — the screenshots, the exports, the
+dev server's cache, the proofs, and the examples this package seeds. `atelier
+prune` reports what any of it is costing and is the only thing that deletes it;
+nothing sweeps on a schedule.
 
 Nothing else. No node_modules, no config files, no build step — Vite, React, Tailwind
 and the viewer all stay in this package.

@@ -2,10 +2,12 @@
 
 atelier — a local design harness. `src/` is the CLI and Vite plugin, `app/` is the
 gallery chrome, `templates/` is what gets seeded into a host repo. `.atelier/` is
-scratch space for exploration: gitignored, but **rounds** here are force-added on
-purpose, because this repo's own mockups are the record of how the chrome was decided.
-`.atelier/proof/` is the exception and is never added — it holds throwaway looks at
-components that already exist, and a look argues nothing.
+scratch space for exploration, and it is **committed** — this repo's own mockups are
+the record of how the chrome was decided, and shipped code cites them by path. That
+is the default `init` now writes into a host repo too. What stays out of git is
+everything in there that is not that record: the derived directories, the examples
+this package seeds, and `.atelier/proof/`, which holds throwaway looks at components
+that already exist — a look argues nothing.
 
 The vocabulary is settled and written down once, in `docs/terms.md` — **study → round
 → design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read
@@ -52,9 +54,10 @@ narrate freely — it is a snapshot and its first line says so.
 instinct to branch before committing is wrong here: it buys review that nobody is
 going to do and costs a merge. Commit straight to `main` when asked to commit, and
 do not branch unless the change is one you would genuinely want to abandon whole.
-Force-add a round into `.atelier/` when shipped code cites it — a comment saying
-*settled in `.atelier/…`* that points at an untracked directory is a dead reference
-everywhere but the machine it was written on.
+A round is committed like anything else now, so a comment saying *settled in
+`.atelier/…`* points at something everyone has. Nothing needs force-adding, and
+`git add -f` under `.atelier/` means you are overriding an exclusion that was put
+there on purpose — say why.
 
 `templates/examples/` is seeded into every project's `.atelier/2026-01/` by `init`, and
 those examples are the only shipped code that renders. Nothing in `verify` proves they

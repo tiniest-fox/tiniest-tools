@@ -442,8 +442,9 @@ so read it before writing one and again before opening the next.
    One HTML file holding the round — the real gallery, with the designs live and
    opened on the values that were saved. It needs no Node, no checkout and no
    server, so it can go in a pull request or a message to someone who has never run
-   atelier. `.atelier/` is gitignored, so without this a round is invisible to
-   everyone but you.
+   atelier. The round itself is committed, so a colleague with the repo can already
+   open it; this is for everyone else — a reviewer on the web, someone without a
+   checkout, anyone you would otherwise be sending screenshots to.
 
    It lands in `.atelier/.exports/`, which is ignored like every other derived
    thing here — so it costs the repo nothing and there is nothing to tidy up

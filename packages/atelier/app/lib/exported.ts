@@ -22,10 +22,10 @@ import type { Values } from './controls'
  *
  * **`notes` is the other half of the record, and it was missing.** A round's
  * argument — which direction was liked and why, what was rejected, what is still
- * outstanding — lives in `notes.md`, and `.atelier/` is gitignored, so before this
- * an export could carry every design and none of the reasoning about them. The one
- * thing that cannot be reconstructed from the `.tsx` files was the one thing left
- * behind. Read-only here: there is no server to mark anything against.
+ * outstanding — lives in `notes.md`, and before this an export could carry every
+ * design and none of the reasoning about them. The one thing that cannot be
+ * reconstructed from the `.tsx` files was the one thing left behind. Read-only
+ * here: there is no server to mark anything against.
  */
 export type ExportedNote = {
   index: number
