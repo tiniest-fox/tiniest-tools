@@ -273,3 +273,13 @@ point.
 - It does not replace `specimens`. Every state one part survives is still an inventory.
 - It does not descend into an implementation. `.atelier/` is scratch; a wireframe is further
   from shippable than an ordinary design, not closer.
+- **It does not draw arrows between screens, and it is not going to.** Every wireframing tool
+  ships flow lines because a Balsamiq screen cannot be clicked — the arrow is a drawn claim
+  standing in for behaviour the artifact cannot perform. These designs perform it: the flow
+  is a knob, and `atelier shot --sweep step.value=a,b,c` puts the whole of it on one labelled
+  sheet, generated from the design rather than drawn beside it. A hand-drawn edge is a claim
+  nothing verifies, and it lies silently the day the design moves.
+- **And a round is not a sequence.** `docs/terms.md`: a design is *what you choose between*.
+  Three designs as three screens of a flow is the wrong unit — a flow belongs inside one
+  design, as a knob. That is the reason arrows would do harm rather than merely cost
+  something: the vocabulary would quietly invite the misuse.
