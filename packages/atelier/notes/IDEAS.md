@@ -17,14 +17,12 @@ over frozen rounds.
   blob they copy out and send back, which an agent re-imports into `notes.md`. The pass is
   already a copyable list, so the transport exists — what is new is many passes, each
   needing to say who left it and against which export.
-- `atelier export <ref>` — one self-contained HTML file holding the shots, the brief, each
-  design's claim and why, the saved values and the notes, openable by someone with no Node
-  and no checkout. The survey found nothing else that produces this.
 - A `refs/` directory inside a round for comps, listed by `atelier brief` — the skill says
   to ask for comps and there is nowhere to put them.
-- `atelier land <ref> --print` — the saved values as a constants object, CSS custom
-  properties or a Tailwind fragment. The values are lossless; the components are not, and
-  emitting those invites shipping a mockup.
+- The settled values as **CSS custom properties or a Tailwind fragment**, for a host that
+  keeps its design decisions as tokens rather than in a component. `atelier pick` writes
+  them as a constants object inside the design, which is the right shape for a `.tsx` and
+  the wrong one for a theme file.
 - A principles file seeded per repo for an evaluator to retrieve against. DesignRepair's
   228 do/don't strings are Apache-2.0 and are the shape, though its detection turns out to
   be entirely LLM judgement.

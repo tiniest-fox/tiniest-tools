@@ -190,6 +190,22 @@ plus its own.
 Tweaks persist to `localStorage` as you go. **Save** writes
 `saved/<design>.json` plus a PNG. **Copy link** encodes the whole state in a URL.
 
+## Settling
+
+`atelier pick <design>` writes the design again into a round called `final`, with every
+knob replaced by the value chosen for it — no manifest, no panel, nothing left to adjust.
+It renders like any other design, so what was settled can be looked at rather than
+described, and it reads as one file rather than a mockup plus a JSON file naming values
+you have to go and find. The round's own notes come with it, because the values are only
+half of what was decided.
+
+A settled round sits outside the numbering, so a bare `?p=<slug>` still opens the round
+holding the argument. It is derived from the design and its saved values, and it is
+committed: it records what was chosen when the choosing happened. It is still a design —
+the data is invented and the structure argues rather than being built to be maintained —
+so what carries into production is the layout, the values and the reasoning, never the
+file.
+
 ## Escape hatch
 
 Designs are sandboxed from the host repo by default. To design with real production

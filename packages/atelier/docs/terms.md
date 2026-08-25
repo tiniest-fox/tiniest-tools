@@ -56,6 +56,12 @@ much as stay true about a moment; what makes it wrong is the decision moving and
 staying, which is why `templates/skill/` requires a pick to be updated or removed when
 someone changes their mind.
 
+**A specimen set makes the inventory-or-comparison distinction cost something.** Freezing
+the set is right for an inventory, where every state ships; taking one candidate is right
+for a comparison, where one survived. Nothing can tell them apart, so the person picking
+says which, and `scopes` is what makes the second one honest — the winner's knobs travel
+and the losers' are dropped.
+
 A study settles on one design most of the time, so picking again replaces what is there.
 `--add` is for the study that genuinely settled on two — the notes on
 `.atelier/2026-08/name-claim-why/v1` are the worked case, where a grid and a sheet were
