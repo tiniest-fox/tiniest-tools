@@ -274,7 +274,23 @@ async function explain(id: string, fallback: string): Promise<string> {
 function loadDesign(id: string, sink: Sink): (() => void) | undefined {
   const load = loaders[id]
   if (!load) {
-    sink.setFailure(`Unknown design: ${id || '(none)'}`)
+    /*
+     * Reported as well as drawn, which every other failure here already was.
+     *
+     * `data-atelier-ready` is set only once a design has loaded, so a frame that
+     * never got one is indistinguishable from a slow render — and this was the
+     * single failure that told the CLI nothing at all. An import error goes down
+     * the `report` channel and comes back as `not rendering — …`; a design the
+     * manifest does not hold drew a message on screen that no command reads, so
+     * `atelier check` said *did not signal ready within 15s* and left you with a
+     * timeout to explain rather than an answer.
+     *
+     * Twice, right after a round was created, that is exactly what happened, and
+     * the reason could not be recovered afterwards.
+     */
+    const missing = `Unknown design: ${id || '(none)'}`
+    sink.setFailure(missing)
+    sink.report(missing, true)
     return undefined
   }
   let cancelled = false
