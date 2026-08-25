@@ -12,6 +12,7 @@ import { ensureInit, init } from './init.ts'
 import { list } from './list.ts'
 import { newStudy } from './new.ts'
 import { note } from './note.ts'
+import { pick } from './pick.ts'
 import { proof } from './proof.ts'
 import { prune } from './prune.ts'
 import { read } from './read.ts'
@@ -43,6 +44,9 @@ const HELP = `
                      [--password]            seal it behind a password that ships inside the file
                      [--r2] [--bucket <name>]  publish it, and print the link — via your own wrangler login
                                              — one bucket per owner, named after the git remote
+  atelier pick <design> [--add] [--set k=v]  write the settled design into a round of its
+                                             own, knobs replaced by the chosen values
+                                             — swaps what is there; --add keeps it
   atelier note [ref] "<text>"                write down what was decided, for that brief
   atelier catalogue list                     every component the repo declares, and the
                                              knobs its props types imply — no files, nothing
@@ -99,6 +103,7 @@ const COMMANDS: Record<string, Command> = {
   // Not `export` — a reserved word cannot be a function name. `new: newStudy`
   // above set the same precedent for the same reason.
   export: exportRound,
+  pick,
   note,
   list,
   prune,

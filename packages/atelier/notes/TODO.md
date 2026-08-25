@@ -330,3 +330,23 @@ was reliable. A loose `d` and a loose `p` can disagree, and nothing notices.
 
 **Settles when:** something outside the chrome needs to reach a knob state by URL — a shared
 link to a tweaked design, or a headless check that reads more than `--set` can express.
+
+## The dev gallery never reads `saved/*.json`
+
+`loadValues` (`app/lib/state.ts`) reads `localStorage` and falls back to `exported?.values`,
+and `app/lib/exported.ts` opens with *"Null under `atelier dev`"* — so the fallback only
+exists inside a file `atelier export` built. Saved state comes back from `localStorage`,
+which is per-machine.
+
+The consequence is that a fresh checkout, another machine, or a cleared store opens every
+design at its **defaults**. `exported.ts` already argues why that is wrong, for the export
+case, in words that apply verbatim to a colleague who clones the repo: drawing the defaults
+is *"a picture of a design nobody chose"*. With `?s=` also not surviving a load (below),
+there is currently no route in the dev gallery to the state that was settled on.
+
+`atelier pick` sidesteps it for one design per study by baking the values into a settled
+round, which is why this stopped being urgent rather than stopped being true.
+
+**Settles when:** someone opens a colleague's round and sees the defaults — or a second
+person needs to look at a saved state that has not been picked.
+

@@ -18,7 +18,16 @@
 import type { ManifestStudy } from 'virtual:atelier-manifest'
 
 const MONTH_RE = /^\d{4}-\d{2}$/
-const VERSION_RE = /^v\d+$/
+/**
+ * What the round `atelier pick` writes is called. Exported because the chrome
+ * has to recognise it in two places — this grammar, and the rounds rail, which
+ * sets a word differently from a version number.
+ */
+export const SETTLED = 'final'
+
+// `final` alongside `vN`: see VERSION_RE in `src/lib/paths.ts` for why the
+// settled round sits outside the numbering. The two grammars move together.
+const VERSION_RE = new RegExp(`^(?:v\\d+|${SETTLED})$`)
 
 type Parts = {
   month: string | null

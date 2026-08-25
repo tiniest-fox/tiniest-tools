@@ -21,7 +21,7 @@ import {
   type SpecimenDeclarations as SpecimenMap,
   type Values,
 } from './lib/controls'
-import { resolveRound, resolveDesign } from './lib/refs'
+import { resolveRound, resolveDesign, SETTLED } from './lib/refs'
 import {
   decodeValues,
   loadPass,
@@ -893,6 +893,7 @@ function App() {
         items={study.rounds.map((v) => ({
           id: v.id,
           primary: v.name,
+          keyword: v.name === SETTLED,
           trailing: `${v.designs.length}`,
           title: 'Open this round',
         }))}

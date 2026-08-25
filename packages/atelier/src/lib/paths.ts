@@ -90,6 +90,8 @@ export type Round = {
   /** "v1", "v2" — the round's name, which is not its directory name. */
   name: string
   n: number
+  /** Written by `atelier pick`: what the study settled on, outside the numbering. */
+  final: boolean
   dir: string
   savedDir: string
   shotsDir: string
@@ -155,7 +157,20 @@ const MONTH_RE = /^\d{4}-\d{2}$/
  * The date is optional so that rounds from before it was recorded still load.
  * They file under "Undated" rather than vanishing from the tool.
  */
-const VERSION_RE = /^(?:(\d{4}-\d{2}-\d{2})-)?v(\d+)$/
+/**
+ * A round directory: `2026-08-24-v3`, or `2026-08-24-final`.
+ *
+ * `final` is not a numbered round and is deliberately outside the sequence. A
+ * study's rounds are its attempts, and the one `atelier pick` writes is not an
+ * attempt — it is what the attempts settled on, generated from a design and its
+ * saved values. Keeping it out of the numbering is what stops it becoming
+ * `latest`: a bare `?p=<slug>` still opens the last round somebody worked in,
+ * and the settled one is reached by naming it.
+ *
+ * The cost, the same one `vN` already carries: a design may not be called
+ * `final`, because a segment matching this is read as a round.
+ */
+const VERSION_RE = /^(?:(\d{4}-\d{2}-\d{2})-)?(?:v(\d+)|(final))$/
 const IGNORED_VARIANT = /^(_|shared\.|\.)/
 
 export function currentMonth(now: Date = new Date()): string {
@@ -247,23 +262,26 @@ function readRounds(studyDir: string, studyId: string): Round[] {
     if (!verEnt.isDirectory()) continue
     const match = VERSION_RE.exec(verEnt.name)
     if (match === null) continue
-    const [, stamp, digits] = match
-    if (digits === undefined) continue
-    const n = Number(digits)
+    const [, stamp, digits, settled] = match
+    const final = settled !== undefined
+    if (digits === undefined && !final) continue
+    const n = Number(digits ?? 0)
+    const name = final ? 'final' : `v${n}`
 
     const roundDir = path.join(studyDir, verEnt.name)
     // The id names the round, not the directory holding it. A dated id would put
     // the date in every URL and every saved JSON, and re-dating a round by
     // renaming its directory would strand both.
-    const roundId = `${studyId}/v${n}`
+    const roundId = `${studyId}/${name}`
 
     const designs = designsIn(roundDir, roundId)
     if (designs.length === 0) continue
 
     rounds.push({
       id: roundId,
-      name: `v${n}`,
+      name,
       n,
+      final,
       // A round is self-contained: its own designs, its own saved state, its own
       // shots. Nothing at the study level to keep in step.
       dir: roundDir,
@@ -274,7 +292,9 @@ function readRounds(studyDir: string, studyId: string): Round[] {
     })
   }
 
-  return rounds.toSorted((a, b) => a.n - b.n)
+  // Numbered rounds in order, then the settled one — which is last on the shelf
+  // without being `latest`, because `discover` reads that off the numbers below.
+  return rounds.toSorted((a, b) => Number(a.final) - Number(b.final) || a.n - b.n)
 }
 
 /**
@@ -302,7 +322,10 @@ export function discover(dir: string): Study[] {
       const studyId = `${month}/${slug}`
 
       const rounds = readRounds(studyDir, studyId)
-      const latest = rounds.at(-1)
+      // The last round somebody *worked in*. A settled round is generated from
+      // one of the others, so making it `latest` would point every bare ref at a
+      // derivative and hide the round that holds the argument.
+      const latest = rounds.findLast((round) => !round.final) ?? rounds.at(-1)
       if (latest === undefined) continue
 
       studies.push({
@@ -379,6 +402,9 @@ export function proofStudy(dir: string): Study | null {
     id: `${PROOF}/v1`,
     name: 'v1',
     n: 1,
+    // A proof settles nothing — it is not part of a study at all, let alone the
+    // conclusion of one.
+    final: false,
     dir: roundDir,
     savedDir: path.join(roundDir, 'saved'),
     shotsDir: path.join(roundDir, '.shots'),
@@ -456,8 +482,9 @@ export type Resolved =
  *   checkout/v1/b         that round, design b
  *   2026-07/checkout/b    disambiguated by month
  *
- * A segment matching /^v\d+$/ is read as a round, so a design may not be
- * named `v2` — a cost worth paying for refs that never need punctuation.
+ * A segment matching /^v\d+$/ or `final` is read as a round, so a design may not
+ * be named `v2` or `final` — a cost worth paying for refs that never need
+ * punctuation.
  */
 export function resolveRef(studies: Study[], ref: string): Resolved | null {
   let parts = ref

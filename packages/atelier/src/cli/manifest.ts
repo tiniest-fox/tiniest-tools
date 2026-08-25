@@ -18,6 +18,8 @@ export type DesignManifest = {
    * them. A widget is the scale; a specimen is one exhibit of it.
    */
   specimens: string[]
+  /** Specimen name → the scopes it claims. Empty for a set that declares none. */
+  scopes: Record<string, string[]>
   /**
    * What this design changes inside components it does not own. In the brief
    * because it is otherwise invisible: the round's `.tsx` files are what a
@@ -49,6 +51,7 @@ declare const window: {
   __atelierLint?: string[]
   __atelierErrors?: string[]
   __atelierInject?: unknown
+  __atelierResolve?: (values: Record<string, unknown>) => unknown
 }
 
 /**
@@ -163,12 +166,52 @@ export async function readManifest(
       specimens: Array.isArray(manifest['specimens'])
         ? manifest['specimens'].filter((name) => typeof name === 'string')
         : [],
+      scopes: scopesOf(manifest['scopes']),
       injections: injectionsOf(raw.inject),
       lint: [...raw.lint, ...failures],
     }
   } finally {
     await page.close()
   }
+}
+
+/**
+ * What the component actually receives, given a set of saved values.
+ *
+ * Not derivable from `readManifest`: an enum's saved value is the option's
+ * *name* and the design is handed what that name maps to, so turning one into
+ * the other needs the options — and the rule for reading them differs between
+ * `enum` and `color`. `app/lib/controls.ts` owns that rule and `src/` may not
+ * import across the seam, so the frame parks the answer on `window` the same way
+ * it parks the manifest and the resolved frame.
+ */
+export async function readResolved(
+  browser: Browser,
+  baseUrl: string,
+  designId: string,
+  values: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  try {
+    await page.goto(`${baseUrl}/frame.html?d=${encodeURIComponent(designId)}`, {
+      waitUntil: 'load',
+    })
+    await page.waitForSelector('html[data-atelier-ready]', { timeout: 15_000 }).catch(() => {})
+    const raw = await page.evaluate((sent) => window.__atelierResolve?.(sent) ?? null, values)
+    if (!isRecord(raw)) throw new Error('the frame did not resolve the saved values')
+    return raw
+  } finally {
+    await page.close()
+  }
+}
+
+function scopesOf(raw: unknown): Record<string, string[]> {
+  if (!isRecord(raw)) return {}
+  const out: Record<string, string[]> = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (Array.isArray(value)) out[key] = value.filter((name) => typeof name === 'string')
+  }
+  return out
 }
 
 /**

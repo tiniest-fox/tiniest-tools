@@ -240,6 +240,42 @@ button.at-cell[data-on]:hover {
   font-weight: var(--weight-face-strong);
 }
 
+/*
+ * A tab whose label is a term rather than a name — today only `final`, the round
+ * `atelier pick` writes.
+ *
+ * The same setting `.at-btn--word` takes, and for the same reason: a word you
+ * read as a word wants the mono face and the tracking, where `v3` is an
+ * identifier and wants neither. Uppercased in CSS rather than in the string, so
+ * the round is still called `final` everywhere it is a value — in the ref, in
+ * the id, and in anything copied out of the rail.
+ */
+.at-tab[data-keyword] b {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+}
+
+/*
+ * The tab, not the label, is what moves down onto its neighbours' baseline.
+ *
+ * `.at-tabs` is `align-items: stretch`, so tabs are not baseline-aligned to each
+ * other — a tab's baseline is its top padding plus its own line box, and the
+ * smaller keyword face gives a shorter box and a baseline 3px high, measured from
+ * glyph ink at 4x.
+ *
+ * Padding rather than an offset on the label, and that distinction is the whole
+ * rule. `.at-tab` is `align-items: baseline`, so the trailing count is aligned
+ * against the label and follows it; shifting only the label with `position:
+ * relative` left the count behind at the old baseline, floating above the word
+ * like a footnote marker. Padding moves the tab's contents together, which is
+ * what "this tab sits too high" actually means.
+ */
+.at-tab[data-keyword] {
+  padding-top: calc(var(--space-10) + 3px);
+}
+
 .at-tab__secondary {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -1,6 +1,6 @@
 # Terms
 
-**Updated 2026-08-11.** One word per thing, so the code, the chrome and
+**Updated 2026-08-24.** One word per thing, so the code, the chrome and
 `templates/skill/` read as one vocabulary. Anything in `.atelier/` older than this date
 may use different words, and may not render against today's harness.
 
@@ -34,6 +34,32 @@ apart on the page.
 
 *Study* is meant in the atelier sense — preparatory work toward a finished piece, made
 repeatedly and kept. That is what `.atelier/` mostly holds.
+
+## The settled round
+
+A study's rounds are its attempts, numbered `v1`, `v2`, `v3`. One more round may sit
+beside them, called **`final`**, and it is not an attempt: it is the design that was
+chosen, written out by `atelier pick` with every knob replaced by the value chosen for
+it. No `controls`, no panel, nothing adjustable — one fixed state that renders like
+anything else, so the choice can be looked at rather than described.
+
+**It is outside the numbering, and that is what keeps it out of the way.** `latest` means
+the last round somebody worked in, so a bare `?p=<slug>` still opens the round holding the
+argument rather than the derivative of it. `final` is reached by naming it. The cost is
+the one `vN` already carries: a design may not be called `final`.
+
+**It is derived and it is committed.** Derived because it is regenerated from a design and
+its saved values, and nothing in it is authored — the round it came from is the record.
+Committed because it says *this is what was chosen when the choosing happened*, which is a
+fact about that day rather than a claim about today's source tree. It does not go stale so
+much as stay true about a moment; what makes it wrong is the decision moving and the round
+staying, which is why `templates/skill/` requires a pick to be updated or removed when
+someone changes their mind.
+
+A study settles on one design most of the time, so picking again replaces what is there.
+`--add` is for the study that genuinely settled on two — the notes on
+`.atelier/2026-08/name-claim-why/v1` are the worked case, where a grid and a sheet were
+tuned separately and both shipped.
 
 ## The proof
 
@@ -177,8 +203,9 @@ That is what pays for the spine carrying no words: an unlabelled glyph there is 
 viewport, because a viewport is not a place. Not a *rail* — that word already means the
 horizontal strips of tabs under the header. `notes/2026-08/the-spine.md`.
 
-Both refs are loose — `?p=checkout` is that study's newest round, `?d=ledger` is a design by
-name — and both are rewritten to full ids once the page loads. `?s=` carries a specific set
+Both refs are loose — `?p=checkout` is that study's newest *numbered* round, `?d=ledger` is a
+design by name — and both are rewritten to full ids once the page loads. A settled round is
+never what a loose ref lands on; `?p=checkout/final` is how you reach it. `?s=` carries a specific set
 of knob values.
 
 Inside a frame, `?i=<specimen>` names one specimen. The chrome has no equivalent, because a

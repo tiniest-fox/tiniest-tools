@@ -5,6 +5,15 @@ export type TabItem = {
   secondary?: string | null
   /** Mono, pushed to the right of the tab — counts and dates. */
   trailing?: string | null
+  /**
+   * The label is a word rather than a name — `final` rather than `v3`.
+   *
+   * It takes the chrome's keyword setting, which is the same one `.at-btn--word`
+   * uses: mono, uppercase, tracked. Presentational and generic on purpose — the
+   * tab has no business knowing what a round is, only that this label is a term
+   * and not something somebody typed.
+   */
+  keyword?: boolean
   title?: string
 }
 
@@ -35,6 +44,7 @@ export function Tab({
       type="button"
       className="at-tab"
       data-on={on || undefined}
+      data-keyword={item.keyword || undefined}
       aria-pressed={on}
       title={item.title}
       onClick={() => onSelect(item.id)}

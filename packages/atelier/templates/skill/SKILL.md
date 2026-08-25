@@ -430,9 +430,52 @@ so read it before writing one and again before opening the next.
    which one they meant** — a pin exists precisely because the answer was hard to say in
    words, and asking for it back in words spends the whole thing.
 
-5. **When they pick one**, read `.atelier/<month>/<study>/<round>/saved/<design>.json`
-   for the exact values they landed on, and implement the real thing in the actual
-   source tree. `.atelier/` is scratch space — production code never lives there.
+5. **When they pick one**, record it:
+
+   ```
+   atelier pick checkout-flow/v2/split-rail
+   ```
+
+   That writes the design again into a round called `final`, with every knob
+   replaced by the value chosen for it — no `controls`, no panel, nothing left to
+   adjust. It renders like any other design, so the user can look at the settled
+   thing directly, and it reads top to bottom with no JSON to cross-reference. The
+   round's notes are copied in beside it, because the values are only half of what
+   was decided: a CSS fix that has to happen in the app, a question left open, a
+   bug the round found are all things no value can state.
+
+   `--set k=v` overrides a value, `--values <file>` takes a set from somewhere
+   other than `saved/`. Picking again **swaps** what is there, since a study
+   usually settles on one design; `--add` keeps the others, for a study that
+   genuinely settled on two.
+
+   **If they change their mind about a study, update the pick or remove it.**
+   `atelier pick` again to update, `atelier prune <study>/final` to remove.
+   Neither is optional. A settled round says *this is what was chosen* and it is
+   committed like the rest of the study, so one left behind after the decision
+   moved is a file asserting something untrue to everyone who reads the repo.
+
+   Then **implement the real thing in the actual source tree**. `.atelier/` is
+   scratch space — production code never lives there, and a settled round is still
+   a design: the data is invented, nothing fetches, nothing fails, and the
+   structure argues rather than being built to be maintained.
+
+   **A specimen set freezes whole by default, and `--specimen <name>` takes one.**
+   Which you want is the inventory-or-comparison question and only you can answer
+   it: an inventory ships every state, so freezing the set is right; a comparison
+   had a winner, so hand over the winner.
+
+   ```
+   atelier pick empty-state --specimen framed
+   ```
+
+   Picking one **drops the knobs the others owned** — the unscoped globals stay,
+   so does any scope nobody claims, and so does this specimen's own. That is the
+   rule `references/specimens.md` already states for the `json` action on a
+   caption, and it is the reason to declare `scopes` when candidates compete: a
+   set that declares none owns nothing, so nothing is dropped, and the handoff
+   carries the losers' knobs with no way to tell.
+
    **If the round has to reach someone who is not at this checkout**, export it:
 
    ```

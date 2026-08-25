@@ -228,7 +228,7 @@ export function prune(argv: string[], cwd: string): void {
    * something and leaving the rest is a thing almost nobody means. Naming the
    * round explicitly is how you say you meant it.
    */
-  const named = /\/v\d+/.test(ref)
+  const named = /\/(?:v\d+|final)/.test(ref)
   const target = named ? found.round.dir : found.study.dir
   const label = path.relative(root, target)
 

@@ -649,7 +649,37 @@ function Frame() {
       // exactly the sort of thing it would otherwise have to open the file to
       // learn. The render functions are no use outside this document.
       specimens: loaded.specimens ? Object.keys(loaded.specimens) : null,
+      /*
+       * Which scopes each specimen claims, for `atelier pick --specimen`.
+       *
+       * `references/specimens.md` fixes the rule — one specimen's handoff is the
+       * unscoped globals, plus any scope nobody claims, plus its own — and the
+       * chrome already applies it in the `json` action on a caption. What was
+       * missing was only the transport: names crossed this wire and `scopes` did
+       * not, so the CLI could see a set had three members and never which knobs
+       * belonged to which. Nothing can infer that from a render, which is why the
+       * design has to declare it and why this has to carry it.
+       */
+      scopes: Object.fromEntries(
+        Object.entries(loaded.specimens ?? {}).map(([key, specimen]) => [
+          key,
+          [...(specimen.scopes ?? [])],
+        ]),
+      ),
     }
+    /*
+     * The same channel again, for `atelier pick`, which writes a copy of a design
+     * with its knobs replaced by the values that were settled on.
+     *
+     * It needs what the *component* receives, not what `saved/` records — an enum
+     * stores the option's name and the design is handed whatever that name maps
+     * to, and a `color` with options stores a name whose swatch was only ever for
+     * the panel. `propsOf` is the one place those rules live, and it lives here,
+     * so the resolution happens here too rather than as a second copy in the CLI
+     * that would drift the first time an option shape changes.
+     */
+    ;(window as { __atelierResolve?: unknown }).__atelierResolve = (raw: unknown) =>
+      propsOf(loaded.controls, reconcile(loaded.controls, isRecord(raw) ? (raw as Values) : {}))
     /*
      * The resolved frame, for `atelier shot`, which has to know whether it is
      * photographing a page or a widget before it decides how big the picture is.

@@ -97,7 +97,7 @@ type SpecimenRead = {
   regions: RegionRead[]
 }
 
-type ReadReport = {
+export type ReadReport = {
   design: string
   specimens: SpecimenRead[]
   census: Record<string, { value: string; count: number }[]> | null
@@ -293,7 +293,7 @@ type Ask = {
   census: boolean
 }
 
-async function readDesign(
+export async function readDesign(
   browser: Browser,
   baseUrl: string,
   designId: string,
