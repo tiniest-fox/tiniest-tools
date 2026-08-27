@@ -38,7 +38,12 @@ export const meta = defineMeta({
 export const controls = pageControls({
   paper: '#f6f2e9',
   ink: '#1a1714',
-  muted: '#6b6157',
+  // Lightened from #6b6157, which sat at 2.95:1 against `ink`. The nav lights its
+  // active item by swapping one for the other and changes nothing else, so those
+  // two colours are the whole distinction — and WCAG 1.4.1 only accepts a colour
+  // difference as a distinction of its own above 3:1. This is 3.23, and still
+  // 4.95 against the paper. `atelier read --scope nav` is what reports it.
+  muted: '#71675c',
   accent: '#8a2c1f',
   display: 68,
   weight: 400,

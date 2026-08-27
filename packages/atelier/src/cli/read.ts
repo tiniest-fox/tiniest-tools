@@ -65,6 +65,7 @@ type TextRead = {
   box: Box
   ink: string
   declaredInk: string
+  cue: string
   backdrop: string
   over: string
   ratio: number | null
@@ -88,6 +89,7 @@ type RegionRead = {
   css: Record<string, string>
   text: TextRead[]
   more: number
+  coding: { ratio: number; a: string; b: string; sample: string } | null
 }
 
 type SpecimenRead = {
@@ -117,6 +119,26 @@ export type ReadReport = {
  * simply be told apart from body text.
  */
 const AA = 4.5
+
+/**
+ * The second threshold, and it answers a different question.
+ *
+ * `AA` is text against the paper behind it. This is two inks against each other,
+ * where the only thing separating them is colour — WCAG 1.4.1 takes a colour
+ * difference as a distinction in its own right *"as long as the difference in
+ * relative luminance between the colors leads to a contrast ratio of 3:1 or
+ * greater"*. So 3, from the specification, not from taste.
+ *
+ * It is flagged only on a **named** region. The arithmetic cannot tell a pair
+ * that means something from two strings that happen to share a size, and a
+ * `data-atelier` name is the nearest thing to someone saying this part is one
+ * thing. On the specimen as a whole it is computed and not printed.
+ *
+ * And it does not reach the case the specification refuses outright: where the
+ * *hue* is the meaning — green for valid against red for invalid — no ratio
+ * rescues it, and no arithmetic here can tell that apart from emphasis.
+ */
+const CODING = 3
 
 /** The checks `--only` can name. */
 const CHECKS = ['contrast', 'clipping', 'occlusion', 'geometry', 'census'] as const
@@ -486,6 +508,17 @@ function regionFrom(raw: unknown): RegionRead {
       : {},
     text: Array.isArray(r['text']) ? r['text'].map(textFrom) : [],
     more: num(r['more']),
+    coding: codingFrom(r['coding']),
+  }
+}
+
+function codingFrom(raw: unknown): RegionRead['coding'] {
+  if (!isRecord(raw)) return null
+  return {
+    ratio: num(raw['ratio']),
+    a: str(raw['a']),
+    b: str(raw['b']),
+    sample: str(raw['sample']),
   }
 }
 
@@ -506,6 +539,7 @@ function textFrom(raw: unknown): TextRead {
     box: boxFrom(r['box']),
     ink: str(r['ink']),
     declaredInk: str(r['declaredInk']),
+    cue: str(r['cue']),
     backdrop: str(r['backdrop']),
     over: str(r['over']),
     ratio: typeof r['ratio'] === 'number' ? r['ratio'] : null,
@@ -602,6 +636,18 @@ function printRegion(
   if (worst !== null && (only === null || only === 'contrast')) {
     console.log(
       `    ink     ${worst.ink}   ${ratioOf(worst)}${worst.ink === worst.declaredInk ? '' : `  (declared ${worst.declaredInk})`}`,
+    )
+  }
+
+  const coding = region.coding
+  if (
+    coding !== null &&
+    region.scope !== null &&
+    coding.ratio < CODING &&
+    (only === null || only === 'contrast')
+  ) {
+    console.log(
+      `    coding  ${coding.a} vs ${coding.b}   ${coding.ratio.toFixed(2)}:1  ! told apart by colour alone, under ${CODING}`,
     )
   }
 

@@ -73,6 +73,12 @@ export type TextRead = {
   ink: string
   /** The colour before any of that — this is what matches a knob. */
   declaredInk: string
+  /**
+   * The non-colour attributes that could tell this node apart from a sibling —
+   * decoration and slant. Read so `codingOf` can refuse a pair that has a second
+   * cue; nothing else uses it.
+   */
+  cue: string
   backdrop: string
   over: Over
   /** Null when the backdrop could not be flattened; then `bounds` may hold. */
@@ -86,6 +92,12 @@ export type TextRead = {
   /** Outside the viewport, so the hit test could not answer for it. */
   offscreen: boolean
 }
+
+/**
+ * Two nodes inside a region that nothing but their colour tells apart, and the
+ * ratio between those colours.
+ */
+export type Coding = { ratio: number; a: string; b: string; sample: string }
 
 export type RegionRead = {
   /** The `data-atelier` name, or null for the specimen itself. */
@@ -104,6 +116,8 @@ export type RegionRead = {
   text: TextRead[]
   /** Text nodes past `maxNodes`, counted rather than described. */
   more: number
+  /** The closest pair told apart by colour alone, or null when there is none. */
+  coding: Coding | null
 }
 
 export type Tally = { value: string; count: number }
@@ -390,6 +404,7 @@ export function regionOf(
 
   const texts = textNodesIn(el)
   const described = texts.slice(0, options.maxNodes ?? MAX_NODES)
+  const text = described.map((node) => textReadOf(node, origin, walk, options.css ?? []))
 
   const css = cssOf(style, options.css ?? [])
 
@@ -412,8 +427,81 @@ export function regionOf(
     gap: gapOf(style),
     radius: radiusOf(style),
     css,
-    text: described.map((node) => textReadOf(node, origin, walk, options.css ?? [])),
+    text,
     more: texts.length - described.length,
+    coding: codingOf(text),
+  }
+}
+
+/**
+ * The closest pair of text nodes that nothing but colour tells apart.
+ *
+ * WCAG 1.4.1 accepts a colour difference as a distinction in its own right, but
+ * only when the two colours also differ in lightness — *"as long as the difference
+ * in relative luminance between the colors leads to a contrast ratio of 3:1 or
+ * greater"*. Under that, the difference is carrying meaning nobody who cannot
+ * separate the hues can read.
+ *
+ * A pair is two nodes matching on every non-colour attribute the walk can see —
+ * element, size, weight, decoration, slant — and differing on declared ink. A
+ * second cue disqualifies the pair, which is why a bolded active nav item never
+ * appears here and an underlined one does not either.
+ *
+ * **This asks a different question from every other ratio in this file.** The
+ * rest measure text against the backdrop behind it; this measures two inks
+ * against each other, and no backdrop enters into it. It is also the one number
+ * here that cannot say whether the pair means anything — two unrelated strings
+ * that happen to share a size are a pair to the arithmetic and nothing to a
+ * reader. `src/cli/read.ts` only flags it on a region someone named, for that
+ * reason.
+ */
+function codingOf(texts: TextRead[]): Coding | null {
+  const groups = new Map<string, TextRead[]>()
+  for (const text of texts) {
+    if (text.hidden || text.declaredInk === '') continue
+    const key = `${text.tag}|${text.size}|${text.weight}|${text.cue}`
+    const held = groups.get(key)
+    if (held === undefined) groups.set(key, [text])
+    else held.push(text)
+  }
+
+  let worst: Coding | null = null
+  for (const group of groups.values()) {
+    const closest = closestOf(group)
+    if (closest === null) continue
+    if (worst === null || closest.ratio < worst.ratio) worst = closest
+  }
+  return worst
+}
+
+/** The two inks inside one group that sit closest together. */
+function closestOf(group: TextRead[]): Coding | null {
+  const inks = [...new Set(group.map((t) => t.declaredInk))]
+  let worst: Coding | null = null
+  for (let i = 0; i < inks.length; i += 1) {
+    for (let j = i + 1; j < inks.length; j += 1) {
+      const pair = pairOf(group, inks[i] ?? '', inks[j] ?? '')
+      if (pair !== null && (worst === null || pair.ratio < worst.ratio)) worst = pair
+    }
+  }
+  return worst
+}
+
+/**
+ * One pair, or null when the arithmetic refuses it — `contrast` throws on a
+ * translucent input by design, and a pair it cannot read is dropped rather than
+ * reported, the same way the walk drops a backdrop it cannot flatten.
+ */
+function pairOf(group: TextRead[], a: string, b: string): Coding | null {
+  try {
+    return {
+      ratio: round2(contrast(a, b)),
+      a,
+      b,
+      sample: group.find((t) => t.declaredInk === a)?.text ?? '',
+    }
+  } catch {
+    return null
   }
 }
 
@@ -524,6 +612,7 @@ function textReadOf(node: Text, origin: DOMRect, walk: Walk, properties: string[
     box: boxOf(bounds, origin),
     ink: ink?.[0] ?? '',
     declaredInk: declared === null ? '' : hexOf(declared),
+    cue: `${style.textDecorationLine} ${style.fontStyle}`,
     backdrop: backdrop.colour,
     over: backdrop.over,
     ratio: ratios.length === 1 ? round2(ratios[0] ?? 0) : null,
