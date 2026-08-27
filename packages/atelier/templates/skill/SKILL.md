@@ -92,6 +92,61 @@ The brief is the only part of this that survives a context clear — nothing rec
 from the `.tsx` — and `atelier brief` prints it, so a compacted session recovers the
 question and not just the artifacts.
 
+**Propose the positions in the same message.** The brief settles the axis; the positions
+are where each design sits on it. They belong in the same closed-choice move rather than a
+second round trip — one line naming a design and one saying what it argues, with what it
+gives up. That is `meta.name`, `meta.claim` and `meta.why`, settled before the files exist
+rather than by whoever ends up writing them.
+
+**Proposed, never solicited.** *Which directions would you like* is the open field that
+gets skipped or gets an essay. Named positions with a claim each are a proposal the user
+edits — striking one, adding one, or moving one along the axis — and a shrug is still an
+answer, because the proposal was the default.
+
+**How many is theirs, and proposing them is how you ask.** Three is conventional here and
+nothing measured says three; what the evidence supports is *more than one*, and the number
+above that is the judgement `references/comparing.md` declines to make on the user's
+behalf. So propose three, say the count is adjustable in both directions, and let striking
+or adding a position be the whole of the answer. That is what makes this the cheap moment
+to settle it: a position costs a sentence here and a few hundred lines in step 2.
+
+The ceiling is set by what a design costs in this round, which is the same split the
+fan-out turns on. A thin round over a fat `shared.tsx` runs around thirty lines a design,
+so one more candidate is nearly free. A self-contained round is a few hundred lines and a
+context apiece — the fan-out makes those concurrent rather than cheaper, so it buys
+latency and not a bigger round. And if the honest answer is *one*, the round is not
+offering a choice: that is `references/comparing.md`'s dialling case, and it changes the
+shape of the round rather than its count.
+
+Two things this buys, worth knowing so the step does not decay into ceremony:
+
+- **The cheap version of a test that already runs.** *If you cannot say what a design
+  argues for, it is not a direction — it is a nudge* is the rule step 2 has always
+  carried, and it currently runs while the design is being written, when failing it costs
+  a file. Here it costs a sentence, and the repair is free rather than a deletion: the
+  nudge becomes a knob on another design before anyone has drawn it.
+- **The alternatives become the user's.** A round is a comparison only if somebody chose
+  what is being compared. The axis makes the designs comparable; approving the positions
+  on it is what makes them the user's rather than yours, and that is the difference
+  between offering a choice and presenting three things you happen to have made.
+
+**Record the approved positions with the brief.** Same command, same moment:
+
+```
+atelier note checkout-flow "positions: Quiet Ledger — totals lead and everything else recedes. Split Rail — the decision beside its evidence. One Sheet — no chrome, one column, read top to bottom."
+```
+
+Not for whoever writes the designs — they are in your context and the handoff carries them
+from there. This is for the clear. The round's notes are what `atelier brief` reads back,
+and without this line a compacted session re-asks a question the user has already answered.
+
+Then `atelier new --names` takes the approved names, and step 2 hands each position to
+whoever writes it.
+
+**Skip this when the round is not offering a choice.** A repair, or a v2 dialling in a
+direction the user already picked, has one position and it was approved when the direction
+was.
+
 ## Four decisions, and where each is settled
 
 Answer all four before you write anything — before `atelier new`, because the names you
@@ -205,19 +260,78 @@ so read it before writing one and again before opening the next.
    changed rather than what it contains. Retyping a 20KB `shared.tsx` to alter four
    lines of it is the single most expensive habit available here.
 
-2. **Write the designs.** Replace each seeded file with a real design. Make them
-   *genuinely different directions*, not the same layout with different padding — the
-   panel already covers padding. Vary the structural idea: information hierarchy,
-   navigation model, density, what gets emphasis.
+2. **Write the designs.** Replace each seeded file with a real design, and deliver the
+   position it was given. The directions were settled and approved before this step, so
+   the work here is not deciding what to differ about — it is making one position real
+   at the structural level the axis named: information hierarchy, navigation model,
+   density, what gets emphasis. Not the same layout with different padding; the panel
+   already covers padding.
 
-   Fill in `meta.claim` and `meta.why` as you go, not at the end. If you cannot say
-   what a design argues for, it is not a direction — it is a nudge, and it should
-   probably be a knob on another design instead. `references/comparing.md` is that
-   decision in full, including how to tell the two apart before you have written either.
+   **`meta.name`, `meta.claim` and `meta.why` are the approved position, written in
+   verbatim.** You are transcribing what the user agreed to, not summarising what you
+   built. A claim quietly edited to match the design it ended up describing is a design
+   nobody approved, and 3c then grades it against a rubric it wrote for itself — builder
+   and reviewer agree, and nothing catches it. If the position stops being true of what
+   is on screen, stop and say so: that is a finding about the axis and it goes to the
+   user, not into `meta`. `references/comparing.md` is the decision behind those fields
+   in full, including how to tell a direction from a nudge.
 
    This is where the four decisions above cash out: read whichever of `controls.md`,
    `specimens.md` and `existing-code.md` your answers pointed at, and read them now
    rather than after the first draft.
+
+   **A self-contained round is written in parallel, one subagent per position.** Which
+   shape the round is is `references/controls.md`'s distinction, and it decides this.
+   Designs that each draw the whole thing run to a few hundred lines and are worth a
+   context apiece. Designs that are a spread over a fat `shared.tsx` come out around
+   thirty lines, and a handoff long enough to be safe would be longer than the file it
+   asks for — write those yourself.
+
+   **The order is the safety property, not the fan-out: axis, then fixtures, then
+   positions, then dispatch.** The axis and the positions were settled with the user
+   before the study was opened. `shared.tsx` and the `_`-prefixed fixtures are yours,
+   written before anything is handed out. Subagents each told *build a design* from one
+   prompt is the arrangement measured to produce work that is individually inventive and
+   collectively alike, so a fan-out that skips the first two steps commits the failure
+   `references/comparing.md` exists to prevent, and commits it in parallel.
+
+   Each subagent gets one prompt and owns one file:
+
+   ```
+   your position: <name> — <claim, verbatim>
+   what it gives up: <why, verbatim>
+   the axis: <the one line from the brief>
+
+   frame: page | widget        space: open | closed
+   code: greenfield | adopt    shape: choosing | dialling | showing
+
+   you own <name>.tsx and nothing else
+   shared.tsx is written and frozen — read it, import it, never edit it
+   a helper it does not have goes in your own file
+   if the position stops being true of what you build, stop and report back
+   ```
+
+   It reads its own seeded file, which is a working design and therefore the contract;
+   `shared.tsx`, which is the round's fixtures and defaults; and `.atelier/CLAUDE.md`,
+   which arrives on its own. Anything past that — `specimens`, an injection, a design
+   owning its own dark ground — the prompt has to name, because the seed does not show it
+   and nothing else will say it was wanted.
+
+   **Hand the four decisions over as answers.** They are settled from the brief, and
+   subagents each reading this skill fresh will each settle them again and may settle them
+   differently. A round whose designs disagree about whether they adopt real components or
+   mock them has compared nothing.
+
+   **Nothing needs isolating and no worktree is wanted.** `shared.*` and `_`-prefixed
+   files are not designs, a round's files are self-contained, and every design is one
+   `.tsx` with one owner — so no two writers reach the same file. The same helper turning
+   up in two of them is a finding for the next round's `shared.tsx`, not a conflict to
+   resolve in this one.
+
+   **This buys context, not variety.** Each design gets a whole context for one job, and
+   the main thread keeps its own for the axis and the conversation. What makes a round
+   varied is the positions differing and the user having approved them, and that already
+   happened.
 
    **Read back what you just changed, while you are still changing it.**
 
@@ -278,8 +392,8 @@ so read it before writing one and again before opening the next.
    **3c — does each design deliver the claim it makes?** One pass, dispatched to a
    subagent that did not watch the designs get written, handed the shots and
    `atelier brief`. The question is not *is this good* — it is **where does this design
-   fail its own argument**, against the rubric each one wrote about itself in `meta.claim`
-   and `meta.why`.
+   fail its own argument**, against the position the user approved and the design carries
+   in `meta.claim` and `meta.why`.
 
    Ask for problems, never a score. On real heuristic evaluation of interfaces a frontier
    model finds about a fifth of what human experts find, and severity ratings across models
@@ -619,6 +733,11 @@ Only the middle two open a round. The first is what the panel is for, and the la
 repair — treating either as a round spends a rebuild answering a question the user never
 asked. The failure that costs most is the first row misread as the second: a round trip
 and a new round to settle something they could have settled by dragging.
+
+A round opened from the second row goes through the same gate the first one did: propose
+the positions and get them approved before writing anything. What they said is usually one
+of them already, so this is a short message rather than a fresh interrogation — but the
+other positions in a v2 are still yours until somebody agrees to them.
 
 **A pin sorts itself for the first row.** What lands in `notes.md` from the Pin cell
 carries the knobs already filed under the region it hit, so a note saying *this should be

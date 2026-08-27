@@ -217,25 +217,6 @@ tagging a habit. `2026-08/reading-a-render-built.md` records the reasoning.
 **Settles when:** a round's designs carry enough shared tags to pair, and three directions
 turn out to be one design with different padding.
 
-## Authoring a round does not fan out, and the order is what would make it safe
-
-`2026-08/reviewing-a-round.md` proposed it and flagged itself as *"the part to argue before
-building"*; the review half of that note shipped and this half was never argued.
-`2026-08/reviewing-a-round-built.md` records which is which. Step 2 today has one context
-writing every design in the round.
-
-The shape, if it is ever built: the main agent settles the axis *with the user*, writes
-`shared.tsx` and the fixtures, then hands each subagent one declared position on that axis.
-Each reads `shared.tsx` and never writes it, and each owns one `.tsx`, so there is nothing to
-isolate. **The axis-first order is the whole safety property, not a nicety** — subagents each
-told "build a design" from one prompt is the condition measured to produce
-individually-creative and collectively-similar output, so fanning out without fixing the axis
-first commits the exact failure `references/comparing.md` exists to prevent, and commits it
-faster.
-
-**Settles when:** one context cannot write a round without running out, or a round written in
-one comes back as several designs with one idea between them.
-
 ## An export still has to be carried somewhere by hand
 
 `atelier export` writes a file and stops. Getting it in front of anyone is a drag onto a host,
@@ -350,3 +331,26 @@ round, which is why this stopped being urgent rather than stopped being true.
 **Settles when:** someone opens a colleague's round and sees the defaults — or a second
 person needs to look at a saved state that has not been picked.
 
+
+## `SKILL.md` is loaded whole, and a third of it is about work that has not happened yet
+
+The file runs to 64KB and loads in full whenever the skill fires. Steps 4, 5 and 6 of the
+Workflow — serve and hand over, when they pick one, stop using this skill — are together
+about 300 lines that mean nothing until the user has already seen a round, which is usually
+turns later and often past a compaction that reloads the skill anyway. Step 5 alone is the
+largest block in the file and the most self-contained: nothing in steps 1–3 depends on it,
+and it does not vary with any of the four decisions.
+
+The split, if it is ever made, is by **phase and not by round type**. One skill per type
+cannot work — a skill is chosen by its description before the four decisions have been
+answered, so it would need a router skill that is exactly the front half, and the round type
+is a matrix rather than a list. `references/` already decomposes on those four axes and is
+the working version of that idea. Step 5 to `references/settling.md`, with what it
+guarantees left in place and a pointer, is the whole of what is available.
+
+The cost that would justify it is attention rather than context. Sixteen thousand tokens is
+less than two screenshots, so the file is not expensive; a rule nobody reads because it is
+on line 600 is.
+
+**Settles when:** a rule from Workflow steps 4–6 is skipped by someone who had the skill
+loaded — `atelier pick` got wrong, or a handover made without the URL.
