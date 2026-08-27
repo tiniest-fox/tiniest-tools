@@ -17,6 +17,14 @@ which is what this note is.
 
 This is the set that would go into the skill. Everything after it is why.
 
+**They are defaults, and they rank last.** The order is the user's own words, then `HOUSE.md`,
+then these — and the skill already establishes the middle term, since Workflow step 0 says
+`HOUSE.md` is never overwritten by the tool and wins wherever it disagrees about anything
+local. A default only ever occupies the space where nobody has decided. That space is never
+empty in practice: a skill that says nothing here does not produce a neutral design, it
+produces whatever the model reaches for unprompted, which is the thing the dated section at
+the foot of this note is about.
+
 **Density and structure**
 
 1. **Everything on screen is paid for by everything else on it.**
@@ -26,7 +34,8 @@ This is the set that would go into the skill. Everything after it is why.
    Anything on screen that `claim` does not reach is a default rather than a decision.
 3. **Structure states something whether or not it is true.**
    Numbering claims a sequence, proximity claims kinship, a box claims a set. Use them only
-   where the claim holds.
+   where the claim holds — `01 / 02 / 03` over three parallel features is the common case,
+   and it is a claim that is simply false.
 4. **Irrelevant is cut, rarely needed is deferred, and deferral is not a hiding place.**
    Two different verdicts, not one. Never defer something most people need.
 
@@ -360,6 +369,11 @@ specified, don't spend that freedom on one of these defaults."* It was rejected 
 because it is a list of **forms**, and forms date. It would be right in August 2026 and wrong
 by the following summer, installed into every host repo by `init`.
 
+Rejected from the skill, not from the record — the list itself is at the foot of this note,
+under *What generated interfaces looked like in August 2026*, where the file's own first line
+dates it. Refusing to write it down anywhere would not have been neutrality; it would have
+left the same defaults in place unnamed.
+
 **"Absent is the default."** Contradicted twice, by NN/g on necessary elements and by Tufte on
 clutter being a failure of design. Replaced by rule 1.
 
@@ -386,6 +400,45 @@ bundles rather than typical effects. The only defensible claim from the corpus i
 **Removing content did not hurt in the one case that looked like a counterweight.** The
 "starting a business" study removed links to guides, business plans and checklists, and task
 success rose from 52% to 88%. A search of that corpus for a case where cutting hurt found none.
+
+## What generated interfaces looked like in August 2026
+
+**A dated list, and it belongs in a dated file.** These are forms rather than principles, so
+they will read as period detail within a year or two — which is the argument for keeping them
+here, where the first line of the file says when it was written, and out of `SKILL.md`, which
+has no such disclaimer and would carry them silently into every host repo long after they
+stopped being true.
+
+The reason to write them down at all is that refusing to is not neutrality. Where the skill
+says nothing, the model does not produce an unmarked design; it produces the defaults below.
+Naming them is what makes them a choice rather than a groove.
+
+Recorded from the `artifact-design` skill shipped with Claude Code, whose own scoping line is
+the one to keep with them: *"Where the user pins down a visual direction, follow it exactly —
+their words always win, including when they ask for one of these looks. Where nothing is
+specified, don't spend that freedom on one of these defaults."*
+
+- Warm cream (#F4F1EA) with a serif display and a terracotta accent
+- Near-black with a lone acid-green or vermilion pop
+- Broadsheet hairline rules with dense columns
+- A purple-to-blue gradient hero on white
+- Inter or Space Grotesk as the "safe" face
+- Emoji as section markers
+- Everything centred
+- `rounded-lg` everywhere
+- An accent bar or rail on rounded cards
+
+Two of these are already in this repo's own shipped examples, which is the honest test of
+whether the list describes anything real: `broadsheet` is the third with a terracotta accent
+on cream, and `atmosphere` opens with an uppercase letter-spaced pill above the headline. Both
+were chosen rather than defaulted into — `atmosphere`'s own `why` says *"it is the treatment
+most likely to read as generic, because everyone selling calm has reached for this"* — which is
+exactly the distinction the list exists to force.
+
+`impeccable.style` ships a longer version of this as 59 detector rules. About 36 of them are
+this kind of thing, and the reason they are not worth taking wholesale is in *Rejected, with
+the reason* above: as prose a form list is a default, and as a check that fires it is an
+argument with someone who has already decided.
 
 ## Where this would go
 
