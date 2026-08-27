@@ -196,6 +196,42 @@ now settled. Guessing here quietly re-opens a question the user already closed.
 Do not edit round 1 to record any of this. v1 is what was shown; the settling is what v2
 is for.
 
+## One design should sit further out than is comfortable
+
+Three designs that all accept the brief compare three treatments of a premise nobody
+tested. That is the common shape of a round and it is how a study spends four files
+confirming its own starting assumption.
+
+**The dark horse refuses a premise the other three share**, rather than treating the same
+one differently. For *an admin dashboard*, the premises worth refusing are that it is a
+dashboard, that it is a screen, and that anyone goes to it:
+
+- an inbox of exceptions, where nothing that is working appears and the empty state is
+  success
+- a digest that arrives, with a screen only for disagreeing with it
+- one number, wall-sized, everything else a keystroke away
+- no new surface — the work shows up in whatever the person already has open
+
+None of those is reachable by varying a dashboard, which is the point.
+
+**It breaks the altitude rule on purpose, and one tile is what pays for it.** The other
+three are still a fair comparison with each other; the fourth is not competing with them,
+it is asking whether the axis they share is the right one. Do not make it the round's
+axis — a round where every design refuses a different premise is a round of jobs, which is
+covered above and carries its own warning against reaching for it.
+
+**It is the cheap version of widening.** A narrow round that turns out to have been aimed
+wrong costs a whole round to discover; a dark horse costs one file and finds out on the
+first pass. When it wins, that is the same result as the section below and arrives sooner.
+
+**It still argues.** `claim` and `why`, with `why` naming what it gives up, exactly like
+every other design in the round. A dark horse that cannot say what it costs is not a
+direction, it is a provocation, and the user will read it as one.
+
+**Only while the study is still coarse.** Once a round has descended to how the chosen
+thing is laid out, a design that refuses the premise is off-altitude with nothing to buy
+it back — that is a new study, or a conversation, and usually the conversation.
+
 ## A round may widen
 
 Descent is not a ratchet. A narrow round sometimes shows that the whole direction was
