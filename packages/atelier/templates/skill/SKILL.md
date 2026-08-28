@@ -1062,6 +1062,11 @@ atelier note [ref] "<text>"                write down what was decided
 atelier catalogue list                     every component the repo declares, and the knobs
                                            its props types imply — see references/catalogue.md
 atelier list                               what exists
+atelier prune                              what .atelier/ costs, split by what regenerates
+atelier prune --derived                    the shots, exports and cache — all of it comes back
+atelier prune <study>                      the record itself: the study, every round in it
+atelier prune <study>/<round>              one round, the rest of the study kept
+atelier prune <study>/<round>/<design>     one design, its saved values and its shots
 atelier init                               set up .atelier/ without starting a study
 ```
 
@@ -1082,6 +1087,14 @@ latest one, which is almost always the round you are working in:
 checkout-flow            checkout-flow/v1          2026-07/checkout-flow/b
 checkout-flow/b          checkout-flow/v1/b
 ```
+
+**`atelier prune` reads a bare ref the other way, and it is the only command that
+deletes.** No round there means the *study* — all of it, every round — because deleting
+the newest round and leaving the rest is a thing almost nobody means. So say
+`prune <study>/<round>` when you mean one round. Naming a design removes that design
+alone, along with the saved values and shots that would otherwise outlive it. Removing
+one is for a mistake or a duplicate: a round is the record of what was tried, and a
+design deleted for having lost leaves `notes.md` discussing something that is not there.
 
 Use `--set` to check the extremes of your own controls — if a range goes to 32px and
 the layout breaks at 30, tighten the `max` before the user finds it.

@@ -3,12 +3,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from '../lib/args.ts'
 import {
+  type Design,
   DIR,
   discover,
   hostRoot,
   PROOF,
   requireAtelierDir,
   resolveRef,
+  type Round,
   type Study,
 } from '../lib/paths.ts'
 
@@ -29,12 +31,19 @@ import {
  * about, because everything it removes comes back on demand.
  */
 
-/** Bytes under `dir`, following nothing and counting files only. */
-function bytesUnder(dir: string): number {
-  if (!fs.existsSync(dir)) return 0
+/**
+ * Bytes at `target`, following nothing and counting files only.
+ *
+ * A file answers for itself, because the smallest thing this command removes is
+ * four files rather than a directory.
+ */
+function bytesUnder(target: string): number {
+  const stat = fs.statSync(target, { throwIfNoEntry: false })
+  if (stat === undefined) return 0
+  if (!stat.isDirectory()) return stat.isFile() ? stat.size : 0
   let total = 0
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name)
+  for (const entry of fs.readdirSync(target, { withFileTypes: true })) {
+    const full = path.join(target, entry.name)
     if (entry.isDirectory()) total += bytesUnder(full)
     else if (entry.isFile()) total += fs.statSync(full).size
   }
@@ -109,18 +118,45 @@ function git(cwd: string, args: string[]): string | null {
  * looks clean here. That is correct: it regenerates, so git holding a copy of it
  * would prove nothing either way.
  */
-function unsaved(root: string, target: string): boolean {
-  const out = git(root, ['status', '--porcelain', '--', target])
+function unsaved(root: string, targets: string[]): boolean {
+  const out = git(root, ['status', '--porcelain', '--', ...targets])
   return out === null || out.trim() !== ''
 }
 
-function remove(dirs: string[]): number {
+/** The refusal, shared, because every branch that deletes owes the same one. */
+function refuseUnsaved(root: string, targets: string[], label: string, force: boolean): void {
+  if (force || !unsaved(root, targets)) return
+  throw new Error(
+    `${label} has changes git does not have — deleting it would be the only copy gone.\n` +
+      `  Commit it first, or pass --force if that is what you want.`,
+  )
+}
+
+function remove(targets: string[]): number {
   let freed = 0
-  for (const dir of dirs) {
-    freed += bytesUnder(dir)
-    fs.rmSync(dir, { recursive: true, force: true })
+  for (const target of targets) {
+    freed += bytesUnder(target)
+    fs.rmSync(target, { recursive: true, force: true })
   }
   return freed
+}
+
+/**
+ * Everything one design owns, filtered to what is actually there.
+ *
+ * A design is not one file, which is the whole reason this is a command rather
+ * than advice to run `rm`. Deleting the `.tsx` by hand leaves the saved values,
+ * their thumbnail and the review shot behind, and the JSON is the one that
+ * matters: it is the only one of the four carrying an argument, and the chrome
+ * will happily go on listing it under a design that no longer exists.
+ */
+function designPaths(round: Round, design: Design): string[] {
+  return [
+    design.file,
+    path.join(round.savedDir, `${design.name}.json`),
+    path.join(round.savedDir, `${design.name}.png`),
+    path.join(round.shotsDir, `${design.name}.png`),
+  ].filter((file) => fs.existsSync(file))
 }
 
 type Row = { id: string; bytes: number; rounds: number }
@@ -182,7 +218,7 @@ function report(dir: string, studies: Study[]): void {
     const rounds = `${r.rounds} round${r.rounds === 1 ? '' : 's'}`
     console.log(`    ${r.id.padEnd(wide)}  ${human(r.bytes).padStart(8)}   ${rounds}`)
   }
-  console.log(`\n    atelier prune <study>  ·  atelier prune <study>/<round>\n`)
+  console.log(`\n    atelier prune <study>  ·  <study>/<round>  ·  <study>/<round>/<design>\n`)
 }
 
 export function prune(argv: string[], cwd: string): void {
@@ -221,6 +257,38 @@ export function prune(argv: string[], cwd: string): void {
   if (found.missing !== null) throw new Error(`no "${found.missing}" in ${found.study.slug}`)
 
   /*
+   * A design ref removes that design, and it has to be read here rather than
+   * fall through: the study branch below keys off the *round* segment, so
+   * `checkout/ledger` once read as "no round named, therefore the study" and
+   * took the whole thing — every design in it, exit 0, the design it had
+   * already resolved thrown away. A ref that names one design deleting twenty
+   * is the failure this ordering exists to make impossible.
+   */
+  if (found.design !== null) {
+    const { design, round } = found
+
+    /*
+     * The last design cannot go, because `discover` skips a round with none in
+     * it. What would be left is a directory holding notes and fixtures that
+     * nothing lists, no ref reaches and no report counts — deleted only by
+     * somebody who happens to look. Removing the round is the honest form of
+     * that gesture, so this asks for it rather than doing it unasked.
+     */
+    if (round.designs.length === 1) {
+      throw new Error(
+        `${design.name} is the only design in ${round.id} — removing it would leave a round\n` +
+          `  that nothing lists. atelier prune ${round.id} removes the round itself.`,
+      )
+    }
+
+    const targets = designPaths(round, design)
+    const label = path.relative(root, design.file)
+    refuseUnsaved(root, targets, label, force)
+    console.log(`\n  freed ${human(remove(targets))} — ${label}\n`)
+    return
+  }
+
+  /*
    * A bare ref means the study, not its newest round. Everywhere else in the CLI
    * it means the round — `read checkout` opens the latest — and the inversion is
    * deliberate, because the two commands are asking different questions. Opening
@@ -232,12 +300,6 @@ export function prune(argv: string[], cwd: string): void {
   const target = named ? found.round.dir : found.study.dir
   const label = path.relative(root, target)
 
-  if (!force && unsaved(root, target)) {
-    throw new Error(
-      `${label} has changes git does not have — deleting it would be the only copy gone.\n` +
-        `  Commit it first, or pass --force if that is what you want.`,
-    )
-  }
-
+  refuseUnsaved(root, [target], label, force)
   console.log(`\n  freed ${human(remove([target]))} — ${label}\n`)
 }
