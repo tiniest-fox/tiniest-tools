@@ -41,6 +41,8 @@ const HELP = `
                                              — read this after a context clear, not the .tsx
   atelier export [ref] [--tweakable]         the round as one HTML file that runs anywhere
                                              — the real gallery, no Node, no checkout, no server
+                                             — name a design instead and it goes out alone,
+                                               with no library, claim, notes or panel around it
                      [--password]            seal it behind a password that ships inside the file
                      [--r2] [--bucket <name>]  publish it, and print the link — via your own wrangler login
                                              — one bucket per owner, named after the git remote

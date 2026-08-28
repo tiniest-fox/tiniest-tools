@@ -156,6 +156,8 @@ export type ViteConfigOptions = {
   openWorktree: OpenWorktree
   /** One round, for an export build. Null serves the whole repo — see `AtelierPluginOptions`. */
   only?: Round | null
+  /** One design inside it, for a standalone export — see `AtelierPluginOptions`. */
+  onlyDesign?: string | null
 }
 
 export function createViteConfig({
@@ -164,6 +166,7 @@ export function createViteConfig({
   onSaved,
   openWorktree,
   only = null,
+  onlyDesign = null,
 }: ViteConfigOptions): InlineConfig {
   const userConfig = readUserConfig(dir)
   const entryCss = writeEntryCss(dir, userConfig)
@@ -190,7 +193,7 @@ export function createViteConfig({
     clearScreen: false,
     appType: 'mpa',
     plugins: [
-      atelierPlugin({ dir, cssEntry: entryCss, onSaved, openWorktree, only }),
+      atelierPlugin({ dir, cssEntry: entryCss, onSaved, openWorktree, only, onlyDesign }),
       // No `enforce`, deliberately: it must run after `vite:resolve` has failed.
       hostModulesPlugin(hostRoots),
       // The dep cache lives under .atelier, which the React plugin would

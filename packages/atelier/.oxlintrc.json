@@ -76,7 +76,11 @@
           // bundle as it mounts. Same reason as the rest: they are a boundary
           // between the harness and the page, not a private field.
           "__atelierFrameDoc",
-          "__atelierExport"
+          "__atelierExport",
+          // The same boundary again, for the export that is one design and no
+          // gallery: the frame document is the whole file, so what a query would
+          // have carried is written here instead.
+          "__atelierStandalone"
         ]
       }
     ],

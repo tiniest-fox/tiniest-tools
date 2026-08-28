@@ -615,6 +615,27 @@ so read it before writing one and again before opening the next.
    leaves the control panel live for someone who should be able to explore the
    space rather than just be shown the answer.
 
+   **Name a design instead of a round and that design goes out alone:**
+
+   ```
+   atelier export checkout-flow/v2/quiet-ledger
+   ```
+
+   The design and nothing else — no library, no round beside it, no claim, no why,
+   no notes, no panel. Its own frame decides how it sits in the window: a page or a
+   fit fills the browser, a declared width is centred at that width, and a specimen
+   set arrives as the sheet. The tab takes the design's `name`.
+
+   The two are for different readers, and the difference is the argument. A round
+   is for someone choosing — they need the alternatives and the reasoning that came
+   with them. A design alone is for someone being *shown* a position: a client, a
+   stakeholder, anyone for whom the other three directions are noise and the
+   internal reasoning is not theirs to read. Reach for it when what you want to
+   hand over is the thing rather than the case for it.
+
+   It is fixed at the values that were saved, and `--tweakable` is refused: the
+   panel is part of the gallery, and there is no gallery in this file.
+
    `--password` seals it: the file is encrypted and asks for a password before it
    will render, and the command prints the password once — four words,
    `visa-unpaired-wagon-outspoken`, because it gets read down a phone and typed back. Reach for it when a round
@@ -627,7 +648,8 @@ so read it before writing one and again before opening the next.
    `--r2` puts it on the internet and prints the link. It goes through the account
    holder's own `wrangler login`, so atelier never holds a credential, and it does the
    one-time setup itself — creating the bucket and turning on public reading. Every
-   round lands at the same shape of address, `<repo>/<study>-<round>.html`, so a link
+   round lands at the same shape of address, `<repo>/<study>-<round>.html` — and a
+   design at `<repo>/<study>-<round>-<design>.html` — so a link
    is guessable, stable when the round is republished, and unchanged but for its host
    if the bucket ever moves. **Pair it with `--password`** unless the round is one you
    would be happy for a stranger to read.
@@ -1063,6 +1085,7 @@ atelier inject <target> <host>             replace a component inside a live one
 atelier inject <host>                      design something new inside a live one
 atelier brief [ref] [--json]               the round in a page — read this after a clear
 atelier export [ref] [--tweakable]         the round as one HTML file that runs anywhere
+atelier export <design>                    that design alone — no library, claim, notes or panel
 atelier export [ref] --password            the same, sealed behind a password
 atelier note [ref] "<text>"                write down what was decided
 atelier catalogue list                     every component the repo declares, and the knobs

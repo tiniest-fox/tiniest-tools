@@ -1,10 +1,18 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { asString, type FlagValue, parseArgs } from '../lib/args.ts'
-import { discover, requireAtelierDir, resolveRef, type Round, type Study } from '../lib/paths.ts'
+import { encodeValues, parseValues, type Values } from '../lib/encode.ts'
+import {
+  discover,
+  requireAtelierDir,
+  resolveRef,
+  type Design,
+  type Round,
+  type Study,
+} from '../lib/paths.ts'
 import { TARGETS, targetFrom } from '../publish/index.ts'
 import { keyFor, repoName } from '../publish/naming.ts'
-import { bundleGallery } from '../vite/bundle.ts'
+import { bundleDesign, bundleGallery } from '../vite/bundle.ts'
 import { bucketFrom } from './bucket.ts'
 import { savedValues } from './brief.ts'
 import { notesWithState } from '../lib/notes.ts'
@@ -38,6 +46,13 @@ const EXPORTS = '.exports'
  *
  * What it cannot do is save, and that is the only thing removed.
  *
+ * **A ref naming a design exports that design alone** — the frame document with
+ * nothing around it: no library, no round, no claim, no notes, no panel. Its
+ * frame decides how it sits in the window, which is the design's own claim about
+ * how wide it is rather than a choice made here. That is for the reader who is
+ * being shown a position rather than the argument for it, and it is the one
+ * export a client can be sent without being handed the whole studio.
+ *
  * `--password` seals it. The gate travels inside the file rather than sitting in
  * front of it on a host, which is what keeps the guarantee true of an export
  * that gets emailed, copied to a stick, or opened straight off a disk — and what
@@ -59,10 +74,17 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
 
   const ref = positional[0]
-  const { study, round } = roundFrom(studies, ref)
+  const { study, round, design } = roundFrom(studies, ref)
 
   const tweakable = flags['tweakable'] === true
   const password = passwordFrom(flags['password'])
+
+  // The panel is the gallery. A design export has no gallery in it, so there is
+  // nowhere for a panel to be — and silently dropping the flag would hand back a
+  // file that is not the one that was asked for.
+  if (design !== null && tweakable) {
+    throw new Error('--tweakable exports a round; a design goes out with its values fixed')
+  }
 
   // Before the build, not after. Bundling a round takes long enough that
   // discovering the login expired at the end of it is a minute spent to be told
@@ -78,15 +100,25 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
     cwd,
     study,
     round,
+    design,
     flag: asString(flags['out']),
     tweakable,
     locked: password !== null,
   })
 
-  console.log(`\n  building ${round.id} — the gallery, not a picture of it`)
+  console.log(
+    design === null
+      ? `\n  building ${round.id} — the gallery, not a picture of it`
+      : `\n  building ${design.id} — the design, with no gallery around it`,
+  )
 
-  const { chrome, frame } = await bundleGallery(dir, round)
-  const built = stitch(chrome, frame, tweakable, settled(round), recorded(round))
+  let built: string
+  if (design === null) {
+    const { chrome, frame } = await bundleGallery(dir, round)
+    built = stitch(chrome, frame, tweakable, settled(round), recorded(round))
+  } else {
+    built = alone(await bundleDesign(dir, round, design), design, savedValues(round, design.name))
+  }
   const html = password === null ? built : await seal(built, password)
 
   fs.mkdirSync(path.dirname(out), { recursive: true })
@@ -95,9 +127,11 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   const kb = Math.round(Buffer.byteLength(html) / 1024)
   console.log(`  ${path.relative(cwd, out)}   ${kb} KB`)
   console.log(
-    tweakable
-      ? `  the panel is live; there is nowhere to save`
-      : `  read-only — pass --tweakable for a panel someone can drag`,
+    design !== null
+      ? `  the design alone, at its saved values — no library, no claim, no panel`
+      : tweakable
+        ? `  the panel is live; there is nowhere to save`
+        : `  read-only — pass --tweakable for a panel someone can drag`,
   )
 
   if (password !== null) {
@@ -107,7 +141,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
 
   if (target !== null) {
     const repo = repoName(cwd)
-    const key = keyFor(repo, study, round)
+    const key = keyFor(repo, study, round, design?.name)
     const bucket = bucketFrom(asString(flags['bucket']), cwd, dir)
     console.log(`\n  publishing to ${target.flag} — ${bucket}/${key}`)
     const url = await target.send({
@@ -192,6 +226,7 @@ function outFile({
   cwd,
   study,
   round,
+  design,
   flag,
   tweakable,
   locked,
@@ -201,13 +236,20 @@ function outFile({
   cwd: string
   study: Study
   round: Round
+  /** The one design, when that is what was asked for. Null is the whole round. */
+  design: Design | null
   /** `--out`, a file or a directory. */
   flag: string | undefined
   tweakable: boolean
   locked: boolean
 }): string {
   const mode = `${tweakable ? '-tweakable' : ''}${locked ? '-locked' : ''}`
-  const stem = `${study.slug}-${round.name}${mode}.html`
+  // The design is added to the round rather than replacing it. Two designs of one
+  // round are two files, and a round and one of its designs are two artifacts that
+  // must not overwrite each other — but a design name is only unique inside its
+  // round, so dropping the round would put two studies' worth of them in one bag.
+  const named = design === null ? round.name : `${round.name}-${design.name}`
+  const stem = `${study.slug}-${named}${mode}.html`
   if (flag === undefined) return path.join(dir, EXPORTS, stem)
 
   const target = path.resolve(cwd, flag)
@@ -215,17 +257,31 @@ function outFile({
   return isDir || flag.endsWith(path.sep) ? path.join(target, `atelier-${stem}`) : target
 }
 
-function roundFrom(studies: Study[], ref: string | undefined): { study: Study; round: Round } {
+/**
+ * What was asked for — and **the ref is what decides which of the two things
+ * this command builds.**
+ *
+ * A ref naming a round means the round, with the gallery around it; a ref naming
+ * a design means that design alone. No flag, because the chrome already draws
+ * exactly this distinction with `?p=` and `?d=`, and a second grammar for it
+ * would be a second thing to remember. The cost is that `export <design>` no
+ * longer exports the round holding it — which was never a useful reading of
+ * naming a design, only the one that fell out of throwing the name away.
+ */
+function roundFrom(
+  studies: Study[],
+  ref: string | undefined,
+): { study: Study; round: Round; design: Design | null } {
   const newest = studies[0]
   if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
-  if (ref === undefined) return { study: newest, round: newest.latest }
+  if (ref === undefined) return { study: newest, round: newest.latest, design: null }
 
   const found = resolveRef(studies, ref)
   if (found === null) throw new Error(`no study or design matching "${ref}"`)
   if (found.missing !== null) {
     throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
   }
-  return { study: found.study, round: found.round }
+  return { study: found.study, round: found.round, design: found.design }
 }
 
 /**
@@ -271,6 +327,40 @@ function recorded(round: Round): unknown[] {
     day: /^-\s+(\d{4}-\d{2}-\d{2})/.exec(line)?.[1] ?? null,
     addressed: state?.addressed ?? null,
   }))
+}
+
+/**
+ * One design, booted with no gallery around it.
+ *
+ * The whole file is `frame.html`, which already renders one design into its own
+ * page and needs no parent — so the only thing missing is what a URL would have
+ * said, and there is no URL: this is opened off a disk, out of an email, from
+ * wherever it was put. `app/frame.tsx` reads the query off the window instead,
+ * and the presence of that global is also what tells it to lay itself out rather
+ * than wait for a paper it is not on.
+ *
+ * **The saved values ride, for the same reason a round's export carries them.**
+ * `localStorage` is per-machine, so a file opened by someone who has never run
+ * atelier would draw the design at its declared defaults — a picture of something
+ * nobody chose. A design with nothing saved simply gets no `s=`, which is then
+ * the truth about it.
+ *
+ * What is deliberately not here: the claim, the why, the notes, the round's other
+ * designs and the panel. Those are the argument, and this is for handing someone
+ * the position rather than the case for it.
+ */
+function alone(frame: string, design: Design, saved: Record<string, unknown> | null): string {
+  const values: Values = parseValues(saved)
+  const seed = Object.keys(values).length === 0 ? '' : `&s=${encodeValues(values)}`
+  const query = `d=${encodeURIComponent(design.id)}${seed}`
+
+  // A classic script, not a module: modules are deferred, and this has to have
+  // run before the bundled one reads the global as it evaluates.
+  const boot = `<script>window.__atelierStandalone = ${JSON.stringify(query).replace(/<\//g, '<\\/')}</script>`
+
+  const at = frame.indexOf('<script type="module">')
+  if (at < 0) throw new Error('the built frame has no inline module script to precede')
+  return frame.slice(0, at) + boot + '\n' + frame.slice(at)
 }
 
 /**

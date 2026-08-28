@@ -23,6 +23,7 @@ import {
   type Controls,
   type Meta,
   type Primitive,
+  type ResolvedFrame,
   type Specimens,
   type Values,
 } from './lib/controls'
@@ -64,8 +65,24 @@ type Loaded = {
  * while still pointing at the same blob, so the export appends `#d=…` and this
  * reads it. Nothing else about the frame changes between the two.
  */
+/**
+ * This document *is* the artifact — `atelier export <design>`.
+ *
+ * A round's export ships the chrome and hands each frame a `blob:` URL; a
+ * design's export ships this document and nothing else, because this document is
+ * already the design with no gallery around it. There is no address to put a
+ * query on then — the file is opened off a disk, out of an email, from wherever
+ * it was put — so the export writes what the query would have said onto the
+ * window before this script runs, and it is read the same way.
+ *
+ * Its presence is also the one thing that says *nothing is around this*, which
+ * `standing` below needs: a frame in the gallery is laid out by the chrome, and
+ * a frame that is the whole page has to lay itself out.
+ */
+const standalone = (window as { __atelierStandalone?: string }).__atelierStandalone ?? null
+
 const params = new URLSearchParams(
-  location.search === '' ? location.hash.slice(1) : location.search,
+  standalone ?? (location.search === '' ? location.hash.slice(1) : location.search),
 )
 /**
  * A catalogue entry rather than a design — `?cat=client/src/components/Chip`.
@@ -194,6 +211,41 @@ function paintedWidth(mount: HTMLElement): number {
   }
   // Clamped: overflow past the cap is content the picture would cut off anyway.
   return Math.ceil(Math.min(right - bounds.left, bounds.width)) || Math.ceil(bounds.width)
+}
+
+/**
+ * Where the design sits when this document is the whole page — a standalone
+ * export, and nothing else.
+ *
+ * **The frame decides, because the frame is the design's own claim about how wide
+ * it is.** A page and a fit fill the window: a page declared no width because it
+ * takes the viewport's, and a fit is measured rather than sized, so constraining
+ * either would be the harness inventing a number the design refused to give. A
+ * declared width is a number the design *did* give, and letting the window
+ * stretch it would show something that never exists — the same failure the paper
+ * in the gallery exists to prevent, arriving through an open file instead.
+ *
+ * So the mount takes the declared width, its padding and its ground, and centres.
+ * Which is the paper, minus the caption, the rule and the shadow: those are the
+ * gallery presenting a design, and this file is meant to arrive looking like the
+ * design rather than like a tool's screenshot of one.
+ *
+ * A specimen sheet resolves to `null` here and fills, which is right for the same
+ * reason `__atelierFrame` reports null for it: what is on screen is the *set*,
+ * and a set is page-shaped however its members are framed.
+ */
+function standing(resolved: ResolvedFrame | 'fit' | null): void {
+  if (resolved === null || resolved === 'fit') return
+  const mount = document.getElementById('root')
+  if (mount === null) return
+
+  // Content-box, so the design is handed the width it asked for and the padding
+  // sits outside it — the paper is sized this way for the same reason.
+  mount.style.boxSizing = 'content-box'
+  mount.style.width = `${resolved.width}px`
+  mount.style.padding = `${resolved.pad}px`
+  mount.style.margin = '0 auto'
+  if (resolved.ground !== null) mount.style.background = resolved.ground
 }
 
 /** What both load paths hand their result to. Named so the catalogue's can live outside `Frame`. */
@@ -757,6 +809,18 @@ function Frame() {
      */
     document.documentElement.style.background =
       resolved === 'fit' ? 'var(--design-surface)' : (resolved?.ground ?? 'var(--design-surface)')
+
+    // Only when there is no chrome to do it. In the gallery the paper is what
+    // gives a widget its width, and a mount that sized itself as well would be a
+    // second answer to a question already answered outside this document.
+    if (standalone !== null) {
+      standing(resolved)
+      // From the design rather than from the CLI, because the CLI cannot read it:
+      // `meta` is only knowable by importing the module, and importing it from
+      // Node fails — the same reason `__atelierManifest` exists. A tab reading
+      // "atelier frame" is the tool's name on somebody else's desk.
+      if (loaded.meta.name !== undefined) document.title = loaded.meta.name
+    }
 
     /*
      * The gallery is told rather than asked, so it needs the second look the

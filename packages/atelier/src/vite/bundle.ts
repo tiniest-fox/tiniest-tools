@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { build, type InlineConfig, type Rollup } from 'vite'
-import type { Round } from '../lib/paths.ts'
+import type { Design, Round } from '../lib/paths.ts'
 import { APP_ROOT } from '../lib/paths.ts'
 import { createViteConfig } from './config.ts'
 
@@ -178,4 +178,29 @@ export async function bundleGallery(dir: string, only: Round): Promise<Bundled> 
   const frame = await buildEntry(base, 'frame.html')
 
   return { chrome: inlineAll(chrome), frame: inlineAll(frame) }
+}
+
+/**
+ * One design, with no gallery around it.
+ *
+ * The frame document alone, which is already the design and nothing else: it
+ * renders one design into its own page, and every handshake in it is guarded by
+ * `parent === window`, so it stands up with no chrome above it. What a standalone
+ * export adds is which design and at what values, and `app/frame.tsx` reads both
+ * off `window.__atelierStandalone`.
+ *
+ * Half the size of a round's export and none of the second bundle: there is one
+ * document rather than two, so React is built once rather than twice.
+ */
+export async function bundleDesign(dir: string, round: Round, design: Design): Promise<string> {
+  const base = createViteConfig({
+    dir,
+    port: 0,
+    onSaved: () => null,
+    openWorktree: () => null,
+    only: round,
+    onlyDesign: design.id,
+  })
+
+  return inlineAll(await buildEntry(base, 'frame.html'))
 }

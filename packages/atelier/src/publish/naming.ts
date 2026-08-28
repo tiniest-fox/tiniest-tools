@@ -82,9 +82,14 @@ export function slug(text: string): string {
  * The month is left out. Two rounds of the same study in different months would
  * collide, which is the same trade `outFile` makes for the file on disk, and for
  * the same reason: every other link stays readable.
+ *
+ * `design` is the standalone export — one design with no gallery around it. It
+ * lands beside the round's own rather than beneath it, and it cannot collide with
+ * `shotKeyFor`'s identical stem because that one is a `.png`.
  */
-export function keyFor(repo: string, study: Study, round: Round): string {
-  return `${repo}/${slug(study.slug)}-${slug(round.name)}.html`
+export function keyFor(repo: string, study: Study, round: Round, design?: string): string {
+  const named = design === undefined ? slug(round.name) : `${slug(round.name)}-${slug(design)}`
+  return `${repo}/${slug(study.slug)}-${named}.html`
 }
 
 /**

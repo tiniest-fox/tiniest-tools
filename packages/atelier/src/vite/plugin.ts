@@ -117,6 +117,19 @@ export type AtelierPluginOptions = {
    * healthy-looking artifact of a design that does not run.
    */
   only?: Round | null
+  /**
+   * One design inside that round, by id — a standalone export.
+   *
+   * Narrower than `only` for the same reason `only` exists at all. A build
+   * inlines every dynamic import it can see, so a file holding one design would
+   * otherwise carry the code of every sibling in its round: never executed,
+   * never reachable, and paid for on every open. Scoping the manifest is what
+   * keeps the artifact the size of the thing it shows.
+   *
+   * It also narrows the failure the same way: a sibling that has rotted against
+   * today's `atelier.ts` no longer takes down the export of a design that runs.
+   */
+  onlyDesign?: string | null
 }
 
 /**
@@ -340,6 +353,7 @@ function currentShot(round: Round, design: Design): { file: string; size: number
 function buildManifest(
   dir: string,
   only: Round | null,
+  onlyDesign: string | null,
   served: boolean,
   found: Survey | null,
 ): string {
@@ -358,6 +372,12 @@ function buildManifest(
     }))
     .filter((entry) => entry.rounds.length > 0)
 
+  // Applied at both places a round's designs are read rather than by rebuilding
+  // the round around a shorter list — same reasoning as the study above, and it
+  // keeps the two readings from ever disagreeing about what the file holds.
+  const designsOf = (ver: Round): Design[] =>
+    onlyDesign === null ? ver.designs : ver.designs.filter((v) => v.id === onlyDesign)
+
   const meta: ManifestStudy[] = studies.map(({ study: p, rounds }) => ({
     id: p.id,
     month: p.month,
@@ -369,7 +389,7 @@ function buildManifest(
       id: ver.id,
       name: ver.name,
       created: ver.created,
-      designs: ver.designs.map((v) => ({
+      designs: designsOf(ver).map((v) => ({
         id: v.id,
         name: v.name,
         basename: v.basename,
@@ -389,7 +409,7 @@ function buildManifest(
   }))
 
   const entries = studies
-    .flatMap((entry) => entry.rounds.flatMap((ver) => ver.designs))
+    .flatMap((entry) => entry.rounds.flatMap((ver) => designsOf(ver)))
     .map((v) => {
       const specifier = served ? fsUrl(v.file) : normalizeId(v.file)
       return `  ${JSON.stringify(v.id)}: () => import(${JSON.stringify(specifier)}),`
@@ -1155,6 +1175,7 @@ export function atelierPlugin({
   onSaved,
   openWorktree,
   only = null,
+  onlyDesign = null,
 }: AtelierPluginOptions): Plugin {
   // Which of the two import forms the manifest may use. Read off the resolved
   // config rather than inferred from `only`, because they answer different
@@ -1207,7 +1228,7 @@ export function atelierPlugin({
       // An export has no catalogue: it bundles one round, and a catalogue is a live read
       // of a source tree that an exported file has nothing behind.
       const found = served ? ((await (catalogued ??= surveyOnce(dir))) ?? null) : null
-      return buildManifest(dir, only, served, found)
+      return buildManifest(dir, only, onlyDesign, served, found)
     },
 
     configureServer(server) {
