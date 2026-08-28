@@ -242,6 +242,9 @@ so read it before writing one and again before opening the next.
    That is the gesture for "the user has seen these and wants another pass". Do not
    edit the previous round to incorporate feedback — v1 is the record of what was
    shown and rejected, and overwriting it destroys the argument for whatever wins.
+   **Deleting from it is the same act.** `atelier prune` reaching into a round that
+   has been shown takes the losing half of the comparison with it, and what is left
+   says three directions were weighed when four were.
    Most of what the user says back is *not* feedback in that sense; see **When they come
    back with something**, below, before you open a round.
 
@@ -728,11 +731,14 @@ before you touch anything:
 | a change to what the design *argues* — "what if the totals moved left" | a new design, in a new round |
 | "yes to this one, now go finer" | v2, with round 1's saved answers written in — `references/comparing.md` |
 | it did not render, or it renders wrong | edit it in place. v1 is the record of what was *shown*, and a design that never drew was never shown |
+| "drop that one" | usually nothing to do. A direction ends by not being carried into v2, and the round keeps what lost because that *is* the comparison. `atelier prune <study>/<round>/<design>` is for a file that should never have existed — a duplicate, or one written against the wrong position — not for one that came second |
 
-Only the middle two open a round. The first is what the panel is for, and the last is a
-repair — treating either as a round spends a rebuild answering a question the user never
-asked. The failure that costs most is the first row misread as the second: a round trip
-and a new round to settle something they could have settled by dragging.
+Only two of these open a round: a change to what the design *argues*, and *now go finer*.
+The first row is what the panel is for, the render fault is a repair, and *drop that one*
+is usually nothing at all — treating any of them as a round spends a rebuild answering a
+question the user never asked. The failure that costs most is the first row misread as
+the second: a round trip and a new round to settle something they could have settled by
+dragging.
 
 A round opened from the second row goes through the same gate the first one did: propose
 the positions and get them approved before writing anything. What they said is usually one
