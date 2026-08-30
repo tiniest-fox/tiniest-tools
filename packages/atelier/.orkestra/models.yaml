@@ -1,0 +1,33 @@
+# Every model an agent may name. `ranked:` is the key a .orkestra directory has
+# always used and it keeps the name, but nothing ranks any more: resolution was
+# max-over-the-techniques-in-a-step, and with one agent per step there is nothing
+# to resolve. The list is what validates `model:` on an agent — a typo there is
+# the one policy mistake that costs a whole trak to discover, because it surfaces
+# as a provider error mid-turn.
+#
+# `default:` is one thing only: the model the COMPOSER runs on. Every agent names
+# its own, and every one of them names `opus` except `build`.
+#
+# **Nothing is tiered down, on purpose.** The fleet was taken from orkestra-ts,
+# where the deciding-gets-opus / doing-gets-sonnet split had already collapsed:
+# planning stopped handing `build` a file-by-file map, so working out where a
+# change goes became its job, and the deciding half now happens inside the step
+# that also does the typing.
+#
+# **`build` is the one exception, and it goes the other way: it names `fable`.** It
+# runs on every code trak and often more than once, so its first diff is where a
+# review-and-rework cycle is won or lost. Its turns are also the longest in the
+# fleet, so the higher rate lands hardest exactly here. `fable` needs 30-day data
+# retention on the account and is refused outright below that — a setting this
+# checkout cannot see, so a trak that dies mid-turn on a request with nothing wrong
+# with it is that, not a typo.
+#
+# **The tiering is what to put back first** if the bill is the problem — the
+# composer has the clearest case, and `review-comments`, which quotes rather than
+# decides, is the next. Neither is a code change.
+default: opus
+ranked:
+  - fable
+  - opus
+  - sonnet
+  - haiku

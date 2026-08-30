@@ -33,6 +33,8 @@ Read what the repo already answers, ask about what is left, then state the brief
 building from. A round that answers a question nobody asked costs a rebuild, a look and
 the user's attention, and none of it is bought back by the designs being good.
 
+### Asking
+
 **Read first** — the tokens are in a config, the component you are replacing already has
 its states, a PRD may be sitting in the tree. A question whose answer you could have read
 spends the user's attention and buys nothing.
@@ -70,14 +72,21 @@ Three things decide what the answers are worth:
   nothing: the job is in the name. "Build me a reporting graph" needs *who reads it* and
   *what they should walk away knowing*, because those decide what it plots — the job is
   the design. The test is not how big the thing is, it is whether the answers would change
-  what appears on screen. When they would, ask; two questions is usually the whole of it.
+  what appears on screen. When they would, ask.
 - **An undecided job is said out loud, not picked quietly.** Settle it in conversation and
   then open the study — that thinking is not what the gallery is for, and a round drawn on
   a job you chose silently has the user answering a question about layout while the real
   one sits unasked. The exception is narrow enough to have its own rule:
   `references/comparing.md`, "one altitude above the coarsest layout".
 
-**State the settled brief last, and write it down as you say it.** One line, carrying what
+### Proposing
+
+**Nothing here goes out until the asking is done**, and done means every part of the brief
+has either been said by the user or been offered to them as a default they declined to
+change. A shrug at a default you put in front of them is an answer; an assumption you
+never showed them is not.
+
+**State the settled brief first, and write it down as you say it.** One line, carrying what
 the answers decided and the **axis** with them — what this round chooses between, and at
 what altitude. The axis is the one thing that never becomes a question: it is a fact about
 the round rather than about the design, nobody volunteers it, and it is what a round does

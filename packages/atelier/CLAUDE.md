@@ -59,6 +59,14 @@ A round is committed like anything else now, so a comment saying *settled in
 `git add -f` under `.atelier/` means you are overriding an exclusion that was put
 there on purpose — say why.
 
+**A trak run by Orkestra is the exception, and it is not one you opt into.** Orkestra
+cuts a branch and a worktree per trak, so work it drives cannot happen on `main`; a
+plan that changes a tracked file ends by opening a pull request. That is the whole
+of the exception — a hand edit is still a commit straight to `main`. What Orkestra
+runs against is `.orkestra/`: the agents, the checks each step is held to, and
+`.orkestra/ORKESTRA.md`, which is this file's rules restated as the policy every
+step is handed.
+
 `templates/examples/` is seeded into every project's `.atelier/2026-01/` by `init`, and
 those examples are the only shipped code that renders. Nothing in `verify` proves they
 still do — it is static analysis, and a browser step would make the tight loop minutes

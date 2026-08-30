@@ -31,3 +31,10 @@ node_modules
 
 # built for consumers only; the checkout runs bin/atelier.ts directly
 dist/
+
+# Orkestra runtime data
+**/.orkestra/.trak/
+**/.orkestra/.database/
+**/.orkestra/records/
+**/.orkestra/.worktrees/
+**/.orkestra/.local/
