@@ -115,10 +115,39 @@ export function Spine({
     <nav className="at-spine" ref={menu.ref} aria-label="Places">
       {/* The mark, not the wordmark. The word cost 123px of a cell to name the
           application you are already looking at; the mark is the one part of it
-          doing work, which is standing for "all the way out". */}
-      <span className="at-spine__mark">
-        <Mark />
-      </span>
+          doing work, which is standing for "all the way out".
+
+          A link now, where `notes/2026-08/the-spine.md` said not a button. That
+          bullet weighed the mark against the Studies item beneath and called the
+          pair a route that looks like a choice; what it left out is that a mark
+          going all the way out is the one gesture every tool teaches, so a dead
+          mark is the choice that surprises. An anchor rather than a button
+          because "all the way out" is an address — the bare URL — and a real
+          href is what gives it a link's affordances: middle-click, cmd-click,
+          the destination readable before you commit. A plain click stays inside
+          the app, like every destination below. */}
+      {places ? (
+        <a
+          className="at-spine__mark"
+          href={location.pathname}
+          title="Atelier · the collection"
+          onClick={(event) => {
+            // A modified click is the browser's — new tab, new window, save.
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            event.preventDefault()
+            menu.close()
+            onIndex()
+          }}
+        >
+          <Mark />
+        </a>
+      ) : (
+        // An export holds one round and no collection, so there is nowhere for
+        // the mark to go — the same fact that gates every destination here.
+        <span className="at-spine__mark">
+          <Mark />
+        </span>
+      )}
 
       {/*
         Every destination below closes the menu as well as navigating, and that is

@@ -32,15 +32,22 @@
 }
 
 /* Standing where the wordmark cell's mark stood, so the one fixed point on the
-   screen has not moved. Not a button: it went to the collection, which is the
-   `home` item directly underneath, and two adjacent controls doing one thing is
-   the route that looks like a choice. */
+   screen has not moved. A link to the collection — the bare URL — though the
+   `home` item underneath goes there too: a mark that goes all the way out is
+   the one gesture every tool teaches, and Spine.tsx says why it is an anchor.
+   In an export it is a plain span, which is what scopes the hover below. */
 .at-spine__mark {
   display: grid;
   height: var(--space-40);
   flex: 0 0 auto;
   place-items: center;
   margin-bottom: var(--space-8);
+  border-radius: 3px;
+}
+
+/* The item's own hover pair, so both kinds of destination invite the same way. */
+a.at-spine__mark:hover {
+  background: var(--sunk);
 }
 
 /* `width: 100%` rather than relying on the column's `align-items: stretch`: the
