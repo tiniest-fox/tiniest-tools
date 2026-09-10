@@ -203,6 +203,15 @@ async function checkDesign(browser: Browser, baseUrl: string, design: Design): P
 }
 
 /**
+ * `broke` is the knob whose value made the design stop rendering, with what the
+ * frame said about it. A knob is judged only against a design that is on screen:
+ * a host answering an error for `size=sm` is a render failure at that value, and
+ * calling it a dead knob would bury the one sentence that names the server.
+ */
+type Broke = { knob: string; value: string | null; errors: string[] }
+type Swept = { dead: string[]; swept: number; broke: Broke | null }
+
+/**
  * Set every knob off its default and see whether the render changes.
  *
  * **One `evaluate`, not one per knob.** The frame exposes `__atelierSet`, which
@@ -219,15 +228,6 @@ async function checkDesign(browser: Browser, baseUrl: string, design: Design): P
  * neither is what the server did with the parameter. The wait resolves in the
  * same tick for a design with nothing in flight, so the number above holds.
  */
-/**
- * `broke` is the knob whose value made the design stop rendering, with what the
- * frame said about it. A knob is judged only against a design that is on screen:
- * a host answering an error for `size=sm` is a render failure at that value, and
- * calling it a dead knob would bury the one sentence that names the server.
- */
-type Broke = { knob: string; value: string | null; errors: string[] }
-type Swept = { dead: string[]; swept: number; broke: Broke | null }
-
 async function sweep(page: Page, controls: unknown): Promise<Swept> {
   const empty: Swept = { dead: [], swept: 0, broke: null }
   if (!isRecord(controls)) return empty
