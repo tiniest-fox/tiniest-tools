@@ -1,4 +1,5 @@
 import type { ViteDevServer } from 'vite'
+import { hostServer, type HostServer } from '../lib/hostServer.ts'
 import { createViteConfig } from './config.ts'
 import type { OnSaved, OpenWorktree } from './plugin.ts'
 
@@ -21,24 +22,49 @@ export type Hooks = { onSaved?: OnSaved | null; onOpenWorktree?: OpenWorktree | 
  */
 export type StartServerOptions = { dir: string; port: number; hooks?: Hooks }
 
-export type Started = { server: ViteDevServer; port: number; url: string }
+export type Started = {
+  server: ViteDevServer
+  port: number
+  url: string
+  /**
+   * The host repo's own rendering server, when the config names one. Brought up
+   * alongside this server and stopped when this one closes. A command that is
+   * about to open a page waits on `host.up` first; `dev` does not, because the
+   * gallery is usable while a Rails app boots behind it.
+   */
+  host: HostServer
+}
 
 /** Boots the harness against a host repo's .atelier directory. */
 export async function startServer({ dir, port, hooks = {} }: StartServerOptions): Promise<Started> {
   const { createServer } = await import('vite')
 
+  // Before Vite, so the host's boot overlaps with ours rather than following it.
+  const host = hostServer(dir)
+
   const config = createViteConfig({
     dir,
     port,
+    host,
     onSaved: (payload) => hooks.onSaved?.(payload) ?? null,
     openWorktree: (root) => hooks.onOpenWorktree?.(root) ?? null,
   })
 
-  const server = await createServer(config)
-  await server.listen()
+  let server: ViteDevServer
+  try {
+    server = await createServer(config)
+    await server.listen()
+  } catch (err) {
+    host.stop()
+    throw err
+  }
+  // `server.close()` is what every caller ends with, and closing the socket is
+  // the last thing it does. Nothing here restarts a server — there is no config
+  // file for Vite to watch — so the first close is the only one.
+  server.httpServer?.once('close', () => host.stop())
 
   const address = server.httpServer?.address()
   const resolvedPort = typeof address === 'object' && address !== null ? address.port : port
 
-  return { server, port: resolvedPort, url: `http://localhost:${resolvedPort}` }
+  return { server, port: resolvedPort, url: `http://localhost:${resolvedPort}`, host }
 }

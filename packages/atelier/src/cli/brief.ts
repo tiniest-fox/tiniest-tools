@@ -37,11 +37,12 @@ export async function brief(argv: string[], cwd: string): Promise<void> {
   const ref = positional[0]
   const { round, slug, asked } = roundFrom(studies, ref)
 
-  const { server, url } = await startServer({ dir, port: 0 })
+  const { server, url, host } = await startServer({ dir, port: 0 })
   let browser: Browser | undefined
   const designs: Design[] = []
 
   try {
+    await host.up
     browser = await launch()
     for (const design of round.designs) {
       // Serial for the same reason `shot` is: one browser, and nothing here is
