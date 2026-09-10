@@ -239,7 +239,13 @@ async function connect(dir: string): Promise<{ baseUrl: string; stop: () => Prom
   const running = await findRunning(dir)
   if (running !== null) return { baseUrl: running, stop: async () => {} }
 
-  const { server, url } = await startServer({ dir, port: 0 })
+  const { server, url, host } = await startServer({ dir, port: 0 })
+  try {
+    await host.up
+  } catch (err) {
+    await server.close()
+    throw err
+  }
   return { baseUrl: url, stop: () => server.close() }
 }
 

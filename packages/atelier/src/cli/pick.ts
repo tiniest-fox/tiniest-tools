@@ -59,11 +59,12 @@ export async function pick(argv: string[], cwd: string): Promise<void> {
   const source = fs.readFileSync(design.file, 'utf8').split('\n')
   refuseUnsupported(source, design.basename)
 
-  const { server, url } = await startServer({ dir, port: 0 })
+  const { server, url, host } = await startServer({ dir, port: 0 })
   let browser: Browser | undefined
   let manifest
   let resolved: Record<string, unknown>
   try {
+    await host.up
     browser = await launch()
     manifest = await readManifest(browser, url, design.id)
     resolved = await readResolved(browser, url, design.id, values)
@@ -180,9 +181,10 @@ async function compare(
   values: Record<string, unknown>,
   only: string | null,
 ): Promise<string[]> {
-  const { server, url } = await startServer({ dir, port: 0 })
+  const { server, url, host } = await startServer({ dir, port: 0 })
   let browser: Browser | undefined
   try {
+    await host.up
     browser = await launch()
     /*
      * Both sides restricted to the same specimen when one was picked. Without it

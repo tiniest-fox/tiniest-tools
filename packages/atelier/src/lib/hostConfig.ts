@@ -48,12 +48,31 @@ export type CatalogueConfig = {
   wrapper: string | null
 }
 
+/**
+ * A server in the host repo that renders its own components to HTML, for a design
+ * that puts one inside a `RemoteComponent`.
+ *
+ * `url` is the endpoint the frame's requests are forwarded to, and it doubles as
+ * the probe: whatever answers there is the host server, and nothing is started
+ * over it. `command` is what to run when nothing answers — `bin/rails s -p 3001`
+ * — and is optional, because a person who keeps their own server up all day
+ * should not have atelier starting a second one. `stylesheets` are what the
+ * returned markup was written against, loaded once by the frame.
+ */
+export type RemoteComponentConfig = {
+  url: string
+  command: string | null
+  stylesheets: string[]
+}
+
 /** The escape hatch's answers, after the file has been read rather than trusted. */
 export type UserConfig = {
   alias: Record<string, string>
   css: string[]
   /** Absent → this repo has no catalogue, which is the default and not an error. */
   catalogue: CatalogueConfig | null
+  /** Absent → no host server, which is the default: nothing is probed and nothing is run. */
+  remoteComponent: RemoteComponentConfig | null
 }
 
 /** Every string-valued entry, and nothing else. Both fields are paths. */
@@ -67,7 +86,7 @@ function stringMap(raw: unknown): Record<string, string> {
 /** Optional escape hatch: `.atelier/atelier.config.json` opts into host repo internals. */
 export function readUserConfig(dir: string): UserConfig {
   const file = path.join(dir, 'atelier.config.json')
-  if (!fs.existsSync(file)) return { alias: {}, css: [], catalogue: null }
+  if (!fs.existsSync(file)) return { alias: {}, css: [], catalogue: null, remoteComponent: null }
 
   let parsed: unknown
   try {
@@ -82,6 +101,7 @@ export function readUserConfig(dir: string): UserConfig {
     alias: stringMap(parsed['alias']),
     css: Array.isArray(css) ? css.filter((entry) => typeof entry === 'string') : [],
     catalogue: readCatalogue(parsed['catalogue'], file),
+    remoteComponent: readRemoteComponent(parsed['remoteComponent'], file),
   }
 }
 
@@ -104,6 +124,27 @@ function readCatalogue(raw: unknown, file: string): CatalogueConfig | null {
     include,
     exclude: stringList(raw['exclude']),
     wrapper: wrapper ?? null,
+  }
+}
+
+/**
+ * `url` is the one thing that has to be there, and it has to be a URL: it is what
+ * gets probed and forwarded to, and a bare host or a path would fail later, inside
+ * a request, with a message about the fetch rather than about the file.
+ */
+function readRemoteComponent(raw: unknown, file: string): RemoteComponentConfig | null {
+  if (raw === undefined) return null
+  if (!isRecord(raw)) throw new Error(`${file}: "remoteComponent" must be an object`)
+  const url = raw['url']
+  if (typeof url !== 'string' || !URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol))
+    throw new Error(`${file}: "remoteComponent.url" must be an http(s) URL`)
+  const command = raw['command']
+  if (command !== undefined && typeof command !== 'string')
+    throw new Error(`${file}: "remoteComponent.command" must be a shell command`)
+  return {
+    url,
+    command: command ?? null,
+    stylesheets: stringList(raw['stylesheets']),
   }
 }
 

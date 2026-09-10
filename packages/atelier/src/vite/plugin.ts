@@ -13,6 +13,7 @@ import {
   type Survey,
 } from '../lib/catalogue.ts'
 import { readUserConfig } from '../lib/hostConfig.ts'
+import type { HostServer } from '../lib/hostServer.ts'
 import {
   noteLines,
   notesWithState,
@@ -100,6 +101,14 @@ export type AtelierPluginOptions = {
   cssEntry: string
   onSaved: OnSaved
   openWorktree: OpenWorktree
+  /**
+   * The host repo's rendering server, brought up by `startServer` beside the dev
+   * server. The route that forwards a `RemoteComponent`'s request awaits `host.up`
+   * before it forwards, so a request that arrives while a Rails app is still
+   * booting waits rather than failing. Null for a build, which has no server to
+   * route through and captures what it needs before it bundles.
+   */
+  host?: HostServer | null
   /**
    * One round, or every round in the repo when omitted. Only `atelier export`
    * passes it, and the reason is that **a build is whole-program where the dev

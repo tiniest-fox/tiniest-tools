@@ -1,6 +1,9 @@
 import path from 'node:path'
 import type { Browser } from 'playwright'
 import { asString, parseArgs } from '../lib/args.ts'
+import { messageOf } from '../lib/errors.ts'
+import { readUserConfig } from '../lib/hostConfig.ts'
+import type { HostStatus } from '../lib/hostServer.ts'
 import { galleries } from './galleries.ts'
 import { discover, requireAtelierDir } from '../lib/paths.ts'
 import { portFor } from '../lib/port.ts'
@@ -10,6 +13,19 @@ import type { OnSaved } from '../vite/plugin.ts'
 import type { Hooks } from '../vite/server.ts'
 import { startServer } from '../vite/server.ts'
 import { captureDesign } from './shot.ts'
+
+/** What became of the host server, once known. Silent when nothing is configured. */
+function hostLine(dir: string, status: HostStatus): string {
+  const config = readUserConfig(dir).remoteComponent
+  if (config === null) return ''
+  const said: Record<HostStatus, string> = {
+    none: '',
+    reused: `${config.url}  already running`,
+    started: `${config.url}  started \`${config.command ?? ''}\``,
+    unreachable: `nothing answers at ${config.url} and no command is configured`,
+  }
+  return said[status] === '' ? '' : `  host server  ${said[status]}\n`
+}
 
 /** One browser for the whole session; started on the first Save, not before. */
 function lazyBrowser(): { get: () => Promise<Browser>; close: () => Promise<void> } {
@@ -112,9 +128,17 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   // else on the machine wants the port it picked.
   const wanted = Number(asString(flags['port']) ?? portFor(dir))
 
-  const { server, url, port } = await startServer({ dir, port: wanted, hooks })
+  const { server, url, port, host } = await startServer({ dir, port: wanted, hooks })
 
   hooks.onSaved = savedHook(url)
+
+  // Not awaited: the gallery is usable while a Rails app boots behind it, and a
+  // banner that waited a minute to print its URL would read as a hang. The line
+  // lands when the host answers, under whatever else has been printed by then.
+  void host.up.then(
+    (status) => console.log(hostLine(dir, status)),
+    (err: unknown) => console.log(`  host server  ${messageOf(err)}\n`),
+  )
 
   // The *resolved* port, which `startServer` reads off the listening socket. The
   // requested one is not the same thing — `strictPort` is false, so a busy 4321
