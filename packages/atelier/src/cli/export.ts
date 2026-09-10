@@ -13,6 +13,7 @@ import {
 import { TARGETS, targetFrom } from '../publish/index.ts'
 import { keyFor, repoName } from '../publish/naming.ts'
 import { bundleDesign, bundleGallery } from '../vite/bundle.ts'
+import { REMOTE_ASSETS } from '../vite/plugin.ts'
 import { bucketFrom } from './bucket.ts'
 import { captureRemote, type Capture } from './capture.ts'
 import { savedValues } from './brief.ts'
@@ -105,13 +106,14 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   // Before the build, for the same reason as the target above, and before the
   // refusal below can be decided at all: which designs render a `RemoteComponent`
   // is only known by rendering them.
-  const captured = await captureRemote(dir, round, design)
-  if (tweakable && captured !== null && captured.remote.length > 0) {
+  const captured = await captureRemote(dir, round, design, (remote) => {
+    // Before the fragments are embedded, which is most of what a capture costs.
+    if (!tweakable || remote.length === 0) return
     throw new Error(
-      `--tweakable cannot export ${round.id}: ${captured.remote.map((v) => v.name).join(', ')} ` +
-        `render${captured.remote.length === 1 ? 's' : ''} a RemoteComponent, whose HTML is fixed at the values it was captured at — export without --tweakable`,
+      `--tweakable cannot export ${round.id}: ${remote.map((v) => v.name).join(', ')} ` +
+        `render${remote.length === 1 ? 's' : ''} a RemoteComponent, whose HTML is fixed at the values it was captured at — export without --tweakable`,
     )
-  }
+  })
 
   const out = outFile({
     dir,
@@ -140,6 +142,13 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
       design,
       savedValues(round, design.name),
     )
+  }
+  // The last word on the capture pass, over the file itself: a reference into the
+  // dev server's forward is a request the file cannot make once it has left this
+  // machine, and every one of them was meant to have been embedded by now.
+  const left = new RegExp(`${REMOTE_ASSETS}/[^"'\\s)<>]*`).exec(built)
+  if (left !== null) {
+    throw new Error(`the built file still names the host through the dev server — ${left[0]}`)
   }
   const html = password === null ? built : await seal(built, password)
 

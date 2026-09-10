@@ -172,8 +172,9 @@ const rootRelative = (value: string): boolean => value.startsWith('/') && !value
  * Rewriting them is what lets the host endpoint stay an ordinary route instead
  * of one that knows it is being rendered somewhere else.
  *
- * `src`, `href`, `poster`, `srcset` and `url()` in an inline `style` — the
- * places markup names a resource. `data-*` is left alone: what a host's own
+ * `src`, `href`, `poster`, `srcset`, `url()` in an inline `style` and in a
+ * `<style>` element — the places markup names a resource. `data-*` is left
+ * alone: what a host's own
  * script would do with it is out of scope, since scripts in a fragment do not run.
  */
 export function absolutise(html: string): string {
@@ -199,15 +200,21 @@ export function absolutise(html: string): string {
     }
     const style = el.getAttribute('style')
     if (style !== null && style.includes('url(')) {
-      el.setAttribute(
-        'style',
-        style.replace(/url\((\s*['"]?)(\/(?!\/)[^'")]*)/g, (_m, open: string, url: string) => {
-          return `url(${open}${ASSETS}${url}`
-        }),
-      )
+      el.setAttribute('style', throughUrls(style))
+    }
+    // A `<style>` element holds CSS as text, and its `url(/…)` is as root-relative
+    // as one in an attribute. The rewrite is the one the forward applies to a
+    // stylesheet it serves, so the two spellings of a host sheet agree.
+    if (el instanceof HTMLStyleElement && el.textContent.includes('url(')) {
+      el.textContent = throughUrls(el.textContent)
     }
   }
   return tpl.innerHTML
+}
+
+/** Root-relative `url()`s in a run of CSS, pointed through the forward. */
+function throughUrls(css: string): string {
+  return css.replace(/url\((\s*['"]?)\/(?!\/)/g, `url($1${ASSETS}/`)
 }
 
 /**
