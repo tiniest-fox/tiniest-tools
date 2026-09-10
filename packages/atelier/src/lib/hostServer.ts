@@ -12,7 +12,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { Socket } from 'node:net'
-import { readUserConfig, type RemoteComponentConfig } from './hostConfig.ts'
+import { readUserConfig, type RemoteConfig } from './hostConfig.ts'
 import { hostRoot } from './paths.ts'
 
 /**
@@ -73,11 +73,7 @@ export function hostServer(dir: string): HostServer {
 
 type Watch = { halted: () => boolean; spawned: (child: ChildProcess) => void }
 
-async function bring(
-  config: RemoteComponentConfig,
-  cwd: string,
-  watch: Watch,
-): Promise<HostStatus> {
+async function bring(config: RemoteConfig, cwd: string, watch: Watch): Promise<HostStatus> {
   if (await answers(config.url)) return 'reused'
   if (config.command === null) return 'unreachable'
   if (watch.halted()) throw new Error(`stopped before ${config.url} answered`)

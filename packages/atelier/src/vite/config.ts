@@ -5,7 +5,6 @@ import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import type { Alias, InlineConfig } from 'vite'
 import { readUserConfig, type UserConfig } from '../lib/hostConfig.ts'
-import type { HostServer } from '../lib/hostServer.ts'
 import { APP_ROOT, hostRoot, PKG_ROOT, type Round } from '../lib/paths.ts'
 import { atelierPlugin, hostModulesPlugin, type OnSaved, type OpenWorktree } from './plugin.ts'
 
@@ -155,8 +154,8 @@ export type ViteConfigOptions = {
   port: number
   onSaved: OnSaved
   openWorktree: OpenWorktree
-  /** The host's rendering server, for the dev server only — see `AtelierPluginOptions`. */
-  host?: HostServer | null
+  /** When the host's component server answers — see `AtelierPluginOptions`. A build has none. */
+  remoteUp?: Promise<unknown>
   /** One round, for an export build. Null serves the whole repo — see `AtelierPluginOptions`. */
   only?: Round | null
   /** One design inside it, for a standalone export — see `AtelierPluginOptions`. */
@@ -168,7 +167,7 @@ export function createViteConfig({
   port,
   onSaved,
   openWorktree,
-  host = null,
+  remoteUp,
   only = null,
   onlyDesign = null,
 }: ViteConfigOptions): InlineConfig {
@@ -197,7 +196,15 @@ export function createViteConfig({
     clearScreen: false,
     appType: 'mpa',
     plugins: [
-      atelierPlugin({ dir, cssEntry: entryCss, onSaved, openWorktree, host, only, onlyDesign }),
+      atelierPlugin({
+        dir,
+        cssEntry: entryCss,
+        onSaved,
+        openWorktree,
+        ...(remoteUp === undefined ? {} : { remoteUp }),
+        only,
+        onlyDesign,
+      }),
       // No `enforce`, deliberately: it must run after `vite:resolve` has failed.
       hostModulesPlugin(hostRoots),
       // The dep cache lives under .atelier, which the React plugin would

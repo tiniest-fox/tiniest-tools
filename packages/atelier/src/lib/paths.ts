@@ -59,6 +59,13 @@ export const COLOUR_RUNTIME = path.join(APP_ROOT, 'lib', 'colour.ts')
  * which is the exact failure the kit's own gate exists to refuse.
  */
 export const WIRE_RUNTIME = path.join(APP_ROOT, 'lib', 'wire.tsx')
+/**
+ * `REMOTE_RUNTIME` is aliased for the first reason, the strong one: it counts the
+ * requests still in flight, and the frame holds `data-atelier-ready` until that
+ * count is zero. A second copy would have its own count, always zero, and every
+ * command would photograph, read and lint the design before its HTML arrived.
+ */
+export const REMOTE_RUNTIME = path.join(APP_ROOT, 'lib', 'remote.tsx')
 
 export const DIR = '.atelier'
 

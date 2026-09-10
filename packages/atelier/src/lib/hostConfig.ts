@@ -49,19 +49,23 @@ export type CatalogueConfig = {
 }
 
 /**
- * A server in the host repo that renders its own components to HTML, for a design
- * that puts one inside a `RemoteComponent`.
+ * A server in the host repo that renders components atelier cannot import — a
+ * Rails ViewComponent, say — for `RemoteComponent` (`app/lib/remote.tsx`).
  *
- * `url` is the endpoint the frame's requests are forwarded to, and it doubles as
- * the probe: whatever answers there is the host server, and nothing is started
- * over it. `command` is what to run when nothing answers — `bin/rails s -p 3001`
- * — and is optional, because a person who keeps their own server up all day
- * should not have atelier starting a second one. `stylesheets` are what the
- * returned markup was written against, loaded once by the frame.
+ * `url` is the endpoint itself, not the server's root: the frame POSTs
+ * `{ component, props }` there, through the dev server, and gets an HTML
+ * fragment back. Its origin is also what a root-relative `/assets/…` in that
+ * fragment, and each entry in `stylesheets`, resolves against — a Rails
+ * `image_tag` emits the path it would emit on any page, and the host endpoint
+ * should not have to know it is being rendered somewhere else.
+ *
+ * `command` is what starts the server when nothing answers at `url`; null means
+ * the person starts it themselves.
  */
-export type RemoteComponentConfig = {
+export type RemoteConfig = {
   url: string
   command: string | null
+  /** Absolute URLs, resolved against `url` when they were written relative. */
   stylesheets: string[]
 }
 
@@ -71,8 +75,8 @@ export type UserConfig = {
   css: string[]
   /** Absent → this repo has no catalogue, which is the default and not an error. */
   catalogue: CatalogueConfig | null
-  /** Absent → no host server, which is the default: nothing is probed and nothing is run. */
-  remoteComponent: RemoteComponentConfig | null
+  /** Absent → no design here renders on a host server, which is the default. */
+  remoteComponent: RemoteConfig | null
 }
 
 /** Every string-valued entry, and nothing else. Both fields are paths. */
@@ -101,7 +105,7 @@ export function readUserConfig(dir: string): UserConfig {
     alias: stringMap(parsed['alias']),
     css: Array.isArray(css) ? css.filter((entry) => typeof entry === 'string') : [],
     catalogue: readCatalogue(parsed['catalogue'], file),
-    remoteComponent: readRemoteComponent(parsed['remoteComponent'], file),
+    remoteComponent: readRemote(parsed['remoteComponent'], file),
   }
 }
 
@@ -128,23 +132,25 @@ function readCatalogue(raw: unknown, file: string): CatalogueConfig | null {
 }
 
 /**
- * `url` is the one thing that has to be there, and it has to be a URL: it is what
- * gets probed and forwarded to, and a bare host or a path would fail later, inside
- * a request, with a message about the fetch rather than about the file.
+ * `url` is checked here rather than where it is first fetched, because the first
+ * fetch happens inside a dev-server route answering a frame — the wrong place to
+ * learn that the config holds `localhost:3000` with no scheme.
  */
-function readRemoteComponent(raw: unknown, file: string): RemoteComponentConfig | null {
+function readRemote(raw: unknown, file: string): RemoteConfig | null {
   if (raw === undefined) return null
   if (!isRecord(raw)) throw new Error(`${file}: "remoteComponent" must be an object`)
   const url = raw['url']
   if (typeof url !== 'string' || !URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol))
-    throw new Error(`${file}: "remoteComponent.url" must be an http(s) URL`)
+    throw new Error(
+      `${file}: "remoteComponent.url" must be an http(s) URL, the endpoint that renders a component`,
+    )
   const command = raw['command']
   if (command !== undefined && typeof command !== 'string')
     throw new Error(`${file}: "remoteComponent.command" must be a shell command`)
   return {
     url,
     command: command ?? null,
-    stylesheets: stringList(raw['stylesheets']),
+    stylesheets: stringList(raw['stylesheets']).map((entry) => new URL(entry, url).href),
   }
 }
 

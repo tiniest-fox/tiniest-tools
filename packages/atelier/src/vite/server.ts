@@ -45,9 +45,9 @@ export async function startServer({ dir, port, hooks = {} }: StartServerOptions)
   const config = createViteConfig({
     dir,
     port,
-    host,
     onSaved: (payload) => hooks.onSaved?.(payload) ?? null,
     openWorktree: (root) => hooks.onOpenWorktree?.(root) ?? null,
+    remoteUp: host.up,
   })
 
   let server: ViteDevServer

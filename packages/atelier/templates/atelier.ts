@@ -63,6 +63,38 @@ export * from 'atelier/inject'
  */
 export * from 'atelier/tweak'
 
+/**
+ * `RemoteComponent` — a component the host's own server renders.
+ *
+ * For the part of a repo atelier cannot import: a Rails ViewComponent, a Phoenix
+ * function component, anything whose markup only a running server can produce.
+ * The design stays a React function of its props; this is the one element in
+ * it whose HTML comes from elsewhere.
+ *
+ *   import { defineControls, RemoteComponent, type Props } from 'atelier'
+ *
+ *   export default function Design({ size, label }: Props<typeof controls>) {
+ *     return <RemoteComponent component="Admin::ButtonComponent" props={{ size, label }} />
+ *   }
+ *
+ * **Say what goes across.** `props` is exactly what the server receives — nothing
+ * is forwarded on your behalf — so a knob the server should see is one you name
+ * here, with the value the server expects. An enum whose option *names* are
+ * `sm` / `md` / `lg` should map them to those same strings, because the design
+ * is handed the mapped value and that is what travels.
+ *
+ * Every change to `props` renders again on the server, and `atelier check`
+ * waits for the answer before deciding whether a knob moved anything — so a
+ * parameter the server ignores is reported the way an unread prop is. It needs
+ * `remoteComponent` in `.atelier/atelier.config.json`: the endpoint's `url`, the
+ * `command` that starts it, and the `stylesheets` the fragment is styled by.
+ *
+ * Re-exported here, and resolved by `atelier dev`, for the reason `atelier/inject`
+ * and `atelier/tweak` are: one module instance, because the frame waits on its
+ * count of requests still in flight.
+ */
+export * from 'atelier/remote'
+
 export type ControlBase = {
   /** Panel label. Defaults to a title-cased round of the key. */
   label?: string
