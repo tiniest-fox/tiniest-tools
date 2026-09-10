@@ -110,6 +110,7 @@ declare const window: {
   __atelierManifest?: { controls?: unknown }
   __atelierInject?: { missed?: string[] }
   __atelierSet?: (values: unknown) => void
+  __atelierSettle?: () => Promise<void>
   __atelierFingerprint?: () => number
 }
 
@@ -192,6 +193,13 @@ async function checkDesign(browser: Browser, baseUrl: string, design: Design): P
  * in this repo — 27 knobs — this is about 60 ms. Doing it by reloading with `?s=`
  * was 5.1 seconds, and that number is why the sweep was nearly cut for being
  * expensive.
+ *
+ * **And `__atelierSettle` after every set.** A `RemoteComponent` answers a knob
+ * with a round trip to the host's server, so the DOM `flushSync` leaves behind is
+ * the one from *before* the answer — measuring it would read every such knob as
+ * dead when the old HTML stays, or as live when a placeholder replaces it, and
+ * neither is what the server did with the parameter. The wait resolves in the
+ * same tick for a design with nothing in flight, so the number above holds.
  */
 type Swept = { dead: string[]; swept: number }
 
@@ -208,9 +216,10 @@ async function sweep(page: Page, controls: unknown): Promise<Swept> {
   /* oxlint-disable unicorn/consistent-function-scoping -- serialised into the page; cannot be hoisted */
   /* oxlint-disable typescript/no-unsafe-type-assertion -- no validator reachable inside the page */
   return page
-    .evaluate((raw: Record<string, unknown>) => {
+    .evaluate(async (raw: Record<string, unknown>) => {
       const apply = window.__atelierSet
       const measure = window.__atelierFingerprint
+      const settle = window.__atelierSettle ?? (() => Promise.resolve())
       if (apply === undefined || measure === undefined) return { dead: [], swept: 0 }
 
       type Knob = { path: string; control: Record<string, unknown> }
@@ -281,6 +290,7 @@ async function sweep(page: Page, controls: unknown): Promise<Swept> {
 
       const dead: string[] = []
       let swept = 0
+      /* oxlint-disable eslint/no-await-in-loop -- each knob is measured against the one before it */
       for (const { path: knob, control } of knobs) {
         const value = other(control)
         // A knob with only one possible value cannot be shown to do anything, and
@@ -295,11 +305,14 @@ async function sweep(page: Page, controls: unknown): Promise<Swept> {
          */
         const gate = enable(control)
         apply(gate)
+        await settle()
         const before = measure()
         apply({ ...gate, ...at(knob, value) })
+        await settle()
         if (measure() === before) dead.push(knob)
         swept++
       }
+      /* oxlint-enable eslint/no-await-in-loop */
       apply({})
       return { dead, swept }
     }, controls)

@@ -23,15 +23,34 @@ export type StartServerOptions = { dir: string; port: number; hooks?: Hooks }
 
 export type Started = { server: ViteDevServer; port: number; url: string }
 
+/**
+ * The host's component server, as this server sees it — see `RemoteConfig`.
+ *
+ * `up` settles once something answers at the configured `url`; `stop` ends a
+ * process this server started and nothing else. The route that forwards a
+ * `RemoteComponent` render awaits `up`, which is the whole of what it knows.
+ */
+export type HostServer = { up: Promise<void>; stop: () => void }
+
 /** Boots the harness against a host repo's .atelier directory. */
 export async function startServer({ dir, port, hooks = {} }: StartServerOptions): Promise<Started> {
   const { createServer } = await import('vite')
+
+  /*
+   * Not started here yet. Probing `url`, running `command` when nothing answers
+   * and stopping it on exit is one function returning this shape, being built
+   * beside this piece; until it lands the person starts the host server by hand
+   * and the route forwards at once — a down server still fails with its URL in
+   * the message, from the forward rather than from the probe.
+   */
+  const host: HostServer = { up: Promise.resolve(), stop: () => {} }
 
   const config = createViteConfig({
     dir,
     port,
     onSaved: (payload) => hooks.onSaved?.(payload) ?? null,
     openWorktree: (root) => hooks.onOpenWorktree?.(root) ?? null,
+    remoteUp: host.up,
   })
 
   const server = await createServer(config)

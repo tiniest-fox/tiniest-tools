@@ -33,6 +33,7 @@ import {
   INJECT_RUNTIME,
   JSX_SHIM,
   PROOF,
+  REMOTE_RUNTIME,
   TWEAK_RUNTIME,
   WIRE_RUNTIME,
   type Design,
@@ -69,6 +70,7 @@ const INJECT_ID = 'atelier/inject'
 const TWEAK_ID = 'atelier/tweak'
 const COLOUR_ID = 'atelier/colour'
 const WIRE_ID = 'atelier/wire'
+const REMOTE_ID = 'atelier/remote'
 const JSX_ID = 'react/jsx-runtime'
 const JSX_DEV_ID = 'react/jsx-dev-runtime'
 
@@ -100,6 +102,16 @@ export type AtelierPluginOptions = {
   cssEntry: string
   onSaved: OnSaved
   openWorktree: OpenWorktree
+  /**
+   * When the host's component server is ready to be asked — see `RemoteConfig`.
+   *
+   * The `/__atelier/remote` route awaits this before forwarding anything, so a
+   * frame that renders before a slow Rails boot has finished waits rather than
+   * failing. Whoever starts that server owns the promise; `startServer` hands it
+   * in, the same way `onSaved` arrives. A build mounts no routes and passes
+   * nothing.
+   */
+  remoteUp?: Promise<void>
   /**
    * One round, or every round in the repo when omitted. Only `atelier export`
    * passes it, and the reason is that **a build is whole-program where the dev
@@ -421,7 +433,23 @@ function buildManifest(
     `export const loaders = {\n${entries}\n}`,
     ...catalogueSource(dir, found),
     wrapperSource(dir, served),
+    remoteSource(dir),
   ].join('\n\n')
+}
+
+/**
+ * What `RemoteComponent` needs to know in the browser, or `null` — the ordinary case.
+ *
+ * The endpoint itself stays on this side: the frame POSTs to `/__atelier/remote` and
+ * the route forwards, so the browser never learns where the host server is except as
+ * an *origin* for the fragment's root-relative URLs and for the stylesheets. Both
+ * arrive absolute, resolved in `readUserConfig`, so the runtime does no path maths.
+ */
+function remoteSource(dir: string): string {
+  const remote = readUserConfig(dir).remoteComponent
+  if (remote === null) return 'export const remote = null'
+  const origin = new URL(remote.url).origin
+  return `export const remote = ${JSON.stringify({ origin, stylesheets: remote.stylesheets })}`
 }
 
 /**
@@ -1056,6 +1084,160 @@ function watchCatalogue(dir: string, server: ViteDevServer, resurvey: () => void
  * and go, and handles saves.
  */
 /**
+ * One `RemoteComponent` render: `{ component, props }` in, an HTML fragment out.
+ *
+ * The body is checked and re-serialised rather than piped through, so what reaches
+ * the host is exactly the JSON the wire contract names — a frame cannot smuggle a
+ * header or a different shape past this by being the thing that sent it. Node's
+ * `fetch` sets `Host` from the URL, which is what Rails' host authorization wants
+ * to see; forwarding the browser's would name this server's port instead.
+ *
+ * **Every failure is a 502 with a sentence that names `url`.** The frame throws
+ * that body into its boundary, so `check`, `shot` and `read` all report the render
+ * stage with the address in it — the one thing a person needs to fix a server that
+ * is down, on the wrong port, or answering a 500. A host's own error page is HTML
+ * pages long, so it is quoted as its first line of text rather than forwarded.
+ */
+async function remoteRoute(
+  dir: string,
+  up: Promise<void>,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  const remote = readUserConfig(dir).remoteComponent
+  const fail = (status: number, reason: string): void => {
+    res.statusCode = status
+    res.setHeader('content-type', 'text/plain; charset=utf-8')
+    res.end(reason)
+  }
+  if (remote === null) {
+    fail(
+      500,
+      'RemoteComponent needs "remoteComponent" in .atelier/atelier.config.json — { "url": "http://localhost:3000/…", "command": "…", "stylesheets": ["/assets/…"] }',
+    )
+    return
+  }
+
+  let body: Record<string, unknown>
+  try {
+    body = await readBody(req, 'remote')
+  } catch (err) {
+    fail(400, messageOf(err))
+    return
+  }
+  const component = body['component']
+  const props = body['props'] ?? {}
+  if (typeof component !== 'string' || !isRecord(props)) {
+    fail(400, 'remote body needs a `component` string and a `props` object')
+    return
+  }
+
+  try {
+    await up
+  } catch (err) {
+    fail(502, `the remote component server at ${remote.url} did not come up — ${messageOf(err)}`)
+    return
+  }
+
+  let answer: Response
+  try {
+    answer = await fetch(remote.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'text/html' },
+      body: JSON.stringify({ component, props }),
+      // Long enough for a cold Rails render, short enough that a hung host fails
+      // the command instead of hanging `check` on its first knob for ever.
+      signal: AbortSignal.timeout(15_000),
+    })
+  } catch (err) {
+    fail(502, `could not reach the remote component server at ${remote.url} — ${messageOf(err)}`)
+    return
+  }
+
+  const html = await answer.text()
+  if (!answer.ok) {
+    fail(502, `${remote.url} answered ${answer.status} for ${component}: ${firstLineOf(html)}`)
+    return
+  }
+  res.statusCode = 200
+  res.setHeader('content-type', 'text/html; charset=utf-8')
+  res.setHeader('cache-control', 'no-store')
+  res.end(html)
+}
+
+/**
+ * Where the frame asks for anything the host serves by path — the same string
+ * `app/lib/remote.tsx` rewrites a fragment's `/assets/…` to. Connect strips the
+ * prefix, so `req.url` inside the route is the path on the host.
+ */
+const REMOTE_ASSETS = '/__atelier/remote/asset'
+
+/**
+ * One GET forwarded to the host's origin, body and type unchanged — except that a
+ * stylesheet has its root-relative `url(/…)` pointed back through here, because
+ * those resolve against *this* origin once the sheet is served from it. Relative
+ * ones need nothing: they resolve against the sheet's own path, which is already
+ * under the prefix. `@import` is left alone; a host's compiled stylesheet has
+ * already flattened its imports.
+ */
+async function remoteAssetRoute(
+  dir: string,
+  up: Promise<void>,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  const remote = readUserConfig(dir).remoteComponent
+  const fail = (status: number, reason: string): void => {
+    res.statusCode = status
+    res.setHeader('content-type', 'text/plain; charset=utf-8')
+    res.end(reason)
+  }
+  if (remote === null) {
+    fail(404, 'no remoteComponent configured')
+    return
+  }
+  const target = new URL(req.url ?? '/', new URL(remote.url).origin).href
+  try {
+    await up
+  } catch (err) {
+    fail(502, `the remote component server at ${remote.url} did not come up — ${messageOf(err)}`)
+    return
+  }
+
+  let answer: Response
+  try {
+    answer = await fetch(target, { signal: AbortSignal.timeout(15_000) })
+  } catch (err) {
+    fail(502, `could not fetch ${target} from the remote component server — ${messageOf(err)}`)
+    return
+  }
+  const type = answer.headers.get('content-type') ?? 'application/octet-stream'
+  res.statusCode = answer.status
+  res.setHeader('content-type', type)
+  res.setHeader('cache-control', 'no-store')
+  if (req.method === 'HEAD') {
+    res.end()
+    return
+  }
+  if (type.startsWith('text/css')) {
+    const css = await answer.text()
+    res.end(css.replace(/url\((\s*['"]?)\/(?!\/)/g, `url($1${REMOTE_ASSETS}/`))
+    return
+  }
+  res.end(Buffer.from(await answer.arrayBuffer()))
+}
+
+/** The first line of text in a body that may be a whole HTML error page. */
+function firstLineOf(body: string): string {
+  const text = body
+    .replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text.length > 240 ? `${text.slice(0, 240)}…` : text
+}
+
+/**
  * The `/__atelier/*` surface, mounted in one place.
  *
  * Its own function because `configureServer` had grown past what the lint rule
@@ -1066,8 +1248,11 @@ function watchCatalogue(dir: string, server: ViteDevServer, resurvey: () => void
 function mountRoutes(
   server: ViteDevServer,
   dir: string,
-  onSaved: OnSaved,
-  openWorktree: OpenWorktree,
+  {
+    onSaved,
+    openWorktree,
+    remoteUp,
+  }: Required<Pick<AtelierPluginOptions, 'onSaved' | 'openWorktree' | 'remoteUp'>>,
 ): void {
   /*
    * Which `.atelier` this server is serving, for anything deciding whether to
@@ -1158,6 +1343,40 @@ function mountRoutes(
     void addressedRoute(dir, req, res)
   })
   server.middlewares.use('/__atelier/preview', previewRoute(dir))
+  /*
+   * A component rendered by the host's own server, for `RemoteComponent`.
+   *
+   * Forwarded from here rather than fetched by the frame, because the frame's
+   * origin is this server on whatever port it got — ephemeral for `check` and
+   * `shot` — and a host endpoint that had to allow every one of those with CORS
+   * would be an endpoint written for atelier rather than an ordinary route.
+   */
+  server.middlewares.use('/__atelier/remote', (req, res, next) => {
+    if (req.method !== 'POST') {
+      next()
+      return
+    }
+    // Answers its own failures, like `save`: a 502 naming the host is the message
+    // the frame throws, so a down server reads as *this URL did not answer*.
+    void remoteRoute(dir, remoteUp, req, res)
+  })
+  /*
+   * The host's stylesheets, fonts and images, for the same frame.
+   *
+   * Through here rather than straight from the host, and the reason is the font:
+   * a browser loads a cross-origin stylesheet and image without asking, but a
+   * `@font-face` source is fetched under CORS, so a stylesheet loaded from the
+   * host's origin renders in the fallback face unless the host sends
+   * `Access-Control-Allow-Origin` — which is the header the forwarding route
+   * exists to spare it. Same origin as the frame, and nothing is asked of the host.
+   */
+  server.middlewares.use(REMOTE_ASSETS, (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      next()
+      return
+    }
+    void remoteAssetRoute(dir, remoteUp, req, res)
+  })
   server.middlewares.use('/__atelier/save', (req, res, next) => {
     if (req.method !== 'POST') {
       next()
@@ -1174,6 +1393,7 @@ export function atelierPlugin({
   cssEntry,
   onSaved,
   openWorktree,
+  remoteUp = Promise.resolve(),
   only = null,
   onlyDesign = null,
 }: AtelierPluginOptions): Plugin {
@@ -1217,6 +1437,9 @@ export function atelierPlugin({
       // render the same. It is aliased so the *stylesheet* it imports resolves,
       // since the vendored borders and font sit relative to that file.
       if (id === WIRE_ID) return normalizeId(WIRE_RUNTIME)
+      // The strong reason again — see `REMOTE_RUNTIME`: the frame waits on this
+      // module's count of requests in flight, and a second copy would count its own.
+      if (id === REMOTE_ID) return normalizeId(REMOTE_RUNTIME)
       if (id === JSX_ID || id === JSX_DEV_ID) {
         return shouldShim(importer, options) ? normalizeId(JSX_SHIM) : undefined
       }
@@ -1250,7 +1473,7 @@ export function atelierPlugin({
         rebuild()
       })
 
-      mountRoutes(server, dir, onSaved, openWorktree)
+      mountRoutes(server, dir, { onSaved, openWorktree, remoteUp })
     },
   }
 }

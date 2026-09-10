@@ -8,6 +8,7 @@
     "app/lib/colour.ts",
     "app/lib/wire.tsx",
     "app/lib/jsx-inject.ts",
+    "app/lib/remote.tsx",
   ],
   "project": ["bin/**/*.ts", "src/**/*.ts", "app/**/*.{ts,tsx,css}"],
   "ignoreDependencies": ["tailwindcss"],
