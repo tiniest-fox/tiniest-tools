@@ -354,3 +354,15 @@ on line 600 is.
 
 **Settles when:** a rule from Workflow steps 4–6 is skipped by someone who had the skill
 loaded — `atelier pick` got wrong, or a handover made without the URL.
+
+## `playwright-cli goto` refuses a `file:` URL, and nothing here says so
+
+Opening an export from disk — the one way to prove it works offline — fails at the CLI
+with *Access to "file:" protocol is blocked*. The way through is
+`PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS=1` in the environment when the session is
+*opened*, and neither the `playwright-cli` skill nor `.playwright/cli.config.json` records
+it, so every look at an export rediscovers it.
+
+**Trigger:** the next time anyone opens an export in `playwright-cli`. Settle it with a
+line in `CLAUDE.md` beside the other things the skill cannot know about this repo, or a
+config key if the CLI grows one.

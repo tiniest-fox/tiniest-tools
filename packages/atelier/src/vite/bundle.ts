@@ -5,6 +5,7 @@ import { build, type InlineConfig, type Rollup } from 'vite'
 import type { Design, Round } from '../lib/paths.ts'
 import { APP_ROOT } from '../lib/paths.ts'
 import { createViteConfig } from './config.ts'
+import type { RemoteCaptured } from './plugin.ts'
 
 /**
  * The gallery, built to strings that need no server.
@@ -159,7 +160,11 @@ function inlineAll(emitted: Emitted): string {
   return html
 }
 
-export async function bundleGallery(dir: string, only: Round): Promise<Bundled> {
+export async function bundleGallery(
+  dir: string,
+  only: Round,
+  captured: RemoteCaptured | null,
+): Promise<Bundled> {
   // Neither is ever called: both belong to dev-server middlewares, and a built
   // document has no server behind it. Saving is the one thing an export cannot
   // do, whichever mode it is in, and an export holds one round of one checkout —
@@ -169,6 +174,7 @@ export async function bundleGallery(dir: string, only: Round): Promise<Bundled> 
     port: 0,
     onSaved: () => null,
     openWorktree: () => null,
+    captured,
     only,
   })
 
@@ -192,12 +198,18 @@ export async function bundleGallery(dir: string, only: Round): Promise<Bundled> 
  * Half the size of a round's export and none of the second bundle: there is one
  * document rather than two, so React is built once rather than twice.
  */
-export async function bundleDesign(dir: string, round: Round, design: Design): Promise<string> {
+export async function bundleDesign(
+  dir: string,
+  round: Round,
+  design: Design,
+  captured: RemoteCaptured | null,
+): Promise<string> {
   const base = createViteConfig({
     dir,
     port: 0,
     onSaved: () => null,
     openWorktree: () => null,
+    captured,
     only: round,
     onlyDesign: design.id,
   })

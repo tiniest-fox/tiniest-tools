@@ -75,7 +75,11 @@ after changing `templates/atelier.ts`, what a design exports, or anything in `ap
 designs touch.** It renders the shipped examples and writes their shots. **Look at what came
 back rather than at whether the command finished** — a broken import is loud, but the
 failure this exists to catch is not: `notes/2026-07/silent-failure.md` records a design that
-kept rendering, degraded, after a contract change. Read the pictures.
+kept rendering, degraded, after a contract change. Read the pictures. No shipped example
+renders a `RemoteComponent`, because `check:examples` has no host server to ask. So a
+change to that component, to the dev server's forward to the host, or to what `export`
+captures is checked against a stand-in host server, and an export of it is opened with
+both servers stopped.
 
 **Run `pnpm verify` before you say something is done.** It covers formatting, types across
 both halves, lint and dead code, and it is required to be silent — there is no test suite

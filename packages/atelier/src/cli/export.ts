@@ -13,7 +13,9 @@ import {
 import { TARGETS, targetFrom } from '../publish/index.ts'
 import { keyFor, repoName } from '../publish/naming.ts'
 import { bundleDesign, bundleGallery } from '../vite/bundle.ts'
+import { REMOTE_ASSETS } from '../vite/plugin.ts'
 import { bucketFrom } from './bucket.ts'
+import { captureRemote, type Capture } from './capture.ts'
 import { savedValues } from './brief.ts'
 import { notesWithState } from '../lib/notes.ts'
 import { makePassword, seal } from './seal.ts'
@@ -57,6 +59,12 @@ const EXPORTS = '.exports'
  * front of it on a host, which is what keeps the guarantee true of an export
  * that gets emailed, copied to a stick, or opened straight off a disk — and what
  * keeps it free, since every hosted equivalent is a paid tier.
+ *
+ * **A `RemoteComponent` travels as the HTML it showed.** A repo that names a host
+ * server renders each design once before the build, at the values the file opens
+ * on, and what the host answered is carried inside the file with its stylesheets,
+ * fonts and images — see `captureRemote`. That is why `--tweakable` refuses such
+ * a round: a panel would move knobs the file holds no HTML for.
  */
 export async function exportRound(argv: string[], cwd: string): Promise<void> {
   // `password` is listed as a boolean so a bare `--password` cannot swallow the
@@ -95,6 +103,18 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
     if (why !== null) throw new Error(`cannot publish to ${target.flag}: ${why}`)
   }
 
+  // Before the build, for the same reason as the target above, and before the
+  // refusal below can be decided at all: which designs render a `RemoteComponent`
+  // is only known by rendering them.
+  const captured = await captureRemote(dir, round, design, (remote) => {
+    // Before the fragments are embedded, which is most of what a capture costs.
+    if (!tweakable || remote.length === 0) return
+    throw new Error(
+      `--tweakable cannot export ${round.id}: ${remote.map((v) => v.name).join(', ')} ` +
+        `render${remote.length === 1 ? 's' : ''} a RemoteComponent, whose HTML is fixed at the values it was captured at — export without --tweakable`,
+    )
+  })
+
   const out = outFile({
     dir,
     cwd,
@@ -114,10 +134,21 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
 
   let built: string
   if (design === null) {
-    const { chrome, frame } = await bundleGallery(dir, round)
+    const { chrome, frame } = await bundleGallery(dir, round, captured)
     built = stitch(chrome, frame, tweakable, settled(round), recorded(round))
   } else {
-    built = alone(await bundleDesign(dir, round, design), design, savedValues(round, design.name))
+    built = alone(
+      await bundleDesign(dir, round, design, captured),
+      design,
+      savedValues(round, design.name),
+    )
+  }
+  // The last word on the capture pass, over the file itself: a reference into the
+  // dev server's forward is a request the file cannot make once it has left this
+  // machine, and every one of them was meant to have been embedded by now.
+  const left = new RegExp(`${REMOTE_ASSETS}/[^"'\\s)<>]*`).exec(built)
+  if (left !== null) {
+    throw new Error(`the built file still names the host through the dev server — ${left[0]}`)
   }
   const html = password === null ? built : await seal(built, password)
 
@@ -126,6 +157,8 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
 
   const kb = Math.round(Buffer.byteLength(html) / 1024)
   console.log(`  ${path.relative(cwd, out)}   ${kb} KB`)
+  const fixed = capturedLine(captured)
+  if (fixed !== null) console.log(fixed)
   console.log(
     design !== null
       ? `  the design alone, at its saved values — no library, no claim, no panel`
@@ -162,6 +195,18 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   }
 
   console.log('')
+}
+
+/**
+ * What the file holds of the host, said once: the fragments are fixed at the
+ * values they were captured at, which is the one way this export differs from a
+ * React-only one and the reason it cannot be made tweakable.
+ */
+function capturedLine(captured: Capture | null): string | null {
+  if (captured === null || captured.remote.length === 0) return null
+  const count = Object.keys(captured.fragments).length
+  const names = captured.remote.map((v) => v.name).join(', ')
+  return `  ${count} remote fragment${count === 1 ? '' : 's'} inside, fixed at these values — ${names}`
 }
 
 /**

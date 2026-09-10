@@ -69,6 +69,10 @@ export async function check(argv: string[], cwd: string): Promise<void> {
   const verdicts: Verdict[] = []
 
   try {
+    // A gallery that was already running brought its host up long ago; one
+    // booted here has a host that may still be starting, and a page opened
+    // before it answers would spend the ready timeout waiting on the wrong thing.
+    await booted?.host.up
     browser = await launch()
     for (const design of targets) {
       // oxlint-disable-next-line eslint/no-await-in-loop
@@ -110,6 +114,7 @@ declare const window: {
   __atelierManifest?: { controls?: unknown }
   __atelierInject?: { missed?: string[] }
   __atelierSet?: (values: unknown) => void
+  __atelierSettle?: () => Promise<void>
   __atelierFingerprint?: () => number
 }
 
@@ -164,7 +169,25 @@ async function checkDesign(browser: Browser, baseUrl: string, design: Design): P
      * moves one specimen of seven is doing its job, so the sweep runs against the
      * design's whole document rather than per specimen.
      */
-    const { dead, swept } = await sweep(page, found.controls)
+    const { dead, swept, broke } = await sweep(page, found.controls)
+    if (broke !== null) {
+      // The render stage again, through the same ordering, so the message reads
+      // as it would had the design failed on load — plus which value did it.
+      const failed = problemsOf({
+        ready: true,
+        errors: broke.errors,
+        lint: [],
+        missed: [],
+        watched,
+      })
+      const at =
+        broke.value === null ? `enabling "${broke.knob}"` : `"${broke.knob}" = ${broke.value}`
+      return {
+        ...verdict,
+        stage: 'render',
+        problems: [`with ${at}, the design stopped rendering:`, ...failed.lines],
+      }
+    }
     if (dead.length > 0) {
       return {
         ...verdict,
@@ -184,6 +207,15 @@ async function checkDesign(browser: Browser, baseUrl: string, design: Design): P
 }
 
 /**
+ * `broke` is the knob whose value made the design stop rendering, with what the
+ * frame said about it. A knob is judged only against a design that is on screen:
+ * a host answering an error for `size=sm` is a render failure at that value, and
+ * calling it a dead knob would bury the one sentence that names the server.
+ */
+type Broke = { knob: string; value: string | null; errors: string[] }
+type Swept = { dead: string[]; swept: number; broke: Broke | null }
+
+/**
  * Set every knob off its default and see whether the render changes.
  *
  * **One `evaluate`, not one per knob.** The frame exposes `__atelierSet`, which
@@ -192,11 +224,16 @@ async function checkDesign(browser: Browser, baseUrl: string, design: Design): P
  * in this repo — 27 knobs — this is about 60 ms. Doing it by reloading with `?s=`
  * was 5.1 seconds, and that number is why the sweep was nearly cut for being
  * expensive.
+ *
+ * **And `__atelierSettle` after every set.** A `RemoteComponent` answers a knob
+ * with a round trip to the host's server, so the DOM `flushSync` leaves behind is
+ * the one from *before* the answer — measuring it would read every such knob as
+ * dead when the old HTML stays, or as live when a placeholder replaces it, and
+ * neither is what the server did with the parameter. The wait resolves in the
+ * same tick for a design with nothing in flight, so the number above holds.
  */
-type Swept = { dead: string[]; swept: number }
-
 async function sweep(page: Page, controls: unknown): Promise<Swept> {
-  const empty: Swept = { dead: [], swept: 0 }
+  const empty: Swept = { dead: [], swept: 0, broke: null }
   if (!isRecord(controls)) return empty
 
   /*
@@ -208,10 +245,21 @@ async function sweep(page: Page, controls: unknown): Promise<Swept> {
   /* oxlint-disable unicorn/consistent-function-scoping -- serialised into the page; cannot be hoisted */
   /* oxlint-disable typescript/no-unsafe-type-assertion -- no validator reachable inside the page */
   return page
-    .evaluate((raw: Record<string, unknown>) => {
+    .evaluate(async (raw: Record<string, unknown>) => {
       const apply = window.__atelierSet
       const measure = window.__atelierFingerprint
-      if (apply === undefined || measure === undefined) return { dead: [], swept: 0 }
+      const settle = window.__atelierSettle ?? (() => Promise.resolve())
+      if (apply === undefined || measure === undefined) return { dead: [], swept: 0, broke: null }
+      /*
+       * Stage 1 has already read `__atelierErrors` and found nothing, so anything
+       * on it after a settle arrived with the value just set. Read from the
+       * window each time rather than held: `report` replaces nothing, it pushes.
+       */
+      const seen = window.__atelierErrors?.length ?? 0
+      const broken = (knob: string, value: string | null): Broke | null => {
+        const errors = window.__atelierErrors ?? []
+        return errors.length > seen ? { knob, value, errors: errors.slice(seen) } : null
+      }
 
       type Knob = { path: string; control: Record<string, unknown> }
 
@@ -281,6 +329,7 @@ async function sweep(page: Page, controls: unknown): Promise<Swept> {
 
       const dead: string[] = []
       let swept = 0
+      /* oxlint-disable eslint/no-await-in-loop -- each knob is measured against the one before it */
       for (const { path: knob, control } of knobs) {
         const value = other(control)
         // A knob with only one possible value cannot be shown to do anything, and
@@ -295,13 +344,20 @@ async function sweep(page: Page, controls: unknown): Promise<Swept> {
          */
         const gate = enable(control)
         apply(gate)
+        await settle()
+        const gated = broken(knob, null)
+        if (gated !== null) return { dead, swept, broke: gated }
         const before = measure()
         apply({ ...gate, ...at(knob, value) })
+        await settle()
+        const broke = broken(knob, JSON.stringify(value))
+        if (broke !== null) return { dead, swept, broke }
         if (measure() === before) dead.push(knob)
         swept++
       }
+      /* oxlint-enable eslint/no-await-in-loop */
       apply({})
-      return { dead, swept }
+      return { dead, swept, broke: null }
     }, controls)
     .catch(() => empty)
   /* oxlint-enable typescript/no-unsafe-type-assertion */

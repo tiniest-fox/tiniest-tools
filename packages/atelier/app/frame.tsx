@@ -32,6 +32,7 @@ import { fingerprint, read, type ReadOptions } from './lib/read'
 import { pinAt, placeAll, type Anchor, type PinAt, type PinRead } from './lib/pin'
 import { decodeValues } from './lib/state'
 import { getInjectReport } from './lib/inject'
+import { fragments, settled } from './lib/remote'
 import { getTweakReport, TweakContext, type TweakBinding } from './lib/tweak'
 import { getWireReport } from './lib/wireReport'
 import {
@@ -655,8 +656,15 @@ function Frame() {
 
   useEffect(() => {
     if (!loaded) return undefined
-    // Signals to `atelier shot` that the design has painted with real values.
-    document.documentElement.setAttribute('data-atelier-ready', 'true')
+    /*
+     * Signals to `atelier shot` that the design has painted with real values.
+     *
+     * Once nothing is in flight, and that qualifier is what makes it true: a
+     * `RemoteComponent` starts its request in a layout effect, before this one
+     * runs, so waiting here is waiting for its HTML. A design with none settles
+     * at once and the flag lands in the same tick it always did.
+     */
+    void settled().then(() => document.documentElement.setAttribute('data-atelier-ready', 'true'))
 
     const look = () => {
       const injection = getInjectReport()
@@ -844,6 +852,8 @@ function Frame() {
     // Longer than the settle `atelier shot` allows, because this one is only for
     // the gallery and being late costs nothing but being early costs a false warning.
     const relook = setTimeout(announce, 250)
+    // And once more when a remote fragment lands, which no timer can be tuned to.
+    void settled().then(announce)
     return () => {
       clearTimeout(relook)
     }
@@ -919,6 +929,20 @@ function hangDrivers(id: string, loaded: Loaded, setValues: (next: Values) => vo
   // Everything on screen as one number, for `atelier check` to ask whether a knob
   // moved anything at all.
   ;(window as { __atelierFingerprint?: unknown }).__atelierFingerprint = fingerprint
+
+  /*
+   * The half of `__atelierSet` that `flushSync` cannot cover.
+   *
+   * A `RemoteComponent` answers a knob with a request, so the DOM `__atelierSet`
+   * leaves current is the one *before* the answer. `check` awaits this between
+   * setting and measuring; for a design with nothing remote in it, it resolves in
+   * the same tick and the sweep is as fast as it was.
+   */
+  ;(window as { __atelierSettle?: unknown }).__atelierSettle = settled
+
+  // What a `RemoteComponent` has shown, for `atelier export` to carry into a file
+  // that has no server to ask. Read once the flag above is set.
+  ;(window as { __atelierFragments?: unknown }).__atelierFragments = fragments
 
   /*
    * What is at a point — the chrome's pin, and anything else driving this page.

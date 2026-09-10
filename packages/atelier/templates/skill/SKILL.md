@@ -905,6 +905,15 @@ declare the one you need where you need it:
 <div style={{ '--accent': accent } as CSSProperties} className="hover:bg-[var(--accent)]">
 ```
 
+### A component the host's server renders — `RemoteComponent`
+
+A thing with no React form — a Rails ViewComponent — goes on screen through
+`RemoteComponent`, with `component` naming what the host renders and `props` carrying
+exactly what the host receives. The knobs tune it like any other design and every change
+to `props` renders again on the host. It needs a `remoteComponent` key in
+`.atelier/atelier.config.json`; `references/remote.md` covers what the endpoint has to
+be, what an export carries, and why such a round cannot be exported tweakable.
+
 ### The manifest is one level deep
 
 The root of the manifest **is the thing you are designing**. In a button study,

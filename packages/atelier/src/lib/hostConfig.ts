@@ -48,12 +48,35 @@ export type CatalogueConfig = {
   wrapper: string | null
 }
 
+/**
+ * A server in the host repo that renders components atelier cannot import — a
+ * Rails ViewComponent, say — for `RemoteComponent` (`app/lib/remote.tsx`).
+ *
+ * `url` is the endpoint itself, not the server's root: the frame POSTs
+ * `{ component, props }` there, through the dev server, and gets an HTML
+ * fragment back. Its origin is also what a root-relative `/assets/…` in that
+ * fragment, and each entry in `stylesheets`, resolves against — a Rails
+ * `image_tag` emits the path it would emit on any page, and the host endpoint
+ * should not have to know it is being rendered somewhere else.
+ *
+ * `command` is what starts the server when nothing answers at `url`; null means
+ * the person starts it themselves.
+ */
+export type RemoteConfig = {
+  url: string
+  command: string | null
+  /** Absolute URLs, resolved against `url` when they were written relative. */
+  stylesheets: string[]
+}
+
 /** The escape hatch's answers, after the file has been read rather than trusted. */
 export type UserConfig = {
   alias: Record<string, string>
   css: string[]
   /** Absent → this repo has no catalogue, which is the default and not an error. */
   catalogue: CatalogueConfig | null
+  /** Absent → no design here renders on a host server, which is the default. */
+  remoteComponent: RemoteConfig | null
 }
 
 /** Every string-valued entry, and nothing else. Both fields are paths. */
@@ -67,7 +90,7 @@ function stringMap(raw: unknown): Record<string, string> {
 /** Optional escape hatch: `.atelier/atelier.config.json` opts into host repo internals. */
 export function readUserConfig(dir: string): UserConfig {
   const file = path.join(dir, 'atelier.config.json')
-  if (!fs.existsSync(file)) return { alias: {}, css: [], catalogue: null }
+  if (!fs.existsSync(file)) return { alias: {}, css: [], catalogue: null, remoteComponent: null }
 
   let parsed: unknown
   try {
@@ -82,6 +105,7 @@ export function readUserConfig(dir: string): UserConfig {
     alias: stringMap(parsed['alias']),
     css: Array.isArray(css) ? css.filter((entry) => typeof entry === 'string') : [],
     catalogue: readCatalogue(parsed['catalogue'], file),
+    remoteComponent: readRemote(parsed['remoteComponent'], file),
   }
 }
 
@@ -104,6 +128,29 @@ function readCatalogue(raw: unknown, file: string): CatalogueConfig | null {
     include,
     exclude: stringList(raw['exclude']),
     wrapper: wrapper ?? null,
+  }
+}
+
+/**
+ * `url` is checked here rather than where it is first fetched, because the first
+ * fetch happens inside a dev-server route answering a frame — the wrong place to
+ * learn that the config holds `localhost:3000` with no scheme.
+ */
+function readRemote(raw: unknown, file: string): RemoteConfig | null {
+  if (raw === undefined) return null
+  if (!isRecord(raw)) throw new Error(`${file}: "remoteComponent" must be an object`)
+  const url = raw['url']
+  if (typeof url !== 'string' || !URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol))
+    throw new Error(
+      `${file}: "remoteComponent.url" must be an http(s) URL, the endpoint that renders a component`,
+    )
+  const command = raw['command']
+  if (command !== undefined && typeof command !== 'string')
+    throw new Error(`${file}: "remoteComponent.command" must be a shell command`)
+  return {
+    url,
+    command: command ?? null,
+    stylesheets: stringList(raw['stylesheets']).map((entry) => new URL(entry, url).href),
   }
 }
 
