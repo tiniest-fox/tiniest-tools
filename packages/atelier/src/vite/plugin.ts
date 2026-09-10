@@ -1134,7 +1134,10 @@ async function remoteRoute(
     return
   }
 
+  // The body read is inside the `try` with the fetch: the timeout covers both,
+  // and a host restarted mid-answer resets the connection during the read.
   let answer: Response
+  let html: string
   try {
     answer = await fetch(remote.url, {
       method: 'POST',
@@ -1144,12 +1147,12 @@ async function remoteRoute(
       // the command instead of hanging `check` on its first knob for ever.
       signal: AbortSignal.timeout(15_000),
     })
+    html = await answer.text()
   } catch (err) {
     fail(502, `could not reach the remote component server at ${remote.url} — ${messageOf(err)}`)
     return
   }
 
-  const html = await answer.text()
   if (!answer.ok) {
     fail(502, `${remote.url} answered ${answer.status} for ${component}: ${firstLineOf(html)}`)
     return
@@ -1191,7 +1194,19 @@ async function remoteAssetRoute(
     fail(404, 'no remoteComponent configured')
     return
   }
-  const target = new URL(req.url ?? '/', new URL(remote.url).origin).href
+  /*
+   * The host's origin and nothing else. The path is resolved as a URL reference,
+   * and a reference is allowed to name a host — `//other/x`, and `/\other/x`,
+   * which the parser reads the same way — so a forward that took the result on
+   * trust would fetch from wherever a fragment pointed it. Compared after
+   * resolving rather than filtered before, so every spelling is one check.
+   */
+  const origin = new URL(remote.url).origin
+  const target = new URL(req.url ?? '/', origin)
+  if (target.origin !== origin) {
+    fail(404, `not on the remote component server: ${req.url ?? '/'}`)
+    return
+  }
   try {
     await up
   } catch (err) {
@@ -1199,34 +1214,36 @@ async function remoteAssetRoute(
     return
   }
 
+  // The body read sits inside the `try` with the fetch, as in `remoteRoute`.
   let answer: Response
+  let body: Buffer
   try {
     answer = await fetch(target, { signal: AbortSignal.timeout(15_000) })
+    body = req.method === 'HEAD' ? Buffer.alloc(0) : Buffer.from(await answer.arrayBuffer())
   } catch (err) {
-    fail(502, `could not fetch ${target} from the remote component server — ${messageOf(err)}`)
+    fail(502, `could not fetch ${target.href} from the remote component server — ${messageOf(err)}`)
     return
   }
   const type = answer.headers.get('content-type') ?? 'application/octet-stream'
   res.statusCode = answer.status
   res.setHeader('content-type', type)
   res.setHeader('cache-control', 'no-store')
-  if (req.method === 'HEAD') {
-    res.end()
-    return
-  }
   if (type.startsWith('text/css')) {
-    const css = await answer.text()
-    res.end(css.replace(/url\((\s*['"]?)\/(?!\/)/g, `url($1${REMOTE_ASSETS}/`))
+    res.end(body.toString('utf8').replace(/url\((\s*['"]?)\/(?!\/)/g, `url($1${REMOTE_ASSETS}/`))
     return
   }
-  res.end(Buffer.from(await answer.arrayBuffer()))
+  res.end(body)
 }
+
+/** What an error page escapes, put back so a quoted value reads as it was sent. */
+const ENTITIES: Record<string, string> = { quot: '"', amp: '&', lt: '<', gt: '>', '#39': "'" }
 
 /** The first line of text in a body that may be a whole HTML error page. */
 function firstLineOf(body: string): string {
   const text = body
     .replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
+    .replace(/&(quot|amp|lt|gt|#39);/g, (_m, name: string) => ENTITIES[name] ?? '')
     .replace(/\s+/g, ' ')
     .trim()
   return text.length > 240 ? `${text.slice(0, 240)}…` : text

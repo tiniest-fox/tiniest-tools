@@ -264,7 +264,11 @@ export function RemoteComponent({
         }
       })
       .catch((err: unknown) => {
-        if (live) setFailure(toError(err))
+        // Committed the same way a success is, and for the same reader: the
+        // sweep measures the moment `settled()` wakes, and a failure still on
+        // React's queue then reads as a fragment that did not change — a dead
+        // knob, with the sentence naming the URL never reaching anyone.
+        if (live) flushSync(() => setFailure(toError(err)))
       })
       .finally(done)
     return () => {
