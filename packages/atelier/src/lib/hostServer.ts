@@ -174,21 +174,43 @@ function tailOf(child: ChildProcess): () => string {
   return () => lines.map((line) => `    ${line}`).join('\n')
 }
 
+/**
+ * The group, not the shell. `child` is the shell the command ran in, and a shell
+ * that has exited says nothing about what it left behind — `bin/rails s` that
+ * failed after forking Puma, or a `&` in the command — so the group is signalled
+ * whenever its id is known. A group with nobody left in it refuses the signal,
+ * and the catch absorbs that. Windows has no group to reach, so there the shell
+ * is all that can be killed and a shell already gone is left alone.
+ */
 function killGroup(child: ChildProcess): void {
-  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return
+  if (child.pid === undefined) return
   try {
-    if (process.platform === 'win32') child.kill()
-    else process.kill(-child.pid, 'SIGTERM')
+    if (process.platform === 'win32') {
+      if (child.exitCode === null && child.signalCode === null) child.kill()
+    } else {
+      process.kill(-child.pid, 'SIGTERM')
+    }
   } catch {
     // Already gone, which is the outcome wanted.
   }
 }
 
+/** The signals that end this process without an `exit` event, and the code a shell reports for each. */
+const SIGNALS: Record<'SIGHUP' | 'SIGINT' | 'SIGTERM', number> = {
+  SIGHUP: 129,
+  SIGINT: 130,
+  SIGTERM: 143,
+}
+const HANDLED: (keyof typeof SIGNALS)[] = ['SIGHUP', 'SIGINT', 'SIGTERM']
+
 /**
  * Whatever ends this process ends the child. `exit` covers a normal return and a
- * crash; the two signals cover Ctrl-C and a `kill`, which Node would otherwise
- * answer by dying without emitting `exit`. Attaching a signal listener also
- * suppresses that default, so when this is the only listener it has to do the
+ * crash; the signals cover Ctrl-C, a `kill`, and the terminal closing, each of
+ * which Node would otherwise answer by dying without emitting `exit`. The hangup
+ * matters because the child is detached: `setsid` took it out of the terminal's
+ * session, so the terminal that hangs up on `atelier dev` never reaches it, and
+ * only this process can pass the hangup on. Attaching a signal listener also
+ * suppresses Node's default, so when this is the only listener it has to do the
  * dying itself; when a command has its own — `dev` closes its browser and
  * servers first — that handler decides how the process ends, and the child is
  * already down by the time it runs. Returns the hand that takes the listeners
@@ -196,19 +218,19 @@ function killGroup(child: ChildProcess): void {
  */
 function untilExit(stop: () => void): () => void {
   const onExit = (): void => stop()
-  const onSignal = (signal: 'SIGINT' | 'SIGTERM'): void => {
+  const onSignal = (signal: keyof typeof SIGNALS): void => {
     const alone = process.listenerCount(signal) === 1
     stop()
-    if (alone) process.exit(signal === 'SIGINT' ? 130 : 143)
+    if (alone) process.exit(SIGNALS[signal])
   }
-  const onInt = (): void => onSignal('SIGINT')
-  const onTerm = (): void => onSignal('SIGTERM')
+  const listeners = HANDLED.map((signal) => {
+    const listener = (): void => onSignal(signal)
+    process.on(signal, listener)
+    return () => process.off(signal, listener)
+  })
   process.on('exit', onExit)
-  process.on('SIGINT', onInt)
-  process.on('SIGTERM', onTerm)
   return () => {
     process.off('exit', onExit)
-    process.off('SIGINT', onInt)
-    process.off('SIGTERM', onTerm)
+    for (const off of listeners) off()
   }
 }
