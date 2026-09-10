@@ -138,6 +138,18 @@ from chrome. A round imports one; the catalogue is given one by configuration.
 Not **mount**, which this vocabulary used to say and which React has already spent on
 something else: mounting is attaching to the DOM, and every reader arrives knowing that.
 
+## Host server and fragment
+
+The **host server** is the host repo's own application, running, asked to render what
+atelier cannot import — a Rails ViewComponent. It answers at an **endpoint**, and what it
+answers is a **fragment**: one component's markup, with no document around it.
+`RemoteComponent` is the element that puts a fragment on screen inside a design, so the
+design is still what you choose between and the fragment is one part of what it draws.
+
+Not **renderer**, which is how the idea arrived: atelier renders the design, and the host
+server renders one element of it. `templates/skill/references/remote.md` is the operative
+account.
+
 ## Frames
 
 What a design is *sized by*, declared as `meta.frame`. Three answers, and they divide by

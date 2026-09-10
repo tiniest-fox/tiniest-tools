@@ -21,9 +21,10 @@ export default function Button({ size, label }: Props<typeof controls>) {
 **`component` and `props` are exactly what the host receives, and nothing else is.** No
 knob reaches the server unless the design passes it, so an enum's options carry the
 strings the server expects and a knob left out of `props` is a knob the server never
-sees — which `atelier check` reports the way it reports any unread prop. Every change to
-`props` renders again on the host; the previous fragment stays on screen until the answer
-lands.
+sees — which `atelier check` reports the way it reports any unread prop. An error the host
+answers for a value `check` sets fails the render stage, naming the knob and the value, so
+the endpoint answers every value a knob can take. Every change to `props` renders again on
+the host; the previous fragment stays on screen until the answer lands.
 
 ## What the host has to provide
 
@@ -50,7 +51,8 @@ lands.
   fails at the render stage, naming the URL.
 - **`stylesheets`** — paths the host serves, loaded once into every frame that renders a
   remote component. Root-relative paths are read against `url`'s origin; a full URL is
-  loaded from where it is.
+  loaded from where it is. A stylesheet that fails to load is a render failure, not an
+  unstyled render.
 
 The request arrives from atelier's own dev server, not from a browser: it carries the
 host's own `Host` header and no session, so **the endpoint has to skip forgery protection
@@ -62,14 +64,16 @@ markup the host rendered has to say it the same way React markup does — so the
 puts it on the element, or `atelier check` fails at the manifest stage.
 
 Root-relative URLs in the fragment — a Rails `image_tag`, a `<link>` — are pointed back at
-the host, so the endpoint writes them as it would on any page of its own.
+the host, so the endpoint writes them as it would on any page of its own. They are fetched
+the way the render is, with no session, so what they name has to be public.
 
 ## What travels in an export
 
 **A round or a design that contains a remote component still exports as one file, and it
-works offline.** Before it builds, `atelier export` renders each design once on the host at
-the values the file will open on — the saved values, or the defaults — and carries what the
-host answered inside the file, with the stylesheets, fonts and images folded in.
+works offline.** Before it builds, `atelier export` renders each design on the host at the
+values the file will open on — the saved values, or the defaults — and carries what the
+host answered inside the file, with the stylesheets, fonts and images folded in. A link's
+`href` is the one reference left pointing at the host, because a page cannot be carried.
 
 That is also why **`export --tweakable` refuses such a round**, naming the design: the file
 holds HTML for the values it was captured at and no others, and a panel would move knobs
@@ -78,6 +82,12 @@ there is nothing to move. A React-only round in the same repo still exports twea
 The same limit reaches a design with state of its own. If `props` change after the file
 opens — a click, a toggle held in `useState` — the file has no HTML for them, and the
 design is replaced by an error saying no fragment was captured.
+
+**An export that cannot carry all of it stops, rather than building a file that breaks
+later.** A fragment, stylesheet, font or image the host cannot serve stops it, naming the
+reference by its address on the host and the design whose fragment named it. So does any
+design in the round that is not rendering when it is captured, React-only ones included —
+which means the host has to answer, or `command` start it, whenever such a round exports.
 
 ## What it cannot do
 

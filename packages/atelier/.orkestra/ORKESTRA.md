@@ -35,6 +35,10 @@ whose skill is missing, not a document waiting to be written.**
   back rather than at whether the command finished** — a broken import is loud, but
   the failure this exists to catch is not. `notes/2026-07/silent-failure.md` records a
   design that kept rendering, degraded, after a contract change. Read the pictures.
+  No shipped example renders a `RemoteComponent`, because `check:examples` has no host
+  server to ask. So a change to that component, to the dev server's forward to the
+  host, or to what `export` captures is checked against a stand-in host server, and an
+  export of it is opened with both servers stopped.
 
 - **Never weaken a lint rule to make code pass.** Both configs are commented with the
   reasoning behind every rule that differs between `src/` and `app/`, and several
