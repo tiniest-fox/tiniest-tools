@@ -898,6 +898,15 @@ for `specimens` instead — a knob you can click is still one state on screen at
 and four states of a field want four papers on one sheet. This is not permission to turn
 every state into a switch.
 
+### A component the host's server renders — `RemoteComponent`
+
+A thing with no React form — a Rails ViewComponent — goes on screen through
+`RemoteComponent`, with `component` naming what the host renders and `props` carrying
+exactly what the host receives. The knobs tune it like any other design and every change
+to `props` renders again on the host. It needs a `remoteComponent` key in
+`.atelier/atelier.config.json`; `references/remote.md` covers what the endpoint has to
+be, what an export carries, and why such a round cannot be exported tweakable.
+
 If you need a variable — for `:hover`, `:focus`, a media query or a pseudo-element —
 declare the one you need where you need it:
 

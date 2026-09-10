@@ -131,6 +131,15 @@ declare module 'virtual:atelier-manifest' {
    * telling a stylesheet the host serves from one a CDN does. They arrive resolved.
    */
   export const remote: { origin: string; stylesheets: string[] } | null
+  /**
+   * What `atelier export` captured, for a build — `null` on the dev server.
+   *
+   * Every fragment the round's designs showed at the values the file opens on,
+   * keyed as `app/lib/remote.tsx` keys a request, plus the host's stylesheets
+   * folded into one with their fonts and images embedded. `RemoteComponent`
+   * looks up rather than fetches when this is set; a miss is an error.
+   */
+  export const captured: { fragments: Record<string, string>; css: string } | null
 }
 
 declare module 'virtual:atelier-css'

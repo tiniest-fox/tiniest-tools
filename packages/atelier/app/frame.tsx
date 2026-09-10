@@ -32,7 +32,7 @@ import { fingerprint, read, type ReadOptions } from './lib/read'
 import { pinAt, placeAll, type Anchor, type PinAt, type PinRead } from './lib/pin'
 import { decodeValues } from './lib/state'
 import { getInjectReport } from './lib/inject'
-import { settled } from './lib/remote'
+import { fragments, settled } from './lib/remote'
 import { getTweakReport, TweakContext, type TweakBinding } from './lib/tweak'
 import { getWireReport } from './lib/wireReport'
 import {
@@ -939,6 +939,10 @@ function hangDrivers(id: string, loaded: Loaded, setValues: (next: Values) => vo
    * the same tick and the sweep is as fast as it was.
    */
   ;(window as { __atelierSettle?: unknown }).__atelierSettle = settled
+
+  // What a `RemoteComponent` has shown, for `atelier export` to carry into a file
+  // that has no server to ask. Read once the flag above is set.
+  ;(window as { __atelierFragments?: unknown }).__atelierFragments = fragments
 
   /*
    * What is at a point — the chrome's pin, and anything else driving this page.

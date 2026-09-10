@@ -28,7 +28,7 @@
  */
 import { useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { flushSync } from 'react-dom'
-import { remote } from 'virtual:atelier-manifest'
+import { captured, remote } from 'virtual:atelier-manifest'
 
 export type RemoteComponentProps = {
   /** Whatever the host endpoint keys on — opaque to atelier. `Admin::ButtonComponent`. */
@@ -72,6 +72,26 @@ export function settled(): Promise<void> {
   })
 }
 
+/* ── what has been shown ────────────────────────────────────────────────── */
+
+/** Every fragment this document has put on screen, by `remoteKey`. */
+const seen = new Map<string, string>()
+
+/**
+ * The fragments, for `atelier export`'s capture pass.
+ *
+ * An export has no server behind it, so the HTML a design would fetch has to be
+ * fetched *now*, at the values the file will open on, and carried inside it.
+ * The pass renders each design on a dev server, waits for `settled()`, reads
+ * this, and hands what it read to the build as `captured` — the same key on both
+ * sides is what makes the lookup below a match rather than a guess. The HTML is
+ * as it went on screen: root-relative URLs already pointed through the forward,
+ * which is the one prefix the export knows to fetch and embed.
+ */
+export function fragments(): { key: string; html: string }[] {
+  return [...seen].map(([key, html]) => ({ key, html }))
+}
+
 /* ── stylesheets ────────────────────────────────────────────────────────── */
 
 /**
@@ -111,6 +131,15 @@ let stylesheets: Promise<void> | null = null
  * would repeat it.
  */
 function loadStylesheets(origin: string, hrefs: string[]): Promise<void> {
+  if (captured !== null) {
+    // Exported: the sheets were fetched at capture, fonts and images folded in
+    // as data URIs, and travel as one `<style>` — a `<link>` has nowhere to point.
+    const style = document.createElement('style')
+    style.dataset['atelierStylesheet'] = 'captured'
+    style.textContent = captured.css
+    stylesheets ??= Promise.resolve(document.head.append(style))
+    return stylesheets
+  }
   stylesheets ??= Promise.all(
     hrefs.map(
       (href) =>
@@ -196,7 +225,30 @@ export function remoteKey(component: string, props: Record<string, unknown>): st
   )
 }
 
-async function render(component: string, props: Record<string, unknown>): Promise<string> {
+/**
+ * The fragment for one key, ready to put on screen.
+ *
+ * Served, it is fetched and its URLs pointed through the forward. Exported, it is
+ * looked up in what the capture pass recorded, already rewritten and with every
+ * asset embedded — and a miss throws rather than showing nothing, because a key
+ * the pass never saw is a design rendering at values the file was not built for,
+ * and a blank where a component should be is the failure `notes/2026-07/
+ * silent-failure.md` exists to stop.
+ */
+async function render(
+  key: string,
+  component: string,
+  props: Record<string, unknown>,
+): Promise<string> {
+  if (captured !== null) {
+    const html = captured.fragments[key]
+    if (html === undefined) {
+      throw new Error(
+        `RemoteComponent "${component}": no fragment was captured for these props when this file was exported`,
+      )
+    }
+    return html
+  }
   const response = await fetch('/__atelier/remote', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -204,7 +256,7 @@ async function render(component: string, props: Record<string, unknown>): Promis
   })
   const text = await response.text()
   if (!response.ok) throw new Error(`RemoteComponent "${component}": ${text}`)
-  return text
+  return absolutise(text)
 }
 
 type Shown = { key: string; html: string }
@@ -253,14 +305,15 @@ export function RemoteComponent({
      * the `<link>` errors first — so the sentence that names the endpoint would
      * otherwise lose to one about a stylesheet, which is not what is wrong.
      */
-    void Promise.allSettled([render(component, props), loadStylesheets(origin, hrefs)])
+    void Promise.allSettled([render(key, component, props), loadStylesheets(origin, hrefs)])
       .then(([rendered, styled]) => {
         const failed = [rendered, styled].find((it) => it.status === 'rejected')
         if (failed !== undefined) throw toError(failed.reason)
         // Committed synchronously *before* `done`, so `settled()` wakes to a DOM
         // that already holds this answer — see the note on it above.
         if (live && newest.current === key && rendered.status === 'fulfilled') {
-          flushSync(() => setShown({ key, html: absolutise(rendered.value) }))
+          seen.set(key, rendered.value)
+          flushSync(() => setShown({ key, html: rendered.value }))
         }
       })
       .catch((err: unknown) => {

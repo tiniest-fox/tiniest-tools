@@ -96,6 +96,16 @@ export type OnSaved = (payload: SavePayload) => Promise<string | null> | string 
  */
 export type OpenWorktree = (root: string) => Promise<string> | null
 
+/**
+ * A round's remote fragments, fixed at export.
+ *
+ * `fragments` is keyed exactly as `app/lib/remote.tsx` keys a request — the
+ * component and its props, keys sorted — so the built page finds by the same
+ * string it would have fetched by. `css` is every configured stylesheet in
+ * order, with its `url()`s already data URIs, so it can be one `<style>`.
+ */
+export type RemoteCaptured = { fragments: Record<string, string>; css: string }
+
 export type AtelierPluginOptions = {
   dir: string
   /** Absolute path to the generated Tailwind entry — see src/vite/config.ts. */
@@ -112,6 +122,14 @@ export type AtelierPluginOptions = {
    * nothing. What it resolves to is the lifecycle's business, not the route's.
    */
   remoteUp?: Promise<unknown>
+  /**
+   * What `atelier export` captured from the host, for a build that has no host.
+   *
+   * Passed only by an export of a repo with `remoteComponent` configured, after
+   * its capture pass; the dev server never has one. `RemoteComponent` reads it
+   * off the manifest and looks up instead of fetching — see `RemoteCaptured`.
+   */
+  captured?: RemoteCaptured | null
   /**
    * One round, or every round in the repo when omitted. Only `atelier export`
    * passes it, and the reason is that **a build is whole-program where the dev
@@ -362,10 +380,12 @@ function currentShot(round: Round, design: Design): { file: string; size: number
  * study root in dev; Rollup has no such route and cannot resolve one, so a build
  * gets the plain path instead.
  */
+/** What an export narrows the manifest to, and what it carries — see `AtelierPluginOptions`. */
+type Scope = { only: Round | null; onlyDesign: string | null; captured: RemoteCaptured | null }
+
 function buildManifest(
   dir: string,
-  only: Round | null,
-  onlyDesign: string | null,
+  { only, onlyDesign, captured }: Scope,
   served: boolean,
   found: Survey | null,
 ): string {
@@ -433,7 +453,7 @@ function buildManifest(
     `export const loaders = {\n${entries}\n}`,
     ...catalogueSource(dir, found),
     wrapperSource(dir, served),
-    remoteSource(dir),
+    remoteSource(dir, captured),
   ].join('\n\n')
 }
 
@@ -445,11 +465,12 @@ function buildManifest(
  * an *origin* for the fragment's root-relative URLs and for the stylesheets. Both
  * arrive absolute, resolved in `readUserConfig`, so the runtime does no path maths.
  */
-function remoteSource(dir: string): string {
+function remoteSource(dir: string, captured: RemoteCaptured | null): string {
   const remote = readUserConfig(dir).remoteComponent
-  if (remote === null) return 'export const remote = null'
+  const fixed = `export const captured = ${JSON.stringify(captured)}`
+  if (remote === null) return `export const remote = null\n${fixed}`
   const origin = new URL(remote.url).origin
-  return `export const remote = ${JSON.stringify({ origin, stylesheets: remote.stylesheets })}`
+  return `export const remote = ${JSON.stringify({ origin, stylesheets: remote.stylesheets })}\n${fixed}`
 }
 
 /**
@@ -1168,7 +1189,7 @@ async function remoteRoute(
  * `app/lib/remote.tsx` rewrites a fragment's `/assets/…` to. Connect strips the
  * prefix, so `req.url` inside the route is the path on the host.
  */
-const REMOTE_ASSETS = '/__atelier/remote/asset'
+export const REMOTE_ASSETS = '/__atelier/remote/asset'
 
 /**
  * One GET forwarded to the host's origin, body and type unchanged — except that a
@@ -1411,6 +1432,7 @@ export function atelierPlugin({
   onSaved,
   openWorktree,
   remoteUp = Promise.resolve(),
+  captured = null,
   only = null,
   onlyDesign = null,
 }: AtelierPluginOptions): Plugin {
@@ -1468,7 +1490,7 @@ export function atelierPlugin({
       // An export has no catalogue: it bundles one round, and a catalogue is a live read
       // of a source tree that an exported file has nothing behind.
       const found = served ? ((await (catalogued ??= surveyOnce(dir))) ?? null) : null
-      return buildManifest(dir, only, onlyDesign, served, found)
+      return buildManifest(dir, { only, onlyDesign, captured }, served, found)
     },
 
     configureServer(server) {
