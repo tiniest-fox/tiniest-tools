@@ -1079,11 +1079,6 @@ function watchCatalogue(dir: string, server: ViteDevServer, resurvey: () => void
 }
 
 /**
- * Bridges the harness (which lives in the atelier package) to the host repo's
- * .atelier directory: exposes the design manifest, keeps it live as files come
- * and go, and handles saves.
- */
-/**
  * One `RemoteComponent` render: `{ component, props }` in, an HTML fragment out.
  *
  * The body is checked and re-serialised rather than piped through, so what reaches
@@ -1388,6 +1383,11 @@ function mountRoutes(
   })
 }
 
+/**
+ * Bridges the harness (which lives in the atelier package) to the host repo's
+ * .atelier directory: exposes the design manifest, keeps it live as files come
+ * and go, and handles saves.
+ */
 export function atelierPlugin({
   dir,
   cssEntry,

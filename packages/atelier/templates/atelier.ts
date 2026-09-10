@@ -89,9 +89,9 @@ export * from 'atelier/tweak'
  * `remoteComponent` in `.atelier/atelier.config.json`: the endpoint's `url`, the
  * `command` that starts it, and the `stylesheets` the fragment is styled by.
  *
- * Re-exported here, and resolved by `atelier dev`, for the reason the other two
- * are: one module instance, because the frame waits on its count of requests
- * still in flight.
+ * Re-exported here, and resolved by `atelier dev`, for the reason `atelier/inject`
+ * and `atelier/tweak` are: one module instance, because the frame waits on its
+ * count of requests still in flight.
  */
 export * from 'atelier/remote'
 
