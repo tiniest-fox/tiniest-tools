@@ -1,4 +1,5 @@
 import type { ViteDevServer } from 'vite'
+import { hostServer, type HostServer } from '../lib/hostServer.ts'
 import { createViteConfig } from './config.ts'
 import type { OnSaved, OpenWorktree } from './plugin.ts'
 
@@ -21,29 +22,25 @@ export type Hooks = { onSaved?: OnSaved | null; onOpenWorktree?: OpenWorktree | 
  */
 export type StartServerOptions = { dir: string; port: number; hooks?: Hooks }
 
-export type Started = { server: ViteDevServer; port: number; url: string }
-
-/**
- * The host's component server, as this server sees it — see `RemoteConfig`.
- *
- * `up` settles once something answers at the configured `url`; `stop` ends a
- * process this server started and nothing else. The route that forwards a
- * `RemoteComponent` render awaits `up`, which is the whole of what it knows.
- */
-export type HostServer = { up: Promise<void>; stop: () => void }
+export type Started = {
+  server: ViteDevServer
+  port: number
+  url: string
+  /**
+   * The host repo's own rendering server, when the config names one. Brought up
+   * alongside this server and stopped when this one closes. A command that is
+   * about to open a page waits on `host.up` first; `dev` does not, because the
+   * gallery is usable while a Rails app boots behind it.
+   */
+  host: HostServer
+}
 
 /** Boots the harness against a host repo's .atelier directory. */
 export async function startServer({ dir, port, hooks = {} }: StartServerOptions): Promise<Started> {
   const { createServer } = await import('vite')
 
-  /*
-   * Not started here yet. Probing `url`, running `command` when nothing answers
-   * and stopping it on exit is one function returning this shape, being built
-   * beside this piece; until it lands the person starts the host server by hand
-   * and the route forwards at once — a down server still fails with its URL in
-   * the message, from the forward rather than from the probe.
-   */
-  const host: HostServer = { up: Promise.resolve(), stop: () => {} }
+  // Before Vite, so the host's boot overlaps with ours rather than following it.
+  const host = hostServer(dir)
 
   const config = createViteConfig({
     dir,
@@ -53,11 +50,21 @@ export async function startServer({ dir, port, hooks = {} }: StartServerOptions)
     remoteUp: host.up,
   })
 
-  const server = await createServer(config)
-  await server.listen()
+  let server: ViteDevServer
+  try {
+    server = await createServer(config)
+    await server.listen()
+  } catch (err) {
+    host.stop()
+    throw err
+  }
+  // `server.close()` is what every caller ends with, and closing the socket is
+  // the last thing it does. Nothing here restarts a server — there is no config
+  // file for Vite to watch — so the first close is the only one.
+  server.httpServer?.once('close', () => host.stop())
 
   const address = server.httpServer?.address()
   const resolvedPort = typeof address === 'object' && address !== null ? address.port : port
 
-  return { server, port: resolvedPort, url: `http://localhost:${resolvedPort}` }
+  return { server, port: resolvedPort, url: `http://localhost:${resolvedPort}`, host }
 }

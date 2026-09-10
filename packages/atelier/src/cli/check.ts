@@ -69,6 +69,10 @@ export async function check(argv: string[], cwd: string): Promise<void> {
   const verdicts: Verdict[] = []
 
   try {
+    // A gallery that was already running brought its host up long ago; one
+    // booted here has a host that may still be starting, and a page opened
+    // before it answers would spend the ready timeout waiting on the wrong thing.
+    await booted?.host.up
     browser = await launch()
     for (const design of targets) {
       // oxlint-disable-next-line eslint/no-await-in-loop

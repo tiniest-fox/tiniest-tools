@@ -109,9 +109,9 @@ export type AtelierPluginOptions = {
    * frame that renders before a slow Rails boot has finished waits rather than
    * failing. Whoever starts that server owns the promise; `startServer` hands it
    * in, the same way `onSaved` arrives. A build mounts no routes and passes
-   * nothing.
+   * nothing. What it resolves to is the lifecycle's business, not the route's.
    */
-  remoteUp?: Promise<void>
+  remoteUp?: Promise<unknown>
   /**
    * One round, or every round in the repo when omitted. Only `atelier export`
    * passes it, and the reason is that **a build is whole-program where the dev
@@ -1095,7 +1095,7 @@ function watchCatalogue(dir: string, server: ViteDevServer, resurvey: () => void
  */
 async function remoteRoute(
   dir: string,
-  up: Promise<void>,
+  up: Promise<unknown>,
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
@@ -1180,7 +1180,7 @@ const REMOTE_ASSETS = '/__atelier/remote/asset'
  */
 async function remoteAssetRoute(
   dir: string,
-  up: Promise<void>,
+  up: Promise<unknown>,
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {

@@ -155,7 +155,7 @@ export type ViteConfigOptions = {
   onSaved: OnSaved
   openWorktree: OpenWorktree
   /** When the host's component server answers — see `AtelierPluginOptions`. A build has none. */
-  remoteUp?: Promise<void>
+  remoteUp?: Promise<unknown>
   /** One round, for an export build. Null serves the whole repo — see `AtelierPluginOptions`. */
   only?: Round | null
   /** One design inside it, for a standalone export — see `AtelierPluginOptions`. */

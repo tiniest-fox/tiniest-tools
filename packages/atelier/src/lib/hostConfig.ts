@@ -140,9 +140,9 @@ function readRemote(raw: unknown, file: string): RemoteConfig | null {
   if (raw === undefined) return null
   if (!isRecord(raw)) throw new Error(`${file}: "remoteComponent" must be an object`)
   const url = raw['url']
-  if (typeof url !== 'string' || !URL.canParse(url))
+  if (typeof url !== 'string' || !URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol))
     throw new Error(
-      `${file}: "remoteComponent.url" must be an absolute URL, the endpoint that renders a component`,
+      `${file}: "remoteComponent.url" must be an http(s) URL, the endpoint that renders a component`,
     )
   const command = raw['command']
   if (command !== undefined && typeof command !== 'string')

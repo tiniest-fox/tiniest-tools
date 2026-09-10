@@ -777,11 +777,12 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
    * `read` is exempt from that argument because it asks what the DOM says now,
    * rather than producing a picture to be trusted later.
    */
-  const { server, url } = await startServer({ dir, port: 0 })
+  const { server, url, host } = await startServer({ dir, port: 0 })
   let browser: Browser | undefined
   const results: Capture[] = []
 
   try {
+    await host.up
     browser = await launch()
     for (const { round, design } of subjects) {
       const outDir = outFlag === undefined ? round.shotsDir : path.resolve(cwd, outFlag)
