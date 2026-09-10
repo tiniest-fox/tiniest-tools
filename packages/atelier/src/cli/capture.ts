@@ -6,6 +6,7 @@ import { findRunning } from '../lib/running.ts'
 import { REMOTE_ASSETS, type RemoteCaptured } from '../vite/plugin.ts'
 import { startServer } from '../vite/server.ts'
 import { savedValues } from './brief.ts'
+import { messageOf } from '../lib/errors.ts'
 import { launch } from './manifest.ts'
 
 /**
@@ -75,12 +76,16 @@ export async function captureRemote(
     found(remote)
     if (remote.length === 0) return { fragments: {}, css: '', remote }
 
-    const embed = embedder(baseUrl)
     const origin = new URL(config.url).origin
+    const embed = embedder(baseUrl, origin)
     const css = await captureStylesheets(config, baseUrl, embed)
     const inlined = await Promise.all(
       [...fragments].map(async ([key, { html, design: of }]) => {
-        const embedded = await embedInHtml(html, origin, embed)
+        const embedded = await embedInHtml(html, origin, embed).catch((err: unknown) => {
+          // The design is known here and nowhere below: a reference a linked
+          // sheet names is three fetches away from the fragment that linked it.
+          throw new Error(`cannot export ${of.id}: ${messageOf(err)}`, { cause: err })
+        })
         // The backstop. Everything under the forward's prefix was embedded or
         // pointed at the host above, so anything still there is a spelling this
         // pass does not know — and a file with a link into the dev server is a
@@ -200,16 +205,23 @@ type Embed = (url: string, depth?: number) => Promise<string>
  */
 const NESTED = 3
 
-function embedder(baseUrl: string): Embed {
+function embedder(baseUrl: string, origin: string): Embed {
   const fetched = new Map<string, Promise<string>>()
+  const through = `${baseUrl}${REMOTE_ASSETS}`
   const embed: Embed = (url, depth = 0) => {
     const absolute = forwarded(url) ? `${baseUrl}${url}` : url
+    // What a failure is named by: the host's own address for anything fetched
+    // through the forward, since the dev server's port is ephemeral and means
+    // nothing to the person who has to add the file to the host.
+    const named = absolute.startsWith(`${through}/`)
+      ? `${origin}${absolute.slice(through.length)}`
+      : absolute
     // Keyed with the depth: a cycle of sheets would otherwise wait on its own
     // pending promise for ever, where a deeper copy simply stops at `NESTED`.
     const at = `${depth}:${absolute}`
     let held = fetched.get(at)
     if (held === undefined) {
-      held = dataUri(absolute, depth, embed)
+      held = dataUri(absolute, named, depth, embed)
       fetched.set(at, held)
     }
     return held
@@ -217,9 +229,14 @@ function embedder(baseUrl: string): Embed {
   return embed
 }
 
-async function dataUri(url: string, depth: number, embed: Embed): Promise<string> {
-  const answer = await fetch(url, { signal: AbortSignal.timeout(15_000) })
-  if (!answer.ok) throw new Error(`could not embed ${url}: the host answered ${answer.status}`)
+async function dataUri(url: string, named: string, depth: number, embed: Embed): Promise<string> {
+  let answer: Response
+  try {
+    answer = await fetch(url, { signal: AbortSignal.timeout(15_000) })
+  } catch (err) {
+    throw new Error(`could not embed ${named} — ${messageOf(err)}`, { cause: err })
+  }
+  if (!answer.ok) throw new Error(`could not embed ${named} — the host answered ${answer.status}`)
   const type = answer.headers.get('content-type')?.split(';')[0] ?? 'application/octet-stream'
   let bytes = Buffer.from(await answer.arrayBuffer())
   // A stylesheet names fonts and images of its own, and those have to travel too.
@@ -303,9 +320,14 @@ async function resolveAll(
  * `style` attribute comes back as `&quot;`; a `<style>` element holds CSS in text
  * rather than in an attribute; a `<link>`ed sheet names its own images. A
  * reference ends at a quote, whitespace, a bracket, a tag or an entity spelling a
- * quote — and `&amp;` inside a query string is put back before the fetch.
+ * quote — and `&amp;` inside a query string is put back before the fetch. It never
+ * ends in a comma: `srcset` separates its candidates with one, a candidate with no
+ * descriptor puts it straight after the URL, and the `srcset` rule strips it.
  */
-const FORWARD = new RegExp(`${REMOTE_ASSETS}/(?:(?!&quot;|&#39;|&#34;)[^"'\\s)<>])+`, 'g')
+const FORWARD = new RegExp(
+  `${REMOTE_ASSETS}/(?:(?!&quot;|&#39;|&#34;)[^"'\\s)<>])*(?:(?!&quot;|&#39;|&#34;)[^"'\\s)<>,])`,
+  'g',
+)
 
 /** The one reference left as a reference — the address of a page, not a resource. */
 const LINK = /(<(?:a|area)\b[^>]*>)/gi
@@ -328,24 +350,23 @@ function leftover(text: string): string | null {
  * is instead of a dev server that is not there.
  */
 async function embedInHtml(html: string, origin: string, embed: Embed): Promise<string> {
-  const parts = html.split(LINK)
-  const refs = new Map<string, string>()
-  for (const [i, part] of parts.entries()) {
-    const scanned = i % 2 === 1 ? part.replace(HREF, '') : part
-    for (const match of scanned.matchAll(FORWARD)) refs.set(match[0], decoded(match[0]))
-  }
-  const inline = await resolveAll(refs, embed)
-  const embedded = (text: string): string => text.replace(FORWARD, (ref) => inline.get(ref) ?? ref)
-  return parts
-    .map((part, i) => {
-      if (i % 2 === 0) return embedded(part)
-      const href = HREF.exec(part)
-      if (href === null) return embedded(part)
-      const [whole, name = '', value = ''] = href
-      const rest = embedded(part.replace(whole, ''))
-      const at = part.indexOf(whole)
-      const link = value.replace(`${REMOTE_ASSETS}/`, `${origin}/`)
-      return rest.slice(0, at) + name + link + rest.slice(at)
-    })
+  // The link's `href` first, in place, so that by the time the scan runs there is
+  // no forward reference left in it to embed — the rest of the start tag, a
+  // `style` before or after it, is then embedded like any other text.
+  const linked = html
+    .split(LINK)
+    .map((part, i) =>
+      i % 2 === 0
+        ? part
+        : part.replace(
+            HREF,
+            (_whole, name: string, value: string) =>
+              name + value.replace(`${REMOTE_ASSETS}/`, `${origin}/`),
+          ),
+    )
     .join('')
+  const refs = new Map<string, string>()
+  for (const match of linked.matchAll(FORWARD)) refs.set(match[0], decoded(match[0]))
+  const inline = await resolveAll(refs, embed)
+  return linked.replace(FORWARD, (ref) => inline.get(ref) ?? ref)
 }
