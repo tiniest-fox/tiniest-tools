@@ -75,6 +75,10 @@ That is also why **`export --tweakable` refuses such a round**, naming the desig
 holds HTML for the values it was captured at and no others, and a panel would move knobs
 there is nothing to move. A React-only round in the same repo still exports tweakable.
 
+The same limit reaches a design with state of its own. If `props` change after the file
+opens — a click, a toggle held in `useState` — the file has no HTML for them, and the
+design is replaced by an error saying no fragment was captured.
+
 ## What it cannot do
 
 - **Host JavaScript does not run.** The fragment is markup; a script in it is inert. A
