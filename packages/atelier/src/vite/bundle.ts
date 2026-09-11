@@ -174,6 +174,7 @@ export async function bundleGallery(
     port: 0,
     onSaved: () => null,
     openWorktree: () => null,
+    runExport: () => null,
     captured,
     only,
   })
@@ -209,6 +210,7 @@ export async function bundleDesign(
     port: 0,
     onSaved: () => null,
     openWorktree: () => null,
+    runExport: () => null,
     captured,
     only: round,
     onlyDesign: design.id,

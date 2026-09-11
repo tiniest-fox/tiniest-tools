@@ -1,6 +1,7 @@
 import type { ViteDevServer } from 'vite'
 import { hostServer, type HostServer } from '../lib/hostServer.ts'
 import { createViteConfig } from './config.ts'
+import type { OnExport } from '../lib/exporter.ts'
 import type { OnSaved, OpenWorktree } from './plugin.ts'
 
 /**
@@ -11,8 +12,16 @@ import type { OnSaved, OpenWorktree } from './plugin.ts'
  * `onOpenWorktree` is here for the weaker version of the same reason: it is only
  * `dev` that can start another gallery, and an absent hook has to read as "not
  * available on this server" at request time rather than at boot.
+ *
+ * `onExport` for the same reason as that one: only `dev` may start a build, and
+ * a server booted by `shot`, `brief` or an export's own capture pass answers
+ * "cannot" rather than exporting from inside an export.
  */
-export type Hooks = { onSaved?: OnSaved | null; onOpenWorktree?: OpenWorktree | null }
+export type Hooks = {
+  onSaved?: OnSaved | null
+  onOpenWorktree?: OpenWorktree | null
+  onExport?: OnExport | null
+}
 
 /**
  * `port` has no default on purpose. The two answers are miles apart — `dev` wants
@@ -47,6 +56,7 @@ export async function startServer({ dir, port, hooks = {} }: StartServerOptions)
     port,
     onSaved: (payload) => hooks.onSaved?.(payload) ?? null,
     openWorktree: (root) => hooks.onOpenWorktree?.(root) ?? null,
+    runExport: (request) => hooks.onExport?.(request) ?? null,
     remoteUp: host.up,
   })
 

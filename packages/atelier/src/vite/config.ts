@@ -11,6 +11,7 @@ import {
   hostModulesPlugin,
   type OnSaved,
   type OpenWorktree,
+  type RunExport,
   type RemoteCaptured,
 } from './plugin.ts'
 
@@ -160,6 +161,7 @@ export type ViteConfigOptions = {
   port: number
   onSaved: OnSaved
   openWorktree: OpenWorktree
+  runExport: RunExport
   /** When the host's component server answers — see `AtelierPluginOptions`. A build has none. */
   remoteUp?: Promise<unknown>
   /** An export's captured remote fragments — see `AtelierPluginOptions`. A server has none. */
@@ -175,6 +177,7 @@ export function createViteConfig({
   port,
   onSaved,
   openWorktree,
+  runExport,
   remoteUp,
   captured = null,
   only = null,
@@ -210,6 +213,7 @@ export function createViteConfig({
         cssEntry: entryCss,
         onSaved,
         openWorktree,
+        runExport,
         ...(remoteUp === undefined ? {} : { remoteUp }),
         captured,
         only,

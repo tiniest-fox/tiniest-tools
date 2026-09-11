@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { Browser } from 'playwright'
 import { asString, parseArgs } from '../lib/args.ts'
 import { messageOf } from '../lib/errors.ts'
+import { exporter } from '../lib/exporter.ts'
 import { readUserConfig } from '../lib/hostConfig.ts'
 import type { HostStatus } from '../lib/hostServer.ts'
 import { galleries } from './galleries.ts'
@@ -121,7 +122,7 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
    */
   const sisters = galleries((line) => console.log(line), savedHook)
 
-  const hooks: Hooks = { onOpenWorktree: (root) => sisters.open(root) }
+  const hooks: Hooks = { onOpenWorktree: (root) => sisters.open(root), onExport: exporter(dir) }
 
   // Pinned to the checkout rather than to whoever booted first — see `portFor`.
   // `--port` still wins, because there is no way for this to know that something
