@@ -106,12 +106,18 @@ function argsFor({ ref, tweakable, password, r2 }: ExportRequest): string[] {
 }
 
 /**
- * The child's last words, for the one case where it did not report: killed, or
- * dead before the CLI's own catch could send anything.
+ * The child's stderr, passed through as it arrives and kept as a tail.
+ *
+ * Through, because it is the CLI's own output — its failure line, Vite's build
+ * warnings — and the person watching the terminal that runs the gallery should
+ * see what running the command there would have shown. Kept, for the one case
+ * where the child did not report: killed, or dead before the CLI's own catch
+ * could send anything.
  */
 function tailOf(child: ChildProcess): () => string {
   const lines: string[] = []
   child.stderr?.on('data', (chunk: Buffer) => {
+    process.stderr.write(chunk)
     for (const line of chunk.toString().split('\n')) {
       if (line.trim() !== '') lines.push(line)
     }
@@ -162,10 +168,10 @@ function outcome(child: ChildProcess): Promise<ExportReport> {
  * export started from a terminal at the same time is a separate process and is
  * not seen.
  *
- * The child's stdout goes where `dev`'s does: it is the CLI's own output, and
- * the person watching the terminal that runs the gallery sees what they would
- * have seen running the command there. Its stderr is kept for the failure the
- * report cannot carry.
+ * The child's output goes where `dev`'s does: it is the CLI's own, and the
+ * person watching the terminal that runs the gallery sees what they would have
+ * seen running the command there. Stderr passes through a tap on the way, for
+ * the failure the report cannot carry — see `tailOf`.
  */
 export function exporter(dir: string): OnExport {
   const cwd = hostRoot(dir)

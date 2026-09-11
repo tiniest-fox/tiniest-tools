@@ -9,7 +9,9 @@
  * and `download` hands the finished file to the browser.
  *
  * Every answer is `{ ok, … }` or `{ ok: false, error }`, like `save` and `open`,
- * and each handler answers its own failure.
+ * and each handler answers its own failure. The three POSTs take nothing from
+ * another origin — see `foreign` — because two of them start a process and one
+ * of those can publish.
  */
 import fs from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -31,7 +33,7 @@ import { savedValues } from '../lib/saved.ts'
 import { keyFor, repoName } from '../publish/naming.ts'
 import { r2 } from '../publish/r2.ts'
 import { knownBucket } from '../publish/remember.ts'
-import { readBody, sendJson } from './http.ts'
+import { readBody, refuseForeign, sendJson } from './http.ts'
 import type { RunExport } from './plugin.ts'
 
 /** Where a finished file is fetched from. The name is the only thing the caller supplies. */
@@ -232,6 +234,7 @@ export function mountExportRoutes(server: ViteDevServer, dir: string, runExport:
       next()
       return
     }
+    if (refuseForeign(req, res)) return
     void exportRoute(dir, runExport, req, res)
   })
   server.middlewares.use('/__atelier/unsaved', (req, res, next) => {
@@ -239,6 +242,7 @@ export function mountExportRoutes(server: ViteDevServer, dir: string, runExport:
       next()
       return
     }
+    if (refuseForeign(req, res)) return
     void unsavedRoute(dir, req, res)
   })
   server.middlewares.use('/__atelier/publish', (req, res, next) => {
@@ -246,6 +250,7 @@ export function mountExportRoutes(server: ViteDevServer, dir: string, runExport:
       next()
       return
     }
+    if (refuseForeign(req, res)) return
     void publishRoute(dir, req, res)
   })
   server.middlewares.use(DOWNLOAD, downloadRoute(dir))
