@@ -72,7 +72,10 @@ export async function check(argv: string[], cwd: string): Promise<void> {
     // A gallery that was already running brought its host up long ago; one
     // booted here has a host that may still be starting, and a page opened
     // before it answers would spend the ready timeout waiting on the wrong thing.
-    await booted?.host.up
+    // A host that did not come up is not this command's failure: the designs
+    // that render a `RemoteComponent` fail at the render stage with the reason,
+    // and the rest are checked as they would be with no host configured.
+    await booted?.host.up.catch(() => {})
     browser = await launch()
     for (const design of targets) {
       // oxlint-disable-next-line eslint/no-await-in-loop

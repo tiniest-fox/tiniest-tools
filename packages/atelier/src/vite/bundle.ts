@@ -4,7 +4,7 @@ import path from 'node:path'
 import { build, type InlineConfig, type Rollup } from 'vite'
 import type { Design, Round } from '../lib/paths.ts'
 import { APP_ROOT } from '../lib/paths.ts'
-import { createViteConfig } from './config.ts'
+import { createViteConfig, type HostLink } from './config.ts'
 import type { RemoteCaptured } from './plugin.ts'
 
 /**
@@ -160,6 +160,17 @@ function inlineAll(emitted: Emitted): string {
   return html
 }
 
+/**
+ * A build has no host server: the capture pass already asked it for everything
+ * the file will show, and looked its port up to do so. The manifest still wants
+ * the address, so the built runtime knows a host is configured rather than
+ * reporting that none is; `up` has nothing to wait for.
+ */
+const standIn = (captured: RemoteCaptured | null): HostLink => ({
+  address: Promise.resolve(captured?.address ?? null),
+  up: Promise.resolve('none'),
+})
+
 export async function bundleGallery(
   dir: string,
   only: Round,
@@ -174,6 +185,7 @@ export async function bundleGallery(
     port: 0,
     onSaved: () => null,
     openWorktree: () => null,
+    host: standIn(captured),
     captured,
     only,
   })
@@ -209,6 +221,7 @@ export async function bundleDesign(
     port: 0,
     onSaved: () => null,
     openWorktree: () => null,
+    host: standIn(captured),
     captured,
     only: round,
     onlyDesign: design.id,

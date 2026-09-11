@@ -1,6 +1,7 @@
 import type { Browser, Page } from 'playwright'
 import { encodeValues, parseValues } from '../lib/encode.ts'
-import { readUserConfig, type RemoteConfig } from '../lib/hostConfig.ts'
+import { readUserConfig, type HostAddress } from '../lib/hostConfig.ts'
+import { hostAddress } from '../lib/hostServer.ts'
 import type { Design, Round } from '../lib/paths.ts'
 import { findRunning } from '../lib/running.ts'
 import { REMOTE_ASSETS, type RemoteCaptured } from '../vite/plugin.ts'
@@ -57,12 +58,20 @@ export async function captureRemote(
   const running = await findRunning(dir)
   const booted = running === null ? await startServer({ dir, port: 0 }) : null
   const baseUrl = running ?? booted?.url ?? ''
+  // A gallery already running looked the port up in its own process; the fetches
+  // below need the same answer here, and running the command again in the same
+  // checkout is how it is had. A server booted here has already run it.
+  const address = booted === null ? hostAddress(dir) : booted.host.address
+  address.catch(() => {})
 
   let browser: Browser | undefined
   try {
     // As `check` does: a gallery already running has its host up; one booted here
-    // may still be starting, and a page opened first would time out on it.
-    await booted?.host.up
+    // may still be starting, and a page opened first would time out on it. A host
+    // that did not come up — or a port that could not be looked up — is not the
+    // export's failure yet: only a design that renders a `RemoteComponent` fails
+    // on it, and it fails below, by not rendering, naming itself.
+    await booted?.host.up.catch(() => {})
     browser = await launch()
     const fragments = new Map<string, { html: string; design: Design }>()
     const remote: Design[] = []
@@ -74,11 +83,15 @@ export async function captureRemote(
       for (const { key, html } of shown) fragments.set(key, { html, design: target })
     }
     found(remote)
-    if (remote.length === 0) return { fragments: {}, css: '', remote }
+    if (remote.length === 0) return { fragments: {}, css: '', remote, address: null }
 
-    const origin = new URL(config.url).origin
+    // Every design that showed a fragment rendered through this address, so it
+    // is known by now; a rejection here would already have stopped a page above.
+    const host = await address
+    if (host === null) return { fragments: {}, css: '', remote, address: null }
+    const origin = new URL(host.url).origin
     const embed = embedder(baseUrl, origin)
-    const css = await captureStylesheets(config, baseUrl, embed)
+    const css = await captureStylesheets(host, baseUrl, embed)
     const inlined = await Promise.all(
       [...fragments].map(async ([key, { html, design: of }]) => {
         const embedded = await embedInHtml(html, origin, embed).catch((err: unknown) => {
@@ -99,7 +112,7 @@ export async function captureRemote(
         return [key, embedded] as const
       }),
     )
-    return { fragments: Object.fromEntries(inlined), css, remote }
+    return { fragments: Object.fromEntries(inlined), css, remote, address: host }
   } finally {
     await browser?.close()
     await booted?.server.close()
@@ -256,13 +269,13 @@ async function dataUri(url: string, named: string, depth: number, embed: Embed):
  * flattened its imports, and one it has not is a request that leaves the file.
  */
 async function captureStylesheets(
-  config: RemoteConfig,
+  host: HostAddress,
   baseUrl: string,
   embed: Embed,
 ): Promise<string> {
-  const origin = new URL(config.url).origin
+  const origin = new URL(host.url).origin
   const sheets = await Promise.all(
-    config.stylesheets.map(async (href) => {
+    host.stylesheets.map(async (href) => {
       const url = new URL(href)
       const from =
         url.origin === origin ? `${baseUrl}${REMOTE_ASSETS}${url.pathname}${url.search}` : href

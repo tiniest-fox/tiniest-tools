@@ -240,12 +240,9 @@ async function connect(dir: string): Promise<{ baseUrl: string; stop: () => Prom
   if (running !== null) return { baseUrl: running, stop: async () => {} }
 
   const { server, url, host } = await startServer({ dir, port: 0 })
-  try {
-    await host.up
-  } catch (err) {
-    await server.close()
-    throw err
-  }
+  // Not this command's failure when it rejects — see `check`: a design that
+  // needs the host fails at the render stage with the reason, the rest run.
+  await host.up.catch(() => {})
   return { baseUrl: url, stop: () => server.close() }
 }
 

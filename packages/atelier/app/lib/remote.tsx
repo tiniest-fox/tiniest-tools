@@ -298,9 +298,15 @@ export function RemoteComponent({
     if (remote === null) {
       setFailure(
         new Error(
-          'RemoteComponent needs "remoteComponent" in .atelier/atelier.config.json — { "url", "command", "stylesheets" } — and there is none',
+          'RemoteComponent needs "remoteComponent" in .atelier/atelier.config.json — { "url", "port", "command", "stylesheets" } — and there is none',
         ),
       )
+      return undefined
+    }
+    // The port lookup failed when the server started, and this is the one place
+    // it is reported: a design that never renders one of these is unaffected.
+    if ('failed' in remote) {
+      setFailure(new Error(`RemoteComponent: ${remote.failed}`))
       return undefined
     }
     const { origin, stylesheets: hrefs } = remote
