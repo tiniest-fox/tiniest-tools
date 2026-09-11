@@ -85,8 +85,10 @@ export async function captureRemote(
     found(remote)
     if (remote.length === 0) return { fragments: {}, css: '', remote, address: null }
 
-    // Every design that showed a fragment rendered through this address, so it
-    // is known by now; a rejection here would already have stopped a page above.
+    // A server booted here rendered every fragment through this address, so a
+    // rejection would already have stopped a page above. Attached to a running
+    // gallery it is this process's own lookup, which can still reject — or answer
+    // differently — after that gallery's lookup rendered the pages.
     const host = await address
     if (host === null) return { fragments: {}, css: '', remote, address: null }
     const origin = new URL(host.url).origin
