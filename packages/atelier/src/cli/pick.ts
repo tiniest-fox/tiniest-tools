@@ -64,7 +64,9 @@ export async function pick(argv: string[], cwd: string): Promise<void> {
   let manifest
   let resolved: Record<string, unknown>
   try {
-    await host.up
+    // Not this command's failure when it rejects — see `check`: a design that
+    // needs the host fails at the render stage with the reason, the rest run.
+    await host.up.catch(() => {})
     browser = await launch()
     manifest = await readManifest(browser, url, design.id)
     resolved = await readResolved(browser, url, design.id, values)
@@ -184,7 +186,9 @@ async function compare(
   const { server, url, host } = await startServer({ dir, port: 0 })
   let browser: Browser | undefined
   try {
-    await host.up
+    // Not this command's failure when it rejects — see `check`: a design that
+    // needs the host fails at the render stage with the reason, the rest run.
+    await host.up.catch(() => {})
     browser = await launch()
     /*
      * Both sides restricted to the same specimen when one was picked. Without it

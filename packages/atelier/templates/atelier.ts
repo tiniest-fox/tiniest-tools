@@ -87,7 +87,9 @@ export * from 'atelier/tweak'
  * waits for the answer before deciding whether a knob moved anything — so a
  * parameter the server ignores is reported the way an unread prop is. It needs
  * `remoteComponent` in `.atelier/atelier.config.json`: the endpoint's `url`, the
- * `command` that starts it, and the `stylesheets` the fragment is styled by.
+ * `command` that starts it, and the `stylesheets` the fragment is styled by —
+ * plus, for a host whose port differs per checkout, the `port` command that
+ * prints it, with `{port}` written into `url` where it goes.
  *
  * Re-exported here, and resolved by `atelier dev`, for the reason `atelier/inject`
  * and `atelier/tweak` are: one module instance, because the frame waits on its

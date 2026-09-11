@@ -782,7 +782,9 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
   const results: Capture[] = []
 
   try {
-    await host.up
+    // Not this command's failure when it rejects — see `check`: a design that
+    // needs the host fails at the render stage with the reason, the rest run.
+    await host.up.catch(() => {})
     browser = await launch()
     for (const { round, design } of subjects) {
       const outDir = outFlag === undefined ? round.shotsDir : path.resolve(cwd, outFlag)

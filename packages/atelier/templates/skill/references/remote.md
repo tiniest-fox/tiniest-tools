@@ -53,6 +53,42 @@ the host; the previous fragment stays on screen until the answer lands.
   remote component. Root-relative paths are read against `url`'s origin; a full URL is
   loaded from where it is. A stylesheet that fails to load is a render failure, not an
   unstyled render.
+- **`port`** — for a host whose port differs per checkout: a shell command, run at the
+  root of the checkout, that prints the port and nothing else. The answer fills every
+  `{port}` in `url` and `stylesheets`, and `command` starts with it in `PORT`, which Rails
+  already reads. `port` and a `{port}` in `url` come together; a config with one and not
+  the other is refused. Leave both out and `url` is used as written.
+
+**Each checkout asks its own `port` command, so one committed config reaches the right
+server in every worktree.**
+
+```json
+{
+  "remoteComponent": {
+    "url": "http://localhost:{port}/atelier/render",
+    "port": "bin/port",
+    "command": "bin/rails server"
+  }
+}
+```
+
+atelier asks once per checkout for as long as it runs, so a host that moves to another port
+needs atelier restarted. The command has to print the same port every time it runs in that
+checkout: a port the server picks for itself at boot is not one it can know. Prefer a
+script in the repo to a tool found on PATH, because an agent's shell may not have what your
+terminal has.
+
+**An environment variable is not enough on its own.** `"port": "echo $RAILS_PORT"` runs,
+but every checkout opened from the chrome's spine shares the environment of the `atelier
+dev` that opened it, so every one of them gets the same answer. The command has to work the
+port out from the checkout it runs in.
+
+**A lookup that fails fails only the designs that render a `RemoteComponent`.** A command
+that exits non-zero, prints anything but a port, or runs too long fails those designs at
+the render stage, naming the command and quoting what it printed. React-only designs keep
+rendering. Nothing falls back to another port, because a worktree's designs rendered by
+another checkout's server look right and are wrong. A `command` that crashes is treated
+the same way.
 
 The request arrives from atelier's own dev server, not from a browser: it carries the
 host's own `Host` header and no session, so **the endpoint has to skip forgery protection
@@ -87,7 +123,8 @@ design is replaced by an error saying no fragment was captured.
 later.** A fragment, stylesheet, font or image the host cannot serve stops it, naming the
 reference by its address on the host and the design whose fragment named it. So does any
 design in the round that is not rendering when it is captured, React-only ones included —
-which means the host has to answer, or `command` start it, whenever such a round exports.
+which means the host has to answer, or `command` start it, whenever such a round exports —
+and `port`, when there is one, has to find it.
 
 ## What it cannot do
 

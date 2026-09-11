@@ -129,8 +129,12 @@ declare module 'virtual:atelier-manifest' {
    * The origin only. Requests go through `/__atelier/remote`, so the endpoint
    * stays on the server side; what the browser needs the host's address *for* is
    * telling a stylesheet the host serves from one a CDN does. They arrive resolved.
+   *
+   * `failed` is a host whose port could not be looked up: the config names one,
+   * so `null` would be the wrong report, and the reason — the command and what
+   * it printed — is what a design that renders one throws.
    */
-  export const remote: { origin: string; stylesheets: string[] } | null
+  export const remote: { origin: string; stylesheets: string[] } | { failed: string } | null
   /**
    * What `atelier export` captured, for a build — `null` on the dev server.
    *
