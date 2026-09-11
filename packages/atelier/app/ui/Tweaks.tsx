@@ -16,7 +16,7 @@ import {
   type Values,
 } from '../lib/controls'
 import { exported } from '../lib/exported'
-import { isRecord } from '../lib/json'
+import { saveValues } from '../lib/save'
 import { encodeValues } from '../lib/state'
 import { Field } from './Field'
 import { Chevron } from './Glyph'
@@ -70,17 +70,6 @@ type Props = {
  * failure to write one — are the difference between "saved" and a red line, so
  * neither should rest on an unchecked field.
  */
-function readSave(body: unknown): { json: string; png: string | null } {
-  if (!isRecord(body) || body['ok'] !== true) {
-    const error = isRecord(body) && typeof body['error'] === 'string' ? body['error'] : null
-    throw new Error(error ?? 'save failed')
-  }
-  return {
-    json: typeof body['json'] === 'string' ? body['json'] : 'saved',
-    png: typeof body['png'] === 'string' ? body['png'] : null,
-  }
-}
-
 /**
  * What a section is currently showing, and what it is holding back.
  *
@@ -248,12 +237,7 @@ export function Tweaks({
   async function save() {
     setSaving(true)
     try {
-      const res = await fetch('/__atelier/save', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ designId, values: handoff }),
-      })
-      const saved = readSave(await res.json())
+      const saved = await saveValues(designId, handoff)
       // The last two segments only. `where` has already named the study and
       // the design, so the rest of the path is the part you could have worked
       // out — and a full path wraps the toast onto a second line.

@@ -1,0 +1,441 @@
+import type { ReactNode } from 'react'
+import type {
+  ExportAnswer,
+  ExportChoice,
+  ExportDesign,
+  ExportTarget,
+  PublishCheck,
+} from '../../lib/exporting'
+import { Glyph } from '../Glyph'
+
+/**
+ * What the export control says in each of its states, and nothing about how it
+ * gets between them — that is `Export.tsx`. One component per state, so each
+ * reads top to bottom as the thing on screen.
+ *
+ * The words are the ones the round settled, drawn once in
+ * `.atelier/2026-09/export-control/2026-09-11-v1/shared.tsx` and seen in all
+ * four placements; only the placement was chosen between.
+ */
+
+export type Phase =
+  | { at: 'closed' }
+  | { at: 'choose' }
+  | { at: 'save'; differ: ExportDesign[] }
+  | { at: 'publish' }
+  | { at: 'waiting' }
+  | { at: 'done'; answer: ExportAnswer }
+  | { at: 'failed'; error: string }
+
+/**
+ * The publish check, as the choosing state reads it: not asked yet, asked and
+ * waiting, or answered. `blocked` is the reason R2 cannot be chosen, and the
+ * bucket and key are what the confirmation names.
+ */
+export type Check = PublishCheck | 'asking'
+
+export type Verbs = {
+  setChoice: (choice: ExportChoice) => void
+  start: () => void
+  saveThen: (differ: ExportDesign[]) => void
+  skipSave: () => void
+  publish: () => void
+  back: () => void
+  cancel: () => void
+  dismiss: () => void
+  again: (href: string) => void
+  copy: (text: string, label: string) => void
+}
+
+function Head({
+  kicker,
+  title,
+  sub,
+  tone,
+}: {
+  kicker: string
+  title: string
+  sub?: string
+  tone?: 'warn' | 'done'
+}) {
+  return (
+    <div className="at-export__head">
+      <span className="at-export__kicker" data-tone={tone}>
+        {kicker}
+      </span>
+      <b>{title}</b>
+      {sub && <small>{sub}</small>}
+    </div>
+  )
+}
+
+function Actions({
+  primary,
+  onPrimary,
+  words,
+  note,
+}: {
+  primary?: string
+  onPrimary?: () => void
+  words: [string, () => void][]
+  note?: string | null
+}) {
+  return (
+    <div className="at-export__actions">
+      {note && <p className="at-export__note">{note}</p>}
+      <div className="at-export__row">
+        {primary && (
+          <button type="button" className="at-btn at-btn--primary" onClick={onPrimary}>
+            {primary}
+          </button>
+        )}
+        <span className="at-export__words">
+          {words.map(([word, act]) => (
+            <button key={word} type="button" className="at-btn at-btn--word" onClick={act}>
+              {word}
+            </button>
+          ))}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function Tick({
+  on,
+  inert,
+  name,
+  note,
+  onClick,
+}: {
+  on: boolean
+  inert?: boolean
+  name: string
+  note: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className="at-export__tick"
+      data-on={on || undefined}
+      data-inert={inert || undefined}
+      onClick={inert ? undefined : onClick}
+    >
+      <span className="at-export__box">{on && <Glyph name="check" size={10} />}</span>
+      <span className="at-export__tick-name">{name}</span>
+      <span className="at-export__tick-note">{note}</span>
+    </button>
+  )
+}
+
+/** A value to be taken away — the link, the password — with its verbs beside it. */
+function Secret({
+  label,
+  value,
+  verbs,
+}: {
+  label: string
+  value: string
+  verbs: [string, () => void][]
+}) {
+  return (
+    <div className="at-export__field">
+      <span className="at-export__label">{label}</span>
+      <div className="at-export__secret">
+        <span>{value}</span>
+        <span className="at-export__secret-verbs">
+          {verbs.map(([word, act]) => (
+            <button key={word} type="button" className="at-btn at-btn--word" onClick={act}>
+              {word}
+            </button>
+          ))}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/** The designs going out at values other than the ones on screen, as a sentence. */
+function unsavedLine(differ: ExportDesign[]): string | null {
+  if (differ.length === 0) return null
+  const names = differ.map((v) => v.name)
+  const list =
+    names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+  return `${list} ${names.length === 1 ? 'has' : 'have'} unsaved moves`
+}
+
+function Choosing({
+  target,
+  choice,
+  check,
+  differ,
+  verbs,
+}: {
+  target: ExportTarget
+  choice: ExportChoice
+  check: Check | null
+  differ: ExportDesign[]
+  verbs: Verbs
+}) {
+  /*
+   * Dimmed with the reason under it rather than removed, which is what the round
+   * saved (`blocked: dim`) and what `.atelier/2026-08/panel-inert/v1` argues for
+   * a control that comes back — logging in to wrangler is a step away.
+   */
+  const blocked = check === null || check === 'asking' ? 'Checking wrangler…' : check.blocked
+  const publishing = choice.r2 && blocked === null
+  return (
+    <>
+      <Head kicker="Export" title={target.title} sub={target.sub} />
+      <div className="at-export__section">
+        {target.alone ? (
+          <p className="at-export__line">
+            Goes out on its own at its saved values — no round beside it, no panel.
+          </p>
+        ) : (
+          <div className="at-export__field">
+            <span className="at-export__label">The reader gets</span>
+            <div className="at-export__seg">
+              <button
+                type="button"
+                data-on={!choice.tweakable || undefined}
+                onClick={() => verbs.setChoice({ ...choice, tweakable: false })}
+              >
+                Read-only
+              </button>
+              <button
+                type="button"
+                data-on={choice.tweakable || undefined}
+                onClick={() => verbs.setChoice({ ...choice, tweakable: true })}
+              >
+                Tweakable
+              </button>
+            </div>
+          </div>
+        )}
+        <Tick
+          on={choice.sealed}
+          name="Seal with a password"
+          note="Four words, shown when the export is done."
+          onClick={() => verbs.setChoice({ ...choice, sealed: !choice.sealed })}
+        />
+        <Tick
+          on={publishing}
+          inert={blocked !== null}
+          name="Publish to R2"
+          note={blocked ?? 'A link instead of a download.'}
+          onClick={() => verbs.setChoice({ ...choice, r2: !choice.r2 })}
+        />
+      </div>
+      <Actions
+        primary={publishing ? 'Publish…' : 'Export'}
+        onPrimary={verbs.start}
+        words={[['cancel', verbs.cancel]]}
+        note={unsavedLine(differ)}
+      />
+    </>
+  )
+}
+
+function SaveFirst({
+  target,
+  differ,
+  verbs,
+}: {
+  target: ExportTarget
+  differ: ExportDesign[]
+  verbs: Verbs
+}) {
+  return (
+    <>
+      <Head kicker="Save first?" title={target.title} sub={target.sub} />
+      <div className="at-export__section">
+        <p className="at-export__line">
+          The file carries saved values. On screen, {differ.length === 1 ? 'this' : 'these'} differ
+          from what is saved:
+        </p>
+        <ul className="at-export__list">
+          {differ.map((design) => (
+            <li key={design.id}>
+              <span className="at-export__dot" />
+              <span>{design.name}</span>
+              <small>saved/{design.slug}.json</small>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <Actions
+        primary="Save and export"
+        onPrimary={() => verbs.saveThen(differ)}
+        words={[
+          ['export saved', verbs.skipSave],
+          ['cancel', verbs.cancel],
+        ]}
+      />
+    </>
+  )
+}
+
+function Publishing({
+  target,
+  choice,
+  check,
+  verbs,
+}: {
+  target: ExportTarget
+  choice: ExportChoice
+  check: PublishCheck
+  verbs: Verbs
+}) {
+  return (
+    <>
+      <Head kicker="Publish to R2?" title={target.title} sub={target.sub} />
+      <div className="at-export__section">
+        <dl className="at-export__facts">
+          <dt>Bucket</dt>
+          <dd>{check.bucket ?? 'none yet — publishing creates one in your account'}</dd>
+          <dt>Key</dt>
+          <dd>{check.key}</dd>
+          <dt>Sealed</dt>
+          <dd data-tone={choice.sealed ? undefined : 'warn'}>
+            {choice.sealed
+              ? 'yes — the link asks for the password'
+              : 'no — anyone with the link can read it'}
+          </dd>
+        </dl>
+      </div>
+      <Actions
+        primary="Publish"
+        onPrimary={verbs.publish}
+        words={[
+          ['back', verbs.back],
+          ['cancel', verbs.cancel],
+        ]}
+      />
+    </>
+  )
+}
+
+function Waiting({ target, publishing }: { target: ExportTarget; publishing: boolean }) {
+  return (
+    <>
+      <Head kicker="Exporting" title={target.title} sub={target.sub} />
+      <div className="at-export__section">
+        <div className="at-export__bar" />
+        <p className="at-export__line">
+          {publishing ? 'Building the file, then sending it.' : 'Building the file.'} A few seconds,
+          longer when a design is rendered by the host.
+        </p>
+      </div>
+    </>
+  )
+}
+
+function Done({ answer, verbs }: { answer: ExportAnswer; verbs: Verbs }) {
+  const name = answer.file.split('/').at(-1) ?? answer.file
+  const { download } = answer
+  const again: [string, () => void][] =
+    download === null ? [] : [['download again', () => verbs.again(download)]]
+  return (
+    <>
+      <Head kicker="Exported" tone="done" title={name} sub={`${answer.kb} KB`} />
+      <div className="at-export__section">
+        {answer.url !== null ? (
+          <Secret
+            label="Link"
+            value={answer.url}
+            verbs={[
+              ['copy', () => verbs.copy(answer.url ?? '', 'the link')],
+              ['open', () => window.open(answer.url ?? '', '_blank', 'noopener')],
+            ]}
+          />
+        ) : (
+          <p className="at-export__line">
+            Downloaded. A copy stays in <code>.atelier/.exports/</code>.
+          </p>
+        )}
+        {answer.password !== null && (
+          <>
+            <Secret
+              label="Password"
+              value={answer.password}
+              verbs={[['copy', () => verbs.copy(answer.password ?? '', 'the password')]]}
+            />
+            <p className="at-export__note">Shown here only. Exporting again makes a new one.</p>
+          </>
+        )}
+        {/* The one way this file differs from a React-only one, said once, as the
+            command says it: these fragments will not follow a knob. */}
+        {answer.fixed.length > 0 && (
+          <p className="at-export__note">
+            Remote fragments inside, fixed at the values they were captured at —{' '}
+            {answer.fixed.join(', ')}.
+          </p>
+        )}
+      </div>
+      <Actions words={[...again, ['dismiss', verbs.dismiss]]} />
+    </>
+  )
+}
+
+function Failed({ target, error, verbs }: { target: ExportTarget; error: string; verbs: Verbs }) {
+  return (
+    <>
+      <Head kicker="Export failed" tone="warn" title={target.title} sub={target.sub} />
+      <div className="at-export__section">
+        {/* The whole message, wrapped rather than scrolled sideways. */}
+        <pre className="at-export__error">{error}</pre>
+      </div>
+      <Actions
+        words={[
+          ['copy message', () => verbs.copy(error, 'the message')],
+          ['dismiss', verbs.dismiss],
+        ]}
+      />
+    </>
+  )
+}
+
+export function ExportMenu({
+  target,
+  phase,
+  choice,
+  check,
+  differ,
+  verbs,
+}: {
+  target: ExportTarget
+  phase: Phase
+  choice: ExportChoice
+  check: Check | null
+  /** What the choosing state warns about, asked when the menu opened. */
+  differ: ExportDesign[]
+  verbs: Verbs
+}): ReactNode {
+  const publishing = choice.r2 && check !== null && check !== 'asking' && check.blocked === null
+  switch (phase.at) {
+    case 'closed':
+      return null
+    case 'choose':
+      return (
+        <Choosing target={target} choice={choice} check={check} differ={differ} verbs={verbs} />
+      )
+    case 'save':
+      return <SaveFirst target={target} differ={phase.differ} verbs={verbs} />
+    case 'publish':
+      // Unreachable while the check is unanswered: `start` only goes here once
+      // `publishing` holds, and that needs an answer. The fallback is for the type.
+      return check === null || check === 'asking' ? null : (
+        <Publishing target={target} choice={choice} check={check} verbs={verbs} />
+      )
+    case 'waiting':
+      return <Waiting target={target} publishing={publishing} />
+    case 'done':
+      return <Done answer={phase.answer} verbs={verbs} />
+    case 'failed':
+      return <Failed target={target} error={phase.error} verbs={verbs} />
+    default:
+      return null
+  }
+}
