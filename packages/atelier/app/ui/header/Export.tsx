@@ -196,8 +196,8 @@ function word(
 
 /**
  * Points the browser at the file. Same origin and sent as an attachment, so
- * this saves it without leaving the page — and without a reload, which would
- * drop the result the menu is showing.
+ * this saves it without leaving the page — and without a reload, which closes
+ * the menu and, mid-export, strands the result the page is waiting for.
  */
 function download(href: string): void {
   const link = document.createElement('a')

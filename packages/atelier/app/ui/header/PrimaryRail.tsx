@@ -247,8 +247,10 @@ export function PrimaryRail({
 
       {/* Right after Prompt and naming the same thing, because it acts on it:
           the round from its grid, the design alone from focus. Last of the cells
-          on the grid; before the sizing cells in focus. Keyed by ref, so a
-          result about one target is never shown under a strip naming another. */}
+          on the grid; before the sizing cells in focus. Keyed by ref, so a choice
+          part-made about one target is never carried over to another. A result
+          is not: an export already started is held outside the cell, in
+          `held.ts`, and leads on every screen until it is dismissed. */}
       {referable && exporting && <ExportCell key={exporting.ref} target={exporting} menu={menu} />}
 
       {/*
