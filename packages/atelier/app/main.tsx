@@ -850,6 +850,13 @@ function App() {
    * would write its defaults over a decision. A round's design that has not
    * declared yet still counts through its stored copy, which is what it would
    * open on.
+   *
+   * Null everywhere else, the library included — so a held result cannot be read
+   * or dismissed from there, and that was decided rather than missed. It is held
+   * and not lost: it comes back on the next round or design opened. The
+   * alternative was a lone cell in a strip that is otherwise empty on that
+   * screen, offering a result with no `new export` beside it, because there is
+   * nothing there to export.
    */
   const exporting = useMemo<ExportTarget | null>(() => {
     if (exported !== null || inProof || round === null) return null
