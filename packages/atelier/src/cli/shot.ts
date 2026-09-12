@@ -355,9 +355,14 @@ async function pastTheCapture(
   await page.waitForTimeout(80)
   const tall = await page.evaluate(() => window.__atelierSize ?? 0).catch(() => 0)
   if (!fullPage && tall > height) {
+    // `--full` stops at the ceiling, so a design taller than it does not have a
+    // "rest" to offer — promising one would make this note the second thing on
+    // the line that is not true of the picture, which is what it exists to stop.
+    const rest =
+      tall > FULL_CEILING ? `--full has the first ${FULL_CEILING}px` : '--full has the rest'
     return {
       clip: null,
-      note: `cropped at ${height}px — the design is ${tall}px tall; --full has the rest`,
+      note: `cropped at ${height}px — the design is ${tall}px tall; ${rest}`,
     }
   }
   if (fullPage && tall > FULL_CEILING) {
