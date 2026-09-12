@@ -2,7 +2,12 @@ import type { Values } from './controls'
 import { exported } from './exported'
 import { isRecord } from './json'
 
-const PREFIX = 'atelier:v1:'
+/**
+ * The namespace every key this gallery stores sits under, shared so that
+ * bumping the version moves all of them at once — including the held export in
+ * `held.ts`, which is the one that lives outside this file.
+ */
+export const PREFIX = 'atelier:v1:'
 
 /**
  * This reader's own state, or — in an exported file — what was saved.

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import type {
-  ExportAnswer,
-  ExportChoice,
-  ExportDesign,
-  ExportTarget,
-  PublishCheck,
+import {
+  fileName,
+  type ExportAnswer,
+  type ExportChoice,
+  type ExportDesign,
+  type ExportTarget,
+  type PublishCheck,
 } from '../../lib/exporting'
 import type { Held, HeldTarget } from '../../lib/held'
 import { Glyph } from '../Glyph'
@@ -48,7 +49,8 @@ export type Verbs = {
   fresh: () => void
   /** Clear the held result and close. */
   dismiss: () => void
-  again: (href: string) => void
+  /** Save the file again. The name is given: a fetched blob has no name of its own. */
+  again: (href: string, name: string) => void
   copy: (text: string, label: string) => void
 }
 
@@ -361,10 +363,10 @@ function Done({
   answer: ExportAnswer
   verbs: Verbs
 }) {
-  const name = answer.file.split('/').at(-1) ?? answer.file
+  const name = fileName(answer.file)
   const { download } = answer
   const again: [string, () => void][] =
-    download === null ? [] : [['download again', () => verbs.again(download)]]
+    download === null ? [] : [['download again', () => verbs.again(download, name)]]
   return (
     <>
       <Head kicker="Exported" tone="done" title={target.title} sub={target.sub} />

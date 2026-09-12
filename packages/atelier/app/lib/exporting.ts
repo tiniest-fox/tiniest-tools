@@ -115,6 +115,11 @@ export function answerFrom(raw: Record<string, unknown>): ExportAnswer {
   }
 }
 
+/** The file's own name, out of the path the CLI reports. */
+export function fileName(file: string): string {
+  return file.split('/').at(-1) ?? file
+}
+
 /** The export itself. Resolves when the file is written, or sent. */
 export async function runExport(ref: string, choice: ExportChoice): Promise<ExportAnswer> {
   return answerFrom(

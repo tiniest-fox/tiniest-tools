@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   askPublish,
   askUnsaved,
+  fileName,
   type ExportChoice,
   type ExportDesign,
   type ExportTarget,
@@ -63,6 +64,21 @@ export function ExportCell({
   const fail = (err: unknown) =>
     setPhase({ at: 'failed', error: err instanceof Error ? err.message : String(err) })
 
+  /*
+   * The file, saved — or a word about why it could not be. A download that
+   * fails is a verb that did not work rather than an export that did not
+   * happen, so it goes to the toast like the copy verbs and leaves the result
+   * standing: `new export` beside it is the way out when the file has gone.
+   */
+  const grab = (href: string, name: string) => {
+    fetchFile(href, name).catch((err: unknown) =>
+      say(
+        `Could not download ${name} — ${err instanceof Error ? err.message : String(err)}`,
+        'error',
+      ),
+    )
+  }
+
   const whichDiffer = async () => {
     const ids = await askUnsaved(target.designs)
     return target.designs.filter((design) => ids.includes(design.id))
@@ -111,7 +127,7 @@ export function ExportCell({
       },
       choice,
       (answer) => {
-        if (answer.download !== null) download(answer.download)
+        if (answer.download !== null) grab(answer.download, fileName(answer.file))
       },
     )
   }
@@ -154,7 +170,7 @@ export function ExportCell({
       setPhase({ at: 'closed' })
       menu.close()
     },
-    again: download,
+    again: grab,
     copy: (text, label) => {
       navigator.clipboard.writeText(text).then(
         () => say(`Copied ${label}`),
@@ -195,15 +211,32 @@ function word(
 }
 
 /**
- * Points the browser at the file. Same origin and sent as an attachment, so
- * this saves it without leaving the page — and without a reload, which closes
- * the menu and, mid-export, strands the result the page is waiting for.
+ * Saves the file, without leaving the page — a reload closes the menu and,
+ * mid-export, strands the result the page is waiting for.
+ *
+ * **Fetched rather than handed to an `<a href>` straight off**, because that
+ * anchor saves whatever comes back, 404 body included. A held result outlives
+ * its file — deleted by hand, cleared by `atelier prune`, or belonging to a
+ * checkout that had this port first — and a person pressing `download again`
+ * then got the route's refusal saved as a text file and no word on screen.
+ * So the answer is read first, and a refusal is thrown with what the server
+ * said in it.
  */
-function download(href: string): void {
+async function fetchFile(href: string, name: string): Promise<void> {
+  const res = await fetch(href)
+  if (!res.ok) {
+    const said = await res.text().catch(() => '')
+    throw new Error(said.trim().length > 0 ? said.trim() : `the gallery answered ${res.status}`)
+  }
+  const url = URL.createObjectURL(await res.blob())
   const link = document.createElement('a')
-  link.href = href
-  link.download = ''
+  link.href = url
+  // The name has to be given here: a blob URL carries no `content-disposition`
+  // for the browser to take it from, which the route's own response did.
+  link.download = name
   document.body.append(link)
   link.click()
   link.remove()
+  // Revoked a turn later, not here: the click reads the blob after this returns.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }

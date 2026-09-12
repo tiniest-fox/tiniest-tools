@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { answerFrom, runExport, type ExportAnswer, type ExportChoice } from './exporting'
 import { isRecord } from './json'
+import { PREFIX } from './state'
 
 /**
  * The most recent export, kept until it is dismissed — on every screen, and
@@ -30,7 +31,7 @@ export type Held =
   | { at: 'done'; target: HeldTarget; answer: ExportAnswer }
   | { at: 'failed'; target: HeldTarget; error: string }
 
-const KEY = 'atelier:v1:export'
+const KEY = `${PREFIX}export`
 
 const STRANDED =
   'The page was reloaded while this export was running, so its result never arrived here. If it finished, the file is in .atelier/.exports/ — export again to see it here.'
