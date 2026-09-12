@@ -74,7 +74,8 @@ const HELP = `
                  --css font-family    any computed property, by name
                  --only contrast      one advisory check on its own
 
-  shot options   --width 1280  --height 900  --dpr 1  --full  --out <dir>
+  shot options   --width 1280  --height 900  --dpr 1  --out <dir>
+                 --full               the whole design — when a shot says it cropped
                  --scope <name>       crop to one data-atelier region — a cheap look
                  --specimen <name>    one exhibit of a design that produces several
                  --set dark=true      render one combination of the design's knobs

@@ -47,6 +47,17 @@ const DEFAULTS = { width: 1280, height: 900, dpr: 1 }
 const PUBLISHED_DPR = 2
 
 /**
+ * The tallest a `--full` capture is allowed to be, in CSS pixels.
+ *
+ * The same number `atelier read` stops growing its viewport at (`growToContent`
+ * in read.ts), so both commands give up on a runaway design in the same place. A
+ * lower cap chosen for legibility would truncate designs somebody deliberately
+ * asked for whole; this one is only there so a design that lays out to 200,000px
+ * does not ask Chromium for a 200,000px PNG. When it bites, the shot says so.
+ */
+const FULL_CEILING = 8000
+
+/**
  * The two `__atelier*` arrays are set by app/frame.tsx, inside the page. They
  * are declared here rather than in a `.d.ts` because they are only ever read
  * through `page.evaluate`, whose callback is serialised and run in the browser —
@@ -124,7 +135,15 @@ export type CaptureOptions = {
   strict: boolean
 }
 
-export type Capture = { out: string | null; errors: string[]; blocked: string[] }
+/**
+ * `notes` are what the picture leaves out, said in words: the page was taller
+ * than the capture, or taller than `--full` will go. They are not errors — a
+ * cropped picture is correct, not broken — so they never reach `problemsOf`,
+ * never set the exit code and print without a `!`. What they stop is a capture
+ * showing the top 900px of a 1600px page reading exactly like one showing the
+ * whole design, which nothing else on the line can tell you.
+ */
+export type Capture = { out: string | null; errors: string[]; blocked: string[]; notes: string[] }
 
 /** A rectangle in CSS pixels, as `page.screenshot({ clip })` wants it. */
 type Box = { x: number; y: number; width: number; height: number }
@@ -217,21 +236,7 @@ export async function captureDesign(
    * No pad and no ground, because a fit declares neither — those belong to an
    * exhibit on a page of paper, and this is a measurement.
    */
-  let fitClip: Box | null = null
-  if (declared === 'fit') {
-    await page.waitForTimeout(80)
-    const box = await page
-      .evaluate(() => ({
-        width: window.__atelierWidth ?? 0,
-        height: window.__atelierSize ?? 0,
-      }))
-      .catch(() => ({ width: 0, height: 0 }))
-    if (box.width > 0 && box.height > 0) {
-      fitClip = { x: 0, y: 0, width: Math.min(box.width, width), height: box.height }
-    } else {
-      errors.push('fit reported no size — photographed as a page instead')
-    }
-  }
+  const fitClip = declared === 'fit' ? await fitBox(page, width, errors) : null
 
   const widget = declared === 'fit' ? null : declared
   let widgetClip: Box | null = null
@@ -260,9 +265,19 @@ export async function captureDesign(
   if (scope !== null && scopeClip === null) {
     errors.push(`--scope ${scope}: nothing on screen carries data-atelier="${scope}"`)
   }
+
+  // A page only — a fit and a widget are cropped to their height above — and
+  // only when no `--scope` chose the crop; see `pastTheCapture` for the miss case.
+  const past =
+    declared === null && scopeClip === null
+      ? await pastTheCapture(page, { width, height, fullPage })
+      : { clip: null, note: null }
+  const ceilingClip = past.clip
+  const notes = past.note === null ? [] : [past.note]
+
   // An explicit `--scope` outranks the frame: it is the more specific request,
   // the same way it already outranks `--full`.
-  const clip = scopeClip ?? widgetClip ?? fitClip
+  const clip = scopeClip ?? widgetClip ?? fitClip ?? ceilingClip
 
   /*
    * Two ways to waste an image, and the same argument against both: a design
@@ -276,18 +291,84 @@ export async function captureDesign(
   const blocked = problems.blocking ? problems.lines : []
   if (strict && blocked.length > 0) {
     await page.close()
-    return { out: null, errors, blocked }
+    return { out: null, errors, blocked, notes: [] }
   }
 
   fs.mkdirSync(path.dirname(out), { recursive: true })
-  // A clip and fullPage are mutually exclusive in Playwright, and a scope is
-  // the more specific request, so it wins.
-  await (clip === null
-    ? page.screenshot({ path: out, fullPage })
-    : page.screenshot({ path: out, clip }))
+  /*
+   * A scope, a widget and a fit are clips *of the viewport*, so each outranks
+   * `fullPage` — a clip without it is trimmed to the viewport, whatever height it
+   * asks for. The ceiling is the one clip taken of the full page: with `fullPage`
+   * set, Playwright reads the clip against the document, which is what lets the
+   * capture stop at 8000px without the viewport growing to get there. Growing it
+   * would re-lay-out anything sized in viewport units — `read` accepts that
+   * because it is measuring; a picture cannot.
+   */
+  await page.screenshot(
+    clip === null ? { path: out, fullPage } : { path: out, clip, fullPage: clip === ceilingClip },
+  )
   await page.close()
 
-  return { out, errors, blocked: [] }
+  return { out, errors, blocked: [], notes }
+}
+
+/**
+ * The box a fit painted, or null with the reason pushed to `errors`. The 80ms is
+ * for `__atelierSize`, which a ResizeObserver sets after the ready flag goes up.
+ */
+async function fitBox(page: Page, width: number, errors: string[]): Promise<Box | null> {
+  await page.waitForTimeout(80)
+  const box = await page
+    .evaluate(() => ({
+      width: window.__atelierWidth ?? 0,
+      height: window.__atelierSize ?? 0,
+    }))
+    .catch(() => ({ width: 0, height: 0 }))
+  if (box.width > 0 && box.height > 0) {
+    return { x: 0, y: 0, width: Math.min(box.width, width), height: box.height }
+  }
+  errors.push('fit reported no size — photographed as a page instead')
+  return null
+}
+
+/**
+ * What a page capture leaves out, and the clip that stops `--full` at the ceiling.
+ *
+ * Read for what it says about the picture rather than to size it: whether the
+ * design runs past the capture, and by how much. Same 80ms the fit and widget
+ * paths pay, for the same reason — `__atelierSize` is set by a ResizeObserver and
+ * is not final when the ready flag goes up.
+ *
+ * Not asked when a `--scope` chose the crop: that is a request for part of the
+ * page, so a note that the rest is missing would be telling the caller what they
+ * asked for. A scope that matched nothing does fall through, because the picture
+ * it produces is the viewport and the note is true of it.
+ *
+ * The ceiling is a clip because that is the only way to stop short of the
+ * document's end. It is taken *with* `fullPage`, not instead of it — see the
+ * screenshot call in `captureDesign`.
+ */
+async function pastTheCapture(
+  page: Page,
+  { width, height, fullPage }: { width: number; height: number; fullPage: boolean },
+): Promise<{ clip: Box | null; note: string | null }> {
+  await page.waitForTimeout(80)
+  const tall = await page.evaluate(() => window.__atelierSize ?? 0).catch(() => 0)
+  if (!fullPage && tall > height) {
+    return {
+      clip: null,
+      note: `cropped at ${height}px — the design is ${tall}px tall; --full has the rest`,
+    }
+  }
+  if (fullPage && tall > FULL_CEILING) {
+    return {
+      clip: { x: 0, y: 0, width, height: FULL_CEILING },
+      note:
+        `cut at ${FULL_CEILING}px — the design is ${tall}px tall, ` +
+        `so ${tall - FULL_CEILING}px below this is not shown`,
+    }
+  }
+  return { clip: null, note: null }
 }
 
 /**
@@ -383,6 +464,7 @@ async function captureSweep(
   capped: boolean,
 ): Promise<Capture> {
   const errors: string[] = []
+  const notes: string[] = []
   const tiles: { label: string; data: string }[] = []
 
   for (const value of sweep.values) {
@@ -394,11 +476,12 @@ async function captureSweep(
       out: tile,
     })
     errors.push(...capture.errors.map((error) => `${sweep.key}=${String(value)}: ${error}`))
+    notes.push(...capture.notes.map((note) => `${sweep.key}=${String(value)}: ${note}`))
     // One dead tile makes the whole comparison a lie, and a sheet with a hole in
     // it is worse than no sheet — so the first blocked value abandons the run.
     if (capture.out === null) {
       fs.rmSync(tile, { force: true })
-      return { out: null, errors, blocked: capture.blocked }
+      return { out: null, errors, blocked: capture.blocked, notes: [] }
     }
     tiles.push({
       label: `${sweep.key} = ${String(value)}`,
@@ -407,7 +490,7 @@ async function captureSweep(
     fs.rmSync(tile, { force: true })
   }
 
-  return tileSheet(browser, tiles, out, errors, { capped, dpr: base.dpr })
+  return tileSheet(browser, tiles, out, { errors, notes }, { capped, dpr: base.dpr })
 }
 
 /**
@@ -422,7 +505,7 @@ async function tileSheet(
   browser: Browser,
   tiles: { label: string; data: string }[],
   out: string,
-  errors: string[],
+  said: { errors: string[]; notes: string[] },
   sheet: Sheet,
 ): Promise<Capture> {
   const cols = Math.min(
@@ -445,7 +528,7 @@ async function tileSheet(
   await page.locator('main').screenshot({ path: out })
   await page.close()
 
-  return { out, errors, blocked: [] }
+  return { out, ...said, blocked: [] }
 }
 
 /**
@@ -480,13 +563,14 @@ async function captureSpecimens(
     // first blocked specimen abandons the run — the same rule a sweep follows.
     if (capture.out === null) {
       fs.rmSync(tile, { force: true })
-      return { out: null, errors, blocked: capture.blocked }
+      return { out: null, errors, blocked: capture.blocked, notes: [] }
     }
     tiles.push({ label: name, data: fs.readFileSync(tile).toString('base64') })
     fs.rmSync(tile, { force: true })
   }
 
-  return tileSheet(browser, tiles, out, errors, { capped, dpr: base.dpr })
+  // No notes: every specimen is a widget, and a widget is cropped to its own height.
+  return tileSheet(browser, tiles, out, { errors, notes: [] }, { capped, dpr: base.dpr })
 }
 
 /**
@@ -827,7 +911,7 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
       // oxlint-disable-next-line eslint/no-await-in-loop
       const wrongName = await checkSpecimen(browser, url, design, only)
       if (wrongName !== null) {
-        results.push({ out: null, errors: [], blocked: [wrongName] })
+        results.push({ out: null, errors: [], blocked: [wrongName], notes: [] })
         continue
       }
 
@@ -883,7 +967,7 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
  * there is one, is left alone: `currentShot` already treats an image older than
  * its design as no image, so nothing has to be deleted to stop it lying.
  */
-function printResults(results: { out: string | null; errors: string[]; blocked: string[] }[]) {
+function printResults(results: Capture[]) {
   for (const result of results) {
     if (result.out === null) {
       console.log(`  no PNG written — nothing worth looking at`)
@@ -891,6 +975,9 @@ function printResults(results: { out: string | null; errors: string[]; blocked: 
     } else {
       console.log(`  ${result.out}`)
     }
+    // Under the path and without a `!`: what the picture leaves out is information
+    // about a correct capture, not a problem with it.
+    for (const note of result.notes) console.log(`      ${note}`)
     // Whatever blocked it has already been printed, and the frame reports a
     // fatal error once per render — so twice, under StrictMode.
     const said = new Set(result.blocked)

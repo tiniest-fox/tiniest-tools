@@ -1092,7 +1092,7 @@ atelier shot <ref> --set heading.size=32   a knob inside a scope
 atelier shot <ref> --scope fields          crop to one data-atelier region — a cheap look
 atelier shot <ref> --specimen off          one specimen of a design that produces several
 atelier shot <ref> --sweep gap=8,16,24     one labelled sheet comparing a knob's values
-atelier shot <ref> --full                  full-page capture, past the fold
+atelier shot <ref> --full                  the whole design — when a shot says it cropped
 atelier shot <ref> --width 390 --dpr 2     a phone frame / retina, when detail is the subject
 atelier shot <ref> --out <dir>             write the PNGs somewhere other than .shots/
 atelier shot <ref>/<design> --r2           publish that one PNG and print the link
