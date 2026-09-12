@@ -35,6 +35,8 @@ export type ExportTarget = {
   /** The ref `atelier export` takes — the round's id, or the design's. */
   ref: string
   alone: boolean
+  /** The study's title, so a held result can name it on a screen that is in another. */
+  study: string
   /** What the cell says, which is what Prompt says: "Round", or the design's name. */
   short: string
   title: string
@@ -97,21 +99,31 @@ export async function askPublish(ref: string): Promise<PublishCheck> {
   }
 }
 
+/**
+ * An export answer read field by field. Shared with the held result in
+ * `held.ts`, which reads the same shape back out of localStorage — where the
+ * person can edit it.
+ */
+export function answerFrom(raw: Record<string, unknown>): ExportAnswer {
+  return {
+    file: typeof raw['file'] === 'string' ? raw['file'] : '',
+    download: stringOrNull(raw['download']),
+    url: stringOrNull(raw['url']),
+    password: stringOrNull(raw['password']),
+    kb: typeof raw['kb'] === 'number' ? raw['kb'] : 0,
+    fixed: strings(raw['fixed']),
+  }
+}
+
 /** The export itself. Resolves when the file is written, or sent. */
 export async function runExport(ref: string, choice: ExportChoice): Promise<ExportAnswer> {
-  const answer = await ask('export', {
-    ref,
-    tweakable: choice.tweakable,
-    // A yes rather than a value: the server generates one, as bare `--password` does.
-    password: choice.sealed,
-    r2: choice.r2,
-  })
-  return {
-    file: typeof answer['file'] === 'string' ? answer['file'] : '',
-    download: stringOrNull(answer['download']),
-    url: stringOrNull(answer['url']),
-    password: stringOrNull(answer['password']),
-    kb: typeof answer['kb'] === 'number' ? answer['kb'] : 0,
-    fixed: strings(answer['fixed']),
-  }
+  return answerFrom(
+    await ask('export', {
+      ref,
+      tweakable: choice.tweakable,
+      // A yes rather than a value: the server generates one, as bare `--password` does.
+      password: choice.sealed,
+      r2: choice.r2,
+    }),
+  )
 }

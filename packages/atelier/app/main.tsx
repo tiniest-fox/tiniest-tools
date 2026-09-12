@@ -867,6 +867,7 @@ function App() {
       ? {
           ref: focusDesign.id,
           alone: true,
+          study: study?.title ?? '',
           short: focusName,
           title: focusName,
           sub: 'this design alone',
@@ -875,12 +876,13 @@ function App() {
       : {
           ref: round.id,
           alone: false,
+          study: study?.title ?? '',
           short: 'Round',
           title: `Round ${round.name}`,
           sub: `${round.id} · ${designs.length} design${designs.length === 1 ? '' : 's'}`,
           designs: carried,
         }
-  }, [inProof, round, screen, focusDesign, focusName, designs, metaMap, valuesMap])
+  }, [inProof, study, round, screen, focusDesign, focusName, designs, metaMap, valuesMap])
 
   /*
    * The tab, narrowing as you go in: ATELIER · Atelier Icon · Classic.

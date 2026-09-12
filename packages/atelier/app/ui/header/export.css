@@ -278,6 +278,23 @@
   color: var(--warn);
 }
 
+/* The file an export produced, under the head that names what it was for. */
+.at-export__file {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.at-export__file small {
+  margin-left: auto;
+  color: var(--ink-faint);
+}
+
 /* One moving bar and no stages: the route answers once, when it is done. */
 .at-export__bar {
   position: relative;

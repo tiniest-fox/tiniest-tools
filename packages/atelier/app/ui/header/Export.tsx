@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import {
   askPublish,
   askUnsaved,
-  runExport,
   type ExportChoice,
   type ExportDesign,
   type ExportTarget,
 } from '../../lib/exporting'
+import { clearHeld, startExport, useHeld } from '../../lib/held'
 import { saveValues } from '../../lib/save'
 import { useToast } from '../Toast'
 import { Cell } from './Cell'
@@ -15,22 +15,23 @@ import './export.css'
 
 /**
  * The Export cell: its own cell right after Prompt, and a menu hanging from it
- * that holds every state — choosing, save first, the publish confirmation,
- * waiting, done and failure. Settled in
- * `.atelier/2026-09/export-control/2026-09-11-final`.
+ * that holds every state — choosing, save first, the publish confirmation, and
+ * the result: waiting, done or failed. The placement is
+ * `.atelier/2026-09/export-control/2026-09-11-v1/beside-prompt.tsx`; what a
+ * result does is `2026-09-11-final/result-holds.tsx`.
  *
  * It acts on what Prompt names: the round on its grid, the design alone in
  * focus. The strip's one menu owner (`useMenu` in `PrimaryRail`) decides whether
- * the menu is *open* while a choice is being made, so clicking elsewhere or
- * opening Viewport closes it like any other. **A result is not a menu.** Once
- * the export is running, done or failed, the menu stays whatever is clicked,
- * until it is dismissed — a password shown once and a failure's whole message
- * are the two things this control exists to keep on screen.
+ * the menu is open, so clicking elsewhere, Escape or opening Viewport closes it
+ * like any other.
  *
- * Keyed by ref where it is rendered, so stepping to another round or design
- * while a result waits drops it: the file is still in `.atelier/.exports/`,
- * and the alternative — a result about one thing under a strip naming another
- * — was never drawn. `notes.md` in the round lists it as open.
+ * **Until it is dismissed, the result is the control.** The most recent export
+ * lives in `held.ts` rather than here, because this cell is keyed by what the
+ * screen would export and remounts when that changes. While a result is held
+ * the cell reads its state alone — Exporting…, Ready, Failed — and the menu
+ * opens onto the result on every screen, naming what it exported. `new export`
+ * clears it onto the choosing form; `dismiss` clears it and closes. A waiting
+ * result offers neither: the CLI builds one at a time in a checkout.
  */
 export function ExportCell({
   target,
@@ -40,25 +41,24 @@ export function ExportCell({
   menu: { open: string | null; toggle: (id: string) => void; close: () => void }
 }) {
   const say = useToast()
+  const held = useHeld()
   const [phase, setPhase] = useState<Phase>({ at: 'closed' })
   const [choice, setChoice] = useState<ExportChoice>({
     tweakable: false,
     sealed: false,
     r2: false,
   })
-  // Asked once, on the first open, and kept: `wrangler whoami` takes seconds.
   const [check, setCheck] = useState<Check | null>(null)
   const [differ, setDiffer] = useState<ExportDesign[]>([])
 
-  const settled = phase.at === 'waiting' || phase.at === 'done' || phase.at === 'failed'
-  const shown = settled || (phase.at !== 'closed' && menu.open === 'export')
+  const shown = menu.open === 'export'
 
   // The strip closed the menu under a choice — clicked elsewhere, Escape, or
   // another cell opened. Forget the choice in progress, so the next open starts
   // at choosing rather than on a stale "save first?".
   useEffect(() => {
-    if (!settled && phase.at !== 'closed' && menu.open !== 'export') setPhase({ at: 'closed' })
-  }, [menu.open, settled, phase.at])
+    if (phase.at !== 'closed' && !shown) setPhase({ at: 'closed' })
+  }, [shown, phase.at])
 
   const fail = (err: unknown) =>
     setPhase({ at: 'failed', error: err instanceof Error ? err.message : String(err) })
@@ -68,10 +68,15 @@ export function ExportCell({
     return target.designs.filter((design) => ids.includes(design.id))
   }
 
-  const open = () => {
+  /**
+   * Onto the choosing form, asking what it needs. An unblocked publish answer
+   * is kept for the life of the cell, because `wrangler whoami` takes seconds;
+   * a blocked one is asked again every time, because the reason it gives —
+   * log in — is a step the person may just have taken.
+   */
+  const choose = () => {
     setPhase({ at: 'choose' })
-    menu.toggle('export')
-    if (check === null) {
+    if (check === null || (check !== 'asking' && check.blocked !== null)) {
       setCheck('asking')
       askPublish(target.ref).then(setCheck, (err: unknown) =>
         setCheck({
@@ -85,19 +90,30 @@ export function ExportCell({
   }
 
   const toggle = () => {
-    if (settled) return
-    if (phase.at === 'closed') open()
-    else menu.toggle('export')
+    if (!shown && held === null) choose()
+    menu.toggle('export')
   }
 
   const publishing = choice.r2 && check !== null && check !== 'asking' && check.blocked === null
 
   const run = () => {
-    setPhase({ at: 'waiting' })
-    runExport(target.ref, choice).then((answer) => {
-      setPhase({ at: 'done', answer })
-      if (answer.download !== null) download(answer.download)
-    }, fail)
+    setPhase({ at: 'closed' })
+    const count = target.designs.length
+    startExport(
+      {
+        ref: target.ref,
+        title: target.title,
+        // The study by name as well as in the ref: "Round v1" is not unique
+        // across studies, and the screen behind this may be another one entirely.
+        sub: target.alone
+          ? `${target.study} · ${target.ref}`
+          : `${target.study} · ${target.ref} · ${count} design${count === 1 ? '' : 's'}`,
+      },
+      choice,
+      (answer) => {
+        if (answer.download !== null) download(answer.download)
+      },
+    )
   }
 
   const afterSave = () => (publishing ? setPhase({ at: 'publish' }) : run())
@@ -129,7 +145,12 @@ export function ExportCell({
       setPhase({ at: 'closed' })
       menu.close()
     },
+    fresh: () => {
+      clearHeld()
+      choose()
+    },
     dismiss: () => {
+      clearHeld()
       setPhase({ at: 'closed' })
       menu.close()
     },
@@ -142,13 +163,14 @@ export function ExportCell({
     },
   }
 
-  const said = word(phase, target.short)
+  const said = word(held?.at ?? null, target.short)
   return (
     <Cell label="Export" value={said.word} icon={said.icon} on={shown} onClick={toggle}>
       {shown && (
         <div className="at-export" data-atelier="export">
           <ExportMenu
             target={target}
+            held={held}
             phase={phase}
             choice={choice}
             check={check}
@@ -161,11 +183,14 @@ export function ExportCell({
   )
 }
 
-/** What the cell itself says while it is not open onto a choice. */
-function word(phase: Phase, short: string): { word: string; icon: 'file' | 'check' | 'warn' } {
-  if (phase.at === 'waiting') return { word: 'Exporting…', icon: 'file' }
-  if (phase.at === 'done') return { word: 'Ready', icon: 'check' }
-  if (phase.at === 'failed') return { word: 'Failed', icon: 'warn' }
+/** What the cell says: a held result's state alone, or what the screen would export. */
+function word(
+  held: 'waiting' | 'done' | 'failed' | null,
+  short: string,
+): { word: string; icon: 'file' | 'check' | 'warn' } {
+  if (held === 'waiting') return { word: 'Exporting…', icon: 'file' }
+  if (held === 'done') return { word: 'Ready', icon: 'check' }
+  if (held === 'failed') return { word: 'Failed', icon: 'warn' }
   return { word: short, icon: 'file' }
 }
 

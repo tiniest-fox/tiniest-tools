@@ -6,6 +6,7 @@ import type {
   ExportTarget,
   PublishCheck,
 } from '../../lib/exporting'
+import type { Held, HeldTarget } from '../../lib/held'
 import { Glyph } from '../Glyph'
 
 /**
@@ -13,18 +14,19 @@ import { Glyph } from '../Glyph'
  * gets between them — that is `Export.tsx`. One component per state, so each
  * reads top to bottom as the thing on screen.
  *
- * The words are the ones the round settled, drawn once in
- * `.atelier/2026-09/export-control/2026-09-11-v1/shared.tsx` and seen in all
- * four placements; only the placement was chosen between.
+ * The words are the ones the rounds settled: the choosing states in
+ * `.atelier/2026-09/export-control/2026-09-11-v1/shared.tsx`, seen in all four
+ * placements, and the result in `2026-09-11-v2/shared.tsx`, seen in all three
+ * ways of keeping it. A held result leads: while there is one, the menu shows
+ * it whatever phase the choosing was in.
  */
 
+/** Where the choosing is, before anything has been started. */
 export type Phase =
   | { at: 'closed' }
   | { at: 'choose' }
   | { at: 'save'; differ: ExportDesign[] }
   | { at: 'publish' }
-  | { at: 'waiting' }
-  | { at: 'done'; answer: ExportAnswer }
   | { at: 'failed'; error: string }
 
 /**
@@ -42,6 +44,9 @@ export type Verbs = {
   publish: () => void
   back: () => void
   cancel: () => void
+  /** Clear the held result and land on the choosing form. */
+  fresh: () => void
+  /** Clear the held result and close. */
   dismiss: () => void
   again: (href: string) => void
   copy: (text: string, label: string) => void
@@ -83,20 +88,22 @@ function Actions({
   return (
     <div className="at-export__actions">
       {note && <p className="at-export__note">{note}</p>}
-      <div className="at-export__row">
-        {primary && (
-          <button type="button" className="at-btn at-btn--primary" onClick={onPrimary}>
-            {primary}
-          </button>
-        )}
-        <span className="at-export__words">
-          {words.map(([word, act]) => (
-            <button key={word} type="button" className="at-btn at-btn--word" onClick={act}>
-              {word}
+      {(primary || words.length > 0) && (
+        <div className="at-export__row">
+          {primary && (
+            <button type="button" className="at-btn at-btn--primary" onClick={onPrimary}>
+              {primary}
             </button>
-          ))}
-        </span>
-      </div>
+          )}
+          <span className="at-export__words">
+            {words.map(([word, act]) => (
+              <button key={word} type="button" className="at-btn at-btn--word" onClick={act}>
+                {word}
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
     </div>
   )
 }
@@ -317,30 +324,55 @@ function Publishing({
   )
 }
 
-function Waiting({ target, publishing }: { target: ExportTarget; publishing: boolean }) {
+/**
+ * The held result: what the most recent export was for, and how it stands.
+ *
+ * Every state names what it exported in its own head, because the screen
+ * behind it may be about something else entirely — `elsewhere` says so in
+ * words on a waiting one, where the build is the thing a person would wonder
+ * about. Done and failed offer `new export` beside `dismiss`; waiting offers
+ * neither, and says why.
+ */
+function Waiting({ target, elsewhere }: { target: HeldTarget; elsewhere: boolean }) {
   return (
     <>
       <Head kicker="Exporting" title={target.title} sub={target.sub} />
       <div className="at-export__section">
         <div className="at-export__bar" />
         <p className="at-export__line">
-          {publishing ? 'Building the file, then sending it.' : 'Building the file.'} A few seconds,
-          longer when a design is rendered by the host.
+          Building the file. A few seconds, longer when a design is rendered by the host.
+          {elsewhere && ' Started from another screen, and it keeps going from here.'}
         </p>
       </div>
+      <Actions
+        words={[]}
+        note="Nothing else can export until this finishes, and it cannot be dismissed until it does."
+      />
     </>
   )
 }
 
-function Done({ answer, verbs }: { answer: ExportAnswer; verbs: Verbs }) {
+function Done({
+  target,
+  answer,
+  verbs,
+}: {
+  target: HeldTarget
+  answer: ExportAnswer
+  verbs: Verbs
+}) {
   const name = answer.file.split('/').at(-1) ?? answer.file
   const { download } = answer
   const again: [string, () => void][] =
     download === null ? [] : [['download again', () => verbs.again(download)]]
   return (
     <>
-      <Head kicker="Exported" tone="done" title={name} sub={`${answer.kb} KB`} />
+      <Head kicker="Exported" tone="done" title={target.title} sub={target.sub} />
       <div className="at-export__section">
+        <p className="at-export__file">
+          <span>{name}</span>
+          <small>{answer.kb} KB</small>
+        </p>
         {answer.url !== null ? (
           <Secret
             label="Link"
@@ -374,12 +406,23 @@ function Done({ answer, verbs }: { answer: ExportAnswer; verbs: Verbs }) {
           </p>
         )}
       </div>
-      <Actions words={[...again, ['dismiss', verbs.dismiss]]} />
+      <Actions words={[...again, ['new export', verbs.fresh], ['dismiss', verbs.dismiss]]} />
     </>
   )
 }
 
-function Failed({ target, error, verbs }: { target: ExportTarget; error: string; verbs: Verbs }) {
+function Failed({
+  target,
+  error,
+  held,
+  verbs,
+}: {
+  target: HeldTarget
+  error: string
+  /** A failure before anything started — the unsaved check, a save — is not held, and has nothing to clear. */
+  held: boolean
+  verbs: Verbs
+}) {
   return (
     <>
       <Head kicker="Export failed" tone="warn" title={target.title} sub={target.sub} />
@@ -390,7 +433,8 @@ function Failed({ target, error, verbs }: { target: ExportTarget; error: string;
       <Actions
         words={[
           ['copy message', () => verbs.copy(error, 'the message')],
-          ['dismiss', verbs.dismiss],
+          ...(held ? [['new export', verbs.fresh] as [string, () => void]] : []),
+          ['dismiss', held ? verbs.dismiss : verbs.cancel],
         ]}
       />
     </>
@@ -399,13 +443,17 @@ function Failed({ target, error, verbs }: { target: ExportTarget; error: string;
 
 export function ExportMenu({
   target,
+  held,
   phase,
   choice,
   check,
   differ,
   verbs,
 }: {
+  /** What this screen would export. */
   target: ExportTarget
+  /** The most recent export, until it is dismissed. Leads whenever there is one. */
+  held: Held | null
   phase: Phase
   choice: ExportChoice
   check: Check | null
@@ -413,7 +461,18 @@ export function ExportMenu({
   differ: ExportDesign[]
   verbs: Verbs
 }): ReactNode {
-  const publishing = choice.r2 && check !== null && check !== 'asking' && check.blocked === null
+  if (held !== null) {
+    switch (held.at) {
+      case 'waiting':
+        return <Waiting target={held.target} elsewhere={held.target.ref !== target.ref} />
+      case 'done':
+        return <Done target={held.target} answer={held.answer} verbs={verbs} />
+      case 'failed':
+        return <Failed target={held.target} error={held.error} held verbs={verbs} />
+      default:
+        return null
+    }
+  }
   switch (phase.at) {
     case 'closed':
       return null
@@ -429,12 +488,15 @@ export function ExportMenu({
       return check === null || check === 'asking' ? null : (
         <Publishing target={target} choice={choice} check={check} verbs={verbs} />
       )
-    case 'waiting':
-      return <Waiting target={target} publishing={publishing} />
-    case 'done':
-      return <Done answer={phase.answer} verbs={verbs} />
     case 'failed':
-      return <Failed target={target} error={phase.error} verbs={verbs} />
+      return (
+        <Failed
+          target={{ ref: target.ref, title: target.title, sub: target.sub }}
+          error={phase.error}
+          held={false}
+          verbs={verbs}
+        />
+      )
     default:
       return null
   }
