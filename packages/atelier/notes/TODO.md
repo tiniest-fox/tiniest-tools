@@ -366,3 +366,16 @@ it, so every look at an export rediscovers it.
 **Trigger:** the next time anyone opens an export in `playwright-cli`. Settle it with a
 line in `CLAUDE.md` beside the other things the skill cannot know about this repo, or a
 config key if the CLI grows one.
+
+## A fit or widget taller than the viewport is silently cut at it
+
+Both modes crop to a clip of their measured height, and Playwright trims a clip without
+`fullPage` to the viewport. A 9600px fit under `.atelier/proof/` came back as a 1280×900
+PNG with no note, and `--full` is ignored for both modes by design, so there is no flag
+that gets the rest. A page taller than its capture now says so on the line that reports
+the file; these two modes still read exactly like a picture of the whole thing.
+
+**Trigger:** a fit or widget that is taller than 900px, or the first time a proof of a
+long list comes back short. Settle it by taking those clips with `fullPage` the way the
+`--full` ceiling clip is taken in `src/cli/shot.ts`, and reading the picture that comes
+back.

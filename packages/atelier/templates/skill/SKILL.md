@@ -436,6 +436,13 @@ so read it before writing one and again before opening the next.
    to learn what the text already said. Anything wrong with a *manifest* is `atelier
    check`'s to report, in 3a, before you get here.
 
+   **A shot of a page is one screenful, and says so when the design runs past it.** The
+   line under the path gives the design's real height and names `--full`, which captures
+   the whole document — stopping at a ceiling, and saying so when it stops there. Read
+   that line: without it a picture of the top of a long page reads exactly like a picture
+   of the whole design. A fit and a widget are cut at the viewport instead, with no line
+   and no help from `--full`, so give a long one the height as well: `--height 2400`.
+
    **Looking is the most expensive thing you do here, so aim it.** A screenshot is
    priced by its pixels and never leaves the conversation once read — in real sessions
    it has run to a third or more of everything spent, outweighing the writing of the
@@ -1100,7 +1107,7 @@ atelier shot <ref> --set heading.size=32   a knob inside a scope
 atelier shot <ref> --scope fields          crop to one data-atelier region — a cheap look
 atelier shot <ref> --specimen off          one specimen of a design that produces several
 atelier shot <ref> --sweep gap=8,16,24     one labelled sheet comparing a knob's values
-atelier shot <ref> --full                  full-page capture, past the fold
+atelier shot <ref> --full                  the whole design — when a shot says it cropped
 atelier shot <ref> --width 390 --dpr 2     a phone frame / retina, when detail is the subject
 atelier shot <ref> --out <dir>             write the PNGs somewhere other than .shots/
 atelier shot <ref>/<design> --r2           publish that one PNG and print the link

@@ -93,6 +93,10 @@ the file.
 You set the width while looking — `atelier shot proof/<name> --width 390` on the command
 line, or the Viewport cell in `atelier dev`.
 
+A fit taller than the viewport is cut at it, with nothing said and no help from `--full`,
+so a proof of a long list comes back short and looks whole. Give it the height too:
+`atelier shot proof/<name> --height 2400`.
+
 Fit cannot invent a container. A component whose width comes from the pane holding it has
 no width of its own to measure, so give it that pane — the same rule as (3) above.
 

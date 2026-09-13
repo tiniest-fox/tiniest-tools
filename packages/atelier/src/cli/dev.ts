@@ -88,7 +88,7 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
     flags['no-shot'] === true
       ? null
       : async ({ designId, values, savedDir, name }) => {
-          const { out } = await captureDesign(await browser.get(), {
+          const { out, notes } = await captureDesign(await browser.get(), {
             baseUrl,
             designId,
             values,
@@ -107,6 +107,15 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
             strict: false,
             out: path.join(savedDir, `${name}.png`),
           })
+          /*
+           * To the terminal, because the chrome has nowhere to put it: the save
+           * route answers with a path and the toast draws that, and widening the
+           * hook to carry prose is a bigger change than the one thing there is to
+           * say. Which is this: a design taller than the `--full` ceiling is cut
+           * at it, and a PNG beside the saved JSON that stops short without
+           * saying so is the same silent crop `atelier shot` now announces.
+           */
+          for (const note of notes) console.log(`  ${name}: ${note}`)
           return out
         }
 
