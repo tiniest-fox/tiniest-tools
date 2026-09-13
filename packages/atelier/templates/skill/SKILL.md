@@ -624,6 +624,14 @@ so read it before writing one and again before opening the next.
    leaves the control panel live for someone who should be able to explore the
    space rather than just be shown the answer.
 
+   **They can do it themselves, and sometimes they should.** Export is a cell in the
+   gallery's header, right after Prompt — the round from its grid, a design alone from
+   focus, with the same read-only, tweakable, sealed and R2 choices. It runs this
+   command, so the file is the same. The difference is what goes into it: the cell
+   offers to save any design whose on-screen values differ from `saved/` first, where
+   this command ships what was saved and not what they are looking at. A password
+   generated there stays on their screen until they dismiss it, and never reaches you.
+
    **Name a design instead of a round and that design goes out alone:**
 
    ```

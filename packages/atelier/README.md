@@ -189,6 +189,9 @@ plus its own.
 
 Tweaks persist to `localStorage` as you go. **Save** writes
 `saved/<design>.json` plus a PNG. **Copy link** encodes the whole state in a URL.
+**Export** writes the round, or a design alone, as one HTML file that runs anywhere —
+read-only or tweakable, optionally sealed behind a password or published to a link. It is
+`atelier export` from the header, and it offers to save anything moved on screen first.
 
 ## Settling
 

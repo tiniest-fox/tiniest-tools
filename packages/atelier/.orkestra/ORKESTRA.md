@@ -40,6 +40,13 @@ whose skill is missing, not a document waiting to be written.**
   host, or to what `export` captures is checked against a stand-in host server, and an
   export of it is opened with both servers stopped.
 
+- **No check draws the chrome.** A `check:examples` shot is of a design alone, so the
+  header is in none of them, and nothing static runs an export. A change to a gallery
+  control, the Export cell included, is proved by driving the live gallery and doing
+  the thing — for that cell, exporting from it. A running `atelier dev` picks up an
+  `app/` change on reload but not a new route under `src/vite/`, so restart it before
+  believing a route is missing.
+
 - **Never weaken a lint rule to make code pass.** Both configs are commented with the
   reasoning behind every rule that differs between `src/` and `app/`, and several
   encode a boundary rather than a preference. If one stops you, read the message it
