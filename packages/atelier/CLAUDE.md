@@ -81,6 +81,12 @@ change to that component, to the dev server's forward to the host, or to what `e
 captures is checked against a stand-in host server reached through a `port` command, and
 an export of it is opened with both servers stopped.
 
+**No check draws the chrome.** A `check:examples` shot is of a design alone, so the header
+is in none of them, and nothing static runs an export. A change to a gallery control, the
+Export cell included, is proved by driving the live gallery and doing the thing — for that
+cell, exporting from it. A running `atelier dev` picks up an `app/` change on reload but
+not a new route under `src/vite/`, so restart it before believing a route is missing.
+
 **Run `pnpm verify` before you say something is done.** It covers formatting, types across
 both halves, lint and dead code, and it is required to be silent — there is no test suite
 here to fall back on. Everything is TypeScript and

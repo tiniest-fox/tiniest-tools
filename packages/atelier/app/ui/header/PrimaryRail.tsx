@@ -1,7 +1,9 @@
 import { exported } from '../../lib/exported'
+import type { ExportTarget } from '../../lib/exporting'
 import { useMenu } from '../../lib/useMenu'
 import { Cell } from './Cell'
 import { Dropdown } from './Dropdown'
+import { ExportCell } from './Export'
 import type { MenuOption, Screen } from './Cell'
 
 export type { MenuOption, Screen }
@@ -74,6 +76,13 @@ export type PrimaryRailProps = {
   /** "Round" or the design's name — whichever the cell would copy right now. */
   promptTarget: string
   /**
+   * What Export acts on, or null where nothing can be exported — a proof, the
+   * catalogue, an exported file. The same target Prompt names: the round on its
+   * grid, the design alone in focus. Absent rather than inert when null, because
+   * none of those screens has a step within it that would bring the cell back.
+   */
+  exporting: ExportTarget | null
+  /**
    * There is a panel, but what is on screen has nothing for it to hold — a
    * proof in focus, which declares no knobs by definition, or a blocked catalogue
    * entry.
@@ -108,6 +117,7 @@ export function PrimaryRail({
   onTweaks,
   onPrompt,
   promptTarget,
+  exporting,
   panelTab,
   tweakless = false,
 }: PrimaryRailProps) {
@@ -166,6 +176,7 @@ export function PrimaryRail({
     (screen !== 'index' && studyTitle ? 1 : 0) +
     (summary ? 1 : 0) +
     (referable ? 1 : 0) +
+    (referable && exporting ? 1 : 0) +
     (sizing || widget ? 2 : 0) +
     (inFocus ? 1 : 0)
   if (cells === 0) return null
@@ -233,6 +244,14 @@ export function PrimaryRail({
           it was the only control on a screen where the one thing it could do was
           raise "Nothing on screen to reference yet". */}
       {referable && <Cell label="Prompt" value={promptTarget} icon="copy" onClick={onPrompt} />}
+
+      {/* Right after Prompt and naming the same thing, because it acts on it:
+          the round from its grid, the design alone from focus. Last of the cells
+          on the grid; before the sizing cells in focus. Keyed by ref, so a choice
+          part-made about one target is never carried over to another. A result
+          is not: an export already started is held outside the cell, in
+          `held.ts`, and leads on every screen until it is dismissed. */}
+      {referable && exporting && <ExportCell key={exporting.ref} target={exporting} menu={menu} />}
 
       {/*
         Absent rather than inert outside focus, and that reverses

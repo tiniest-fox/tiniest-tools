@@ -6,6 +6,7 @@ import {
   type Design,
   DIR,
   discover,
+  EXPORTS,
   hostRoot,
   PROOF,
   requireAtelierDir,
@@ -90,7 +91,7 @@ function bucket(label: string, dirs: string[], note: string): Bucket {
 function derivedBuckets(dir: string): Bucket[] {
   return [
     bucket('.shots/', shotDirs(dir), 'rendered by `atelier shot`'),
-    bucket('.exports/', [path.join(dir, '.exports')], 'built by `atelier export`'),
+    bucket('.exports/', [path.join(dir, EXPORTS)], 'built by `atelier export`'),
     bucket('.cache/', [path.join(dir, '.cache')], "the dev server's"),
   ]
 }

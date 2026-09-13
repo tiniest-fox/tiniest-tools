@@ -1,5 +1,5 @@
-import { bucketFor, inventBucket, ownerName } from '../publish/naming.ts'
-import { rememberBucket, rememberedBucket } from '../publish/remember.ts'
+import { inventBucket } from '../publish/naming.ts'
+import { knownBucket, rememberBucket } from '../publish/remember.ts'
 
 /**
  * Which bucket a publish writes to.
@@ -22,13 +22,11 @@ import { rememberBucket, rememberedBucket } from '../publish/remember.ts'
 export function bucketFrom(flag: string | undefined, cwd: string, dir: string): string {
   if (flag !== undefined && flag !== '') return flag
 
-  const owner = ownerName(cwd)
-  if (owner !== null) return bucketFor(owner)
+  const held = knownBucket(cwd, dir)
+  if (held !== null) return held
 
   // No remote, so no owner — and no collaborators either, since there is
   // nothing for anyone to clone.
-  const held = rememberedBucket(dir)
-  if (held !== null) return held
 
   const made = inventBucket()
   rememberBucket(dir, made)

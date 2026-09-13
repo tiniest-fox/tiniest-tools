@@ -24,6 +24,7 @@
  * server.
  */
 import path from 'node:path'
+import { exporter } from '../lib/exporter.ts'
 import type { OnSaved } from '../vite/plugin.ts'
 import type { Hooks } from '../vite/server.ts'
 import { startServer } from '../vite/server.ts'
@@ -67,7 +68,9 @@ export function galleries(
      * chrome is the same control as the switcher in this one, and a chrome whose
      * checkout list quietly did nothing would be worse than one without it.
      */
-    const hooks: Hooks = { onOpenWorktree: (other) => api.open(other) }
+    // The export runs in *this* checkout — the child's cwd is the sibling's root —
+    // with the package that serves the sibling's gallery, which is the one here.
+    const hooks: Hooks = { onOpenWorktree: (other) => api.open(other), onExport: exporter(dir) }
 
     // The checkout's own pinned port, so a gallery lands in the same place
     // whether this opened it or the user ran `dev` there — see `portFor`.

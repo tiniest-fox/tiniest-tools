@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { Connect, Plugin, ViteDevServer } from 'vite'
 import { messageOf } from '../lib/errors.ts'
 import { parseValues, type Values } from '../lib/encode.ts'
+import type { ExportReport, ExportRequest } from '../lib/exporter.ts'
 import { isRecord } from '../lib/json.ts'
 import {
   componentFiles,
@@ -41,6 +42,8 @@ import {
   type Round,
 } from '../lib/paths.ts'
 import { listWorktrees, liveWorktrees } from '../lib/worktrees.ts'
+import { mountExportRoutes } from './exportRoutes.ts'
+import { readBody, sendJson } from './http.ts'
 
 /**
  * The catalogue is surveyed once and the result held, not walked per manifest rebuild.
@@ -98,6 +101,17 @@ export type OnSaved = (payload: SavePayload) => Promise<string | null> | string 
 export type OpenWorktree = (root: string) => Promise<string> | null
 
 /**
+ * Export this ref, as `atelier export` would in this gallery's checkout.
+ *
+ * The third hook of the same kind, and the heaviest: `atelier dev` answers it
+ * by forking the CLI, and no other command answers it at all. Null is "this
+ * server cannot export" — a server booted by `shot`, `brief` or the capture
+ * pass must not start builds, and an export inside an export is the capture
+ * pass's own server being asked.
+ */
+export type RunExport = (request: ExportRequest) => Promise<ExportReport> | null
+
+/**
  * A round's remote fragments, fixed at export.
  *
  * `fragments` is keyed exactly as `app/lib/remote.tsx` keys a request — the
@@ -119,6 +133,7 @@ export type AtelierPluginOptions = {
   cssEntry: string
   onSaved: OnSaved
   openWorktree: OpenWorktree
+  runExport: RunExport
   /**
    * The host's component server, as far as this plugin needs it — see `HostServer`.
    *
@@ -594,20 +609,6 @@ function catalogueSource(dir: string, found: Survey | null): string[] {
 /** A save request, believed only as far as it has been checked. */
 type SaveRequest = { designId: string; values: Values; shot: boolean }
 
-/** The whole request body as a JSON object. An empty body is an empty object. */
-async function readBody(req: IncomingMessage, what: string): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = []
-  for await (const chunk of req) {
-    if (typeof chunk === 'string') chunks.push(Buffer.from(chunk, 'utf8'))
-    else if (Buffer.isBuffer(chunk)) chunks.push(chunk)
-  }
-
-  const text = Buffer.concat(chunks).toString('utf8')
-  const body: unknown = JSON.parse(text === '' ? '{}' : text)
-  if (!isRecord(body)) throw new Error(`${what} body must be an object`)
-  return body
-}
-
 async function readSaveRequest(req: IncomingMessage): Promise<SaveRequest> {
   const body = await readBody(req, 'save')
 
@@ -617,12 +618,6 @@ async function readSaveRequest(req: IncomingMessage): Promise<SaveRequest> {
   // `shot` defaults on: a save with no picture beside it is the odd case, and it
   // has to be asked for. Anything but an explicit `false` is a yes.
   return { designId, values: parseValues(body['values']), shot: body['shot'] !== false }
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  res.statusCode = status
-  res.setHeader('content-type', 'application/json')
-  res.end(JSON.stringify(body))
 }
 
 /**
@@ -1317,7 +1312,12 @@ function firstLineOf(body: string): string {
 function mountRoutes(
   server: ViteDevServer,
   dir: string,
-  { onSaved, openWorktree, host }: Pick<AtelierPluginOptions, 'onSaved' | 'openWorktree' | 'host'>,
+  {
+    onSaved,
+    openWorktree,
+    runExport,
+    host,
+  }: Pick<AtelierPluginOptions, 'onSaved' | 'openWorktree' | 'runExport' | 'host'>,
 ): void {
   /*
    * Which `.atelier` this server is serving, for anything deciding whether to
@@ -1451,6 +1451,8 @@ function mountRoutes(
     // throwing — so nothing here is left to a rejection handler.
     void save(dir, onSaved, server, req, res)
   })
+  // The round as a file, from the chrome — see `exportRoutes.ts`.
+  mountExportRoutes(server, dir, runExport)
 }
 
 /**
@@ -1463,6 +1465,7 @@ export function atelierPlugin({
   cssEntry,
   onSaved,
   openWorktree,
+  runExport,
   host,
   captured = null,
   only = null,
@@ -1544,7 +1547,7 @@ export function atelierPlugin({
         rebuild()
       })
 
-      mountRoutes(server, dir, { onSaved, openWorktree, host })
+      mountRoutes(server, dir, { onSaved, openWorktree, runExport, host })
     },
   }
 }

@@ -70,6 +70,13 @@ export const REMOTE_RUNTIME = path.join(APP_ROOT, 'lib', 'remote.tsx')
 export const DIR = '.atelier'
 
 /**
+ * Where exports land inside `.atelier/`, beside `.cache/` and `.log`. Named here
+ * because three things agree on it: `atelier export` writes there, `prune` clears
+ * it, and the dev server serves a download out of it and nowhere else.
+ */
+export const EXPORTS = '.exports'
+
+/**
  * The flat directory of proofs, and the one name under `.atelier/` that is not
  * a month.
  *
@@ -527,6 +534,36 @@ export function resolveRef(studies: Study[], ref: string): Resolved | null {
   if (design === undefined) return { study, round, design: null, missing: designName }
 
   return { study, round, design, missing: null }
+}
+
+/**
+ * What an export ref names — and **the ref is what decides which of the two
+ * things an export builds.**
+ *
+ * A ref naming a round means the round, with the gallery around it; a ref naming
+ * a design means that design alone. No flag, because the chrome already draws
+ * exactly this distinction with `?p=` and `?d=`, and a second grammar for it
+ * would be a second thing to remember. The cost is that `export <design>` no
+ * longer exports the round holding it — which was never a useful reading of
+ * naming a design, only the one that fell out of throwing the name away.
+ *
+ * Shared by the command and the dev server's publish check, so the two cannot
+ * disagree about which file a ref stands for.
+ */
+export function exportTarget(
+  studies: Study[],
+  ref: string | undefined,
+): { study: Study; round: Round; design: Design | null } {
+  const newest = studies[0]
+  if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
+  if (ref === undefined) return { study: newest, round: newest.latest, design: null }
+
+  const found = resolveRef(studies, ref)
+  if (found === null) throw new Error(`no study or design matching "${ref}"`)
+  if (found.missing !== null) {
+    throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
+  }
+  return { study: found.study, round: found.round, design: found.design }
 }
 
 /**

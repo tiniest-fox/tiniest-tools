@@ -1,10 +1,10 @@
 import fs from 'node:fs'
-import path from 'node:path'
 import type { Browser } from 'playwright'
 import { parseArgs } from '../lib/args.ts'
 import { isRecord } from '../lib/json.ts'
 import { discover, requireAtelierDir, resolveRef, type Round } from '../lib/paths.ts'
 import { noteLines } from '../lib/notes.ts'
+import { savedValues } from '../lib/saved.ts'
 import { startServer } from '../vite/server.ts'
 import { launch, readManifest, type DesignManifest } from './manifest.ts'
 
@@ -97,24 +97,6 @@ function roundFrom(
     throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
   }
   return { round: found.round, slug: found.study.slug, asked: found.design?.name ?? null }
-}
-
-/**
- * What the user settled on, tolerant of both shapes ever written to disk.
- *
- * Shared with `atelier export`, which bakes these into the file it emits so the
- * designs open at the state that was chosen rather than at their defaults. One
- * reader of the envelope, so the two cannot disagree about what a save is.
- */
-export function savedValues(round: Round, name: string): Record<string, unknown> | null {
-  const file = path.join(round.savedDir, `${name}.json`)
-  if (!fs.existsSync(file)) return null
-  const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-  if (!isRecord(parsed)) return null
-  // Saves written before the envelope existed are a bare values object. Both
-  // shapes are on disk, and an old round is exactly the one needing a brief.
-  const values = parsed['values']
-  return isRecord(values) ? values : parsed
 }
 
 /*

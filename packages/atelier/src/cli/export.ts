@@ -4,8 +4,9 @@ import { asString, type FlagValue, parseArgs } from '../lib/args.ts'
 import { encodeValues, parseValues, type Values } from '../lib/encode.ts'
 import {
   discover,
+  EXPORTS,
+  exportTarget,
   requireAtelierDir,
-  resolveRef,
   type Design,
   type Round,
   type Study,
@@ -16,12 +17,10 @@ import { bundleDesign, bundleGallery } from '../vite/bundle.ts'
 import { REMOTE_ASSETS } from '../vite/plugin.ts'
 import { bucketFrom } from './bucket.ts'
 import { captureRemote, type Capture } from './capture.ts'
-import { savedValues } from './brief.ts'
+import { savedValues } from '../lib/saved.ts'
+import { report } from '../lib/exporter.ts'
 import { notesWithState } from '../lib/notes.ts'
 import { makePassword, seal } from './seal.ts'
-
-/** Where exports land inside `.atelier/`, beside `.cache/` and `.log`. */
-const EXPORTS = '.exports'
 
 /**
  * A round as one HTML file that runs anywhere.
@@ -78,11 +77,8 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   const dir = requireAtelierDir(cwd)
   const studies = discover(dir)
 
-  const newest = studies[0]
-  if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
-
   const ref = positional[0]
-  const { study, round, design } = roundFrom(studies, ref)
+  const { study, round, design } = exportTarget(studies, ref)
 
   const tweakable = flags['tweakable'] === true
   const password = passwordFrom(flags['password'])
@@ -159,25 +155,15 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   console.log(`  ${path.relative(cwd, out)}   ${kb} KB`)
   const fixed = capturedLine(captured)
   if (fixed !== null) console.log(fixed)
-  console.log(
-    design !== null
-      ? `  the design alone, at its saved values — no library, no claim, no panel`
-      : tweakable
-        ? `  the panel is live; there is nowhere to save`
-        : `  read-only — pass --tweakable for a panel someone can drag`,
-  )
+  sayMode(design, tweakable, password)
 
-  if (password !== null) {
-    console.log(`\n  password  ${password}`)
-    console.log(`  it is held nowhere but here — export again to change it`)
-  }
-
+  let url: string | null = null
   if (target !== null) {
     const repo = repoName(cwd)
     const key = keyFor(repo, study, round, design?.name)
     const bucket = bucketFrom(asString(flags['bucket']), cwd, dir)
     console.log(`\n  publishing to ${target.flag} — ${bucket}/${key}`)
-    const url = await target.send({
+    url = await target.send({
       file: out,
       key,
       bucket,
@@ -195,6 +181,33 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   }
 
   console.log('')
+
+  // For a gallery that forked this rather than a person who ran it — see
+  // `exporter`. The same facts the lines above print, in a shape nothing has to
+  // parse back out of them.
+  await report({
+    ok: true,
+    file: out,
+    kb,
+    password,
+    url,
+    fixed: captured?.remote.map((v) => v.name) ?? [],
+  })
+}
+
+/** What kind of file it is, and the one thing that is held nowhere else. */
+function sayMode(design: Design | null, tweakable: boolean, password: string | null): void {
+  console.log(
+    design !== null
+      ? `  the design alone, at its saved values — no library, no claim, no panel`
+      : tweakable
+        ? `  the panel is live; there is nowhere to save`
+        : `  read-only — pass --tweakable for a panel someone can drag`,
+  )
+  if (password !== null) {
+    console.log(`\n  password  ${password}`)
+    console.log(`  it is held nowhere but here — export again to change it`)
+  }
 }
 
 /**
@@ -300,33 +313,6 @@ function outFile({
   const target = path.resolve(cwd, flag)
   const isDir = fs.existsSync(target) && fs.statSync(target).isDirectory()
   return isDir || flag.endsWith(path.sep) ? path.join(target, `atelier-${stem}`) : target
-}
-
-/**
- * What was asked for — and **the ref is what decides which of the two things
- * this command builds.**
- *
- * A ref naming a round means the round, with the gallery around it; a ref naming
- * a design means that design alone. No flag, because the chrome already draws
- * exactly this distinction with `?p=` and `?d=`, and a second grammar for it
- * would be a second thing to remember. The cost is that `export <design>` no
- * longer exports the round holding it — which was never a useful reading of
- * naming a design, only the one that fell out of throwing the name away.
- */
-function roundFrom(
-  studies: Study[],
-  ref: string | undefined,
-): { study: Study; round: Round; design: Design | null } {
-  const newest = studies[0]
-  if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
-  if (ref === undefined) return { study: newest, round: newest.latest, design: null }
-
-  const found = resolveRef(studies, ref)
-  if (found === null) throw new Error(`no study or design matching "${ref}"`)
-  if (found.missing !== null) {
-    throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
-  }
-  return { study: found.study, round: found.round, design: found.design }
 }
 
 /**

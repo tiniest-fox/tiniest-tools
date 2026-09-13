@@ -34,6 +34,7 @@ import {
 import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
 import { exported } from './lib/exported'
+import type { ExportTarget } from './lib/exporting'
 import { fetchWorktrees, openWorktree, type Worktree } from './lib/worktrees'
 import { CATALOGUE } from './lib/frameUrl'
 import { entryMarks, entryValues, hasWrapper } from './lib/catalogue'
@@ -838,6 +839,59 @@ function App() {
   const focusName = focusDesign ? describe(focusDesign.name, metaMap[focusDesign.id]).name : null
 
   /*
+   * What the Export cell acts on: the design alone in focus, the round on its
+   * grid — the same thing Prompt names, because both are about what is on screen.
+   *
+   * Each design carries what this browser holds for it, or null for one that was
+   * never moved here. The line is drawn at the stored copy rather than at
+   * `valuesMap`, which holds a value for every design that has declared whether
+   * or not anyone touched it: the export offers to save only what differs from
+   * `saved/`, and a design nobody moved has nothing to say about that — saving it
+   * would write its defaults over a decision. A round's design that has not
+   * declared yet still counts through its stored copy, which is what it would
+   * open on.
+   *
+   * Null everywhere else, the library included — so a held result cannot be read
+   * or dismissed from there, and that was decided rather than missed. It is held
+   * and not lost: it comes back on the next round or design opened. The
+   * alternative was a lone cell in a strip that is otherwise empty on that
+   * screen, offering a result with no `new export` beside it, because there is
+   * nothing there to export.
+   */
+  const exporting = useMemo<ExportTarget | null>(() => {
+    if (exported !== null || inProof || round === null) return null
+    if (screen !== 'grid' && screen !== 'focus') return null
+    const carried = (focusDesign ? [focusDesign] : designs).map((v) => {
+      const stored = loadValues(v.id)
+      return {
+        id: v.id,
+        slug: v.name,
+        name: describe(v.name, metaMap[v.id]).name,
+        values: stored === null ? null : (valuesMap[v.id] ?? stored),
+      }
+    })
+    return focusDesign && focusName !== null
+      ? {
+          ref: focusDesign.id,
+          alone: true,
+          study: study?.title ?? '',
+          short: focusName,
+          title: focusName,
+          sub: 'this design alone',
+          designs: carried,
+        }
+      : {
+          ref: round.id,
+          alone: false,
+          study: study?.title ?? '',
+          short: 'Round',
+          title: `Round ${round.name}`,
+          sub: `${round.id} · ${designs.length} design${designs.length === 1 ? '' : 's'}`,
+          designs: carried,
+        }
+  }, [inProof, study, round, screen, focusDesign, focusName, designs, metaMap, valuesMap])
+
+  /*
    * The tab, narrowing as you go in: ATELIER · Atelier Icon · Classic.
    *
    * Most specific first, because a tab strip truncates from the right and the
@@ -1475,6 +1529,7 @@ function App() {
         onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
         onPrompt={copyPrompt}
         promptTarget={promptTarget}
+        exporting={exporting}
         panelTab={catCardId !== null ? 'Props' : tab === 'notes' ? 'Notes' : 'Tweaks'}
         rail={
           /* The catalogue's own, and first: it is not a study, so none of the rails

@@ -221,6 +221,11 @@ That is what pays for the spine carrying no words: an unlabelled glyph there is 
 viewport, because a viewport is not a place. Not a *rail* — that word already means the
 horizontal strips of tabs under the header. `notes/2026-08/the-spine.md`.
 
+**Export is the one cell that leaves the screen behind, and only after you act.** The result
+of an export you started stays in it, on every round and design you move to, until you
+dismiss it — so it names what it exported rather than what is on screen.
+`.atelier/2026-09/export-control/2026-09-11-final`.
+
 Both refs are loose — `?p=checkout` is that study's newest *numbered* round, `?d=ledger` is a
 design by name — and both are rewritten to full ids once the page loads. A settled round is
 never what a loose ref lands on; `?p=checkout/final` is how you reach it. `?s=` carries a specific set

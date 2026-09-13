@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { bucketFor, ownerName } from './naming.ts'
 
 /** atelier's per-repo settings, which is where a decision like this belongs. */
 const CONFIG = 'atelier.config.json'
@@ -61,4 +62,20 @@ export function rememberBucket(dir: string, bucket: string): void {
   held['publish'] = { bucket }
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(file, `${JSON.stringify(held, null, 2)}\n`)
+}
+
+/**
+ * The bucket a publish from this repository would use, when anything has
+ * already decided one: the owner's, named after the git remote, else the one
+ * written down here. Null means a publish would have to invent one — which is
+ * the command's to do and to say, so a dev server asking ahead of the
+ * confirmation can name the bucket without creating it.
+ *
+ * Throws for an owner S3 would refuse, in the sentence naming the flag that
+ * fixes it; the answer to that is the same wherever it is asked.
+ */
+export function knownBucket(cwd: string, dir: string): string | null {
+  const owner = ownerName(cwd)
+  if (owner !== null) return bucketFor(owner)
+  return rememberedBucket(dir)
 }
