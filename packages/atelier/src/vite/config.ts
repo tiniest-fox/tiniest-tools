@@ -5,6 +5,7 @@ import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import type { Alias, InlineConfig } from 'vite'
 import { readUserConfig, type UserConfig } from '../lib/hostConfig.ts'
+import type { HostServer } from '../lib/hostServer.ts'
 import { APP_ROOT, hostRoot, PKG_ROOT, type Round } from '../lib/paths.ts'
 import {
   atelierPlugin,
@@ -156,14 +157,17 @@ function writeEntryCss(dir: string, userConfig: UserConfig): string {
   return file
 }
 
+/** What a server hands the plugin, or what a build stands in for one with. */
+export type HostLink = Pick<HostServer, 'address' | 'up'>
+
 export type ViteConfigOptions = {
   dir: string
   port: number
   onSaved: OnSaved
   openWorktree: OpenWorktree
   runExport: RunExport
-  /** When the host's component server answers — see `AtelierPluginOptions`. A build has none. */
-  remoteUp?: Promise<unknown>
+  /** The host's component server, its address and when it answers — see `AtelierPluginOptions`. */
+  host: HostLink
   /** An export's captured remote fragments — see `AtelierPluginOptions`. A server has none. */
   captured?: RemoteCaptured | null
   /** One round, for an export build. Null serves the whole repo — see `AtelierPluginOptions`. */
@@ -178,7 +182,7 @@ export function createViteConfig({
   onSaved,
   openWorktree,
   runExport,
-  remoteUp,
+  host,
   captured = null,
   only = null,
   onlyDesign = null,
@@ -214,7 +218,7 @@ export function createViteConfig({
         onSaved,
         openWorktree,
         runExport,
-        ...(remoteUp === undefined ? {} : { remoteUp }),
+        host,
         captured,
         only,
         onlyDesign,

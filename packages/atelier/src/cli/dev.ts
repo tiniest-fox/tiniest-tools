@@ -3,7 +3,7 @@ import type { Browser } from 'playwright'
 import { asString, parseArgs } from '../lib/args.ts'
 import { messageOf } from '../lib/errors.ts'
 import { exporter } from '../lib/exporter.ts'
-import { readUserConfig } from '../lib/hostConfig.ts'
+import { readUserConfig, type HostAddress } from '../lib/hostConfig.ts'
 import type { HostStatus } from '../lib/hostServer.ts'
 import { galleries } from './galleries.ts'
 import { discover, requireAtelierDir } from '../lib/paths.ts'
@@ -16,14 +16,14 @@ import { startServer } from '../vite/server.ts'
 import { captureDesign } from './shot.ts'
 
 /** What became of the host server, once known. Silent when nothing is configured. */
-function hostLine(dir: string, status: HostStatus): string {
+function hostLine(dir: string, address: HostAddress | null, status: HostStatus): string {
   const config = readUserConfig(dir).remoteComponent
-  if (config === null) return ''
+  if (config === null || address === null) return ''
   const said: Record<HostStatus, string> = {
     none: '',
-    reused: `${config.url}  already running`,
-    started: `${config.url}  started \`${config.command ?? ''}\``,
-    unreachable: `nothing answers at ${config.url} and no command is configured`,
+    reused: `${address.url}  already running`,
+    started: `${address.url}  started \`${config.command ?? ''}\``,
+    unreachable: `nothing answers at ${address.url} and no command is configured`,
   }
   return said[status] === '' ? '' : `  host server  ${said[status]}\n`
 }
@@ -136,8 +136,8 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   // Not awaited: the gallery is usable while a Rails app boots behind it, and a
   // banner that waited a minute to print its URL would read as a hang. The line
   // lands when the host answers, under whatever else has been printed by then.
-  void host.up.then(
-    (status) => console.log(hostLine(dir, status)),
+  void Promise.all([host.address, host.up]).then(
+    ([address, status]) => console.log(hostLine(dir, address, status)),
     (err: unknown) => console.log(`  host server  ${messageOf(err)}\n`),
   )
 

@@ -920,7 +920,8 @@ A thing with no React form — a Rails ViewComponent — goes on screen through
 exactly what the host receives. The knobs tune it like any other design and every change
 to `props` renders again on the host. It needs a `remoteComponent` key in
 `.atelier/atelier.config.json`; `references/remote.md` covers what the endpoint has to
-be, what an export carries, and why such a round cannot be exported tweakable.
+be, how a host whose port differs per worktree is found, what an export carries, and why
+such a round cannot be exported tweakable.
 
 ### The manifest is one level deep
 

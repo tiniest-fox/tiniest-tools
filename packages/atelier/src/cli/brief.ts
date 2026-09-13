@@ -42,7 +42,9 @@ export async function brief(argv: string[], cwd: string): Promise<void> {
   const designs: Design[] = []
 
   try {
-    await host.up
+    // Not this command's failure when it rejects — see `check`: a design that
+    // needs the host fails at the render stage with the reason, the rest run.
+    await host.up.catch(() => {})
     browser = await launch()
     for (const design of round.designs) {
       // Serial for the same reason `shot` is: one browser, and nothing here is

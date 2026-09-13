@@ -37,8 +37,8 @@ whose skill is missing, not a document waiting to be written.**
   design that kept rendering, degraded, after a contract change. Read the pictures.
   No shipped example renders a `RemoteComponent`, because `check:examples` has no host
   server to ask. So a change to that component, to the dev server's forward to the
-  host, or to what `export` captures is checked against a stand-in host server, and an
-  export of it is opened with both servers stopped.
+  host, or to what `export` captures is checked against a stand-in host server reached
+  through a `port` command, and an export of it is opened with both servers stopped.
 
 - **No check draws the chrome.** A `check:examples` shot is of a design alone, so the
   header is in none of them, and nothing static runs an export. A change to a gallery

@@ -59,14 +59,48 @@ export type CatalogueConfig = {
  * `image_tag` emits the path it would emit on any page, and the host endpoint
  * should not have to know it is being rendered somewhere else.
  *
+ * `port` is for a host whose port differs per checkout — one Rails server per
+ * worktree, each on its own port. It is a shell command, run in the checkout,
+ * that prints the port; `url` writes `{port}` where it goes, and so may a
+ * stylesheet. Nothing here fills it in: this is the file as written, and
+ * `addressOf` is where the looked-up port turns it into an address. A config
+ * with no `port` is an address already.
+ *
  * `command` is what starts the server when nothing answers at `url`; null means
- * the person starts it themselves.
+ * the person starts it themselves. When `port` was looked up, it runs with the
+ * answer in `PORT`, so the server it starts listens where atelier looks.
  */
 export type RemoteConfig = {
   url: string
+  port: string | null
   command: string | null
+  /** As written: relative to `url`, and `{port}` not yet filled in. */
+  stylesheets: string[]
+}
+
+/**
+ * Where the host is, once the port is known. What every reader of the config
+ * past the lookup wants — the two routes, the manifest, the capture pass — and
+ * deliberately the only shape they are handed, so none of them can read a `url`
+ * with `{port}` still in it.
+ */
+export type HostAddress = {
+  url: string
   /** Absolute URLs, resolved against `url` when they were written relative. */
   stylesheets: string[]
+}
+
+export const PORT_SLOT = '{port}'
+
+/**
+ * The config with `port` filled in. `port` is null exactly when the config has
+ * no lookup — the caller had nothing to run — and then the text is used as
+ * written, which `readRemote` has already checked holds no `{port}`.
+ */
+export function addressOf(config: RemoteConfig, port: string | null): HostAddress {
+  const fill = (text: string): string => (port === null ? text : text.replaceAll(PORT_SLOT, port))
+  const url = fill(config.url)
+  return { url, stylesheets: config.stylesheets.map((entry) => new URL(fill(entry), url).href) }
 }
 
 /** The escape hatch's answers, after the file has been read rather than trusted. */
@@ -135,23 +169,45 @@ function readCatalogue(raw: unknown, file: string): CatalogueConfig | null {
  * `url` is checked here rather than where it is first fetched, because the first
  * fetch happens inside a dev-server route answering a frame — the wrong place to
  * learn that the config holds `localhost:3000` with no scheme.
+ *
+ * Checked with a stand-in port, because `URL` cannot parse `{port}` and the real
+ * one is not known until a command has run. The two halves of the feature are
+ * checked against each other here too: a `port` with nowhere to go is a lookup
+ * whose answer would be thrown away, and a `{port}` with nothing to fill it is a
+ * URL nothing will ever answer at. Either is a config that was half-written.
  */
 function readRemote(raw: unknown, file: string): RemoteConfig | null {
   if (raw === undefined) return null
   if (!isRecord(raw)) throw new Error(`${file}: "remoteComponent" must be an object`)
+  const port = raw['port']
+  if (port !== undefined && (typeof port !== 'string' || port.trim() === ''))
+    throw new Error(
+      `${file}: "remoteComponent.port" must be a shell command that prints the host's port`,
+    )
   const url = raw['url']
-  if (typeof url !== 'string' || !URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol))
+  const parsed = typeof url === 'string' ? url.replaceAll(PORT_SLOT, '1') : ''
+  if (
+    typeof url !== 'string' ||
+    !URL.canParse(parsed) ||
+    !/^https?:$/.test(new URL(parsed).protocol)
+  )
     throw new Error(
       `${file}: "remoteComponent.url" must be an http(s) URL, the endpoint that renders a component`,
+    )
+  const stylesheets = stringList(raw['stylesheets'])
+  const slotted = [url, ...stylesheets].filter((entry) => entry.includes(PORT_SLOT))
+  if (port === undefined && slotted.length > 0)
+    throw new Error(
+      `${file}: ${JSON.stringify(slotted[0])} writes ${PORT_SLOT} but there is no "remoteComponent.port" command to fill it`,
+    )
+  if (port !== undefined && !url.includes(PORT_SLOT))
+    throw new Error(
+      `${file}: "remoteComponent.port" is set but "remoteComponent.url" has no ${PORT_SLOT} for it to fill`,
     )
   const command = raw['command']
   if (command !== undefined && typeof command !== 'string')
     throw new Error(`${file}: "remoteComponent.command" must be a shell command`)
-  return {
-    url,
-    command: command ?? null,
-    stylesheets: stringList(raw['stylesheets']).map((entry) => new URL(entry, url).href),
-  }
+  return { url, port: port ?? null, command: command ?? null, stylesheets }
 }
 
 /** How a seeded design should name `target`, and whether the config covered it. */

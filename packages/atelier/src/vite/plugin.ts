@@ -13,7 +13,8 @@ import {
   type Entry,
   type Survey,
 } from '../lib/catalogue.ts'
-import { readUserConfig } from '../lib/hostConfig.ts'
+import { readUserConfig, type HostAddress } from '../lib/hostConfig.ts'
+import type { HostServer } from '../lib/hostServer.ts'
 import {
   noteLines,
   notesWithState,
@@ -117,8 +118,14 @@ export type RunExport = (request: ExportRequest) => Promise<ExportReport> | null
  * component and its props, keys sorted — so the built page finds by the same
  * string it would have fetched by. `css` is every configured stylesheet in
  * order, with its `url()`s already data URIs, so it can be one `<style>`.
+ * `address` is where they were fetched from, once the port was looked up — null
+ * when no design needed it, which is also when the build never reads it.
  */
-export type RemoteCaptured = { fragments: Record<string, string>; css: string }
+export type RemoteCaptured = {
+  fragments: Record<string, string>
+  css: string
+  address: HostAddress | null
+}
 
 export type AtelierPluginOptions = {
   dir: string
@@ -128,15 +135,18 @@ export type AtelierPluginOptions = {
   openWorktree: OpenWorktree
   runExport: RunExport
   /**
-   * When the host's component server is ready to be asked — see `RemoteConfig`.
+   * The host's component server, as far as this plugin needs it — see `HostServer`.
    *
-   * The `/__atelier/remote` route awaits this before forwarding anything, so a
-   * frame that renders before a slow Rails boot has finished waits rather than
-   * failing. Whoever starts that server owns the promise; `startServer` hands it
-   * in, the same way `onSaved` arrives. A build mounts no routes and passes
-   * nothing. What it resolves to is the lifecycle's business, not the route's.
+   * `address` is where it is, once its port has been looked up: the manifest
+   * carries the origin and the routes forward to it. `up` is when it is ready to
+   * be asked, and the `/__atelier/remote` route awaits it before forwarding
+   * anything, so a frame that renders before a slow Rails boot has finished
+   * waits rather than failing. Whoever starts that server owns both promises;
+   * `startServer` hands them in, the same way `onSaved` arrives. A build mounts
+   * no routes and passes the address its capture pass looked up, with nothing
+   * to wait for.
    */
-  remoteUp?: Promise<unknown>
+  host: Pick<HostServer, 'address' | 'up'>
   /**
    * What `atelier export` captured from the host, for a build that has no host.
    *
@@ -398,12 +408,13 @@ function currentShot(round: Round, design: Design): { file: string; size: number
 /** What an export narrows the manifest to, and what it carries — see `AtelierPluginOptions`. */
 type Scope = { only: Round | null; onlyDesign: string | null; captured: RemoteCaptured | null }
 
-function buildManifest(
+async function buildManifest(
   dir: string,
   { only, onlyDesign, captured }: Scope,
+  host: Host,
   served: boolean,
   found: Survey | null,
-): string {
+): Promise<string> {
   // The study is carried beside its surviving rounds rather than rebuilt with
   // them swapped in — a `Study` holds more than this needs, and a copy with one
   // field replaced is a second definition of what a study is.
@@ -468,9 +479,11 @@ function buildManifest(
     `export const loaders = {\n${entries}\n}`,
     ...catalogueSource(dir, found),
     wrapperSource(dir, served),
-    remoteSource(dir, captured),
+    await remoteSource(host, captured),
   ].join('\n\n')
 }
+
+type Host = AtelierPluginOptions['host']
 
 /**
  * What `RemoteComponent` needs to know in the browser, or `null` — the ordinary case.
@@ -478,14 +491,29 @@ function buildManifest(
  * The endpoint itself stays on this side: the frame POSTs to `/__atelier/remote` and
  * the route forwards, so the browser never learns where the host server is except as
  * an *origin* for the fragment's root-relative URLs and for the stylesheets. Both
- * arrive absolute, resolved in `readUserConfig`, so the runtime does no path maths.
+ * arrive absolute, resolved once the port was looked up, so the runtime does no
+ * path maths.
+ *
+ * Waits on the address and not on `up`: the manifest is what every design loads
+ * through, and a gallery that went blank for a minute while Rails booted would
+ * be the hang `dev` prints its banner early to avoid. A lookup that failed is
+ * carried as its reason rather than thrown — the manifest still has to build for
+ * every design that renders no `RemoteComponent`, and the one that does throws
+ * the reason into its own frame, where a render failure is reported.
  */
-function remoteSource(dir: string, captured: RemoteCaptured | null): string {
-  const remote = readUserConfig(dir).remoteComponent
+async function remoteSource(host: Host, captured: RemoteCaptured | null): Promise<string> {
   const fixed = `export const captured = ${JSON.stringify(captured)}`
-  if (remote === null) return `export const remote = null\n${fixed}`
-  const origin = new URL(remote.url).origin
-  return `export const remote = ${JSON.stringify({ origin, stylesheets: remote.stylesheets })}\n${fixed}`
+  let remote: { origin: string; stylesheets: string[] } | { failed: string } | null
+  try {
+    const address = await host.address
+    remote =
+      address === null
+        ? null
+        : { origin: new URL(address.url).origin, stylesheets: address.stylesheets }
+  } catch (err) {
+    remote = { failed: messageOf(err) }
+  }
+  return `export const remote = ${JSON.stringify(remote)}\n${fixed}`
 }
 
 /**
@@ -1109,22 +1137,25 @@ function watchCatalogue(dir: string, server: ViteDevServer, resurvey: () => void
  * is down, on the wrong port, or answering a 500. A host's own error page is HTML
  * pages long, so it is quoted as its first line of text rather than forwarded.
  */
-async function remoteRoute(
-  dir: string,
-  up: Promise<unknown>,
-  req: IncomingMessage,
-  res: ServerResponse,
-): Promise<void> {
-  const remote = readUserConfig(dir).remoteComponent
+async function remoteRoute(host: Host, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const fail = (status: number, reason: string): void => {
     res.statusCode = status
     res.setHeader('content-type', 'text/plain; charset=utf-8')
     res.end(reason)
   }
+  // The lookup's failure is the whole answer: it names the command and quotes
+  // what it printed, and there is no URL to put beside it.
+  let remote: HostAddress | null
+  try {
+    remote = await host.address
+  } catch (err) {
+    fail(502, messageOf(err))
+    return
+  }
   if (remote === null) {
     fail(
       500,
-      'RemoteComponent needs "remoteComponent" in .atelier/atelier.config.json — { "url": "http://localhost:3000/…", "command": "…", "stylesheets": ["/assets/…"] }',
+      'RemoteComponent needs "remoteComponent" in .atelier/atelier.config.json — { "url": "http://localhost:3000/…", "command": "…", "stylesheets": ["/assets/…"] }, or "url": "http://localhost:{port}/…" with a "port" command that prints it',
     )
     return
   }
@@ -1144,7 +1175,7 @@ async function remoteRoute(
   }
 
   try {
-    await up
+    await host.up
   } catch (err) {
     fail(502, `the remote component server at ${remote.url} did not come up — ${messageOf(err)}`)
     return
@@ -1195,16 +1226,21 @@ export const REMOTE_ASSETS = '/__atelier/remote/asset'
  * already flattened its imports.
  */
 async function remoteAssetRoute(
-  dir: string,
-  up: Promise<unknown>,
+  host: Host,
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
-  const remote = readUserConfig(dir).remoteComponent
   const fail = (status: number, reason: string): void => {
     res.statusCode = status
     res.setHeader('content-type', 'text/plain; charset=utf-8')
     res.end(reason)
+  }
+  let remote: HostAddress | null
+  try {
+    remote = await host.address
+  } catch (err) {
+    fail(502, messageOf(err))
+    return
   }
   if (remote === null) {
     fail(404, 'no remoteComponent configured')
@@ -1224,7 +1260,7 @@ async function remoteAssetRoute(
     return
   }
   try {
-    await up
+    await host.up
   } catch (err) {
     fail(502, `the remote component server at ${remote.url} did not come up — ${messageOf(err)}`)
     return
@@ -1280,8 +1316,8 @@ function mountRoutes(
     onSaved,
     openWorktree,
     runExport,
-    remoteUp,
-  }: Required<Pick<AtelierPluginOptions, 'onSaved' | 'openWorktree' | 'runExport' | 'remoteUp'>>,
+    host,
+  }: Pick<AtelierPluginOptions, 'onSaved' | 'openWorktree' | 'runExport' | 'host'>,
 ): void {
   /*
    * Which `.atelier` this server is serving, for anything deciding whether to
@@ -1387,7 +1423,7 @@ function mountRoutes(
     }
     // Answers its own failures, like `save`: a 502 naming the host is the message
     // the frame throws, so a down server reads as *this URL did not answer*.
-    void remoteRoute(dir, remoteUp, req, res)
+    void remoteRoute(host, req, res)
   })
   /*
    * The host's stylesheets, fonts and images, for the same frame.
@@ -1404,7 +1440,7 @@ function mountRoutes(
       next()
       return
     }
-    void remoteAssetRoute(dir, remoteUp, req, res)
+    void remoteAssetRoute(host, req, res)
   })
   server.middlewares.use('/__atelier/save', (req, res, next) => {
     if (req.method !== 'POST') {
@@ -1430,7 +1466,7 @@ export function atelierPlugin({
   onSaved,
   openWorktree,
   runExport,
-  remoteUp = Promise.resolve(),
+  host,
   captured = null,
   only = null,
   onlyDesign = null,
@@ -1489,7 +1525,7 @@ export function atelierPlugin({
       // An export has no catalogue: it bundles one round, and a catalogue is a live read
       // of a source tree that an exported file has nothing behind.
       const found = served ? ((await (catalogued ??= surveyOnce(dir))) ?? null) : null
-      return buildManifest(dir, { only, onlyDesign, captured }, served, found)
+      return buildManifest(dir, { only, onlyDesign, captured }, host, served, found)
     },
 
     configureServer(server) {
@@ -1511,7 +1547,7 @@ export function atelierPlugin({
         rebuild()
       })
 
-      mountRoutes(server, dir, { onSaved, openWorktree, runExport, remoteUp })
+      mountRoutes(server, dir, { onSaved, openWorktree, runExport, host })
     },
   }
 }
