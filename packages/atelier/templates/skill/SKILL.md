@@ -33,9 +33,9 @@ Everything from here down is about a study.
 written.** A round that answers a question nobody asked costs a rebuild, a look and the
 user's attention, and none of it is bought back by the designs being good.
 
-1. **Ask.** Read what the repo already answers, then ask about everything left — the job,
-   the boundaries of the round, and what the user wants to see differ. No design has a
-   name yet.
+1. **Ask.** Read what the repo already answers, then ask about everything left — what
+   kind of thing you are making, the job, the boundaries of the round, and what the user
+   wants to see differ. No design has a name yet.
 2. **Propose the directions.** State the settled brief, then name each direction, explain
    the idea behind it, and ask about it. Then ask what else they want in.
 3. **Build.** `## Workflow`, below.
@@ -51,6 +51,23 @@ propose nothing. Once you are proposing, the asking is over.
 its states, a PRD may be sitting in the tree. A question whose answer you could have read
 spends the user's attention and buys nothing.
 
+**Settle what kind of thing you are making before anything else.** It comes ahead of the
+four dimensions below because it decides how their answers are read, and three answers
+cover it:
+
+| | the round is | where it is covered |
+|---|---|---|
+| **a prototype** | one design at full fidelity, built to be clicked rather than compared | `references/prototype.md` |
+| **a fresh set of directions** | several designs disagreeing about what the screen is for | `references/comparing.md` |
+| **a pass over what is already there** | the thing that exists, moved rather than replaced | `references/existing-code.md` |
+
+**Where the request leaves it open, ask it — never infer it.** *Redesign the documents
+page* is the shape of the problem: it reads equally as *keep this page and make it better*
+and as *show me what else this page could be*, and those two rounds have nothing in
+common. Guessing costs the whole round in either direction — the user who wanted the first
+gets three pages they recognise nothing in, and the user who wanted the second gets three
+versions of what they already have.
+
 **Ask about the gaps, and ask about all of them.** This is the only part that settles the
 brief — a question you save for later is a question asked after the thing it would have
 changed was built. Four dimensions, and which one is missing is what changes between jobs
@@ -65,9 +82,9 @@ of work, not which questions exist.
 
 **These are the inputs to the four decisions below, not a second list beside them.**
 Reference settles *open or closed space* and *new or existing code*; job and survival
-settle *page or widget*; interest settles *choosing, dialling, showing, prototyping or
-fitting*. Answering that
-table by inference is how a round comes out well made and off-target.
+settle *page or widget*; the kind above and interest together settle *choosing, dialling,
+showing, prototyping or fitting*. Answering that table by inference is how a round comes
+out well made and off-target.
 
 **Ask in closed choices — three or four, each carrying the default you would pick.** The
 default is the proposal: answering is altering it rather than composing one from nothing,
