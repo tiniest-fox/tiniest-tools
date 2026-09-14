@@ -255,3 +255,33 @@ are dialling something in", write one design and open it up.
 
 The inverse is worth as much: if you cannot say what each design argues for, you do not
 have several designs. You have one design and some knobs you have not declared yet.
+
+Dialling is not the only one-design round. **Fitting** is below, and a **prototype** —
+one design at full fidelity, built to be clicked — is `prototype.md`.
+
+## Fitting: one position inside a system that already decided
+
+**Fitting** is the round that draws one thing into a place already built — a screen added
+to an existing product, a part added to a page nobody is rethinking. The surrounding
+system answered the questions a choosing round would ask, so there is nothing to compare
+and a great deal to obey.
+
+It is one design, like dialling, and underneath the two are opposites:
+
+| | dialling | fitting |
+|---|---|---|
+| where it comes from | a round that already happened, descending | nothing — it starts fresh |
+| what is already settled | whatever the last round landed on | nearly everything, by the system |
+| the manifest | generous, free values, the question still open | few knobs, carrying the system's own names |
+
+Confusing them produces the expensive version of both. A fitting given a dialling's
+manifest re-opens a palette and a type scale the product settled long ago, and the round
+is spent declining to change them. A dialling given a fitting's manifest has nothing to
+drag, so the round trip it existed to save happens anyway.
+
+`Closed space` in `controls.md` is that same distinction made about the manifest; this is
+it made about the round.
+
+**It still argues.** The one position gets `meta.claim` and `meta.why` like anything else:
+what it does with the space it was given, and what it gives up. A design that cannot say
+that has not been fitted to anything — it has just been drawn.
