@@ -29,36 +29,55 @@ Everything from here down is about a study.
 
 ## Before you open a study
 
-Read what the repo already answers, ask about what is left, then state the brief you are
-building from. A round that answers a question nobody asked costs a rebuild, a look and
-the user's attention, and none of it is bought back by the designs being good.
+**Three parts, in order, and each is a message the user answers before the next one is
+written.** A round that answers a question nobody asked costs a rebuild, a look and the
+user's attention, and none of it is bought back by the designs being good.
 
-### Asking
+1. **Ask.** Read what the repo already answers, then ask about everything left — the job,
+   the boundaries of the round, and what the user wants to see differ. No design has a
+   name yet.
+2. **Propose the directions.** State the settled brief, then name each direction, explain
+   the idea behind it, and ask about it. Then ask what else they want in.
+3. **Build.** `## Workflow`, below.
+
+**Parts one and two never arrive in the same message.** A scoping question and a named
+design direction landing together makes the user answer both at once — and the answer to
+the first is what the second should have been built on. While you are still asking,
+propose nothing. Once you are proposing, the asking is over.
+
+### Part one — ask
 
 **Read first** — the tokens are in a config, the component you are replacing already has
 its states, a PRD may be sitting in the tree. A question whose answer you could have read
 spends the user's attention and buys nothing.
 
-**Ask about the gaps.** Three dimensions, and which one is missing is what changes between
-jobs of work — not which questions exist.
+**Ask about the gaps, and ask about all of them.** This is the only part that settles the
+brief — a question you save for later is a question asked after the thing it would have
+changed was built. Four dimensions, and which one is missing is what changes between jobs
+of work, not which questions exist.
 
 | | what it settles | usually missing on |
 |---|---|---|
 | **job** | what this has to do, and for whom | anything whose design does not follow from its name |
 | **reference** | the world it lives in — comps, tokens, a system to obey | greenfield and marketing work |
 | **survival** | the surfaces, states and extremes it must hold up under | a design system |
+| **interest** | what they want to see differ, and what they hold constant | anything handed over in one line |
 
 **These are the inputs to the four decisions below, not a second list beside them.**
 Reference settles *open or closed space* and *new or existing code*; job and survival
-settle *page or widget*. Answering that table by inference is how a round comes out well
-made and off-target.
+settle *page or widget*; interest settles *choosing, dialling or showing*. Answering that
+table by inference is how a round comes out well made and off-target.
 
 **Ask in closed choices — three or four, each carrying the default you would pick.** The
 default is the proposal: answering is altering it rather than composing one from nothing,
 which is why the answer is allowed to be a shrug. An open field gets skipped or gets an
 essay, and neither is worth the round trip.
 
-Three things decide what the answers are worth:
+**Every default here is a part of the brief — a surface, a token set, a reference world.
+Never a named design.** A direction offered as one of these choices is part two arriving
+early, and it lands while the brief it should rest on is still a question.
+
+Four things decide what the answers are worth:
 
 - **An adjective is a search key, not a rubric.** *Warm, inviting, modern* prunes a world
   that is otherwise open and gives you something to fetch comps with — but nobody can say
@@ -79,7 +98,10 @@ Three things decide what the answers are worth:
   one sits unasked. The exception is narrow enough to have its own rule:
   `references/comparing.md`, "one altitude above the coarsest layout".
 
-### Proposing
+**The message ends with the questions.** Nothing follows them — no directions, no names,
+no sketch of what you would draw. Those are what the answers decide.
+
+### Part two — propose the directions
 
 **Nothing here goes out until the asking is done**, and done means every part of the brief
 has either been said by the user or been offered to them as a default they declined to
@@ -101,16 +123,23 @@ The brief is the only part of this that survives a context clear — nothing rec
 from the `.tsx` — and `atelier brief` prints it, so a compacted session recovers the
 question and not just the artifacts.
 
-**Propose the positions in the same message.** The brief settles the axis; the positions
-are where each design sits on it. They belong in the same closed-choice move rather than a
-second round trip — one line naming a design and one saying what it argues, with what it
-gives up. That is `meta.name`, `meta.claim` and `meta.why`, settled before the files exist
-rather than by whoever ends up writing them.
+**The directions follow the brief, in that same message.** The brief settles the axis; the
+positions are where each design sits on it, so they belong with it rather than in a third
+round trip. That is `meta.name`, `meta.claim` and `meta.why`, settled before the files
+exist rather than by whoever ends up writing them.
 
-**Proposed, never solicited.** *Which directions would you like* is the open field that
-gets skipped or gets an essay. Named positions with a claim each are a proposal the user
-edits — striking one, adding one, or moving one along the axis — and a shrug is still an
-answer, because the proposal was the default.
+**Explain each one, then ask about each one.** The name and the claim are the headline;
+what the user is approving is the idea underneath — what this design does differently and
+what it gives up, in a couple of lines, at the altitude of the concept rather than the
+layout. Take them one at a time and ask about each explicitly, so a direction can be
+struck or redrawn without touching its neighbours. Then ask what else they want in: the
+idea you did not think of is theirs, and here it costs them a sentence.
+
+**Proposed first, then solicited.** *Which directions would you like* as an opening move
+is the open field that gets skipped or gets an essay. Named positions with a claim each
+are a proposal the user edits — striking one, adding one, or moving one along the axis —
+and a shrug is still an answer, because the proposal was the default. The invitation to
+add their own lands after that, when there is something on the table to add to.
 
 **How many is theirs, and proposing them is how you ask.** Three is conventional here and
 nothing measured says three; what the evidence supports is *more than one*, and the number
@@ -139,6 +168,8 @@ Two things this buys, worth knowing so the step does not decay into ceremony:
   on it is what makes them the user's rather than yours, and that is the difference
   between offering a choice and presenting three things you happen to have made.
 
+**Then wait.** The approval is a message back, not a silence you read as one.
+
 **Record the approved positions with the brief.** Same command, same moment:
 
 ```
@@ -149,12 +180,15 @@ Not for whoever writes the designs — they are in your context and the handoff 
 from there. This is for the clear. The round's notes are what `atelier brief` reads back,
 and without this line a compacted session re-asks a question the user has already answered.
 
-Then `atelier new --names` takes the approved names, and step 2 hands each position to
-whoever writes it.
+**Part two collapses when the round is not offering a choice.** A repair, or a v2 dialling
+in a direction the user already picked, has one position and it was approved when the
+direction was.
 
-**Skip this when the round is not offering a choice.** A repair, or a v2 dialling in a
-direction the user already picked, has one position and it was approved when the direction
-was.
+### Part three — build
+
+`## Workflow` below is the whole of it. **Do not run `atelier new` before part two has been
+answered** — the names you pass it are the approved positions, so creating the files first
+turns the proposal into a description of work already done.
 
 ## Four decisions, and where each is settled
 
