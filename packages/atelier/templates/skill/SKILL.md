@@ -65,7 +65,8 @@ of work, not which questions exist.
 
 **These are the inputs to the four decisions below, not a second list beside them.**
 Reference settles *open or closed space* and *new or existing code*; job and survival
-settle *page or widget*; interest settles *choosing, dialling or showing*. Answering that
+settle *page or widget*; interest settles *choosing, dialling, showing, prototyping or
+fitting*. Answering that
 table by inference is how a round comes out well made and off-target.
 
 **Ask in closed choices — three or four, each carrying the default you would pick.** The
@@ -180,9 +181,18 @@ Not for whoever writes the designs — they are in your context and the handoff 
 from there. This is for the clear. The round's notes are what `atelier brief` reads back,
 and without this line a compacted session re-asks a question the user has already answered.
 
-**Part two collapses when the round is not offering a choice.** A repair, or a v2 dialling
-in a direction the user already picked, has one position and it was approved when the
-direction was.
+**Part two collapses only when the position is already approved.** A repair, or a v2
+dialling in a direction the user already picked, has one position and it was approved when
+the direction was.
+
+**A round that never offered a choice still gets part two — it proposes one thing instead
+of three.** A prototype and a fitting are both single-design rounds nobody has agreed to
+yet, and a single design is the expensive kind to get wrong, because there is no second
+tile to make the miss visible. So state the brief, propose the one thing, and ask. For a
+prototype that is which screens exist, which paths work and what is faked
+(`references/prototype.md`); for a fitting it is the single position and what in the
+system it obeys (`references/comparing.md`). Then ask what else they want in, the same as
+any other round.
 
 ### Part three — build
 
@@ -206,9 +216,11 @@ wrong here that no amount of care in the designs recovers from.
 | | tokens already decided | knobs carrying the system's own class names, and few | `controls.md` |
 | **new or existing code** | greenfield | nothing more to do | — |
 | | it touches code that exists | `adopt` the subject, `inject` for context | `existing-code.md` |
-| **choosing, dialling or showing** | between directions | several designs, one altitude | `comparing.md` |
+| **choosing, dialling, showing, prototyping or fitting** | between directions | several designs, one altitude | `comparing.md` |
 | | how far in one direction | one design, a generous manifest | `comparing.md` |
 | | every state one thing has to survive | one design exporting `specimens` | `specimens.md` |
+| | what a flow is like to click through | one design at full fidelity, navigation on knobs | `prototype.md` |
+| | one position inside a system that already decided | one design, few knobs, the system's own names | `comparing.md` |
 | **finished or wireframe** | the treatment is part of the question | finished — the default, and nothing to do | `comparing.md` |
 | | the question is structure or flow, and treatment is held still | the wireframe kit, inside `<Wireframe>` | `wireframe.md` |
 
@@ -931,6 +943,10 @@ Reach for it when the *interaction* is what is being judged. When it is the stat
 for `specimens` instead — a knob you can click is still one state on screen at a time,
 and four states of a field want four papers on one sheet. This is not permission to turn
 every state into a switch.
+
+**A prototype draws the line in a different place**, and it is the one round that does:
+navigation is knobs, everything below it is `useState`, because a design built to be
+clicked has more interactions than a panel can hold. `references/prototype.md`.
 
 If you need a variable — for `:hover`, `:focus`, a media query or a pseudo-element —
 declare the one you need where you need it:

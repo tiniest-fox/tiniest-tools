@@ -67,6 +67,29 @@ A study settles on one design most of the time, so picking again replaces what i
 `.atelier/2026-08/name-claim-why/v1` are the worked case, where a grid and a sheet were
 tuned separately and both shipped.
 
+## The prototype and the fitting
+
+Two shapes a round can take. Both are one design, and the reasons differ.
+
+A **prototype** is one design at full fidelity, built to be clicked rather than compared.
+Its navigation is knobs — which screen you are on, and anything that changes what the
+screen is *for* — and everything below that is ordinary React state. **It sits inside the
+hierarchy**, unlike a proof: a study above it and a round holding it, because what it
+draws does not exist yet and what the clicking settles is kept. What it never gets is a
+settled round, since freezing the knobs would pin it to one screen.
+
+A **fitting** is one design drawn into a system that already decided. Nothing is being
+chosen between — the surrounding product answered the questions a round would ask, and
+this design's job is to obey them. Its opposite is **dialling**, also one design and
+arriving from the other direction: descending out of a round that already happened, the
+question still open, the manifest generous.
+
+Not **maquette** or **cartoon**, which fit the metaphor better and would need a gloss at
+every use. Not **extending** or **placing** for a fitting: the first describes the
+codebase rather than the design, and the second names only the case that is a comparison.
+`templates/skill/references/prototype.md` and `templates/skill/references/comparing.md`
+are the operative accounts.
+
 ## The proof
 
 `.atelier/proof/` is a flat directory of `.tsx` files. Each imports a component the source

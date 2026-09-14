@@ -71,6 +71,14 @@ The same applies inside an open-space study once something gets decided. When th
 palette is settled, the accent stops being a `color` picker and becomes a constant; what
 survives as a knob is only what is still in the air.
 
+**A prototype's manifest is its spine, not its states.** One design at full fidelity,
+built to be clicked, has dozens of interactions, and a knob on each of them is a panel
+with the spine buried in it. So the manifest holds which screen you are on and anything
+that changes what the screen is *for*; every other interaction is ordinary `useState`,
+however many there are. That is this section's rule rather than an exception to it — the
+question is *what is this like to use*, and nobody is being asked to choose a hover state.
+`prototype.md` is the whole account, including what local state costs.
+
 
 ## Control types
 
