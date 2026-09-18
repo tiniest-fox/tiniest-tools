@@ -35,8 +35,8 @@ export type MenuOption<T> = {
    * label-and-value split the cells use, turned on its side.
    *
    * Only worth a word when the rows differ in more than which one is on:
-   * picking a viewport is picking a viewport, but picking a worktree either
-   * follows a gallery that is up or waits for one to start.
+   * picking a viewport is picking a viewport, but a worktree's new tab either
+   * lands on a gallery that is up or waits for one to start.
    */
   note?: string
   /**
