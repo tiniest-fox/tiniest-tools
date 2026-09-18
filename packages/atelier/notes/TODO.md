@@ -379,3 +379,17 @@ the file; these two modes still read exactly like a picture of the whole thing.
 long list comes back short. Settle it by taking those clips with `fullPage` the way the
 `--full` ceiling clip is taken in `src/cli/shot.ts`, and reading the picture that comes
 back.
+
+## A worktree's gallery opened from another checkout draws that checkout's chrome
+
+The Worktree cell starts a gallery for a checkout that has none by running the *current*
+checkout's `bin/atelier.ts dev` with the other checkout's `.atelier/` as its directory.
+`findRunning` then answers for it, because identity is the `.atelier/` path — so an
+`atelier dev` run inside the worktree says *already running* and stops. The gallery is
+real and the designs are the worktree's, but `app/` is the checkout that opened it, which
+for a branch changing the chrome is exactly the wrong one, and nothing on screen or in the
+banner says so. Found while proving the state-knob panel: the panes were unchanged until
+the gallery was stopped by pid and restarted from the worktree's own `bin/`.
+
+**Settles when:** a second trak changes the chrome and proves it against a gallery the
+Worktree cell started, or `whoami` grows a field naming the `bin/` that is serving.

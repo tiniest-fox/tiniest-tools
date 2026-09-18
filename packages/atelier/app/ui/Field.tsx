@@ -151,6 +151,10 @@ export function Field({ name, control, value, onChange, open, onToggle, mark: gl
       data-kind={control.type}
       data-unset={unset || undefined}
       data-optional={optional || undefined}
+      // On the row itself, never a wrapper: `tweaks.css` lays a row out with
+      // `.at-tweaks__knobs > .at-field`, and an element in between drops the label
+      // gutter, the edge-to-edge hairline and the toggle's exception.
+      data-state={control.state === true || undefined}
     >
       <div className="at-field__head">
         {/* Inside the label, not beside it: as a sibling on the line the mark was
