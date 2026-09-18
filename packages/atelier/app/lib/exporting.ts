@@ -10,9 +10,9 @@ import { isRecord } from './json'
  * download is not a question — it is a link the export answer carries, and the
  * browser is pointed at it.
  *
- * Each rejects with what the server said, the way `openWorktree` does: the
- * control keeps the message on screen until it is dismissed, so a generic one
- * would be the thing a person reads.
+ * Each rejects with what the server said: the control keeps the message on
+ * screen until it is dismissed, so a generic one would be the thing a person
+ * reads.
  */
 
 /** One design the file carries, and what this browser holds for it. */

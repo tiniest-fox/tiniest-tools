@@ -75,13 +75,12 @@ export type SpineProps = {
    * contains a collection contains a study, and the strip read outside-in. A
    * column has no such reading, and what it does have is a bottom — where every
    * tool puts the thing that is about *your session* rather than about the
-   * material. Picking one leaves this gallery for another origin, which is the
-   * only control here that does not navigate within the tool.
+   * material. Picking one opens another origin in a new tab, which is the only
+   * control here that does not navigate within the tool.
    */
   worktrees: MenuOption<string>[]
   worktree: string
   worktreeLabel: string
-  onWorktree: (root: string) => void
 }
 
 export function Spine({
@@ -96,7 +95,6 @@ export function Spine({
   worktrees,
   worktree,
   worktreeLabel,
-  onWorktree,
 }: SpineProps) {
   const menu = useMenu()
 
@@ -216,16 +214,13 @@ export function Spine({
           />
           {/* No wrapper. `Dropdown` positions itself, so a positioned box around it
               only gives it something new to hang below — `spine.css` re-points the
-              menu instead, sideways and bottom-aligned to this slot. */}
+              menu instead, sideways and bottom-aligned to this slot.
+
+              Nothing to do on select but close: every row that goes anywhere is a
+              link, and the browser is already taking it there — in a new tab, so
+              this gallery stays where it was. */}
           {menu.open === 'worktree' && (
-            <Dropdown
-              options={worktrees}
-              value={worktree}
-              onSelect={(root) => {
-                onWorktree(root)
-                menu.close()
-              }}
-            />
+            <Dropdown options={worktrees} value={worktree} onSelect={() => menu.close()} />
           )}
         </div>
       )}

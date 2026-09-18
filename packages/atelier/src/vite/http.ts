@@ -25,16 +25,36 @@ export function sendJson(res: ServerResponse, status: number, body: unknown): vo
 }
 
 /**
+ * A sentence, for a route the browser navigates to rather than fetches from.
+ *
+ * JSON is right when a script is going to read the answer; it is wrong when a
+ * person is, in a tab that has nothing else to show — `{"ok":false,"error":…}`
+ * is the sentence wearing brackets.
+ */
+export function sendText(res: ServerResponse, status: number, text: string): void {
+  res.statusCode = status
+  res.setHeader('content-type', 'text/plain; charset=utf-8')
+  res.end(text)
+}
+
+/**
  * Why this request is not the gallery's own, or null when it is.
  *
  * Any page open in the browser can POST to a dev server on localhost, and a
  * `text/plain` body is a simple request the browser sends with no preflight —
  * so a route that starts a build, or publishes a round, cannot take the body on
- * trust. The browser says where a request came from in two headers it will not
+ * trust. A GET that starts a process — the checkout switcher's link — has the
+ * same exposure by a different door: an image tag or a pasted address reaches
+ * it as easily as a fetch does. The browser says where a request came from in two headers it will not
  * let a page forge: `Origin` on every cross-origin POST, and `Sec-Fetch-Site` on
  * everything. Either one naming somewhere other than this server is a refusal.
  * A request carrying neither — `curl`, a script — is a person at their own
  * machine, and passes.
+ *
+ * `Sec-Fetch-Site: none` is refused too, and on purpose: it is what the browser
+ * sends for an address typed, pasted, bookmarked or restored — a navigation no
+ * page asked for. The switcher's link is reached by clicking it in the gallery,
+ * which the browser marks `same-origin`.
  */
 export function foreign(req: IncomingMessage): string | null {
   const site = req.headers['sec-fetch-site']
@@ -53,11 +73,16 @@ export function foreign(req: IncomingMessage): string | null {
 
 /**
  * Refuses a request from another origin with a 403, and says whether it did —
- * the one line a POST route runs before it reads its body.
+ * the one line a route with side effects runs before it reads anything.
  */
 export function refuseForeign(req: IncomingMessage, res: ServerResponse): boolean {
   const why = foreign(req)
   if (why === null) return false
-  sendJson(res, 403, { ok: false, error: `refused: ${why} — only the gallery may ask for this` })
+  const error = `refused: ${why} — only the gallery may ask for this`
+  // A navigation — the switcher's address pasted into a tab — is read by a
+  // person, and a sentence in brackets is not the sentence. Everything else that
+  // reaches here is a script, which wants the JSON.
+  if (req.headers['sec-fetch-dest'] === 'document') sendText(res, 403, error)
+  else sendJson(res, 403, { ok: false, error })
   return true
 }

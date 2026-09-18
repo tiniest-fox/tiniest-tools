@@ -35,8 +35,8 @@ export type MenuOption<T> = {
    * label-and-value split the cells use, turned on its side.
    *
    * Only worth a word when the rows differ in more than which one is on:
-   * picking a viewport is picking a viewport, but picking a worktree either
-   * follows a gallery that is up or waits for one to start.
+   * picking a viewport is picking a viewport, but a worktree's new tab either
+   * lands on a gallery that is up or waits for one to start.
    */
   note?: string
   /**
@@ -54,6 +54,16 @@ export type MenuOption<T> = {
    * labels and nothing else, so a list of branch names stops lining up.
    */
   tag?: { icon: GlyphName; text: string; title: string }
+  /**
+   * Somewhere to go, when choosing this row means leaving this gallery.
+   *
+   * A row with one is drawn as a link and opens in a new tab: the checkout list
+   * is the only user, and another checkout's gallery is another origin, so the
+   * row you clicked in has to stay where it is — and a real address is what
+   * makes cmd-click, middle-click, hover and drag all do what the browser does.
+   * `onSelect` still fires, so the menu closes the way it does for a button.
+   */
+  href?: string
 }
 
 export type CellProps = {

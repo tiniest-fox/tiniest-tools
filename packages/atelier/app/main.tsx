@@ -35,7 +35,7 @@ import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
 import { exported } from './lib/exported'
 import type { ExportTarget } from './lib/exporting'
-import { fetchWorktrees, openWorktree, type Worktree } from './lib/worktrees'
+import { fetchWorktrees, openHref, type Worktree } from './lib/worktrees'
 import { CATALOGUE } from './lib/frameUrl'
 import { entryMarks, entryValues, hasWrapper } from './lib/catalogue'
 import {
@@ -1268,7 +1268,7 @@ function App() {
   }, [passLines, reloadNotes, say])
 
   /*
-   * The other checkouts, and going to one.
+   * The other checkouts, each a link to its gallery.
    *
    * Refetched on focus as well as at mount, because the list has a second author:
    * a gallery can be started or stopped in a terminal, and a worktree added or
@@ -1276,11 +1276,12 @@ function App() {
    * honest moment to ask again.
    *
    * Staleness here is cosmetic by construction. It only changes the word on the
-   * row — the server re-probes before it starts anything, so a row that says
-   * "start" over a gallery someone has since brought up attaches to that one.
+   * row — every row links to this server's `open` route, which re-probes before
+   * it starts anything, so a row that says "start" over a gallery someone has
+   * since brought up attaches to that one. Nothing here waits on the boot: the
+   * link opens a new tab and the redirect lands there.
    */
   const [worktrees, setWorktrees] = useState<Worktree[]>([])
-  const [opening, setOpening] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -1302,9 +1303,11 @@ function App() {
   const worktreeOptions = worktrees.map((wt) => ({
     label: wt.branch,
     value: wt.root,
+    // The current checkout is a plain row: there is nowhere for it to go.
+    href: wt.current ? undefined : openHref(wt.root),
     // What the row would do, not what it is: the interesting difference between
-    // two checkouts here is whether picking one is a navigation or a wait.
-    note: wt.current ? undefined : opening === wt.root ? 'starting' : wt.url ? 'live' : 'start',
+    // two checkouts here is whether the new tab lands at once or waits for a boot.
+    note: wt.current ? undefined : wt.url ? 'live' : 'start',
     /*
      * What is waiting there, and half the reason the row exists: `switchable`
      * keeps a checkout that holds proofs even when its rounds are all main's, so
@@ -1321,32 +1324,7 @@ function App() {
             title: `${wt.proofs} file${wt.proofs === 1 ? '' : 's'} in .atelier/proof/`,
           }
         : undefined,
-    // While one is starting, the others are held rather than removed — the same
-    // rule the rail follows everywhere else.
-    disabled: opening !== null,
   }))
-
-  const goWorktree = (root: string): void => {
-    const target = worktrees.find((wt) => wt.root === root)
-    if (target === undefined || target.current) return
-
-    if (target.url !== null) {
-      window.location.href = target.url
-      return
-    }
-
-    setOpening(root)
-    say(`Starting the gallery for ${target.branch}…`)
-    openWorktree(root).then(
-      (gallery) => {
-        window.location.href = gallery
-      },
-      (err: unknown) => {
-        setOpening(null)
-        say(err instanceof Error ? err.message : `Could not open ${target.branch}`, 'error')
-      },
-    )
-  }
 
   const copyPrompt = () => {
     // Named `ref` rather than `round`: the round itself is already in scope, and
@@ -1496,7 +1474,6 @@ function App() {
         worktrees={worktreeOptions}
         worktree={here?.root ?? ''}
         worktreeLabel={here?.branch ?? '—'}
-        onWorktree={goWorktree}
       />
       <Header
         screen={screen}
