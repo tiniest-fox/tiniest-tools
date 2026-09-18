@@ -43,7 +43,7 @@ import {
 } from '../lib/paths.ts'
 import { listWorktrees, liveWorktrees } from '../lib/worktrees.ts'
 import { mountExportRoutes } from './exportRoutes.ts'
-import { readBody, sendJson } from './http.ts'
+import { readBody, refuseForeign, sendJson, sendText } from './http.ts'
 
 /**
  * The catalogue is surveyed once and the result held, not walked per manifest rebuild.
@@ -940,34 +940,46 @@ async function worktreesRoute(dir: string, res: ServerResponse): Promise<void> {
 }
 
 /**
- * Open the gallery for another checkout, starting it if it is not up.
+ * Send the browser to the gallery for another checkout, starting it if it is
+ * not up.
  *
- * **The requested path is checked against the list, never trusted.** Any page in
- * the browser can POST to a dev server on localhost, and the hook behind this
- * starts a process — so the only paths reachable through it are the checkouts
- * this repository already has, each of which already holds an `.atelier/`. A
- * path that is not one of them is a 404 rather than an error, because from the
- * caller's side there is nothing there.
+ * **A redirect, because the switcher's rows are links.** The row's `href` is
+ * this address, and a link's address is a GET: the click opens a new tab, that
+ * tab asks here, and whatever waiting a boot costs happens there — the gallery
+ * you clicked in never blocks, and cmd-click and middle-click work because the
+ * browser is doing the opening rather than a script. It also answers a question
+ * a URL in the `href` could not: the list of checkouts is allowed to be stale,
+ * and a stale row pointing here still attaches to whatever is actually running.
+ *
+ * **The requested path is checked against the list, never trusted.** Anything
+ * that can reach a dev server on localhost can send a GET, and the hook behind
+ * this starts a process — so the only paths reachable through it are the
+ * checkouts this repository already has, each of which already holds an
+ * `.atelier/`. A path that is not one of them is a 404 rather than an error,
+ * because from the caller's side there is nothing there. `refuseForeign` runs
+ * before this, so the request has already been shown to be the gallery's own.
  *
  * `listWorktrees` and not `switchable`: which rows the switcher *offers* is a
  * display decision that moves as work lands, and a page held open across that
  * change should still be able to open the row it is showing. What is checked
  * here is the thing that has to be true — that the path is a checkout of this
  * repository — and that does not move.
+ *
+ * Failures are a sentence rather than JSON: the reader is a person in a tab
+ * that shows nothing else.
  */
 async function openRoute(
   dir: string,
   openWorktree: OpenWorktree,
-  req: IncomingMessage,
+  root: string,
   res: ServerResponse,
 ): Promise<void> {
   try {
-    const root = (await readBody(req, 'open'))['root']
-    if (typeof root !== 'string') throw new Error('open body needs a root')
+    if (root === '') throw new Error('open needs a root: /__atelier/open?root=<checkout>')
 
     const known = listWorktrees(dir).find((wt) => wt.root === root)
     if (known === undefined) {
-      sendJson(res, 404, { ok: false, error: `not a worktree of this repository: ${root}` })
+      sendText(res, 404, `not a worktree of this repository: ${root}`)
       return
     }
 
@@ -976,9 +988,13 @@ async function openRoute(
       throw new Error('this gallery cannot start another — run `atelier dev` in that worktree')
     }
 
-    sendJson(res, 200, { ok: true, url: await pending })
+    // 302 and not 301: the browser may cache a permanent redirect, and where a
+    // checkout's gallery is can change between one click and the next.
+    res.statusCode = 302
+    res.setHeader('location', await pending)
+    res.end()
   } catch (err) {
-    sendJson(res, 500, { ok: false, error: messageOf(err) })
+    sendText(res, 500, messageOf(err))
   }
 }
 
@@ -1340,8 +1356,8 @@ function mountRoutes(
    *
    * A gallery is bound to one checkout — see `src/lib/worktrees.ts` — so the
    * chrome switches between galleries rather than merging them, and these two
-   * routes are the whole of what it needs: which checkouts there are, and the
-   * URL of the one you picked.
+   * routes are the whole of what it needs: which checkouts there are, and a
+   * way across to the one you picked.
    */
   server.middlewares.use('/__atelier/worktrees', (req, res, next) => {
     if (req.method !== 'GET') {
@@ -1350,13 +1366,18 @@ function mountRoutes(
     }
     void worktreesRoute(dir, res)
   })
+  // A GET, because it is the switcher's `href`. `?root=`, read the way `why`
+  // below reads `?d=`. Guarded, because an address that starts a process is
+  // reachable by anything that can make the browser navigate — and a pasted or
+  // bookmarked copy of it is refused for the same reason, by design.
   server.middlewares.use('/__atelier/open', (req, res, next) => {
-    if (req.method !== 'POST') {
+    if (req.method !== 'GET') {
       next()
       return
     }
-    // Answers its own failures with a 500 body, like `save` above.
-    void openRoute(dir, openWorktree, req, res)
+    if (refuseForeign(req, res)) return
+    const root = new URL(req.url ?? '', 'http://localhost').searchParams.get('root') ?? ''
+    void openRoute(dir, openWorktree, root, res)
   })
   // What the frame cannot see for itself — see `whyRoute`. `?d=`, the same
   // spelling the preview route uses for the same thing.

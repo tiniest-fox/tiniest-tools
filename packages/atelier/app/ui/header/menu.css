@@ -51,6 +51,10 @@
   color: var(--ink-dim);
   text-align: left;
   white-space: nowrap;
+  /* A row is a link when it leads out of this gallery, and it has to read as
+     the same row as the buttons beside it. */
+  text-decoration: none;
+  box-sizing: border-box;
 }
 
 .at-menu__item:last-child {

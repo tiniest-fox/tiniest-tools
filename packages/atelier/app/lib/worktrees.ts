@@ -12,7 +12,7 @@ import { isRecord } from './json'
  * `src/lib/worktrees.ts` for the half that knows why.
  */
 export type Worktree = {
-  /** The checkout's root. Also the handle `open` takes — the server validates it. */
+  /** The checkout's root. Also what `openHref` names — the server validates it. */
   root: string
   /** The branch checked out there, or a short sha when detached. */
   branch: string
@@ -33,8 +33,9 @@ export type Worktree = {
    * Always null for `current`, whose URL is `location.origin` and does not need
    * asking for. Stale the moment it arrives — a gallery can be started or
    * stopped in a terminal — and that is affordable because it only ever changes
-   * what the row *says*: `open` re-checks on the server, so a stale "start"
-   * attaches to what is already there rather than duplicating it.
+   * what the row *says*, never where it goes: the row links to `openHref`, and
+   * the server behind that re-checks, so a stale "start" attaches to what is
+   * already there and a stale "live" is not a link to a port nobody is on.
    */
   url: string | null
 }
@@ -86,24 +87,14 @@ export async function fetchWorktrees(): Promise<Worktree[]> {
 }
 
 /**
- * The URL of that checkout's gallery, starting one if it has none.
+ * The address a checkout's row links to: this gallery's own route, which attaches
+ * to that checkout's gallery or starts one and then redirects.
  *
- * Rejects with what the server said rather than a generic failure: the two ways
- * this goes wrong — no `.atelier` there, or a child that died on the way up —
- * are both things the message can name and the caller cannot guess.
+ * Never the other gallery's URL, even when `url` says it is up. This list is
+ * allowed to be stale, and a stale URL in an `href` is a link to a dead port —
+ * where a stale word beside it is only briefly wrong. The route re-checks at
+ * the moment of the click, which is the only moment that matters.
  */
-export async function openWorktree(root: string): Promise<string> {
-  const answer: unknown = await fetch('/__atelier/open', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ root }),
-  }).then((res) => res.json())
-
-  if (!isRecord(answer)) throw new Error('the gallery answered with something unreadable')
-  const url = answer['url']
-  if (answer['ok'] !== true || typeof url !== 'string') {
-    const said = answer['error']
-    throw new Error(typeof said === 'string' ? said : 'could not open that worktree')
-  }
-  return url
+export function openHref(root: string): string {
+  return `/__atelier/open?root=${encodeURIComponent(root)}`
 }
