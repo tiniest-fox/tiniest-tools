@@ -9,6 +9,15 @@ export type ScalarValue = string | number | boolean
 
 export type Values = Record<string, ScalarValue | Record<string, ScalarValue>>
 
+/**
+ * What the frame's `?s=` accepts, which is one value wider than `Values`: `null`
+ * is a knob deliberately not sent — an `optional` knob the panel switched off —
+ * and `app/lib/controls.ts`'s `propsOf` leaves it off the props for it. The CLI
+ * never writes one from `--set`, but a saved file holds them and a comparison
+ * against the saved state has to send them through rather than drop them.
+ */
+export type Wire = Record<string, ScalarValue | null | Record<string, ScalarValue | null>>
+
 function isScalar(value: unknown): value is ScalarValue {
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
 }
@@ -43,7 +52,7 @@ export function parseValues(raw: unknown): Values {
 }
 
 /** Matches app/lib/state.ts so a CLI-built URL and a panel-built URL agree. */
-export function encodeValues(values: Values): string {
+export function encodeValues(values: Wire): string {
   return Buffer.from(JSON.stringify(values), 'utf8')
     .toString('base64')
     .replace(/\+/g, '-')

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Browser } from 'playwright'
 import { asList, asString, parseArgs } from '../lib/args.ts'
-import { overridesFrom, type ScalarValue, type Values } from '../lib/encode.ts'
+import { overridesFrom, type ScalarValue, type Wire } from '../lib/encode.ts'
 import { isRecord } from '../lib/json.ts'
 import { currentDay, requireAtelierDir, resolveRef, discover } from '../lib/paths.ts'
 import { startServer } from '../vite/server.ts'
@@ -179,9 +179,9 @@ function report(
   // Knobs, not entries. `Object.keys(kept)` counts a scope once, so a design with
   // 29 knobs under 9 scopes reported "9 knobs became constants" — a number that
   // was wrong in the same direction every time and looked plausible.
-  const froze =
-    Object.keys(about.knobs).filter((key) => (key.split('.')[0] ?? key) in about.kept).length -
-    live.length
+  const froze = Object.entries(about.knobs).filter(
+    ([key, knob]) => !knob.state && (key.split('.')[0] ?? key) in about.kept,
+  ).length
   console.log(
     `  ${froze} ${froze === 1 ? 'knob became a constant' : 'knobs became constants'};` +
       ` the panel has nothing left to offer.`,
@@ -257,25 +257,29 @@ async function compare(
 }
 
 /**
- * The saved values narrowed to what `--set` can express.
+ * The saved values narrowed to what the frame's `?s=` can carry.
  *
- * A saved file is JSON and could hold anything; a knob value is a scalar or a
- * scope of them. Anything else was never a knob, so dropping it loses nothing
- * and keeps the comparison honest about what it drove the design with.
+ * A saved file is JSON and could hold anything; a knob value is a scalar, `null`
+ * for a knob deliberately not sent, or a scope of those. Anything else was never
+ * a knob, so dropping it loses nothing and keeps the comparison honest about what
+ * it drove the design with. `null` goes through on purpose: an earlier version
+ * dropped it, so the design was compared at the knob's *default* while the
+ * picked copy correctly started with the knob absent, and the census reported a
+ * difference the file did not have.
  */
-function scalarsOf(values: Record<string, unknown>): Values {
-  const out: Values = {}
+function scalarsOf(values: Record<string, unknown>): Wire {
+  const out: Wire = {}
   for (const [key, value] of Object.entries(values)) {
-    if (isScalar(value)) out[key] = value
+    if (isScalar(value) || value === null) out[key] = value
     else if (isRecord(value)) out[key] = scopeOf(value)
   }
   return out
 }
 
-function scopeOf(value: Record<string, unknown>): Record<string, ScalarValue> {
-  const scope: Record<string, ScalarValue> = {}
+function scopeOf(value: Record<string, unknown>): Record<string, ScalarValue | null> {
+  const scope: Record<string, ScalarValue | null> = {}
   for (const [inner, held] of Object.entries(value)) {
-    if (isScalar(held)) scope[inner] = held
+    if (isScalar(held) || held === null) scope[inner] = held
   }
   return scope
 }
@@ -538,6 +542,13 @@ type Live = {
   free: boolean
   /** Whether a `useTweak` in the design writes it — the setter is only declared when one does. */
   written: boolean
+  /**
+   * Whether the design was handed a value at all. `propsOf` leaves an `optional`
+   * knob stored `null` off the props entirely, so the live copy starts at `null`
+   * and hands the component `undefined` until something writes it — the same
+   * absence the design was rendering with, never a default it was not.
+   */
+  sent: boolean
 }
 
 /**
@@ -547,6 +558,12 @@ type Live = {
  * standing, and it stays live in the picked file whether or not anything writes
  * it — a panel-only spine is still a spine. A scope left with nothing goes with
  * its knobs, so the frozen object never carries an empty scope.
+ *
+ * **Every state knob in the manifest is live, sent or not.** An earlier version
+ * skipped one the resolved props left out, and `writtenBy` had already accepted
+ * its `useTweak` call — so the call stayed in the generated file with the import
+ * stripped, and only the census drift said so. A knob the design writes has to
+ * come out of here, whatever kept it off the props.
  */
 function splitState(
   kept: Record<string, unknown>,
@@ -572,16 +589,19 @@ function splitState(
   const live: Live[] = []
   for (const key of state) {
     const [head, inner] = key.split('.')
-    if (head === undefined || !(head in kept)) continue
+    if (head === undefined) continue
     const held =
       inner === undefined ? saved[head] : isRecord(saved[head]) ? saved[head][inner] : null
+    const resolved = kept[head]
+    const sent = inner === undefined ? head in kept : isRecord(resolved) && inner in resolved
     const knob = knobs[key]
     live.push({
       path: key,
-      name: held ?? null,
+      name: sent ? (held ?? null) : null,
       options: differing(knob?.options ?? null),
       free: knob?.free === true,
       written: written.includes(key),
+      sent,
     })
   }
   return { frozen, live }
@@ -1037,9 +1057,10 @@ function liveBlock(pattern: string, held: string, live: Live[], frozen: string[]
 /** The expression a live knob's current name resolves to, as the component reads it. */
 function valueOf(knob: Live): string {
   const state = stateOf(knob.path)
-  if (knob.options === null) return state
+  if (knob.options === null) return knob.sent ? state : `${state} ?? undefined`
   const looked = `${optionsOf(knob.path)}[${state}]`
-  return knob.free ? `${looked} ?? ${state}` : looked
+  if (knob.free) return `${looked} ?? ${state}`
+  return knob.sent ? looked : `${state} === null ? undefined : ${looked}`
 }
 
 /**

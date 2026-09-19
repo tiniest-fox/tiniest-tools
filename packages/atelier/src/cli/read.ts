@@ -1,6 +1,6 @@
 import type { Browser, Page } from 'playwright'
 import { asList, asString, parseArgs } from '../lib/args.ts'
-import { encodeValues, overridesFrom, type Values } from '../lib/encode.ts'
+import { encodeValues, overridesFrom, type Wire } from '../lib/encode.ts'
 import { isRecord } from '../lib/json.ts'
 import {
   discover,
@@ -311,7 +311,7 @@ declare const document: {
 }
 
 type Ask = {
-  values: Values
+  values: Wire
   scope: string | null
   specimen: string | null
   css: string[]
