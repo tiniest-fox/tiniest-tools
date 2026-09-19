@@ -393,3 +393,16 @@ the gallery was stopped by pid and restarted from the worktree's own `bin/`.
 
 **Settles when:** a second trak changes the chrome and proves it against a gallery the
 Worktree cell started, or `whoami` grows a field naming the `bin/` that is serving.
+
+## `pick` refuses a wireframe because the kit writes its own knobs
+
+`WirePicker`, `WireSteps`, `WireOverlay` and `WireCheck` call `useTweak` inside
+`app/lib/wire.tsx`, on a path the design never names, so `pick` has no call in the
+design's source to turn into a setter. A picked wireframe would render and throw on the
+first click, which is the dead control `pick` exists to refuse — so it refuses the design,
+naming the parts. The state knobs the kit declares are exactly the ones `pick` now keeps
+live for a design that writes them itself; the kit is the one writer it cannot reach.
+
+**Trigger:** the first time someone wants a settled wireframe rather than a screenshot of
+one. Settle it by giving the picked file a `TweakContext` binding whose writer lands in
+the design's `useState`, or by the kit parts taking an `onChange` the design can hand them.

@@ -6,7 +6,7 @@ import { overridesFrom, type ScalarValue, type Values } from '../lib/encode.ts'
 import { isRecord } from '../lib/json.ts'
 import { currentDay, requireAtelierDir, resolveRef, discover } from '../lib/paths.ts'
 import { startServer } from '../vite/server.ts'
-import { launch, readManifest, readResolved } from './manifest.ts'
+import { type Knob, launch, readManifest, readResolved } from './manifest.ts'
 import { readDesign, type ReadReport } from './read.ts'
 
 /**
@@ -95,14 +95,27 @@ export async function pick(argv: string[], cwd: string): Promise<void> {
 
   const kept = only === null ? resolved : narrow(resolved, manifest.scopes, only)
   const dropped = Object.keys(resolved).filter((key) => !(key in kept))
+  const saved = chosenNames(manifest.knobs, values)
 
-  const written = write(design.basename, source, kept, {
+  /*
+   * A specimen sheet freezes its state knobs with the rest, and that is the one
+   * place the rule bends. Its `render` bodies are left as written and read a
+   * module constant, so there is no component body to hold a `useState` — and a
+   * state knob nothing writes is frozen without loss, because nothing moves it.
+   * One that *is* written is refused above, by `refuseUnsupported`.
+   */
+  const { frozen, live } = drawsSpecimens(source)
+    ? { frozen: kept, live: [] }
+    : splitState(kept, saved, manifest.knobs, writtenBy(source, design.basename, manifest.knobs))
+
+  const written = write(design.basename, source, frozen, {
     dir,
     study,
     sourceDir: round.dir,
     sourceRound: round.id,
     add: flags['add'] === true,
-    saved: chosenNames(manifest.knobs, values),
+    saved,
+    live,
     only,
     settled: valueSource !== null,
     from: `${round.id}/${design.basename}`,
@@ -124,16 +137,58 @@ export async function pick(argv: string[], cwd: string): Promise<void> {
    */
   const drift = await compare(dir, design.id, written.designId, values, only)
 
+  report(cwd, written, {
+    design: design.name,
+    knobs: manifest.knobs,
+    kept,
+    live,
+    only,
+    dropped,
+    from: `${round.id}/${design.basename}`,
+    valueSource,
+  })
+
+  if (drift.length > 0) {
+    console.log()
+    console.log(`  ! it does not render what the design rendered — ${drift.length} differences:`)
+    for (const line of drift) console.log(`      ${line}`)
+    console.log(`    The file is written. Read it before trusting it.`)
+  }
   console.log()
-  console.log(`  picked ${design.name} — ${path.relative(cwd, written.file)}`)
+}
+
+/** What was written and what became of each knob, printed for the person who ran it. */
+function report(
+  cwd: string,
+  written: Written,
+  about: {
+    design: string
+    knobs: Record<string, Knob>
+    kept: Record<string, unknown>
+    live: Live[]
+    only: string | null
+    dropped: string[]
+    from: string
+    valueSource: string | null
+  },
+): void {
+  const { live, only, dropped } = about
+  console.log()
+  console.log(`  picked ${about.design} — ${path.relative(cwd, written.file)}`)
   console.log()
   // Knobs, not entries. `Object.keys(kept)` counts a scope once, so a design with
   // 29 knobs under 9 scopes reported "9 knobs became constants" — a number that
   // was wrong in the same direction every time and looked plausible.
-  const froze = Object.keys(manifest.knobs).filter(
-    (key) => (key.split('.')[0] ?? key) in kept,
-  ).length
+  const froze =
+    Object.keys(about.knobs).filter((key) => (key.split('.')[0] ?? key) in about.kept).length -
+    live.length
   console.log(`  ${froze} knobs became constants; the panel has nothing left to offer.`)
+  if (live.length > 0) {
+    console.log(
+      `  ${live.length} state ${live.length === 1 ? 'knob is' : 'knobs are'} live — ` +
+        `useState from the saved value: ${live.map((knob) => knob.path).join(', ')}.`,
+    )
+  }
   if (only !== null) {
     console.log(
       `  Kept the ${only} specimen alone` +
@@ -152,20 +207,12 @@ export async function pick(argv: string[], cwd: string): Promise<void> {
   console.log(`  Look at it:  atelier dev  →  ?d=${written.designId}`)
   console.log()
   console.log(
-    valueSource === null
-      ? `  Derived from ${round.id}/${design.basename}, at the manifest defaults —\n` +
+    about.valueSource === null
+      ? `  Derived from ${about.from}, at the manifest defaults —\n` +
           `  nothing was saved for this design, so no value here was chosen by anyone.`
-      : `  Derived from ${round.id}/${design.basename} and ${path.relative(cwd, valueSource)}.`,
+      : `  Derived from ${about.from} and ${path.relative(cwd, about.valueSource)}.`,
   )
   console.log(`  Regenerate it rather than editing it.`)
-
-  if (drift.length > 0) {
-    console.log()
-    console.log(`  ! it does not render what the design rendered — ${drift.length} differences:`)
-    for (const line of drift) console.log(`      ${line}`)
-    console.log(`    The file is written. Read it before trusting it.`)
-  }
-  console.log()
 }
 
 /**
@@ -312,21 +359,36 @@ function valuesFor(
 }
 
 /**
- * The two shapes this cannot freeze, refused by name rather than mangled.
+ * The shapes this cannot freeze, refused by name rather than mangled.
  *
- * `useTweak` is the sharper one: it writes a knob back from inside the design, so
- * a design with a live tab strip in it would keep the strip and lose the moving —
- * it would render, look right, and do nothing. That is the failure this repo
- * already named, and it is worth an error rather than a note in the header.
+ * Every one of them is a control that would keep drawing and stop moving — the
+ * failure `notes/2026-07/silent-failure.md` records, and worth an error rather
+ * than a note in the header. What can be refused before the design is rendered
+ * is refused here; a `useTweak` call in a design that draws one thing needs the
+ * manifest to say which knob it writes, and `writtenBy` judges those.
  */
 function refuseUnsupported(lines: string[], basename: string): void {
-  if (lines.some((line) => /\buseTweak\b/.test(line) && !line.trim().startsWith('*'))) {
+  /*
+   * The wireframe kit's parts write their knobs themselves — `WirePicker` calls
+   * `useTweak(`${scope}.value`)` inside `app/lib/wire.tsx` — so the design's
+   * source never names the path and nothing here can hand the part a setter.
+   * `references/prototype.md` already says not to pick a prototype; this is the
+   * error that says why, on the design that tries.
+   */
+  const parts = importedFrom(lines, 'atelier').filter((name) => WRITING_PARTS.test(name))
+  if (parts.length > 0) {
     throw new Error(
-      `${basename} calls useTweak, so a knob is a control inside the design.\n` +
+      `${basename} draws ${parts.join(', ')}, which ${parts.length === 1 ? 'writes' : 'write'} a knob from inside the kit.\n` +
         `  Freezing it would leave a control that renders and does not move.`,
     )
   }
   if (drawsSpecimens(lines)) {
+    if (calls(lines).length > 0) {
+      throw new Error(
+        `${basename} calls useTweak inside a specimen sheet.\n` +
+          `  A specimen's render reads a frozen constant, so there is nowhere for a live knob to go.`,
+      )
+    }
     const named = lines.filter((line) => RENDER_RE.test(line))
     const anonymous = named.filter((line) => !/render:\s*\(\s*\w+\s*\)/.test(line))
     if (anonymous.length > 0) {
@@ -342,6 +404,190 @@ function refuseUnsupported(lines: string[], basename: string): void {
       `${basename} has neither \`specimens\` nor an \`export default function\` to rewrite.`,
     )
   }
+}
+
+/** The kit parts that write a knob themselves, by the names a design imports. */
+const WRITING_PARTS = /^Wire(?:Overlay|Steps|Picker|Check)$/
+
+/**
+ * The names a design imports from one module, however many lines the statement
+ * takes — a kit import lists a dozen parts and the formatter breaks it one per
+ * line, so a single-line match sees `import {` and nothing else.
+ */
+function importedFrom(lines: string[], module: string): string[] {
+  const names: string[] = []
+  let statement: string[] | null = null
+  for (const line of lines) {
+    if (statement === null && /^import\b/.test(line)) statement = []
+    if (statement === null) continue
+    statement.push(line)
+    const from = /\bfrom\s+'([^']*)'/.exec(line)
+    if (from === null && !/^import\s+'[^']*'/.test(line)) continue
+    if (from?.[1] === module) {
+      const inner = /\{([^}]*)\}/.exec(statement.join(' '))?.[1] ?? ''
+      names.push(
+        ...inner
+          .split(',')
+          .map((part) =>
+            part
+              .trim()
+              .replace(/^type\s+/, '')
+              .replace(/\s+as\s+\w+$/, ''),
+          )
+          .filter((part) => part !== ''),
+      )
+    }
+    statement = null
+  }
+  return names
+}
+
+/** A `useTweak(` call, however its argument is written. */
+const CALL_RE = /\buseTweak\s*\(/
+
+/** A call whose argument is one string literal — the only kind that names its knob. */
+const LITERAL_CALL_RE = /\buseTweak\s*\(\s*(['"])([^'"]*)\1\s*\)/g
+
+/** Every line that calls `useTweak` as code, rather than mentioning it in a comment. */
+function calls(lines: string[]): { line: number; text: string }[] {
+  return lines
+    .map((text, line) => ({ text, line }))
+    .filter(({ text }) => CALL_RE.test(text) && !/^\s*(?:\*|\/\/)/.test(text))
+}
+
+/**
+ * The knobs the design writes, refusing any `useTweak` call this cannot turn
+ * into a setter.
+ *
+ * Read statically, because `pick` never clicks. Which knob a call names is only
+ * knowable at runtime when the argument is built there, so a call whose argument
+ * is not one string literal is refused rather than guessed at — and refused with
+ * its own message, because *assuming* it is state is how a frozen output knob
+ * would ship under a control that still looks live. A written knob has to be a
+ * state knob, since freezing an output knob under a switch that writes it is the
+ * dead control this command exists to refuse; and the call has to sit in the
+ * default export, because that is the only body the setter is declared in.
+ */
+function writtenBy(source: string[], basename: string, knobs: Record<string, Knob>): string[] {
+  const [sigStart, sigEnd] = signatureRange(source)
+  const end = bodyEnd(source, sigEnd)
+  const written = new Set<string>()
+  for (const { line, text } of calls(source)) {
+    const at = `${basename}:${line + 1}`
+    if (CALL_RE.test(text.replace(LITERAL_CALL_RE, ''))) {
+      throw new Error(
+        `${at} calls useTweak with something other than a string literal,\n` +
+          `  so pick cannot tell which knob it writes. Name the path in the call.`,
+      )
+    }
+    if (line < sigStart || line > end) {
+      throw new Error(
+        `${at} calls useTweak outside the design's default export.\n` +
+          `  The setter is declared in the design's own body — call it there and pass the setter down.`,
+      )
+    }
+    for (const match of text.matchAll(LITERAL_CALL_RE)) {
+      const key = match[2] ?? ''
+      const knob = knobs[key]
+      if (knob === undefined) {
+        throw new Error(`${at} writes ${key}, which names no knob in the manifest.`)
+      }
+      if (!knob.state) {
+        throw new Error(
+          `${basename} writes ${key} through useTweak, and ${key} is an output knob.\n` +
+            `  Freezing it would leave a control that renders and does not move. If it is where\n` +
+            `  you were standing rather than a decision, mark it \`state: true\` in the manifest.`,
+        )
+      }
+      written.add(key)
+    }
+  }
+  return [...written]
+}
+
+/**
+ * The line closing the default export's body, counted from the brace after its
+ * parameters — `closes` cannot start on the signature's last line, because a
+ * destructured parameter list closes a brace there before the body opens one.
+ */
+function bodyEnd(source: string[], sigEnd: number): number {
+  const head = source[sigEnd] ?? ''
+  let depth = 0
+  for (let i = sigEnd; i < source.length; i += 1) {
+    const text = i === sigEnd ? head.slice(head.lastIndexOf(')') + 1) : (source[i] ?? '')
+    for (const ch of stripStrings(text)) {
+      if (ch === '{') depth += 1
+      else if (ch === '}') depth -= 1
+    }
+    if (depth <= 0 && i > sigEnd) return i
+  }
+  return source.length - 1
+}
+
+/** A state knob as the picked file holds it: live, starting from the name saved for it. */
+type Live = {
+  path: string
+  /** What state records — an option's *name* for a control that has options. */
+  name: unknown
+  /** Name → what the component receives, when the two differ for any option. */
+  options: Record<string, unknown> | null
+  /** A palette that admits a colour outside its options, which then resolves to itself. */
+  free: boolean
+  /** Whether a `useTweak` in the design writes it — the setter is only declared when one does. */
+  written: boolean
+}
+
+/**
+ * The resolved values with the state knobs taken out, and those knobs by name.
+ *
+ * An output knob freezes as a constant; a state knob is where the design was left
+ * standing, and it stays live in the picked file whether or not anything writes
+ * it — a panel-only spine is still a spine. A scope left with nothing goes with
+ * its knobs, so the frozen object never carries an empty scope.
+ */
+function splitState(
+  kept: Record<string, unknown>,
+  saved: Record<string, unknown>,
+  knobs: Record<string, Knob>,
+  written: string[],
+): { frozen: Record<string, unknown>; live: Live[] } {
+  const state = new Set(Object.keys(knobs).filter((key) => knobs[key]?.state === true))
+
+  const frozen: Record<string, unknown> = {}
+  for (const [head, value] of Object.entries(kept)) {
+    if (state.has(head)) continue
+    if (!isRecord(value)) {
+      frozen[head] = value
+      continue
+    }
+    const scope = Object.fromEntries(
+      Object.entries(value).filter(([inner]) => !state.has(`${head}.${inner}`)),
+    )
+    if (Object.keys(scope).length > 0) frozen[head] = scope
+  }
+
+  const live: Live[] = []
+  for (const key of state) {
+    const [head, inner] = key.split('.')
+    if (head === undefined || !(head in kept)) continue
+    const held =
+      inner === undefined ? saved[head] : isRecord(saved[head]) ? saved[head][inner] : null
+    const knob = knobs[key]
+    live.push({
+      path: key,
+      name: held ?? null,
+      options: differing(knob?.options ?? null),
+      free: knob?.free === true,
+      written: written.includes(key),
+    })
+  }
+  return { frozen, live }
+}
+
+/** The options map, when an option's name is not already what it resolves to. */
+function differing(options: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (options === null) return null
+  return Object.entries(options).some(([name, value]) => name !== value) ? options : null
 }
 
 /**
@@ -423,6 +669,7 @@ function write(
     only: string | null
     add: boolean
     saved: Record<string, unknown>
+    live: Live[]
     settled: boolean
     from: string
     designName: string
@@ -457,6 +704,7 @@ function write(
   const body = transform(source, {
     resolved,
     saved: place.saved,
+    live: place.live,
     from: place.from,
     settled: place.settled,
     only: place.only,
@@ -624,12 +872,17 @@ type Rewrite = {
   resolved: Record<string, unknown>
   /** The option names behind the resolved values, for the comments. */
   saved: Record<string, unknown>
+  /** The state knobs, which stay live rather than freezing. */
+  live: Live[]
   from: string
   settled: boolean
   only: string | null
 }
 
-function transform(source: string[], { resolved, saved, from, settled, only }: Rewrite): string {
+function transform(
+  source: string[],
+  { resolved, saved, live, from, settled, only }: Rewrite,
+): string {
   const skip = manifestRange(source)
 
   /*
@@ -655,9 +908,9 @@ function transform(source: string[], { resolved, saved, from, settled, only }: R
 
   const body = drawsSpecimens(source)
     ? specimenBody(source, skip, object, held, only)
-    : defaultBody(source, skip, object, held)
+    : defaultBody(source, skip, object, held, { live, frozen: Object.keys(resolved) })
 
-  return `${header(from, settled, held, neighbours(source))}\n${collapse(body).join('\n')}`
+  return `${header(from, settled, held, neighbours(source), live)}\n${collapse(body).join('\n')}`
 }
 
 /**
@@ -668,15 +921,31 @@ function transform(source: string[], { resolved, saved, from, settled, only }: R
  * destructures `meta: foot` because `meta` is already taken keeps doing exactly
  * that, and so does one with a nested pattern or a default — none of which this
  * has to understand, because it is not rewriting them.
+ *
+ * A state knob is the one thing that does not freeze. It becomes a `useState`
+ * at the top of the body, starting from the saved name, and the parameter list
+ * reads from the frozen object with that knob laid over it — so a control that
+ * wrote the knob through `useTweak` now calls the setter, and one that nobody
+ * writes still holds where the design was left standing.
  */
-function defaultBody(source: string[], skip: Span, object: string[], held: string): string[] {
+function defaultBody(
+  source: string[],
+  skip: Span,
+  object: string[],
+  held: string,
+  state: { live: Live[]; frozen: string[] },
+): string[] {
+  const { live } = state
   const [sigStart, sigEnd, name] = signatureRange(source)
   const pattern = destructure(source.slice(sigStart, sigEnd + 1).join('\n'))
   const block = [
     ...object,
+    ...live.flatMap((knob) => optionsBlock(knob)),
     ``,
     `export default function ${name}() {`,
-    `  const ${pattern} = ${held}`,
+    ...(live.length === 0
+      ? [`  const ${pattern} = ${held}`]
+      : liveBlock(pattern, held, live, state.frozen)),
   ]
 
   const out: string[] = []
@@ -687,8 +956,113 @@ function defaultBody(source: string[], skip: Span, object: string[], held: strin
       i = sigEnd
       continue
     }
-    out.push(shrinkImport(source[i] ?? ''))
+    out.push(
+      shrinkImport(source[i] ?? '').replace(LITERAL_CALL_RE, (whole, _quote, key: string) =>
+        live.some((knob) => knob.path === key) ? setterOf(key) : whole,
+      ),
+    )
   }
+  return live.length === 0 ? out : withUseState(out)
+}
+
+/** `nav.section` → `navSection`, the stem every name for a live knob is built on. */
+function stem(key: string): string {
+  return key
+    .split(/[^A-Za-z0-9]+/)
+    .filter((part) => part !== '')
+    .map((part, i) => (i === 0 ? part : part[0]?.toUpperCase() + part.slice(1)))
+    .join('')
+}
+
+/** The state variable, suffixed so it cannot shadow the knob the design already reads by name. */
+const stateOf = (key: string): string => `${stem(key)}State`
+const setterOf = (key: string): string =>
+  `set${stem(key)[0]?.toUpperCase() ?? ''}${stem(key).slice(1)}State`
+const optionsOf = (key: string): string => `${stem(key)}Options`
+
+/**
+ * The name → value map for a live knob whose options do not resolve to their
+ * own names. State records the name and the component receives the value, the
+ * same split `useTweak` documents — so the map is what keeps a click writing
+ * `pricing` while the page reads `Pricing`.
+ */
+function optionsBlock(knob: Live): string[] {
+  if (knob.options === null) return []
+  return [
+    ``,
+    `/** What \`${knob.path}\` hands the component for each name it can hold. */`,
+    `const ${optionsOf(knob.path)} = ${literal(knob.options, undefined, '')}`,
+  ]
+}
+
+/** The top of the body: one `useState` per live knob, then the parameter list over the frozen object. */
+function liveBlock(pattern: string, held: string, live: Live[], frozen: string[]): string[] {
+  const lines = [
+    `  // State knobs — where the design was left standing rather than what was`,
+    `  // settled. Held in \`useState\` from the saved value rather than frozen, so a`,
+    `  // control in the design can still move them.`,
+    ...live.map(
+      (knob) =>
+        `  const [${stateOf(knob.path)}${knob.written ? `, ${setterOf(knob.path)}` : ''}] = ` +
+        `useState(${literal(knob.name, undefined, '  ')})`,
+    ),
+    `  const ${pattern} = {`,
+    `    ...${held},`,
+  ]
+
+  const byHead = new Map<string, Live[]>()
+  for (const knob of live) {
+    const head = knob.path.split('.')[0] ?? knob.path
+    byHead.set(head, [...(byHead.get(head) ?? []), knob])
+  }
+  for (const [head, knobs] of byHead) {
+    const root = knobs.find((knob) => knob.path === head)
+    if (root !== undefined) {
+      lines.push(`    ${ident(head)}: ${valueOf(root)},`)
+      continue
+    }
+    const spread = frozen.includes(head) ? `...${held}.${head}, ` : ''
+    const inner = knobs
+      .map((knob) => `${ident(knob.path.split('.')[1] ?? '')}: ${valueOf(knob)}`)
+      .join(', ')
+    lines.push(`    ${ident(head)}: { ${spread}${inner} },`)
+  }
+  lines.push(`  }`)
+  return lines
+}
+
+/** The expression a live knob's current name resolves to, as the component reads it. */
+function valueOf(knob: Live): string {
+  const state = stateOf(knob.path)
+  if (knob.options === null) return state
+  const looked = `${optionsOf(knob.path)}[${state}]`
+  return knob.free ? `${looked} ?? ${state}` : looked
+}
+
+/**
+ * `useState` imported, alongside whatever the design already takes from React.
+ * Merged into an existing named import where there is one, so the file does not
+ * import React twice; added above the first import otherwise.
+ */
+function withUseState(lines: string[]): string[] {
+  const named = /^import\s+(?:\w+\s*,\s*)?\{([^}]*)\}\s+from\s+'react'/
+  const at = lines.findIndex((line) => named.test(line))
+  if (at >= 0) {
+    const line = lines[at] ?? ''
+    const names = (named.exec(line)?.[1] ?? '').split(',').map((part) => part.trim())
+    if (names.includes('useState')) return lines
+    return lines.map((held, i) =>
+      i === at
+        ? held.replace(
+            /\{[^}]*\}/,
+            `{ ${[...names.filter((n) => n !== ''), 'useState'].join(', ')} }`,
+          )
+        : held,
+    )
+  }
+  const first = lines.findIndex((line) => /^import\b/.test(line))
+  const out = [...lines]
+  out.splice(first < 0 ? 0 : first, 0, `import { useState } from 'react'`)
   return out
 }
 
@@ -825,6 +1199,12 @@ type Span = [number, number] | null
  * understood here.
  */
 function destructure(signature: string): string {
+  // A plain name — `Design(v: PageValues)` — is its own pattern. Looked for
+  // before the brace, because the brace that follows it belongs to the body or
+  // to the type, and neither is a pattern.
+  const plain = /^\(\s*([A-Za-z_$][\w$]*)\s*(?::|\))/.exec(signature.slice(signature.indexOf('(')))
+  if (plain?.[1] !== undefined) return plain[1]
+
   const open = signature.indexOf('{')
   if (open < 0) throw new Error('the design takes no parameters — there is nothing to feed')
 
@@ -852,16 +1232,16 @@ function destructure(signature: string): string {
 }
 
 /**
- * `defineControls` and `Props` describe knobs, and there are none left. Left in
- * place they are an unused import in a file whose whole claim is that nothing
- * here is adjustable.
+ * `defineControls` and `Props` describe knobs, and there are none left; every
+ * `useTweak` call became a setter. Left in place they are an unused import in a
+ * file whose whole claim is that nothing here is adjustable.
  */
 function shrinkImport(line: string): string {
   if (!/^import .*from 'atelier'/.test(line)) return line
   const kept = (/^import\s*\{([^}]*)\}/.exec(line)?.[1] ?? '')
     .split(',')
     .map((part) => part.trim())
-    .filter((part) => part !== '' && !/^(defineControls|type Props)$/.test(part))
+    .filter((part) => part !== '' && !/^(defineControls|type Props|useTweak)$/.test(part))
   return kept.length === 0 ? '' : `import { ${kept.join(', ')} } from 'atelier'`
 }
 
@@ -909,17 +1289,30 @@ function ident(key: string): string {
   return /^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key)
 }
 
-function header(from: string, settled: boolean, held: string, imports: string[]): string {
+function header(
+  from: string,
+  settled: boolean,
+  held: string,
+  imports: string[],
+  live: Live[],
+): string {
+  const every = live.length === 0 ? 'every knob' : 'every output knob'
   const values = settled
-    ? ` * \`${held}\` below holds every knob at the value that was chosen for it.`
-    : ` * \`${held}\` below holds every knob — but NOTHING WAS SAVED for this design, so\n` +
+    ? ` * \`${held}\` below holds ${every} at the value that was chosen for it.`
+    : ` * \`${held}\` below holds ${every} — but NOTHING WAS SAVED for this design, so\n` +
       ` * those are the manifest defaults rather than anybody's decision.`
+  const state =
+    live.length === 0
+      ? ''
+      : ` * ${live.map((knob) => `\`${knob.path}\``).join(', ')} ${live.length === 1 ? 'is a state knob' : 'are state knobs'} — where the design was left\n` +
+        ` * standing rather than a decision about it — so ${live.length === 1 ? 'it is' : 'they are'} \`useState\` in the body,\n` +
+        ` * starting from the saved value, and a control in the design can still move ${live.length === 1 ? 'it' : 'them'}.\n`
 
   return `/**
  * Settled — generated by \`atelier pick\` from ${from}.
  *
 ${values}
- * There is no \`controls\` export and no panel: this renders one fixed state, and
+${state} * There is no \`controls\` export and no panel: this renders one fixed state, and
  * it reads top to bottom with nothing to cross-reference against a JSON file.
  *
  * DERIVED. The round it came from is the record and holds the reasoning;

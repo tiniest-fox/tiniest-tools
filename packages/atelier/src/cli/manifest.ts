@@ -3,7 +3,20 @@ import { messageOf } from '../lib/errors.ts'
 import { isRecord } from '../lib/json.ts'
 
 /** One knob, flattened out of the manifest for reading rather than rendering. */
-export type Knob = { type: string; default: unknown }
+export type Knob = {
+  type: string
+  default: unknown
+  /** A state knob — where you were standing rather than a decision. */
+  state: boolean
+  /**
+   * Option name → what the component receives, for a control that has options.
+   * `pick` needs it to keep a live knob's *name* in state while handing the
+   * component the value, the way the frame does.
+   */
+  options: Record<string, unknown> | null
+  /** A palette that also admits a colour it does not hold. */
+  free: boolean
+}
 
 /** One injection rule, as the design registered it and as it actually landed. */
 export type Injection = { label: string; hits: number }
@@ -241,13 +254,18 @@ function flatten(controls: unknown): Record<string, Knob> {
 function knobOf(control: Record<string, unknown>): Knob {
   const type = String(control['type'])
   const declared = control['default']
-  if (declared !== undefined) return { type, default: declared }
+  // Only `enum` and `color` carry options; anything else naming some is not a
+  // control shape the manifest admits, so the key is read on those two alone —
+  // the same rule `optionsOf` in `app/lib/controls.ts` applies.
+  const raw = type === 'enum' || type === 'color' ? control['options'] : undefined
+  const options = isRecord(raw) ? raw : null
+  const shared = { type, state: control['state'] === true, options, free: control['free'] === true }
+  if (declared !== undefined) return { ...shared, default: declared }
 
   // An enum may leave `default` off, in which case the panel takes the first
   // option — so that is what the design is actually running with.
-  const options = control['options']
-  const first = isRecord(options) ? Object.keys(options)[0] : undefined
-  return { type, default: first ?? null }
+  const first = options === null ? undefined : Object.keys(options)[0]
+  return { ...shared, default: first ?? null }
 }
 
 /** The report the frame parked, believed only as far as it has been checked. */
