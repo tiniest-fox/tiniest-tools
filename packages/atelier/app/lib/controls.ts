@@ -44,10 +44,11 @@ export type ControlBase = {
    * A *state knob*: where you were standing rather than a decision about the
    * output. Which screen a prototype is on, whether its drawer is open, which tab
    * is showing. It stays a knob so `?s=`, the saved file and `atelier shot --set`
-   * can name it, and it differs from an output knob in two places only: the panel
-   * draws the root ones in a pane of their own (`sectionsOf`) and marks a scoped
-   * one in place, and the copied `json` leaves it out (`handoffOf`), because
-   * nobody implements `screen: "cart"`.
+   * can name it. What reads the flag: the panel, which draws the root ones in a
+   * pane of their own (`sectionsOf`) and marks a scoped one in place; the copied
+   * `json`, which leaves it out (`handoffOf`), because nobody implements
+   * `screen: "cart"`; and `atelier pick`, which keeps it live in the settled file
+   * rather than freezing it with the decisions.
    *
    * Unrelated to whether the design writes it back through `useTweak`. A
    * prototype's spine can be panel-only, and a real control in the design can

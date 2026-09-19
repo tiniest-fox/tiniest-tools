@@ -182,7 +182,10 @@ function report(
   const froze =
     Object.keys(about.knobs).filter((key) => (key.split('.')[0] ?? key) in about.kept).length -
     live.length
-  console.log(`  ${froze} knobs became constants; the panel has nothing left to offer.`)
+  console.log(
+    `  ${froze} ${froze === 1 ? 'knob became a constant' : 'knobs became constants'};` +
+      ` the panel has nothing left to offer.`,
+  )
   if (live.length > 0) {
     console.log(
       `  ${live.length} state ${live.length === 1 ? 'knob is' : 'knobs are'} live — ` +
