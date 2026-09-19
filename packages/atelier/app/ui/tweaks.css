@@ -169,7 +169,11 @@
   min-width: 0;
   padding: var(--space-8) var(--space-12);
   border: 0;
-  background: var(--wash);
+  /* Through a property rather than set outright, so a pane that wants another
+     ground — `view`, below — changes the property and leaves the hover rule
+     the winner. Set as a plain `background` on a more specific selector it would
+     outrank `:hover` and the band would not answer the pointer. */
+  background: var(--pane-ground, var(--wash));
   text-align: left;
 }
 
@@ -213,8 +217,8 @@
  * distinction survives the scheme it was not chosen in. Settled in
  * `.atelier/2026-07/tweaks-panel/2026-09-18-final`.
  */
-.at-tweaks__pane[data-view] .at-tweaks__paneName {
-  background: var(--sunk);
+.at-tweaks__pane[data-view] {
+  --pane-ground: var(--sunk);
 }
 
 .at-tweaks__pane[data-view] .at-tweaks__scope,
