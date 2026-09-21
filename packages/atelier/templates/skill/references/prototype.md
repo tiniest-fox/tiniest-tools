@@ -30,10 +30,15 @@ The **spine** is which screen you are on, plus anything that changes what the sc
 *for*: a modal being open, which step of a wizard you are in. Write it with `useTweak`, so
 a click moves the panel and the panel moves the screen.
 
+**Every spine knob is `state: true`** — the spine is the worked case of a state knob, and
+marking it is what keeps the spine out of the copied handoff and lets the round be settled.
+`references/controls.md`. Call `useTweak` in the design's own body and pass the setter to
+whatever is clicked; a call from a helper component cannot be settled, and `pick` refuses it.
+
 ```tsx
 export const controls = defineControls({
-  screen: { type: 'enum', options: { browse: 'browse', item: 'item', cart: 'cart' }, default: 'browse' },
-  modal: { type: 'enum', options: { none: 'none', confirm: 'confirm' }, default: 'none' },
+  screen: { type: 'enum', options: { browse: 'browse', item: 'item', cart: 'cart' }, default: 'browse', state: true },
+  modal: { type: 'enum', options: { none: 'none', confirm: 'confirm' }, default: 'none', state: true },
 })
 
 export default function Design({ screen, modal }: Props<typeof controls>) {
@@ -82,6 +87,9 @@ auth and no routing, so what survives is what the clicking settled — the scree
 steps, what turned out to be missing. Write that down with `atelier note`, the way any
 round's result is written down.
 
-**Do not pick it.** `atelier pick` freezes every knob at its saved value, and the spine is
-a knob — so a settled prototype is the prototype pinned to one screen, which is the one
-thing it was not for.
+**It can be picked, and the settled file still clicks.** `pick` freezes the output knobs
+and hands each state knob to the picked file's own `useState`, so a marked spine keeps
+moving rather than pinning the prototype to one screen. An unmarked one is refused by name.
+
+The exception is a design drawing the wireframe kit's writing parts, which `pick` refuses
+by name — `references/wireframe.md` says why.

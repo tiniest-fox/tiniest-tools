@@ -632,12 +632,14 @@ so read it before writing one and again before opening the next.
    atelier pick checkout-flow/v2/split-rail
    ```
 
-   That writes the design again into a round called `final`, with every knob
-   replaced by the value chosen for it — no `controls`, no panel, nothing left to
-   adjust. It renders like any other design, so the user can look at the settled
-   thing directly, and it reads top to bottom with no JSON to cross-reference. The
-   round's notes are copied in beside it, because the values are only half of what
-   was decided: a CSS fix that has to happen in the app, a question left open, a
+   That writes the design again into a round called `final`, with every output
+   knob replaced by the value chosen for it — no `controls` and no panel. A knob
+   marked `state` stays live in the file's own state instead, so a design with a
+   control in it still moves after it is settled, and one that writes an *unmarked*
+   knob is refused rather than settled with a dead control. It renders like any
+   other design, so the user can look at the settled thing directly, and it reads
+   top to bottom with no JSON to cross-reference. The round's notes are copied in
+   beside it, because the values are only half of what was decided: a CSS fix that has to happen in the app, a question left open, a
    bug the round found are all things no value can state.
 
    `--set k=v` overrides a value, `--values <file>` takes a set from somewhere
@@ -946,7 +948,7 @@ the knob it came from:
 import { defineControls, useTweak, type Props } from 'atelier'
 
 export const controls = defineControls({
-  view: { type: 'enum', options: { list: 'list', grid: 'grid' }, default: 'list' },
+  view: { type: 'enum', options: { list: 'list', grid: 'grid' }, default: 'list', state: true },
 })
 
 export default function Design({ view }: Props<typeof controls>) {
@@ -956,13 +958,19 @@ export default function Design({ view }: Props<typeof controls>) {
 ```
 
 The knob stays the only state. The panel moves with the click, `--set view=grid` still
-reaches the same state without one, and the saved handoff records what was on screen.
+reaches the same state without one, and `saved/<design>.json` records what was on screen.
 **Do not use `useState` for this.** A design holding its own copy has two truths — the
-panel says one thing, the screen shows another, and the handoff records the panel's —
+panel says one thing, the screen shows another, and the saved file records the panel's —
 and nothing anywhere reports it, because both halves are behaving.
 
-Three things to know:
+Five things to know, and the first decides whether the design can be settled at all:
 
+- **Mark the knob it writes `state: true`.** A knob a control in the design moves is where
+  you were standing rather than a decision, so it is a state knob — and `atelier pick`
+  refuses a design that writes an *output* knob, naming it, rather than freezing it under a
+  control that would go dead. `references/controls.md` is the account of the two kinds.
+- **Call it in the design's own body.** The picked file declares the setter there, so a
+  `useTweak` in a helper component is refused; pass the setter down instead.
 - **Write the option's name, not the value it resolves to.** State records `grid`; the
   props carry whatever `grid` maps to, so a design cannot read its own prop back as a
   name — keep the names in a list if you need to map over them. Writing the resolved

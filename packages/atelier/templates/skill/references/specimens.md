@@ -223,7 +223,7 @@ export const specimens = defineSpecimens(controls, {
 
 Then the `json` action on each specimen's caption copies **that one's** handoff: the
 unscoped globals, plus any scope nobody claims, plus its own. The panel's own Copy JSON and
-Save are still the whole design, because the design is what the file is.
+Save are not filtered by scopes, because the design is what the file is.
 
 Most sets need no `scopes` at all — four states of one field draw from the same knobs, so
 there is nothing to attribute. Declare it when the specimens are *competing* rather than
@@ -281,8 +281,11 @@ toggle for.
   disabled, long label — as specimens rather than as a knob. A knob shows one state at a
   time and the set is the thing worth looking at, so the knob costs you the whole exhibit.
   A design *may* hold state when the design question is itself behavioural — and when it
-  does, the state is a knob it writes with `useTweak` rather than `useState`, so the panel
-  and the screen cannot disagree. See SKILL.md. That is the narrow case: a switch whose
+  does, the state is a knob it writes with `useTweak` rather than `useState`, marked
+  `state: true`, so the panel and the screen cannot disagree. See SKILL.md. **That case is
+  a default export and not a sheet:** a specimen's `render` reads a frozen constant, so a
+  sheet calling `useTweak` cannot be settled and `pick` refuses it. A sheet's state knobs
+  freeze at their saved values along with its output knobs. That is the narrow case: a switch whose
   *behaviour* is the argument. Every state a thing can be in is the wide one, and it is
   this rule. Export `specimens` rather than drawing the states into one frame — the chrome
   gives each its own paper, ground and caption.

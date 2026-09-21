@@ -90,7 +90,35 @@ question is *what is this like to use*, and nobody is being asked to choose a ho
 | `toggle` | `default` | boolean |
 | `text` | `default`, `placeholder?` | string |
 
-All accept `label`, `hint` and `when`.
+All accept `label`, `hint`, `when` and `state`.
+
+## An output knob, or a state knob
+
+Every knob is one of two kinds, and `state` is what says which.
+
+An **output knob** is a decision about the thing being built — a radius, an accent, a
+density. A **state knob** is where the design was left standing: which screen it is on,
+whether the drawer is open, which nav item is lit. Mark one `state: true`.
+
+```tsx
+screen: { type: 'enum', options: { browse: 'browse', cart: 'cart' }, default: 'browse', state: true },
+```
+
+The test is whether it belongs in a handoff. Whoever implements the real thing acts on
+`radius: 'lg'` and can do nothing with `screen: 'cart'` — so the two `json` copy verbs
+leave state knobs out, along with a scope the drop empties. Everything that *addresses* a
+design keeps them: Save, `?s=`, **Copy link** and `atelier shot --set`. That is the whole
+reason a screen is a knob rather than `useState`.
+
+The panel draws the difference. Root state knobs are hoisted into a `view` pane of their
+own above the design's own sections, and a state knob inside a scope stays in that scope
+with a dot before its name.
+
+**A knob the design writes back through `useTweak` has to be a state knob.** `atelier
+pick` freezes an output knob into a constant, so a written one would settle as a control
+that renders and no longer moves; `pick` refuses the design and names the knob instead.
+State knobs survive a pick live, in the picked file's own `useState`. The reverse does not
+follow — a state knob nothing writes is ordinary, and moves from the panel alone.
 
 ## A knob that depends on another
 
