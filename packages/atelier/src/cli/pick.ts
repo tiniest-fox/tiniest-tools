@@ -545,7 +545,7 @@ type Live = {
   /**
    * Whether the design was handed a value at all. `propsOf` leaves an `optional`
    * knob stored `null` off the props entirely, so the live copy starts at `null`
-   * and hands the component `undefined` until something writes it — the same
+   * and leaves its key out of the object until something writes it — the same
    * absence the design was rendering with, never a default it was not.
    */
   sent: boolean
@@ -1041,26 +1041,40 @@ function liveBlock(pattern: string, held: string, live: Live[], frozen: string[]
   for (const [head, knobs] of byHead) {
     const root = knobs.find((knob) => knob.path === head)
     if (root !== undefined) {
-      lines.push(`    ${ident(head)}: ${valueOf(root)},`)
+      lines.push(`    ${entryOf(root, head)},`)
       continue
     }
     const spread = frozen.includes(head) ? `...${held}.${head}, ` : ''
-    const inner = knobs
-      .map((knob) => `${ident(knob.path.split('.')[1] ?? '')}: ${valueOf(knob)}`)
-      .join(', ')
+    const inner = knobs.map((knob) => entryOf(knob, knob.path.split('.')[1] ?? '')).join(', ')
     lines.push(`    ${ident(head)}: { ${spread}${inner} },`)
   }
   lines.push(`  }`)
   return lines
 }
 
+/**
+ * One live knob's entry in the object the design reads.
+ *
+ * **A knob that was not sent has no key**, rather than a key holding `undefined`
+ * or `null`. `propsOf` leaves an `optional` knob stored `null` off the props
+ * entirely, and `ControlBase.optional` says that is the difference `'key' in
+ * props` reads — so a plain-name signature would see a key the design never had,
+ * and a `free` palette would resolve `null` to itself and paint the panel's
+ * fallback over the design's own default. The state starts at `null` only when
+ * nothing was sent and leaves it on the first write, which is exactly when the
+ * key should appear.
+ */
+function entryOf(knob: Live, key: string): string {
+  const entry = `${ident(key)}: ${valueOf(knob)}`
+  return knob.sent ? entry : `...(${stateOf(knob.path)} === null ? {} : { ${entry} })`
+}
+
 /** The expression a live knob's current name resolves to, as the component reads it. */
 function valueOf(knob: Live): string {
   const state = stateOf(knob.path)
-  if (knob.options === null) return knob.sent ? state : `${state} ?? undefined`
+  if (knob.options === null) return state
   const looked = `${optionsOf(knob.path)}[${state}]`
-  if (knob.free) return `${looked} ?? ${state}`
-  return knob.sent ? looked : `${state} === null ? undefined : ${looked}`
+  return knob.free ? `${looked} ?? ${state}` : looked
 }
 
 /**
