@@ -169,16 +169,17 @@
   min-width: 0;
   padding: var(--space-8) var(--space-12);
   border: 0;
-  /* Through a property rather than set outright, so a pane that wants another
-     ground — `view`, below — changes the property and leaves the hover rule
-     the winner. Set as a plain `background` on a more specific selector it would
-     outrank `:hover` and the band would not answer the pointer. */
+  /* Through a pair of properties rather than set outright, so a pane that wants
+     another ground — `view`, below — changes the properties and leaves this one
+     rule and its hover as the only two that paint the band. Set as a plain
+     `background` on a more specific selector it would outrank `:hover` and the
+     band would not answer the pointer. */
   background: var(--pane-ground, var(--wash));
   text-align: left;
 }
 
 .at-tweaks__paneName:hover {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: var(--pane-ground-hover, color-mix(in srgb, var(--accent) 14%, transparent));
 }
 
 .at-tweaks__scope {
@@ -219,6 +220,11 @@
  */
 .at-tweaks__pane[data-view] {
   --pane-ground: var(--sunk);
+  /* Under the pointer it deepens its own grey rather than taking the scopes'
+     accent tint: a band that turns plum on hover has just claimed to be a scope
+     for as long as the pointer is on it. Ink into sunk so it darkens in light
+     and lightens in dark, which is what "deeper" means on each ground. */
+  --pane-ground-hover: color-mix(in srgb, var(--ink) 6%, var(--sunk));
 }
 
 .at-tweaks__pane[data-view] .at-tweaks__scope,

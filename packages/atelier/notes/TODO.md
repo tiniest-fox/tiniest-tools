@@ -406,3 +406,15 @@ live for a design that writes them itself; the kit is the one writer it cannot r
 **Trigger:** the first time someone wants a settled wireframe rather than a screenshot of
 one. Settle it by giving the picked file a `TweakContext` binding whose writer lands in
 the design's `useState`, or by the kit parts taking an `onChange` the design can hand them.
+
+## In dark, a scope heading gets fainter under the pointer
+
+`.at-tweaks__paneName:hover` paints the accent at 14% over transparent whatever the
+scheme, and the dark `--wash` is the accent at 18%. So in dark a scope heading is
+lighter at rest than hovered, and the hover reads as a fade rather than a lift. Read off
+`?d=split` on 2026-09-21: the `step` band went from `accent / 0.18` to `accent / 0.14`
+when hovered. Light is fine, where the wash is 8%. The `view` band is not affected; it
+hovers through `--pane-ground-hover`, which mixes ink into `--sunk` and deepens in both.
+
+**Settles when:** the hover tint is written against `--wash` rather than a fixed
+percentage, or the dark wash drops below the hover's.
