@@ -69,5 +69,6 @@ export const flowControls = defineControls({
   ...wirePicker('service', SERVICES),
   ...wireOverlay('confirm'),
 
-  insured: { type: 'toggle', label: 'Insured', default: false },
+  // State, like the fragments' spines: what the form holds, not how it is built.
+  insured: { type: 'toggle', label: 'Insured', state: true, default: false },
 })

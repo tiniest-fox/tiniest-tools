@@ -169,12 +169,17 @@
   min-width: 0;
   padding: var(--space-8) var(--space-12);
   border: 0;
-  background: var(--wash);
+  /* Through a pair of properties rather than set outright, so a pane that wants
+     another ground — `view`, below — changes the properties and leaves this one
+     rule and its hover as the only two that paint the band. Set as a plain
+     `background` on a more specific selector it would outrank `:hover` and the
+     band would not answer the pointer. */
+  background: var(--pane-ground, var(--wash));
   text-align: left;
 }
 
 .at-tweaks__paneName:hover {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: var(--pane-ground-hover, color-mix(in srgb, var(--accent) 14%, transparent));
 }
 
 .at-tweaks__scope {
@@ -201,6 +206,35 @@
 
 .at-tweaks__caret[data-open] {
   transform: none;
+}
+
+/*
+ * `view` — the root's state knobs, hoisted into a pane of their own and drawn
+ * so it does not pass as a scope. Every other heading names a thing you can
+ * point at on screen; this one names a kind, and it says so by dropping the
+ * wash the scopes share for a plain sunk band, with its label in flat faint
+ * ink rather than the mixed tone the washed headings take. Neutral in dark too
+ * — the sunk token is grey where the wash stays faintly accent — so the
+ * distinction survives the scheme it was not chosen in. Settled in
+ * `.atelier/2026-07/tweaks-panel/2026-09-18-final`.
+ */
+.at-tweaks__pane[data-view] {
+  --pane-ground: var(--sunk);
+  /* Under the pointer it deepens its own grey rather than taking the scopes'
+     accent tint: a band that turns plum on hover has just claimed to be a scope
+     for as long as the pointer is on it. Ink into sunk so it darkens in light
+     and lightens in dark, which is what "deeper" means on each ground. */
+  --pane-ground-hover: color-mix(in srgb, var(--ink) 6%, var(--sunk));
+}
+
+.at-tweaks__pane[data-view] .at-tweaks__scope,
+.at-tweaks__pane[data-view] .at-tweaks__caret {
+  color: var(--ink-faint);
+}
+
+.at-tweaks__pane[data-view][data-open] .at-tweaks__scope,
+.at-tweaks__pane[data-view][data-open] .at-tweaks__caret {
+  color: var(--ink);
 }
 
 /* On the wash, a sunk chip would be a third ground in one row: the count keeps
@@ -277,6 +311,30 @@
   align-items: center;
   justify-content: space-between;
   padding: 0;
+}
+
+/*
+ * A state knob inside a scope: a dot before its name, in the accent. It stays in
+ * its scope so the section still holds all of that part's knobs, and the dot is
+ * what it has instead of the `view` heading. Inside `view` itself the heading
+ * has already said it, so the row there carries nothing — saying it twice is
+ * what makes a group look anxious. On the row's own attribute, never a wrapper:
+ * every rule in this block is `.at-tweaks__knobs > .at-field`, and an element in
+ * between would drop the label gutter, the hairline and the toggle's exception.
+ */
+.at-tweaks__knobs > .at-field[data-state] .at-field__label::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  vertical-align: 0.1em;
+}
+
+.at-tweaks__pane[data-view] .at-tweaks__knobs > .at-field[data-state] .at-field__label::before {
+  content: none;
 }
 
 /* Lighter than the rule between sections: those are the card's structure and

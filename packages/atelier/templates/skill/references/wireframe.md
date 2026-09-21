@@ -83,6 +83,16 @@ the manifest is one level deep and the two belong together.
 | `wirePicker(path, of)` | `{ value, as }` | `select · radios · segmented` — how the options are offered |
 | `wireNotes()` | `notes` toggle | whether annotations are drawn |
 
+**The state half of a fragment is a state knob; the structural half is not.** `open`,
+`value` and `notes` carry `state: true`, so the copied handoff holds the `as` answers the
+round was about and not where the flow was left standing. `controls.md` is the account of
+the two kinds.
+
+**A design drawing the writing parts cannot be settled.** `WireOverlay`, `WireSteps`,
+`WirePicker` and `WireCheck` write their knob from inside the kit, on a path the design's
+own source never names, so `atelier pick` has no setter to hand them and refuses the
+design naming the parts.
+
 **A kit knob may ask a structural question, never a treatment one.** Treatment is the thing
 a wireframe holds still — a radius knob on a hand-drawn border is meaningless and a colour
 knob is the mode arguing against itself. Each of these would otherwise cost a whole round to

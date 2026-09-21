@@ -87,10 +87,12 @@ export function pageControls(d: {
      * rather than another word in front of a root knob.
      *
      * `section` sits in here too, because which item is lit is a fact about the
-     * nav and nothing else on the page reads it.
+     * nav and nothing else on the page reads it. It is `state` rather than a
+     * decision: the copied JSON leaves it out, and the panel marks it as the one
+     * knob in here that says where you are rather than what the nav looks like.
      */
     nav: {
-      section: { type: 'enum', options: NAV, default: 'product', label: 'Active item' },
+      section: { type: 'enum', options: NAV, default: 'product', label: 'Active item', state: true },
       active: { type: 'color', default: d.ink, label: 'Active colour' },
       rest: { type: 'color', default: d.muted, label: 'Other items' },
     },

@@ -39,9 +39,11 @@ repeatedly and kept. That is what `.atelier/` mostly holds.
 
 A study's rounds are its attempts, numbered `v1`, `v2`, `v3`. One more round may sit
 beside them, called **`final`**, and it is not an attempt: it is the design that was
-chosen, written out by `atelier pick` with every knob replaced by the value chosen for
-it. No `controls`, no panel, nothing adjustable — one fixed state that renders like
-anything else, so the choice can be looked at rather than described.
+chosen, written out by `atelier pick` with every output knob replaced by the value chosen
+for it. No `controls` and no panel — what was decided is fixed in the file, and what is
+left adjustable is its state knobs, held in the design's own state so a control in it
+still moves. It renders like anything else, so the choice can be looked at rather than
+described.
 
 **It is outside the numbering, and that is what keeps it out of the way.** `latest` means
 the last round somebody worked in, so a bare `?p=<slug>` still opens the round holding the
@@ -75,8 +77,9 @@ A **prototype** is one design at full fidelity, built to be clicked rather than 
 Its navigation is knobs — which screen you are on, and anything that changes what the
 screen is *for* — and everything below that is ordinary React state. **It sits inside the
 hierarchy**, unlike a proof: a study above it and a round holding it, because what it
-draws does not exist yet and what the clicking settles is kept. What it never gets is a
-settled round, since freezing the knobs would pin it to one screen.
+draws does not exist yet and what the clicking settles is kept. It can be settled like any
+other round, because a spine marked `state: true` stays live in the picked file rather than
+freezing to one screen.
 
 A **fitting** is one design drawn into a system that already decided. Nothing is being
 chosen between — the surrounding product answered the questions a round would ask, and
@@ -265,6 +268,14 @@ specimen is not something you focus.
 | `specimens` | several framed things instead of a default export |
 | `controls` | the knob manifest — one level deep; a nested object is a **scope** |
 | `meta` | `name`, `claim`, `why`, `frame`, `minWidth`, `desktopOnly` |
+
+A knob in that manifest is one of two kinds. An **output knob** is a decision about the
+thing being built; a **state knob**, marked `state: true`, is where the design was left
+standing — which screen, whether the drawer is open. Both are knobs to the panel, the saved
+file, `?s=` and `atelier shot --set`; what tells them apart is the copied JSON, which drops
+state because nobody implements `screen: "cart"`, and `atelier pick`, which holds a state
+knob live rather than freezing it. `templates/skill/references/controls.md` is the
+operative account.
 
 A **scope** is a named part of a design: a panel section, and a `data-atelier="<name>"` in
 the markup, checked in both directions. A scope is not a knob — it holds them, and

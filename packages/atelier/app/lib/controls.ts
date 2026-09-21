@@ -40,6 +40,21 @@ export type ControlBase = {
    * Set by the catalogue from the props type. A hand-written manifest may set it too.
    */
   optional?: boolean
+  /**
+   * A *state knob*: where you were standing rather than a decision about the
+   * output. Which screen a prototype is on, whether its drawer is open, which tab
+   * is showing. It stays a knob so `?s=`, the saved file and `atelier shot --set`
+   * can name it. What reads the flag: the panel, which draws the root ones in a
+   * pane of their own (`sectionsOf`) and marks a scoped one in place; the copied
+   * `json`, which leaves it out (`handoffOf`), because nobody implements
+   * `screen: "cart"`; and `atelier pick`, which keeps it live in the settled file
+   * rather than freezing it with the decisions.
+   *
+   * Unrelated to whether the design writes it back through `useTweak`. A
+   * prototype's spine can be panel-only, and a real control in the design can
+   * write an output knob.
+   */
+  state?: boolean
   /** Human label. Defaults to a title-cased round of the key. */
   label?: string
   /** Extra help text under the control. */
@@ -782,31 +797,78 @@ export function labelFor(key: string, control: Control): string {
 }
 
 /**
- * The panel's sections, in declaration order: the subject's own knobs first,
- * then one section per scope.
+ * The panel's sections, in declaration order: the root's state knobs first as
+ * `view`, then the subject's own knobs, then one section per scope.
  *
  * There is no cosmetic grouping. A heading in the panel names a thing you can
  * point at on screen — which is what makes clicking the thing to reach its knobs
- * possible at all.
+ * possible at all. `view` is the one exception and it is drawn as one: a plain
+ * band where the scopes take the accent wash, so it does not pass as a scope.
+ * Settled in `.atelier/2026-07/tweaks-panel/2026-09-18-final`.
+ *
+ * Only root state knobs are hoisted. A scoped one stays in its scope, marked,
+ * because a scope's section has to hold all of that part's knobs — otherwise
+ * clicking the part on screen no longer reaches them.
  */
-export type Section = { scope: string | null; entries: Array<[string, Control]> }
+export type Section = {
+  /** `null` for the two root sections: the subject's own knobs, and `view`. */
+  scope: string | null
+  /** The root's state knobs. Never true of a scope. */
+  view: boolean
+  entries: Array<[string, Control]>
+}
 
 export function sectionsOf(controls: Controls): Section[] {
-  const root: Section = { scope: null, entries: [] }
+  const view: Section = { scope: null, view: true, entries: [] }
+  const root: Section = { scope: null, view: false, entries: [] }
   const scopes: Section[] = []
 
   for (const [key, node] of Object.entries(controls)) {
     if (isControl(node)) {
-      root.entries.push([key, node])
+      ;(node.state === true ? view : root).entries.push([key, node])
       continue
     }
     const entries = Object.entries(node).filter((entry): entry is [string, Control] =>
       isControl(entry[1]),
     )
-    scopes.push({ scope: key, entries })
+    scopes.push({ scope: key, view: false, entries })
   }
 
-  return root.entries.length > 0 ? [root, ...scopes] : scopes
+  // A section with nothing in it is not drawn — a `view` heading over an empty
+  // pane would claim a kind of knob the design does not have.
+  return [view, root].filter((s) => s.entries.length > 0).concat(scopes)
+}
+
+/**
+ * The values the copied `json` says: every knob that is not state.
+ *
+ * Only the two `json` verbs read this. The saved file, the `?s=` address and the
+ * `link` verb carry the state knobs too — `pick` reads the saved file, an export
+ * bakes it in so a design opens where its author left it, and an address to a
+ * specific screen is the reason state is a knob rather than `useState`. Dropping
+ * them here is a matter of noise: a handoff saying `screen: "cart"` beside
+ * `radius: "lg"` is two kinds of sentence in one list.
+ *
+ * A scope whose knobs are all state goes with them, rather than staying as `{}`.
+ */
+export function handoffOf(controls: Controls, values: Values): Values {
+  const out: Values = {}
+  for (const [key, value] of Object.entries(values)) {
+    const node = controls[key]
+    if (isControl(node)) {
+      if (node.state !== true) out[key] = value
+      continue
+    }
+    if (node === undefined || value === null || typeof value !== 'object') {
+      out[key] = value
+      continue
+    }
+    const kept = Object.fromEntries(
+      Object.entries(value).filter(([inner]) => node[inner]?.state !== true),
+    )
+    if (Object.keys(kept).length > 0) out[key] = kept
+  }
+  return out
 }
 
 /**

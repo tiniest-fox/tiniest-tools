@@ -6,6 +6,7 @@ import {
   defaultValue,
   defaults,
   controlAt,
+  handoffOf,
   labelFor,
   satisfied,
   sectionsOf,
@@ -182,19 +183,18 @@ export function Tweaks({
   /*
    * Which *one* is expanded, rather than a list of what is hidden: every heading
    * stays on screen whatever is open, and the card only has room to show one
-   * section's knobs at the size it is. Keyed by `scope ?? ''`, because the
-   * unscoped section is a real section whose name happens to be nothing, and
-   * `null` is already taken by "all of them shut".
+   * section's knobs at the size it is. Keyed by position in `sections`, because
+   * two of them have no scope name to key by — the subject's own knobs and
+   * `view` — and `null` is already taken by "all of them shut".
    */
-  const [chosen, setChosen] = useState<string | null | undefined>(undefined)
+  const [chosen, setChosen] = useState<number | null | undefined>(undefined)
   /*
    * Three states, not two: nothing chosen yet, one section chosen, or all of
    * them deliberately shut. The first cannot be an initial `useState` value —
    * the manifest arrives a render or two after the card mounts, so anything
    * computed from `sections` up there is computed from nothing.
    */
-  const first = sections[0]
-  const openId = chosen === undefined ? (first ? (first.scope ?? '') : null) : chosen
+  const openId = chosen === undefined ? (sections.length > 0 ? 0 : null) : chosen
 
   /*
    * One open menu at a time, for the whole card rather than per field — two
@@ -227,17 +227,20 @@ export function Tweaks({
   }
 
   /*
-   * The card's own artifacts are unfiltered, and that is the change `pick` made
-   * unnecessary. A panel could only ever guess which candidate a value belonged
-   * to, so it needed a knob declaring the answer in advance; the bench narrows
-   * by being pointed at instead — see `at-bench__take`.
+   * What the `json` verb copies, and nothing else reads. Save writes `values`
+   * whole and `link` addresses them whole — the state knobs are what let a saved
+   * file and an address reopen on the screen they were left on. See `handoffOf`.
+   *
+   * Not narrowed by candidate. A panel could only ever guess which candidate a
+   * value belonged to, so it needed a knob declaring the answer in advance; the
+   * bench narrows by being pointed at instead — see `at-bench__take`.
    */
-  const handoff = values
+  const handoff = handoffOf(controls, values)
 
   async function save() {
     setSaving(true)
     try {
-      const saved = await saveValues(designId, handoff)
+      const saved = await saveValues(designId, values)
       // The last two segments only. `where` has already named the study and
       // the design, so the rest of the path is the part you could have worked
       // out — and a full path wraps the toast onto a second line.
@@ -297,16 +300,21 @@ export function Tweaks({
             This design exports no <code>controls</code>, so there is nothing to tweak.
           </div>
         )}
-        {sections.map((section) => {
-          const id = section.scope ?? ''
+        {sections.map((section, id) => {
           // The unscoped section is the design itself; the card is already
           // titled with its name, so the heading says what it holds instead.
-          const name = section.scope ?? subject
+          // `view` is the root's state knobs, and the heading says the kind.
+          const name = section.view ? 'view' : (section.scope ?? subject)
           const on = openId === id
           const { shown, hidden } = split(section.entries, values, controls)
           const count = movedIn(shown, values, base, section.scope)
           return (
-            <section className="at-tweaks__pane" key={id} data-open={on || undefined}>
+            <section
+              className="at-tweaks__pane"
+              key={section.view ? 'view' : (section.scope ?? '')}
+              data-open={on || undefined}
+              data-view={section.view || undefined}
+            >
               <h2 className="at-tweaks__paneHead">
                 <button
                   type="button"

@@ -1,4 +1,4 @@
-import { forCell, type Controls, type ResolvedFrame, type Values } from '../lib/controls'
+import { forCell, handoffOf, type Controls, type ResolvedFrame, type Values } from '../lib/controls'
 import type { Anchor, PinRead } from '../lib/pin'
 import { DesignFrame } from './DesignFrame'
 import './specimens.css'
@@ -157,7 +157,13 @@ export function Specimens({
                         {
                           design: cell.designId,
                           ...(cell.specimen === null ? {} : { specimen: cell.specimen }),
-                          values: forCell(cell.controls, values, cell.drop),
+                          // Output knobs only, then narrowed to this widget. Same
+                          // rule as the panel's own verb — see `handoffOf`.
+                          values: forCell(
+                            cell.controls,
+                            handoffOf(cell.controls, values),
+                            cell.drop,
+                          ),
                         },
                         null,
                         2,

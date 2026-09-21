@@ -196,10 +196,11 @@ read-only or tweakable, optionally sealed behind a password or published to a li
 ## Settling
 
 `atelier pick <design>` writes the design again into a round called `final`, with every
-knob replaced by the value chosen for it — no manifest, no panel, nothing left to adjust.
-It renders like any other design, so what was settled can be looked at rather than
-described, and it reads as one file rather than a mockup plus a JSON file naming values
-you have to go and find. The round's own notes come with it, because the values are only
+output knob replaced by the value chosen for it — no manifest and no panel. A knob marked
+`state` is where the design was left standing rather than a decision, so it is kept live in
+the file's own state and a control in the design still moves it. It renders like any other
+design, so what was settled can be looked at rather than described, and it reads as one
+file rather than a mockup plus a JSON file naming values you have to go and find. The round's own notes come with it, because the values are only
 half of what was decided.
 
 A settled round sits outside the numbering, so a bare `?p=<slug>` still opens the round

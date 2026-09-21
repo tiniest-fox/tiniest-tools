@@ -379,3 +379,42 @@ the file; these two modes still read exactly like a picture of the whole thing.
 long list comes back short. Settle it by taking those clips with `fullPage` the way the
 `--full` ceiling clip is taken in `src/cli/shot.ts`, and reading the picture that comes
 back.
+
+## A worktree's gallery opened from another checkout draws that checkout's chrome
+
+The Worktree cell starts a gallery for a checkout that has none by running the *current*
+checkout's `bin/atelier.ts dev` with the other checkout's `.atelier/` as its directory.
+`findRunning` then answers for it, because identity is the `.atelier/` path — so an
+`atelier dev` run inside the worktree says *already running* and stops. The gallery is
+real and the designs are the worktree's, but `app/` is the checkout that opened it, which
+for a branch changing the chrome is exactly the wrong one, and nothing on screen or in the
+banner says so. Found while proving the state-knob panel: the panes were unchanged until
+the gallery was stopped by pid and restarted from the worktree's own `bin/`.
+
+**Settles when:** a second trak changes the chrome and proves it against a gallery the
+Worktree cell started, or `whoami` grows a field naming the `bin/` that is serving.
+
+## `pick` refuses a wireframe because the kit writes its own knobs
+
+`WirePicker`, `WireSteps`, `WireOverlay` and `WireCheck` call `useTweak` inside
+`app/lib/wire.tsx`, on a path the design never names, so `pick` has no call in the
+design's source to turn into a setter. A picked wireframe would render and throw on the
+first click, which is the dead control `pick` exists to refuse — so it refuses the design,
+naming the parts. The state knobs the kit declares are exactly the ones `pick` now keeps
+live for a design that writes them itself; the kit is the one writer it cannot reach.
+
+**Trigger:** the first time someone wants a settled wireframe rather than a screenshot of
+one. Settle it by giving the picked file a `TweakContext` binding whose writer lands in
+the design's `useState`, or by the kit parts taking an `onChange` the design can hand them.
+
+## In dark, a scope heading gets fainter under the pointer
+
+`.at-tweaks__paneName:hover` paints the accent at 14% over transparent whatever the
+scheme, and the dark `--wash` is the accent at 18%. So in dark a scope heading is
+lighter at rest than hovered, and the hover reads as a fade rather than a lift. Read off
+`?d=split` on 2026-09-21: the `step` band went from `accent / 0.18` to `accent / 0.14`
+when hovered. Light is fine, where the wash is 8%. The `view` band is not affected; it
+hovers through `--pane-ground-hover`, which mixes ink into `--sunk` and deepens in both.
+
+**Settles when:** the hover tint is written against `--wash` rather than a fixed
+percentage, or the dark wash drops below the hover's.

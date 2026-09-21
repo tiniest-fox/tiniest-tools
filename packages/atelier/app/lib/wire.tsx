@@ -203,11 +203,18 @@ function matchOption(
  * trip is a message, a rebuild and a reload of the user's attention.
  * ------------------------------------------------------------------------- */
 
-type Toggle = { type: 'toggle'; label?: string; hint?: string; default: boolean }
+type Toggle = {
+  type: 'toggle'
+  label?: string
+  hint?: string
+  state?: boolean
+  default: boolean
+}
 type Enum<O extends Record<string, string>> = {
   type: 'enum'
   label?: string
   hint?: string
+  state?: boolean
   options: O
   default: string
 }
@@ -252,7 +259,9 @@ export function wireOverlay<K extends string>(
   path: K,
 ): Record<K, { open: Toggle; as: Enum<typeof OVERLAY_AS> }> {
   return scoped(path, {
-    open: { type: 'toggle', label: 'Open', default: false } satisfies Toggle,
+    // The `state: true` on each fragment's spine and not on its `as`: where you
+    // are in the flow is state, and the shape the flow takes is the decision.
+    open: { type: 'toggle', label: 'Open', state: true, default: false } satisfies Toggle,
     as: {
       type: 'enum',
       label: 'Shown as',
@@ -277,7 +286,7 @@ export function wireSteps<K extends string, O extends Record<string, string>>(
 ): Record<K, { value: Enum<O>; as: Enum<typeof STEPS_AS> }> {
   const first = Object.keys(options)[0] ?? ''
   return scoped(path, {
-    value: { type: 'enum', label: 'At', options, default: first } satisfies Enum<O>,
+    value: { type: 'enum', label: 'At', state: true, options, default: first } satisfies Enum<O>,
     as: {
       type: 'enum',
       label: 'Shown as',
@@ -302,7 +311,7 @@ export function wirePicker<K extends string, O extends Record<string, string>>(
 ): Record<K, { value: Enum<O>; as: Enum<typeof PICKER_AS> }> {
   const first = Object.keys(options)[0] ?? ''
   return scoped(path, {
-    value: { type: 'enum', label: 'Value', options, default: first } satisfies Enum<O>,
+    value: { type: 'enum', label: 'Value', state: true, options, default: first } satisfies Enum<O>,
     as: {
       type: 'enum',
       label: 'Shown as',
@@ -892,13 +901,16 @@ export function WireAsk({
  * a part mounted would be unreachable by `--set` and would flicker with branches.
  */
 export function wireNotes(): {
-  notes: { type: 'toggle'; label: string; hint: string; default: boolean }
+  notes: { type: 'toggle'; label: string; hint: string; state: true; default: boolean }
 } {
   return {
     notes: {
       type: 'toggle',
       label: 'Annotations',
       hint: 'The remarks on the design, not the notes about the round.',
+      // State: whether the remarks are showing is about how you are looking at
+      // the wireframe, and no handoff implements it.
+      state: true,
       default: true,
     },
   }
