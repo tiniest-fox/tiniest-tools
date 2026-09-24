@@ -30,7 +30,9 @@ const Markdown = z.string().describe('Markdown. Write it as a YAML block scalar 
 const Prose = z
   .strictObject({
     type: z.literal('prose').describe('Names the block.'),
-    text: Markdown.describe('The paragraph or list, as Markdown.'),
+    text: Markdown.describe(
+      'The paragraphs, lists or tables, as markdown (CommonMark with GFM). Raw HTML is shown as text, never rendered.',
+    ),
   })
   .meta({ title: 'prose', description: 'A paragraph or list. The plain block.' })
 
@@ -201,7 +203,7 @@ const Page = z
   .meta({
     title: 'Page',
     description:
-      'A page of its own, opened over the page it belongs to and closed back to the same scroll position: the accounting rules, a figures table.',
+      'A page of its own, opened over the surface its element is drawn on and closed back to the same scroll position: the accounting rules, a figures table.',
   })
 
 const When = z
@@ -224,19 +226,19 @@ const itemFields = {
   line: z.string().optional().describe('One sentence under the title.'),
   figure: Figure.optional(),
   headline: Headline.optional().describe(
-    'For an element that opens as a page of its own (one whose children have children): its own before and after.',
+    'For an element that is a change of its own, such as one change in a bundle: its own before and after, drawn with it.',
   ),
   exposes: z
     .array(ExposesRow)
     .optional()
     .describe(
-      'For an element that opens as a page: every surface it touches, including the ones it leaves empty.',
+      'For an element that is a change of its own: every surface it touches, including the ones it leaves empty.',
     ),
   detail: z
     .array(Block)
     .optional()
     .describe(
-      'The blocks behind this element: its worked example, its source text, its drawing. Drawn in the popout for a claim, in place for a stage, at the top of a page. A stage’s one text to look at goes in `figure` instead.',
+      'The blocks behind this element: its worked example, its source text, its drawing. Drawn in the drawer a claim opens, and in place for a stage. A stage’s one text to look at goes in `figure` instead.',
     ),
   hunks: z
     .array(HunkRef)
@@ -250,7 +252,7 @@ const itemFields = {
   pages: z
     .array(Page)
     .optional()
-    .describe('For an element that opens as a page: pages of its own.'),
+    .describe('Pages of its own, opened from where the element is drawn.'),
 }
 
 // Written out because zod cannot infer a recursive type; `| undefined` on each optional
@@ -279,7 +281,7 @@ export const Item: z.ZodType<Item> = z
         .array(Item)
         .optional()
         .describe(
-          'Children, laid out by `kind`. An element with children is a stage drawn in place with its children as claims, each opening a popout; an element whose children have children opens as a page of its own, with a card where it sits.',
+          'Children, laid out by `kind`. The same rule holds at every depth: the page, and every drawer, draws its element’s children in place as stages, and each stage lists its own children as claims. A claim opens a drawer for its element, which does the same one level down.',
         )
     },
   })
@@ -289,85 +291,38 @@ export const Item: z.ZodType<Item> = z
       'An element of the record: a stage of a flow, a step within one, a change within a bundle, a section. Every level of the tree is one of these.',
   })
 
-const SetAside = z
-  .strictObject({
-    what: z.string().describe('The alternative.'),
-    why: z.string().describe('What ruled it out.'),
-  })
-  .meta({ title: 'Set aside', description: 'An alternative that was not taken.' })
-
-const noteFields = {
-  id: z.string().describe('Unique across the record.'),
-  on: z
-    .array(z.string())
-    .describe(
-      'Ids of the elements this note concerns. It is drawn on each, and collected on the page for its kind. Empty means the record as a whole.',
-    ),
-  title: z.string().describe('One line.'),
-}
-
-const Decision = z
-  .strictObject({
-    ...noteFields,
-    kind: z.literal('decision').describe('Names the kind of note.'),
-    chosen: z.string().describe('What was chosen.'),
-    setAside: z.array(SetAside).describe('What was not, and why.'),
-    costs: z.string().optional().describe('What the choice gives up.'),
-  })
-  .meta({
-    title: 'decision',
-    description: 'A choice made along the way: chosen against set aside.',
-  })
-
-const Drift = z
-  .strictObject({
-    ...noteFields,
-    kind: z.literal('drift').describe('Names the kind of note.'),
-    plan: z.string().describe('What the plan said.'),
-    shipped: z.string().describe('What shipped instead.'),
-    foundBy: z.string().optional().describe('Who or what noticed the difference.'),
-  })
-  .meta({ title: 'drift', description: 'Where the work moved from the plan.' })
-
-const Open = z
-  .strictObject({
-    ...noteFields,
-    kind: z.literal('open').describe('Names the kind of note.'),
-    body: z.string().describe('What is unfinished or unknown.'),
-    settles: z.string().optional().describe('What would settle it.'),
-  })
-  .meta({ title: 'open', description: 'Something left unfinished.' })
-
-const Warning = z
-  .strictObject({
-    ...noteFields,
-    kind: z.literal('warning').describe('Names the kind of note.'),
-    hides: z.string().optional().describe('Where a fault would hide.'),
-    notice: z.string().optional().describe('How you would notice it.'),
-    notCovered: z
-      .boolean()
-      .optional()
-      .describe(
-        '`true` when the warning is that nothing tests this. Anchor it to the element whose evidence is missing.',
-      ),
-    body: z.string().optional().describe('Anything the fields above do not carry.'),
-  })
-  .meta({ title: 'warning', description: 'Where a bug would hide, or what nothing covers.' })
-
-const Info = z
-  .strictObject({
-    ...noteFields,
-    kind: z.literal('info').describe('Names the kind of note.'),
-    body: z.string().describe('The thing worth knowing.'),
-  })
-  .meta({ title: 'info', description: 'Worth knowing, and none of the other kinds.' })
-
-export const Note = z
-  .discriminatedUnion('kind', [Decision, Drift, Open, Warning, Info])
-  .describe('A note anchored to one or more elements. The `kind` field says which shape it has.')
-
 export const NOTE_KINDS = ['decision', 'drift', 'open', 'warning', 'info'] as const
 export type NoteKind = (typeof NOTE_KINDS)[number]
+
+/*
+ * One shape for every kind. The kind decides the glyph, the hue and the page a note is
+ * collected on; what the note says is the author's markdown, in whatever order suits it.
+ * Per-kind fields (`chosen`, `plan`, `settles` …) were a form to fill in, and a form
+ * reads as one on the page.
+ */
+export const Note = z
+  .strictObject({
+    id: z.string().describe('Unique across the record.'),
+    kind: z
+      .enum(NOTE_KINDS)
+      .describe(
+        '`decision`: a choice made along the way — say what was chosen, what was set aside and why, and what it gives up. `drift`: where the work moved from the plan — what the plan said, what shipped, and who noticed. `open`: something left unfinished or unknown, and what would settle it. `warning`: where a bug would hide and how you would notice, or what nothing tests. `info`: worth knowing, and none of the others.',
+      ),
+    on: z
+      .array(z.string())
+      .describe(
+        'Ids of the elements this note concerns. It is drawn on each, and collected on the page for its kind. Empty means the record as a whole.',
+      ),
+    title: z.string().describe('One line. Backtick code is the only markdown drawn in it.'),
+    body: Markdown.describe(
+      'What the note says, as markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. Bold run-ins (`**Set aside:**`) are a good way to carry what a kind asks for.',
+    ),
+  })
+  .meta({
+    title: 'Note',
+    description:
+      'A note anchored to one or more elements: its kind, a one-line title and a markdown body.',
+  })
 
 const Axes = z
   .record(z.string(), z.array(z.string()))

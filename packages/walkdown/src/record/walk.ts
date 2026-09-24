@@ -31,7 +31,6 @@ export function descendants(item: Item): Item[] {
 }
 
 export const hasChildren = (item: Item): boolean => (item.items?.length ?? 0) > 0
-export const hasGrandchildren = (item: Item): boolean => (item.items ?? []).some(hasChildren)
 
 export interface HunkRef {
   readonly raw: string

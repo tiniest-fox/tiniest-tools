@@ -1953,102 +1953,91 @@ notes:
     kind: decision
     on: [step.lead]
     title: Reorder the prompt and rename one heading, and add nothing
-    chosen: >-
-      Move the instruction to line 1, and put the opening message under a heading that
-      says it is where the work started.
-    setAside:
-      - what: Pass the plan title into both prompts as the heading they open on
-        why: >-
-          more machinery than the problem needs. The title is already one line up in
-          trak.md, and showing the composer its own last title invites copying it back.
-      - what: Let a person edit the trak's description
-        why: "`Trak.description` stays set once, at creation."
-    costs: >-
-      Every step and composer prompt changes shape at once. Both prompts were rendered
-      through the real loader for four cases and read at review.
+    body: |
+      Move the instruction to line 1, and put the opening message under a heading that says it is where the work started.
+
+      **Set aside:**
+      - Pass the plan title into both prompts as the heading they open on — more machinery than the problem needs. The title is already one line up in trak.md, and showing the composer its own last title invites copying it back.
+      - Let a person edit the trak's description — `Trak.description` stays set once, at creation.
+
+      **Gives up.** Every step and composer prompt changes shape at once. Both prompts were rendered through the real loader for four cases and read at review.
   - id: d.fold
     kind: decision
     on: [intent.heading, intent.lead]
     title: The message and the requirements are one section in a prompt
-    chosen: 'One heading over both, with "It started as:" and "And then" joining them.'
-    setAside:
-      - what: "Two headings, `## The request` and `## Requirements`"
-        why: >-
-          invited reading the message without the requirements, and the message alone is
-          what the step answered.
-    costs: A prompt no longer has a `## Requirements` heading to scan for.
+    body: |
+      One heading over both, with "It started as:" and "And then" joining them.
+
+      **Set aside:**
+      - Two headings, `## The request` and `## Requirements` — invited reading the message without the requirements, and the message alone is what the step answered.
+
+      **Gives up.** A prompt no longer has a `## Requirements` heading to scan for.
   - id: d.word
     kind: decision
     on: [intent.reqs, names.trak]
     title: '"Requirements" stays the word, in bold in a prompt and as a heading in trak.md'
-    chosen: Keep the word. trak.md and the output contract keep `## Requirements` as a heading.
-    setAside:
-      - what: Rename it to match the new section
-        why: >-
-          what an agent writes back and what it reads have to be one word, and `decided.ts`
-          says the stored name cannot move.
+    body: |
+      Keep the word. trak.md and the output contract keep `## Requirements` as a heading.
+
+      **Set aside:**
+      - Rename it to match the new section — what an agent writes back and what it reads have to be one word, and `decided.ts` says the stored name cannot move.
   - id: dr.title
     kind: drift
     on: [step.lead]
     title: The plan title was going to reach the prompts; it does not
-    plan: >-
-      An earlier plan for this branch threaded the composer's current plan title into
-      each prompt as the heading it opens on.
-    shipped: No title key exists. The reordering and the renamed heading shipped instead.
-    foundBy: Seeing the reordering rendered, mid-branch.
+    body: |
+      **Planned.** An earlier plan for this branch threaded the composer's current plan title into each prompt as the heading it opens on.
+
+      **Shipped.** No title key exists. The reordering and the renamed heading shipped instead.
+
+      **Found by.** Seeing the reordering rendered, mid-branch.
   - id: o.lands
     kind: open
     on: [step.lead]
     title: Whether a late step now stops re-answering the opening message
-    body: Not run. Only a real trak that opens with a question shows it, and one run proves little.
-    settles: A person watching the next few traks that open with a question.
+    body: |
+      Not run. Only a real trak that opens with a question shows it, and one run proves little.
+
+      **Settled by.** A person watching the next few traks that open with a question.
   - id: w.strings
     kind: warning
     on: [names.trak, names.composer, intent.reqs]
     title: A string match on an old heading fails silently
-    hides: >-
-      Mustache and a string match both miss quietly. Four matches remain on purpose:
-      `record.ts:962,964`, `projection.ts:100`, `system/requirements.md:43` and
-      `cli/logic/render.ts:209`.
-    notice: >-
-      A test asserting that a prompt does `not.toContain("## Requirements")` would pass
-      whatever the prompt holds. Every such assertion in `prompt.test.ts` and
-      `test/e2e/intent.test.ts` was rewritten to the new text.
+    body: |
+      **Where it hides.** Mustache and a string match both miss quietly. Four matches remain on purpose: `record.ts:962,964`, `projection.ts:100`, `system/requirements.md:43` and `cli/logic/render.ts:209`.
+
+      **How you notice.** A test asserting that a prompt does `not.toContain("## Requirements")` would pass whatever the prompt holds. Every such assertion in `prompt.test.ts` and `test/e2e/intent.test.ts` was rewritten to the new text.
   - id: w.shape
     kind: warning
     on: [step.lead, names.composer]
     title: An agent can read the new opening wrongly
-    hides: In every step and composer prompt, on its first fresh turn.
-    notice: >-
-      A step does a different job from the one asked. The prompts were read at review for
-      four cases; no agent was run on them.
-    notCovered: true
+    body: |
+      **Where it hides.** In every step and composer prompt, on its first fresh turn.
+
+      **How you notice.** A step does a different job from the one asked. The prompts were read at review for four cases; no agent was run on them.
+
+      Not covered by any test.
   - id: i.record
     kind: info
     on: [names.trak]
     title: "`recordText` keeps `## The request`"
-    body: >-
-      The corpus record in `record.ts` is written after the fact and already headed by its
-      title. Nothing acts on that heading.
+    body: |
+      The corpus record in `record.ts` is written after the fact and already headed by its title. Nothing acts on that heading.
   - id: i.merge
     kind: info
     on: [step.notes]
     title: The held-wait note came from `main` during the merge
-    body: >-
-      `main` added the held-wait note under the old `## This step`. The merge kept both
-      changes, and the note moved up with the block, where `main`'s own comment says it
-      belongs.
+    body: |
+      `main` added the held-wait note under the old `## This step`. The merge kept both changes, and the note moved up with the block, where `main`'s own comment says it belongs.
   - id: i.words
     kind: info
     on: [step, m.later]
     title: "\"About 1,900 words down\" is the pull request's figure; this trak's step 4 measured 1,501"
-    body: >-
-      The 1,900 comes from the pull request and the comment in step.md, written for a
-      typical prompt. Rendering quiet-emerald-capybara's own step 4 through the builder at
-      the parent commit puts its instruction at word 1,501. Both are far down; neither is
-      the other.
+    body: |
+      The 1,900 comes from the pull request and the comment in step.md, written for a typical prompt. Rendering quiet-emerald-capybara's own step 4 through the builder at the parent commit puts its instruction at word 1,501. Both are far down; neither is the other.
   - id: i.client
     kind: info
     on: []
     title: The client is unchanged
-    body: It already draws the plan title as the headline and the message unlabelled beneath it.
+    body: |
+      It already draws the plan title as the headline and the message unlabelled beneath it.

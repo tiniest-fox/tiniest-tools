@@ -12,7 +12,7 @@ import { sourceLines } from './source.ts'
  * height. Below the `@xl` container width the grid flows by row instead: label, box,
  * label, box, each box at its own height. A container query rather than a viewport
  * breakpoint, because the same stage is drawn full width on a page and narrower in a
- * popout.
+ * drawer.
  */
 
 const LABEL: Readonly<Record<FigureSide['label'], string>> = {

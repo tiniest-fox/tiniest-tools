@@ -88,6 +88,9 @@ export interface LooseNote {
   on: string[]
   title: string
   body?: string
+  chosen?: string
+  plan?: string
+  settles?: string
 }
 
 export interface LooseRecord {

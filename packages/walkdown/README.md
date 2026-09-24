@@ -16,7 +16,7 @@ commit's diff, and the tool takes the code from git.
 |---|---|
 | `walkdown hunks <commit> --repo <dir>` | the commit's hunks against its first parent, each with the id a record names |
 | `walkdown check <record.yaml> [--repo <dir>]` | validates the record; with a repository, resolves every hunk id and warns about hunks nothing names |
-| `walkdown read <record.yaml> [--repo <dir>]` | the record as text: the top page, then each page, popout and notes page that opens from it |
+| `walkdown read <record.yaml> [--repo <dir>]` | the record as text: the top page, then each drawer and page that opens from it |
 | `walkdown reference [--json]` | every field of the record format, generated from the schema |
 | `walkdown init <dir>` | writes the authoring skill into `<dir>` and keeps it current on re-runs |
 

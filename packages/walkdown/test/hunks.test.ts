@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { hunksOf, indexHunks, resolveRef } from '../src/git/hunks.ts'
+import { hunksOf } from '../src/git/hunks.ts'
+import { indexHunks, resolveRef } from '../src/git/resolve.ts'
 import { coverage } from '../src/record/coverage.ts'
 import { loadRecord } from '../src/record/load.ts'
 import { formatProblem } from '../src/record/problems.ts'

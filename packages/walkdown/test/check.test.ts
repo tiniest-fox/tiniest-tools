@@ -166,6 +166,23 @@ describe('check', () => {
     ])
   })
 
+  it('names a note’s old per-kind fields as unknown, and refuses a note with no body', () => {
+    const file = withRecord((r) => {
+      r.notes = [
+        { id: 'd', kind: 'decision', on: [], title: 't', body: 'b', chosen: 'x' },
+        { id: 'dr', kind: 'drift', on: [], title: 't', body: 'b', plan: 'x' },
+        { id: 'o', kind: 'open', on: [], title: 't', body: 'b', settles: 'x' },
+        { id: 'i', kind: 'info', on: [], title: 't' },
+      ]
+    })
+    assert.deepEqual(messages(file), [
+      'notes[0].chosen: not a field here',
+      'notes[1].plan: not a field here',
+      'notes[2].settles: not a field here',
+      'notes[3].body: Invalid input: expected string, received undefined',
+    ])
+  })
+
   it('refuses a before-after whose sides are bare text', () => {
     const file = withRecord((r) => {
       at(r.items, 0).detail = [{ type: 'before-after', before: 'x', after: 'y', where: 'z' }]

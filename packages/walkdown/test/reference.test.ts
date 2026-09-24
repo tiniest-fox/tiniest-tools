@@ -36,7 +36,7 @@ describe('reference', () => {
     assert.deepEqual(missing, [])
   })
 
-  it('has a section per named shape, with every block and note kind', () => {
+  it('has a section per named shape, with every block, and one for notes', () => {
     const text = reference()
     const sections = text
       .split('\n')
@@ -54,12 +54,7 @@ describe('reference', () => {
       'before-after',
       'image',
       'hunks',
-      'decision',
-      'drift',
-      'open',
-      'warning',
-      'info',
-      'Set aside',
+      'Note',
       'Side',
     ]) {
       assert.ok(sections.includes(expected), `no section ${expected}`)

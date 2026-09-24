@@ -120,9 +120,10 @@ The glyphs are Developer Tool's, one stroke each. A note is boxed and tinted wit
 
 ## Addressable tags
 
-Every addressable place has a short mono tag: `C1` (a change), `C1.S2` (its second
-stage), `C1.S2.a` (a claim in that stage), `N1` (a note). A note names where it sits:
-"on C1.S2.a".
+Every stage and claim is tagged with its element's `id`, the one the author wrote
+(`step.lead`), quietly, in small mono (`text-tag`), on its head. A drawer carries its
+claim's id. A note names where it sits by the same ids: "on step.lead". Positional tags
+(`C1.S2.a`) are gone: they moved when the record was reordered.
 
 ## Diff
 
@@ -143,12 +144,13 @@ folded hunks drawn as rows that open.
 
 ## Still to settle
 
-- **Each component's final form:** rows, cards, notes, diff, hops, the headline tab,
-  popouts, pages. Each is dialled in by its own round before the renderer is built
+- **Each component's final form:** notes, diff, hops, the headline tab, drawers,
+  pages. Cards are gone: every level is stages with claims, and a claim opens a drawer. Each is dialled in by its own round before the renderer is built
   against it.
 - **Dark mode.** The dark tokens exist and clear 4.5:1, but nobody has looked at them.
-- **Components never drawn:** popouts (a side sheet on desk, a bottom sheet on a phone),
-  own pages, the notes page per kind, previous and next, and the map that follows the
+- **Components never drawn:** the stacked drawer (each nested one narrower, a strip of
+  each beneath, a back action naming what it returns to), a childless stage's detail,
+  notes and files drawn in place, own pages, the notes page per kind, previous and next, and the map that follows the
   scroll.
 - **Warning in counts,** checked for colour-blind readers when counts are dialled in.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.

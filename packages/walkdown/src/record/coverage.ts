@@ -1,5 +1,5 @@
 import type { CommitHunks } from '../git/hunks.ts'
-import { indexHunks, resolveRef } from '../git/hunks.ts'
+import { indexHunks, resolveRef } from '../git/resolve.ts'
 import type { Problem } from './problems.ts'
 import { error, warning } from './problems.ts'
 import type { Walkdown } from './schema.ts'
