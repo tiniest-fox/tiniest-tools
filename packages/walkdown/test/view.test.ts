@@ -21,7 +21,7 @@ const load78 = () => {
 }
 
 describe('the view model', () => {
-  it('draws a bundle as cards, each opening a page, and a flow as stages with rows', () => {
+  it('draws a bundle as cards, each opening a page, and a flow as stages with claims', () => {
     const view = buildView(load78())
     const top = at(view.screens, 0)
     assert.equal(top.kind, 'top')
@@ -35,13 +35,59 @@ describe('the view model', () => {
     assert.equal(change1.level, 1)
     assert.equal(change1.parent, 'top')
     assert.deepEqual(
-      change1.stages.map((s) => s.rows.map((r) => r.opens)),
+      change1.stages.map((s) => s.claims.map((c) => c.opens)),
       [['popout:plan.entry'], ['popout:step.lead', 'popout:step.notes']],
     )
     assert.equal(change1.headline?.after.includes('lines 1 and 3'), true)
   })
 
-  it('walks a popout to the previous and next row across stages', () => {
+  it('addresses cards, stages and claims by position from the top', () => {
+    const view = buildView(load78())
+    assert.deepEqual(
+      at(view.screens, 0).cards.map((c) => c.address),
+      ['C1', 'C2', 'C3'],
+    )
+    const change1 = screen(view, 'page:change-1')
+    assert.equal(change1.address, 'C1')
+    assert.deepEqual(
+      change1.stages.map((s) => [s.address, s.n, s.of, s.claims.map((c) => c.address)]),
+      [
+        ['C1.S1', 1, 2, ['C1.S1.a']],
+        ['C1.S2', 2, 2, ['C1.S2.a', 'C1.S2.b']],
+      ],
+    )
+    assert.equal(screen(view, 'popout:step.lead').address, 'C1.S2.a')
+  })
+
+  it('counts a claim’s notes by kind and its files', () => {
+    const lead = at(at(screen(buildView(load78()), 'page:change-1').stages, 1).claims, 0)
+    assert.deepEqual(lead.notes, [
+      { kind: 'decision', count: 1 },
+      { kind: 'drift', count: 1 },
+      { kind: 'open', count: 1 },
+      { kind: 'warning', count: 1 },
+    ])
+    assert.equal(lead.files, 2)
+  })
+
+  it('carries a stage’s figure: before and after, or one side as written', () => {
+    const [plan, step] = screen(buildView(load78()), 'page:change-1').stages
+    assert.deepEqual(
+      plan?.figure?.sides.map((s) => [s.label, s.where]),
+      [['as written', 'quiet-emerald-capybara · log.jsonl line 27 · ComposerReturned, steps[0]']],
+    )
+    assert.deepEqual(
+      step?.figure?.sides.map((s) => [s.label, s.text.split('\n')[0]]),
+      [
+        ['before', '# The request'],
+        ['after', '# This step'],
+      ],
+    )
+    const names = screen(buildView(load78()), 'page:change-2').stages.at(-1)
+    assert.equal(names?.figure, null)
+  })
+
+  it('walks a popout to the previous and next claim across stages', () => {
     const view = buildView(load78())
     const lead = screen(view, 'popout:step.lead')
     assert.equal(lead.level, 2)
@@ -106,7 +152,7 @@ describe('the view model', () => {
     const view = buildView(loaded.record)
     assert.equal(view.screens.length, 1)
     assert.deepEqual(
-      at(view.screens, 0).stages.map((s) => [s.id, s.rows.length, s.blocks.length]),
+      at(view.screens, 0).stages.map((s) => [s.id, s.claims.length, s.blocks.length]),
       [
         ['x', 0, 1],
         ['y', 0, 0],
@@ -120,11 +166,11 @@ describe('read', () => {
     const text = renderText(buildView(load78()), null)
     const headers = text.split('\n').filter((l) => l.startsWith('════'))
     assert.equal(at(headers, 0), '════ TOP PAGE  [top]  level 0')
-    assert.ok(headers.includes('════ PAGE  [page:change-2]  level 1 · opens from [top]'))
+    assert.ok(headers.includes('════ PAGE  C2  [page:change-2]  level 1 · opens from [top]'))
     assert.ok(
       headers.some((h) =>
         h.startsWith(
-          '════ POPOUT  [popout:intent.lead]  level 2 · opens from [page:change-2] · ← previous [popout:intent.heading] · next → [popout:intent.reqs]',
+          '════ POPOUT  C2.S2.b  [popout:intent.lead]  level 2 · opens from [page:change-2] · ← previous [popout:intent.heading] · next → [popout:intent.reqs]',
         ),
       ),
     )
@@ -134,11 +180,31 @@ describe('read', () => {
     )
   })
 
-  it('reports where each mark of a before-after moved to, by line and word', () => {
+  it('prints claims with their addresses and evidence, and figures with a where-from line per side', () => {
     const text = renderText(buildView(load78()), null)
-    assert.ok(text.includes('the instruction: line 99, word 954'), 'the first step, before')
-    assert.ok(text.includes('the instruction: line 1, word 0'), 'the first step, after')
-    assert.ok(text.includes('the opening message: line 28, word 282'), 'the composer, unchanged')
+    assert.ok(text.includes('Stage 2 of 2  C1.S2: The step prompt opens on the instruction\n'))
+    assert.ok(
+      text.includes(
+        '  · C1.S2.a  `# This step` and the instruction are the first thing in the prompt — ',
+      ),
+    )
+    assert.ok(
+      text.includes(
+        '(● 1 decision · ◆ 1 drift · ○ 1 open · ▲ 1 warning · 2 files)  → opens [popout:step.lead]',
+      ),
+    )
+    assert.ok(
+      text.includes(
+        '  Figure\n    before · step prompt for entry 4, rendered from step.md at the parent commit\n      # The request\n',
+      ),
+    )
+    assert.ok(
+      text.includes('    after · the same prompt, from step.md at 291b2ffe\n      # This step\n'),
+    )
+    assert.ok(text.includes('    as written · quiet-emerald-capybara · log.jsonl line 27'))
+    // At the start of a line: the prompts #78 quotes say "to decide here:" in passing.
+    for (const gone of [/^ *here: /m, /^ *reads: /m, /^ *before: \d+ lines/m])
+      assert.doesNotMatch(text, gone)
   })
 
   it('lists folded hunks by id without a repository, and prints their code with one', () => {

@@ -125,6 +125,59 @@ describe('check', () => {
     )
   })
 
+  it('accepts a before-after or an excerpt as a figure, and refuses an image or hunks by name', () => {
+    const side = { text: 'x', where: 'y' }
+    const drawn = withRecord((r) => {
+      at(r.items, 0).figure = { type: 'before-after', before: side, after: side }
+      at(r.items, 1).figure = { type: 'excerpt', src: 'captured', where: 'y', text: 'x' }
+    })
+    assert.deepEqual(messages(drawn), [])
+    const refused = withRecord((r) => {
+      at(r.items, 0).figure = { type: 'image', src: 'a.png', alt: 'a picture' }
+      at(r.items, 1).figure = { type: 'hunks', refs: ['a.txt#1'] }
+    })
+    assert.deepEqual(messages(refused), [
+      'items[0].figure: a figure holding `image` is not supported yet; put it in `detail`, or use a `before-after` or an `excerpt`',
+      'items[1].figure: a figure holding `hunks` is not supported yet; put it in `detail`, or use a `before-after` or an `excerpt`',
+    ])
+    const prose = withRecord((r) => {
+      at(r.items, 0).figure = { type: 'prose', text: 'x' }
+    })
+    assert.ok(
+      messages(prose).some((m) => m.startsWith('items[0].figure.type:')),
+      messages(prose).join('\n'),
+    )
+  })
+
+  it('names `here`, `read`, `tag` and `marks` as unknown fields', () => {
+    const side = { text: 'x', where: 'y' }
+    const file = withRecord((r) => {
+      at(r.items, 0).here = 'the value at this point'
+      at(r.items, 1).detail = [
+        { type: 'excerpt', src: 'captured', where: 'y', text: 'x', read: ['x'], tag: 'before' },
+        { type: 'before-after', before: side, after: side, marks: [] },
+      ]
+    })
+    assert.deepEqual(messages(file).toSorted(), [
+      'items[0].here: not a field here',
+      'items[1].detail[0].read: not a field here',
+      'items[1].detail[0].tag: not a field here',
+      'items[1].detail[1].marks: not a field here',
+    ])
+  })
+
+  it('refuses a before-after whose sides are bare text', () => {
+    const file = withRecord((r) => {
+      at(r.items, 0).detail = [{ type: 'before-after', before: 'x', after: 'y', where: 'z' }]
+    })
+    const got = messages(file)
+    assert.ok(got.includes('items[0].detail[0].where: not a field here'), got.join('\n'))
+    assert.ok(
+      got.some((m) => m.startsWith('items[0].detail[0].before:')),
+      got.join('\n'),
+    )
+  })
+
   it('refuses a duplicate id, a dangling note anchor, a dangling exposes row and a missing image', () => {
     const file = withRecord((r) => {
       at(r.items, 1).id = 'one'

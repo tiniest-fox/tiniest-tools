@@ -60,7 +60,7 @@ describe('reference', () => {
       'warning',
       'info',
       'Set aside',
-      'Mark',
+      'Side',
     ]) {
       assert.ok(sections.includes(expected), `no section ${expected}`)
     }

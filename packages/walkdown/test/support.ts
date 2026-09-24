@@ -78,6 +78,8 @@ export interface LooseItem {
   hunks?: string[]
   when?: Record<string, string>
   detail?: Record<string, unknown>[]
+  figure?: Record<string, unknown>
+  here?: string
 }
 
 export interface LooseNote {

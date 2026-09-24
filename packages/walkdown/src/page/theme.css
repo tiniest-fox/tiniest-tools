@@ -1,8 +1,8 @@
 /*
  * The page's tokens and base styles, settled in the visual-language round
- * (`.atelier/2026-09/visual-language/2026-09-24-final/hairline-sheet.tsx`). Tokens only:
- * every component — rows, cards, notes, diff, hops, popouts — is still to be dialled in,
- * so nothing here styles one.
+ * (`.atelier/2026-09/visual-language/2026-09-24-final/hairline-sheet.tsx`) and extended by
+ * the stage round (`.atelier/2026-09/stage-rows/2026-09-24-final/before-after.tsx`).
+ * Tokens only: components style themselves with them, beside this file.
  *
  * Tailwind's default colours, faces, sizes and radii are cleared before ours are set.
  * Left in, `text-zinc-500` or `rounded-lg` would compile, and a component could step
@@ -55,6 +55,15 @@
   --color-warning-tint: color-mix(in srgb, var(--color-warning) 4.5%, var(--color-ground));
   --color-info-tint: color-mix(in srgb, var(--color-info) 4.5%, var(--color-ground));
 
+  /*
+   * Inline code in titles, descriptions and claims: mono on a 12% tint of the decision
+   * violet, in a deep violet measured to clear 4.8:1 on that tint (6.1:1). The shared hue
+   * was picked knowing it collides with decision glyphs. Code inside a figure stays on
+   * `raised`: it is the record's text, not ours.
+   */
+  --color-code-tint: color-mix(in srgb, var(--color-decision) 12%, var(--color-ground));
+  --color-code-ink: #6443af;
+
   /* Diff lines: the text and the tint behind it. */
   --color-added: #116329;
   --color-added-bg: #e9f7ec;
@@ -88,16 +97,33 @@
   --text-title-phone: 1.5rem;
   --text-title-phone--line-height: 1.15;
   --text-title-phone--letter-spacing: -0.01em;
+  /* A stage's serif title. The stage round settled 28px, and 24px on a phone. */
+  --text-stage: 1.75rem;
+  --text-stage--line-height: 1.2;
+  --text-stage--letter-spacing: -0.01em;
+  --text-stage-phone: 1.5rem;
+  --text-stage-phone--line-height: 1.2;
+  --text-stage-phone--letter-spacing: -0.01em;
   --text-lead: 1.0625rem;
   --text-lead--line-height: 1.55;
   --text-body: 1rem;
   --text-body--line-height: 1.55;
+  /* A claim's one sentence under its title. */
+  --text-sentence: 0.9375rem;
+  --text-sentence--line-height: 1.55;
   --text-small: 0.8125rem;
   --text-small--line-height: 1.5;
   --text-code: 0.78125rem;
   --text-code--line-height: 1.25rem;
   --text-meta: 0.75rem;
   --text-meta--line-height: 1.4;
+  /* The where-from line under a figure side's label. */
+  --text-where: 0.71875rem;
+  --text-where--line-height: 1.45;
+  /* Addresses (`C1.S2.a`): mono, quiet, tracked less than a label and never upper-cased. */
+  --text-tag: 0.6875rem;
+  --text-tag--line-height: 1.4;
+  --text-tag--letter-spacing: 0.02em;
   /* Labels are mono, upper-case and tracked. */
   --text-label: 0.6875rem;
   --text-label--line-height: 1.4;
@@ -127,6 +153,8 @@
       --color-open: #34d399;
       --color-warning: #fbbf24;
       --color-info: #94a3b8;
+      /* The same rule as light: 30% of the way from the hue to the ink (8.6:1). */
+      --color-code-ink: #c0acfa;
       --color-added: #56d364;
       --color-added-bg: #12261a;
       --color-removed: #f47067;

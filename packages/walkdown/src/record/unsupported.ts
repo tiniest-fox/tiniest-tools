@@ -24,6 +24,15 @@ export function unsupported(root: Walkdown): Problem[] {
       out.push(error(`${path}when`, `axes are ${NOT_YET}, so \`when\` has nothing to key on`))
     }
     if (item.kind === 'flow') out.push(...branching(item, path))
+    const figure = item.figure?.type
+    if (figure === 'image' || figure === 'hunks') {
+      out.push(
+        error(
+          `${path}figure`,
+          `a figure holding \`${figure}\` is ${NOT_YET}; put it in \`detail\`, or use a \`before-after\` or an \`excerpt\``,
+        ),
+      )
+    }
   }
   return out
 }

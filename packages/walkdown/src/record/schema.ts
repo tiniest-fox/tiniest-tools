@@ -28,14 +28,14 @@ const HunkRef = z
 const Markdown = z.string().describe('Markdown. Write it as a YAML block scalar (`|`).')
 
 const Prose = z
-  .object({
+  .strictObject({
     type: z.literal('prose').describe('Names the block.'),
     text: Markdown.describe('The paragraph or list, as Markdown.'),
   })
   .meta({ title: 'prose', description: 'A paragraph or list. The plain block.' })
 
 const Excerpt = z
-  .object({
+  .strictObject({
     type: z.literal('excerpt').describe('Names the block.'),
     text: z
       .string()
@@ -49,25 +49,15 @@ const Excerpt = z
       .string()
       .describe('Where this text lives or came from: the file, the log line, the store.'),
     how: z.string().optional().describe('How it was obtained or made, in one sentence.'),
-    read: z
-      .array(z.string())
-      .optional()
-      .describe('Substrings of `text` that this element is about. The page highlights them.'),
-    tag: z
-      .enum(['before', 'after'])
-      .optional()
-      .describe(
-        'Labels the excerpt as the state before or after the change, when two excerpts are shown as a pair.',
-      ),
   })
   .meta({
     title: 'excerpt',
     description:
-      'Source text with its provenance: where it lives, whether it was captured or derived, and which parts matter.',
+      'Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted; the element’s title and claims say what matters in it.',
   })
 
 const Table = z
-  .object({
+  .strictObject({
     type: z.literal('table').describe('Names the block.'),
     columns: z.array(z.string()).min(1).describe('Column headings.'),
     rows: z.array(z.array(z.string())).describe('Rows; each has one cell per column, in Markdown.'),
@@ -78,41 +68,35 @@ const Table = z
     description: 'A table. Use it for figures, a timeline, or anything with attributes to compare.',
   })
 
-const Mark = z
-  .object({
-    label: z
+const Side = z
+  .strictObject({
+    text: z.string().describe('The whole text on this side, verbatim. Elide with a `[…]` line.'),
+    where: z
       .string()
-      .describe('What the marked text is: “the instruction”, “the opening message”.'),
-    before: z.string().describe('A substring that locates it in `before`.'),
-    after: z.string().describe('A substring that locates it in `after`.'),
+      .describe(
+        'Where this side’s text came from: the file and commit, the log line, the store. Drawn under the side’s label.',
+      ),
   })
   .meta({
-    title: 'Mark',
-    description: 'One thing whose place is tracked from `before` to `after`.',
+    title: 'Side',
+    description: 'One side of a before-after: its text and where it came from.',
   })
 
 const BeforeAfter = z
-  .object({
+  .strictObject({
     type: z.literal('before-after').describe('Names the block.'),
-    before: z.string().describe('The whole text before the change.'),
-    after: z.string().describe('The whole text after the change.'),
-    where: z.string().optional().describe('What this text is: the file, the prompt, the screen.'),
+    before: Side.describe('The text before the change.'),
+    after: Side.describe('The same text after the change.'),
     how: z.string().optional().describe('How the two texts were produced.'),
-    marks: z
-      .array(Mark)
-      .optional()
-      .describe(
-        'Things whose position moved. The page opens the lines around each mark and folds the rest; `read` prints each mark’s line.',
-      ),
   })
   .meta({
     title: 'before-after',
     description:
-      'One text rendered before and after the change, side by side. For long texts, `marks` say which lines to open.',
+      'One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The element’s title and claims say what to look at.',
   })
 
 const Image = z
-  .object({
+  .strictObject({
     type: z.literal('image').describe('Names the block.'),
     src: z
       .string()
@@ -129,7 +113,7 @@ const Image = z
   })
 
 const HunksBlock = z
-  .object({
+  .strictObject({
     type: z.literal('hunks').describe('Names the block.'),
     refs: z.array(HunkRef).min(1).describe('The hunks to show at this point.'),
   })
@@ -138,6 +122,17 @@ const HunksBlock = z
     description:
       'Code from the commit, inline in the detail. An element’s own `hunks:` field is the fold at its foot; this block puts hunks in the flow of the prose.',
   })
+
+/*
+ * A figure is one block from the same vocabulary, not a list: stacking two figures was
+ * never designed. `prose` and `table` are not figures at all. `image` and `hunks` are, and
+ * `unsupported.ts` refuses them here until a round designs how a stage draws them.
+ */
+const Figure = z
+  .discriminatedUnion('type', [BeforeAfter, Excerpt, Image, HunksBlock])
+  .describe(
+    'The one thing to look at while reading this element, drawn under its title and line: a `before-after` of a text the change moved, or an `excerpt` shown as written. Exactly one block. `image` and `hunks` are not supported here yet; `check` refuses them.',
+  )
 
 export const Block = z
   .discriminatedUnion('type', [Prose, Excerpt, Table, BeforeAfter, Image, HunksBlock])
@@ -156,7 +151,7 @@ const Edges = z
   )
 
 const ExposesRow = z
-  .object({
+  .strictObject({
     group: z
       .string()
       .describe(
@@ -185,7 +180,7 @@ const ExposesRow = z
   .meta({ title: 'Exposes row', description: 'One row of “What it exposes”.' })
 
 const Headline = z
-  .object({
+  .strictObject({
     before: Markdown.describe('What a person saw or did before the change, in a paragraph.'),
     after: Markdown.describe('The same after it.'),
     asked: Markdown.optional().describe(
@@ -198,7 +193,7 @@ const Headline = z
   })
 
 const Page = z
-  .object({
+  .strictObject({
     id: z.string().describe('Unique within the record.'),
     title: z.string().describe('States what the page holds.'),
     blocks: z.array(Block).describe('The page’s content.'),
@@ -227,10 +222,7 @@ const itemFields = {
       'States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”.',
     ),
   line: z.string().optional().describe('One sentence under the title.'),
-  here: z
-    .string()
-    .optional()
-    .describe('In a `flow`: the value, or the state of the thing being followed, at this point.'),
+  figure: Figure.optional(),
   headline: Headline.optional().describe(
     'For an element that opens as a page of its own (one whose children have children): its own before and after.',
   ),
@@ -244,7 +236,7 @@ const itemFields = {
     .array(Block)
     .optional()
     .describe(
-      'The blocks behind this element: its worked example, its source text, its drawing. Drawn in the popout for a row, in place for a stage, at the top of a page.',
+      'The blocks behind this element: its worked example, its source text, its drawing. Drawn in the popout for a claim, in place for a stage, at the top of a page. A stage’s one text to look at goes in `figure` instead.',
     ),
   hunks: z
     .array(HunkRef)
@@ -267,7 +259,7 @@ export interface Item {
   readonly id: string
   readonly title: string
   readonly line?: string | undefined
-  readonly here?: string | undefined
+  readonly figure?: z.infer<typeof Figure> | undefined
   readonly headline?: z.infer<typeof Headline> | undefined
   readonly exposes?: z.infer<typeof ExposesRow>[] | undefined
   readonly detail?: z.infer<typeof Block>[] | undefined
@@ -280,14 +272,14 @@ export interface Item {
 }
 
 export const Item: z.ZodType<Item> = z
-  .object({
+  .strictObject({
     ...itemFields,
     get items() {
       return z
         .array(Item)
         .optional()
         .describe(
-          'Children, laid out by `kind`. An element with children is a stage drawn in place with its children as rows; an element whose children have children opens as a page of its own, with a card where it sits.',
+          'Children, laid out by `kind`. An element with children is a stage drawn in place with its children as claims, each opening a popout; an element whose children have children opens as a page of its own, with a card where it sits.',
         )
     },
   })
@@ -298,7 +290,7 @@ export const Item: z.ZodType<Item> = z
   })
 
 const SetAside = z
-  .object({
+  .strictObject({
     what: z.string().describe('The alternative.'),
     why: z.string().describe('What ruled it out.'),
   })
@@ -315,7 +307,7 @@ const noteFields = {
 }
 
 const Decision = z
-  .object({
+  .strictObject({
     ...noteFields,
     kind: z.literal('decision').describe('Names the kind of note.'),
     chosen: z.string().describe('What was chosen.'),
@@ -328,7 +320,7 @@ const Decision = z
   })
 
 const Drift = z
-  .object({
+  .strictObject({
     ...noteFields,
     kind: z.literal('drift').describe('Names the kind of note.'),
     plan: z.string().describe('What the plan said.'),
@@ -338,7 +330,7 @@ const Drift = z
   .meta({ title: 'drift', description: 'Where the work moved from the plan.' })
 
 const Open = z
-  .object({
+  .strictObject({
     ...noteFields,
     kind: z.literal('open').describe('Names the kind of note.'),
     body: z.string().describe('What is unfinished or unknown.'),
@@ -347,7 +339,7 @@ const Open = z
   .meta({ title: 'open', description: 'Something left unfinished.' })
 
 const Warning = z
-  .object({
+  .strictObject({
     ...noteFields,
     kind: z.literal('warning').describe('Names the kind of note.'),
     hides: z.string().optional().describe('Where a fault would hide.'),
@@ -363,7 +355,7 @@ const Warning = z
   .meta({ title: 'warning', description: 'Where a bug would hide, or what nothing covers.' })
 
 const Info = z
-  .object({
+  .strictObject({
     ...noteFields,
     kind: z.literal('info').describe('Names the kind of note.'),
     body: z.string().describe('The thing worth knowing.'),
@@ -384,7 +376,7 @@ const Axes = z
   )
 
 export const Walkdown = z
-  .object({
+  .strictObject({
     walkdown: z.literal(FORMAT_VERSION).describe('The format version. Always 1 for now.'),
     commit: z
       .string()
@@ -417,6 +409,7 @@ export const Walkdown = z
 
 export type Walkdown = z.infer<typeof Walkdown>
 export type Block = z.infer<typeof Block>
+export type Figure = z.infer<typeof Figure>
 export type Note = z.infer<typeof Note>
 export type ExposesRow = z.infer<typeof ExposesRow>
 export type Page = z.infer<typeof Page>

@@ -38,6 +38,34 @@ function palettes(): { light: Map<string, string>; dark: Map<string, string> } {
   return { light, dark: new Map([...light, ...colours(source.slice(split))]) }
 }
 
+const PAGE = path.dirname(THEME)
+
+/*
+ * The class names in the components' `className` attributes and in their written-out
+ * class maps. Tailwind's own scanner is not a dependency, and a regex over our own files
+ * is enough: each class is written whole, which is also what Tailwind needs to find it.
+ */
+function componentClasses(): string[] {
+  const literals: string[] = []
+  for (const file of fs.readdirSync(PAGE).filter((f) => f.endsWith('.tsx'))) {
+    const source = fs.readFileSync(path.join(PAGE, file), 'utf8')
+    for (const m of source.matchAll(/className="([^"]*)"/g)) literals.push(m[1] ?? '')
+    for (const m of source.matchAll(/className=\{`([^`]*)`\}/g)) {
+      const body = m[1] ?? ''
+      literals.push(body.replaceAll(/\$\{[^}]*\}/g, ' '))
+      for (const q of body.matchAll(/'([^']*)'/g)) literals.push(q[1] ?? '')
+    }
+    for (const m of source.matchAll(/: '(text-[a-z]+)',/g)) literals.push(m[1] ?? '')
+  }
+  const out = new Set(
+    literals.flatMap((l) => l.split(/\s+/)).filter((c) => c !== '' && !c.includes("'")),
+  )
+  return [...out]
+}
+
+/** A class name as it appears in a selector: `@xl:mt-0` is `.\@xl\:mt-0`. */
+const escape = (c: string): string => c.replaceAll(/[^\w-]/g, (ch) => `\\${ch}`)
+
 const channels = (hex: string): number[] =>
   [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
 
@@ -110,6 +138,14 @@ describe('theme', () => {
       assert.doesNotMatch(css, new RegExp(`\\${rule} \\{`), rule)
   })
 
+  it('compiles every class the page components use', async () => {
+    const candidates = componentClasses()
+    assert.ok(candidates.length > 40, `found only ${candidates.length} classes`)
+    const css = await build(candidates)
+    const missing = candidates.filter((c) => !css.includes(`.${escape(c)}`))
+    assert.deepEqual(missing, [], 'a class the theme does not define compiles to nothing')
+  })
+
   it('keeps every text colour above 4.5:1, in light and in dark', () => {
     for (const [scheme, p] of Object.entries(palettes())) {
       const ground = get(p, 'ground')
@@ -120,6 +156,7 @@ describe('theme', () => {
         ['on-coral', get(p, 'on-coral'), get(p, 'coral')],
         ['added', get(p, 'added'), get(p, 'added-bg')],
         ['removed', get(p, 'removed'), get(p, 'removed-bg')],
+        ['code-ink on code-tint', get(p, 'code-ink'), tint(get(p, 'decision'), ground, 0.12)],
       ]
       for (const kind of ['decision', 'drift', 'open', 'warning', 'info'])
         pairs.push([`muted on ${kind}-tint`, get(p, 'muted'), tint(get(p, kind), ground, 0.045)])

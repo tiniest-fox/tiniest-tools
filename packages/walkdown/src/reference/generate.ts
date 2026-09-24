@@ -22,13 +22,15 @@ const slug = (title: string): string =>
 
 export function reference(): string {
   const sections: Section[] = []
-  const queued = new Set<z.ZodObject>()
+  // By title, not by object: `.describe()` on a field clones the shape, so the two sides
+  // of a before-after are two objects with one title and one section.
+  const queued = new Set<string>()
 
   const enqueue = (schema: z.ZodObject): string => {
     const meta = schema.meta()
     const title = meta?.title ?? 'object'
-    if (!queued.has(schema)) {
-      queued.add(schema)
+    if (!queued.has(title)) {
+      queued.add(title)
       sections.push({ title, description: meta?.description ?? '', schema })
     }
     return `[${title}](#${slug(title)})`

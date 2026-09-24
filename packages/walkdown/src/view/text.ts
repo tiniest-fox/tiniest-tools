@@ -2,7 +2,7 @@ import type { Hunk } from '../git/hunks.ts'
 import { indexHunks, resolveRef } from '../git/hunks.ts'
 import type { Block, Note } from '../record/schema.ts'
 import type { HunkRef } from '../record/walk.ts'
-import type { Screen, View } from './model.ts'
+import type { Figure, Screen, View } from './model.ts'
 
 /*
  * The view as text, screen by screen, for `walkdown read`. This is what the crit reads,
@@ -51,11 +51,11 @@ function renderScreen(s: Screen, byId: ReadonlyMap<string, Hunk> | null): string
     .filter((x) => x !== null)
     .join(' · ')
   const out: string[] = [
-    `════ ${KIND_LABEL[s.kind]}  [${s.id}]  level ${s.level}${from}${nav === '' ? '' : ` · ${nav}`}`,
+    `════ ${KIND_LABEL[s.kind]}  ${s.address === '' ? '' : `${s.address}  `}[${s.id}]  level ${s.level}${from}${nav === '' ? '' : ` · ${nav}`}`,
     s.title,
   ]
   if (s.line !== null) out.push(s.line)
-  if (s.here !== null) out.push(`here: ${s.here}`)
+  if (s.figure !== null) out.push('', ...renderFigure(s.figure))
 
   if (s.headline !== null) {
     out.push('', `Before: ${s.headline.before.trim()}`, `After: ${s.headline.after.trim()}`)
@@ -83,32 +83,33 @@ function renderScreen(s: Screen, byId: ReadonlyMap<string, Hunk> | null): string
         .filter((x) => x !== null)
         .join(' · ')
       out.push(
-        `  ▸ ${c.title}${c.line === null ? '' : ` — ${c.line}`}  (${counts})  → opens [${c.opens}]`,
+        `  ▸ ${c.address}  ${c.title}${c.line === null ? '' : ` — ${c.line}`}  (${counts})  → opens [${c.opens}]`,
       )
     }
   }
-  s.stages.forEach((st, i) => {
-    out.push('', `Stage ${i + 1} of ${s.stages.length}: ${st.title}`)
+  for (const st of s.stages) {
+    out.push('', `Stage ${st.n} of ${st.of}  ${st.address}: ${st.title}`)
     if (st.line !== null) out.push(`  ${st.line}`)
-    if (st.here !== null) out.push(`  here: ${st.here}`)
+    if (st.figure !== null) out.push(...renderFigure(st.figure).map((l) => `  ${l}`))
     if (st.blocks.length > 0)
       out.push(...st.blocks.flatMap((b) => renderBlock(b, byId).map((l) => `  ${l}`)))
-    for (const r of st.rows) {
-      const flags = [
-        r.warning ? '▲' : null,
-        r.notes > 0 ? count(r.notes, 'note') : null,
-        r.files > 0 ? count(r.files, 'file') : null,
+    if (st.claims.length > 0) out.push('  Claims')
+    for (const c of st.claims) {
+      // The same evidence the page's icons carry: notes by kind, then files.
+      const evidence = [
+        ...c.notes.map((n) => `${GLYPH[n.kind]} ${count(n.count, n.kind)}`),
+        c.files > 0 ? count(c.files, 'file') : null,
       ]
         .filter((x) => x !== null)
         .join(' · ')
       out.push(
-        `  · ${r.title}${r.line === null ? '' : ` — ${r.line}`}${flags === '' ? '' : `  (${flags})`}  → opens [${r.opens}]`,
+        `  · ${c.address}  ${c.title}${c.line === null ? '' : ` — ${c.line}`}${evidence === '' ? '' : `  (${evidence})`}  → opens [${c.opens}]`,
       )
     }
     if (st.hunks.length > 0) out.push(...renderHunks(st.hunks, byId).map((l) => `  ${l}`))
     if (st.notes.length > 0)
       out.push(...st.notes.flatMap((n) => renderNote(n).map((l) => `  ${l}`)))
-  })
+  }
 
   if (s.hunks.length > 0) out.push('', ...renderHunks(s.hunks, byId))
   if (s.notes.length > 0) out.push('', ...s.notes.flatMap(renderNote))
@@ -175,11 +176,7 @@ function renderBlock(b: Block, byId: ReadonlyMap<string, Hunk> | null): string[]
   if (b.type === 'excerpt') {
     const out = [`excerpt (${b.src} · ${b.where})`]
     if (b.how !== undefined) out.push(`  how: ${b.how}`)
-    if (b.tag !== undefined) out.push(`  ${b.tag}`)
     out.push(...indent(b.text.trimEnd()))
-    if (b.read !== undefined && b.read.length > 0) {
-      out.push(`  reads: ${b.read.map((r) => JSON.stringify(r)).join(', ')}`)
-    }
     return out
   }
   if (b.type === 'table') {
@@ -191,7 +188,16 @@ function renderBlock(b: Block, byId: ReadonlyMap<string, Hunk> | null): string[]
     if (b.caption !== undefined) out.push(b.caption)
     return out
   }
-  if (b.type === 'before-after') return renderBeforeAfter(b)
+  if (b.type === 'before-after') {
+    const out = ['before and after']
+    if (b.how !== undefined) out.push(`  how: ${b.how}`)
+    for (const [name, side] of [
+      ['before', b.before],
+      ['after', b.after],
+    ] as const)
+      out.push(`  ${name} · ${side.where}`, ...indent(side.text.trimEnd()))
+    return out
+  }
   if (b.type === 'image')
     return [`image: ${b.alt} (${b.src})`, ...(b.caption === undefined ? [] : [b.caption])]
   return renderHunks(b.refs.map(parseRef), byId)
@@ -215,38 +221,13 @@ function parseRef(raw: string): HunkRef {
   }
 }
 
-/*
- * A long text before and after: the page opens the lines around each mark and folds the
- * rest, so the text does the same. Each mark reports the line and the word it starts at
- * on both sides, which is the number the walkthrough is about.
+/**
+ * A figure as the page draws it: each side's label and where-from line, then the text
+ * whole, with nothing marked in it.
  */
-function renderBeforeAfter(b: Extract<Block, { type: 'before-after' }>): string[] {
-  const out = [`before and after${b.where === undefined ? '' : ` · ${b.where}`}`]
-  if (b.how !== undefined) out.push(`  how: ${b.how}`)
-  const sides = [
-    ['before', b.before],
-    ['after', b.after],
-  ] as const
-  if (b.marks === undefined || b.marks.length === 0) {
-    for (const [name, text] of sides) out.push(`  ${name}:`, ...indent(text.trimEnd()))
-    return out
-  }
-  for (const [name, text] of sides) {
-    const lines = text.split('\n')
-    out.push(`  ${name}: ${lines.length} lines, ${words(text)} words`)
-    for (const mark of b.marks) {
-      const needle = mark[name]
-      const at = text.indexOf(needle)
-      if (at < 0) {
-        out.push(`    ${mark.label}: not found (${JSON.stringify(needle)})`)
-        continue
-      }
-      const line = text.slice(0, at).split('\n').length
-      out.push(`    ${mark.label}: line ${line}, word ${words(text.slice(0, at))}`)
-      out.push(...lines.slice(Math.max(0, line - 2), line + 2).map((l) => `      ${l}`))
-    }
-  }
+function renderFigure(f: Figure): string[] {
+  const out = ['Figure']
+  for (const side of f.sides)
+    out.push(`  ${side.label} · ${side.where}`, ...indent(side.text.trimEnd()))
   return out
 }
-
-const words = (text: string): number => text.split(/\s+/).filter((w) => w !== '').length

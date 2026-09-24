@@ -21,7 +21,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.page.json",
     "lint": "oxlint --type-aware --tsconfig tsconfig.json bin src test",
     "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin src test",
     "fmt": "oxfmt --write bin src test",
@@ -38,10 +38,12 @@
   },
   "devDependencies": {
     "@types/node": "^26.1.1",
+    "@types/react": "^19.3.0",
     "knip": "^6.29.0",
     "oxfmt": "^0.60.0",
     "oxlint": "1.75.0",
     "oxlint-tsgolint": "^7.0.2001",
+    "react": "^19.3.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2"
   }

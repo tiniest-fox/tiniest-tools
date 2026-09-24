@@ -1,10 +1,18 @@
-import type { Block, Headline, Item, Note, NoteKind, Walkdown } from '../record/schema.ts'
+import type {
+  Block,
+  Figure as FigureBlock,
+  Headline,
+  Item,
+  Note,
+  NoteKind,
+  Walkdown,
+} from '../record/schema.ts'
 import { NOTE_KINDS } from '../record/schema.ts'
 import type { HunkRef } from '../record/walk.ts'
 import { descendants, hasGrandchildren, hunkRefsOf, parseHunkRef } from '../record/walk.ts'
 
 /*
- * The view model: record → screens → rows. `read` prints it and the renderer draws it,
+ * The view model: record → screens → claims. `read` prints it and the renderer draws it,
  * so the levels the crit reads are the levels a person clicks through. Nothing here
  * knows what anything looks like; it knows what opens from where.
  *
@@ -14,14 +22,20 @@ import { descendants, hasGrandchildren, hunkRefsOf, parseHunkRef } from '../reco
  *
  *   - a card opens a **page** of its own — a change inside a bundle, a walkthrough beside
  *     two changes, a hop that holds a sub-flow;
- *   - a stage is drawn in place on its parent's page, with its children as one-line
- *     **rows**; a stage with no children has no rows, and its detail is drawn in place;
- *   - a row opens a **popout** over the page: the element's detail, its notes and its
- *     folded hunks, with previous and next through every row on that page.
+ *   - a stage is drawn in place on its parent's page — its title, its line, its figure —
+ *     with its children as **claims**; a stage with no children has no claims, and its
+ *     detail is drawn in place;
+ *   - a claim opens a **popout** over the page: the element's detail, its notes and its
+ *     folded hunks, with previous and next through every claim on that page.
  *
  * Alike rather than each by its own depth, because a bundle usually mixes depths — a
  * two-level flow beside a flat list — and drawing one child inline between two cards
  * would make the shallow change read as part of the deep one.
+ *
+ * Every card, stage and claim has an address worked out from where it sits, never
+ * written by the author: `C<n>` for a card, `S<n>` for a stage, a letter for a claim,
+ * joined by dots from the top — `C1.S2.a`. Reordering the record moves them, which is
+ * the price of there being nothing to author and nothing for `check` to police.
  *
  * A page also opens its own `pages:` and one notes page per kind that has a note anchored
  * inside it. A note anchored inside a card's subtree belongs to that card's page.
@@ -42,30 +56,57 @@ export interface ExposesLink {
   readonly opens: Link | null
 }
 
-export interface Row {
+/**
+ * One side of a figure, drawn as the record holds it. An excerpt is a figure with one
+ * side, labelled `as written`.
+ */
+export interface FigureSide {
+  readonly label: 'before' | 'after' | 'as written'
+  /** Where the text came from, drawn under the label. */
+  readonly where: string
+  readonly text: string
+}
+
+export interface Figure {
+  readonly sides: readonly FigureSide[]
+}
+
+/** How many notes of one kind are anchored on a claim. Only kinds present are listed. */
+export interface NoteCount {
+  readonly kind: NoteKind
+  readonly count: number
+}
+
+export interface Claim {
   readonly id: string
+  readonly address: string
   readonly title: string
   readonly line: string | null
-  readonly here: string | null
-  readonly notes: number
-  readonly warning: boolean
+  /** In `NOTE_KINDS` order, so a claim's evidence line always reads the same way round. */
+  readonly notes: readonly NoteCount[]
+  /** Distinct files the claim's hunks touch. */
   readonly files: number
   readonly opens: string
 }
 
 export interface Stage {
   readonly id: string
+  readonly address: string
+  /** 1-based position among its siblings, and how many there are: "stage 2 of 2". */
+  readonly n: number
+  readonly of: number
   readonly title: string
   readonly line: string | null
-  readonly here: string | null
+  readonly figure: Figure | null
   readonly blocks: readonly Block[]
   readonly hunks: readonly HunkRef[]
   readonly notes: readonly Note[]
-  readonly rows: readonly Row[]
+  readonly claims: readonly Claim[]
 }
 
 export interface Card {
   readonly id: string
+  readonly address: string
   readonly title: string
   readonly line: string | null
   readonly files: number
@@ -77,12 +118,14 @@ export interface Card {
 
 export interface Screen {
   readonly id: string
+  /** A page's is its card's, a popout's its claim's; own and notes pages take their parent's. */
+  readonly address: string
   readonly kind: ScreenKind
   readonly level: number
   readonly parent: string | null
   readonly title: string
   readonly line: string | null
-  readonly here: string | null
+  readonly figure: Figure | null
   readonly headline: Headline | null
   readonly exposes: readonly ExposesLink[]
   /** The element's own detail: the lead of a page, the body of a popout or own page. */
@@ -131,10 +174,10 @@ const EMPTY: Pick<
   | 'prev'
   | 'next'
   | 'line'
-  | 'here'
+  | 'figure'
 > = {
   line: null,
-  here: null,
+  figure: null,
   headline: null,
   exposes: [],
   cards: [],
@@ -185,7 +228,7 @@ export function buildView(record: Walkdown): View {
     titleOf: new Map([record, ...descendants(record)].map((i) => [i.id, i.title])),
     screens: [],
   }
-  buildScreen(build, record, { id: TOP, kind: 'top', level: 0, parent: null })
+  buildScreen(build, record, { id: TOP, address: '', kind: 'top', level: 0, parent: null })
   return {
     title: record.title,
     commit: record.commit,
@@ -212,11 +255,41 @@ function exposesOf(b: Build, item: Item): ExposesLink[] {
   }))
 }
 
-function cardOf(b: Build, child: Item): Card {
+/** `C1` under the top page, `C1.S2` under a card: each part joined from the top. */
+const join = (prefix: string, part: string): string => (prefix === '' ? part : `${prefix}.${part}`)
+
+/** a, b, … z, then aa, ab — a claim's part of its address. */
+function letter(i: number): string {
+  const rest = Math.floor(i / 26)
+  return `${rest === 0 ? '' : letter(rest - 1)}${String.fromCodePoint(97 + (i % 26))}`
+}
+
+/*
+ * A figure holding `image` or `hunks` is refused by `check` (`unsupported.ts`), so it
+ * never reaches here from a record that checks. Null rather than a throw because the
+ * view model is also built from records nothing checked — a specimen, a test.
+ */
+function figureOf(block: FigureBlock | undefined): Figure | null {
+  if (block?.type === 'before-after') {
+    return {
+      sides: [
+        { label: 'before', where: block.before.where, text: block.before.text },
+        { label: 'after', where: block.after.where, text: block.after.text },
+      ],
+    }
+  }
+  if (block?.type === 'excerpt') {
+    return { sides: [{ label: 'as written', where: block.where, text: block.text }] }
+  }
+  return null
+}
+
+function cardOf(b: Build, child: Item, address: string): Card {
   const inside = [child, ...descendants(child)]
   const within = b.notes.filter((n) => n.on.some((on) => inside.some((i) => i.id === on)))
   return {
     id: child.id,
+    address,
     title: child.title,
     line: child.line ?? null,
     files: filesOf(inside),
@@ -227,30 +300,34 @@ function cardOf(b: Build, child: Item): Card {
   }
 }
 
-function rowOf(b: Build, g: Item): Row {
+function claimOf(b: Build, g: Item, address: string): Claim {
   const on = anchored(b, g.id)
   return {
     id: g.id,
+    address,
     title: g.title,
     line: g.line ?? null,
-    here: g.here ?? null,
-    notes: on.length,
-    warning: on.some((n) => n.kind === 'warning'),
+    notes: NOTE_KINDS.map((kind) => ({
+      kind,
+      count: on.filter((n) => n.kind === kind).length,
+    })).filter((c) => c.count > 0),
     files: filesOf([g]),
     opens: popoutId(g.id),
   }
 }
 
-function stageOf(b: Build, child: Item): Stage {
+function stageOf(b: Build, child: Item, address: string, at: { n: number; of: number }): Stage {
   return {
     id: child.id,
+    address,
+    ...at,
     title: child.title,
     line: child.line ?? null,
-    here: child.here ?? null,
+    figure: figureOf(child.figure),
     blocks: child.detail ?? [],
     hunks: hunkRefsOf(child).map(parseHunkRef),
     notes: anchored(b, child.id),
-    rows: (child.items ?? []).map((g) => rowOf(b, g)),
+    claims: (child.items ?? []).map((g, i) => claimOf(b, g, join(address, letter(i)))),
   }
 }
 
@@ -271,16 +348,23 @@ function collected(b: Build, item: Item, cards: readonly Card[], top: boolean): 
 /** Where a screen sits: its id, what it is, how deep, and what it opens from. */
 interface At {
   readonly id: string
+  /** The screen's own address, which its cards and stages extend: `''` at the top. */
+  readonly address: string
   readonly kind: ScreenKind
   readonly level: number
   readonly parent: string | null
 }
 
 function buildScreen(b: Build, item: Item, at: At): void {
-  const { id, kind, level } = at
+  const { id, address, kind, level } = at
   const children = item.items ?? []
-  const cards = asCards(item) ? children.map((c) => cardOf(b, c)) : []
-  const stages = asCards(item) ? [] : children.map((c) => stageOf(b, c))
+  const of = children.length
+  const cards = asCards(item)
+    ? children.map((c, i) => cardOf(b, c, join(address, `C${i + 1}`)))
+    : []
+  const stages = asCards(item)
+    ? []
+    : children.map((c, i) => stageOf(b, c, join(address, `S${i + 1}`), { n: i + 1, of }))
   const top = kind === 'top'
 
   const notes = collected(b, item, cards, top)
@@ -295,7 +379,7 @@ function buildScreen(b: Build, item: Item, at: At): void {
     ...at,
     title: item.title,
     line: item.line ?? null,
-    here: item.here ?? null,
+    figure: figureOf(item.figure),
     headline: item.headline ?? null,
     exposes: exposesOf(b, item),
     blocks: item.detail ?? [],
@@ -307,19 +391,20 @@ function buildScreen(b: Build, item: Item, at: At): void {
   })
 
   const leaves = stages.flatMap((_, i) => children[i]?.items ?? [])
-  const rows = stages.flatMap((s) => s.rows)
+  const claims = stages.flatMap((s) => s.claims)
   leaves.forEach((leaf, i) => {
-    const before = rows[i - 1]
-    const after = rows[i + 1]
+    const before = claims[i - 1]
+    const after = claims[i + 1]
     b.screens.push({
       ...EMPTY,
       id: popoutId(leaf.id),
+      address: claims[i]?.address ?? address,
       kind: 'popout',
       level: level + 1,
       parent: id,
       title: leaf.title,
       line: leaf.line ?? null,
-      here: leaf.here ?? null,
+      figure: figureOf(leaf.figure),
       blocks: leaf.detail ?? [],
       hunks: hunkRefsOf(leaf).map(parseHunkRef),
       notes: anchored(b, leaf.id),
@@ -332,6 +417,7 @@ function buildScreen(b: Build, item: Item, at: At): void {
     b.screens.push({
       ...EMPTY,
       id: ownId(item.id, page.id),
+      address,
       kind: 'own',
       level: level + 1,
       parent: id,
@@ -343,6 +429,7 @@ function buildScreen(b: Build, item: Item, at: At): void {
     b.screens.push({
       ...EMPTY,
       id: notesId(item.id, k),
+      address,
       kind: 'notes',
       level: level + 1,
       parent: id,
@@ -354,6 +441,12 @@ function buildScreen(b: Build, item: Item, at: At): void {
   for (const card of cards) {
     const child = children.find((c) => c.id === card.id)
     if (child !== undefined)
-      buildScreen(b, child, { id: card.opens, kind: 'page', level: level + 1, parent: id })
+      buildScreen(b, child, {
+        id: card.opens,
+        address: card.address,
+        kind: 'page',
+        level: level + 1,
+        parent: id,
+      })
   }
 }

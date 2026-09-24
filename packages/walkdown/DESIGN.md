@@ -47,6 +47,8 @@ Tailwind's defaults because the round did not settle them. Dark follows the syst
 | added-bg | `bg-added-bg` | `#e9f7ec` | `#12261a` | behind an added line |
 | removed | `text-removed` | `#a40e26` | `#f47067` | removed diff line |
 | removed-bg | `bg-removed-bg` | `#fdecec` | `#2d1517` | behind a removed line |
+| code-tint | `bg-code-tint` | 12% `decision` over ground | the same | inline code in titles, descriptions and claims |
+| code-ink | `text-code-ink` | `#6443af` | `#c0acfa` | text of that inline code; 6.1:1 on its tint |
 
 The note-kind hues and tints are under [Note kinds](#note-kinds).
 
@@ -54,7 +56,7 @@ The note-kind hues and tints are under [Note kinds](#note-kinds).
 
 | face | Tailwind | family | reaches |
 |---|---|---|---|
-| serif | `font-serif` | Fraunces, weight 500 | the headline and page or change titles only — not stage titles |
+| serif | `font-serif` | Fraunces, weight 500 | the headline, page or change titles, and stage titles |
 | sans | `font-sans` | Instrument Sans | body text; the page default |
 | mono | `font-mono` | JetBrains Mono | labels, tags, section headers, counts, code |
 
@@ -66,12 +68,16 @@ ui-monospace until `build` embeds them.
 | headline | `text-headline` | 40px | yes |
 | headline on a phone | `text-headline-phone` | 27px | yes |
 | title | `text-title` / `text-title-phone` | 30px / 24px | starting value |
+| stage | `text-stage` / `text-stage-phone` | 28px / 24px | yes, stage round |
 | lead | `text-lead` | 17px | starting value |
+| sentence | `text-sentence` | 15px | yes; a claim's sentence |
 | body | `text-body` | 16px | yes; the page default |
 | small | `text-small` | 13px | starting value |
 | code | `text-code` | 12.5px | starting value |
 | meta | `text-meta` | 12px | starting value |
 | label | `text-label` | 11px, upper-case, tracked 0.08em | starting value |
+| where | `text-where` | 11.5px | yes; a figure side's where-from line |
+| tag | `text-tag` | 11px, tracked 0.02em, never upper-cased | yes; addresses |
 
 A starting value is what the round drew; the component round may move it.
 
@@ -115,7 +121,7 @@ The glyphs are Developer Tool's, one stroke each. A note is boxed and tinted wit
 ## Addressable tags
 
 Every addressable place has a short mono tag: `C1` (a change), `C1.S2` (its second
-stage), `C1.S2.a` (a row in that stage), `N1` (a note). A note names where it sits:
+stage), `C1.S2.a` (a claim in that stage), `N1` (a note). A note names where it sits:
 "on C1.S2.a".
 
 ## Diff

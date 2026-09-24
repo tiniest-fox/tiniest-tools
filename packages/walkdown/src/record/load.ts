@@ -25,7 +25,13 @@ export function loadRecord(file: string): Loaded {
 export function validate(raw: unknown): Loaded {
   const parsed = Schema.safeParse(raw)
   if (parsed.success) return { ok: true, record: parsed.data }
-  const problems = parsed.error.issues.map((issue) => error(pathOf(issue.path), issue.message))
+  // An unknown key is named as a field of its own, so a record written against an older
+  // format (`here:`, an excerpt's `read:`) is told which line to delete.
+  const problems = parsed.error.issues.flatMap((issue) =>
+    issue.code === 'unrecognized_keys'
+      ? issue.keys.map((key) => error(pathOf([...issue.path, key]), 'not a field here'))
+      : [error(pathOf(issue.path), issue.message)],
+  )
   return { ok: false, problems }
 }
 
