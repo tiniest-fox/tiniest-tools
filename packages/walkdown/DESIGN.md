@@ -15,7 +15,7 @@ round, and this file grows as they are.
 - **An interactive walkthrough, not a document.** The page is something a person moves
   through: hops, things that open, pages over the top page. Devices that make it read as a
   printed document are out (see [Ruled out](#ruled-out)).
-- **One system, cut back.** Developer Tool's glyphs and legible colour, Engineering
+- **One system, cut back.** Lucide's icons, Developer Tool's legible colour, Engineering
   Drawing's squared sections, Technical Document's restraint — each taken no further than
   it helps the reader.
 - **Square and ruled.** Radius 0, no outer frame. Sections and rows are squared cells on
@@ -100,23 +100,38 @@ text.
 
 ## Note kinds
 
-| kind | glyph | hue | light | dark | tint |
+| kind | icon | hue | light | dark | tint |
 |---|---|---|---|---|---|
-| decision | circle with a check | `decision` | `#8b5cf6` | `#a78bfa` | `bg-decision-tint` |
-| drift | branch | `drift` | `#3b82f6` | `#60a5fa` | `bg-drift-tint` |
-| open | dashed circle | `open` | `#10b981` | `#34d399` | `bg-open-tint` |
-| warning | triangle with a bang | `warning` | `#f59e0b` | `#fbbf24` | `bg-warning-tint` |
-| info | circle with an i | `info` | `#94a3b8` | `#94a3b8` | `bg-info-tint` |
+| decision | `circle-check` | `decision` | `#8b5cf6` | `#a78bfa` | `bg-decision-tint` |
+| drift | `git-branch` | `drift` | `#3b82f6` | `#60a5fa` | `bg-drift-tint` |
+| open | `circle-dashed` | `open` | `#10b981` | `#34d399` | `bg-open-tint` |
+| warning | `triangle-alert` | `warning` | `#f59e0b` | `#fbbf24` | `bg-warning-tint` |
+| info | `info` | `info` | `#94a3b8` | `#94a3b8` | `bg-info-tint` |
 
-The glyphs are Developer Tool's, one stroke each. A note is boxed and tinted with its hue.
+The icons are Lucide's (see [Icons](#icons)). A note is boxed and tinted with its hue.
 
 **Contrast rules.** The hues fail 4.5:1 as text on white, so:
 
-- A hue colours only the glyph (`text-decision`) and the note's tint. Never text.
+- A hue colours only the icon (`text-decision`) and the note's tint. Never text.
 - A kind's word stays ink; info's word is muted.
 - A tint is 4.5% of the hue over the ground — the most that keeps `muted` text inside the
   note above 4.6:1. Tints recompute from the hue in dark through `color-mix`.
 - Warning is told apart from grey counts by amber and its triangle, not colour alone.
+
+## Icons
+
+Every icon on the page is [Lucide](https://lucide.dev)'s (`lucide-react`), at its own 2px
+stroke on its 24px grid, in `currentColor`. `src/page/glyphs.tsx` maps each name below to
+its Lucide icon; nothing else on the page draws an icon.
+
+| name | Lucide icon | where | size |
+|---|---|---|---|
+| the five note kinds | see [Note kinds](#note-kinds) | a claim's evidence, a note's head, a spine's foot | 14px |
+| `page` | `file` | a claim's and a spine's file count | 13px |
+| `chevron` | `chevron-right` | what opens: a claim | 14px |
+| `prev`, `next` | `arrow-left`, `arrow-right` | a drawer's header | 14px |
+| `close` | `x` | a drawer's header | 14px |
+| `home` | `house` | the top page's spine, in place of a level number | 14px |
 
 ## Addressable tags
 

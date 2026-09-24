@@ -1,7 +1,7 @@
 import type { NoteKind } from '../record/schema.ts'
 import type { Claim, Stage } from '../view/model.ts'
 import { FigureView } from './figure.tsx'
-import { Chevron, KindGlyph, PageIcon } from './glyphs.tsx'
+import { Icon } from './glyphs.tsx'
 import { codeSpans } from './source.ts'
 
 /*
@@ -43,7 +43,7 @@ function Rich({ text }: { text: string }) {
   )
 }
 
-/** One glyph per note kind, a number only when a kind repeats, then the files. */
+/** One icon per note kind, a number only when a kind repeats, then the files. */
 function Evidence({ claim }: { claim: Claim }) {
   if (claim.notes.length === 0 && claim.files === 0) return null
   return (
@@ -55,7 +55,7 @@ function Evidence({ claim }: { claim: Claim }) {
           className="inline-flex items-center gap-0.75"
         >
           <span className={HUE[n.kind]}>
-            <KindGlyph kind={n.kind} />
+            <Icon name={n.kind} />
           </span>
           {n.count > 1 && <span className="text-ink">{n.count}</span>}
         </span>
@@ -65,7 +65,7 @@ function Evidence({ claim }: { claim: Claim }) {
           title={`${claim.files} ${claim.files === 1 ? 'file' : 'files'} changed`}
           className={`inline-flex items-center gap-1 ${claim.notes.length > 0 ? 'ml-1' : ''}`}
         >
-          <PageIcon />
+          <Icon name="page" size={13} />
           <span>{claim.files}</span>
         </span>
       )}
@@ -98,7 +98,7 @@ export function ClaimView({ claim, onOpen }: { claim: Claim; onOpen: OpenScreen 
         <Evidence claim={claim} />
       </div>
       <span className="pt-0.75">
-        <Chevron />
+        <Icon name="chevron" />
       </span>
     </button>
   )
