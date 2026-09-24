@@ -1,0 +1,36 @@
+// The checker for everything that runs in Node. There is no build step in a checkout:
+// `bin/walkdown.ts` is executed by Node directly, which strips the types and runs what is
+// left, so `noEmit` here is the whole story. Two settings make that safe rather than lucky:
+//
+//   1. `erasableSyntaxOnly` — bans the syntax Node cannot strip (enums, namespaces,
+//      parameter properties). Without it a legal TypeScript file can be a runtime crash.
+//   2. `allowImportingTsExtensions` — relative imports say `./paths.ts`, because that is
+//      the specifier Node resolves. Extensionless would typecheck and then fail to load.
+//
+// `target`/`lib` are pinned, never "ESNext": ESNext redefines itself on a TypeScript
+// upgrade. No "DOM" here — a browser API that typechecks in the CLI is a crash; the
+// renderer, when it arrives, gets its own config.
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"]
+  },
+  // `templates/` is absent: it is copied as text into a host repo. `fixtures/` is YAML.
+  "include": ["bin", "src", "test"]
+}

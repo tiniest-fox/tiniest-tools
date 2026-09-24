@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { describe, it } from 'node:test'
+import { writeSkill } from '../src/cli/init.ts'
+import { TEMPLATES } from '../src/lib/paths.ts'
+import { tmpDir } from './support.ts'
+
+describe('init', () => {
+  it('writes the skill, and a second run writes nothing', () => {
+    const dir = path.join(tmpDir('init'), '.claude', 'skills', 'walkdown')
+    const first = writeSkill(dir)
+    assert.ok(first.written.includes('SKILL.md'))
+    assert.equal(
+      fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8'),
+      fs.readFileSync(path.join(TEMPLATES, 'skill', 'SKILL.md'), 'utf8'),
+    )
+    const second = writeSkill(dir)
+    assert.deepEqual(second, { dir, written: [], removed: [] })
+  })
+
+  it('restores a copy that drifted, and leaves one current copy', () => {
+    const dir = tmpDir('init-drift')
+    writeSkill(dir)
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), 'edited by hand')
+    const again = writeSkill(dir)
+    assert.deepEqual(again.written, ['SKILL.md'])
+    assert.deepEqual(
+      fs.readdirSync(dir).filter((f) => f.endsWith('.md')),
+      ['SKILL.md'],
+    )
+  })
+
+  it('removes a reference no longer shipped, and nothing at the top level', () => {
+    const dir = tmpDir('init-prune')
+    writeSkill(dir)
+    fs.mkdirSync(path.join(dir, 'references'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'references', 'old.md'), 'stale')
+    fs.writeFileSync(path.join(dir, 'HOUSE.md'), 'ours')
+    const result = writeSkill(dir)
+    assert.deepEqual(result.removed, ['references/old.md'])
+    assert.ok(fs.existsSync(path.join(dir, 'HOUSE.md')))
+  })
+})

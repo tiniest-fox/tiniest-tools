@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["bin/walkdown.ts", "test/**/*.test.ts"],
+  "project": ["bin/**/*.ts", "src/**/*.ts", "test/**/*.ts"],
+  "ignoreExportsUsedInFile": true
+}

@@ -1,0 +1,108 @@
+// The rules for everything. Two are load-bearing enough to say out loud, because both
+// look like friction the first time they fire:
+//
+//   * `consistent-type-assertions: never` bans `as`. This package reads YAML and JSON off
+//     disk, and an `as` there is a claim about a file an agent is free to write wrongly.
+//     Annotate `unknown` and narrow instead — the narrowing is the check.
+//   * `strict-boolean-expressions` — `if (!repo)` is ambiguous when `repo` is
+//     `string | undefined`; say which absence you mean.
+//
+// `unicorn/no-null` is OFF: `null` means "looked, found nothing" (a root commit has no
+// parent) and `undefined` means "not asked for". Collapsing them would lose that.
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "ignorePatterns": ["templates/", "fixtures/", "node_modules/", "dist/"],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/require-await": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/strict-boolean-expressions": "error",
+    "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-expect-error": "allow-with-description",
+        "ts-ignore": true,
+        "ts-nocheck": true,
+        "ts-check": false,
+        "minimumDescriptionLength": 10
+      }
+    ],
+
+    "eslint/no-console": "error",
+    "eslint/max-lines-per-function": ["error", { "max": 100, "skipBlankLines": true, "skipComments": true }],
+    "eslint/max-params": ["error", 5],
+    "eslint/max-depth": ["error", 3],
+    "eslint/max-nested-callbacks": ["error", 4],
+
+    "import/no-cycle": "error",
+    "import/no-self-import": "error",
+    "import/no-default-export": "error",
+
+    "unicorn/no-null": "off",
+    "unicorn/no-array-reduce": "off",
+    "unicorn/no-array-callback-reference": "off",
+    "unicorn/no-useless-undefined": "off"
+  },
+  "overrides": [
+    {
+      // The CLI's whole output is stdout. Everything else hands its result back and lets
+      // a command decide whether it is worth printing — which is why `no-console` stays on
+      // for `src/lib`, `src/record`, `src/git` and `src/view`.
+      "files": ["bin/**/*.ts", "src/cli/**/*.ts"],
+      "rules": {
+        "eslint/no-console": "off"
+      }
+    },
+    {
+      // `src/lib`, `src/record`, `src/git`, `src/view` and `src/reference` are the bottom of
+      // the package: a command imports them, never the reverse.
+      "files": ["src/lib/**/*.ts", "src/record/**/*.ts", "src/git/**/*.ts", "src/view/**/*.ts", "src/reference/**/*.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/cli/**"],
+                "message": "A command imports the library, not the other way round. Take the value as an argument instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["test/**/*.ts"],
+      "rules": {
+        "eslint/max-lines-per-function": "off",
+        "eslint/max-nested-callbacks": "off",
+        // `describe` and `it` from node:test return a promise the runner owns; awaiting it
+        // is not how that API is used, and the rule cannot know that without being told.
+        "typescript/no-floating-promises": [
+          "error",
+          { "allowForKnownSafeCalls": [{ "from": "package", "package": "node:test", "name": ["describe", "it", "test"] }] }
+        ]
+      }
+    }
+  ]
+}

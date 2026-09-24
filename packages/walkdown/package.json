@@ -1,0 +1,47 @@
+{
+  "name": "@tiniestfox/walkdown",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Walk a merged change from its headline down to the hunks it touched. An agent writes one YAML record; walkdown checks it, reads it back as text by level, and builds one self-contained page.",
+  "license": "MIT",
+  "bin": {
+    "walkdown": "dist/bin/walkdown.js"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "bin",
+    "src",
+    "dist",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc --noEmit",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin src test",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin src test",
+    "fmt": "oxfmt --write bin src test",
+    "fmt:check": "oxfmt --check bin src test",
+    "knip": "knip",
+    "test": "node --test 'test/**/*.test.ts'",
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm test",
+    "prepack": "pnpm build",
+    "prepublishOnly": "pnpm verify"
+  },
+  "dependencies": {
+    "yaml": "^2.8.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "knip": "^6.29.0",
+    "oxfmt": "^0.60.0",
+    "oxlint": "1.75.0",
+    "oxlint-tsgolint": "^7.0.2001",
+    "typescript": "^7.0.2"
+  }
+}

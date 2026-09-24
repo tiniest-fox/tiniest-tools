@@ -1,0 +1,8 @@
+node_modules
+.DS_Store
+
+# built for consumers only; the checkout runs bin/walkdown.ts directly
+dist/
+
+# dogfooding: `walkdown init` writes a copy of the skill it ships
+.claude/skills/walkdown
