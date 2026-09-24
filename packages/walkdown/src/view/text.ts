@@ -1,14 +1,14 @@
-import type { Hunk } from '../git/hunks.ts'
-import { indexHunks, resolveRef } from '../git/hunks.ts'
-import type { Block, Note } from '../record/schema.ts'
-import type { HunkRef } from '../record/walk.ts'
-import type { Figure, Screen, View } from './model.ts'
+import type { Hunk } from '../git/resolve.ts'
+import { indexHunks, resolveRef } from '../git/resolve.ts'
+import type { Block, Headline, Note } from '../record/schema.ts'
+import { parseHunkRef } from '../record/walk.ts'
+import type { ExposesLink, Figure, FileChange, FoldedHunk, Screen, Stage, View } from './model.ts'
 
 /*
  * The view as text, screen by screen, for `walkdown read`. This is what the crit reads,
  * so it says what is on each screen and what opens from it, and nothing about how it
  * looks. A screen's header names its level and the screen it opens from, so a reader
- * can tell a top-page claim from one buried in a popout.
+ * can tell a top-page claim from one buried three drawers down.
  */
 
 const GLYPH: Readonly<Record<Note['kind'], string>> = {
@@ -21,12 +21,12 @@ const GLYPH: Readonly<Record<Note['kind'], string>> = {
 
 const KIND_LABEL: Readonly<Record<Screen['kind'], string>> = {
   top: 'TOP PAGE',
-  page: 'PAGE',
-  popout: 'POPOUT',
+  drawer: 'DRAWER',
   own: 'PAGE OF ITS OWN',
   notes: 'NOTES PAGE',
 }
 
+/** `hunks` is only for `hunks` blocks inside detail; folded files come resolved in `view`. */
 export function renderText(view: View, hunks: readonly Hunk[] | null): string {
   const byId = hunks === null ? null : indexHunks(hunks)
   const out: string[] = [`WALKDOWN  ${view.title}`, `commit ${view.commit}`]
@@ -40,10 +40,16 @@ export function renderText(view: View, hunks: readonly Hunk[] | null): string {
 
 const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`
 
-const indent = (text: string, by = '    '): string[] => text.split('\n').map((l) => `${by}${l}`)
+const indent = (text: string, by = '    '): string[] =>
+  text.split('\n').map((l) => (l === '' ? '' : `${by}${l}`))
 
-function renderScreen(s: Screen, byId: ReadonlyMap<string, Hunk> | null): string[] {
-  const from = s.parent === null ? '' : ` · opens from [${s.parent}]`
+const nested = (lines: readonly string[], by = '  '): string[] =>
+  lines.map((l) => (l === '' ? '' : `${by}${l}`))
+
+type ById = ReadonlyMap<string, Hunk> | null
+
+function renderScreen(s: Screen, byId: ById): string[] {
+  const from = s.parent === null ? '' : ` · opens from [${s.parent.screen}]`
   const nav = [
     s.prev === null ? null : `← previous [${s.prev.screen}]`,
     s.next === null ? null : `next → [${s.next.screen}]`,
@@ -52,66 +58,16 @@ function renderScreen(s: Screen, byId: ReadonlyMap<string, Hunk> | null): string
     .join(' · ')
   const out: string[] = [
     `════ ${KIND_LABEL[s.kind]}  ${s.address === '' ? '' : `${s.address}  `}[${s.id}]  level ${s.level}${from}${nav === '' ? '' : ` · ${nav}`}`,
-    s.title,
   ]
+  if (s.parent !== null) out.push(`↩ back to: ${s.parent.title}`)
+  out.push(s.title)
   if (s.line !== null) out.push(s.line)
   if (s.figure !== null) out.push('', ...renderFigure(s.figure))
-
-  if (s.headline !== null) {
-    out.push('', `Before: ${s.headline.before.trim()}`, `After: ${s.headline.after.trim()}`)
-    if (s.headline.asked !== undefined) out.push(`Asked: ${s.headline.asked.trim()}`)
-  }
-  if (s.exposes.length > 0) {
-    out.push('', 'What it exposes')
-    for (const e of s.exposes) {
-      const where = e.where === null ? '' : ` · ${e.where}`
-      const opens = e.opens === null ? '' : `  → opens [${e.opens.screen}]`
-      out.push(`  ${e.group}${where}${e.none ? ' (nothing)' : ''}: ${e.what}${opens}`)
-    }
-  }
+  if (s.headline !== null) out.push('', ...renderHeadline(s.headline))
+  if (s.exposes.length > 0) out.push('', ...renderExposes(s.exposes))
   if (s.blocks.length > 0) out.push('', ...s.blocks.flatMap((b) => renderBlock(b, byId)))
-
-  if (s.cards.length > 0) {
-    out.push('', 'Cards')
-    for (const c of s.cards) {
-      const counts = [
-        count(c.files, 'file'),
-        count(c.stages, 'stage'),
-        count(c.notes, 'note'),
-        c.warnings > 0 ? count(c.warnings, 'warning') : null,
-      ]
-        .filter((x) => x !== null)
-        .join(' · ')
-      out.push(
-        `  ▸ ${c.address}  ${c.title}${c.line === null ? '' : ` — ${c.line}`}  (${counts})  → opens [${c.opens}]`,
-      )
-    }
-  }
-  for (const st of s.stages) {
-    out.push('', `Stage ${st.n} of ${st.of}  ${st.address}: ${st.title}`)
-    if (st.line !== null) out.push(`  ${st.line}`)
-    if (st.figure !== null) out.push(...renderFigure(st.figure).map((l) => `  ${l}`))
-    if (st.blocks.length > 0)
-      out.push(...st.blocks.flatMap((b) => renderBlock(b, byId).map((l) => `  ${l}`)))
-    if (st.claims.length > 0) out.push('  Claims')
-    for (const c of st.claims) {
-      // The same evidence the page's icons carry: notes by kind, then files.
-      const evidence = [
-        ...c.notes.map((n) => `${GLYPH[n.kind]} ${count(n.count, n.kind)}`),
-        c.files > 0 ? count(c.files, 'file') : null,
-      ]
-        .filter((x) => x !== null)
-        .join(' · ')
-      out.push(
-        `  · ${c.address}  ${c.title}${c.line === null ? '' : ` — ${c.line}`}${evidence === '' ? '' : `  (${evidence})`}  → opens [${c.opens}]`,
-      )
-    }
-    if (st.hunks.length > 0) out.push(...renderHunks(st.hunks, byId).map((l) => `  ${l}`))
-    if (st.notes.length > 0)
-      out.push(...st.notes.flatMap((n) => renderNote(n).map((l) => `  ${l}`)))
-  }
-
-  if (s.hunks.length > 0) out.push('', ...renderHunks(s.hunks, byId))
+  for (const st of s.stages) out.push('', ...renderStage(st, byId))
+  if (s.files.length > 0) out.push('', ...renderFiles(s.files))
   if (s.notes.length > 0) out.push('', ...s.notes.flatMap(renderNote))
   if (s.pages.length > 0) {
     out.push('', 'Pages opened over this one')
@@ -120,58 +76,83 @@ function renderScreen(s: Screen, byId: ReadonlyMap<string, Hunk> | null): string
   return out
 }
 
-function renderHunks(refs: readonly HunkRef[], byId: ReadonlyMap<string, Hunk> | null): string[] {
-  const out = ['Hunks, folded']
-  for (const ref of refs) {
-    if (byId === null) {
-      out.push(`  ${ref.raw}`)
-      continue
-    }
-    const found = resolveRef(byId, ref.id, ref.slice)
-    if (!found.ok) {
-      out.push(`  ${ref.raw}  (${found.reason})`)
-      continue
-    }
-    out.push(
-      `  ${ref.raw}  ${found.extract.hunk.header}`,
-      ...found.extract.lines.map((l) => `    ${l}`),
-    )
+function renderHeadline(h: Headline): string[] {
+  const out = [`Before: ${h.before.trim()}`, `After: ${h.after.trim()}`]
+  if (h.asked !== undefined) out.push(`Asked: ${h.asked.trim()}`)
+  return out
+}
+
+function renderExposes(rows: readonly ExposesLink[]): string[] {
+  const out = ['What it exposes']
+  for (const e of rows) {
+    const where = e.where === null ? '' : ` · ${e.where}`
+    const opens = e.opens === null ? '' : `  → opens [${e.opens.screen}]`
+    out.push(`  ${e.group}${where}${e.none ? ' (nothing)' : ''}: ${e.what}${opens}`)
   }
   return out
+}
+
+function renderStage(st: Stage, byId: ById): string[] {
+  const out = [`Stage ${st.n} of ${st.of}  ${st.address}: ${st.title}`]
+  if (st.line !== null) out.push(`  ${st.line}`)
+  if (st.figure !== null) out.push(...nested(renderFigure(st.figure)))
+  if (st.headline !== null) out.push(...nested(renderHeadline(st.headline)))
+  if (st.exposes.length > 0) out.push(...nested(renderExposes(st.exposes)))
+  if (st.blocks.length > 0) out.push(...nested(st.blocks.flatMap((b) => renderBlock(b, byId))))
+  if (st.claims.length > 0) out.push('  Claims')
+  for (const c of st.claims) {
+    // The same evidence the page's icons carry: notes by kind, then files.
+    const evidence = [
+      ...c.notes.map((n) => `${GLYPH[n.kind]} ${count(n.count, n.kind)}`),
+      c.files > 0 ? count(c.files, 'file') : null,
+    ]
+      .filter((x) => x !== null)
+      .join(' · ')
+    out.push(
+      `  · ${c.address}  ${c.title}${c.line === null ? '' : ` — ${c.line}`}${evidence === '' ? '' : `  (${evidence})`}  → opens [${c.opens}]`,
+    )
+  }
+  if (st.files.length > 0) out.push(...nested(renderFiles(st.files)))
+  if (st.notes.length > 0) out.push(...nested(st.notes.flatMap(renderNote)))
+  for (const p of st.pages) out.push(`  ▸ ${p.title}  → opens [${p.screen}]`)
+  return out
+}
+
+/** `Files · n`, then each file with its counts and its hunks, numbered old and new. */
+function renderFiles(files: readonly FileChange[]): string[] {
+  const out = [`Files · ${files.length}, folded`]
+  for (const f of files) {
+    out.push(
+      `  ${f.path}${f.counts === undefined ? '' : `  +${f.counts.added} −${f.counts.removed}`}`,
+    )
+    for (const h of f.hunks) out.push(...nested(renderHunk(h), '    '))
+  }
+  return out
+}
+
+function renderHunk(h: FoldedHunk): string[] {
+  if (h.state === 'unread') return [h.ref]
+  if (h.state === 'missing') return [`${h.ref}  (${h.reason})`]
+  const width = Math.max(
+    1,
+    ...h.lines.flatMap((l) => [l.old ?? 0, l.new ?? 0]).map((n) => String(n).length),
+  )
+  const col = (n: number | null): string => (n === null ? '' : String(n)).padStart(width)
+  const mark = { context: ' ', added: '+', removed: '-' } as const
+  return [
+    `${h.ref}  ${h.header}`,
+    ...h.lines.map((l) => `  ${col(l.old)} ${col(l.new)}  ${mark[l.kind]}${l.text}`.trimEnd()),
+  ]
 }
 
 function renderNote(n: Note): string[] {
-  const out = [
-    `${GLYPH[n.kind]} ${n.kind}: ${n.title}${n.on.length > 0 ? `  (on ${n.on.join(', ')})` : ''}`,
+  return [
+    `${GLYPH[n.kind]} ${n.kind} · ${n.id}: ${n.title}${n.on.length > 0 ? `  (on ${n.on.join(', ')})` : ''}`,
+    ...indent(n.body.trimEnd()),
   ]
-  switch (n.kind) {
-    case 'decision':
-      out.push(`    chosen: ${n.chosen}`)
-      for (const alt of n.setAside) out.push(`    set aside: ${alt.what} — ${alt.why}`)
-      if (n.costs !== undefined) out.push(`    gives up: ${n.costs}`)
-      break
-    case 'drift':
-      out.push(`    planned: ${n.plan}`, `    shipped: ${n.shipped}`)
-      if (n.foundBy !== undefined) out.push(`    found by: ${n.foundBy}`)
-      break
-    case 'open':
-      out.push(`    ${n.body}`)
-      if (n.settles !== undefined) out.push(`    settled by: ${n.settles}`)
-      break
-    case 'warning':
-      if (n.hides !== undefined) out.push(`    where it hides: ${n.hides}`)
-      if (n.notice !== undefined) out.push(`    how you notice: ${n.notice}`)
-      if (n.notCovered === true) out.push('    not covered by any test')
-      if (n.body !== undefined) out.push(`    ${n.body}`)
-      break
-    case 'info':
-      out.push(`    ${n.body}`)
-      break
-  }
-  return out
 }
 
-function renderBlock(b: Block, byId: ReadonlyMap<string, Hunk> | null): string[] {
+function renderBlock(b: Block, byId: ById): string[] {
   if (b.type === 'prose') return [b.text.trim()]
   if (b.type === 'excerpt') {
     const out = [`excerpt (${b.src} · ${b.where})`]
@@ -200,25 +181,29 @@ function renderBlock(b: Block, byId: ReadonlyMap<string, Hunk> | null): string[]
   }
   if (b.type === 'image')
     return [`image: ${b.alt} (${b.src})`, ...(b.caption === undefined ? [] : [b.caption])]
-  return renderHunks(b.refs.map(parseRef), byId)
+  return inlineHunks(b.refs, byId)
 }
 
-// Same shape `parseHunkRef` returns, done here to keep `text.ts` off `record/walk.ts`'s
-// throwing path: the schema already validated the string.
-function parseRef(raw: string): HunkRef {
-  const [id, slice] = raw.split(':')
-  const [file, index] = (id ?? '').split('#')
-  const [from, to] = (slice ?? '').split('-')
-  return {
-    raw,
-    file: file ?? '',
-    index: Number(index),
-    id: id ?? raw,
-    slice:
-      from === undefined || from === '' || to === undefined
-        ? null
-        : { from: Number(from), to: Number(to) },
+/** A `hunks` block in detail, printed where it sits, as it was before files were folded. */
+function inlineHunks(refs: readonly string[], byId: ById): string[] {
+  const out = ['Hunks, inline']
+  for (const raw of refs) {
+    if (byId === null) {
+      out.push(`  ${raw}`)
+      continue
+    }
+    const ref = parseHunkRef(raw)
+    const found = resolveRef(byId, ref.id, ref.slice)
+    if (!found.ok) {
+      out.push(`  ${raw}  (${found.reason})`)
+      continue
+    }
+    out.push(
+      `  ${raw}  ${found.extract.hunk.header}`,
+      ...found.extract.lines.map((l) => `    ${l}`),
+    )
   }
+  return out
 }
 
 /**

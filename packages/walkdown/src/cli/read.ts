@@ -19,5 +19,5 @@ export function read(argv: string[]): void {
     throw new Error(`${file} does not check; nothing to read`)
   }
   const hunks = repo === undefined ? null : hunksOf(path.resolve(repo), checked.record.commit).hunks
-  process.stdout.write(renderText(buildView(checked.record), hunks))
+  process.stdout.write(renderText(buildView(checked.record, hunks), hunks))
 }

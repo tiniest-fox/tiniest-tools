@@ -7,14 +7,15 @@ import { codeSpans } from './source.ts'
 /*
  * A stage, as the stage round settled it (`.atelier/2026-09/stage-rows/2026-09-24-final/`):
  * a quiet address and "Stage n of m", a serif title, its line, an optional figure, then
- * its claims. A stage's own detail, notes and hunks are not drawn here: the picked design
- * has none, and no round has placed them yet.
+ * its claims. The address is the element's id. A stage's own detail, notes, files,
+ * headline and exposes are not drawn here: the picked design has none, and the drawer
+ * round places them.
  *
  * Phone sizes key off the stage's own width (`@container`), not the viewport, so a stage
  * drawn narrow on a wide screen still reads as it does on a phone.
  */
 
-/** Opens a claim's popout. The popout itself is not built yet. */
+/** Opens a claim's drawer. The drawer itself is not built yet. */
 export type OpenScreen = (screen: string) => void
 
 // Written out whole so Tailwind's scan finds each class.

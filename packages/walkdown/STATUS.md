@@ -14,7 +14,7 @@ left. Replace it rather than append to it.
 | `read` | Prints the view model screen by screen, headed by level and by what each screen opens from. It takes a YAML record only |
 | `reference` | Markdown generated from the schema's descriptions; `--json` prints JSON Schema |
 | `init <dir>` | Writes the skill into `<dir>` and keeps it current. The skill is a stub naming the commands |
-| View model | `src/view/model.ts`. It is the contract between `read` and the renderer: children are all cards when any child has grandchildren, and stages with popout claims otherwise |
+| View model | `src/view/model.ts`. It is the contract between `read` and the renderer: every surface (the top page, each drawer) draws its element's children as stages, their children as claims that open drawers, to any depth. Hunk refs are resolved into files with counts and numbered lines |
 | Fixture | `fixtures/78/record.yaml`, the walkdown of orkestra-ts #78 (`291b2ffe`): two changes, the real-trak walkthrough, all 24 hunks named, no scenario picker |
 
 ## What passes
@@ -49,7 +49,7 @@ Checked on 2026-09-24:
 3. **Build the renderer, with specimens and the 390px overflow check.**
    - React components with Tailwind and the tokens from step 2.
    - It is plain: keep the prototypes' information and navigation, not their tuned
-     layout. That means popouts (a side sheet on desk, a bottom sheet on a phone),
+     layout. That means drawers that open from the right and stack,
      previous and next through the flow, pages opened over the top page that return to
      the same scroll position, notes drawn in place and collected on a page per kind, and
      folded hunks that read clearly as something to open.

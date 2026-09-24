@@ -14,8 +14,8 @@ const HELP = `
                                  and which hunks does nothing name (a warning)
   walkdown read <record.yaml> [--repo <dir>]
                                  the record as text, screen by screen: the top page, then
-                                 each page, popout and notes page that opens from it.
-                                 With --repo, the folded hunks print their code
+                                 each drawer and page that opens from it. With --repo,
+                                 folded files print their counts and numbered lines
   walkdown reference [--json]    every field of the record format, from the schema
   walkdown init <dir>            write the authoring skill into <dir>, and keep it current
 
