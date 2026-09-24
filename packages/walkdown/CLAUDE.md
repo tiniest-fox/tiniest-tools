@@ -1,6 +1,7 @@
 # CLAUDE.md
 
-`README.md` says what walkdown is and what is built. This file says how to work here.
+`README.md` says what walkdown is and what is built. `DESIGN.md` is the style guide the page
+is built against. This file says how to work here.
 
 ## Before you finish
 
@@ -37,6 +38,10 @@ Add a flag when git grows a default that moves one; never remove one.
 **The view model is the contract between `read` and the renderer.** The crit reads
 `read`'s text to test the page, so a level `read` shows has to be a level the page has.
 Change the model and both follow; change either alone and the crit tests the wrong thing.
+
+**`DESIGN.md` and `src/page/theme.css` say the same thing.** Change a token, where coral
+may appear or a note kind in one, and change the other. A component round that settles a
+component adds it to `DESIGN.md`.
 
 **`check` refuses what v1 does not render, by name.** `src/record/unsupported.ts` is the
 list. A feature leaves it when the renderer draws it, not before.

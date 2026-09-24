@@ -2,7 +2,8 @@
 
 Project guidance injected into every step. `CLAUDE.md` is the entry point and is
 kept current — read it before anything else. `README.md` says what walkdown is,
-and `STATUS.md` where it stands and what is left for v1.
+`STATUS.md` where it stands and what is left for v1, and `DESIGN.md` the style
+guide the page is built against.
 
 ## Non-negotiables
 
