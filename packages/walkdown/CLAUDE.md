@@ -19,6 +19,7 @@ says which). `tsconfig.build.json` emits `dist/` for the published package only.
 | `src/record/` | the schema with its field descriptions, the loader, and the three checks: `unsupported`, `structural`, `coverage` | `git/` |
 | `src/git/` | the one pinned `git diff` call, the hunk parser and hunk-id resolution | nothing |
 | `src/view/` | the view model (record → screens → rows) and its text rendering | `record/`, `git/` |
+| `src/page/` | the page's Tailwind theme: tokens and base styles, no components yet | nothing |
 | `src/reference/` | the component reference, generated from the schema | `record/` |
 | `src/lib/` | argv, errors, package paths | nothing |
 | `templates/skill/` | what `walkdown init` writes | copied as text |
