@@ -49,7 +49,7 @@ Checked on 2026-09-24:
 3. **Build the renderer, with specimens and the 390px overflow check.**
    - React components with Tailwind and the tokens from step 2.
    - It is plain: keep the prototypes' information and navigation, not their tuned
-     layout. That means popouts (a side sheet on desk, a bottom sheet on a phone),
+     layout. That means drawers that open from the right and stack,
      previous and next through the flow, pages opened over the top page that return to
      the same scroll position, notes drawn in place and collected on a page per kind, and
      folded hunks that read clearly as something to open.
