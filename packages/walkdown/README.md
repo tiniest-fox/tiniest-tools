@@ -21,7 +21,7 @@ commit's diff, and the tool takes the code from git.
 | `walkdown init <dir>` | writes the authoring skill into `<dir>` and keeps it current on re-runs |
 
 Not built yet: `build`, `preview`, the renderer, the authoring skill's stages, and
-publishing. `check` refuses the parts of the format the renderer does not draw yet — a
+publishing. `STATUS.md` lists what is left, in order. `check` refuses the parts of the format the renderer does not draw yet — a
 `schema` spine, `axes`, `when`, and a flow that forks or joins — and names the field.
 
 The tool assumes nothing about where anything lives in the repository it describes. Every
