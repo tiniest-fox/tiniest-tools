@@ -14,3 +14,20 @@ dist/
 .orkestra/.logs/
 .orkestra/.local/
 .orkestra/records/
+
+# Orkestra runtime data
+**/.orkestra/.trak/
+**/.orkestra/.database/
+**/.orkestra/records/
+**/.orkestra/.worktrees/
+**/.orkestra/.local/
+
+# atelier — derived, regenerated on demand
+.atelier/**/.shots/
+.atelier/.exports/
+.atelier/.cache/
+.atelier/.log
+# shipped examples, rewritten by every atelier command
+.atelier/**/example-*/
+# spot checks — thrown away, not kept
+.atelier/proof/
