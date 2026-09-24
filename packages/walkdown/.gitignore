@@ -6,3 +6,11 @@ dist/
 
 # dogfooding: `walkdown init` writes a copy of the skill it ships
 .claude/skills/walkdown
+
+# Orkestra runtime data; the rest of .orkestra/ is policy and is tracked
+.orkestra/.trak/
+.orkestra/.database/
+.orkestra/.worktrees/
+.orkestra/.logs/
+.orkestra/.local/
+.orkestra/records/

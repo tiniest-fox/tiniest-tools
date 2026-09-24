@@ -1,0 +1,16 @@
+# Every model an agent may name, grouped by the CLI that runs it. `default:` is
+# what the composer and every shipped role run on. Without this file the engine
+# falls back to `sonnet`; this matches the fleet in orkestra-ts, where nothing is
+# tiered down on purpose.
+default: opus
+models:
+  claude:
+    - name: fable
+    - name: opus
+    - name: sonnet
+    - name: haiku
+context_windows:
+  fable: 1000000
+  opus: 1000000
+  sonnet: 1000000
+  haiku: 200000
