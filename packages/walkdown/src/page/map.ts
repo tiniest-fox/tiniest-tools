@@ -18,8 +18,10 @@ const LOOP = { first: 14, step: 8 } as const
 
 export interface Station {
   readonly id: string
+  /** A claim's title, or a label step's words. */
   readonly title: string
-  readonly n: number
+  /** Null for a label step: a station with no address. */
+  readonly n: number | null
   readonly rank: number
   readonly lane: number
   readonly x: number
@@ -58,19 +60,19 @@ function lanes(flow: FlowView): Map<string, number> {
   for (let r = 0; r < ranks; r++) {
     const taken = new Set<number>()
     for (const s of flow.steps.filter((x) => x.rank === r)) {
-      const ins = forward.filter((h) => h.to === s.row.id)
+      const ins = forward.filter((h) => h.to === s.id)
       let want =
         ins.length === 0
           ? 0
           : Math.min(
               ...ins.map((h) => {
                 const siblings = forward.filter((x) => x.from === h.from)
-                return (lane.get(h.from) ?? 0) + siblings.findIndex((x) => x.to === s.row.id)
+                return (lane.get(h.from) ?? 0) + siblings.findIndex((x) => x.to === s.id)
               }),
             )
       while (taken.has(want)) want++
       taken.add(want)
-      lane.set(s.row.id, want)
+      lane.set(s.id, want)
     }
   }
   return lane
@@ -83,17 +85,17 @@ export function layoutMap(flow: FlowView): MapLayout {
   const rankCount = Math.max(0, ...flow.steps.map((s) => s.rank)) + 1
 
   // A step outside every fork sits on the main line, centred over the lanes.
-  const forked = flow.steps.filter((s) => (lane.get(s.row.id) ?? 0) > 0).map((s) => s.rank)
+  const forked = flow.steps.filter((s) => (lane.get(s.id) ?? 0) > 0).map((s) => s.rank)
   const lo = Math.min(...forked)
   const hi = Math.max(...forked)
   const main = (rank: number) => forked.length === 0 || rank < lo || rank > hi
   const mid = ((laneCount - 1) * (W + GAP.x)) / 2
 
   const stations = flow.steps.map((s): Station => {
-    const l = lane.get(s.row.id) ?? 0
+    const l = lane.get(s.id) ?? 0
     return {
-      id: s.row.id,
-      title: s.row.title,
+      id: s.id,
+      title: s.row?.title ?? s.label?.text ?? '',
       n: s.n,
       rank: s.rank,
       lane: l,

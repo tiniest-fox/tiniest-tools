@@ -1,13 +1,17 @@
-import type { Flow } from './schema.ts'
+import type { Flow, FlowStep } from './schema.ts'
 
 /*
  * A flow as a graph: which hops are loops, each step's rank, the reading order and the
- * shape. `check` reads it for reachability, and the view model for everything `read` and
- * the page both show, so the two cannot number a step differently. Geometry — lanes and
- * where a station sits — is the page's (`src/page/map.ts`); it starts from the ranks here.
+ * shape, over steps named by their keys. `check` reads it for reachability, and the view
+ * model for everything `read` and the page both show, so the two cannot number a step
+ * differently. Geometry — lanes and where a station sits — is the page's
+ * (`src/page/map.ts`); it starts from the ranks here.
  *
  * Types only from the schema: the page imports this, and zod must stay out of the page.
  */
+
+/** What hops name a step by: a claim's id, or a label step's words. */
+export const stepKey = (step: FlowStep): string => (typeof step === 'string' ? step : step.label)
 
 export interface FlowHop {
   readonly from: string
@@ -17,14 +21,21 @@ export interface FlowHop {
   readonly back: boolean
 }
 
+/**
+ * `rail`: no fork, no join and no loop. `fan`: the start has a hop to every other step, no
+ * other step has one out, and no hop is labelled, since a fan has nowhere to write a label.
+ * `split`: anything else.
+ */
+export type FlowShape = 'rail' | 'split' | 'fan'
+
 export interface FlowGraph {
   /** Steps by rank, ties broken by the order `steps` lists them. */
   readonly order: readonly string[]
   readonly rank: ReadonlyMap<string, number>
   /** In the order written, or the steps joined in order when none are. */
   readonly hops: readonly FlowHop[]
-  /** No fork, no join and no loop: drawn as a rail. */
-  readonly straight: boolean
+  /** How it is drawn, from its shape alone. */
+  readonly shape: FlowShape
   /** Steps no walk from the start reaches. `check` refuses a flow with any. */
   readonly unreachable: readonly string[]
 }
@@ -34,7 +45,7 @@ export interface FlowGraph {
  * thrown on: `check` names them, and the view is also built from records nothing checked.
  */
 export function flowGraph(flow: Flow): FlowGraph {
-  const steps = flow.steps
+  const steps = flow.steps.map(stepKey)
   const index = new Map(steps.map((id, i) => [id, i]))
   const written =
     flow.hops?.map((h) => ({ from: h.from, to: h.to, label: h.label ?? null })) ??
@@ -97,6 +108,14 @@ export function flowGraph(flow: Flow): FlowGraph {
   const outs = (id: string) => hops.filter((h) => h.from === id).length
   const ins = (id: string) => forward.filter((h) => h.to === id).length
   const straight = hops.every((h) => !h.back) && steps.every((id) => outs(id) <= 1 && ins(id) <= 1)
+  // Hops are distinct and none is to itself, so `steps.length - 1` of them from the start
+  // with nothing unreached is one to each other step.
+  const fan =
+    steps.length >= 3 &&
+    unreachable.length === 0 &&
+    hops.length === steps.length - 1 &&
+    hops.every((h) => h.from === start && h.label === null)
+  const shape = straight ? 'rail' : fan ? 'fan' : 'split'
 
-  return { order, rank, hops, straight, unreachable }
+  return { order, rank, hops, shape, unreachable }
 }

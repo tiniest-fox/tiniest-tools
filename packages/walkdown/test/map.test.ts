@@ -28,6 +28,13 @@ describe('Split’s map', () => {
     assert.equal(map.h, 6 * STATION.h + 5 * 30)
   })
 
+  it('draws a label step as a station with no number, titled by its words', () => {
+    const map = layoutMap(flowOf('drawer:route.gate'))
+    const label = map.stations.find((s) => s.id === 'the filed document')
+    assert.deepEqual([label?.n, label?.title, label?.rank], [null, 'the filed document', 0])
+    assert.equal(map.stations.find((s) => s.id === 'gate.checks')?.n, 1)
+  })
+
   it('runs the loop up the left edge, dashed, and makes room for it', () => {
     const map = layoutMap(flowOf('drawer:route'))
     const loops = map.wires.filter((w) => w.back)

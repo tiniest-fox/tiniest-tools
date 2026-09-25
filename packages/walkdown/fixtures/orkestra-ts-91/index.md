@@ -1,7 +1,8 @@
 ---
 # INVENTED. Not the walkdown of a real change. Written for the flow round
 # (.atelier/2026-09/flow/) in #78's voice, so a flow that forks, joins and loops can be
-# built, read and looked at. None of it describes real code.
+# built, read and looked at, and since extended with a fan (`readers`) and label steps
+# (`envelope`, `route.gate`). None of it describes real code.
 #
 # `commit` is a real commit of this repository (walkdown's first) only so that
 # `check --repo .` and `build --repo .` resolve it. The record names no code, so every hunk
@@ -14,6 +15,7 @@ claims:
   - envelope
   - route
   - stored
+  - readers
 ---
 
 **Invented.** This record exists to exercise the flow figure. The route a turn takes

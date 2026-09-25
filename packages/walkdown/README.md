@@ -5,7 +5,8 @@ record of the change, a folder of markdown files with one claim in each; `walkdo
 builds one self-contained page a person walks through. A record is a tree of claims: each
 says something, shows it with markdown and figures, names the code behind it, and opens
 onto the claims that support it. A flow follows a value through some of those claims, and
-is drawn as a numbered rail, or as a map beside the steps when it forks, joins or loops.
+is drawn as a numbered rail, as a map beside the steps when it forks, joins or loops, or
+as a fan when one value reaches many readers.
 A claim can carry a kind — a tradeoff, something left open, a risk, a breaking change or
 a measurement — and a claim small enough to read at a glance shows itself in place. The artifact is called a walkdown; `GLOSSARY.md` has the rest of the words.
 
@@ -55,4 +56,4 @@ changes; a test fails until it has.
 
 `fixtures/orkestra-ts-78/` is the walkdown of orkestra-ts pull request #78, commit
 `291b2ffe`. `fixtures/orkestra-ts-91/` is invented: a flow that forks, joins
-and loops, with no code, built against this repository (`--repo .`). The tests read both.
+and loops, a fan and label steps, with no code, built against this repository (`--repo .`). The tests read both.

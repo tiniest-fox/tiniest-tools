@@ -1,10 +1,10 @@
-import { flowGraph } from './flow.ts'
+import { flowGraph, stepKey } from './flow.ts'
 import type { Problem } from './problems.ts'
 import { error } from './problems.ts'
 import type { Claim, Flow, Walkdown } from './schema.ts'
 import type { Segment, Sources } from './source.ts'
 import { placeOf } from './source.ts'
-import { everyClaim, parseHunkRef } from './walk.ts'
+import { everyClaim, isLeaf, parseHunkRef } from './walk.ts'
 
 /*
  * What the schema cannot say: ids are unique and every flow is drawable. Images are found
@@ -66,16 +66,30 @@ function flows(claim: Claim, place: PlaceIn): Problem[] {
 }
 
 function flowProblems(claim: Claim, flow: Flow, at: PlaceIn): Problem[] {
-  const own = new Set((claim.claims ?? []).map((c) => c.id))
+  const own = new Map((claim.claims ?? []).map((c) => [c.id, c]))
   const out: Problem[] = []
   const steps = new Set<string>()
-  for (const [i, id] of flow.steps.entries()) {
-    if (!own.has(id)) {
-      out.push(error(at(['steps', i]), `"${id}" is not one of this claim's supporting claims`))
-    } else if (steps.has(id)) {
-      out.push(error(at(['steps', i]), `"${id}" is already a step`))
+  // A label's claim is in the flow too, so no claim is named twice between them.
+  const named = new Set(flow.steps.filter((s) => typeof s === 'string'))
+  for (const [i, step] of flow.steps.entries()) {
+    const key = stepKey(step)
+    if (typeof step === 'string' && !own.has(step)) {
+      out.push(error(at(['steps', i]), `"${step}" is not one of this claim's supporting claims`))
+    } else if (steps.has(key)) {
+      out.push(error(at(['steps', i]), `"${key}" is already a step`))
     }
-    steps.add(id)
+    steps.add(key)
+    if (typeof step === 'string' || step.claim === undefined) continue
+    const opens = own.get(step.claim)
+    const where = at(['steps', i, 'claim'])
+    if (opens === undefined) {
+      out.push(error(where, `"${step.claim}" is not one of this claim's supporting claims`))
+    } else if (named.has(step.claim)) {
+      out.push(error(where, `"${step.claim}" is already in this flow`))
+    } else if (isLeaf(opens)) {
+      out.push(error(where, `"${step.claim}" is a leaf, so it has no page to open`))
+    }
+    named.add(step.claim)
   }
   const written = new Set<string>()
   for (const [i, hop] of (flow.hops ?? []).entries()) {
@@ -96,11 +110,12 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn): Problem[] {
   // Reachability means something only once every step and hop end is real.
   if (out.length > 0) return out
   const { unreachable } = flowGraph(flow)
+  const start = flow.steps[0]
   if (unreachable.length > 0) {
     out.push(
       error(
         at(['hops']),
-        `no hop from the start, "${flow.steps[0] ?? ''}", reaches ${unreachable.map((id) => `"${id}"`).join(', ')}`,
+        `no hop from the start, "${start === undefined ? '' : stepKey(start)}", reaches ${unreachable.map((id) => `"${id}"`).join(', ')}`,
       ),
     )
   }

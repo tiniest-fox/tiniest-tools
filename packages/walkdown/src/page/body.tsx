@@ -11,7 +11,7 @@ import { TableView } from './table.tsx'
 
 /*
  * A claim's body, block by block in the order written: markdown, and the figures. Every
- * block keeps to the measure except a branching flow, whose map sits beside its steps and
+ * block keeps to the measure except a Split flow, whose map sits beside its steps and
  * needs the page's full width.
  */
 
@@ -101,7 +101,11 @@ export function Body({
       {body.map((b, i) => {
         if (b.kind === 'flow') {
           return (
-            <div key={i} data-figure="flow" className={b.flow.straight ? 'max-w-measure' : ''}>
+            <div
+              key={i}
+              data-figure="flow"
+              className={b.flow.shape === 'split' ? '' : 'max-w-measure'}
+            >
               <FlowBlock flow={b.flow} current={current} onOpen={onOpen} />
             </div>
           )

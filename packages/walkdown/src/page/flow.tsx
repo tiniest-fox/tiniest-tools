@@ -1,7 +1,9 @@
 import type { RefObject } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { FlowView, Step } from '../view/model.ts'
+import type { FlowView, Row, Step } from '../view/model.ts'
+import { Fan } from './fan.tsx'
 import { Icon } from './glyphs.tsx'
+import { LabelStep } from './label.tsx'
 import type { MapLayout, Offset, Station } from './map.ts'
 import { layoutMap, panBounds, STATION } from './map.ts'
 import { hoverOf, Label, Rich, tintOf } from './rich.tsx'
@@ -12,12 +14,16 @@ import { Chevron, ClaimRow, Evidence, KindWord, Shown, useLeaf } from './row.tsx
  * A flow block, as the flow round picked it (`.atelier/2026-09/flow/2026-09-25-final/
  * split-v5.tsx`). A flow that runs in a straight line is drawn as **Rail**: its steps as
  * numbered rows on a rule. Anything with a fork, a join or a loop is drawn as **Split**: a
- * map of stations pinned beside the steps, which follows the step being read.
+ * map of stations pinned beside the steps, which follows the step being read. A start
+ * with a hop to every other step and nothing further is drawn as a **Fan** (`fan.tsx`).
  *
- * Every step is a row that opens its claim's page, or shows a leaf's markdown in place, as
- * any row does. The order, the numbers and which hops are loops come from the view model,
+ * Every claim step is a row that opens its claim's page, or shows a leaf's markdown in
+ * place, as any row does. A label step (`label.tsx`) is words with no number, which open
+ * a claim only when they name one. The order, the numbers and which hops are loops come from the view model,
  * so `read` prints the same ones.
  */
+
+const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`
 
 export function FlowBlock({
   flow,
@@ -28,10 +34,22 @@ export function FlowBlock({
   current: string | null
   onOpen: OpenPage
 }) {
+  // A fan has no heading: its pinned start says what it is.
+  if (flow.shape === 'fan') {
+    return (
+      <section data-flow="fan">
+        <Fan flow={flow} current={current} onOpen={onOpen} />
+      </section>
+    )
+  }
+  const labels = flow.steps.length - flow.numbered
   return (
-    <section data-flow={flow.straight ? 'rail' : 'split'}>
-      <Label>Flow · {flow.steps.length} steps</Label>
-      {flow.straight ? (
+    <section data-flow={flow.shape}>
+      <Label>
+        Flow · {plural(flow.numbered, 'step')}
+        {labels > 0 && ` · ${plural(labels, 'label')}`}
+      </Label>
+      {flow.shape === 'rail' ? (
         <Rail flow={flow} current={current} onOpen={onOpen} />
       ) : (
         <Split flow={flow} current={current} onOpen={onOpen} />
@@ -40,7 +58,10 @@ export function FlowBlock({
   )
 }
 
-/** A straight flow: every step in full on a numbered rail. */
+/**
+ * A straight flow: every step in full on a numbered rail. A label step sits on the rail
+ * with a small square and no number, and opens nothing unless it names a claim.
+ */
 function Rail({
   flow,
   current,
@@ -54,19 +75,34 @@ function Rail({
     <div className="relative max-w-measure">
       <div className="absolute top-3 bottom-3 left-4 border-l border-rule-strong" />
       {flow.steps.map((s) => (
-        <div key={s.row.id} className="relative flex">
+        <div key={s.id} className="relative flex">
           <div className="flex w-8 shrink-0 justify-center pt-3">
-            <span className="flex h-6 min-w-6 items-center justify-center border border-rule-strong bg-ground px-1 font-mono text-tag">
-              {s.n}
-            </span>
+            {s.n === null ? (
+              <span className="mt-2 h-2 w-2 border border-rule-strong bg-ground" />
+            ) : (
+              <span className="flex h-6 min-w-6 items-center justify-center border border-rule-strong bg-ground px-1 font-mono text-tag">
+                {s.n}
+              </span>
+            )}
           </div>
-          <div data-step={s.row.id} className="flex min-w-0 flex-1">
-            <ClaimRow
-              row={s.row}
-              current={s.row.opens !== null && s.row.opens === current}
-              onOpen={onOpen}
-              rule={false}
-            />
+          <div data-step={s.id} className="flex min-w-0 flex-1">
+            {s.row !== null ? (
+              <ClaimRow
+                row={s.row}
+                current={s.row.opens !== null && s.row.opens === current}
+                onOpen={onOpen}
+                rule={false}
+              />
+            ) : (
+              s.label !== null && (
+                <LabelStep
+                  label={s.label}
+                  current={current}
+                  onOpen={onOpen}
+                  className="py-3 pr-2 pl-3"
+                />
+              )
+            )}
           </div>
         </div>
       ))}
@@ -369,15 +405,24 @@ function StationBox({
       style={{ left: station.x, top: station.y, width: STATION.w, height: STATION.h }}
       className={`absolute flex cursor-pointer flex-col overflow-hidden border px-2 py-1.5 text-left ${lit ? 'border-ink bg-ink text-ground' : 'border-rule-strong bg-ground hover:bg-raised'}`}
     >
-      <span
-        className={`flex items-baseline gap-1.5 font-mono text-tag ${lit ? 'text-ground' : 'text-muted'}`}
-      >
-        <span className={lit ? '' : 'text-ink'}>{station.n}</span>
-        <span className="truncate">{station.id}</span>
-      </span>
-      <span className="mt-0.5 line-clamp-2 text-meta leading-[1.3] font-medium">
-        <Rich text={station.title} />
-      </span>
+      {station.n === null ? (
+        // A label step's station has no address: its words, in mono as on its step.
+        <span className="line-clamp-3 font-mono text-tag [overflow-wrap:anywhere]">
+          {station.title}
+        </span>
+      ) : (
+        <>
+          <span
+            className={`flex items-baseline gap-1.5 font-mono text-tag ${lit ? 'text-ground' : 'text-muted'}`}
+          >
+            <span className={lit ? '' : 'text-ink'}>{station.n}</span>
+            <span className="truncate">{station.id}</span>
+          </span>
+          <span className="mt-0.5 line-clamp-2 text-meta leading-[1.3] font-medium">
+            <Rich text={station.title} />
+          </span>
+        </>
+      )}
     </button>
   )
 }
@@ -401,11 +446,56 @@ function StepView({
   of: number
   joins: ReadonlySet<string>
   reading: boolean
-  current: boolean
+  current: string | null
   onOpen: OpenPage
   onGo: (id: string) => void
 }) {
   const r = step.row
+  return (
+    <article
+      data-step={step.id}
+      data-kind={r?.kind ?? 'plain'}
+      className={`border-l-2 py-1 pl-4 ${tintOf(r?.kind ?? null)} ${reading ? 'border-ink' : 'border-transparent opacity-45'}`}
+    >
+      {(r !== null || step.branch !== null) && (
+        <div className="flex flex-wrap items-center gap-x-2 font-mono text-tag text-muted">
+          {r !== null && (
+            <>
+              <span className="text-ink">
+                Step {step.n} of {of}
+              </span>
+              <span>·</span>
+              {r.kind !== null && (
+                <>
+                  <KindWord kind={r.kind} />
+                  <span>·</span>
+                </>
+              )}
+              <span>{r.id}</span>
+            </>
+          )}
+          {step.branch !== null && (
+            <span className="inline-flex items-center gap-1">
+              <Icon name="branch" size={11} />
+              {step.branch}
+            </span>
+          )}
+        </div>
+      )}
+      {r !== null ? (
+        <StepRow row={r} current={r.opens !== null && r.opens === current} onOpen={onOpen} />
+      ) : (
+        step.label !== null && (
+          <LabelStep label={step.label} current={current} onOpen={onOpen} className="mt-1 pr-2" />
+        )
+      )}
+      <Onward step={step} joins={joins} onGo={onGo} />
+    </article>
+  )
+}
+
+/** A claim step's title, line and evidence, and what a click on it does. */
+function StepRow({ row: r, current, onOpen }: { row: Row; current: boolean; onOpen: OpenPage }) {
   const leaf = useLeaf()
   const opens = r.opens
   const text = (
@@ -420,30 +510,7 @@ function StepView({
     </div>
   )
   return (
-    <article
-      data-step={r.id}
-      data-kind={r.kind ?? 'plain'}
-      className={`border-l-2 py-1 pl-4 ${tintOf(r.kind)} ${reading ? 'border-ink' : 'border-transparent opacity-45'}`}
-    >
-      <div className="flex flex-wrap items-center gap-x-2 font-mono text-tag text-muted">
-        <span className="text-ink">
-          Step {step.n} of {of}
-        </span>
-        <span>·</span>
-        {r.kind !== null && (
-          <>
-            <KindWord kind={r.kind} />
-            <span>·</span>
-          </>
-        )}
-        <span>{r.id}</span>
-        {step.branch !== null && (
-          <span className="inline-flex items-center gap-1">
-            <Icon name="branch" size={11} />
-            {step.branch}
-          </span>
-        )}
-      </div>
+    <>
       {opens === null && r.shows === null ? (
         <div className="mt-1 flex">{text}</div>
       ) : (
@@ -466,8 +533,7 @@ function StepView({
           <Shown text={r.shows} />
         </div>
       )}
-      <Onward step={step} joins={joins} onGo={onGo} />
-    </article>
+    </>
   )
 }
 
@@ -497,7 +563,7 @@ function Onward({
           <Icon name={h.back ? 'loop' : joins.has(h.to) ? 'join' : 'hop'} size={11} />
           {h.label !== null && <span className="text-ink">{h.label}</span>}
           <span>
-            {h.back ? 'back to' : 'to'} step {h.n}
+            {h.back ? 'back to' : 'to'} {h.n === null ? h.to : `step ${h.n}`}
           </span>
         </button>
       ))}
@@ -517,25 +583,25 @@ function StopBar({
   lit: string | null
   onGo: (id: string) => void
 }) {
-  const at = flow.steps.find((s) => s.row.id === lit)
+  const at = flow.steps.find((s) => s.id === lit)
   return (
     <div data-stop-bar className="sticky top-0 z-10 -mx-4 border-b border-rule bg-ground px-4 py-2">
       <div className="flex flex-wrap gap-1">
         {flow.steps.map((s) => (
           <button
-            key={s.row.id}
+            key={s.id}
             type="button"
-            onClick={() => onGo(s.row.id)}
-            aria-label={`Step ${s.n}, ${s.row.id}`}
-            className={`flex h-7 min-w-7 cursor-pointer items-center justify-center border font-mono text-tag ${s.row.id === lit ? 'border-ink bg-ink text-ground' : (lanes.get(s.row.id) ?? 0) > 0 ? 'border-dashed border-rule-strong' : 'border-rule-strong'}`}
+            onClick={() => onGo(s.id)}
+            aria-label={s.n === null ? s.id : `Step ${s.n}, ${s.id}`}
+            className={`flex h-7 min-w-7 cursor-pointer items-center justify-center border font-mono text-tag ${s.id === lit ? 'border-ink bg-ink text-ground' : (lanes.get(s.id) ?? 0) > 0 ? 'border-dashed border-rule-strong' : 'border-rule-strong'}`}
           >
-            {s.n}
+            {s.n ?? '·'}
           </button>
         ))}
       </div>
       {at !== undefined && (
         <div className="mt-1.5 truncate font-mono text-tag text-muted">
-          {at.n} of {flow.steps.length} · {at.row.id}
+          {at.n === null ? at.id : `${at.n} of ${flow.numbered} · ${at.id}`}
         </div>
       )}
     </div>
@@ -562,7 +628,7 @@ function Split({
   const w = useWidth(box)
   const bounds = useBounds(box)
   const lit = useReading(
-    flow.steps.map((s) => s.row.id),
+    flow.steps.map((s) => s.id),
     column,
   )
   const [expanded, setExpanded] = useState(false)
@@ -571,18 +637,18 @@ function Split({
   const onGo = (id: string) => scrollTo(column.current, id)
   const lanes = new Map(map.stations.map((s) => [s.id, s.lane]))
   const into = (id: string) => flow.hops.filter((h) => h.to === id && !h.back).length
-  const joins = new Set(flow.steps.map((s) => s.row.id).filter((id) => into(id) > 1))
+  const joins = new Set(flow.steps.map((s) => s.id).filter((id) => into(id) > 1))
   const steps = (
     <div ref={column} className="flex min-w-0 flex-1 flex-col gap-8 pb-[30vh]">
       {phone && <StopBar flow={flow} lanes={lanes} lit={lit} onGo={onGo} />}
       {flow.steps.map((s) => (
         <StepView
-          key={s.row.id}
+          key={s.id}
           step={s}
-          of={flow.steps.length}
+          of={flow.numbered}
           joins={joins}
-          reading={s.row.id === lit}
-          current={s.row.opens !== null && s.row.opens === current}
+          reading={s.id === lit}
+          current={current}
           onOpen={onOpen}
           onGo={onGo}
         />
@@ -642,7 +708,7 @@ function Expanded({
   onGo: (id: string) => void
   onClose: () => void
 }) {
-  const at = flow.steps.find((s) => s.row.id === lit)
+  const at = flow.steps.find((s) => s.id === lit)
   return (
     <div
       data-map-expanded
@@ -650,11 +716,9 @@ function Expanded({
       className="fixed z-40 flex flex-col bg-ground"
     >
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-rule px-4 font-mono text-tag text-muted">
-        <span className="text-ink">Flow · {flow.steps.length} steps</span>
+        <span className="text-ink">Flow · {plural(flow.numbered, 'step')}</span>
         {at !== undefined && (
-          <span>
-            · reading step {at.n}, {at.row.id}
-          </span>
+          <span>· reading {at.n === null ? at.id : `step ${at.n}, ${at.id}`}</span>
         )}
       </div>
       <div className="flex-1 p-4">

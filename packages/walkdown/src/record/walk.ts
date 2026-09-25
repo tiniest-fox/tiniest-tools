@@ -18,6 +18,23 @@ export function everyClaim(root: Walkdown): Located[] {
   return out
 }
 
+/**
+ * A leaf's one markdown block, `null` for a leaf with none, or `undefined` for a claim
+ * that is not a leaf.
+ */
+export function leafText(claim: Claim): string | null | undefined {
+  const body = claim.body ?? []
+  if ((claim.claims ?? []).length > 0 || (claim.code ?? []).length > 0 || body.length > 1) {
+    return undefined
+  }
+  const only = body[0]
+  if (only === undefined) return null
+  return typeof only === 'string' ? only : undefined
+}
+
+/** A leaf has no page: its row shows its markdown in place. */
+export const isLeaf = (claim: Claim): boolean => leafText(claim) !== undefined
+
 /** A claim's flow block, if its body has one, with where it sits. */
 export function flowOf(claim: Claim): { flow: Flow; index: number } | null {
   const index = (claim.body ?? []).findIndex((b) => typeof b !== 'string' && b.type === 'flow')

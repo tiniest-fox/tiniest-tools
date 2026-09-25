@@ -9,20 +9,22 @@ Invented, in #78’s voice, so a flow that forks, joins and loops can be seen. N
 after it ends forks three ways, two of the ways come back, and the finishing gate forks
 and joins again.
 
-Claims · 3
+Claims · 4
   · envelope  Every turn ends in one of three envelopes — The agent’s last fenced block is read as the envelope, and nothing else in the output is.  (⇄ 1 tradeoff · 2 plain claims)  → opens [drawer:envelope]
   · route  The envelope routes the step: to the gate, to a person, or to a hold — Three ways out of a turn, and two of them come back. Questions return to the same step as a new turn; a hold that is skipped joins the gate with the artifact.  (⇄ 2 tradeoffs · ○ 1 open · ▲ 1 risk · ✕ 1 breaking · 17 plain claims)  → opens [drawer:route]
   · stored  Nothing about the log’s shape changes — The three envelopes were already events; only what happens after them moved.  ⌄ shows in place
         `TurnFinished` still carries the envelope as written. `projection.ts` reads it exactly as before.
+  · readers  Four things read a `stuck` envelope, and one of them breaks — The hold, the view, the notifier and the log each look at the envelope’s type; only the notifier compared it to the old name.  (▲ 1 risk · ✕ 1 breaking · 2 plain claims)  → opens [drawer:readers]
 
 ════ DRAWER  envelope  [drawer:envelope]  level 1 · opens from [top] · next → [drawer:route]
 ↩ back to: A turn’s envelope decides where the step goes next
 Every turn ends in one of three envelopes
 The agent’s last fenced block is read as the envelope, and nothing else in the output is.
 
-Claims · 2
-  · envelope.read  Only the last `json` fence is read — A fence quoted earlier in the output, in a code sample or an error, is never taken for the envelope.  (⇄ 1 tradeoff)  → opens [drawer:envelope.read]
-  · envelope.none  An output with no envelope is refused, not filed empty — Before, a turn that forgot its envelope filed an artifact with no sections, and the next step read nothing.
+Flow · 1 step · 1 label · a straight line, drawn as Rail
+  Label  the agent’s output  → opens [drawer:envelope.read]
+    → step 1  envelope.none
+  Step 1 of 1  envelope.none  An output with no envelope is refused, not filed empty — Before, a turn that forgot its envelope filed an artifact with no sections, and the next step read nothing.
 
 ════ DRAWER  envelope.read  [drawer:envelope.read]  level 2 · opens from [drawer:envelope]
 ↩ back to: Every turn ends in one of three envelopes
@@ -38,7 +40,7 @@ Claims · 1
 
         **Gives up.** An envelope followed by a stray fence is missed.
 
-════ DRAWER  route  [drawer:route]  level 1 · opens from [top] · ← previous [drawer:envelope]
+════ DRAWER  route  [drawer:route]  level 1 · opens from [top] · ← previous [drawer:envelope] · next → [drawer:readers]
 ↩ back to: A turn’s envelope decides where the step goes next
 The envelope routes the step: to the gate, to a person, or to a hold
 Three ways out of a turn, and two of them come back. Questions return to the same step as a new turn; a hold that is skipped joins the gate with the artifact.
@@ -115,7 +117,9 @@ Claims · 2
 The finishing gate decides whether the step closes
 `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.
 
-Flow · 4 steps · branching, drawn as Split
+Flow · 4 steps · 1 label · branching, drawn as Split
+  Label  the filed document
+    → step 1  gate.checks
   Step 1 of 4  gate.checks  The gate’s checks run over what was filed — `pnpm verify`, then the contract’s own checks.
     → step 2  gate.approve  (approve)
     → step 3  gate.back  (send back)
@@ -139,3 +143,16 @@ Which envelope, which way it went, and the turn it came from. Not a step: it hap
 
 Claims · 1
   · i.log  `StepRouted` is new — Older traks have no route events; the view infers the way from the envelope.
+
+════ DRAWER  readers  [drawer:readers]  level 1 · opens from [top] · ← previous [drawer:route]
+↩ back to: A turn’s envelope decides where the step goes next
+Four things read a `stuck` envelope, and one of them breaks
+The hold, the view, the notifier and the log each look at the envelope’s type; only the notifier compared it to the old name.
+
+Flow · a fan from one step to 4 readers, drawn as Fan
+  From  envelope.type = 'stuck' · src/envelope.ts:40
+  · readers.hold  The hold stops the trak — It reads the type to choose the hold over the gate, as it did before.
+  · ▲ RISK · readers.view  The trak view draws the stuck account from the envelope — Nothing tests a stuck account with no diagnosis.  ⌄ shows in place
+        **Where it hides.** The view assumes all four fields are present.
+  · ✕ BREAKING · readers.notify  The notifier no longer pages anyone — It matched on `'blocked'`, the old name, so a stuck step now waits silently.
+  · readers.log  The log writes the type as it is — Nothing compares it.

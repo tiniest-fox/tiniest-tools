@@ -104,12 +104,17 @@ async function settle(tab: Tab): Promise<void> {
   await tab.waitForTimeout(350)
 }
 
-/** Opens a page this tab already shows the parent of, by clicking its row there. */
+/**
+ * Opens a page this tab already shows the parent of, by clicking its row there, or the
+ * label step that opens it, which is the only way in to a claim a label names.
+ */
 async function clickInto(tab: Tab, parent: string, page: Page): Promise<void> {
   const claim = quoted(page.address)
   await tab
     .locator(containerOf(parent))
-    .locator(`:is([data-row=${claim}], article[data-step=${claim}]) > button`)
+    .locator(
+      `:is(:is([data-row=${claim}], article[data-step=${claim}]) > button, button[data-opens=${quoted(page.id)}])`,
+    )
     .first()
     .click()
   await tab.locator(containerOf(page.id)).waitFor()

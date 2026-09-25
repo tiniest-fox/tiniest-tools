@@ -141,7 +141,11 @@ const Image = z
 
 const Hop = z
   .strictObject({
-    from: z.string().describe('The step the hop leaves: one of this flow’s `steps`.'),
+    from: z
+      .string()
+      .describe(
+        'The step the hop leaves: one of this flow’s `steps`, by its claim id or a label step’s `label`.',
+      ),
     to: z
       .string()
       .describe(
@@ -156,14 +160,43 @@ const Hop = z
   })
   .meta({ title: 'Hop', description: 'An arrow from one step of a flow to another.' })
 
+const LabelStep = z
+  .strictObject({
+    label: z
+      .string()
+      .describe(
+        'The words on the step, drawn in mono: a value such as `manual_edit = true`, or a point the flow passes that no claim is about. Hops name the step by these words, so no other step of the flow may use them.',
+      ),
+    where: z
+      .string()
+      .optional()
+      .describe(
+        'Where the value lives or comes from, drawn under the label: `app/models/document.rb:88`.',
+      ),
+    claim: z
+      .string()
+      .optional()
+      .describe(
+        'One of this claim’s supporting claims, whose page a click on the label opens. It may not also be a step, and it may not be a leaf, which has no page to open. It counts as in the flow, so it is not drawn under “Not in the flow”. Leave it out and the label opens nothing.',
+      ),
+  })
+  .meta({
+    title: 'Label step',
+    description:
+      'A flow step that is words rather than a claim: the value a fan starts from, or a point the flow passes. It has no number, no address and no evidence, and opens nothing unless it names a `claim`. In a rail it is an unnumbered row; on a map, a station with no address.',
+  })
+
+/** A flow step: a supporting claim's id, or a label. */
+export type FlowStep = z.infer<typeof LabelStep> | string
+
 const Flow = z
   .strictObject({
     type: z.literal('flow').describe(FIGURE_TYPE),
     steps: z
-      .array(z.string())
+      .array(z.union([z.string(), LabelStep]))
       .min(2)
       .describe(
-        'Ids of this claim’s own supporting claims, each once. The first is the start. Supporting claims left out are drawn after the body, under “Not in the flow”.',
+        'The steps, in order: each the id of one of this claim’s own supporting claims, once, or a label step. The first is the start. Supporting claims left out are drawn after the body, under “Not in the flow”.',
       ),
     hops: z
       .array(Hop)
@@ -175,7 +208,7 @@ const Flow = z
   .meta({
     title: 'flow',
     description:
-      'A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail; anything else as a map beside the steps. A claim has at most one flow.',
+      'A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail. A flow whose first step has a hop to every other step, with no hop anywhere else and no hop labelled, is drawn as a fan: one value and everything that reads it, the start pinned beside its readers, which are unnumbered and in the order written; a `breaking` reader is one the value damages. Anything else is drawn as a map beside the steps. A claim has at most one flow.',
   })
 
 const FIGURE_LIST = [BeforeAfter, Shift, Excerpt, Table, Image, Flow] as const
