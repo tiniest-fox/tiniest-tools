@@ -1,47 +1,26 @@
-import type { NoteKind } from '../record/schema.ts'
 import type { Claim, Stage } from '../view/model.ts'
+import { Carried } from './evidence.tsx'
 import { FigureView } from './figure.tsx'
 import { Icon } from './glyphs.tsx'
-import { codeSpans } from './source.ts'
+import { HUE, Rich } from './rich.tsx'
 
 /*
  * A stage, as the stage round settled it (`.atelier/2026-09/stage-rows/2026-09-24-final/`):
  * a quiet address and "Stage n of m", a serif title, its line, an optional figure, then
- * its claims. The address is the element's id. A stage's own detail, notes, files,
- * headline and exposes are not drawn here: the picked design has none, and the drawer
- * round places them.
+ * its claims. The address is the element's id. A stage with no children has no claims to
+ * list, so it opens out in place, as the drawer round drew it: its detail, notes and
+ * files under its head, and nothing to click into.
+ *
+ * A stage's headline, exposes and pages are in the model and `read` prints them, but the
+ * page does not draw them yet: no round has placed them, and the person chose to leave
+ * them out rather than guess.
  *
  * Phone sizes key off the stage's own width (`@container`), not the viewport, so a stage
  * drawn narrow on a wide screen still reads as it does on a phone.
  */
 
-/** Opens a claim's drawer. The drawer itself is not built yet. */
+/** Opens a screen by its id: a claim's drawer, over the surface the claim is drawn on. */
 export type OpenScreen = (screen: string) => void
-
-// Written out whole so Tailwind's scan finds each class.
-const HUE: Readonly<Record<NoteKind, string>> = {
-  decision: 'text-decision',
-  drift: 'text-drift',
-  open: 'text-open',
-  warning: 'text-warning',
-  info: 'text-info',
-}
-
-/** Text with `code` in it: the code has to read as code at the start of a claim. */
-function Rich({ text }: { text: string }) {
-  return codeSpans(text).map((span, i) =>
-    span.kind === 'code' ? (
-      <code
-        key={i}
-        className="bg-code-tint px-1.25 py-px font-mono text-[0.84em] font-medium whitespace-nowrap text-code-ink"
-      >
-        {span.text}
-      </code>
-    ) : (
-      <span key={i}>{span.text}</span>
-    ),
-  )
-}
 
 /** One icon per note kind, a number only when a kind repeats, then the files. */
 function Evidence({ claim }: { claim: Claim }) {
@@ -75,15 +54,24 @@ function Evidence({ claim }: { claim: Claim }) {
 
 /**
  * A claim is a button: the whole row opens it, and Enter and Space come with the element.
- * Hover and the current claim are not settled; hover borrows `raised` from the study.
+ * The claim whose drawer is open sits on `raised`, as hover does: no coral, no bar.
  */
-export function ClaimView({ claim, onOpen }: { claim: Claim; onOpen: OpenScreen }) {
+function ClaimView({
+  claim,
+  current,
+  onOpen,
+}: {
+  claim: Claim
+  current: boolean
+  onOpen: OpenScreen
+}) {
   return (
     <button
       type="button"
       data-claim={claim.address}
+      aria-current={current ? 'true' : undefined}
       onClick={() => onOpen(claim.opens)}
-      className="flex w-full cursor-pointer items-start gap-3 border-t border-rule py-3 pr-2 text-left hover:bg-raised @xl:py-3.5 @xl:pr-2.5"
+      className={`flex w-full cursor-pointer items-start gap-3 border-t border-rule py-3 pr-2 pl-3 text-left hover:bg-raised @xl:py-3.5 @xl:pr-2.5 ${current ? 'bg-raised' : ''}`}
     >
       <div className="min-w-0 flex-1">
         <div className="mb-0.5 font-mono text-tag text-muted">{claim.address}</div>
@@ -104,7 +92,19 @@ export function ClaimView({ claim, onOpen }: { claim: Claim; onOpen: OpenScreen 
   )
 }
 
-export function StageView({ stage, onOpen }: { stage: Stage; onOpen: OpenScreen }) {
+/**
+ * `current` is the screen open over the surface this stage is drawn on, so the claim that
+ * opened it can be marked.
+ */
+export function StageView({
+  stage,
+  current,
+  onOpen,
+}: {
+  stage: Stage
+  current: string | null
+  onOpen: OpenScreen
+}) {
   return (
     <section className="@container" data-stage={stage.address}>
       <header>
@@ -115,7 +115,7 @@ export function StageView({ stage, onOpen }: { stage: Stage; onOpen: OpenScreen 
           </span>
         </div>
         <h3 className="mt-1.5 font-serif text-stage-phone font-medium @xl:text-stage">
-          {stage.title}
+          <Rich text={stage.title} />
         </h3>
         {stage.line !== null && (
           <p className="mt-1.5">
@@ -128,12 +128,14 @@ export function StageView({ stage, onOpen }: { stage: Stage; onOpen: OpenScreen 
           <FigureView figure={stage.figure} />
         </div>
       )}
-      {stage.claims.length > 0 && (
+      {stage.claims.length > 0 ? (
         <div className={`border-b border-rule ${stage.figure === null ? 'mt-4' : 'mt-5.5'}`}>
           {stage.claims.map((c) => (
-            <ClaimView key={c.id} claim={c} onOpen={onOpen} />
+            <ClaimView key={c.id} claim={c} current={c.opens === current} onOpen={onOpen} />
           ))}
         </div>
+      ) : (
+        <Carried id={stage.id} blocks={stage.blocks} notes={stage.notes} files={stage.files} />
       )}
     </section>
   )

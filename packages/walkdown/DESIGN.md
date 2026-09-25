@@ -140,6 +140,45 @@ Every stage and claim is tagged with its element's `id`, the one the author wrot
 claim's id. A note names where it sits by the same ids: "on step.lead". Positional tags
 (`C1.S2.a`) are gone: they moved when the record was reordered.
 
+## The drawer stack
+
+Settled in the drawer round (`.atelier/2026-09/drawer-stack/2026-09-24-final/spines-v2.tsx`)
+and built in `src/page/page.tsx`. A claim opens a drawer from the right, and drawers stack.
+
+- **Spines.** Every level beneath the top drawer, the top page included, is a vertical
+  spine `w-spine` (40px) wide. From top to bottom it holds the level number (a `home` icon
+  for the top page), then the address and title set vertically, then the note-kind and
+  file counts of the claim that opened it. Clicking a spine closes every drawer above it.
+- **Width.** `shown = min(depth, max(1, floor((viewport − 640) / 40)))` and
+  `drawer = viewport − shown × 40` (`src/page/stack.ts`). The oldest spines drop first. The
+  newest always stays, even if that puts the drawer under 640px, so a phone keeps one
+  spine beside the drawer. A dropped level shows nothing.
+- **Look.** Spines sit on `bg-spine`, and each older one is mixed a further 0.8% toward
+  black, up to 20%. Hover is `bg-spine-hover` and solid, never translucent. A hairline
+  sits between spines, but not between the newest spine and the drawer, because the
+  drawer's `border-rule-strong` edge and `shadow-drawer` already divide them. The back
+  spine's level number is ink and every other one is muted. Nothing else marks it.
+- **Header.** A row 48px high holding the address in `text-tag`, then `prev` and `next`
+  among the claims of the surface it opens from, a hairline, and `close`. `close` closes
+  only this drawer. On a phone the header keeps `close` only.
+- **Body.** A serif `text-title-phone` title and its sentence, then its figure and its own
+  detail, notes and files, then its children as stages, then prev and next cells at the
+  foot, each showing the neighbour's address and title.
+- **A stage with no children** opens out in place under its head: detail blocks, then
+  `NOTES · n` as tinted boxes, then `FILES · n` folded. It has no claim rows.
+- **The current claim.** The row whose drawer is open sits on `raised`.
+- **Notes** are hairline boxes on their kind's tint. Each shows the kind's icon and mono
+  word, `also on` for its other anchors, a semibold title and a markdown body (CommonMark
+  with GFM via react-markdown, with raw HTML shown as text).
+- **Clicks only.** No keys, focus handling, scroll lock or URL.
+
+| token | Tailwind | light | dark | use |
+|---|---|---|---|---|
+| spine | `bg-spine` | `#f9f9f9` | `#161617` | a spine's ground, shaded darker with age |
+| spine-hover | `bg-spine-hover` | `#ededed` | `#232324` | a spine under the pointer |
+| spacing-spine | `w-spine` | 40px | — | a spine's set width |
+| shadow-drawer | `shadow-drawer` | `-8px 0 32px` at 8% black | — | the top drawer's edge |
+
 ## Diff
 
 Tinted added and removed lines, old and new line numbers, the file header in mono, and
@@ -159,14 +198,14 @@ folded hunks drawn as rows that open.
 
 ## Still to settle
 
-- **Each component's final form:** notes, diff, hops, the headline tab, drawers,
-  pages. Cards are gone: every level is stages with claims, and a claim opens a drawer. Each is dialled in by its own round before the renderer is built
-  against it.
+- **Each component's final form:** diff, hops, the headline tab, pages. Each is dialled
+  in by its own round before the renderer is built against it.
 - **Dark mode.** The dark tokens exist and clear 4.5:1, but nobody has looked at them.
-- **Components never drawn:** the stacked drawer (each nested one narrower, a strip of
-  each beneath, a back action naming what it returns to), a childless stage's detail,
-  notes and files drawn in place, own pages, the notes page per kind, previous and next, and the map that follows the
-  scroll.
+- **Components never drawn:** a stage's or the top page's headline and "What it
+  exposes", own pages, the notes page per kind, and the map that follows the scroll.
+  `read` prints the first four; the page leaves them out until a round places them.
+- **The drawer's open questions:** a marker for dropped levels, hover and focus beyond
+  the spine's hover, motion, and a childless stage on the top page (none in #78).
 - **Warning in counts,** checked for colour-blind readers when counts are dialled in.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

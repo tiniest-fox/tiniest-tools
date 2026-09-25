@@ -30,7 +30,9 @@ Checked on 2026-09-24:
 
 ## Unfinished or known broken
 
-- No renderer, no `build`, no `preview`, no React, no Tailwind, no style tokens.
+- The renderer draws the top page, stages, claims and the stacked drawer (`src/page/page.tsx`),
+  seen only in atelier proofs. It does not draw headlines, exposes, own pages or notes
+  pages, though `read` prints all four. No `build`, no `preview`.
 - The skill `init` ships has none of the authoring stages.
 - `read` cannot read a built page's embedded JSON, because no page exists yet. That
   arrives with `build`.
