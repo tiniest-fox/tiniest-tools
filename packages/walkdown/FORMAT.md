@@ -331,5 +331,5 @@ An arrow from one step of a flow to another.
 | field | type | description |
 |---|---|---|
 | `from` | text | The step the hop leaves: one of this flow’s `steps`, by its claim id or a label step’s `label`. |
-| `to` | text | The step the hop reaches. A hop back to a step on the way to `from` is a loop, drawn dashed. |
+| `to` | text | The step the hop reaches, named as `from` names one. A hop back to a step on the way to `from` is a loop, drawn dashed. |
 | `label` | text *(optional)* | A word or two for the branch: `artifact`, `send back`. Written on the arrow, and on the step it leads to. |

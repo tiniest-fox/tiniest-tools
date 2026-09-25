@@ -149,7 +149,7 @@ const Hop = z
     to: z
       .string()
       .describe(
-        'The step the hop reaches. A hop back to a step on the way to `from` is a loop, drawn dashed.',
+        'The step the hop reaches, named as `from` names one. A hop back to a step on the way to `from` is a loop, drawn dashed.',
       ),
     label: z
       .string()
