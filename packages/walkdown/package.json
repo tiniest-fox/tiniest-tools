@@ -22,6 +22,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && pnpm bundle",
     "bundle": "node scripts/bundle-page.ts",
+    "guide": "node scripts/format-guide.ts",
     "check": "tsc --noEmit && tsc --noEmit -p tsconfig.page.json",
     "lint": "oxlint --type-aware --tsconfig tsconfig.json bin scripts src test",
     "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin scripts src test",

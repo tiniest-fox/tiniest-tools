@@ -20,7 +20,7 @@ commit's diff, and the tool takes the code from git.
 | `walkdown check <record.yaml> [--repo <dir>]` | validates the record and its flows; with a repository, resolves every hunk id and warns about hunks nothing names |
 | `walkdown read <record.yaml> [--repo <dir>]` | the record as text: the top page, then each drawer that opens from it, with each flow's steps in reading order |
 | `walkdown build <record.yaml> --repo <dir> --out <file.html>` | one self-contained page of the record: script, stylesheet, typefaces, images, and the record with the hunks it names, opened from disk with no network. Refuses a record `check --repo` reports errors for |
-| `walkdown reference [--json]` | every field of the record format, generated from the schema |
+| `walkdown reference [--json]` | every field of the record format, generated from the schema. `FORMAT.md` is the same with an annotated example record, checked in to skim |
 | `walkdown init <dir>` | writes the authoring skill into `<dir>` and keeps it current on re-runs |
 
 Not built yet: `preview`, the authoring skill's stages, and publishing. `STATUS.md` lists
@@ -44,6 +44,8 @@ node bin/walkdown.ts build fixtures/78/record.yaml --repo <a checkout of orkestr
 Node runs the TypeScript directly. The one build step in a checkout is `pnpm bundle`,
 which bundles the page `walkdown build` inlines into `dist/page/`. `pnpm verify`
 runs formatting, types, lint, dead code and the tests, and must pass with zero warnings.
+`pnpm guide` rewrites `FORMAT.md` after the schema or `src/reference/example.yaml`
+changes; a test fails until it has.
 
 `fixtures/78/record.yaml` is the walkdown of orkestra-ts pull request #78, commit
 `291b2ffe`. `fixtures/invented-branching/record.yaml` is invented: a flow that forks, joins

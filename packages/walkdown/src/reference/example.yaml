@@ -1,0 +1,87 @@
+# A walkdown record, cut down from fixtures/78 and fixtures/invented-branching. It holds
+# every figure but `image`, which needs a file beside it. `pnpm test` checks it.
+
+walkdown: 1 # the format version
+commit: 291b2ffe9919e661da2b06ae1240ef0555499e7d # the merged commit, full SHA
+
+# The root is the central claim: the top page.
+id: orkestra-ts-78 # unique across the record
+title: Open each step's prompt on its own instruction, not the trak's opening message
+line: >- # one sentence under the title
+  The reordering puts the step's job first, and the renamed heading makes the message
+  read as where the work started.
+body: # markdown strings and figures, in order
+  - |-
+    **Before.** A step's prompt opened on `# The request` and the trak's opening message.
+
+    **After.** A step's prompt opens on `# This step` and its instruction.
+questions: # for the crit; the page never shows them
+  - What does a step's prompt open on now, and where did its instruction sit before?
+
+claims: # supporting claims, drawn as rows
+  - id: step
+    title: The step prompt opens on its own instruction
+    body:
+      - type: flow # steps are this claim's own claims
+        steps: [step.plan, step.lead] # no hops: joined in the order listed
+      - type: table
+        columns: [surface, what this change puts there]
+        rows:
+          - [Prompt, '`# This step` and the instruction are the first lines']
+          - [UI, Nothing.]
+        caption: Every surface the change could reach.
+    claims:
+      - id: step.plan
+        title: The instruction is written into the plan
+        body:
+          - type: excerpt
+            src: captured # or `derived`: worked out from the code
+            where: quiet-emerald-capybara · log.jsonl line 27
+            text: |-
+              { "agent": "ui-prototype", "instruction": "Prototype the pitch card…" }
+      - id: step.lead
+        title: '`# This step` and the instruction are lines 1 and 3'
+        body:
+          - type: before-after
+            how: Rendered through buildStepPrompt at the parent commit and at this one.
+            before:
+              where: step.md at 17fa58df
+              text: |-
+                # The request
+
+                Remind me: did we add the ability for the composer to pitch a new trak?
+                […]
+            after:
+              where: step.md at 291b2ffe
+              text: |-
+                # This step
+
+                Prototype the pitch card…
+        code: # hunk ids from `walkdown hunks`
+          - src/prompts/templates/step.md#1 # a whole hunk: path#n
+          - src/prompts/templates/step.md#2:1-27 # lines 1–27 of that hunk
+
+  - id: route
+    title: 'The envelope routes the step: to the gate or to a person'
+    body:
+      - type: flow # a fork and a loop: drawn as a map
+        steps: [route.parse, route.artifact, route.questions]
+        hops:
+          - { from: route.parse, to: route.artifact, label: artifact }
+          - { from: route.parse, to: route.questions, label: questions }
+          - { from: route.questions, to: route.parse, label: next turn }
+    claims:
+      - id: route.parse
+        title: The envelope is checked against the step's contract
+      - id: route.artifact
+        title: An artifact is filed as the step's document
+      - id: route.questions
+        title: Questions stop the step in front of a person
+
+notes: # anchored to claims anywhere in the tree
+  - id: d.order
+    kind: decision # decision, drift, open, warning or info
+    on: [step.lead] # [] means the record as a whole
+    title: Reorder the prompt and rename one heading, and add nothing
+    body: |
+      **Set aside:** passing the plan title into both prompts as their heading.

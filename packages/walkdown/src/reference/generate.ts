@@ -21,6 +21,17 @@ const slug = (title: string): string =>
     .replace(/ /g, '-')
 
 export function reference(): string {
+  return [
+    '# The walkdown record',
+    '',
+    'Every field, from the schema. A field marked *(optional)* may be left out.',
+    '',
+    fieldSections('##'),
+  ].join('\n')
+}
+
+/** A section per titled object, from the record down, each headed at `level`. */
+export function fieldSections(level: string): string {
   const sections: Section[] = []
   // By title, not by object: `.describe()` on a field clones the shape, so the two sides
   // of a before-after are two objects with one title and one section.
@@ -70,18 +81,13 @@ export function reference(): string {
   }
 
   enqueue(Walkdown)
-  const out: string[] = [
-    '# The walkdown record',
-    '',
-    'Every field, from the schema. A field marked *(optional)* may be left out.',
-    '',
-  ]
+  const out: string[] = []
   // `sections` grows while it is walked: a section's rows enqueue the objects they name.
   for (let i = 0; i < sections.length; i++) {
     const section = sections[i]
     if (section === undefined) break
     out.push(
-      `## ${section.title}`,
+      `${level} ${section.title}`,
       '',
       section.description,
       '',
