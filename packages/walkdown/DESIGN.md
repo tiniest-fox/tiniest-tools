@@ -204,12 +204,15 @@ vertical `rule-strong` rule. It keeps to the measure.
 **Split** draws anything else, across `max-w-wide`:
 
 - **The map** is pinned (`sticky top-4`) in a 420px window as tall as the page or drawer
-  less 32px, `border-rule`. Stations are 168×64, 28px apart across and 30px down: lanes
-  across, ranks down, a step outside every fork centred over the lanes. A station holds
-  its number and address in `text-tag` and two lines of title in `text-meta`. Hops are
-  1px `rule-strong` with an arrowhead; the hops touching the step being read are 1.5px
-  ink. A loop is dashed and runs up the left edge outside the lanes. A branch label sits
-  on its hop in muted `text-tag` on the ground.
+  less 32px, or as the map and its 24px buffer when that is shorter, `border-rule`.
+  Stations are 168×64, 28px apart across and 30px down: lanes across, ranks down, a step
+  outside every fork, and outside every rank a hop skips, centred over the lanes. A
+  station holds its number and address in `text-tag` and two lines of title in
+  `text-meta`. Hops are 1px `rule-strong` with an arrowhead, one where hops join; the
+  hops touching the step being read are 1.5px ink. A hop that skips a rank runs down a
+  lane clear of the steps it passes, or a channel right of them all, never behind a
+  station. A loop is dashed and runs up the left edge outside the lanes, its label left
+  of it. A branch label sits on its hop in muted `text-tag` on the ground.
 - **The step being read** is the last whose top has passed a line a third of the way down
   the window. Its station is ink-filled with ground text, not coral; its step in the
   column has a 2px ink rule down its left, and the other steps fade to 45%.
