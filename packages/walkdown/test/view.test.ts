@@ -44,12 +44,13 @@ function chain(depth: number, n = 1): LooseClaim {
   return {
     id: `l${n}`,
     title: `Level ${n}`,
+    line: `Why level ${n}.`,
     ...(n < depth ? { claims: [chain(depth, n + 1)] } : {}),
   }
 }
 
 describe('the view model', () => {
-  it('draws #78’s top page as the headline markdown and three rows, each opening a drawer', () => {
+  it('draws #78’s top page as the headline markdown, three rows that open drawers and a leaf', () => {
     const top = at(view78().pages, 0)
     assert.equal(top.kind, 'top')
     assert.equal(top.address, 'orkestra-ts-78')
@@ -59,16 +60,17 @@ describe('the view model', () => {
     assert.equal(top.flowed, false)
     assert.deepEqual(
       top.rows.map((r) => r.opens),
-      ['drawer:change-1', 'drawer:change-2', 'drawer:walkthrough'],
+      ['drawer:change-1', 'drawer:change-2', 'drawer:walkthrough', null],
     )
+    assert.equal(at(top.rows, 3).id, 'i.client')
   })
 
   it('opens each change and the walkthrough on a Rail, with the surfaces claim outside it', () => {
     const view = view78()
     for (const [id, steps, outside] of [
       ['change-1', ['plan', 'step'], ['change-1.surfaces']],
-      ['change-2', ['created', 'intent', 'names'], ['change-2.surfaces']],
-      ['walkthrough', ['m.first', 'm.composer', 'm.later'], []],
+      ['change-2', ['created', 'intent', 'names', 'names.break'], ['change-2.surfaces']],
+      ['walkthrough', ['m.first', 'm.composer', 'm.later', 'm.words'], []],
     ] as const) {
       const flow = flowOn(view, `drawer:${id}`)
       assert.equal(flow.straight, true, id)
@@ -91,18 +93,18 @@ describe('the view model', () => {
     ])
   })
 
-  it('keeps every block of #78: six markdown, four tables, sixteen excerpts, four before-afters, three flows', () => {
+  it('keeps every block of #78 that has a page: seven markdown, five tables, sixteen excerpts, four before-afters, three flows', () => {
     const counts = new Map<string, number>()
     for (const p of view78().pages)
       for (const b of p.body) counts.set(kindOf(b), (counts.get(kindOf(b)) ?? 0) + 1)
     assert.deepEqual(Object.fromEntries(counts), {
-      markdown: 6,
-      table: 4,
+      markdown: 7,
+      table: 5,
       excerpt: 16,
       'before-after': 4,
       flow: 3,
     })
-    // One page per claim: the central claim and its twenty-three below it.
+    // One page per claim that is not a leaf: the central claim and twenty-three below it.
     assert.equal(view78().pages.length, 24)
   })
 
@@ -124,12 +126,18 @@ describe('the view model', () => {
     assert.equal(step.level, 2)
     assert.equal(step.parent?.page, 'drawer:change-1')
     assert.equal(page(view78(), 'drawer:change-1').parent?.title, TITLE_78)
-    assert.deepEqual(step.row?.notes, [{ kind: 'info', count: 1 }])
+    assert.deepEqual(step.row?.claims, [
+      { kind: 'tradeoff', count: 1 },
+      { kind: 'open', count: 1 },
+      { kind: 'risk', count: 1 },
+      { kind: 'plain', count: 5 },
+    ])
     assert.deepEqual(
-      step.rows.map((r) => [r.id, r.notes.length, r.files]),
+      step.rows.map((r) => [r.id, r.claims.length, r.files]),
       [
         ['step.lead', 4, 2],
         ['step.notes', 1, 2],
+        ['i.words', 0, 0],
       ],
     )
     assert.equal(at(view78().pages, 0).row, null)
@@ -140,24 +148,50 @@ describe('the view model', () => {
     assert.equal(page(view, 'drawer:plan').prev, null)
     assert.equal(page(view, 'drawer:step').next?.page, 'drawer:change-1.surfaces')
     assert.equal(page(view, 'drawer:change-1.surfaces').prev?.page, 'drawer:step')
-    assert.equal(page(view, 'drawer:m.later').next, null)
+    assert.equal(page(view, 'drawer:m.later').next?.page, 'drawer:m.words')
+    assert.equal(page(view, 'drawer:m.words').next, null)
   })
 
-  it('draws a note where it is anchored, and the record’s own on the top page', () => {
+  it('draws a typed claim as a row among its siblings, in the order written', () => {
+    const lead = page(view78(), 'drawer:step.lead')
+    assert.deepEqual(
+      lead.rows.map((r) => [r.id, r.kind]),
+      [
+        ['d.order', 'tradeoff'],
+        ['dr.title', null],
+        ['o.lands', 'open'],
+        ['w.shape', 'risk'],
+      ],
+    )
+    const measured = page(view78(), 'drawer:m.words')
+    assert.equal(measured.claimKind, 'measured')
+    assert.equal(measured.row?.kind, 'measured')
+  })
+
+  it('shows a leaf’s markdown in place, and gives a leaf no page', () => {
     const view = view78()
-    assert.deepEqual(
-      at(view.pages, 0).notes.map((n) => n.id),
-      ['i.client'],
+    const leaf = at(page(view, 'drawer:step.lead').rows, 0)
+    assert.equal(leaf.opens, null)
+    assert.ok(
+      leaf.shows?.startsWith('Move the instruction to line 1') === true,
+      leaf.shows ?? 'null',
     )
-    assert.deepEqual(
-      page(view, 'drawer:names.composer').notes.map((n) => n.id),
-      ['w.strings', 'w.shape'],
-    )
+    assert.ok(!view.pages.some((p) => p.id === 'drawer:d.order'))
+    // One hunk or one supporting claim is enough to make a claim open a drawer.
+    const opens = page(view, 'drawer:step').rows.map((r) => [r.id, r.opens])
+    assert.deepEqual(opens, [
+      ['step.lead', 'drawer:step.lead'],
+      ['step.notes', 'drawer:step.notes'],
+      ['i.words', null],
+    ])
+    // A leaf of a title and a line has nothing to show.
+    const inert = page(invented(), 'drawer:route.decide').rows.find((r) => r.id === 'd.skip')
+    assert.deepEqual([inert?.opens, inert?.shows], [null, null])
   })
 
-  it('opens a drawer for every claim below the central one, at any depth', () => {
+  it('opens a drawer for every claim below the central one that is not a leaf, at any depth', () => {
     const loaded = loadRecord(
-      writeRecord(tmpDir('deep'), { ...minimalRecord(ZERO_SHA), claims: [chain(7)], notes: [] }),
+      writeRecord(tmpDir('deep'), { ...minimalRecord(ZERO_SHA), claims: [chain(7)] }),
     )
     assert.ok(loaded.ok)
     const view = buildView(loaded.record, null)
@@ -171,9 +205,9 @@ describe('the view model', () => {
         ['drawer:l4', 4, 'drawer:l3'],
         ['drawer:l5', 5, 'drawer:l4'],
         ['drawer:l6', 6, 'drawer:l5'],
-        ['drawer:l7', 7, 'drawer:l6'],
       ],
     )
+    assert.equal(at(page(view, 'drawer:l6').rows, 0).opens, null)
   })
 
   it('folds code by file with counts over the lines shown, numbered per column', () => {
@@ -182,10 +216,9 @@ describe('the view model', () => {
       writeRecord(tmpDir('files'), {
         ...minimalRecord(commit),
         claims: [
-          { id: 'x', title: 'X', code: ['a.txt#2:3-5', 'new.txt#1', 'a.txt#9'] },
-          { id: 'y', title: 'Y', code: ['a.txt#1'] },
+          { id: 'x', title: 'X', line: 'x', code: ['a.txt#2:3-5', 'new.txt#1', 'a.txt#9'] },
+          { id: 'y', title: 'Y', line: 'y', code: ['a.txt#1'] },
         ],
-        notes: [],
       }),
     )
     assert.ok(loaded.ok)
@@ -292,16 +325,16 @@ describe('the view model, on a branching flow', () => {
     )
     assert.deepEqual(
       page(view, 'drawer:route.gate').rows.map((r) => r.id),
-      ['gate.audit'],
+      ['gate.audit', 'dr.gate'],
     )
   })
 
-  it('walks prev and next in reading order, past the loop, then through the rows outside', () => {
+  it('walks prev and next in reading order, past the loop and the leaves, then through the rows outside', () => {
     const view = invented()
-    assert.equal(page(view, 'drawer:route.answer').prev?.page, 'drawer:route.stuck')
+    assert.equal(page(view, 'drawer:route.answer').prev?.page, 'drawer:route.turn')
     assert.equal(page(view, 'drawer:route.answer').next?.page, 'drawer:route.decide')
-    assert.equal(page(view, 'drawer:route.next').next?.page, 'drawer:route.log')
-    assert.equal(page(view, 'drawer:route.view').next, null)
+    assert.equal(page(view, 'drawer:route.gate').next?.page, 'drawer:route.log')
+    assert.equal(page(view, 'drawer:route.log').next, null)
   })
 })
 
@@ -321,12 +354,17 @@ describe('read', () => {
       assert.ok(!text.includes(gone), gone)
   })
 
-  it('prints the top page’s markdown, then its rows, then its notes', () => {
+  it('prints the top page’s markdown, then its rows, with a leaf’s markdown under its row', () => {
     const text = renderText(view78())
     const top = text.slice(0, text.indexOf('════ DRAWER'))
     assert.ok(top.includes("**Before.** A step's prompt opened on `# The request`"), top)
-    assert.ok(top.includes('Claims · 3\n  · change-1  The step prompt opens'), top)
-    assert.ok(top.indexOf('Claims · 3') < top.indexOf('Notes · 1'), top)
+    assert.ok(top.includes('Claims · 4\n  · change-1  The step prompt opens'), top)
+    assert.ok(
+      top.includes(
+        '  · i.client  The client is unchanged — Nothing in this change reaches the UI.  ⌄ shows in place\n        It already draws',
+      ),
+      top,
+    )
   })
 
   it('prints a Rail flow’s steps, and the claim outside it', () => {
@@ -337,7 +375,9 @@ describe('read', () => {
       ),
       text,
     )
-    assert.ok(text.includes('(i 1 info)  → opens [drawer:step]'))
+    assert.ok(
+      text.includes('(⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 5 plain claims)  → opens [drawer:step]'),
+    )
     assert.ok(text.includes('Not in the flow · 1\n  · change-1.surfaces  '))
     assert.ok(
       text.includes(
@@ -360,13 +400,16 @@ describe('read', () => {
     assert.ok(text.includes('Not in the flow · 2\n  · route.log  '))
   })
 
-  it('prints each note’s body and the ids it is on', () => {
+  it('prints a typed claim’s kind on its row and over its page', () => {
     const text = renderText(view78())
     assert.ok(
       text.includes(
-        '  ◆ drift · dr.title: The plan title was going to reach the prompts; it does not  (on step.lead)\n      **Planned.** An earlier plan',
+        '  · ○ OPEN · o.lands  Whether a late step now stops re-answering the opening message — ',
       ),
     )
+    assert.ok(text.includes('  Step 4 of 4  ✕ BREAKING · names.break  Anything that reads'))
+    assert.ok(text.includes('[drawer:m.later]\n↩ back to: One real trak'), text)
+    assert.ok(text.includes('\n≡ MEASURED\nThe instruction moved to word 1 in all three prompts\n'))
   })
 
   it('prints folded files by id without a repository, and their counts and numbered lines with one', () => {

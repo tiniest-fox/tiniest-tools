@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { FORMAT_VERSION, HUNK_REF, NOTE_KINDS } from './vocabulary.ts'
+import { CLAIM_KINDS, FORMAT_VERSION, HUNK_REF } from './vocabulary.ts'
 
 /*
  * The record format, with the description of every field — `walkdown reference` prints
@@ -153,7 +153,7 @@ const claimFields = {
   id: z
     .string()
     .describe(
-      'Unique across the whole record. Notes, flow steps and hops name it, and the page prints it as the claim’s address. Dots are fine: `step.lead`.',
+      'Unique across the whole record. Flow steps and hops name it, and the page prints it as the claim’s address. Dots are fine: `step.lead`.',
     ),
   title: z
     .string()
@@ -162,13 +162,14 @@ const claimFields = {
     ),
   line: z
     .string()
-    .optional()
-    .describe('One sentence under the title. Backtick code is the only markdown drawn in it.'),
+    .describe(
+      'One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Backtick code is the only markdown drawn in it.',
+    ),
   body: z
     .array(Block)
     .optional()
     .describe(
-      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title.',
+      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page.',
     ),
   code: z
     .array(HunkRef)
@@ -182,8 +183,9 @@ const claimFields = {
 // field is what `exactOptionalPropertyTypes` needs to accept zod's `.optional()`.
 export interface Claim {
   readonly id: string
+  readonly kind?: ClaimKind | undefined
   readonly title: string
-  readonly line?: string | undefined
+  readonly line: string
   readonly body?: Block[] | undefined
   readonly code?: string[] | undefined
   readonly claims?: Claim[] | undefined
@@ -191,52 +193,35 @@ export interface Claim {
 
 export const Claim: z.ZodType<Claim> = z
   .strictObject({
-    ...claimFields,
+    // `id` first so the reference lists `kind` beside it.
+    id: claimFields.id,
+    // A supporting claim's alone: the central claim is the change itself, never one kind.
+    kind: z
+      .enum(CLAIM_KINDS)
+      .optional()
+      .describe(
+        'Leave it out for a plain claim. Give one when the claim is one of these, and its row is marked with the kind’s icon, word and tint. `tradeoff`: what was chosen, what was set aside, and what it costs. `open`: something left unfinished or unknown, and what would settle it. `risk`: where a bug would hide, what nothing tests or what is taken on trust, and how you would notice. `breaking`: behaviour that others relying on this will see change, and what they should do about it. `measured`: a check that was actually run — a timing, a sample of real records, a count — and what it found. Only `measured` says something was confirmed.',
+      ),
+    title: claimFields.title,
+    line: claimFields.line,
+    body: claimFields.body,
+    code: claimFields.code,
     get claims() {
       return z
         .array(Claim)
         .optional()
         .describe(
-          'Supporting claims: each is drawn as a row on this claim’s page and opens its own page over it. A flow in the body names some of them as its steps.',
+          'Supporting claims: each is drawn as a row on this claim’s page, in the order written, and opens its own page over it unless it is a leaf. A flow in the body names some of them as its steps.',
         )
     },
   })
   .meta({
     title: 'Claim',
     description:
-      'A statement with what supports it: its body, its code, and the claims under it. Every node of the record is one of these, and each has exactly one parent.',
+      'A statement with what supports it: its body, its code, and the claims under it. Every node of the record is one of these, and each has exactly one parent. A tradeoff, an open question, a risk, a breaking change or a measurement is a claim too, with a `kind`.',
   })
 
-export type NoteKind = (typeof NOTE_KINDS)[number]
-
-/*
- * One shape for every kind. The kind decides the icon and the hue; what the note says is
- * the author's markdown, in whatever order suits it. Per-kind fields (`chosen`, `plan`, `settles` …) were a form to fill in, and a form
- * reads as one on the page.
- */
-export const Note = z
-  .strictObject({
-    id: z.string().describe('Unique across the record.'),
-    kind: z
-      .enum(NOTE_KINDS)
-      .describe(
-        '`decision`: a choice made along the way — say what was chosen, what was set aside and why, and what it gives up. `drift`: where the work moved from the plan — what the plan said, what shipped, and who noticed. `open`: something left unfinished or unknown, and what would settle it. `warning`: where a bug would hide and how you would notice, or what nothing tests. `info`: worth knowing, and none of the others.',
-      ),
-    on: z
-      .array(z.string())
-      .describe(
-        'Ids of the claims this note concerns. It is drawn on each. Empty means the record as a whole, drawn on the top page.',
-      ),
-    title: z.string().describe('One line. Backtick code is the only markdown drawn in it.'),
-    body: Markdown.describe(
-      'What the note says, as markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. Bold run-ins (`**Set aside:**`) are a good way to carry what a kind asks for.',
-    ),
-  })
-  .meta({
-    title: 'Note',
-    description:
-      'A note anchored to one or more claims: its kind, a one-line title and a markdown body.',
-  })
+export type ClaimKind = (typeof CLAIM_KINDS)[number]
 
 export const Walkdown = z
   .strictObject({
@@ -253,10 +238,6 @@ export const Walkdown = z
       .describe(
         'The questions this record promises to answer, agreed with the person. The page never shows them; the crit reads them.',
       ),
-    notes: z
-      .array(Note)
-      .optional()
-      .describe('Notes by kind, anchored to claims anywhere in the tree.'),
     ...claimFields,
     get claims() {
       return z
@@ -268,11 +249,10 @@ export const Walkdown = z
   .meta({
     title: 'Record',
     description:
-      'A walkdown: one record of one change. The root is the central claim, drawn as the top page, with the commit and the notes beside it.',
+      'A walkdown: one record of one change. The root is the central claim, drawn as the top page, with the commit beside it.',
   })
 
 export type Walkdown = z.infer<typeof Walkdown>
 export type Block = z.infer<typeof Block>
 export type Figure = z.infer<typeof Figure>
 export type Flow = z.infer<typeof Flow>
-export type Note = z.infer<typeof Note>

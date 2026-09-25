@@ -31,8 +31,9 @@ function flowing(flow: Record<string, unknown>): LooseClaim {
   return {
     id: 'f',
     title: 'A flow',
+    line: 'Steps.',
     body: ['Some words first.', { type: 'flow', ...flow }],
-    claims: ['a', 'b', 'c', 'd'].map((id) => ({ id, title: id })),
+    claims: ['a', 'b', 'c', 'd'].map((id) => ({ id, title: id, line: id })),
   }
 }
 
@@ -61,6 +62,7 @@ describe('check', () => {
         {
           id: 'one',
           title: 'One',
+          line: 'One.',
           detail: [{ type: 'prose', text: 'x' }],
           figure: { type: 'table', columns: ['a'], rows: [] },
           hunks: ['a.txt#1'],
@@ -132,21 +134,30 @@ describe('check', () => {
     assert.deepEqual(messages(writeRecord(dir, record)), [])
   })
 
-  it('refuses a note’s old per-kind fields, and a note with no body', () => {
+  it('refuses the old notes, a claim with no line, a kind that is not one, and a typed central claim', () => {
     const file = withRecord((r) => {
-      r.notes = [
-        { id: 'd', kind: 'decision', on: [], title: 't', body: 'b', chosen: 'x' },
-        { id: 'dr', kind: 'drift', on: [], title: 't', body: 'b', plan: 'x' },
-        { id: 'o', kind: 'open', on: [], title: 't', body: 'b', settles: 'x' },
-        { id: 'i', kind: 'info', on: [], title: 't' },
-      ]
+      r.notes = [{ id: 'd', kind: 'decision', on: [], title: 't', body: 'b' }]
+      delete at(r.claims, 0).line
+      at(r.claims, 1).kind = 'decision'
+      r.kind = 'risk'
     })
-    assert.deepEqual(messages(file), [
-      'notes[0].chosen: not a field here',
-      'notes[1].plan: not a field here',
-      'notes[2].settles: not a field here',
-      'notes[3].body: Invalid input: expected string, received undefined',
+    assert.deepEqual(messages(file).toSorted(), [
+      'claims[0].line: Invalid input: expected string, received undefined',
+      'claims[1].kind: Invalid option: expected one of "tradeoff"|"open"|"risk"|"breaking"|"measured"',
+      'kind: not a field here',
+      'notes: not a field here',
     ])
+  })
+
+  it('accepts every kind on a claim at any depth, with whatever a plain claim holds', () => {
+    const file = withRecord((r) => {
+      at(r.claims, 0).kind = 'tradeoff'
+      at(r.claims, 1).kind = 'measured'
+      at(r.claims, 1).body = ['What was run.', { type: 'table', columns: ['a'], rows: [['1']] }]
+      for (const [i, kind] of ['open', 'breaking'].entries())
+        at(r.claims, 1).claims?.push({ id: `k${i}`, kind, title: kind, line: kind })
+    })
+    assert.deepEqual(messages(file), [])
   })
 
   it('refuses a before-after whose sides are bare text', () => {
@@ -161,10 +172,9 @@ describe('check', () => {
     )
   })
 
-  it('refuses a duplicate id, a dangling note anchor, a missing image and a backwards slice', () => {
+  it('refuses a duplicate id, a missing image and a backwards slice', () => {
     const file = withRecord((r) => {
       at(r.claims, 1).id = 'one'
-      at(r.notes, 0).on = ['nowhere']
       at(r.claims, 0).body = [{ type: 'image', src: 'missing.png', alt: 'a picture' }]
       at(at(r.claims, 1).claims ?? [], 0).code = ['a.txt#2:5-3']
     })
@@ -172,7 +182,6 @@ describe('check', () => {
       'claims[1].id: "one" is also the id of claims[0]',
       'claims[0].body[0].src: no file at missing.png (relative to the record)',
       'claims[1].claims[0].code: "a.txt#2:5-3" slices backwards',
-      'notes[0].on: no claim has the id "nowhere"',
     ])
   })
 })

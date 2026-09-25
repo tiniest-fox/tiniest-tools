@@ -36,7 +36,7 @@ describe('reference', () => {
     assert.deepEqual(missing, [])
   })
 
-  it('has a section per named shape, with every block, and one for notes', () => {
+  it('has a section per named shape, with every block', () => {
     const text = reference()
     const sections = text
       .split('\n')
@@ -51,7 +51,6 @@ describe('reference', () => {
       'image',
       'flow',
       'Hop',
-      'Note',
       'Side',
     ]) {
       assert.ok(sections.includes(expected), `no section ${expected}`)
@@ -61,7 +60,16 @@ describe('reference', () => {
 
   it('names only what the page draws: no removed field is left in it', () => {
     const text = reference()
-    for (const gone of ['`items`', '`detail`', '`figure`', '`edges`', '`axes`', '`when`'])
+    for (const gone of [
+      '`items`',
+      '`detail`',
+      '`figure`',
+      '`edges`',
+      '`axes`',
+      '`when`',
+      '`notes`',
+      '`on`',
+    ])
       assert.ok(!text.includes(`| ${gone} |`), gone)
     assert.match(text, /\| `body` \| list of one of text, \[before-after\]/)
   })

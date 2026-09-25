@@ -3,17 +3,17 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Link, Page, Row, View } from '../view/model.ts'
 import { TOP } from '../view/model.ts'
 import { Body } from './body.tsx'
-import { Files, Notes } from './evidence.tsx'
+import { Files } from './evidence.tsx'
 import { Icon } from './glyphs.tsx'
 import { HUE, Label, Rich } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
-import { ClaimRow } from './row.tsx'
+import { ClaimRow, KindWord } from './row.tsx'
 import { chain, layout } from './stack.ts'
 
 /*
  * The page: the top page, and the drawers opened over it, as the drawer round settled
  * them (`.atelier/2026-09/drawer-stack/2026-09-24-final/spines-v2.tsx`). Each is a claim
- * page: heading, body, rows, notes, files. A row opens a drawer from the right, and
+ * page: heading, body, rows, files. A row opens a drawer from the right, and
  * drawers stack. Every level beneath the top drawer is a
  * spine, and a click on one closes everything above it. Clicks only: no keys, no focus
  * handling, no scroll lock, no URL.
@@ -41,7 +41,7 @@ function useViewport(): number {
 
 /**
  * A claim page under its title: its line, its body, the rows not in its flow, then its
- * notes and files. `current` is the page open over this one.
+ * files. `current` is the page open over this one.
  */
 function ClaimPage({
   page,
@@ -54,11 +54,9 @@ function ClaimPage({
 }) {
   return (
     <>
-      {page.line !== null && (
-        <p className="mt-2 max-w-measure text-sentence">
-          <Rich text={page.line} />
-        </p>
-      )}
+      <p className="mt-2 max-w-measure text-sentence">
+        <Rich text={page.line} />
+      </p>
       <Body body={page.body} current={current} onOpen={onOpen} />
       {page.rows.length > 0 && (
         <section data-rows className="mt-8 max-w-measure">
@@ -67,13 +65,17 @@ function ClaimPage({
           </Label>
           <div className="border-b border-rule">
             {page.rows.map((r) => (
-              <ClaimRow key={r.id} row={r} current={r.opens === current} onOpen={onOpen} />
+              <ClaimRow
+                key={r.id}
+                row={r}
+                current={r.opens !== null && r.opens === current}
+                onOpen={onOpen}
+              />
             ))}
           </div>
         </section>
       )}
       <div className="max-w-measure">
-        <Notes notes={page.notes} here={page.address} />
         <Files files={page.files} />
       </div>
     </>
@@ -149,12 +151,12 @@ function Neighbours({
 
 /** The evidence of the row that opened a page, stood on end at its spine's foot. */
 function SpineEvidence({ row }: { row: Row | null }) {
-  if (row === null || (row.notes.length === 0 && row.files === 0)) return null
+  if (row === null || (row.claims.length === 0 && row.files === 0)) return null
   return (
     <span className="flex shrink-0 flex-col items-center gap-2 font-mono text-meta text-muted">
-      {row.notes.map((n) => (
+      {row.claims.map((n) => (
         <span key={n.kind} className="flex flex-col items-center gap-0.5">
-          <span className={HUE[n.kind]}>
+          <span className={n.kind === 'plain' ? '' : HUE[n.kind]}>
             <Icon name={n.kind} size={13} />
           </span>
           {n.count > 1 && <span>{n.count}</span>}
@@ -171,8 +173,8 @@ function SpineEvidence({ row }: { row: Row | null }) {
 }
 
 /**
- * One level beneath the top drawer: its number (a house for the top page), its address
- * and title set vertically, and the evidence of the row that opened it. Older spines are
+ * One level beneath the top drawer: its number (a house for the top page), its kind's
+ * icon, its address and title set vertically, and the evidence of the row that opened it. Older spines are
  * a faint shade darker, so the pile reads as depth. The newest has no hairline: the
  * drawer's own edge divides them, and a second line would double it.
  */
@@ -201,6 +203,11 @@ function Spine({
       <span className={`font-mono text-tag ${back ? 'text-ink' : 'text-muted'}`}>
         {page.level === 0 ? <Icon name="home" /> : page.level}
       </span>
+      {page.claimKind !== null && (
+        <span className={HUE[page.claimKind]}>
+          <Icon name={page.claimKind} size={13} />
+        </span>
+      )}
       <span className="flex min-h-0 flex-1 items-start gap-2 overflow-hidden [writing-mode:vertical-rl]">
         <span className="shrink-0 font-mono text-tag text-muted">{page.address}</span>
         <span className="truncate text-small font-medium text-ink">
@@ -264,6 +271,11 @@ function Drawer({
       <div key={page.id} data-scroll-root className="flex-1 overflow-y-auto">
         <div className="px-4 pt-6 pb-10 sm:px-8">
           <div className="max-w-wide">
+            {page.claimKind !== null && (
+              <div className="mb-2">
+                <KindWord kind={page.claimKind} />
+              </div>
+            )}
             <h2 className="max-w-measure font-serif text-title-phone font-medium">
               <Rich text={page.title} />
             </h2>

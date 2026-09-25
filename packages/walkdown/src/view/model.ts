@@ -1,8 +1,8 @@
 import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
 import { flowGraph } from '../record/flow.ts'
-import type { Claim, Figure, Note, NoteKind, Walkdown } from '../record/schema.ts'
-import { NOTE_KINDS } from '../record/vocabulary.ts'
+import type { Claim, ClaimKind, Figure, Walkdown } from '../record/schema.ts'
+import { CLAIM_KINDS } from '../record/vocabulary.ts'
 import { flowOf, parseHunkRef } from '../record/walk.ts'
 
 /*
@@ -13,8 +13,10 @@ import { flowOf, parseHunkRef } from '../record/walk.ts'
  * One rule at every depth. A **claim page** — the top page, or a drawer — draws its
  * claim's heading, its body blocks in order, then the supporting claims that are not steps
  * of its flow as **rows**. A flow block draws its steps as rows inside the flow, where the
- * block sits. Every row opens a drawer for its claim, which is a claim page one level
- * down. Nothing is drawn open in place: a claim with no supporting claims is still a row.
+ * block sits. A row opens a drawer for its claim, which is a claim page one level down —
+ * unless the claim is a **leaf**: at most one markdown block, no figure, no code and no
+ * supporting claims. A leaf's row shows its markdown in place, and a leaf has no page.
+ * The rule follows the claim's shape, so a hunk added to a leaf makes it open a drawer.
  *
  * A row and a drawer are addressed by the claim's `id`, which the author wrote, is unique
  * and survives reordering. A drawer is `drawer:<id>`.
@@ -32,9 +34,12 @@ export interface Link {
   readonly title: string
 }
 
-/** How many notes of one kind are anchored on a claim. Only kinds present are listed. */
-export interface NoteCount {
-  readonly kind: NoteKind
+/** A claim's kind, or `plain` for a claim with none: what a row's evidence counts by. */
+export type EvidenceKind = ClaimKind | 'plain'
+
+/** How many claims of one kind sit anywhere beneath a claim. Only kinds present are listed. */
+export interface KindCount {
+  readonly kind: EvidenceKind
   readonly count: number
 }
 
@@ -69,17 +74,22 @@ export interface FileChange {
   readonly hunks: readonly FoldedHunk[]
 }
 
-/** A claim drawn closed: what it says, what it carries, and the page it opens. */
+/** A claim drawn closed: what it says, what it carries, and what a click on it does. */
 export interface Row {
   /** The claim's id, which is also its address. */
   readonly id: string
+  /** Null for a plain claim. */
+  readonly kind: ClaimKind | null
   readonly title: string
-  readonly line: string | null
-  /** In `NOTE_KINDS` order, so a row's evidence always reads the same way round. */
-  readonly notes: readonly NoteCount[]
+  readonly line: string
+  /** Every claim beneath this one, in `CLAIM_KINDS` order and plain last. */
+  readonly claims: readonly KindCount[]
   /** Distinct files the claim's code touches. */
   readonly files: number
-  readonly opens: string
+  /** The drawer this row opens. Null for a leaf, which shows its markdown in place. */
+  readonly opens: string | null
+  /** A leaf's markdown, shown under its row. Null when the row opens a drawer, or has none. */
+  readonly shows: string | null
 }
 
 /** A hop out of a step, as the step lists it. */
@@ -131,6 +141,8 @@ export interface Page {
   /** The claim's id. */
   readonly address: string
   readonly kind: PageKind
+  /** The claim's own kind, drawn over its title. Null for a plain claim. */
+  readonly claimKind: ClaimKind | null
   /** 0 on the top page and one more for each drawer opened over it. Unbounded. */
   readonly level: number
   /** The page this one opens from, for the stack beneath a drawer. */
@@ -138,15 +150,14 @@ export interface Page {
   /** The row that opens this page, as drawn where it opens from. Null on the top page. */
   readonly row: Row | null
   readonly title: string
-  readonly line: string | null
+  readonly line: string
   readonly body: readonly BodyBlock[]
   /** The supporting claims that are not steps of the flow, in the order written. */
   readonly rows: readonly Row[]
   /** Whether the body has a flow, so `rows` are the ones outside it. */
   readonly flowed: boolean
-  readonly notes: readonly Note[]
   readonly files: readonly FileChange[]
-  /** The neighbours in the parent page's reading order. */
+  /** The neighbours in the parent page's reading order, leaves skipped: they have no page. */
   readonly prev: Link | null
   readonly next: Link | null
 }
@@ -162,9 +173,8 @@ export interface View {
 export const TOP = 'top'
 export const drawerId = (claim: string): string => `drawer:${claim}`
 
-/** What every page needs to reach: the notes, the hunks, and the output. */
+/** What every page needs to reach: the hunks, and the output. */
 interface Build {
-  readonly notes: readonly Note[]
   /** `null` when no commit's hunks were given: files list their refs, unread. */
   readonly hunks: ReadonlyMap<string, Hunk> | null
   readonly pages: Page[]
@@ -173,7 +183,6 @@ interface Build {
 /** The view of a checked record, with its hunk refs resolved against `hunks` when given. */
 export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View {
   const build: Build = {
-    notes: record.notes ?? [],
     hunks: hunks === null ? null : indexHunks(hunks),
     pages: [],
   }
@@ -194,7 +203,36 @@ export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View
   }
 }
 
-const anchored = (b: Build, id: string): Note[] => b.notes.filter((n) => n.on.includes(id))
+/**
+ * A leaf's one markdown block, `null` for a leaf with none, or `undefined` for a claim
+ * that is not a leaf.
+ */
+function leafText(claim: Claim): string | null | undefined {
+  const body = claim.body ?? []
+  if ((claim.claims ?? []).length > 0 || (claim.code ?? []).length > 0 || body.length > 1) {
+    return undefined
+  }
+  const only = body[0]
+  if (only === undefined) return null
+  return typeof only === 'string' ? only : undefined
+}
+
+const isLeaf = (claim: Claim): boolean => leafText(claim) !== undefined
+
+/** Every claim beneath this one, counted by kind. */
+function kindCounts(claim: Claim): KindCount[] {
+  const below: EvidenceKind[] = []
+  const visit = (c: Claim): void => {
+    for (const child of c.claims ?? []) {
+      below.push(child.kind ?? 'plain')
+      visit(child)
+    }
+  }
+  visit(claim)
+  return [...CLAIM_KINDS, 'plain' as const]
+    .map((kind) => ({ kind, count: below.filter((k) => k === kind).length }))
+    .filter((c) => c.count > 0)
+}
 
 /**
  * A hunk's lines from `from` on, numbered. The first line's numbers are the hunk's
@@ -248,18 +286,17 @@ function filesOf(b: Build, claim: Claim): FileChange[] {
   })
 }
 
-function rowOf(b: Build, claim: Claim): Row {
-  const on = anchored(b, claim.id)
+function rowOf(claim: Claim): Row {
+  const shows = leafText(claim)
   return {
     id: claim.id,
+    kind: claim.kind ?? null,
     title: claim.title,
-    line: claim.line ?? null,
-    notes: NOTE_KINDS.map((kind) => ({
-      kind,
-      count: on.filter((n) => n.kind === kind).length,
-    })).filter((c) => c.count > 0),
+    line: claim.line,
+    claims: kindCounts(claim),
     files: new Set((claim.code ?? []).map((r) => parseHunkRef(r).file)).size,
-    opens: drawerId(claim.id),
+    opens: shows === undefined ? drawerId(claim.id) : null,
+    shows: shows ?? null,
   }
 }
 
@@ -268,7 +305,7 @@ function rowOf(b: Build, claim: Claim): Row {
  * that names no supporting claim is dropped: `check` refuses it, and the view is also
  * built from records nothing checked.
  */
-function flowView(b: Build, claim: Claim): FlowView | null {
+function flowView(claim: Claim): FlowView | null {
   const found = flowOf(claim)
   if (found === null) return null
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
@@ -281,7 +318,7 @@ function flowView(b: Build, claim: Claim): FlowView | null {
     const into = graph.hops.filter((h) => h.to === id && !h.back)
     return [
       {
-        row: rowOf(b, c),
+        row: rowOf(c),
         n: n.get(id) ?? 0,
         rank: graph.rank.get(id) ?? 0,
         branch: into.length === 1 ? (into[0]?.label ?? null) : null,
@@ -306,11 +343,10 @@ interface At {
 }
 
 function buildPage(b: Build, claim: Claim, at: At): void {
-  const top = at.kind === 'top'
-  const flow = flowView(b, claim)
+  const flow = flowView(claim)
   const inFlow = new Set(flow?.steps.map((s) => s.row.id))
   const outside = (claim.claims ?? []).filter((c) => !inFlow.has(c.id))
-  const rows = outside.map((c) => rowOf(b, c))
+  const rows = outside.map((c) => rowOf(c))
   const body = (claim.body ?? []).map((block): BodyBlock => {
     if (typeof block === 'string') return { kind: 'markdown', text: block }
     if (block.type !== 'flow') return { kind: 'figure', figure: block }
@@ -321,17 +357,20 @@ function buildPage(b: Build, claim: Claim, at: At): void {
   b.pages.push({
     ...at,
     address: claim.id,
+    claimKind: claim.kind ?? null,
     title: claim.title,
-    line: claim.line ?? null,
+    line: claim.line,
     body,
     rows,
     flowed: flow !== null,
-    notes: [...anchored(b, claim.id), ...(top ? b.notes.filter((n) => n.on.length === 0) : [])],
     files: filesOf(b, claim),
   })
 
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  const reading = [...(flow?.steps.flatMap((s) => byId.get(s.row.id) ?? []) ?? []), ...outside]
+  const reading = [
+    ...(flow?.steps.flatMap((s) => byId.get(s.row.id) ?? []) ?? []),
+    ...outside,
+  ].filter((c) => !isLeaf(c))
   const here: Link = { page: at.id, title: claim.title }
   const link = (c: Claim | undefined): Link | null =>
     c === undefined ? null : { page: drawerId(c.id), title: c.title }
@@ -342,7 +381,7 @@ function buildPage(b: Build, claim: Claim, at: At): void {
       kind: 'drawer',
       level: at.level + 1,
       parent: here,
-      row: rowFor.get(child.id) ?? rowOf(b, child),
+      row: rowFor.get(child.id) ?? rowOf(child),
       prev: link(reading[i - 1]),
       next: link(reading[i + 1]),
     }),

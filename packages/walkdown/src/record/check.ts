@@ -7,8 +7,8 @@ import type { Claim, Flow, Walkdown } from './schema.ts'
 import { everyClaim, parseHunkRef } from './walk.ts'
 
 /*
- * What the schema cannot say: ids are unique, every anchor lands, every flow is drawable,
- * every image exists. Anything about the commit — whether a hunk id resolves, what is
+ * What the schema cannot say: ids are unique, every flow is drawable and every image
+ * exists. Anything about the commit — whether a hunk id resolves, what is
  * uncovered — needs the repository and lives in `coverage.ts`.
  */
 export function structural(root: Walkdown, recordFile: string): Problem[] {
@@ -38,15 +38,6 @@ export function structural(root: Walkdown, recordFile: string): Problem[] {
       if (ref.slice !== null && ref.slice.from > ref.slice.to) {
         problems.push(error(`${at}code`, `"${raw}" slices backwards`))
       }
-    }
-  }
-
-  const noteIds = new Set<string>()
-  for (const [i, note] of (root.notes ?? []).entries()) {
-    if (noteIds.has(note.id)) problems.push(error(`notes[${i}].id`, `"${note.id}" is used twice`))
-    noteIds.add(note.id)
-    for (const on of note.on) {
-      if (!ids.has(on)) problems.push(error(`notes[${i}].on`, `no claim has the id "${on}"`))
     }
   }
 

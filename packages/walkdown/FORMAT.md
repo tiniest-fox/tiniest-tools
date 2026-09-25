@@ -33,6 +33,7 @@ questions: # for the crit; the page never shows them
 claims: # supporting claims, drawn as rows
   - id: step
     title: The step prompt opens on its own instruction
+    line: The instruction moves from about 1,900 words down to line 1.
     body:
       - type: flow # steps are this claim's own claims
         steps: [step.plan, step.lead] # no hops: joined in the order listed
@@ -45,6 +46,7 @@ claims: # supporting claims, drawn as rows
     claims:
       - id: step.plan
         title: The instruction is written into the plan
+        line: The composer writes one instruction per step; nothing here changed.
         body:
           - type: excerpt
             src: captured # or `derived`: worked out from the code
@@ -53,6 +55,7 @@ claims: # supporting claims, drawn as rows
               { "agent": "ui-prototype", "instruction": "Prototype the pitch card…" }
       - id: step.lead
         title: '`# This step` and the instruction are lines 1 and 3'
+        line: '`# The request` and the opening message used to lead.'
         body:
           - type: before-after
             how: Rendered through buildStepPrompt at the parent commit and at this one.
@@ -72,9 +75,18 @@ claims: # supporting claims, drawn as rows
         code: # hunk ids from `walkdown hunks`
           - src/prompts/templates/step.md#1 # a whole hunk: path#n
           - src/prompts/templates/step.md#2:1-27 # lines 1–27 of that hunk
+        claims:
+          - id: d.order
+            kind: tradeoff # tradeoff, open, risk, breaking or measured; none is plain
+            title: Reorder the prompt and rename one heading, and add nothing
+            line: The smallest change that puts the step's job first.
+            body: # one markdown block and nothing else: shown in place, not on a page
+              - |-
+                **Set aside:** passing the plan title into both prompts as their heading.
 
   - id: route
     title: 'The envelope routes the step: to the gate or to a person'
+    line: Two ways out of a turn, and questions come back.
     body:
       - type: flow # a fork and a loop: drawn as a map
         steps: [route.parse, route.artifact, route.questions]
@@ -85,18 +97,13 @@ claims: # supporting claims, drawn as rows
     claims:
       - id: route.parse
         title: The envelope is checked against the step's contract
+        line: Every required section present, every question with options.
       - id: route.artifact
         title: An artifact is filed as the step's document
+        line: Sections by title, with requirements beside them.
       - id: route.questions
         title: Questions stop the step in front of a person
-
-notes: # anchored to claims anywhere in the tree
-  - id: d.order
-    kind: decision # decision, drift, open, warning or info
-    on: [step.lead] # [] means the record as a whole
-    title: Reorder the prompt and rename one heading, and add nothing
-    body: |
-      **Set aside:** passing the plan title into both prompts as their heading.
+        line: Each question with its options drawn as choices.
 ```
 
 ## Fields
@@ -105,32 +112,19 @@ Every field, from the schema. A field marked *(optional)* may be left out.
 
 ### Record
 
-A walkdown: one record of one change. The root is the central claim, drawn as the top page, with the commit and the notes beside it.
+A walkdown: one record of one change. The root is the central claim, drawn as the top page, with the commit beside it.
 
 | field | type | description |
 |---|---|---|
 | `walkdown` | `1` | The format version. Always 1 for now. |
 | `commit` | text | The merged commit, as its full SHA. Hunk ids are resolved against it, so write the record after the merge. |
 | `questions` | list of text *(optional)* | The questions this record promises to answer, agreed with the person. The page never shows them; the crit reads them. |
-| `notes` | list of [Note](#note) *(optional)* | Notes by kind, anchored to claims anywhere in the tree. |
-| `id` | text | Unique across the whole record. Notes, flow steps and hops name it, and the page prints it as the claim’s address. Dots are fine: `step.lead`. |
+| `id` | text | Unique across the whole record. Flow steps and hops name it, and the page prints it as the claim’s address. Dots are fine: `step.lead`. |
 | `title` | text | States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”. Backtick code is the only markdown drawn in it. |
-| `line` | text *(optional)* | One sentence under the title. Backtick code is the only markdown drawn in it. |
-| `body` | list of one of text, [before-after](#before-after), [excerpt](#excerpt), [table](#table), [image](#image), [flow](#flow) *(optional)* | What the claim says and shows, in order: strings of markdown and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. |
+| `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Backtick code is the only markdown drawn in it. |
+| `body` | list of one of text, [before-after](#before-after), [excerpt](#excerpt), [table](#table), [image](#image), [flow](#flow) *(optional)* | What the claim says and shows, in order: strings of markdown and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page. |
 | `code` | list of text *(optional)* | The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks no claim names. |
 | `claims` | list of [Claim](#claim) | The supporting claims of the central claim, drawn as rows on the top page. |
-
-### Note
-
-A note anchored to one or more claims: its kind, a one-line title and a markdown body.
-
-| field | type | description |
-|---|---|---|
-| `id` | text | Unique across the record. |
-| `kind` | `decision`, `drift`, `open`, `warning` or `info` | `decision`: a choice made along the way — say what was chosen, what was set aside and why, and what it gives up. `drift`: where the work moved from the plan — what the plan said, what shipped, and who noticed. `open`: something left unfinished or unknown, and what would settle it. `warning`: where a bug would hide and how you would notice, or what nothing tests. `info`: worth knowing, and none of the others. |
-| `on` | list of text | Ids of the claims this note concerns. It is drawn on each. Empty means the record as a whole, drawn on the top page. |
-| `title` | text | One line. Backtick code is the only markdown drawn in it. |
-| `body` | text | What the note says, as markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. Bold run-ins (`**Set aside:**`) are a good way to carry what a kind asks for. |
 
 ### before-after
 
@@ -189,16 +183,17 @@ A value followed through some of this claim’s supporting claims, its steps, wi
 
 ### Claim
 
-A statement with what supports it: its body, its code, and the claims under it. Every node of the record is one of these, and each has exactly one parent.
+A statement with what supports it: its body, its code, and the claims under it. Every node of the record is one of these, and each has exactly one parent. A tradeoff, an open question, a risk, a breaking change or a measurement is a claim too, with a `kind`.
 
 | field | type | description |
 |---|---|---|
-| `id` | text | Unique across the whole record. Notes, flow steps and hops name it, and the page prints it as the claim’s address. Dots are fine: `step.lead`. |
+| `id` | text | Unique across the whole record. Flow steps and hops name it, and the page prints it as the claim’s address. Dots are fine: `step.lead`. |
+| `kind` | `tradeoff`, `open`, `risk`, `breaking` or `measured` *(optional)* | Leave it out for a plain claim. Give one when the claim is one of these, and its row is marked with the kind’s icon, word and tint. `tradeoff`: what was chosen, what was set aside, and what it costs. `open`: something left unfinished or unknown, and what would settle it. `risk`: where a bug would hide, what nothing tests or what is taken on trust, and how you would notice. `breaking`: behaviour that others relying on this will see change, and what they should do about it. `measured`: a check that was actually run — a timing, a sample of real records, a count — and what it found. Only `measured` says something was confirmed. |
 | `title` | text | States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”. Backtick code is the only markdown drawn in it. |
-| `line` | text *(optional)* | One sentence under the title. Backtick code is the only markdown drawn in it. |
-| `body` | list of one of text, [before-after](#before-after), [excerpt](#excerpt), [table](#table), [image](#image), [flow](#flow) *(optional)* | What the claim says and shows, in order: strings of markdown and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. |
+| `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Backtick code is the only markdown drawn in it. |
+| `body` | list of one of text, [before-after](#before-after), [excerpt](#excerpt), [table](#table), [image](#image), [flow](#flow) *(optional)* | What the claim says and shows, in order: strings of markdown and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page. |
 | `code` | list of text *(optional)* | The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks no claim names. |
-| `claims` | list of [Claim](#claim) *(optional)* | Supporting claims: each is drawn as a row on this claim’s page and opens its own page over it. A flow in the body names some of them as its steps. |
+| `claims` | list of [Claim](#claim) *(optional)* | Supporting claims: each is drawn as a row on this claim’s page, in the order written, and opens its own page over it unless it is a leaf. A flow in the body names some of them as its steps. |
 
 ### Side
 

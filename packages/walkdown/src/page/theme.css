@@ -2,7 +2,8 @@
  * The page's tokens and base styles, settled in the visual-language round
  * (`.atelier/2026-09/visual-language/2026-09-24-final/hairline-sheet.tsx`) and extended by
  * the stage round (`.atelier/2026-09/stage-rows/2026-09-24-final/before-after.tsx`), the
- * drawer round and the flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`).
+ * drawer round, the flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and
+ * the typed-claims round (`.atelier/2026-09/typed-claims/2026-09-25-final/tinted-row.tsx`).
  * Tokens only: components style themselves with them, beside this file.
  *
  * Tailwind's default colours, faces, sizes and radii are cleared before ours are set.
@@ -24,8 +25,11 @@
   /* Ground and ink. Clarity first: near-black on pure white, no paper tint. */
   --color-ground: #ffffff;
   --color-ink: #0a0a0a;
-  /* The ink mixed toward the ground until it only just clears 4.5:1 (4.9:1). */
-  --color-muted: #717171;
+  /*
+   * The ink mixed toward the ground until it clears 4.5:1 on the deepest ground muted
+   * text sits on: a typed row's hover, 7% of the rose (4.6:1; 5.1:1 on white).
+   */
+  --color-muted: #6e6e6e;
   /* Hairline rules: 13% and 30% ink. The quiet one divides rows, the strong one sections. */
   --color-rule: #dfdfdf;
   --color-rule-strong: #b6b6b6;
@@ -41,28 +45,34 @@
   --color-on-coral: #0a0a0a;
 
   /*
-   * Note kinds. These hues fail 4.5:1 as text on white, so they colour only the glyph
-   * and the note's tint; a kind's word stays ink (info's in muted). A tint is 4.5% of
-   * the hue on the ground — the most that keeps `muted` inside a note above 4.6:1.
+   * Claim kinds. These hues fail 4.5:1 as text on white, so they colour only the icon
+   * and the row's tint; a kind's word stays ink. A typed row sits on 4% of its hue over
+   * the ground, and on 7% under the pointer or while its drawer is open, where a plain
+   * row takes `raised`. Breaking's rose is the only hue the kinds brought in.
    */
-  --color-decision: #8b5cf6;
-  --color-drift: #3b82f6;
+  --color-tradeoff: #8b5cf6;
   --color-open: #10b981;
-  --color-warning: #f59e0b;
-  --color-info: #94a3b8;
-  --color-decision-tint: color-mix(in srgb, var(--color-decision) 4.5%, var(--color-ground));
-  --color-drift-tint: color-mix(in srgb, var(--color-drift) 4.5%, var(--color-ground));
-  --color-open-tint: color-mix(in srgb, var(--color-open) 4.5%, var(--color-ground));
-  --color-warning-tint: color-mix(in srgb, var(--color-warning) 4.5%, var(--color-ground));
-  --color-info-tint: color-mix(in srgb, var(--color-info) 4.5%, var(--color-ground));
+  --color-risk: #f59e0b;
+  --color-breaking: #e11d48;
+  --color-measured: #3b82f6;
+  --color-tradeoff-tint: color-mix(in srgb, var(--color-tradeoff) 4%, var(--color-ground));
+  --color-open-tint: color-mix(in srgb, var(--color-open) 4%, var(--color-ground));
+  --color-risk-tint: color-mix(in srgb, var(--color-risk) 4%, var(--color-ground));
+  --color-breaking-tint: color-mix(in srgb, var(--color-breaking) 4%, var(--color-ground));
+  --color-measured-tint: color-mix(in srgb, var(--color-measured) 4%, var(--color-ground));
+  --color-tradeoff-hover: color-mix(in srgb, var(--color-tradeoff) 7%, var(--color-ground));
+  --color-open-hover: color-mix(in srgb, var(--color-open) 7%, var(--color-ground));
+  --color-risk-hover: color-mix(in srgb, var(--color-risk) 7%, var(--color-ground));
+  --color-breaking-hover: color-mix(in srgb, var(--color-breaking) 7%, var(--color-ground));
+  --color-measured-hover: color-mix(in srgb, var(--color-measured) 7%, var(--color-ground));
 
   /*
-   * Inline code in titles, descriptions and claims: mono on a 12% tint of the decision
+   * Inline code in titles, descriptions and claims: mono on a 12% tint of the tradeoff
    * violet, in a deep violet measured to clear 4.8:1 on that tint (6.1:1). The shared hue
-   * was picked knowing it collides with decision glyphs. Code inside a figure stays on
+   * was picked knowing it collides with tradeoff icons. Code inside a figure stays on
    * `raised`: it is the record's text, not ours.
    */
-  --color-code-tint: color-mix(in srgb, var(--color-decision) 12%, var(--color-ground));
+  --color-code-tint: color-mix(in srgb, var(--color-tradeoff) 12%, var(--color-ground));
   --color-code-ink: #6443af;
 
   /* Diff lines: the text and the tint behind it. */
@@ -162,11 +172,12 @@
       --color-spine-hover: #232324;
       /* Coral clears 4.5:1 on the dark ground, so its text shade is itself. */
       --color-coral-text: #ff8a65;
-      --color-decision: #a78bfa;
-      --color-drift: #60a5fa;
+      --color-tradeoff: #a78bfa;
       --color-open: #34d399;
-      --color-warning: #fbbf24;
-      --color-info: #94a3b8;
+      --color-risk: #fbbf24;
+      /* Rose-400, as the other hues take their 400 in dark. Nobody has looked at it. */
+      --color-breaking: #fb7185;
+      --color-measured: #60a5fa;
       /* The same rule as light: 30% of the way from the hue to the ink (8.6:1). */
       --color-code-ink: #c0acfa;
       --color-added: #56d364;

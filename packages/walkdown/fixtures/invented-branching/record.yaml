@@ -29,6 +29,19 @@ claims:
         line: >-
           A fence quoted earlier in the output, in a code sample or an error, is never taken
           for the envelope.
+        claims:
+          - id: d.last
+            kind: tradeoff
+            title: Read the last fence, not the first
+            line: Chosen over a sentinel line before the envelope, which agents forget.
+            body:
+              - |-
+                An agent quotes code while it works; the envelope is what it ends on.
+
+                **Set aside:**
+                - A sentinel line before the envelope — agents forget it.
+
+                **Gives up.** An envelope followed by a stray fence is missed.
       - id: envelope.none
         title: An output with no envelope is refused, not filed empty
         line: >-
@@ -72,6 +85,10 @@ claims:
         line: >-
           One session per step. A turn that follows answers resumes it, so the agent keeps
           what it read before it asked.
+        claims:
+          - id: i.session
+            title: Sessions are per step, not per trak
+            line: Already true before this change.
       - id: route.parse
         title: The envelope is checked against the step’s contract
         line: >-
@@ -84,15 +101,51 @@ claims:
         title: Questions stop the step in front of a person
         line: Each question with its options drawn as choices, the recommended one marked.
       - id: route.stuck
+        kind: tradeoff
         title: Stuck holds the trak, and nothing is planned from it
-        line: What was tried, what happened, and the agent’s guess at why.
+        line: Chosen over retrying on its own, which would loop on a step that cannot finish.
+        body:
+          - |-
+            **Chosen.** Stop in front of a person, with what was tried, what happened and the agent’s guess.
+
+            **Set aside.** An automatic retry with a fresh session.
+
+            **Costs.** A stuck step waits until somebody reads it, overnight if nobody is watching.
       - id: route.answer
+        kind: breaking
         title: The answers go back to the same session as the next turn
+        line: A client that started a fresh turn on every answer now resumes one instead.
+        claims:
+          - id: w.loop
+            kind: risk
+            title: A step that keeps asking never reaches the gate
+            line: Nothing counts the rounds between questions and answers.
+            body:
+              - |-
+                **Where it hides.** Between questions and answers: nothing counts the rounds.
+
+                **How you notice.** The trak sits on the same step for a day.
+
+                Not covered by any test.
       - id: route.decide
         title: "A person reads the stuck account and decides: retry, skip or abandon"
         line: >-
           Retry and abandon are not drawn here; skip files the step with no document and
           joins the gate.
+        claims:
+          - id: o.retry
+            kind: open
+            title: Whether retry should start a fresh session
+            line: Retry could resume the step’s session or start a new one.
+            body:
+              - |-
+                Nobody has decided.
+
+                **Settled by.** The first stuck step someone retries.
+          - id: d.skip
+            kind: tradeoff
+            title: A skipped step joins the gate like any other
+            line: So `auto` can close it and `manual` still stops on it.
       - id: route.gate
         title: The finishing gate decides whether the step closes
         line: >-
@@ -111,15 +164,25 @@ claims:
             line: "`pnpm verify`, then the contract’s own checks."
           - id: gate.approve
             title: Approve closes the step
+            line: Nothing more is asked of the step once a person approves it.
           - id: gate.back
             title: Send it back reopens the step with the reason as a correction
             line: The correction is read by the next turn before anything else.
           - id: gate.close
             title: The step closes and its document is final
+            line: Nothing later edits it; a correction arrives as a new document.
           - id: gate.audit
             title: Every gate decision is kept with who made it
             line: >-
               Approve and Send it back both name the person, whichever way the flow went.
+          - id: dr.gate
+            title: The gate was planned to run checks before filing
+            line: Checks were planned before the document is filed and shipped after it.
+            body:
+              - |-
+                **Planned.** Checks before the document is filed.
+
+                **Shipped.** Checks after, over what was filed.
       - id: route.next
         title: The next step in the plan starts
         line: Or, after the last step, the trak finishes.
@@ -128,65 +191,16 @@ claims:
         line: >-
           Which envelope, which way it went, and the turn it came from. Not a step: it
           happens on every hop.
+        claims:
+          - id: i.log
+            title: "`StepRouted` is new"
+            line: Older traks have no route events; the view infers the way from the envelope.
       - id: route.view
         title: The trak view shows which way each step went
+        line: Each step names the envelope it ended on and where that sent it.
 
   - id: stored
     title: Nothing about the log’s shape changes
     line: The three envelopes were already events; only what happens after them moved.
     body:
       - "`TurnFinished` still carries the envelope as written. `projection.ts` reads it exactly as before."
-
-notes:
-  - id: d.last
-    kind: decision
-    on: [envelope.read]
-    title: Read the last fence, not the first
-    body: |
-      An agent quotes code while it works; the envelope is what it ends on.
-
-      **Set aside:**
-      - A sentinel line before the envelope — agents forget it.
-
-      **Gives up.** An envelope followed by a stray fence is missed.
-  - id: w.loop
-    kind: warning
-    on: [route.answer, route.turn]
-    title: A step that keeps asking never reaches the gate
-    body: |
-      **Where it hides.** Between questions and answers: nothing counts the rounds.
-
-      **How you notice.** The trak sits on the same step for a day.
-
-      Not covered by any test.
-  - id: o.retry
-    kind: open
-    on: [route.decide]
-    title: Whether retry should start a fresh session
-    body: |
-      Nobody has decided.
-
-      **Settled by.** The first stuck step someone retries.
-  - id: dr.gate
-    kind: drift
-    on: [route.gate]
-    title: The gate was planned to run checks before filing
-    body: |
-      **Planned.** Checks before the document is filed.
-
-      **Shipped.** Checks after, over what was filed.
-  - id: d.skip
-    kind: decision
-    on: [route.decide, route.gate]
-    title: A skipped step joins the gate like any other
-    body: So `auto` can close it and `manual` still stops on it.
-  - id: i.session
-    kind: info
-    on: [route.turn]
-    title: Sessions are per step, not per trak
-    body: Already true before this change.
-  - id: i.log
-    kind: info
-    on: [route.log]
-    title: "`StepRouted` is new"
-    body: Older traks have no route events; the view infers the way from the envelope.
