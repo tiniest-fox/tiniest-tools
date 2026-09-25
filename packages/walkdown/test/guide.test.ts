@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, it } from 'node:test'
 import { checkRecord } from '../src/cli/check.ts'
 import { PKG_ROOT } from '../src/lib/paths.ts'
@@ -14,8 +13,8 @@ describe('format guide', () => {
     assert.equal(onDisk, guide())
   })
 
-  it('shows an example record that check accepts without a warning', () => {
-    const checked = checkRecord(fileURLToPath(EXAMPLE))
+  it('shows an example record folder that check accepts without a warning', () => {
+    const checked = checkRecord(EXAMPLE)
     assert.deepEqual(checked.problems.map(formatProblem), [])
     assert.equal(checked.ok, true)
   })

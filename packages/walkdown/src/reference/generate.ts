@@ -1,10 +1,12 @@
 import { z } from 'zod'
-import { Walkdown } from '../record/schema.ts'
+import { ClaimHeader, FIGURES, RecordHeader, Walkdown } from '../record/schema.ts'
 
 /*
  * The component reference, generated from the schema's field descriptions so it cannot
- * drift from what `check` accepts. Every object the schema gives a title becomes a
- * section; a field whose type is one of those links to it. The walk is over zod's own
+ * drift from what `check` accepts. It describes what an author writes: the root
+ * `index.md`'s header, a claim file's header, and each figure as the fence that holds it.
+ * Every object the schema gives a title becomes a section; a field whose type is one of
+ * those links to it. The walk is over zod's own
  * definition graph rather than a JSON Schema export, because the export names nothing.
  */
 
@@ -12,6 +14,8 @@ interface Section {
   readonly title: string
   readonly description: string
   readonly schema: z.ZodObject
+  /** A figure's type: its fence's second word, which stands in for its `type` field. */
+  readonly fence: string | null
 }
 
 const slug = (title: string): string =>
@@ -24,25 +28,40 @@ export function reference(): string {
   return [
     '# The walkdown record',
     '',
+    LAYOUT,
+    '',
     'Every field, from the schema. A field marked *(optional)* may be left out.',
     '',
     fieldSections('##'),
   ].join('\n')
 }
 
-/** A section per titled object, from the record down, each headed at `level`. */
+/** How a record is laid out on disk: what the field tables below are the fields of. */
+export const LAYOUT = [
+  'A record is a folder, named for the central claim’s id. Its `index.md` is the central',
+  'claim. A claim with no supporting claims is one file, `<id>.md`; a claim with them is a',
+  'folder, `<id>/`, holding its own `index.md` and a file or folder for each, listed in order',
+  'by its header’s `claims`. A file or folder name is the claim’s whole id.',
+  '',
+  'Each file is a YAML header between `---` lines, then a markdown body. In the body, a',
+  'fence opened at the start of its line with `yaml` and a figure type, ```` ```yaml flow ````,',
+  'is a figure, and its YAML holds the figure’s fields; everything else is markdown. A',
+  'figure whose text holds a line of three backticks opens with four.',
+].join('\n')
+
+/** A section per titled object, from the headers down, each headed at `level`. */
 export function fieldSections(level: string): string {
   const sections: Section[] = []
   // By title, not by object: `.describe()` on a field clones the shape, so the two sides
   // of a before-after are two objects with one title and one section.
   const queued = new Set<string>()
 
-  const enqueue = (schema: z.ZodObject): string => {
+  const enqueue = (schema: z.ZodObject, fence: string | null = null): string => {
     const meta = schema.meta()
     const title = meta?.title ?? 'object'
     if (!queued.has(title)) {
       queued.add(title)
-      sections.push({ title, description: meta?.description ?? '', schema })
+      sections.push({ title, description: meta?.description ?? '', schema, fence })
     }
     return `[${title}](#${slug(title)})`
   }
@@ -67,10 +86,14 @@ export function fieldSections(level: string): string {
     return 'value'
   }
 
-  const rows = (schema: z.ZodObject): string[] => {
+  const rows = (section: Section): string[] => {
     // `shape` is loosely typed; naming the value type is what lets `instanceof` narrow it.
-    const fields: Record<string, z.core.$ZodType> = schema.shape
-    return Object.entries(fields).map(([name, field]) => {
+    const fields: Record<string, z.core.$ZodType> = section.schema.shape
+    // A figure's `type` is written as its fence's second word, never as a field.
+    const written = Object.entries(fields).filter(
+      ([name]) => section.fence === null || name !== 'type',
+    )
+    return written.map(([name, field]) => {
       const optional = field instanceof z.ZodOptional
       // `.optional()` wraps the field, and the description sits on whichever of the two
       // was described.
@@ -80,20 +103,27 @@ export function fieldSections(level: string): string {
     })
   }
 
-  enqueue(Walkdown)
+  enqueue(RecordHeader)
+  enqueue(ClaimHeader)
+  for (const { type, schema } of FIGURES) enqueue(schema, type)
   const out: string[] = []
   // `sections` grows while it is walked: a section's rows enqueue the objects they name.
   for (let i = 0; i < sections.length; i++) {
     const section = sections[i]
     if (section === undefined) break
+    const fence =
+      section.fence === null
+        ? []
+        : [`Written as a fence: \`\`\`\` \`\`\`yaml ${section.fence} \`\`\`\`.`, '']
     out.push(
       `${level} ${section.title}`,
       '',
       section.description,
       '',
+      ...fence,
       '| field | type | description |',
       '|---|---|---|',
-      ...rows(section.schema),
+      ...rows(section),
       '',
     )
   }
@@ -114,7 +144,10 @@ const options = (schema: z.ZodUnion): z.core.$ZodType[] =>
 const describedOn = (schema: z.core.$ZodType): string =>
   z.globalRegistry.get(schema)?.description ?? ''
 
-/** The same schema as JSON Schema, for a tool that wants one. */
+/**
+ * The assembled record as JSON Schema, for a tool that wants one: the one whole value a
+ * record is, where a header alone does not describe the folder.
+ */
 export function jsonSchema(): string {
   return JSON.stringify(z.toJSONSchema(Walkdown, { io: 'input' }), null, 2)
 }

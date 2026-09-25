@@ -6,7 +6,7 @@ import { CLAIM_KINDS, FORMAT_VERSION, HUNK_REF } from './vocabulary.ts'
  * these, so a description is written for the agent authoring a record, not for us.
  *
  * A record is a tree of claims. The schema names only what the page draws: a field the
- * format does not name is an error that names it (`claims[0].detail: not a field here`),
+ * format does not name is an error that names it (`step.md:4  detail: not a field here`),
  * so a record written against an older format is told which line to change. `GLOSSARY.md`
  * fixes the words used here.
  */
@@ -18,15 +18,19 @@ const HunkRef = z
     'A hunk id from `walkdown hunks <commit>`: the file path, `#`, and the hunk’s number within that file, with an optional `:from-to` slice over the hunk’s printed lines. Code is never pasted; the tool extracts it from git.',
   )
 
+// In the assembled record `type` names the figure; a claim file writes it as the fence's
+// second word instead, so the reference leaves it out of each figure's fields.
+const FIGURE_TYPE = 'Names the figure: the second word of its fence, ```` ```yaml flow ````.'
+
 const Markdown = z
   .string()
   .describe(
-    'Markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. Write it as a YAML block scalar (`|`).',
+    'Markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. In a claim file it is the prose between figure fences.',
   )
 
 const Excerpt = z
   .strictObject({
-    type: z.literal('excerpt').describe('Names the figure.'),
+    type: z.literal('excerpt').describe(FIGURE_TYPE),
     text: z
       .string()
       .describe('The source text, verbatim: a log line, a prompt, a config file, a JSON object.'),
@@ -48,7 +52,7 @@ const Excerpt = z
 
 const Table = z
   .strictObject({
-    type: z.literal('table').describe('Names the figure.'),
+    type: z.literal('table').describe(FIGURE_TYPE),
     columns: z.array(z.string()).min(1).describe('Column headings.'),
     rows: z.array(z.array(z.string())).describe('Rows; each has one cell per column, in Markdown.'),
     caption: z.string().optional().describe('One line under the table.'),
@@ -74,7 +78,7 @@ const Side = z
 
 const BeforeAfter = z
   .strictObject({
-    type: z.literal('before-after').describe('Names the figure.'),
+    type: z.literal('before-after').describe(FIGURE_TYPE),
     before: Side.describe('The text before the change.'),
     after: Side.describe('The same text after the change.'),
     how: z.string().optional().describe('How the two texts were produced.'),
@@ -87,11 +91,11 @@ const BeforeAfter = z
 
 const Image = z
   .strictObject({
-    type: z.literal('image').describe('Names the figure.'),
+    type: z.literal('image').describe(FIGURE_TYPE),
     src: z
       .string()
       .describe(
-        'A PNG, JPEG, GIF, WebP or SVG file, by path relative to the record file. `check` fails when it is missing, and `build` embeds it in the page.',
+        'A PNG, JPEG, GIF, WebP or SVG file, by path relative to the claim file the figure is in. `check` fails when it is missing, and `build` embeds it in the page.',
       ),
     alt: z.string().describe('The sentence you would have written without the picture.'),
     caption: z.string().optional().describe('One line under the image.'),
@@ -121,7 +125,7 @@ const Hop = z
 
 const Flow = z
   .strictObject({
-    type: z.literal('flow').describe('Names the figure.'),
+    type: z.literal('flow').describe(FIGURE_TYPE),
     steps: z
       .array(z.string())
       .min(2)
@@ -141,20 +145,31 @@ const Flow = z
       'A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail; anything else as a map beside the steps. A claim has at most one flow.',
   })
 
-const Figure = z
-  .discriminatedUnion('type', [BeforeAfter, Excerpt, Table, Image, Flow])
+const FIGURE_LIST = [BeforeAfter, Excerpt, Table, Image, Flow] as const
+
+export const Figure = z
+  .discriminatedUnion('type', FIGURE_LIST)
   .describe('A figure: something to look at. The `type` field says which.')
+
+/** Every figure by its type, for the reference, which documents each as a fence. */
+export const FIGURES: readonly { readonly type: string; readonly schema: z.ZodObject }[] =
+  FIGURE_LIST.map((schema) => ({ type: schema.shape.type.value, schema }))
+
+/** The figure types: what a fence's second word may be. */
+export const FIGURE_TYPES: readonly string[] = FIGURES.map((f) => f.type)
 
 export const Block = z
   .union([Markdown, Figure])
   .describe('One block of a body: a string is markdown, an object is a figure.')
 
+const Kind = z
+  .enum(CLAIM_KINDS)
+  .optional()
+  .describe(
+    'Leave it out for a plain claim. Give one when the claim is one of these, and its row is marked with the kind’s icon, word and tint. `tradeoff`: what was chosen, what was set aside, and what it costs. `open`: something left unfinished or unknown, and what would settle it. `risk`: where a bug would hide, what nothing tests or what is taken on trust, and how you would notice. `breaking`: behaviour that others relying on this will see change, and what they should do about it. `measured`: a check that was actually run — a timing, a sample of real records, a count — and what it found. Only `measured` says something was confirmed.',
+  )
+
 const claimFields = {
-  id: z
-    .string()
-    .describe(
-      'Unique across the whole record. Flow steps and hops name it, and the page prints it as the claim’s address. Dots are fine: `step.lead`.',
-    ),
   title: z
     .string()
     .describe(
@@ -165,17 +180,89 @@ const claimFields = {
     .describe(
       'One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Backtick code is the only markdown drawn in it.',
     ),
-  body: z
-    .array(Block)
-    .optional()
-    .describe(
-      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page.',
-    ),
   code: z
     .array(HunkRef)
     .optional()
     .describe(
       'The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks no claim names.',
+    ),
+}
+
+const recordFields = {
+  walkdown: z.literal(FORMAT_VERSION).describe('The format version. Always 1 for now.'),
+  commit: z
+    .string()
+    .regex(/^[0-9a-f]{40}$/, 'the full 40-character SHA')
+    .describe(
+      'The merged commit, as its full SHA. Hunk ids are resolved against it, so write the record after the merge.',
+    ),
+  questions: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'The questions this record promises to answer, agreed with the person. The page never shows them; the crit reads them.',
+    ),
+}
+
+/** The fields only the root `index.md` may hold. */
+export const RECORD_ONLY: readonly string[] = Object.keys(recordFields)
+
+const ChildIds = z
+  .array(z.string())
+  .describe(
+    'The supporting claims, by id, in the order they are drawn as rows. Each names a `<id>.md` or a `<id>/` folder beside this `index.md`, and every claim file beside it is listed here. Only an `index.md` lists claims.',
+  )
+
+/*
+ * What an author writes: the header of one claim file. The assembled record below is what
+ * the page draws, and its claims hold their children; a header lists them by id, and the
+ * body is the markdown under it, so neither schema can stand in for the other. Both are
+ * built from `claimFields`, so a field is described once.
+ */
+export const ClaimHeader = z
+  .strictObject({
+    // A supporting claim's alone: the central claim is the change itself, never one kind.
+    kind: Kind,
+    ...claimFields,
+    claims: ChildIds.optional(),
+  })
+  .meta({
+    title: 'Claim',
+    description:
+      'A statement with what supports it: its body, its code, and the claims under it. A claim with no supporting claims is one file, `<id>.md`. A claim with them is a folder, `<id>/`, holding its own `index.md` and a file or folder for each. The file or folder name is the claim’s id: unique across the whole record, and what flow steps name. Dots are fine: `step.lead.md`. The header between `---` lines holds these fields; the markdown under it is the body, and a fence opened with `yaml` and a figure type is a figure. A tradeoff, an open question, a risk, a breaking change or a measurement is a claim too, with a `kind`.',
+  })
+
+export const RecordHeader = z
+  .strictObject({
+    ...recordFields,
+    ...claimFields,
+    claims: ChildIds.min(1),
+  })
+  .meta({
+    title: 'Record',
+    description:
+      'A walkdown: one record of one change, as a folder. Its `index.md` is the central claim, drawn as the top page with the commit beside it, and the folder’s name is its id. Its header holds these fields, the record’s and the claim’s together; the markdown under it is the top page’s body.',
+  })
+
+export type ClaimHeader = z.infer<typeof ClaimHeader>
+export type RecordHeader = z.infer<typeof RecordHeader>
+
+/*
+ * The assembled record: the tree the loader builds from the folder, which the view, the
+ * page and the payload read. Its fields share their descriptions with the headers above.
+ */
+
+const assembled = {
+  id: z
+    .string()
+    .describe(
+      'The claim’s file or folder name, unique across the whole record. Flow steps and hops name it, and the page prints it as the claim’s address.',
+    ),
+  body: z
+    .array(Block)
+    .optional()
+    .describe(
+      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page.',
     ),
 }
 
@@ -193,18 +280,11 @@ export interface Claim {
 
 export const Claim: z.ZodType<Claim> = z
   .strictObject({
-    // `id` first so the reference lists `kind` beside it.
-    id: claimFields.id,
-    // A supporting claim's alone: the central claim is the change itself, never one kind.
-    kind: z
-      .enum(CLAIM_KINDS)
-      .optional()
-      .describe(
-        'Leave it out for a plain claim. Give one when the claim is one of these, and its row is marked with the kind’s icon, word and tint. `tradeoff`: what was chosen, what was set aside, and what it costs. `open`: something left unfinished or unknown, and what would settle it. `risk`: where a bug would hide, what nothing tests or what is taken on trust, and how you would notice. `breaking`: behaviour that others relying on this will see change, and what they should do about it. `measured`: a check that was actually run — a timing, a sample of real records, a count — and what it found. Only `measured` says something was confirmed.',
-      ),
+    id: assembled.id,
+    kind: Kind,
     title: claimFields.title,
     line: claimFields.line,
-    body: claimFields.body,
+    body: assembled.body,
     code: claimFields.code,
     get claims() {
       return z
@@ -217,28 +297,17 @@ export const Claim: z.ZodType<Claim> = z
   })
   .meta({
     title: 'Claim',
-    description:
-      'A statement with what supports it: its body, its code, and the claims under it. Every node of the record is one of these, and each has exactly one parent. A tradeoff, an open question, a risk, a breaking change or a measurement is a claim too, with a `kind`.',
+    description: 'A claim with its body and its supporting claims, as the loader assembles it.',
   })
 
 export type ClaimKind = (typeof CLAIM_KINDS)[number]
 
 export const Walkdown = z
   .strictObject({
-    walkdown: z.literal(FORMAT_VERSION).describe('The format version. Always 1 for now.'),
-    commit: z
-      .string()
-      .regex(/^[0-9a-f]{40}$/, 'the full 40-character SHA')
-      .describe(
-        'The merged commit, as its full SHA. Hunk ids are resolved against it, so write the record after the merge.',
-      ),
-    questions: z
-      .array(z.string())
-      .optional()
-      .describe(
-        'The questions this record promises to answer, agreed with the person. The page never shows them; the crit reads them.',
-      ),
+    ...recordFields,
+    id: assembled.id,
     ...claimFields,
+    body: assembled.body,
     get claims() {
       return z
         .array(Claim)
@@ -249,7 +318,7 @@ export const Walkdown = z
   .meta({
     title: 'Record',
     description:
-      'A walkdown: one record of one change. The root is the central claim, drawn as the top page, with the commit beside it.',
+      'A walkdown as the loader assembles it from its folder: the central claim, with the commit beside it.',
   })
 
 export type Walkdown = z.infer<typeof Walkdown>

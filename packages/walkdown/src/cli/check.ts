@@ -8,22 +8,23 @@ import { loadRecord } from '../record/load.ts'
 import type { Problem } from '../record/problems.ts'
 import { formatProblem } from '../record/problems.ts'
 import type { Walkdown } from '../record/schema.ts'
+import type { Sources } from '../record/source.ts'
 
 export type Checked =
-  | { ok: true; record: Walkdown; problems: Problem[] }
+  | { ok: true; record: Walkdown; sources: Sources; problems: Problem[] }
   | { ok: false; problems: Problem[] }
 
 /**
  * Everything `check` knows without a repository: the schema, then what the schema cannot
  * say. `read` runs the same two, so a record `check` refuses is one `read` refuses too.
  */
-export function checkRecord(file: string): Checked {
-  const loaded = loadRecord(file)
+export function checkRecord(folder: string): Checked {
+  const loaded = loadRecord(folder)
   if (!loaded.ok) return loaded
-  const problems = structural(loaded.record, file)
+  const problems = structural(loaded.record, loaded.sources)
   return problems.some((p) => p.level === 'error')
     ? { ok: false, problems }
-    : { ok: true, record: loaded.record, problems }
+    : { ok: true, record: loaded.record, sources: loaded.sources, problems }
 }
 
 /** Errors first, then warnings, one line each. `build` prints the same lines as `check`. */
@@ -39,13 +40,19 @@ export function printProblems(problems: readonly Problem[]): void {
 export function check(argv: string[]): void {
   const { flags, positional } = parseArgs(argv)
   const file = positional[0]
-  if (file === undefined) throw new UsageError('walkdown check <record.yaml> [--repo <dir>]')
+  if (file === undefined) throw new UsageError('walkdown check <record> [--repo <dir>]')
   const repo = asString(flags['repo'])
 
   const checked = checkRecord(path.resolve(file))
   const problems = [...checked.problems]
   if (checked.ok && repo !== undefined) {
-    problems.push(...coverage(checked.record, hunksOf(path.resolve(repo), checked.record.commit)))
+    problems.push(
+      ...coverage(
+        checked.record,
+        checked.sources,
+        hunksOf(path.resolve(repo), checked.record.commit),
+      ),
+    )
   }
 
   printProblems(problems)

@@ -86,10 +86,10 @@ describe('hunks', () => {
     at(at(record.claims, 1).claims ?? [], 0).code = ['a.txt#2:1-99', 'src/b.txt#4']
     const loaded = loadRecord(writeRecord(tmpDir('coverage'), record))
     assert.ok(loaded.ok)
-    const problems = coverage(loaded.record, hunksOf(repo, commit))
+    const problems = coverage(loaded.record, loaded.sources, hunksOf(repo, commit))
     assert.deepEqual(problems.filter((p) => p.level === 'error').map(formatProblem), [
-      'claims[1].claims[0].code: a.txt#2 has 8 lines; the slice 1-99 is outside them',
-      'claims[1].claims[0].code: no hunk src/b.txt#4 in this commit',
+      'two/two.a.md:5  code[0]: a.txt#2 has 8 lines; the slice 1-99 is outside them',
+      'two/two.a.md:6  code[1]: no hunk src/b.txt#4 in this commit',
     ])
     const warnings = problems.filter((p) => p.level === 'warning').map(formatProblem)
     assert.equal(warnings.at(-1), '3 of 5 hunks uncovered, in 3 files')
@@ -99,6 +99,10 @@ describe('hunks', () => {
   it('fails a record written against a different commit', () => {
     const loaded = loadRecord(writeRecord(tmpDir('commit'), minimalRecord('f'.repeat(40))))
     assert.ok(loaded.ok)
-    assert.equal(at(coverage(loaded.record, hunksOf(repo, commit)), 0).path, 'commit')
+    assert.deepEqual(at(coverage(loaded.record, loaded.sources, hunksOf(repo, commit)), 0).at, {
+      file: 'index.md',
+      line: 3,
+      path: 'commit',
+    })
   })
 })

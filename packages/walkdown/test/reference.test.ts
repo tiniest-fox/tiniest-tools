@@ -71,7 +71,15 @@ describe('reference', () => {
       '`on`',
     ])
       assert.ok(!text.includes(`| ${gone} |`), gone)
-    assert.match(text, /\| `body` \| list of one of text, \[before-after\]/)
+  })
+
+  it('describes what an author writes: headers without an id or a body, and figures as fences', () => {
+    const text = reference()
+    for (const field of ['`id`', '`body`', '`type`'])
+      assert.ok(!text.includes(`| ${field} |`), field)
+    assert.match(text, /\| `claims` \| list of text \| The supporting claims, by id/)
+    for (const type of ['before-after', 'excerpt', 'table', 'image', 'flow'])
+      assert.ok(text.includes(`Written as a fence: \`\`\`\` \`\`\`yaml ${type} \`\`\`\`.`), type)
   })
 
   it('keeps table cells free of unescaped bars', () => {

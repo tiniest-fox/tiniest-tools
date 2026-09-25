@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, it } from 'node:test'
 import { hunksOf } from '../src/git/hunks.ts'
+import { PKG_ROOT } from '../src/lib/paths.ts'
 import { loadRecord } from '../src/record/load.ts'
 import type { BodyBlock, FlowView, View } from '../src/view/model.ts'
 import { buildView } from '../src/view/model.ts'
@@ -48,6 +51,16 @@ function chain(depth: number, n = 1): LooseClaim {
     ...(n < depth ? { claims: [chain(depth, n + 1)] } : {}),
   }
 }
+
+describe('the fixtures', () => {
+  // Captured from each fixture's single YAML file before it became a folder.
+  it('read the same as a folder as they did as one YAML file', () => {
+    for (const folder of [FIXTURE_78, FIXTURE_INVENTED]) {
+      const golden = path.join(PKG_ROOT, 'test', 'read', `${path.basename(folder)}.txt`)
+      assert.equal(renderText(viewOf(folder)), fs.readFileSync(golden, 'utf8'), folder)
+    }
+  })
+})
 
 describe('the view model', () => {
   it('draws #78’s top page as the headline markdown, three rows that open drawers and a leaf', () => {

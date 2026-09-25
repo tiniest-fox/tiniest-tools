@@ -55,8 +55,8 @@ const MIME: Readonly<Record<string, string>> = {
 
 /**
  * The record with every image figure's file read into its `src` as a data URL, so the
- * page is still one file after the record's directory is gone. `check` has already found
- * each file; `dir` is the record's directory, which `src` is relative to.
+ * page is still one file after the record's folder is gone. `check` has already found
+ * each file; `dir` is the record folder, which the loader made every `src` relative to.
  */
 export function embedImages(record: Walkdown, dir: string): Walkdown {
   const block = (b: Block): Block => {

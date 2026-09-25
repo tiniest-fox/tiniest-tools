@@ -51,9 +51,7 @@ describe('build', () => {
     const raw: unknown = JSON.parse(json)
     const payload = readPayload(raw)
     assert.ok(payload !== null)
-    const checked = validate(payload.record)
-    assert.ok(checked.ok)
-    assert.deepEqual(payload.record, checked.record)
+    assert.deepEqual(validate(payload.record), payload.record)
     // `a.txt#1` whole and `a.txt#2` whole, though the record slices the second.
     const all = hunksOf(repo, commit).hunks
     assert.deepEqual(
@@ -87,19 +85,20 @@ describe('build', () => {
     assert.match(html, /<title>Ends &lt;\/script&gt;&lt;!-- here<\/title>/)
   })
 
-  it('embeds an image figure, so the page still shows it after the record’s directory is gone', () => {
+  it('embeds an image written relative to a nested claim’s file, so the page still shows it after the record’s folder is gone', () => {
     const { repo, file, out, dir } = built((r) => {
-      const one = r.claims[0]
-      if (one !== undefined) one.body = [{ type: 'image', src: 'shot.png', alt: 'A shot' }]
+      const a = r.claims[0]?.claims?.[0]
+      if (a !== undefined) a.body = [{ type: 'image', src: 'shots/shot.png', alt: 'A shot' }]
     })
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
-    fs.writeFileSync(path.join(dir, 'shot.png'), bytes)
+    fs.mkdirSync(path.join(file, 'one', 'shots'))
+    fs.writeFileSync(path.join(file, 'one', 'shots', 'shot.png'), bytes)
     const page = path.join(tmpDir('elsewhere'), 'page.html')
     quietly(() => build([file, '--repo', repo, '--out', page]))
     fs.rmSync(dir, { recursive: true })
     assert.ok(!fs.existsSync(out))
     const raw: unknown = JSON.parse(embedded(fs.readFileSync(page, 'utf8')).json)
-    const block = readPayload(raw)?.record.claims[0]?.body?.[0]
+    const block = readPayload(raw)?.record.claims[0]?.claims?.[0]?.body?.[0]
     assert.ok(typeof block === 'object' && block.type === 'image')
     assert.equal(block.src, `data:image/png;base64,${bytes.toString('base64')}`)
   })
@@ -108,7 +107,7 @@ describe('build', () => {
     const { repo, file, out } = built()
     assert.throws(() => build([file, '--repo', repo]), UsageError)
     assert.throws(() => build([file, '--out', out]), UsageError)
-    assert.throws(() => build(['--repo', repo, '--out', out]), /walkdown build <record.yaml>/)
+    assert.throws(() => build(['--repo', repo, '--out', out]), /walkdown build <record>/)
     assert.equal(fs.existsSync(out), false)
   })
 
@@ -126,7 +125,7 @@ describe('build', () => {
   it('says how to bundle the page when it is missing, and writes nothing', () => {
     const { repo, file, out, dir } = built()
     assert.throws(
-      () => buildPage({ file, repo, out, assets: path.join(dir, 'no-bundle') }),
+      () => buildPage({ record: file, repo, out, assets: path.join(dir, 'no-bundle') }),
       /the page is not bundled: .*page\.js is missing\. Run `pnpm bundle`/,
     )
     assert.equal(fs.existsSync(out), false)
