@@ -1,7 +1,8 @@
 /*
  * The page's tokens and base styles, settled in the visual-language round
  * (`.atelier/2026-09/visual-language/2026-09-24-final/hairline-sheet.tsx`) and extended by
- * the stage round (`.atelier/2026-09/stage-rows/2026-09-24-final/before-after.tsx`).
+ * the stage round (`.atelier/2026-09/stage-rows/2026-09-24-final/before-after.tsx`), the
+ * drawer round and the flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`).
  * Tokens only: components style themselves with them, beside this file.
  *
  * Tailwind's default colours, faces, sizes and radii are cleared before ours are set.
@@ -71,7 +72,7 @@
   --color-removed-bg: #fdecec;
 
   /*
-   * Serif for the headline and page titles only. Sans for body text. Mono for labels,
+   * Serif for the headline and a claim page's title only. Sans for body text. Mono for labels,
    * tags, section headers, counts and code. The faces are named here and embedded by the
    * bundle step (`scripts/bundle-page.ts`), because the page is one self-contained file.
    */
@@ -97,13 +98,6 @@
   --text-title-phone: 1.5rem;
   --text-title-phone--line-height: 1.15;
   --text-title-phone--letter-spacing: -0.01em;
-  /* A stage's serif title. The stage round settled 28px, and 24px on a phone. */
-  --text-stage: 1.75rem;
-  --text-stage--line-height: 1.2;
-  --text-stage--letter-spacing: -0.01em;
-  --text-stage-phone: 1.5rem;
-  --text-stage-phone--line-height: 1.2;
-  --text-stage-phone--letter-spacing: -0.01em;
   --text-lead: 1.0625rem;
   --text-lead--line-height: 1.55;
   --text-body: 1rem;
@@ -131,6 +125,11 @@
   --text-label--font-weight: 500;
 
   --container-measure: 760px;
+  /*
+   * How wide a claim page runs, from the flow round. Prose, rows and every figure keep to
+   * the measure; only Split's pinned map and its steps, side by side, take the rest.
+   */
+  --container-wide: 1200px;
 
   /*
    * The drawer stack, from the drawer round. A spine is a set 40px at every depth —

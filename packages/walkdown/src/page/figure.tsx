@@ -1,25 +1,30 @@
-import type { Figure as FigureModel, FigureSide } from '../view/model.ts'
 import type { SourceLine, Span } from './source.ts'
 import { sourceLines } from './source.ts'
-import { TableView } from './table.tsx'
 
 /*
- * A stage's figure: the record's own text, before and after, drawn as source, or a table
- * drawn as a detail table is. Nothing in it is highlighted — no computed diff tint and no
- * author emphasis. The stage's line and its claims do the pointing.
+ * A `before-after`: the record's own text, before and after, drawn as source. Nothing in
+ * it is highlighted — no computed diff tint and no author emphasis. The claim's title and
+ * line do the pointing.
  *
  * A grid rather than two flex columns. Side by side, the labels share one row and the
  * boxes share the next, so the two line up and the shorter box takes the taller one's
  * height. Below the `@xl` container width the grid flows by row instead: label, box,
  * label, box, each box at its own height. A container query rather than a viewport
- * breakpoint, because the same stage is drawn full width on a page and narrower in a
+ * breakpoint, because the same figure is drawn full width on a page and narrower in a
  * drawer.
  */
+
+/** One side of a before-after, drawn as the record holds it. */
+interface FigureSide {
+  readonly label: 'before' | 'after'
+  /** Where the text came from, drawn under the label. */
+  readonly where: string
+  readonly text: string
+}
 
 const LABEL: Readonly<Record<FigureSide['label'], string>> = {
   before: 'Before',
   after: 'After',
-  'as written': 'As written',
 }
 
 function Spans({ spans }: { spans: readonly Span[] }) {
@@ -92,19 +97,11 @@ function Side({ side, index }: { side: FigureSide; index: number }) {
   )
 }
 
-export function FigureView({ figure }: { figure: FigureModel }) {
-  if (figure.kind === 'table') {
-    return <TableView columns={figure.columns} rows={figure.rows} caption={figure.caption} />
-  }
-  const pair = figure.sides.length > 1
+export function FigureView({ sides }: { sides: readonly FigureSide[] }) {
   return (
     <div className="@container">
-      <figure
-        className={`m-0 grid grid-flow-row grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1.5 ${
-          pair ? '@xl:grid-flow-col @xl:grid-cols-2 @xl:grid-rows-[auto_1fr]' : ''
-        }`}
-      >
-        {figure.sides.map((side, i) => (
+      <figure className="m-0 grid grid-flow-row grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1.5 @xl:grid-flow-col @xl:grid-cols-2 @xl:grid-rows-[auto_1fr]">
+        {sides.map((side, i) => (
           <Side key={side.label} side={side} index={i} />
         ))}
       </figure>

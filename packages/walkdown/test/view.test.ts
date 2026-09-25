@@ -2,244 +2,195 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { hunksOf } from '../src/git/hunks.ts'
 import { loadRecord } from '../src/record/load.ts'
-import type { Figure } from '../src/view/model.ts'
+import type { BodyBlock, FlowView, View } from '../src/view/model.ts'
 import { buildView } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
-import type { LooseItem } from './support.ts'
+import type { LooseClaim } from './support.ts'
 import {
   at,
   FIXTURE_78,
+  FIXTURE_INVENTED,
   fixtureRepo,
   minimalRecord,
-  screen,
+  page,
   tmpDir,
   writeRecord,
   ZERO_SHA,
 } from './support.ts'
 
-const load78 = () => {
-  const loaded = loadRecord(FIXTURE_78)
+const viewOf = (file: string): View => {
+  const loaded = loadRecord(file)
   assert.ok(loaded.ok)
-  return loaded.record
+  return buildView(loaded.record, null)
 }
 
-const view78 = () => buildView(load78(), null)
+const view78 = () => viewOf(FIXTURE_78)
+const invented = () => viewOf(FIXTURE_INVENTED)
 
 const TITLE_78 = "Open each step's prompt on its own instruction, not the trak's opening message"
 
-/** A figure's sides, or a failure when it is a table or absent. */
-function sides(figure: Figure | null | undefined): Figure & { kind: 'text' } {
-  assert.ok(figure?.kind === 'text', `not a text figure: ${JSON.stringify(figure)}`)
-  return figure
+/** The flow on a page, or a failure when it has none. */
+function flowOn(view: View, id: string): FlowView {
+  const block = page(view, id).body.find((b) => b.kind === 'flow')
+  assert.ok(block?.kind === 'flow', `no flow on ${id}`)
+  return block.flow
 }
 
-/** A chain `l1 > l2 > … > l<depth>`, each the only child of the one before. */
-function chain(depth: number, n = 1): LooseItem {
+/** A block's kind, and a figure's type: `markdown`, `flow`, `table`. */
+const kindOf = (b: BodyBlock): string => (b.kind === 'figure' ? b.figure.type : b.kind)
+
+/** A chain `l1 > l2 > … > l<depth>`, each the only supporting claim of the one before. */
+function chain(depth: number, n = 1): LooseClaim {
   return {
     id: `l${n}`,
     title: `Level ${n}`,
-    ...(n < depth ? { kind: 'sections', items: [chain(depth, n + 1)] } : {}),
+    ...(n < depth ? { claims: [chain(depth, n + 1)] } : {}),
   }
 }
 
 describe('the view model', () => {
-  it('draws the root’s children as stages on the top page, and their children as claims that open drawers', () => {
-    const top = at(view78().screens, 0)
+  it('draws #78’s top page as the headline markdown and three rows, each opening a drawer', () => {
+    const top = at(view78().pages, 0)
     assert.equal(top.kind, 'top')
+    assert.equal(top.address, 'orkestra-ts-78')
+    assert.deepEqual(top.body.map(kindOf), ['markdown'])
+    const first = at(top.body, 0)
+    assert.ok(first.kind === 'markdown' && first.text.includes('about 1,900 words down'))
+    assert.equal(top.flowed, false)
     assert.deepEqual(
-      top.stages.map((s) => s.id),
-      ['change-1', 'change-2', 'walkthrough'],
-    )
-    assert.deepEqual(
-      top.stages.map((s) => s.claims.map((c) => c.opens)),
-      [
-        ['drawer:change-1.surfaces', 'drawer:plan', 'drawer:step'],
-        ['drawer:change-2.surfaces', 'drawer:created', 'drawer:intent', 'drawer:names'],
-        ['drawer:m.first', 'drawer:m.composer', 'drawer:m.later'],
-      ],
+      top.rows.map((r) => r.opens),
+      ['drawer:change-1', 'drawer:change-2', 'drawer:walkthrough'],
     )
   })
 
-  it('carries the top page’s own detail: the record’s before and after, as prose', () => {
-    const top = at(view78().screens, 0)
-    assert.deepEqual(
-      top.blocks.map((b) => b.type),
-      ['prose'],
-    )
-    const prose = at(top.blocks, 0)
-    assert.ok(prose.type === 'prose' && prose.text.includes('about 1,900 words down'))
-  })
-
-  it('draws a drawer’s children in place as stages, and links it to the surface it opens from', () => {
-    const step = screen(view78(), 'drawer:step')
-    assert.equal(step.kind, 'drawer')
-    assert.equal(step.level, 1)
-    assert.deepEqual(step.parent, { screen: 'top', title: TITLE_78 })
-    assert.deepEqual(
-      step.stages.map((s) => [s.address, s.n, s.of, s.claims.length]),
-      [
-        ['step.lead', 1, 2, 0],
-        ['step.notes', 2, 2, 0],
-      ],
-    )
-    assert.deepEqual(
-      at(step.stages, 0).notes.map((n) => n.id),
-      ['d.order', 'dr.title', 'o.lands', 'w.shape'],
-    )
-  })
-
-  it('addresses stages, claims and drawers by their element’s id', () => {
+  it('opens each change and the walkthrough on a Rail, with the surfaces claim outside it', () => {
     const view = view78()
-    const top = at(view.screens, 0)
-    assert.equal(top.address, '')
-    assert.deepEqual(
-      at(top.stages, 1).claims.map((c) => c.address),
-      ['change-2.surfaces', 'created', 'intent', 'names'],
-    )
-    assert.equal(screen(view, 'drawer:intent').address, 'intent')
-    assert.equal(
-      view.screens.some((s) => s.id.startsWith('page:') || s.id.startsWith('popout:')),
-      false,
-    )
-  })
-
-  it('counts a claim’s notes by kind and its files', () => {
-    const later = at(at(at(view78().screens, 0).stages, 2).claims, 2)
-    assert.deepEqual(later.notes, [{ kind: 'info', count: 1 }])
-    const intent = at(at(at(view78().screens, 0).stages, 1).claims, 2)
-    assert.equal(intent.id, 'intent')
-    assert.equal(intent.files, 0)
-  })
-
-  it('carries a figure on a drawer: before and after, one side as written, or a table', () => {
-    const view = view78()
-    assert.deepEqual(
-      sides(screen(view, 'drawer:plan').figure).sides.map((s) => [s.label, s.where]),
-      [['as written', 'quiet-emerald-capybara · log.jsonl line 27 · ComposerReturned, steps[0]']],
-    )
-    assert.deepEqual(
-      sides(screen(view, 'drawer:step').figure).sides.map((s) => [s.label, s.text.split('\n')[0]]),
-      [
-        ['before', '# The request'],
-        ['after', '# This step'],
-      ],
-    )
-    const names = screen(view, 'drawer:names').figure
-    assert.ok(names?.kind === 'table')
-    assert.deepEqual(names.columns, [
-      'heading',
-      'where',
-      'what it holds',
-      'not to be confused with',
-    ])
-    assert.equal(names.rows.length, 5)
-    assert.equal(names.caption, 'The headings, and which one each is not.')
-  })
-
-  it('opens each change on a surfaces claim: the exposes table, Nothing rows kept, and the headline as prose', () => {
-    const view = view78()
-    const one = screen(view, 'drawer:change-1.surfaces')
-    assert.ok(one.figure?.kind === 'table')
-    assert.deepEqual(
-      one.figure.rows.map((r) => r[0]),
-      ['Prompt', 'Prompt', 'UI', 'API', 'On disk'],
-    )
-    const two = screen(view, 'drawer:change-2.surfaces')
-    assert.ok(two.figure?.kind === 'table')
-    assert.equal(two.figure.rows.filter((r) => (r[2] ?? '').startsWith('Nothing.')).length, 4)
-    for (const s of [one, two]) {
-      const prose = at(s.blocks, 0)
-      assert.ok(prose.type === 'prose' && prose.text.startsWith('**Before.**'), s.id)
+    for (const [id, steps, outside] of [
+      ['change-1', ['plan', 'step'], ['change-1.surfaces']],
+      ['change-2', ['created', 'intent', 'names'], ['change-2.surfaces']],
+      ['walkthrough', ['m.first', 'm.composer', 'm.later'], []],
+    ] as const) {
+      const flow = flowOn(view, `drawer:${id}`)
+      assert.equal(flow.straight, true, id)
+      assert.deepEqual(
+        flow.steps.map((s) => [s.row.id, s.n]),
+        steps.map((s, i) => [s, i + 1]),
+        id,
+      )
+      assert.deepEqual(
+        page(view, `drawer:${id}`).rows.map((r) => r.id),
+        outside,
+        id,
+      )
+      assert.equal(page(view, `drawer:${id}`).flowed, true)
     }
+    assert.deepEqual(page(view, 'drawer:walkthrough').body.map(kindOf), [
+      'markdown',
+      'table',
+      'flow',
+    ])
   })
 
-  it('walks a drawer to the previous and next claim across the stages of its surface', () => {
-    const view = view78()
-    const step = screen(view, 'drawer:step')
-    assert.equal(step.prev?.screen, 'drawer:plan')
-    assert.equal(step.next?.screen, 'drawer:change-2.surfaces')
-    assert.equal(screen(view, 'drawer:m.later').next, null)
+  it('keeps every block of #78: six markdown, four tables, sixteen excerpts, four before-afters, three flows', () => {
+    const counts = new Map<string, number>()
+    for (const p of view78().pages)
+      for (const b of p.body) counts.set(kindOf(b), (counts.get(kindOf(b)) ?? 0) + 1)
+    assert.deepEqual(Object.fromEntries(counts), {
+      markdown: 6,
+      table: 4,
+      excerpt: 16,
+      'before-after': 4,
+      flow: 3,
+    })
+    // One page per claim: the central claim and its twenty-three below it.
+    assert.equal(view78().pages.length, 24)
   })
 
-  it('has only the top page and drawers, and draws a note where it is anchored', () => {
-    const view = view78()
-    assert.deepEqual([...new Set(view.screens.map((s) => s.kind))], ['top', 'drawer'])
+  it('opens the surfaces claim on its exposes table and the change’s headline', () => {
+    for (const id of ['change-1.surfaces', 'change-2.surfaces']) {
+      const body = page(view78(), `drawer:${id}`).body
+      assert.deepEqual(body.map(kindOf), ['table', 'markdown'], id)
+      const prose = at(body, 1)
+      assert.ok(prose.kind === 'markdown' && prose.text.startsWith('**Before.**'), id)
+    }
+    const names = at(page(view78(), 'drawer:names').body, 0)
+    assert.ok(names.kind === 'figure' && names.figure.type === 'table')
+    assert.equal(names.figure.caption, 'The headings, and which one each is not.')
+  })
+
+  it('links a drawer to the page it opens from, and carries the row that opens it', () => {
+    const step = page(view78(), 'drawer:step')
+    assert.equal(step.kind, 'drawer')
+    assert.equal(step.level, 2)
+    assert.equal(step.parent?.page, 'drawer:change-1')
+    assert.equal(page(view78(), 'drawer:change-1').parent?.title, TITLE_78)
+    assert.deepEqual(step.row?.notes, [{ kind: 'info', count: 1 }])
     assert.deepEqual(
-      at(view.screens, 0).notes.map((n) => n.id),
+      step.rows.map((r) => [r.id, r.notes.length, r.files]),
+      [
+        ['step.lead', 4, 2],
+        ['step.notes', 1, 2],
+      ],
+    )
+    assert.equal(at(view78().pages, 0).row, null)
+  })
+
+  it('walks prev and next through the flow’s steps, then the rows outside it', () => {
+    const view = view78()
+    assert.equal(page(view, 'drawer:plan').prev, null)
+    assert.equal(page(view, 'drawer:step').next?.page, 'drawer:change-1.surfaces')
+    assert.equal(page(view, 'drawer:change-1.surfaces').prev?.page, 'drawer:step')
+    assert.equal(page(view, 'drawer:m.later').next, null)
+  })
+
+  it('draws a note where it is anchored, and the record’s own on the top page', () => {
+    const view = view78()
+    assert.deepEqual(
+      at(view.pages, 0).notes.map((n) => n.id),
       ['i.client'],
     )
     assert.deepEqual(
-      screen(view, 'drawer:names').notes.map((n) => n.id),
-      [],
-    )
-    const composer = at(screen(view, 'drawer:names').stages, 0)
-    assert.deepEqual(
-      composer.notes.map((n) => n.id),
+      page(view, 'drawer:names.composer').notes.map((n) => n.id),
       ['w.strings', 'w.shape'],
     )
   })
 
-  it('reads a record nested seven levels deep with a drawer at every level below the top', () => {
+  it('opens a drawer for every claim below the central one, at any depth', () => {
     const loaded = loadRecord(
-      writeRecord(tmpDir('deep'), {
-        ...minimalRecord(ZERO_SHA),
-        items: [chain(7)],
-        notes: [],
-      }),
+      writeRecord(tmpDir('deep'), { ...minimalRecord(ZERO_SHA), claims: [chain(7)], notes: [] }),
     )
     assert.ok(loaded.ok)
     const view = buildView(loaded.record, null)
     assert.deepEqual(
-      view.screens.map((s) => [s.id, s.level, s.parent?.screen ?? null, s.stages.map((x) => x.id)]),
+      view.pages.map((p) => [p.id, p.level, p.parent?.page ?? null]),
       [
-        ['top', 0, null, ['l1']],
-        ['drawer:l2', 1, 'top', ['l3']],
-        ['drawer:l4', 2, 'drawer:l2', ['l5']],
-        ['drawer:l6', 3, 'drawer:l4', ['l7']],
-      ],
-    )
-    assert.equal(screen(view, 'drawer:l6').parent?.title, 'Level 4')
-  })
-
-  it('draws a flow whose stages are leaves in place, with no drawers', () => {
-    const loaded = loadRecord(
-      writeRecord(tmpDir('view'), {
-        ...minimalRecord(ZERO_SHA),
-        items: [
-          { id: 'x', title: 'X', detail: [{ type: 'prose', text: 'hello' }] },
-          { id: 'y', title: 'Y' },
-        ],
-        notes: [],
-      }),
-    )
-    assert.ok(loaded.ok)
-    const view = buildView(loaded.record, null)
-    assert.equal(view.screens.length, 1)
-    assert.deepEqual(
-      at(view.screens, 0).stages.map((s) => [s.id, s.claims.length, s.blocks.length]),
-      [
-        ['x', 0, 1],
-        ['y', 0, 0],
+        ['top', 0, null],
+        ['drawer:l1', 1, 'top'],
+        ['drawer:l2', 2, 'drawer:l1'],
+        ['drawer:l3', 3, 'drawer:l2'],
+        ['drawer:l4', 4, 'drawer:l3'],
+        ['drawer:l5', 5, 'drawer:l4'],
+        ['drawer:l6', 6, 'drawer:l5'],
+        ['drawer:l7', 7, 'drawer:l6'],
       ],
     )
   })
 
-  it('folds hunks by file with counts over the lines shown, numbered per column', () => {
+  it('folds code by file with counts over the lines shown, numbered per column', () => {
     const { repo, commit } = fixtureRepo()
     const loaded = loadRecord(
       writeRecord(tmpDir('files'), {
         ...minimalRecord(commit),
-        items: [
-          { id: 'x', title: 'X', hunks: ['a.txt#2:3-5', 'new.txt#1', 'a.txt#9'] },
-          { id: 'y', title: 'Y', hunks: ['a.txt#1'] },
+        claims: [
+          { id: 'x', title: 'X', code: ['a.txt#2:3-5', 'new.txt#1', 'a.txt#9'] },
+          { id: 'y', title: 'Y', code: ['a.txt#1'] },
         ],
         notes: [],
       }),
     )
     assert.ok(loaded.ok)
-    const stages = at(buildView(loaded.record, hunksOf(repo, commit).hunks).screens, 0).stages
-    const x = at(stages, 0)
-    const y = at(stages, 1)
+    const view = buildView(loaded.record, hunksOf(repo, commit).hunks)
+    const x = page(view, 'drawer:x')
     assert.deepEqual(
       x.files.map((f) => [f.path, f.counts]),
       [
@@ -247,6 +198,7 @@ describe('the view model', () => {
         ['new.txt', { added: 2, removed: 0 }],
       ],
     )
+    assert.equal(x.row?.files, 2)
     const [sliced, missing] = at(x.files, 0).hunks
     assert.equal(missing?.state, 'missing')
     assert.ok(sliced?.state === 'read')
@@ -258,7 +210,7 @@ describe('the view model', () => {
         ['added', null, 31],
       ],
     )
-    const whole = at(y.files, 0).hunks[0]
+    const whole = at(page(view, 'drawer:y').files, 0).hunks[0]
     assert.ok(whole?.state === 'read')
     assert.deepEqual(
       whole.lines.map((l) => [l.old, l.new]),
@@ -274,7 +226,7 @@ describe('the view model', () => {
       ],
     )
     const bare = buildView(loaded.record, null)
-    assert.deepEqual(at(at(bare.screens, 0).stages, 0).files.at(0), {
+    assert.deepEqual(page(bare, 'drawer:x').files.at(0), {
       path: 'a.txt',
       counts: undefined,
       hunks: [
@@ -285,73 +237,145 @@ describe('the view model', () => {
   })
 })
 
+describe('the view model, on a branching flow', () => {
+  it('puts steps in reading order by rank, ties in the order written, and numbers them', () => {
+    const flow = flowOn(invented(), 'drawer:route')
+    assert.equal(flow.straight, false)
+    assert.deepEqual(
+      flow.steps.map((s) => [s.n, s.row.id, s.rank]),
+      [
+        [1, 'route.turn', 0],
+        [2, 'route.parse', 1],
+        [3, 'route.artifact', 2],
+        [4, 'route.questions', 2],
+        [5, 'route.stuck', 2],
+        [6, 'route.answer', 3],
+        [7, 'route.decide', 3],
+        [8, 'route.gate', 4],
+        [9, 'route.next', 5],
+      ],
+    )
+  })
+
+  it('marks the hop back to an earlier step as a loop, and labels each branch', () => {
+    const flow = flowOn(invented(), 'drawer:route')
+    assert.deepEqual(
+      flow.hops.filter((h) => h.back).map((h) => [h.from, h.to, h.label]),
+      [['route.answer', 'route.turn', 'next turn']],
+    )
+    const step = (id: string) => flow.steps.find((s) => s.row.id === id)
+    assert.deepEqual(step('route.answer')?.next, [
+      { to: 'route.turn', n: 1, label: 'next turn', back: true },
+    ])
+    assert.deepEqual(
+      step('route.parse')?.next.map((h) => [h.n, h.label]),
+      [
+        [3, 'artifact'],
+        [4, 'questions'],
+        [5, 'stuck'],
+      ],
+    )
+    assert.equal(step('route.questions')?.branch, 'questions')
+    // A join has two ways in, so no one label names it.
+    assert.equal(step('route.gate')?.branch, null)
+    // The start is reached only by the loop, which is not a way in.
+    assert.equal(step('route.turn')?.branch, null)
+  })
+
+  it('draws a fork that joins again as Split, with the claim outside it after', () => {
+    const view = invented()
+    const gate = flowOn(view, 'drawer:route.gate')
+    assert.equal(gate.straight, false)
+    assert.deepEqual(
+      gate.steps.map((s) => s.row.id),
+      ['gate.checks', 'gate.approve', 'gate.back', 'gate.close'],
+    )
+    assert.deepEqual(
+      page(view, 'drawer:route.gate').rows.map((r) => r.id),
+      ['gate.audit'],
+    )
+  })
+
+  it('walks prev and next in reading order, past the loop, then through the rows outside', () => {
+    const view = invented()
+    assert.equal(page(view, 'drawer:route.answer').prev?.page, 'drawer:route.stuck')
+    assert.equal(page(view, 'drawer:route.answer').next?.page, 'drawer:route.decide')
+    assert.equal(page(view, 'drawer:route.next').next?.page, 'drawer:route.log')
+    assert.equal(page(view, 'drawer:route.view').next, null)
+  })
+})
+
 describe('read', () => {
-  it('prints every screen with its level, what it opens from and what it goes back to', () => {
-    const text = renderText(view78(), null)
+  it('prints every page with its level, what it opens from and its neighbours', () => {
+    const text = renderText(view78())
     const headers = text.split('\n').filter((l) => l.startsWith('════'))
-    assert.equal(at(headers, 0), '════ TOP PAGE  [top]  level 0')
+    assert.equal(at(headers, 0), '════ TOP PAGE  orkestra-ts-78  [top]  level 0')
     assert.ok(
       headers.includes(
-        '════ DRAWER  intent  [drawer:intent]  level 1 · opens from [top] · ← previous [drawer:created] · next → [drawer:names]',
+        '════ DRAWER  intent  [drawer:intent]  level 2 · opens from [drawer:change-2] · ← previous [drawer:created] · next → [drawer:names]',
       ),
     )
-    assert.ok(headers.every((h) => /^════ (TOP PAGE|DRAWER) /.test(h)))
+    assert.equal(headers.length, 24)
     assert.ok(text.includes('The questions this record promised to answer'))
-    for (const gone of ['What it exposes', 'Pages opened over this one', '▸ ', 'Before: '])
+    for (const gone of ['Stage ', 'What it exposes', 'Figure\n'])
       assert.ok(!text.includes(gone), gone)
   })
 
-  it('prints the top page’s prose, both surfaces claims and a table figure', () => {
-    const text = renderText(view78(), null)
-    const top = text.slice(0, text.indexOf('Stage 1 of 3'))
+  it('prints the top page’s markdown, then its rows, then its notes', () => {
+    const text = renderText(view78())
+    const top = text.slice(0, text.indexOf('════ DRAWER'))
     assert.ok(top.includes("**Before.** A step's prompt opened on `# The request`"), top)
-    for (const id of ['change-1.surfaces', 'change-2.surfaces'])
-      assert.ok(text.includes(`  · ${id}  `) && text.includes(`[drawer:${id}]  level 1`), id)
-    assert.ok(
-      text.includes(
-        'Figure\n  | heading | where | what it holds | not to be confused with |\n  |---|---|---|---|\n',
-      ),
-    )
-    assert.ok(text.includes('| UI |  | Nothing. The client already draws'))
+    assert.ok(top.includes('Claims · 3\n  · change-1  The step prompt opens'), top)
+    assert.ok(top.indexOf('Claims · 3') < top.indexOf('Notes · 1'), top)
   })
 
-  it('prints stages and claims by id, with evidence, and figures with a where-from line per side', () => {
-    const text = renderText(view78(), null)
-    assert.ok(text.includes('Stage 2 of 2  step.notes: The skip note and the held-wait note'))
-    assert.ok(
-      text.includes('  · step  The step prompt opens on the instruction — '),
-      'claim on the top page',
-    )
-    assert.ok(text.includes('(i 1 info)  → opens [drawer:step]'))
+  it('prints a Rail flow’s steps, and the claim outside it', () => {
+    const text = renderText(view78())
     assert.ok(
       text.includes(
-        'Figure\n  before · step prompt for entry 4, rendered from step.md at the parent commit\n    # The request\n',
+        'Flow · 2 steps · a straight line, drawn as Rail\n  Step 1 of 2  plan  The instruction is written into the plan',
+      ),
+      text,
+    )
+    assert.ok(text.includes('(i 1 info)  → opens [drawer:step]'))
+    assert.ok(text.includes('Not in the flow · 1\n  · change-1.surfaces  '))
+    assert.ok(
+      text.includes(
+        'Table\n  | heading | where | what it holds | not to be confused with |\n  |---|---|---|---|\n',
       ),
     )
-    assert.ok(text.includes('  as written · quiet-emerald-capybara · log.jsonl line 27'))
-    // At the start of a line: the prompts #78 quotes say "to decide here:" in passing.
-    for (const gone of [/^ *here: /m, /^ *reads: /m, /^ *before: \d+ lines/m, /^ *chosen: /m])
-      assert.doesNotMatch(text, gone)
+    assert.ok(
+      text.includes(
+        'Before and after\n  how: Template text laid around the captured values; the middle of the before is elided.\n  before · step prompt for entry 4, rendered from step.md at the parent commit\n    # The request\n',
+      ),
+    )
+  })
+
+  it('prints a Split flow’s order, branches and loops as the page draws them', () => {
+    const text = renderText(invented())
+    assert.ok(text.includes('Flow · 9 steps · branching, drawn as Split'))
+    assert.ok(text.includes('  Step 4 of 9  via questions  route.questions  Questions stop'))
+    assert.ok(text.includes('    ↺ back to step 1  route.turn  (next turn)\n'))
+    assert.ok(text.includes('    → step 8  route.gate  (skip)\n'))
+    assert.ok(text.includes('Not in the flow · 2\n  · route.log  '))
   })
 
   it('prints each note’s body and the ids it is on', () => {
-    const text = renderText(view78(), null)
+    const text = renderText(view78())
     assert.ok(
       text.includes(
         '  ◆ drift · dr.title: The plan title was going to reach the prompts; it does not  (on step.lead)\n      **Planned.** An earlier plan',
       ),
     )
-    assert.ok(text.includes('\n      **Settled by.** A person watching'))
   })
 
   it('prints folded files by id without a repository, and their counts and numbered lines with one', () => {
     const { repo, commit } = fixtureRepo()
     const loaded = loadRecord(writeRecord(tmpDir('read'), minimalRecord(commit)))
     assert.ok(loaded.ok)
-    const bare = renderText(buildView(loaded.record, null), null)
+    const bare = renderText(buildView(loaded.record, null))
     assert.ok(bare.includes('Files · 1, folded\n  a.txt\n    a.txt#2:1-3\n'), bare)
-    const hunks = hunksOf(repo, commit).hunks
-    const withCode = renderText(buildView(loaded.record, hunks), hunks)
+    const withCode = renderText(buildView(loaded.record, hunksOf(repo, commit).hunks))
     assert.ok(
       withCode.includes(
         'Files · 1, folded\n  a.txt  +1 −1\n    a.txt#1  @@ -2,7 +2,7 @@ a line 1\n      2 2   a line 2\n',

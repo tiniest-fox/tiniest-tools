@@ -4,14 +4,14 @@ import { chain, DRAWER_MIN, layout, SPINE } from '../src/page/stack.ts'
 import { loadRecord } from '../src/record/load.ts'
 import { buildView } from '../src/view/model.ts'
 import { FIXTURE_78, minimalRecord, tmpDir, writeRecord, ZERO_SHA } from './support.ts'
-import type { LooseItem } from './support.ts'
+import type { LooseClaim } from './support.ts'
 
-/** A chain `l1 > l2 > … > l<depth>`, each the only child of the one before. */
-function nest(depth: number, n = 1): LooseItem {
+/** A chain `l1 > l2 > … > l<depth>`, each the only supporting claim of the one before. */
+function nest(depth: number, n = 1): LooseClaim {
   return {
     id: `l${n}`,
     title: `Level ${n}`,
-    ...(n < depth ? { kind: 'sections', items: [nest(depth, n + 1)] } : {}),
+    ...(n < depth ? { claims: [nest(depth, n + 1)] } : {}),
   }
 }
 
@@ -32,30 +32,30 @@ describe('the drawer stack', () => {
     assert.deepEqual(layout(390, 9), { shown: 1, drawer: 350 })
   })
 
-  it('stacks a screen over its parents, so a deep link opens the levels above it', () => {
+  it('stacks a page over its parents, so a deep link opens the levels above it', () => {
     const loaded = loadRecord(
-      writeRecord(tmpDir('stack'), { ...minimalRecord(ZERO_SHA), items: [nest(7)], notes: [] }),
+      writeRecord(tmpDir('stack'), { ...minimalRecord(ZERO_SHA), claims: [nest(7)], notes: [] }),
     )
     assert.ok(loaded.ok)
-    const screens = new Map(buildView(loaded.record, null).screens.map((s) => [s.id, s]))
+    const pages = new Map(buildView(loaded.record, null).pages.map((s) => [s.id, s]))
     assert.deepEqual(
-      chain(screens, 'drawer:l6').map((s) => s.id),
-      ['top', 'drawer:l2', 'drawer:l4', 'drawer:l6'],
+      chain(pages, 'drawer:l3').map((s) => s.id),
+      ['top', 'drawer:l1', 'drawer:l2', 'drawer:l3'],
     )
     assert.deepEqual(
-      chain(screens, 'top').map((s) => s.id),
+      chain(pages, 'top').map((s) => s.id),
       ['top'],
     )
-    assert.deepEqual(chain(screens, 'drawer:nowhere'), [])
+    assert.deepEqual(chain(pages, 'drawer:nowhere'), [])
   })
 
-  it('stacks a claim’s drawer in #78 on the surface it opens from', () => {
+  it('stacks a step’s drawer in #78 on the page its flow is drawn on', () => {
     const loaded = loadRecord(FIXTURE_78)
     assert.ok(loaded.ok)
-    const screens = new Map(buildView(loaded.record, null).screens.map((s) => [s.id, s]))
+    const pages = new Map(buildView(loaded.record, null).pages.map((s) => [s.id, s]))
     assert.deepEqual(
-      chain(screens, 'drawer:step').map((s) => s.id),
-      ['top', 'drawer:step'],
+      chain(pages, 'drawer:step').map((s) => s.id),
+      ['top', 'drawer:change-1', 'drawer:step'],
     )
   })
 })

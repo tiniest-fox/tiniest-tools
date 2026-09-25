@@ -87,6 +87,23 @@ describe('build', () => {
     assert.match(html, /<title>Ends &lt;\/script&gt;&lt;!-- here<\/title>/)
   })
 
+  it('embeds an image figure, so the page still shows it after the record’s directory is gone', () => {
+    const { repo, file, out, dir } = built((r) => {
+      const one = r.claims[0]
+      if (one !== undefined) one.body = [{ type: 'image', src: 'shot.png', alt: 'A shot' }]
+    })
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
+    fs.writeFileSync(path.join(dir, 'shot.png'), bytes)
+    const page = path.join(tmpDir('elsewhere'), 'page.html')
+    quietly(() => build([file, '--repo', repo, '--out', page]))
+    fs.rmSync(dir, { recursive: true })
+    assert.ok(!fs.existsSync(out))
+    const raw: unknown = JSON.parse(embedded(fs.readFileSync(page, 'utf8')).json)
+    const block = readPayload(raw)?.record.claims[0]?.body?.[0]
+    assert.ok(typeof block === 'object' && block.type === 'image')
+    assert.equal(block.src, `data:image/png;base64,${bytes.toString('base64')}`)
+  })
+
   it('names the usage when a flag is missing, and writes nothing', () => {
     const { repo, file, out } = built()
     assert.throws(() => build([file, '--repo', repo]), UsageError)
@@ -97,7 +114,7 @@ describe('build', () => {
 
   it('refuses a record `check --repo` reports errors for, and writes nothing', () => {
     const { repo, file, out } = built((r) => {
-      r.items[0]?.items?.[0]?.hunks?.push('a.txt#9')
+      r.claims[0]?.claims?.[0]?.code?.push('a.txt#9')
     })
     assert.throws(
       () => quietly(() => build([file, '--repo', repo, '--out', out])),

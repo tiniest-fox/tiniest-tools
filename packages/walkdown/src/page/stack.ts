@@ -1,4 +1,4 @@
-import type { Screen } from '../view/model.ts'
+import type { Page } from '../view/model.ts'
 import { TOP } from '../view/model.ts'
 
 /*
@@ -29,16 +29,16 @@ export function layout(viewport: number, depth: number): { shown: number; drawer
 }
 
 /**
- * The screens from the top page up to `id`, following each one's parent. The stack is
+ * The pages from the top page up to `id`, following each one's parent. The stack is
  * this chain and nothing else, so a link that opens a drawer three levels down opens the
  * two above it too, and the spines say how it was reached.
  */
-export function chain(screens: ReadonlyMap<string, Screen>, id: string): Screen[] {
-  const out: Screen[] = []
-  let at = screens.get(id)
+export function chain(pages: ReadonlyMap<string, Page>, id: string): Page[] {
+  const out: Page[] = []
+  let at = pages.get(id)
   while (at !== undefined) {
     out.unshift(at)
-    at = at.parent === null ? undefined : screens.get(at.parent.screen)
+    at = at.parent === null ? undefined : pages.get(at.parent.page)
   }
   // An id nothing names, or a chain cut off above, is empty rather than a broken stack.
   return out[0]?.id === TOP ? out : []

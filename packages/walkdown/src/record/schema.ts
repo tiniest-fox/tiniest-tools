@@ -5,10 +5,10 @@ import { FORMAT_VERSION, HUNK_REF, NOTE_KINDS } from './vocabulary.ts'
  * The record format, with the description of every field — `walkdown reference` prints
  * these, so a description is written for the agent authoring a record, not for us.
  *
- * The vocabulary is wider than v1 renders. `kind: schema`, `axes` and `when` are in the
- * schema so the reference can say they exist and are refused, and so an agent that writes
- * one is told "not supported yet" by name rather than "unknown field". `unsupported.ts`
- * is where they are refused; this file only names them.
+ * A record is a tree of claims. The schema names only what the page draws: a field the
+ * format does not name is an error that names it (`claims[0].detail: not a field here`),
+ * so a record written against an older format is told which line to change. `GLOSSARY.md`
+ * fixes the words used here.
  */
 
 const HunkRef = z
@@ -18,20 +18,15 @@ const HunkRef = z
     'A hunk id from `walkdown hunks <commit>`: the file path, `#`, and the hunk’s number within that file, with an optional `:from-to` slice over the hunk’s printed lines. Code is never pasted; the tool extracts it from git.',
   )
 
-const Markdown = z.string().describe('Markdown. Write it as a YAML block scalar (`|`).')
-
-const Prose = z
-  .strictObject({
-    type: z.literal('prose').describe('Names the block.'),
-    text: Markdown.describe(
-      'The paragraphs, lists or tables, as markdown (CommonMark with GFM). Raw HTML is shown as text, never rendered.',
-    ),
-  })
-  .meta({ title: 'prose', description: 'A paragraph or list. The plain block.' })
+const Markdown = z
+  .string()
+  .describe(
+    'Markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. Write it as a YAML block scalar (`|`).',
+  )
 
 const Excerpt = z
   .strictObject({
-    type: z.literal('excerpt').describe('Names the block.'),
+    type: z.literal('excerpt').describe('Names the figure.'),
     text: z
       .string()
       .describe('The source text, verbatim: a log line, a prompt, a config file, a JSON object.'),
@@ -48,20 +43,19 @@ const Excerpt = z
   .meta({
     title: 'excerpt',
     description:
-      'Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted; the element’s title and claims say what matters in it.',
+      'Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted; the claim’s title and line say what matters in it.',
   })
 
 const Table = z
   .strictObject({
-    type: z.literal('table').describe('Names the block.'),
+    type: z.literal('table').describe('Names the figure.'),
     columns: z.array(z.string()).min(1).describe('Column headings.'),
     rows: z.array(z.array(z.string())).describe('Rows; each has one cell per column, in Markdown.'),
     caption: z.string().optional().describe('One line under the table.'),
   })
   .meta({
     title: 'table',
-    description:
-      'A table: a timeline, a list of surfaces, or anything with attributes to compare. It can be an element’s `figure`.',
+    description: 'A table: a timeline, a list of surfaces, or anything with attributes to compare.',
   })
 
 const Side = z
@@ -80,7 +74,7 @@ const Side = z
 
 const BeforeAfter = z
   .strictObject({
-    type: z.literal('before-after').describe('Names the block.'),
+    type: z.literal('before-after').describe('Names the figure.'),
     before: Side.describe('The text before the change.'),
     after: Side.describe('The same text after the change.'),
     how: z.string().optional().describe('How the two texts were produced.'),
@@ -88,16 +82,16 @@ const BeforeAfter = z
   .meta({
     title: 'before-after',
     description:
-      'One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The element’s title and claims say what to look at.',
+      'One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The claim’s title and line say what to look at.',
   })
 
 const Image = z
   .strictObject({
-    type: z.literal('image').describe('Names the block.'),
+    type: z.literal('image').describe('Names the figure.'),
     src: z
       .string()
       .describe(
-        'A PNG or SVG file, by path relative to the record file. `check` fails when it is missing.',
+        'A PNG, JPEG, GIF, WebP or SVG file, by path relative to the record file. `check` fails when it is missing, and `build` embeds it in the page.',
       ),
     alt: z.string().describe('The sentence you would have written without the picture.'),
     caption: z.string().optional().describe('One line under the image.'),
@@ -105,113 +99,112 @@ const Image = z
   .meta({
     title: 'image',
     description:
-      'A drawing no other block can express: a screenshot, or an SVG you drew. Embedded HTML is not a block.',
+      'A drawing no other figure can express: a screenshot, or an SVG you drew. Embedded HTML is not a figure.',
   })
 
-const HunksBlock = z
+const Hop = z
   .strictObject({
-    type: z.literal('hunks').describe('Names the block.'),
-    refs: z.array(HunkRef).min(1).describe('The hunks to show at this point.'),
+    from: z.string().describe('The step the hop leaves: one of this flow’s `steps`.'),
+    to: z
+      .string()
+      .describe(
+        'The step the hop reaches. A hop back to a step on the way to `from` is a loop, drawn dashed.',
+      ),
+    label: z
+      .string()
+      .optional()
+      .describe(
+        'A word or two for the branch: `artifact`, `send back`. Written on the arrow, and on the step it leads to.',
+      ),
+  })
+  .meta({ title: 'Hop', description: 'An arrow from one step of a flow to another.' })
+
+const Flow = z
+  .strictObject({
+    type: z.literal('flow').describe('Names the figure.'),
+    steps: z
+      .array(z.string())
+      .min(2)
+      .describe(
+        'Ids of this claim’s own supporting claims, each once. The first is the start. Supporting claims left out are drawn after the body, under “Not in the flow”.',
+      ),
+    hops: z
+      .array(Hop)
+      .optional()
+      .describe(
+        'The arrows between steps. Leave them out and the steps are joined in the order listed. Every step has to be reachable from the start; no hop joins a step to itself, and none is written twice.',
+      ),
   })
   .meta({
-    title: 'hunks',
+    title: 'flow',
     description:
-      'Code from the commit, inline in the detail. An element’s own `hunks:` field is the fold at its foot; this block puts hunks in the flow of the prose.',
+      'A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail; anything else as a map beside the steps. A claim has at most one flow.',
   })
 
-/*
- * A figure is one block from the same vocabulary, not a list: stacking two figures was
- * never designed. `prose` is not a figure at all — it is the author's own words, and a
- * figure is something to look at beside them. `image` and `hunks` are, and
- * `unsupported.ts` refuses them here until a round designs how a stage draws them.
- */
 const Figure = z
-  .discriminatedUnion('type', [BeforeAfter, Excerpt, Table, Image, HunksBlock])
-  .describe(
-    'The one thing to look at while reading this element, drawn under its title and line: a `before-after` of a text the change moved, an `excerpt` shown as written, or a `table`. Exactly one block. `image` and `hunks` are not supported here yet; `check` refuses them.',
-  )
+  .discriminatedUnion('type', [BeforeAfter, Excerpt, Table, Image, Flow])
+  .describe('A figure: something to look at. The `type` field says which.')
 
 export const Block = z
-  .discriminatedUnion('type', [Prose, Excerpt, Table, BeforeAfter, Image, HunksBlock])
-  .describe('One block of detail. The `type` field says which.')
+  .union([Markdown, Figure])
+  .describe('One block of a body: a string is markdown, an object is a figure.')
 
-const SpineKind = z
-  .enum(['sections', 'flow', 'schema'])
-  .describe(
-    'How an element lays out its children; required when `items` is present. `sections` is an ordered list, the fallback. `flow` follows a value through stages: children are the stages in order, and `edges` may name the path. `schema` draws changed data shapes as field tables — not supported yet; `check` refuses it.',
-  )
-
-const Edges = z
-  .array(z.tuple([z.string(), z.string()]))
-  .describe(
-    'For `flow` only: `[from, to]` pairs over the children’s ids. Leave it out and the children in order are the path. Only a straight line is supported yet; a fork or a join is refused by `check`.',
-  )
-
-const When = z
-  .record(z.string(), z.string())
-  .describe(
-    'Axis values under which this element is shown. Axes are not supported yet; `check` refuses this field.',
-  )
-
-const itemFields = {
+const claimFields = {
   id: z
     .string()
-    .describe('Unique across the whole record. Notes anchor to it. Dots are fine: `step.lead`.'),
+    .describe(
+      'Unique across the whole record. Notes, flow steps and hops name it, and the page prints it as the claim’s address. Dots are fine: `step.lead`.',
+    ),
   title: z
     .string()
     .describe(
-      'States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”.',
+      'States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”. Backtick code is the only markdown drawn in it.',
     ),
-  line: z.string().optional().describe('One sentence under the title.'),
-  figure: Figure.optional(),
-  detail: z
+  line: z
+    .string()
+    .optional()
+    .describe('One sentence under the title. Backtick code is the only markdown drawn in it.'),
+  body: z
     .array(Block)
     .optional()
     .describe(
-      'The blocks behind this element: its worked example, its source text, its drawing. Drawn in the drawer a claim opens, and in place for a stage. A stage’s one text to look at goes in `figure` instead.',
+      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title.',
     ),
-  hunks: z
+  code: z
     .array(HunkRef)
     .optional()
     .describe(
-      'The hunks this element accounts for, folded at its foot. `check` warns about hunks no element names.',
+      'The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks no claim names.',
     ),
-  kind: SpineKind.optional(),
-  edges: Edges.optional(),
-  when: When.optional(),
 }
 
 // Written out because zod cannot infer a recursive type; `| undefined` on each optional
 // field is what `exactOptionalPropertyTypes` needs to accept zod's `.optional()`.
-export interface Item {
+export interface Claim {
   readonly id: string
   readonly title: string
   readonly line?: string | undefined
-  readonly figure?: z.infer<typeof Figure> | undefined
-  readonly detail?: z.infer<typeof Block>[] | undefined
-  readonly hunks?: string[] | undefined
-  readonly kind?: z.infer<typeof SpineKind> | undefined
-  readonly edges?: [string, string][] | undefined
-  readonly when?: globalThis.Record<string, string> | undefined
-  readonly items?: Item[] | undefined
+  readonly body?: Block[] | undefined
+  readonly code?: string[] | undefined
+  readonly claims?: Claim[] | undefined
 }
 
-export const Item: z.ZodType<Item> = z
+export const Claim: z.ZodType<Claim> = z
   .strictObject({
-    ...itemFields,
-    get items() {
+    ...claimFields,
+    get claims() {
       return z
-        .array(Item)
+        .array(Claim)
         .optional()
         .describe(
-          'Children, laid out by `kind`. The same rule holds at every depth: the page, and every drawer, draws its element’s children in place as stages, and each stage lists its own children as claims. A claim opens a drawer for its element, which does the same one level down.',
+          'Supporting claims: each is drawn as a row on this claim’s page and opens its own page over it. A flow in the body names some of them as its steps.',
         )
     },
   })
   .meta({
-    title: 'Element',
+    title: 'Claim',
     description:
-      'An element of the record: a stage of a flow, a step within one, a change within a bundle, a section. Every level of the tree is one of these.',
+      'A statement with what supports it: its body, its code, and the claims under it. Every node of the record is one of these, and each has exactly one parent.',
   })
 
 export type NoteKind = (typeof NOTE_KINDS)[number]
@@ -232,7 +225,7 @@ export const Note = z
     on: z
       .array(z.string())
       .describe(
-        'Ids of the elements this note concerns. It is drawn on each. Empty means the record as a whole, drawn on the top page.',
+        'Ids of the claims this note concerns. It is drawn on each. Empty means the record as a whole, drawn on the top page.',
       ),
     title: z.string().describe('One line. Backtick code is the only markdown drawn in it.'),
     body: Markdown.describe(
@@ -242,14 +235,8 @@ export const Note = z
   .meta({
     title: 'Note',
     description:
-      'A note anchored to one or more elements: its kind, a one-line title and a markdown body.',
+      'A note anchored to one or more claims: its kind, a one-line title and a markdown body.',
   })
-
-const Axes = z
-  .record(z.string(), z.array(z.string()))
-  .describe(
-    'Independent axes, each a closed list of values. Not supported yet; `check` refuses this field.',
-  )
 
 export const Walkdown = z
   .strictObject({
@@ -266,24 +253,26 @@ export const Walkdown = z
       .describe(
         'The questions this record promises to answer, agreed with the person. The page never shows them; the crit reads them.',
       ),
-    axes: Axes.optional(),
     notes: z
       .array(Note)
       .optional()
-      .describe('Notes by kind, anchored to elements anywhere in the tree.'),
-    ...itemFields,
-    kind: SpineKind,
-    get items() {
-      return z.array(Item).min(1).describe('The top-level elements.')
+      .describe('Notes by kind, anchored to claims anywhere in the tree.'),
+    ...claimFields,
+    get claims() {
+      return z
+        .array(Claim)
+        .min(1)
+        .describe('The supporting claims of the central claim, drawn as rows on the top page.')
     },
   })
   .meta({
     title: 'Record',
     description:
-      'A walkdown: one record of one change, or a bundle of records. The root is an element like any other, with the commit and the notes beside it.',
+      'A walkdown: one record of one change. The root is the central claim, drawn as the top page, with the commit and the notes beside it.',
   })
 
 export type Walkdown = z.infer<typeof Walkdown>
 export type Block = z.infer<typeof Block>
 export type Figure = z.infer<typeof Figure>
+export type Flow = z.infer<typeof Flow>
 export type Note = z.infer<typeof Note>

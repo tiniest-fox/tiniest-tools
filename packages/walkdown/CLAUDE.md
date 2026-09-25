@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 `README.md` says what walkdown is and what is built. `DESIGN.md` is the style guide the page
-is built against. This file says how to work here.
+is built against. `GLOSSARY.md` fixes the words: the schema, `read`, the view model and the
+page all use them. This file says how to work here.
 
 ## Before you finish
 
@@ -21,15 +22,15 @@ them from there, so a checkout runs `pnpm bundle` before its first `build`.
 | directory | what it holds | imports |
 |---|---|---|
 | `src/cli/` | one file per command; the only place that prints | everything below |
-| `src/record/` | the schema with its field descriptions, the loader, the three checks (`unsupported`, `structural`, `coverage`), and the payload a built page embeds. What the page needs as a value lives in `vocabulary.ts`, not the schema, so zod stays out of the page | `git/` |
+| `src/record/` | the schema with its field descriptions, the loader, the two checks (`structural`, `coverage`), a flow's graph (`flow.ts`), and the payload a built page embeds. What the page needs as a value lives in `vocabulary.ts`, not the schema, so zod stays out of the page | `git/` |
 | `src/git/` | the one pinned `git diff` call, the hunk parser and hunk-id resolution | nothing |
-| `src/view/` | the view model (record → screens → rows) and its text rendering | `record/`, `git/` |
-| `src/page/` | the page's Tailwind theme, its React components (the stage and its claims), and `main.tsx`, the entry a built page runs; checked by `tsconfig.page.json` | `view/`, `record/` |
-| `src/html/` | a built page: the bundled assets, the hunks a record names, and the HTML with its JSON payload | `record/`, `git/`, `lib/` |
+| `src/view/` | the view model (record → pages → rows, with each flow's reading order) and its text rendering | `record/`, `git/` |
+| `src/page/` | the page's Tailwind theme, its React components (the claim page, its rows, figures and flows), the map's geometry (`map.ts`), and `main.tsx`, the entry a built page runs; checked by `tsconfig.page.json` | `view/`, `record/` |
+| `src/html/` | a built page: the bundled assets, the hunks a record names, its images as data URLs, and the HTML with its JSON payload | `record/`, `git/`, `lib/` |
 | `src/reference/` | the component reference, generated from the schema | `record/` |
 | `src/lib/` | argv, errors, package paths | nothing |
 | `templates/skill/` | what `walkdown init` writes | copied as text |
-| `fixtures/` | real records the tests read | — |
+| `fixtures/` | records the tests read: #78, and one invented to show a branching flow | — |
 
 **A command imports the library, never the reverse.** Lint enforces it.
 
@@ -48,8 +49,9 @@ Change the model and both follow; change either alone and the crit tests the wro
 may appear or a note kind in one, and change the other. A component round that settles a
 component adds it to `DESIGN.md`.
 
-**`check` refuses what v1 does not render, by name.** `src/record/unsupported.ts` is the
-list. A feature leaves it when the renderer draws it, not before.
+**The schema names only what the page draws.** A field the page does not draw is not in
+the schema, so `check` names it "not a field here". A feature enters the format when the
+renderer draws it, not before.
 
 ## Style
 

@@ -50,7 +50,8 @@ export function reference(): string {
     if (schema instanceof z.ZodRecord)
       return `map of ${typeOf(schema.def.keyType)} to ${typeOf(schema.def.valueType)}`
     if (schema instanceof z.ZodObject) return enqueue(schema)
-    if (schema instanceof z.ZodUnion) return `one of ${schema.def.options.map(typeOf).join(', ')}`
+    // A body block is a string or one of the figures: one flat list, not a list in a list.
+    if (schema instanceof z.ZodUnion) return `one of ${options(schema).map(typeOf).join(', ')}`
     // Every type the schema uses is named above; this is what a new one reads as until it is.
     return 'value'
   }
@@ -100,6 +101,9 @@ const oneOf = (values: readonly string[]): string => {
     ? ticked.join('')
     : `${ticked.slice(0, -1).join(', ')} or ${ticked.at(-1) ?? ''}`
 }
+
+const options = (schema: z.ZodUnion): z.core.$ZodType[] =>
+  schema.def.options.flatMap((o) => (o instanceof z.ZodUnion ? options(o) : [o]))
 
 const describedOn = (schema: z.core.$ZodType): string =>
   z.globalRegistry.get(schema)?.description ?? ''

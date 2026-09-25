@@ -1,0 +1,98 @@
+import type { Figure } from '../record/schema.ts'
+import type { BodyBlock } from '../view/model.ts'
+import { FigureView } from './figure.tsx'
+import { FlowBlock } from './flow.tsx'
+import { MarkdownView } from './markdown.tsx'
+import type { OpenPage } from './row.tsx'
+import { TableView } from './table.tsx'
+
+/*
+ * A claim's body, block by block in the order written: markdown, and the figures. Every
+ * block keeps to the measure except a branching flow, whose map sits beside its steps and
+ * needs the page's full width.
+ */
+
+/** A figure other than a flow, drawn as the record holds it. */
+function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) {
+  if (figure.type === 'table') {
+    return (
+      <TableView columns={figure.columns} rows={figure.rows} caption={figure.caption ?? null} />
+    )
+  }
+  if (figure.type === 'image') {
+    return (
+      <figure className="m-0">
+        <img src={figure.src} alt={figure.alt} className="max-w-full border border-rule" />
+        {figure.caption !== undefined && (
+          <figcaption className="mt-1.5 text-small text-muted">{figure.caption}</figcaption>
+        )}
+      </figure>
+    )
+  }
+  if (figure.type === 'before-after') {
+    return (
+      <div>
+        <FigureView
+          sides={[
+            { label: 'before', ...figure.before },
+            { label: 'after', ...figure.after },
+          ]}
+        />
+        {figure.how !== undefined && <p className="mt-1.5 text-small text-muted">{figure.how}</p>}
+      </div>
+    )
+  }
+  return (
+    <figure className="border border-rule">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-rule px-3 py-1.5">
+        <span className="font-mono text-label text-muted uppercase">
+          {figure.src === 'derived' ? 'Derived' : 'As written'}
+        </span>
+        <span className="font-mono text-where text-muted">{figure.where}</span>
+      </div>
+      <pre className="max-h-72 overflow-auto bg-raised px-3 py-2.5 font-mono text-code whitespace-pre-wrap">
+        {figure.text}
+      </pre>
+      {figure.how !== undefined && (
+        <figcaption className="border-t border-rule px-3 py-1.5 text-small text-muted">
+          {figure.how}
+        </figcaption>
+      )}
+    </figure>
+  )
+}
+
+/** `current` is the page open over this one, so the step or row that opened it is marked. */
+export function Body({
+  body,
+  current,
+  onOpen,
+}: {
+  body: readonly BodyBlock[]
+  current: string | null
+  onOpen: OpenPage
+}) {
+  if (body.length === 0) return null
+  return (
+    <div className="mt-6 flex flex-col gap-6">
+      {body.map((b, i) => {
+        if (b.kind === 'flow') {
+          return (
+            <div key={i} className={b.flow.straight ? 'max-w-measure' : ''}>
+              <FlowBlock flow={b.flow} current={current} onOpen={onOpen} />
+            </div>
+          )
+        }
+        return (
+          <div key={i} className="max-w-measure">
+            {b.kind === 'markdown' ? (
+              <MarkdownView text={b.text} size="body" />
+            ) : (
+              <FigureBlock figure={b.figure} />
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}

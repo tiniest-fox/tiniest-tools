@@ -1,17 +1,14 @@
 import { useState } from 'react'
-import type { Block, Note } from '../record/schema.ts'
+import type { Note } from '../record/schema.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type { FileChange, FoldedHunk, HunkLine } from '../view/model.ts'
-import { FigureView } from './figure.tsx'
 import { Icon } from './glyphs.tsx'
 import { MarkdownView } from './markdown.tsx'
 import { HUE, Label, Rich, TINT } from './rich.tsx'
-import { TableView } from './table.tsx'
 
 /*
- * What an element carries under its head, wherever it is drawn — in a drawer, or opened
- * out in place by a stage with no children: its detail blocks, then `NOTES · n` as tinted
- * boxes, then `FILES · n` folded. The notes and files are the popout round's
+ * What a claim page carries after its body and rows: `NOTES · n` as tinted boxes, then
+ * `FILES · n` folded. Both are the popout round's
  * (`.atelier/2026-09/popout/2026-09-24-final/`), which the drawer round kept.
  */
 
@@ -153,107 +150,32 @@ function FileView({ file }: { file: FileChange }) {
   )
 }
 
-/**
- * A detail block. `prose` is markdown, an `excerpt` is the record's text as written, and a
- * `before-after` is drawn as a figure. A `hunks` block is not drawn yet: its hunks are not
- * resolved by the view model, so it lists its refs rather than drawing as something else.
- */
-function BlockView({ block }: { block: Block }) {
-  if (block.type === 'table') {
-    return <TableView columns={block.columns} rows={block.rows} caption={block.caption ?? null} />
-  }
-  if (block.type === 'image') {
-    return (
-      <figure className="m-0">
-        <img src={block.src} alt={block.alt} className="max-w-full border border-rule" />
-        {block.caption !== undefined && (
-          <figcaption className="mt-1.5 text-small text-muted">{block.caption}</figcaption>
-        )}
-      </figure>
-    )
-  }
-  if (block.type === 'prose') return <MarkdownView text={block.text} size="body" />
-  if (block.type === 'before-after') {
-    return (
-      <FigureView
-        figure={{
-          kind: 'text',
-          sides: [
-            { label: 'before', ...block.before },
-            { label: 'after', ...block.after },
-          ],
-        }}
-      />
-    )
-  }
-  if (block.type === 'excerpt') {
-    return (
-      <figure className="border border-rule">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-rule px-3 py-1.5">
-          <span className="font-mono text-label text-muted uppercase">
-            {block.src === 'derived' ? 'Derived' : 'As written'}
-          </span>
-          <span className="font-mono text-where text-muted">{block.where}</span>
-        </div>
-        <pre className="max-h-72 overflow-auto bg-raised px-3 py-2.5 font-mono text-code whitespace-pre-wrap">
-          {block.text}
-        </pre>
-        {block.how !== undefined && (
-          <figcaption className="border-t border-rule px-3 py-1.5 text-small text-muted">
-            {block.how}
-          </figcaption>
-        )}
-      </figure>
-    )
-  }
+/** `NOTES · n` as tinted boxes, when the claim has notes. */
+export function Notes({ notes, here }: { notes: readonly Note[]; here: string }) {
+  if (notes.length === 0) return null
   return (
-    <div className="border border-dashed border-rule px-3 py-2 font-mono text-meta text-muted">
-      hunks, not drawn yet: {block.refs.join(', ')}
-    </div>
+    <section data-notes className="mt-8">
+      <Label>Notes · {notes.length}</Label>
+      <div className="flex flex-col gap-3">
+        {notes.map((n) => (
+          <NoteView key={n.id} note={n} here={here} />
+        ))}
+      </div>
+    </section>
   )
 }
 
-/** An element's own detail, notes and files, each only when it has some. */
-export function Carried({
-  id,
-  blocks,
-  notes,
-  files,
-}: {
-  id: string
-  blocks: readonly Block[]
-  notes: readonly Note[]
-  files: readonly FileChange[]
-}) {
+/** `FILES · n`, each folded, when the claim has code. */
+export function Files({ files }: { files: readonly FileChange[] }) {
+  if (files.length === 0) return null
   return (
-    <>
-      {blocks.length > 0 && (
-        <div className="mt-5 flex flex-col gap-4">
-          {blocks.map((b, i) => (
-            <BlockView key={i} block={b} />
-          ))}
-        </div>
-      )}
-      {notes.length > 0 && (
-        <section data-notes className="mt-5">
-          <Label>Notes · {notes.length}</Label>
-          <div className="flex flex-col gap-3">
-            {notes.map((n) => (
-              <NoteView key={n.id} note={n} here={id} />
-            ))}
-          </div>
-        </section>
-      )}
-      {files.length > 0 && (
-        <section data-files className="mt-5">
-          <Label>Files · {files.length}</Label>
-          <div className="flex flex-col gap-2">
-            {files.map((f) => (
-              <FileView key={f.path} file={f} />
-            ))}
-          </div>
-        </section>
-      )}
-    </>
+    <section data-files className="mt-8">
+      <Label>Files · {files.length}</Label>
+      <div className="flex flex-col gap-2">
+        {files.map((f) => (
+          <FileView key={f.path} file={f} />
+        ))}
+      </div>
+    </section>
   )
 }

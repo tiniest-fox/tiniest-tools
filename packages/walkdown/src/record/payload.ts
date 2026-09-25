@@ -25,7 +25,7 @@ const isRecord = (v: unknown): v is Walkdown =>
   isObject(v) &&
   v['walkdown'] === FORMAT_VERSION &&
   typeof v['title'] === 'string' &&
-  Array.isArray(v['items'])
+  Array.isArray(v['claims'])
 
 const isHunk = (v: unknown): v is Hunk =>
   isObject(v) &&

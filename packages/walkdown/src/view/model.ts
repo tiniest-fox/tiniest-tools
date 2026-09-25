@@ -1,71 +1,36 @@
 import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
-import type {
-  Block,
-  Figure as FigureBlock,
-  Item,
-  Note,
-  NoteKind,
-  Walkdown,
-} from '../record/schema.ts'
+import { flowGraph } from '../record/flow.ts'
+import type { Claim, Figure, Note, NoteKind, Walkdown } from '../record/schema.ts'
 import { NOTE_KINDS } from '../record/vocabulary.ts'
-import { hunkRefsOf, parseHunkRef } from '../record/walk.ts'
+import { flowOf, parseHunkRef } from '../record/walk.ts'
 
 /*
- * The view model: record → screens → stages → claims. `read` prints it and the renderer
- * draws it, so the levels the crit reads are the levels a person clicks through. Nothing
- * here knows what anything looks like; it knows what opens from where.
+ * The view model: record → pages → rows. `read` prints it and the renderer draws it, so
+ * what the crit reads is what a person clicks through. Nothing here knows what anything
+ * looks like; it knows what opens from where, and in what order.
  *
- * One rule lays out every level, at any depth. A **surface** — the top page, or a
- * drawer — draws its element's children in place as **stages**: title, line, figure.
- * Each stage lists its own children as **claims**, and a claim opens a **drawer** for
- * its element, which is a surface one level down and does the same again. A drawer
- * whose element has no children is only its own detail, notes and files.
+ * One rule at every depth. A **claim page** — the top page, or a drawer — draws its
+ * claim's heading, its body blocks in order, then the supporting claims that are not steps
+ * of its flow as **rows**. A flow block draws its steps as rows inside the flow, where the
+ * block sits. Every row opens a drawer for its claim, which is a claim page one level
+ * down. Nothing is drawn open in place: a claim with no supporting claims is still a row.
  *
- * The rule used to depend on depth: siblings became cards opening pages of their own
- * when any of them had grandchildren. That made a shallow change beside a deep one read
- * differently from the same change alone, and gave `read` and the page two kinds of
- * opened screen that differed only in name. One rule has neither problem.
+ * A row and a drawer are addressed by the claim's `id`, which the author wrote, is unique
+ * and survives reordering. A drawer is `drawer:<id>`.
  *
- * A stage or claim is addressed by its element's `id`, which the author wrote, is
- * unique, and survives reordering. A drawer is `drawer:<id>` and carries a link to the
- * surface it opens from, for the back action.
- *
- * The top page and drawers are the only screens. Pages of an element's own and a notes
- * page per kind were screens `read` printed and the page never drew; a note is drawn
- * where it is anchored, and nothing collects them.
+ * Reading order is a flow's steps by rank, then the rows outside it in the order written.
+ * "Step n of N", prev and next in a drawer, and `read` all follow it. The flow's order,
+ * ranks and loops are worked out here so `read` prints what the page shows; where a
+ * station sits on the map is the page's.
  */
 
-export type ScreenKind = 'top' | 'drawer'
+export type PageKind = 'top' | 'drawer'
 
 export interface Link {
-  readonly screen: string
+  readonly page: string
   readonly title: string
 }
-
-/**
- * One side of a figure, drawn as the record holds it. An excerpt is a figure with one
- * side, labelled `as written`.
- */
-export interface FigureSide {
-  readonly label: 'before' | 'after' | 'as written'
-  /** Where the text came from, drawn under the label. */
-  readonly where: string
-  readonly text: string
-}
-
-/**
- * A figure as it is drawn: text on one side or two, or a table. `read` and the page both
- * branch on `kind`, so a table is never forced into sides.
- */
-export type Figure =
-  | { readonly kind: 'text'; readonly sides: readonly FigureSide[] }
-  | {
-      readonly kind: 'table'
-      readonly columns: readonly string[]
-      readonly rows: readonly (readonly string[])[]
-      readonly caption: string | null
-    }
 
 /** How many notes of one kind are anchored on a claim. Only kinds present are listed. */
 export interface NoteCount {
@@ -96,7 +61,7 @@ export type FoldedHunk =
       readonly lines: readonly HunkLine[]
     }
 
-/** The hunks an element folds at its foot, gathered by file. */
+/** A claim's code, gathered by file. */
 export interface FileChange {
   readonly path: string
   /** Over the lines shown, so a slice counts only what it keeps. Undefined without hunks. */
@@ -104,52 +69,84 @@ export interface FileChange {
   readonly hunks: readonly FoldedHunk[]
 }
 
-export interface Claim {
+/** A claim drawn closed: what it says, what it carries, and the page it opens. */
+export interface Row {
+  /** The claim's id, which is also its address. */
   readonly id: string
-  /** The element's id. */
-  readonly address: string
   readonly title: string
   readonly line: string | null
-  /** In `NOTE_KINDS` order, so a claim's evidence line always reads the same way round. */
+  /** In `NOTE_KINDS` order, so a row's evidence always reads the same way round. */
   readonly notes: readonly NoteCount[]
-  /** Distinct files the claim's hunks touch. */
+  /** Distinct files the claim's code touches. */
   readonly files: number
   readonly opens: string
 }
 
-export interface Stage {
-  readonly id: string
-  /** The element's id. */
-  readonly address: string
-  /** 1-based position among its siblings, and how many there are: "stage 2 of 2". */
+/** A hop out of a step, as the step lists it. */
+export interface StepHop {
+  readonly to: string
+  /** The target's place in reading order. */
   readonly n: number
-  readonly of: number
-  readonly title: string
-  readonly line: string | null
-  readonly figure: Figure | null
-  readonly blocks: readonly Block[]
-  readonly files: readonly FileChange[]
-  readonly notes: readonly Note[]
-  readonly claims: readonly Claim[]
+  readonly label: string | null
+  readonly back: boolean
 }
 
-export interface Screen {
+/** A step of a flow: its row, where it falls in reading order, and where it goes next. */
+export interface Step {
+  readonly row: Row
+  /** 1-based, in reading order: "Step n of N". */
+  readonly n: number
+  readonly rank: number
+  /** The label on the one forward hop into this step, if it has exactly one. */
+  readonly branch: string | null
+  readonly next: readonly StepHop[]
+}
+
+export interface FlowHop {
+  readonly from: string
+  readonly to: string
+  readonly label: string | null
+  readonly back: boolean
+}
+
+export interface FlowView {
+  /** In reading order. */
+  readonly steps: readonly Step[]
+  readonly hops: readonly FlowHop[]
+  /** No fork, no join and no loop: drawn as Rail. Anything else is drawn as Split. */
+  readonly straight: boolean
+}
+
+/**
+ * A body block as a page draws it. Markdown and the figures other than a flow are the
+ * record's own, passed through; a flow is resolved into its steps.
+ */
+export type BodyBlock =
+  | { readonly kind: 'markdown'; readonly text: string }
+  | { readonly kind: 'figure'; readonly figure: Exclude<Figure, { type: 'flow' }> }
+  | { readonly kind: 'flow'; readonly flow: FlowView }
+
+export interface Page {
   readonly id: string
-  /** The element's id; `''` on the top page. */
+  /** The claim's id. */
   readonly address: string
-  readonly kind: ScreenKind
+  readonly kind: PageKind
   /** 0 on the top page and one more for each drawer opened over it. Unbounded. */
   readonly level: number
-  /** What the back action returns to: the surface this one opens from. */
+  /** The page this one opens from, for the stack beneath a drawer. */
   readonly parent: Link | null
+  /** The row that opens this page, as drawn where it opens from. Null on the top page. */
+  readonly row: Row | null
   readonly title: string
   readonly line: string | null
-  readonly figure: Figure | null
-  /** The element's own detail: the body of a drawer, or prose on the top page. */
-  readonly blocks: readonly Block[]
-  readonly stages: readonly Stage[]
-  readonly files: readonly FileChange[]
+  readonly body: readonly BodyBlock[]
+  /** The supporting claims that are not steps of the flow, in the order written. */
+  readonly rows: readonly Row[]
+  /** Whether the body has a flow, so `rows` are the ones outside it. */
+  readonly flowed: boolean
   readonly notes: readonly Note[]
+  readonly files: readonly FileChange[]
+  /** The neighbours in the parent page's reading order. */
   readonly prev: Link | null
   readonly next: Link | null
 }
@@ -158,19 +155,19 @@ export interface View {
   readonly title: string
   readonly commit: string
   readonly questions: readonly string[]
-  /** The top page first, then each surface's drawers, depth first. */
-  readonly screens: readonly Screen[]
+  /** The top page first, then each page's drawers in its reading order, depth first. */
+  readonly pages: readonly Page[]
 }
 
 export const TOP = 'top'
-export const drawerId = (item: string): string => `drawer:${item}`
+export const drawerId = (claim: string): string => `drawer:${claim}`
 
-/** What every screen needs to reach: the notes, the hunks, and the output. */
+/** What every page needs to reach: the notes, the hunks, and the output. */
 interface Build {
   readonly notes: readonly Note[]
   /** `null` when no commit's hunks were given: files list their refs, unread. */
   readonly hunks: ReadonlyMap<string, Hunk> | null
-  readonly screens: Screen[]
+  readonly pages: Page[]
 }
 
 /** The view of a checked record, with its hunk refs resolved against `hunks` when given. */
@@ -178,14 +175,14 @@ export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View
   const build: Build = {
     notes: record.notes ?? [],
     hunks: hunks === null ? null : indexHunks(hunks),
-    screens: [],
+    pages: [],
   }
-  buildSurface(build, record, {
+  buildPage(build, record, {
     id: TOP,
-    address: '',
     kind: 'top',
     level: 0,
     parent: null,
+    row: null,
     prev: null,
     next: null,
   })
@@ -193,40 +190,11 @@ export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View
     title: record.title,
     commit: record.commit,
     questions: record.questions ?? [],
-    screens: build.screens,
+    pages: build.pages,
   }
 }
 
 const anchored = (b: Build, id: string): Note[] => b.notes.filter((n) => n.on.includes(id))
-
-/*
- * A figure holding `image` or `hunks` is refused by `check` (`unsupported.ts`), so it
- * never reaches here from a record that checks. Null rather than a throw because the
- * view model is also built from records nothing checked — a specimen, a test.
- */
-function figureOf(block: FigureBlock | undefined): Figure | null {
-  if (block?.type === 'before-after') {
-    return {
-      kind: 'text',
-      sides: [
-        { label: 'before', where: block.before.where, text: block.before.text },
-        { label: 'after', where: block.after.where, text: block.after.text },
-      ],
-    }
-  }
-  if (block?.type === 'excerpt') {
-    return { kind: 'text', sides: [{ label: 'as written', where: block.where, text: block.text }] }
-  }
-  if (block?.type === 'table') {
-    return {
-      kind: 'table',
-      columns: block.columns,
-      rows: block.rows,
-      caption: block.caption ?? null,
-    }
-  }
-  return null
-}
 
 /**
  * A hunk's lines from `from` on, numbered. The first line's numbers are the hunk's
@@ -257,13 +225,10 @@ function fold(b: Build, raw: string): FoldedHunk {
   return { state: 'read', ref: raw, header: hunk.header, lines: numbered(hunk, from, lines) }
 }
 
-/**
- * The hunks folded at an element's foot, by file in the order first named. Hunks named
- * inside `detail` are drawn where they sit, not folded again here.
- */
-function filesOf(b: Build, item: Item): FileChange[] {
+/** A claim's code, by file in the order first named. */
+function filesOf(b: Build, claim: Claim): FileChange[] {
   const byPath = new Map<string, FoldedHunk[]>()
-  for (const raw of item.hunks ?? []) {
+  for (const raw of claim.code ?? []) {
     const path = parseHunkRef(raw).file
     byPath.set(path, [...(byPath.get(path) ?? []), fold(b, raw)])
   }
@@ -283,80 +248,103 @@ function filesOf(b: Build, item: Item): FileChange[] {
   })
 }
 
-const fileCount = (item: Item): number =>
-  new Set(hunkRefsOf(item).map((r) => parseHunkRef(r).file)).size
-
-function claimOf(b: Build, item: Item): Claim {
-  const on = anchored(b, item.id)
+function rowOf(b: Build, claim: Claim): Row {
+  const on = anchored(b, claim.id)
   return {
-    id: item.id,
-    address: item.id,
-    title: item.title,
-    line: item.line ?? null,
+    id: claim.id,
+    title: claim.title,
+    line: claim.line ?? null,
     notes: NOTE_KINDS.map((kind) => ({
       kind,
       count: on.filter((n) => n.kind === kind).length,
     })).filter((c) => c.count > 0),
-    files: fileCount(item),
-    opens: drawerId(item.id),
+    files: new Set((claim.code ?? []).map((r) => parseHunkRef(r).file)).size,
+    opens: drawerId(claim.id),
   }
 }
 
-function stageOf(b: Build, item: Item, at: { n: number; of: number }): Stage {
-  return {
-    id: item.id,
-    address: item.id,
-    ...at,
-    title: item.title,
-    line: item.line ?? null,
-    figure: figureOf(item.figure),
-    blocks: item.detail ?? [],
-    files: filesOf(b, item),
-    notes: anchored(b, item.id),
-    claims: (item.items ?? []).map((c) => claimOf(b, c)),
-  }
+/**
+ * A claim's flow resolved against its supporting claims, or null without one. A step
+ * that names no supporting claim is dropped: `check` refuses it, and the view is also
+ * built from records nothing checked.
+ */
+function flowView(b: Build, claim: Claim): FlowView | null {
+  const found = flowOf(claim)
+  if (found === null) return null
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  const known = [...new Set(found.flow.steps.filter((id) => byId.has(id)))]
+  const graph = flowGraph({ ...found.flow, steps: known })
+  const n = new Map(graph.order.map((id, i) => [id, i + 1]))
+  const steps = graph.order.flatMap((id): Step[] => {
+    const c = byId.get(id)
+    if (c === undefined) return []
+    const into = graph.hops.filter((h) => h.to === id && !h.back)
+    return [
+      {
+        row: rowOf(b, c),
+        n: n.get(id) ?? 0,
+        rank: graph.rank.get(id) ?? 0,
+        branch: into.length === 1 ? (into[0]?.label ?? null) : null,
+        next: graph.hops
+          .filter((h) => h.from === id)
+          .map((h) => ({ to: h.to, n: n.get(h.to) ?? 0, label: h.label, back: h.back })),
+      },
+    ]
+  })
+  return { steps, hops: graph.hops, straight: graph.straight }
 }
 
-/** Where a surface sits: its id, what it is, how deep, and what it opens from. */
+/** Where a page sits: its id, what it is, how deep, and what it opens from. */
 interface At {
   readonly id: string
-  readonly address: string
-  readonly kind: 'top' | 'drawer'
+  readonly kind: PageKind
   readonly level: number
   readonly parent: Link | null
+  readonly row: Row | null
   readonly prev: Link | null
   readonly next: Link | null
 }
 
-function buildSurface(b: Build, item: Item, at: At): void {
-  const children = item.items ?? []
+function buildPage(b: Build, claim: Claim, at: At): void {
   const top = at.kind === 'top'
-  const here: Link = { screen: at.id, title: item.title }
-
-  b.screens.push({
-    ...at,
-    title: item.title,
-    line: item.line ?? null,
-    figure: figureOf(item.figure),
-    blocks: item.detail ?? [],
-    stages: children.map((c, i) => stageOf(b, c, { n: i + 1, of: children.length })),
-    files: filesOf(b, item),
-    notes: [...anchored(b, item.id), ...(top ? b.notes.filter((n) => n.on.length === 0) : [])],
+  const flow = flowView(b, claim)
+  const inFlow = new Set(flow?.steps.map((s) => s.row.id))
+  const outside = (claim.claims ?? []).filter((c) => !inFlow.has(c.id))
+  const rows = outside.map((c) => rowOf(b, c))
+  const body = (claim.body ?? []).map((block): BodyBlock => {
+    if (typeof block === 'string') return { kind: 'markdown', text: block }
+    if (block.type !== 'flow') return { kind: 'figure', figure: block }
+    // A second flow is refused by `check`; unchecked, every flow block draws the first.
+    return { kind: 'flow', flow: flow ?? { steps: [], hops: [], straight: true } }
   })
 
-  // Previous and next run through every claim on this surface, across its stages.
-  const claims = children.flatMap((stage) => stage.items ?? [])
-  const link = (c: Item | undefined): Link | null =>
-    c === undefined ? null : { screen: drawerId(c.id), title: c.title }
-  claims.forEach((claim, i) =>
-    buildSurface(b, claim, {
-      id: drawerId(claim.id),
-      address: claim.id,
+  b.pages.push({
+    ...at,
+    address: claim.id,
+    title: claim.title,
+    line: claim.line ?? null,
+    body,
+    rows,
+    flowed: flow !== null,
+    notes: [...anchored(b, claim.id), ...(top ? b.notes.filter((n) => n.on.length === 0) : [])],
+    files: filesOf(b, claim),
+  })
+
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  const reading = [...(flow?.steps.flatMap((s) => byId.get(s.row.id) ?? []) ?? []), ...outside]
+  const here: Link = { page: at.id, title: claim.title }
+  const link = (c: Claim | undefined): Link | null =>
+    c === undefined ? null : { page: drawerId(c.id), title: c.title }
+  const rowFor = new Map([...(flow?.steps.map((s) => s.row) ?? []), ...rows].map((r) => [r.id, r]))
+  reading.forEach((child, i) =>
+    buildPage(b, child, {
+      id: drawerId(child.id),
       kind: 'drawer',
       level: at.level + 1,
       parent: here,
-      prev: link(claims[i - 1]),
-      next: link(claims[i + 1]),
+      row: rowFor.get(child.id) ?? rowOf(b, child),
+      prev: link(reading[i - 1]),
+      next: link(reading[i + 1]),
     }),
   )
 }

@@ -4,9 +4,9 @@ import type { Hunk } from '../git/resolve.ts'
 import { PKG_ROOT } from '../lib/paths.ts'
 import type { Payload } from '../record/payload.ts'
 import { PAYLOAD_FORMAT, PAYLOAD_ID } from '../record/payload.ts'
-import type { Walkdown } from '../record/schema.ts'
+import type { Block, Claim, Walkdown } from '../record/schema.ts'
 import { FORMAT_VERSION } from '../record/vocabulary.ts'
-import { everyItem, hunkRefsOf, parseHunkRef } from '../record/walk.ts'
+import { everyClaim, parseHunkRef } from '../record/walk.ts'
 
 /*
  * One self-contained page: the bundled stylesheet and script inlined, and the record with
@@ -39,9 +39,38 @@ export function readAssets(dir: string = PAGE_ASSETS): PageAssets {
  */
 export function namedHunks(record: Walkdown, hunks: readonly Hunk[]): Hunk[] {
   const named = new Set(
-    everyItem(record).flatMap(({ item }) => hunkRefsOf(item).map((r) => parseHunkRef(r).id)),
+    everyClaim(record).flatMap(({ claim }) => (claim.code ?? []).map((r) => parseHunkRef(r).id)),
   )
   return hunks.filter((h) => named.has(h.id))
+}
+
+const MIME: Readonly<Record<string, string>> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+}
+
+/**
+ * The record with every image figure's file read into its `src` as a data URL, so the
+ * page is still one file after the record's directory is gone. `check` has already found
+ * each file; `dir` is the record's directory, which `src` is relative to.
+ */
+export function embedImages(record: Walkdown, dir: string): Walkdown {
+  const block = (b: Block): Block => {
+    if (typeof b === 'string' || b.type !== 'image') return b
+    const file = path.resolve(dir, b.src)
+    const mime = MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
+    return { ...b, src: `data:${mime};base64,${fs.readFileSync(file).toString('base64')}` }
+  }
+  const claim = <C extends Claim>(c: C): C => ({
+    ...c,
+    ...(c.body === undefined ? {} : { body: c.body.map(block) }),
+    ...(c.claims === undefined ? {} : { claims: c.claims.map(claim) }),
+  })
+  return claim(record)
 }
 
 /*

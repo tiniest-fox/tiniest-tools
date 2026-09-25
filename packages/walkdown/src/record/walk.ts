@@ -1,33 +1,30 @@
-import type { Item, Walkdown } from './schema.ts'
+import type { Claim, Flow, Walkdown } from './schema.ts'
 import { HUNK_REF } from './vocabulary.ts'
 
-/** One element with the YAML path that reaches it, for a message that names the field. */
+/** One claim with the YAML path that reaches it, for a message that names the field. */
 export interface Located {
-  readonly item: Item
+  readonly claim: Claim
   readonly path: string
-  readonly depth: number
-  readonly parent: Item | null
 }
 
-/** Every element in the tree, root first, in document order. */
-export function everyItem(root: Walkdown): Located[] {
+/** Every claim in the tree, the central claim first, in document order. */
+export function everyClaim(root: Walkdown): Located[] {
   const out: Located[] = []
-  const visit = (item: Item, path: string, depth: number, parent: Item | null): void => {
-    out.push({ item, path, depth, parent })
-    item.items?.forEach((child, i) => visit(child, `${path}items[${i}].`, depth + 1, item))
+  const visit = (claim: Claim, path: string): void => {
+    out.push({ claim, path })
+    claim.claims?.forEach((child, i) => visit(child, `${path}claims[${i}].`))
   }
-  visit(root, '', 0, null)
+  visit(root, '')
   return out
 }
 
-/** The elements below `item`, itself excluded, in document order. */
-export function descendants(item: Item): Item[] {
-  const out: Item[] = []
-  for (const child of item.items ?? []) {
-    out.push(child)
-    out.push(...descendants(child))
-  }
-  return out
+/** A claim's flow block, if its body has one, with where it sits. */
+export function flowOf(claim: Claim): { flow: Flow; index: number } | null {
+  const index = (claim.body ?? []).findIndex((b) => typeof b !== 'string' && b.type === 'flow')
+  const block = claim.body?.[index]
+  return block !== undefined && typeof block !== 'string' && block.type === 'flow'
+    ? { flow: block, index }
+    : null
 }
 
 export interface HunkRef {
@@ -57,10 +54,4 @@ export function parseHunkRef(raw: string): HunkRef {
     id: `${g['file']}#${g['index']}`,
     slice,
   }
-}
-
-/** Every hunk reference an element makes, at its foot and in its detail, in order. */
-export function hunkRefsOf(item: Item): string[] {
-  const inline = (item.detail ?? []).flatMap((b) => (b.type === 'hunks' ? b.refs : []))
-  return [...(item.hunks ?? []), ...inline]
 }

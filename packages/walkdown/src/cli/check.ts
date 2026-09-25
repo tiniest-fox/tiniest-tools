@@ -8,21 +8,19 @@ import { loadRecord } from '../record/load.ts'
 import type { Problem } from '../record/problems.ts'
 import { formatProblem } from '../record/problems.ts'
 import type { Walkdown } from '../record/schema.ts'
-import { unsupported } from '../record/unsupported.ts'
 
 export type Checked =
   | { ok: true; record: Walkdown; problems: Problem[] }
   | { ok: false; problems: Problem[] }
 
 /**
- * Everything `check` knows without a repository: the schema, then what the format names
- * and v1 refuses, then what the schema cannot say. `read` runs the same three, so a record
- * `check` refuses is one `read` refuses too.
+ * Everything `check` knows without a repository: the schema, then what the schema cannot
+ * say. `read` runs the same two, so a record `check` refuses is one `read` refuses too.
  */
 export function checkRecord(file: string): Checked {
   const loaded = loadRecord(file)
   if (!loaded.ok) return loaded
-  const problems = [...unsupported(loaded.record), ...structural(loaded.record, file)]
+  const problems = structural(loaded.record, file)
   return problems.some((p) => p.level === 'error')
     ? { ok: false, problems }
     : { ok: true, record: loaded.record, problems }

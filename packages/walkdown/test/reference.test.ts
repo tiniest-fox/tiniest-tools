@@ -44,13 +44,13 @@ describe('reference', () => {
       .map((l) => l.slice(3))
     for (const expected of [
       'Record',
-      'Element',
-      'prose',
+      'Claim',
       'excerpt',
       'table',
       'before-after',
       'image',
-      'hunks',
+      'flow',
+      'Hop',
       'Note',
       'Side',
     ]) {
@@ -59,11 +59,11 @@ describe('reference', () => {
     assert.equal(new Set(sections).size, sections.length, 'a section is repeated')
   })
 
-  it('says what is not supported yet, from the descriptions', () => {
+  it('names only what the page draws: no removed field is left in it', () => {
     const text = reference()
-    assert.match(text, /`schema` draws changed data shapes as field tables — not supported yet/)
-    assert.match(text, /Axes are not supported yet/)
-    assert.match(text, /Only a straight line is supported yet/)
+    for (const gone of ['`items`', '`detail`', '`figure`', '`edges`', '`axes`', '`when`'])
+      assert.ok(!text.includes(`| ${gone} |`), gone)
+    assert.match(text, /\| `body` \| list of one of text, \[before-after\]/)
   })
 
   it('keeps table cells free of unescaped bars', () => {

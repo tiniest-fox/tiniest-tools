@@ -3,11 +3,11 @@ import { indexHunks, resolveRef } from '../git/resolve.ts'
 import type { Problem } from './problems.ts'
 import { error, warning } from './problems.ts'
 import type { Walkdown } from './schema.ts'
-import { everyItem, hunkRefsOf, parseHunkRef } from './walk.ts'
+import { everyClaim, parseHunkRef } from './walk.ts'
 
 /*
  * The half of `check` that needs the repository: every hunk id resolves, every slice fits,
- * and each hunk the commit has that no element names is a warning — never a failure. The
+ * and each hunk the commit has that no claim names is a warning — never a failure. The
  * skill leaves what to do about an uncovered hunk to the author's judgement.
  */
 export function coverage(root: Walkdown, commit: CommitHunks): Problem[] {
@@ -20,11 +20,11 @@ export function coverage(root: Walkdown, commit: CommitHunks): Problem[] {
   const byId = indexHunks(commit.hunks)
   const named = new Set<string>()
 
-  for (const { item, path } of everyItem(root)) {
-    for (const raw of hunkRefsOf(item)) {
+  for (const { claim, path } of everyClaim(root)) {
+    for (const raw of claim.code ?? []) {
       const ref = parseHunkRef(raw)
       const found = resolveRef(byId, ref.id, ref.slice)
-      if (!found.ok) problems.push(error(`${path}hunks`, found.reason))
+      if (!found.ok) problems.push(error(`${path}code`, found.reason))
       named.add(ref.id)
     }
   }
@@ -37,7 +37,7 @@ export function coverage(root: Walkdown, commit: CommitHunks): Problem[] {
       problems.push(
         warning(
           '',
-          `no element names ${ids.map((h) => h.id).join(', ')} (${ids.map((h) => h.header.replace(/ @@.*$/, ' @@')).join('; ')})`,
+          `no claim names ${ids.map((h) => h.id).join(', ')} (${ids.map((h) => h.header.replace(/ @@.*$/, ' @@')).join('; ')})`,
         ),
       )
     }

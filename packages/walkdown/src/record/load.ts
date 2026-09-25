@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import YAML from 'yaml'
+import type { z } from 'zod'
 import type { Problem } from './problems.ts'
 import { error } from './problems.ts'
 import type { Walkdown } from './schema.ts'
@@ -25,18 +26,36 @@ export function loadRecord(file: string): Loaded {
 export function validate(raw: unknown): Loaded {
   const parsed = Schema.safeParse(raw)
   if (parsed.success) return { ok: true, record: parsed.data }
-  // An unknown key is named as a field of its own, so a record written against an older
-  // format (`here:`, an excerpt's `read:`) is told which line to delete.
-  const problems = parsed.error.issues.flatMap((issue) =>
-    issue.code === 'unrecognized_keys'
-      ? issue.keys.map((key) => error(pathOf([...issue.path, key]), 'not a field here'))
-      : [error(pathOf(issue.path), issue.message)],
-  )
-  return { ok: false, problems }
+  return { ok: false, problems: parsed.error.issues.flatMap((issue) => problemsOf(issue, [])) }
 }
 
-/** zod's path as YAML would name it: `items[0].detail[2].type`. */
-function pathOf(segments: PropertyKey[]): string {
+/**
+ * One zod issue as problems that name fields. An unknown key is named as a field of its
+ * own, so a record written against an older format (`detail:`, `items:`) is told which
+ * line to change. A body block is a string or a figure, and zod reports a bad figure as
+ * "matched neither"; when only the figure branch got past the block's type, its own
+ * issues are the ones that say what is wrong.
+ */
+function problemsOf(issue: z.core.$ZodIssue, prefix: readonly PropertyKey[]): Problem[] {
+  const at = [...prefix, ...issue.path]
+  if (issue.code === 'unrecognized_keys') {
+    return issue.keys.map((key) => error(pathOf([...at, key]), 'not a field here'))
+  }
+  if (issue.code === 'invalid_union') {
+    const near = issue.errors.filter(
+      (branch) => !branch.every((i) => i.code === 'invalid_type' && i.path.length === 0),
+    )
+    const [only] = near
+    if (near.length === 1 && only !== undefined) return only.flatMap((i) => problemsOf(i, at))
+    // A figure's `type` that names no figure: zod's message lists the ones that exist.
+    if (issue.errors.length === 0) return [error(pathOf(at), issue.message)]
+    return [error(pathOf(at), 'a block is a markdown string, or a figure with a `type`')]
+  }
+  return [error(pathOf(at), issue.message)]
+}
+
+/** zod's path as YAML would name it: `claims[0].body[2].type`. */
+function pathOf(segments: readonly PropertyKey[]): string {
   return segments
     .map((p, i) => (typeof p === 'number' ? `[${p}]` : i === 0 ? String(p) : `.${String(p)}`))
     .join('')

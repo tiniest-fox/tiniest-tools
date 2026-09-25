@@ -1,9 +1,7 @@
 import { MarkdownView } from './markdown.tsx'
 
 /**
- * A table, drawn the same whether it is a detail block or a figure: mono headings, cells
- * in markdown, on hairline rules. Its own module because both `evidence.tsx` and
- * `figure.tsx` draw it, and the first already imports the second.
+ * A table figure: mono headings, cells in markdown, on hairline rules.
  */
 export function TableView({
   columns,

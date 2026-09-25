@@ -56,7 +56,7 @@ The note-kind hues and tints are under [Note kinds](#note-kinds).
 
 | face | Tailwind | family | reaches |
 |---|---|---|---|
-| serif | `font-serif` | Fraunces, weight 500 | the headline, page or change titles, and stage titles |
+| serif | `font-serif` | Fraunces, weight 500 | the headline and a claim page's title |
 | sans | `font-sans` | Instrument Sans | body text; the page default |
 | mono | `font-mono` | JetBrains Mono | labels, tags, section headers, counts, code |
 
@@ -69,7 +69,6 @@ JetBrains Mono upright. Georgia, system-ui and ui-monospace are the fallbacks.
 | headline | `text-headline` | 40px | yes |
 | headline on a phone | `text-headline-phone` | 27px | yes |
 | title | `text-title` / `text-title-phone` | 30px / 24px | starting value |
-| stage | `text-stage` / `text-stage-phone` | 28px / 24px | yes, stage round |
 | lead | `text-lead` | 17px | starting value |
 | sentence | `text-sentence` | 15px | yes; a claim's sentence |
 | body | `text-body` | 16px | yes; the page default |
@@ -87,6 +86,7 @@ A starting value is what the round drew; the component round may move it.
 | token | Tailwind | value |
 |---|---|---|
 | measure | `max-w-measure` | 760px |
+| wide | `max-w-wide` | 1200px; a claim page's width, which only Split's map and steps use |
 | radius | `rounded-none` | 0; no other radius compiles |
 
 ## Coral
@@ -133,13 +133,75 @@ its Lucide icon; nothing else on the page draws an icon.
 | `prev`, `next` | `arrow-left`, `arrow-right` | a drawer's header | 14px |
 | `close` | `x` | a drawer's header | 14px |
 | `home` | `house` | the top page's spine, in place of a level number | 14px |
+| `hop`, `join`, `loop` | `arrow-down`, `merge`, `undo-2` | where a Split step goes next: on, into a join, back | 11px |
+| `branch` | `corner-down-right` | the branch label a Split step is reached by | 11px |
+| `expand`, `collapse` | `maximize-2`, `minimize-2` | the map's corner, opening it out over the page | 14px |
+| `locate` | `locate` | the map's other corner, centring the step being read | 14px |
 
 ## Addressable tags
 
-Every stage and claim is tagged with its element's `id`, the one the author wrote
-(`step.lead`), quietly, in small mono (`text-tag`), on its head. A drawer carries its
-claim's id. A note names where it sits by the same ids: "on step.lead". Positional tags
-(`C1.S2.a`) are gone: they moved when the record was reordered.
+Every claim is tagged with its `id`, the one the author wrote (`step.lead`), quietly, in
+small mono (`text-tag`): on its row, on its step in a flow, over the top page's title and
+in a drawer's header. A note names where it sits by the same ids: "on step.lead".
+Positional tags (`C1.S2.a`) are gone: they moved when the record was reordered.
+
+## The claim page
+
+Every opened claim is a claim page (`src/page/page.tsx`): the top page, or a drawer. The
+words are in `GLOSSARY.md`. From the top:
+
+1. The address, then the serif title (`text-title` on the top page, `text-title-phone` in
+   a drawer) and the line in `text-sentence`.
+2. The body, block by block in the order written: markdown and figures, `gap-6` apart.
+   Each keeps to `max-w-measure` except a Split flow.
+3. The supporting claims that are not steps of the flow, as claim rows under a mono label:
+   `CLAIMS · n`, or `NOT IN THE FLOW · n` when the body has a flow.
+4. `NOTES · n` and `FILES · n` (see [The drawer stack](#the-drawer-stack)).
+5. In a drawer, the prev and next cells.
+
+Nothing is drawn open in place: a claim with no supporting claims is still a row.
+
+**A claim row** is a button the full width of the measure on a hairline `border-t`: its
+address, a semibold title, its line, its evidence (an icon per note kind, a count when a
+kind repeats, then the file count), and a chevron. Hover and the row whose drawer is open
+sit on `raised`.
+
+## Flow
+
+A flow figure draws its steps as claim rows inside the flow, under `FLOW · n steps`,
+numbered in reading order: rank, then the order `steps` lists them. The view model works
+out the order, the ranks and the loops, so `read` prints the same numbers. Settled in the
+flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and built in
+`src/page/flow.tsx`, with the map's geometry in `src/page/map.ts`.
+
+**Rail** draws a flow with no fork, no join and no loop. Each step is a row beside a
+numbered square (`border-rule-strong`, `text-tag`) on one vertical `rule-strong` rule. It
+keeps to the measure.
+
+**Split** draws anything else, across `max-w-wide`:
+
+- **The map** is pinned (`sticky top-4`) in a 420px window as tall as the page or drawer
+  less 32px, `border-rule`. Stations are 168×64, 28px apart across and 30px down: lanes
+  across, ranks down, a step outside every fork centred over the lanes. A station holds
+  its number and address in `text-tag` and two lines of title in `text-meta`. Hops are
+  1px `rule-strong` with an arrowhead; the hops touching the step being read are 1.5px
+  ink. A loop is dashed and runs up the left edge outside the lanes. A branch label sits
+  on its hop in muted `text-tag` on the ground.
+- **The step being read** is the last whose top has passed a line a third of the way down
+  the window. Its station is ink-filled with ground text, not coral; its step in the
+  column has a 2px ink rule down its left, and the other steps fade to 45%.
+- **A station click** scrolls its step to the reading line. **Drag** pans the map, up to
+  24px past its edge on every side (the left edge also makes room for the loops); an axis
+  the map fits along does not pan and sits centred. **Locate** (bottom-right, shown only
+  when the map does not fit) centres the step being read. **Expand** (top-right) opens the
+  map over the whole page, or the whole drawer under its header; a station click there
+  closes it and scrolls.
+- **A step** in the column reads `Step n of N · address`, the branch label it is reached
+  by, then its title, line, evidence and `Open ›`, then where it goes next: `to step n`,
+  `back to step n` for a loop, with the hop's label in ink.
+- **On a phone** — the flow's own box under 640px, not the viewport — the map gives way to
+  a stop bar pinned over the column: a square per step, dashed for a step off the main
+  line, ink-filled for the one being read, and `n of N · address` under it.
 
 ## The drawer stack
 
@@ -149,7 +211,7 @@ and built in `src/page/page.tsx`. A claim opens a drawer from the right, and dra
 - **Spines.** Every level beneath the top drawer, the top page included, is a vertical
   spine `w-spine` (40px) wide. From top to bottom it holds the level number (a `home` icon
   for the top page), then the address and title set vertically, then the note-kind and
-  file counts of the claim that opened it. Clicking a spine closes every drawer above it.
+  file counts of the row that opened it. Clicking a spine closes every drawer above it.
 - **Width.** `shown = min(depth, max(1, floor((viewport − 640) / 40)))` and
   `drawer = viewport − shown × 40` (`src/page/stack.ts`). The oldest spines drop first. The
   newest always stays, even if that puts the drawer under 640px, so a phone keeps one
@@ -160,14 +222,11 @@ and built in `src/page/page.tsx`. A claim opens a drawer from the right, and dra
   drawer's `border-rule-strong` edge and `shadow-drawer` already divide them. The back
   spine's level number is ink and every other one is muted. Nothing else marks it.
 - **Header.** A row 48px high holding the address in `text-tag`, then `prev` and `next`
-  among the claims of the surface it opens from, a hairline, and `close`. `close` closes
+  through the claims of the page it opens from, in reading order, a hairline, and `close`. `close` closes
   only this drawer. On a phone the header keeps `close` only.
-- **Body.** A serif `text-title-phone` title and its sentence, then its figure and its own
-  detail, notes and files, then its children as stages, then prev and next cells at the
-  foot, each showing the neighbour's address and title.
-- **A stage with no children** opens out in place under its head: detail blocks, then
-  `NOTES · n` as tinted boxes, then `FILES · n` folded. It has no claim rows.
-- **The current claim.** The row whose drawer is open sits on `raised`.
+- **Body.** A [claim page](#the-claim-page), then prev and next cells at the foot, each
+  showing the neighbour's address and title.
+- **The current row.** The row or Rail step whose drawer is open sits on `raised`.
 - **Notes** are hairline boxes on their kind's tint. Each shows the kind's icon and mono
   word, `also on` for its other anchors, a semibold title and a markdown body (CommonMark
   with GFM via react-markdown, with raw HTML shown as text).
@@ -180,20 +239,22 @@ and built in `src/page/page.tsx`. A claim opens a drawer from the right, and dra
 | spacing-spine | `w-spine` | 40px | — | a spine's set width |
 | shadow-drawer | `shadow-drawer` | `-8px 0 32px` at 8% black | — | the top drawer's edge |
 
-## Figure
+## Figures
 
-An element's one thing to look at, drawn under its title and line (`src/page/figure.tsx`).
-It holds exactly one block, and draws it as the record holds it, with nothing highlighted.
+A body's figures (`src/page/body.tsx`), each drawn as the record holds it, with nothing
+highlighted. The claim's title and line do the pointing.
 
 - **`before-after`** is two sides, each a mono `text-label` label and a `text-where`
-  where-from line over a hairline `rule-strong` box of source. Side by side from the `@xl`
-  container width, stacked below it.
-- **`excerpt`** is one side, labelled "As written".
-- **`table`** is drawn as a detail table is (`src/page/table.tsx`): mono uppercase
-  headings on a `rule-strong` rule, markdown cells in `text-small` on hairline rules, and
-  an optional muted caption.
-- **`image` and `hunks`** are refused as a figure by `check` until a round designs them.
-  `prose` is never a figure.
+  where-from line over a hairline `rule-strong` box of source (`src/page/figure.tsx`).
+  Side by side from the `@xl` container width, stacked below it. Its `how` is a muted
+  `text-small` line under it.
+- **`excerpt`** is a hairline box: `AS WRITTEN` or `DERIVED` and its where-from line on a
+  header row, the text in mono on `raised`, and its `how` as a caption.
+- **`table`** (`src/page/table.tsx`): mono uppercase headings on a `rule-strong` rule,
+  markdown cells in `text-small` on hairline rules, and an optional muted caption.
+- **`image`** is the picture on a hairline border with an optional muted caption. `build`
+  embeds its file, so the page stays one file.
+- **`flow`** is drawn as Rail or Split (see [Flow](#flow)).
 
 ## Diff
 
@@ -217,10 +278,8 @@ folded hunks drawn as rows that open.
 - **Each component's final form:** diff and hops. Each is dialled
   in by its own round before the renderer is built against it.
 - **Dark mode.** The dark tokens exist and clear 4.5:1, but nobody has looked at them.
-- **Components never drawn:** the map that follows the scroll, and an `image` or `hunks`
-  figure.
 - **The drawer's open questions:** a marker for dropped levels, hover and focus beyond
-  the spine's hover, motion, and a childless stage on the top page (none in #78).
+  the spine's hover, and motion.
 - **Warning in counts,** checked for colour-blind readers when counts are dialled in.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

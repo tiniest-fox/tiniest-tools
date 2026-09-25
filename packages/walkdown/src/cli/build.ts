@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { hunksOf } from '../git/hunks.ts'
-import { namedHunks, PAGE_ASSETS, readAssets, renderPage } from '../html/page.ts'
+import { embedImages, namedHunks, PAGE_ASSETS, readAssets, renderPage } from '../html/page.ts'
 import { asString, parseArgs } from '../lib/args.ts'
 import { UsageError } from '../lib/errors.ts'
 import { coverage } from '../record/coverage.ts'
@@ -35,7 +35,10 @@ export function buildPage({ file, repo, out, assets = PAGE_ASSETS }: BuildOption
     throw new Error(`${file} does not check; nothing built`)
   }
   const html = renderPage(
-    { record: checked.record, hunks: namedHunks(checked.record, commit.hunks) },
+    {
+      record: embedImages(checked.record, path.dirname(path.resolve(file))),
+      hunks: namedHunks(checked.record, commit.hunks),
+    },
     bundle,
   )
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true })

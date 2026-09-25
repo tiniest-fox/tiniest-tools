@@ -81,19 +81,19 @@ describe('hunks', () => {
     assert.throws(() => hunksOf(repo, 'nope'), /nope is not a commit/)
   })
 
-  it('warns about every hunk no element names, and fails a hunk id that does not resolve', () => {
+  it('warns about every hunk no claim names, and fails a hunk id that does not resolve', () => {
     const record = minimalRecord(commit)
-    at(at(record.items, 1).items ?? [], 0).hunks = ['a.txt#2:1-99', 'src/b.txt#4']
+    at(at(record.claims, 1).claims ?? [], 0).code = ['a.txt#2:1-99', 'src/b.txt#4']
     const loaded = loadRecord(writeRecord(tmpDir('coverage'), record))
     assert.ok(loaded.ok)
     const problems = coverage(loaded.record, hunksOf(repo, commit))
     assert.deepEqual(problems.filter((p) => p.level === 'error').map(formatProblem), [
-      'items[1].items[0].hunks: a.txt#2 has 8 lines; the slice 1-99 is outside them',
-      'items[1].items[0].hunks: no hunk src/b.txt#4 in this commit',
+      'claims[1].claims[0].code: a.txt#2 has 8 lines; the slice 1-99 is outside them',
+      'claims[1].claims[0].code: no hunk src/b.txt#4 in this commit',
     ])
     const warnings = problems.filter((p) => p.level === 'warning').map(formatProblem)
     assert.equal(warnings.at(-1), '3 of 5 hunks uncovered, in 3 files')
-    assert.ok(warnings.some((w) => w.startsWith('no element names gone.txt#1')))
+    assert.ok(warnings.some((w) => w.startsWith('no claim names gone.txt#1')))
   })
 
   it('fails a record written against a different commit', () => {
