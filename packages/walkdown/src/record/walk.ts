@@ -1,7 +1,7 @@
 import type { Claim, Flow, Walkdown } from './schema.ts'
 import { HUNK_REF } from './vocabulary.ts'
 
-/** One claim with the YAML path that reaches it, for a message that names the field. */
+/** One claim with the path that reaches it in the tree, which keys its source (`source.ts`). */
 export interface Located {
   readonly claim: Claim
   readonly path: string

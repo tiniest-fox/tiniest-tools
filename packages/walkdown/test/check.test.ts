@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { checkRecord } from '../src/cli/check.ts'
+import { loadRecord } from '../src/record/load.ts'
 import { formatProblem } from '../src/record/problems.ts'
 import type { LooseClaim, LooseRecord } from './support.ts'
 import {
@@ -15,8 +16,8 @@ import {
   ZERO_SHA,
 } from './support.ts'
 
-const messages = (file: string): string[] => {
-  const checked = checkRecord(file)
+const messages = (folder: string): string[] => {
+  const checked = checkRecord(folder)
   return checked.problems.filter((p) => p.level === 'error').map(formatProblem)
 }
 
@@ -25,6 +26,21 @@ const withRecord = (edit: (r: LooseRecord) => void): string => {
   edit(record)
   return writeRecord(tmpDir('check'), record)
 }
+
+/** A file of the record, rewritten by hand: what the folder writer would never lay out. */
+const rewrite = (folder: string, file: string, text: string): string => {
+  fs.mkdirSync(path.dirname(path.join(folder, file)), { recursive: true })
+  fs.writeFileSync(path.join(folder, file), text)
+  return folder
+}
+
+/** The minimal record with `one.r.md` replaced by `body` under its header. */
+const withBody = (body: string): string =>
+  rewrite(
+    writeRecord(tmpDir('check'), minimalRecord(ZERO_SHA)),
+    'one/one.r.md',
+    `---\ntitle: A risk\nline: Where.\n---\n\n${body}`,
+  )
 
 /** A claim whose body is a flow over steps `a`, `b`, `c` and whose `d` sits outside it. */
 function flowing(flow: Record<string, unknown>): LooseClaim {
@@ -42,27 +58,29 @@ const withFlow = (flow: Record<string, unknown>): string[] =>
 
 describe('check', () => {
   it('accepts the #78 fixture and the invented branching record', () => {
-    for (const file of [FIXTURE_78, FIXTURE_INVENTED]) {
-      const checked = checkRecord(file)
-      assert.equal(checked.ok, true, file)
-      assert.deepEqual(checked.problems, [], file)
+    for (const folder of [FIXTURE_78, FIXTURE_INVENTED]) {
+      const checked = checkRecord(folder)
+      assert.equal(checked.ok, true, folder)
+      assert.deepEqual(checked.problems, [], folder)
     }
   })
 
-  it('accepts the minimal record', () => {
-    assert.deepEqual(messages(withRecord(() => {})), [])
+  it('accepts the minimal record, and takes its root id from the folder however it is named', () => {
+    const folder = withRecord(() => {})
+    assert.deepEqual(messages(folder), [])
+    for (const named of [`${folder}/`, path.relative(process.cwd(), folder)]) {
+      const loaded = loadRecord(named)
+      assert.ok(loaded.ok)
+      assert.equal(loaded.record.id, 'r')
+    }
   })
 
-  it('names every field the old format had as not a field here, at any depth', () => {
-    const file = writeRecord(tmpDir('check'), {
-      ...minimalRecord(ZERO_SHA),
-      kind: 'flow',
-      axes: { provider: ['claude'] },
-      claims: [
+  it('names every field the old format had as not a field here, at its line in its file', () => {
+    const folder = withRecord((r) => {
+      Object.assign(r, { kind: 'flow', axes: { provider: ['claude'] } })
+      r.claims[0] = Object.assign(
+        { id: 'one', title: 'One', line: 'One.' },
         {
-          id: 'one',
-          title: 'One',
-          line: 'One.',
           detail: [{ type: 'prose', text: 'x' }],
           figure: { type: 'table', columns: ['a'], rows: [] },
           hunks: ['a.txt#1'],
@@ -70,118 +88,265 @@ describe('check', () => {
           when: { provider: 'claude' },
           items: [{ id: 'one.a', title: 'A' }],
         },
-      ],
+      )
     })
-    assert.deepEqual(messages(file).toSorted(), [
-      'axes: not a field here',
-      'claims[0].detail: not a field here',
-      'claims[0].edges: not a field here',
-      'claims[0].figure: not a field here',
-      'claims[0].hunks: not a field here',
-      'claims[0].items: not a field here',
-      'claims[0].when: not a field here',
-      'kind: not a field here',
+    assert.deepEqual(messages(folder).toSorted(), [
+      'index.md:4  kind: not a field here',
+      'index.md:7  axes: not a field here',
+      'one.md:12  hunks: not a field here',
+      'one.md:14  edges: not a field here',
+      'one.md:17  when: not a field here',
+      'one.md:19  items: not a field here',
+      'one.md:4  detail: not a field here',
+      'one.md:7  figure: not a field here',
     ])
   })
 
-  it('names `here`, `read`, `tag` and `marks` as unknown fields inside a body', () => {
+  it('names `read`, `tag` and `marks` as unknown fields at their lines inside a fence', () => {
     const side = { text: 'x', where: 'y' }
-    const file = withRecord((r) => {
+    const folder = withRecord((r) => {
       at(r.claims, 1).body = [
         { type: 'excerpt', src: 'captured', where: 'y', text: 'x', read: ['x'], tag: 'before' },
         { type: 'before-after', before: side, after: side, marks: [] },
       ]
     })
-    assert.deepEqual(messages(file).toSorted(), [
-      'claims[1].body[0].read: not a field here',
-      'claims[1].body[0].tag: not a field here',
-      'claims[1].body[1].marks: not a field here',
+    assert.deepEqual(messages(folder).toSorted(), [
+      'two/index.md:12  read: not a field here',
+      'two/index.md:14  tag: not a field here',
+      'two/index.md:24  marks: not a field here',
     ])
   })
 
-  it('names a block that is neither markdown nor a figure, and a figure type that does not exist', () => {
-    const file = withRecord((r) => {
-      at(r.claims, 0).body = [{ type: 'prose', text: 'x' }, 3]
-      r.commit = 'abc'
-    })
-    const got = messages(file)
-    assert.ok(
-      got.some((m) => m.startsWith('claims[0].body[0].type: Invalid discriminator value')),
-      got.join('\n'),
+  it('refuses a fence whose second word names no figure, and one that says its own `type`', () => {
+    assert.deepEqual(messages(withBody('Words.\n\n```yaml tabel\ncolumns: [a]\nrows: []\n```\n')), [
+      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, excerpt, table, image, flow; a fence of plain `yaml` is prose',
+    ])
+    assert.deepEqual(
+      messages(withBody('```yaml table\ntype: table\ncolumns: [a]\nrows: []\n```\n')),
+      [
+        'one/one.r.md:7  type: not a field here: the fence names the figure, ```` ```yaml flow ````',
+      ],
     )
-    assert.ok(
-      got.includes('claims[0].body[1]: a block is a markdown string, or a figure with a `type`'),
-      got.join('\n'),
-    )
-    assert.ok(
-      got.some((m) => m.startsWith('commit: ')),
-      got.join('\n'),
-    )
+    assert.deepEqual(messages(withBody('```yaml table extra\ncolumns: [a]\nrows: []\n```\n')), [
+      'one/one.r.md:6  a figure fence is `yaml table` and nothing after it',
+    ])
   })
 
-  it('accepts every figure in a body, a string as markdown, and an image that exists', () => {
+  it('refuses a figure fence nothing closes, naming the fence it needs', () => {
+    assert.deepEqual(messages(withBody('````yaml table\ncolumns: [a]\nrows: []\n```\n')), [
+      'one/one.r.md:6  the `yaml table` fence is never closed: end it with a line of ````',
+    ])
+  })
+
+  it('reads a plain `yaml` fence, an indented one and one in a list or a quote as prose', () => {
+    const prose = [
+      '```yaml\nnot: a figure\n```',
+      '  ```yaml table\n  columns: [a]\n  ```',
+      '- ```yaml table\n  columns: [a]\n  ```',
+      '> ```yaml table\n> columns: [a]\n> ```',
+      '````markdown\n```yaml table\ncolumns: [a]\n```\n````',
+    ]
+    for (const text of prose) {
+      const loaded = loadRecord(withBody(`${text}\n`))
+      assert.ok(loaded.ok, text)
+      assert.deepEqual(at(at(loaded.record.claims, 0).claims ?? [], 1).body, [text])
+    }
+  })
+
+  it('reads a figure that quotes a fence when it opens on a longer one', () => {
+    const loaded = loadRecord(
+      withBody(
+        [
+          'Before.',
+          '',
+          '````yaml excerpt',
+          'src: captured',
+          'where: x',
+          'text: |-',
+          '  ```ts',
+          '  a',
+          '  ```',
+          '````',
+          'After.',
+        ].join('\n'),
+      ),
+    )
+    assert.ok(loaded.ok)
+    assert.deepEqual(at(at(loaded.record.claims, 0).claims ?? [], 1).body, [
+      'Before.',
+      { type: 'excerpt', src: 'captured', where: 'x', text: '```ts\na\n```' },
+      'After.',
+    ])
+  })
+
+  it('names a mistake inside a flow’s fence at its line', () => {
+    assert.deepEqual(withFlow({ steps: ['a', 'one', 'b', 'a'] }), [
+      'f/index.md:16  steps[1]: "one" is not one of this claim\'s supporting claims',
+      'f/index.md:18  steps[3]: "a" is already a step',
+    ])
+  })
+
+  it('accepts every figure in a body, a string as markdown, and an image beside its file', () => {
     const side = { text: 'x', where: 'y' }
-    const dir = tmpDir('check')
-    fs.writeFileSync(path.join(dir, 'a.png'), 'png')
     const record = minimalRecord(ZERO_SHA)
-    at(record.claims, 0).body = [
+    at(at(record.claims, 0).claims ?? [], 0).body = [
       'Markdown **here**.',
       { type: 'before-after', before: side, after: side, how: 'h' },
       { type: 'excerpt', src: 'derived', where: 'y', text: 'x' },
       { type: 'table', columns: ['a'], rows: [['x']], caption: 'c' },
-      { type: 'image', src: 'a.png', alt: 'a picture' },
+      { type: 'image', src: 'shots/a.png', alt: 'a picture' },
     ]
-    assert.deepEqual(messages(writeRecord(dir, record)), [])
+    const folder = writeRecord(tmpDir('check'), record)
+    rewrite(folder, 'one/shots/a.png', 'png')
+    assert.deepEqual(messages(folder), [])
+    const loaded = loadRecord(folder)
+    assert.ok(loaded.ok)
+    // Relative to the record folder once loaded, which `build` reads it from.
+    const image = at(at(at(loaded.record.claims, 0).claims ?? [], 0).body ?? [], 4)
+    assert.ok(typeof image === 'object' && image.type === 'image')
+    assert.equal(image.src, 'one/shots/a.png')
   })
 
   it('refuses the old notes, a claim with no line, a kind that is not one, and a typed central claim', () => {
-    const file = withRecord((r) => {
+    const folder = withRecord((r) => {
       r.notes = [{ id: 'd', kind: 'decision', on: [], title: 't', body: 'b' }]
       delete at(r.claims, 0).line
       at(r.claims, 1).kind = 'decision'
-      r.kind = 'risk'
+      Object.assign(r, { kind: 'risk' })
     })
-    assert.deepEqual(messages(file).toSorted(), [
-      'claims[0].line: Invalid input: expected string, received undefined',
-      'claims[1].kind: Invalid option: expected one of "tradeoff"|"open"|"risk"|"breaking"|"measured"',
-      'kind: not a field here',
-      'notes: not a field here',
+    assert.deepEqual(messages(folder).toSorted(), [
+      'index.md:4  kind: not a field here',
+      'index.md:7  notes: not a field here',
+      'one/index.md:2  line: Invalid input: expected string, received undefined',
+      'two/index.md:2  kind: Invalid option: expected one of "tradeoff"|"open"|"risk"|"breaking"|"measured"',
     ])
   })
 
   it('accepts every kind on a claim at any depth, with whatever a plain claim holds', () => {
-    const file = withRecord((r) => {
+    const folder = withRecord((r) => {
       at(r.claims, 0).kind = 'tradeoff'
       at(r.claims, 1).kind = 'measured'
       at(r.claims, 1).body = ['What was run.', { type: 'table', columns: ['a'], rows: [['1']] }]
       for (const [i, kind] of ['open', 'breaking'].entries())
         at(r.claims, 1).claims?.push({ id: `k${i}`, kind, title: kind, line: kind })
     })
-    assert.deepEqual(messages(file), [])
+    assert.deepEqual(messages(folder), [])
   })
 
   it('refuses a before-after whose sides are bare text', () => {
-    const file = withRecord((r) => {
+    const folder = withRecord((r) => {
       at(r.claims, 0).body = [{ type: 'before-after', before: 'x', after: 'y', where: 'z' }]
     })
-    const got = messages(file)
-    assert.ok(got.includes('claims[0].body[0].where: not a field here'), got.join('\n'))
+    const got = messages(folder)
+    assert.ok(got.includes('one/index.md:12  where: not a field here'), got.join('\n'))
     assert.ok(
-      got.some((m) => m.startsWith('claims[0].body[0].before:')),
+      got.some((m) => m.startsWith('one/index.md:10  before:')),
       got.join('\n'),
     )
   })
 
-  it('refuses a duplicate id, a missing image and a backwards slice', () => {
-    const file = withRecord((r) => {
-      at(r.claims, 1).id = 'one'
-      at(r.claims, 0).body = [{ type: 'image', src: 'missing.png', alt: 'a picture' }]
+  it('refuses a duplicate id, a missing image and a backwards slice, each at its file', () => {
+    const dup = withRecord((r) => {
+      at(at(r.claims, 1).claims ?? [], 0).id = 'one.a'
       at(at(r.claims, 1).claims ?? [], 0).code = ['a.txt#2:5-3']
     })
-    assert.deepEqual(messages(file), [
-      'claims[1].id: "one" is also the id of claims[0]',
-      'claims[0].body[0].src: no file at missing.png (relative to the record)',
-      'claims[1].claims[0].code: "a.txt#2:5-3" slices backwards',
+    assert.deepEqual(messages(dup), [
+      'two/one.a.md:1  "one.a" is also the id of one/one.a.md',
+      'two/one.a.md:5  code[0]: "a.txt#2:5-3" slices backwards',
+    ])
+    const image = withRecord((r) => {
+      at(r.claims, 0).body = [{ type: 'image', src: 'missing.png', alt: 'a picture' }]
+    })
+    assert.deepEqual(messages(image), [
+      'one/index.md:10  src: no file at missing.png (relative to this file)',
+    ])
+  })
+
+  it('names what is wrong with a header: none, never closed, or not YAML', () => {
+    const folder = withRecord(() => {})
+    assert.deepEqual(messages(rewrite(folder, 'one/one.a.md', 'title: x\n')), [
+      'one/one.a.md:1  a claim file opens with its header: a `---` line, its fields, and `---`',
+    ])
+    assert.deepEqual(messages(rewrite(folder, 'one/one.a.md', '---\ntitle: x\n')), [
+      'one/one.a.md:1  the header is never closed: end it with a `---` line',
+    ])
+    const got = messages(rewrite(folder, 'one/one.a.md', '---\ntitle: x\nline: [y\n---\n'))
+    assert.equal(got.length, 1)
+    assert.match(at(got, 0), /^one\/one\.a\.md:\d+ {2}not YAML: /)
+  })
+})
+
+describe('check, on the folder', () => {
+  it('refuses a path that is not a folder, and a folder with no index.md', () => {
+    const dir = tmpDir('check')
+    fs.writeFileSync(path.join(dir, 'record.yaml'), 'walkdown: 1\n')
+    assert.deepEqual(messages(path.join(dir, 'record.yaml')), [
+      `${path.join(dir, 'record.yaml')} is not a folder: a record is a folder whose index.md is the central claim`,
+    ])
+    assert.deepEqual(messages(dir), [`no index.md in ${dir}: it holds the central claim`])
+  })
+
+  it('names a listed claim with no file, at its line in the list', () => {
+    const folder = withRecord(() => {})
+    fs.rmSync(path.join(folder, 'one', 'one.r.md'))
+    assert.deepEqual(messages(folder), [
+      'one/index.md:6  claims[1]: no one.r.md or one.r/ beside this file',
+    ])
+  })
+
+  it('names a claim file nothing lists, and a folder with an index.md nothing lists', () => {
+    const folder = withRecord(() => {})
+    rewrite(folder, 'one/stray.md', '---\ntitle: s\nline: s\n---\n')
+    rewrite(folder, 'strays/index.md', '---\ntitle: s\nline: s\nclaims: [x]\n---\n')
+    rewrite(folder, 'one/pictures/a.png', 'png')
+    assert.deepEqual(messages(folder), [
+      'one/stray.md:1  not listed in the claims of one/index.md',
+      'strays/index.md:1  not listed in the claims of index.md',
+    ])
+  })
+
+  it('refuses a claim that is both a file and a folder', () => {
+    const folder = withRecord(() => {})
+    rewrite(folder, 'one.md', '---\ntitle: s\nline: s\n---\n')
+    assert.deepEqual(messages(folder), [
+      'index.md:7  claims[0]: both one.md and one/ are here: a claim is a file or a folder, not both',
+    ])
+  })
+
+  it('refuses a folder that lists no claims, and a file that lists some', () => {
+    const empty = withRecord(() => {})
+    rewrite(empty, 'two/index.md', '---\ntitle: t\nline: t\nclaims: []\n---\n')
+    fs.rmSync(path.join(empty, 'two', 'two.a.md'))
+    assert.deepEqual(messages(empty), [
+      'two/index.md:1  a folder is a claim with supporting claims, and this index.md lists none: with none, make it two.md',
+    ])
+    const leaf = withRecord(() => {})
+    rewrite(leaf, 'one/one.a.md', '---\ntitle: t\nline: t\nclaims: [x]\n---\n')
+    assert.deepEqual(messages(leaf), [
+      "one/one.a.md:4  claims: only a folder's index.md lists claims: make this one.a/index.md, with its claims beside it",
+    ])
+  })
+
+  it('refuses a record’s own field, or an `id`, outside the root index.md', () => {
+    const folder = withRecord(() => {})
+    rewrite(folder, 'one/one.a.md', '---\ncommit: abc\nid: one.a\ntitle: t\nline: t\n---\n')
+    assert.deepEqual(messages(folder), [
+      "one/one.a.md:2  commit: the record's own field: it goes in the root index.md",
+      'one/one.a.md:3  id: not a field here: the file or folder name is the id',
+    ])
+  })
+
+  it('refuses `index` as an id, an id that is not a file name, and a claim listed twice', () => {
+    const folder = withRecord(() => {})
+    rewrite(
+      folder,
+      'two/index.md',
+      '---\ntitle: t\nline: t\nclaims: [two.a, index, ../one, two.a]\n---\n',
+    )
+    assert.deepEqual(messages(folder), [
+      'two/index.md:4  claims[1]: `index` is the name of a folder’s own file; no claim can be called that',
+      'two/index.md:4  claims[2]: "../one" cannot be a file name: an id has no slash and does not start with a dot',
+      'two/index.md:4  claims[3]: "two.a" is already listed, at claims[0]',
     ])
   })
 })
@@ -204,17 +369,10 @@ describe('check, on a flow', () => {
     )
   })
 
-  it('refuses a step that is not one of this claim’s supporting claims, or is named twice', () => {
-    assert.deepEqual(withFlow({ steps: ['a', 'one', 'b', 'a'] }), [
-      'claims[2].body[1].steps[1]: "one" is not one of this claim\'s supporting claims',
-      'claims[2].body[1].steps[3]: "a" is already a step',
-    ])
-  })
-
   it('refuses fewer than two steps', () => {
     const got = withFlow({ steps: ['a'] })
     assert.equal(got.length, 1)
-    assert.match(at(got, 0), /^claims\[2\]\.body\[1\]\.steps: Too small/)
+    assert.match(at(got, 0), /^f\/index\.md:\d+ {2}steps: Too small/)
   })
 
   it('refuses a hop end that is not a step, a hop to itself, and a hop written twice', () => {
@@ -229,9 +387,9 @@ describe('check, on a flow', () => {
         ],
       }),
       [
-        'claims[2].body[1].hops[0].to: "d" is not a step of this flow',
-        'claims[2].body[1].hops[2]: a hop from "b" to itself',
-        'claims[2].body[1].hops[3]: the hop from "a" to "b" is written twice',
+        'f/index.md:19  hops[0].to: "d" is not a step of this flow',
+        'f/index.md:22  hops[2]: a hop from "b" to itself',
+        'f/index.md:24  hops[3]: the hop from "a" to "b" is written twice',
       ],
     )
   })
@@ -245,18 +403,18 @@ describe('check, on a flow', () => {
           { from: 'c', to: 'b' },
         ],
       }),
-      ['claims[2].body[1].hops: no hop from the start, "a", reaches "c"'],
+      ['f/index.md:18  hops: no hop from the start, "a", reaches "c"'],
     )
   })
 
   it('refuses two flows on one claim', () => {
-    const file = withRecord((r) => {
+    const folder = withRecord((r) => {
       const f = flowing({ steps: ['a', 'b'] })
       f.body?.push({ type: 'flow', steps: ['c', 'd'] })
       r.claims.push(f)
     })
-    assert.deepEqual(messages(file), [
-      "claims[2].body[2]: a claim has at most one flow, and body[1] is this one's",
+    assert.deepEqual(messages(folder), [
+      "f/index.md:19  a claim has at most one flow, and the one at line 13 is this one's",
     ])
   })
 })

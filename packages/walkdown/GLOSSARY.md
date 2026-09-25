@@ -8,18 +8,19 @@ the view model and the page. Use these and no others. "Surface", "stage", "eleme
 
 | word | means |
 |---|---|
-| record | one YAML file: the central claim, plus `walkdown`, `commit` and `questions` |
-| claim | `id`, `kind`, `title`, `line`, `body`, `code` and `claims`. The only node in the record |
+| record | one folder: the central claim in its `index.md`, whose header adds `walkdown`, `commit` and `questions`. The folder's name is the central claim's id |
+| claim file | one claim on disk: a YAML header between `---` lines, then its body as markdown. `<id>.md` for a claim with no supporting claims, `<id>/index.md` for one with them |
+| claim | `id`, `kind`, `title`, `line`, `body`, `code` and `claims`. The only node in the record. Its id is its file or folder name |
 | central claim | the root claim, drawn as the top page |
-| supporting claim | a claim under another, written under its `claims:`. Each has exactly one parent |
+| supporting claim | a claim under another: a file or folder beside its parent's `index.md`, listed in order by that header's `claims:`. Each has exactly one parent |
 | kind | what a supporting claim is, when it is one of five: `tradeoff`, `open`, `risk`, `breaking` or `measured` |
 | plain claim | a claim with no kind |
 | typed claim | a claim with a kind |
 | leaf | a claim of a title, a line and at most one markdown block: no figure, no code, no supporting claims |
 | line | the one-sentence blurb under a title. Every claim has one |
-| body | an ordered list of blocks |
-| block | a markdown chunk (a string) or a figure (an object with `type`) |
-| figure | a block to look at: `before-after`, `excerpt`, `table`, `image` or `flow` |
+| body | an ordered list of blocks: the markdown under a claim file's header |
+| block | a markdown chunk, or a figure |
+| figure | a block to look at: `before-after`, `excerpt`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one |
 | step | a supporting claim a flow names. The first is the start |
 | hop | an arrow from one step to another. Left out, the steps are joined in the order listed |

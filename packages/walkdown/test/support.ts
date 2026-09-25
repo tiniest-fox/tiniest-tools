@@ -6,18 +6,64 @@ import YAML from 'yaml'
 import { PKG_ROOT } from '../src/lib/paths.ts'
 import type { Page, View } from '../src/view/model.ts'
 
-export const FIXTURE_78 = path.join(PKG_ROOT, 'fixtures', '78', 'record.yaml')
-export const FIXTURE_INVENTED = path.join(PKG_ROOT, 'fixtures', 'invented-branching', 'record.yaml')
+export const FIXTURE_78 = path.join(PKG_ROOT, 'fixtures', 'orkestra-ts-78')
+export const FIXTURE_INVENTED = path.join(PKG_ROOT, 'fixtures', 'orkestra-ts-91')
 
 export function tmpDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), `walkdown-${prefix}-`))
 }
 
-/** A record written to a temporary file, so the loader is exercised the way the CLI does. */
-export function writeRecord(dir: string, record: unknown): string {
-  const file = path.join(dir, 'record.yaml')
-  fs.writeFileSync(file, YAML.stringify(record))
-  return file
+/**
+ * A record laid out as its folder, `<dir>/<root id>`, so the loader is exercised the way
+ * the CLI does; returns the folder. A claim with supporting claims becomes `<id>/index.md`
+ * and one without becomes `<id>.md`. Every field but `id`, `body` and `claims` goes into the
+ * header as written, so a test can write what the loader must refuse. `comment` opens the
+ * root header, as YAML comments.
+ */
+export function writeRecord(dir: string, record: LooseRecord, comment = ''): string {
+  const root = path.join(dir, record.id)
+  writeClaim(root, record, comment)
+  return root
+}
+
+// Record fields first, then a claim's in the order the reference lists them.
+const HEADER_ORDER = ['walkdown', 'commit', 'kind', 'title', 'line', 'questions', 'code']
+
+function writeClaim(folder: string, claim: LooseClaim, comment = ''): void {
+  const { body, claims } = claim
+  const rank = (key: string): number => {
+    const i = HEADER_ORDER.indexOf(key)
+    return i < 0 ? HEADER_ORDER.length : i
+  }
+  const header: Record<string, unknown> = Object.fromEntries(
+    Object.entries(claim)
+      .filter(([key]) => !['id', 'body', 'claims'].includes(key))
+      .toSorted(([a], [b]) => rank(a) - rank(b)),
+  )
+  if (claims !== undefined) header['claims'] = claims.map((c) => c.id)
+  const text = `---\n${comment}${YAML.stringify(header, { lineWidth: 0 })}---\n${(body ?? []).map(block).join('')}`
+  const file = claims === undefined ? `${folder}.md` : path.join(folder, 'index.md')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, text)
+  for (const child of claims ?? []) writeClaim(path.join(folder, child.id), child)
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** A block as the markdown that loads back to it: prose as itself, a figure as its fence. */
+function block(b: unknown): string {
+  if (!isObject(b) || typeof b['type'] !== 'string') return `\n${String(b)}\n`
+  const { type, ...rest } = b
+  const yaml = YAML.stringify(rest, { lineWidth: 0, aliasDuplicateObjects: false })
+  // A line of backticks in the YAML, as an excerpt quoting markdown has, would close a
+  // fence no longer than it.
+  const longest = Math.max(
+    0,
+    ...[...yaml.matchAll(/^ {0,3}(`{3,})/gm)].map((m) => m[1]?.length ?? 0),
+  )
+  const fence = '`'.repeat(Math.max(3, longest + 1))
+  return `\n${fence}yaml ${type}\n${yaml}${fence}\n`
 }
 
 export function git(repo: string, args: readonly string[]): string {
@@ -84,6 +130,7 @@ export interface LooseClaim {
 export interface LooseRecord extends LooseClaim {
   walkdown: number
   commit: string
+  questions?: string[]
   claims: LooseClaim[]
   notes?: unknown
 }

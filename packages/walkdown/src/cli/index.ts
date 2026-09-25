@@ -10,18 +10,22 @@ const HELP = `
 
   walkdown hunks <commit> --repo <dir> [--ids | --json]
                                  the commit's hunks, each with the id a record names
-  walkdown check <record.yaml> [--repo <dir>]
+  walkdown check <record> [--repo <dir>]
                                  is the record valid? with --repo, do its hunk ids resolve,
                                  and which hunks does nothing name (a warning)
-  walkdown read <record.yaml> [--repo <dir>]
+  walkdown read <record> [--repo <dir>]
                                  the record as text, screen by screen: the top page, then
                                  each drawer that opens from it. With --repo, folded files
                                  print their counts and numbered lines
-  walkdown build <record.yaml> --repo <dir> --out <file.html>
+  walkdown build <record> --repo <dir> --out <file.html>
                                  one self-contained page of the record, opened from disk
                                  with no network. Refuses a record check --repo refuses
   walkdown reference [--json]    every field of the record format, from the schema
+
   walkdown init <dir>            write the authoring skill into <dir>, and keep it current
+
+  A record is a folder: its index.md is the central claim, and each supporting claim
+  is a markdown file or a folder beside it. walkdown reference says how to write one.
 
   The tool assumes nothing about where anything lives: every path is yours to give.
 `

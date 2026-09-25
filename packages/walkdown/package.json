@@ -2,7 +2,7 @@
   "name": "@tiniestfox/walkdown",
   "version": "0.1.0",
   "type": "module",
-  "description": "Walk a merged change from its headline down to the hunks it touched. An agent writes one YAML record; walkdown checks it, reads it back as text by level, and builds one self-contained page.",
+  "description": "Walk a merged change from its headline down to the hunks it touched. An agent writes a record as a folder of markdown claim files; walkdown checks it, reads it back as text by level, and builds one self-contained page.",
   "license": "MIT",
   "bin": {
     "walkdown": "dist/bin/walkdown.js"

@@ -8,22 +8,22 @@ left. Replace it rather than append to it.
 
 | part | state |
 |---|---|
-| Record format | A zod schema in `src/record/schema.ts`, format version 1, with a description on every field and a `questions:` field the page never shows. A record is a tree of claims (`id`, `title`, `line`, `body`, `code`, `claims`); a body is markdown strings and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). `GLOSSARY.md` has the words |
+| Record format | A zod schema in `src/record/schema.ts`, format version 1, with a description on every field and a `questions:` field the page never shows. A record is a tree of claims (`id`, `title`, `line`, `body`, `code`, `claims`); a body is markdown strings and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). On disk it is a folder of claim files: a YAML header and a markdown body each, with figures as ```` ```yaml <type> ```` fences. `src/record/load.ts` assembles the tree and a map of where each part was written, so every problem names a file and a line. `GLOSSARY.md` has the words |
 | `hunks` | Assigns `path#n` ids from one pinned `git diff` against the first parent. Against orkestra-ts `291b2ffe` it lists 24 hunks |
 | `check` | Validates ids, anchors, flows and images, resolves hunk refs with `--repo`, and warns about hunks nothing names. A flow's steps are the claim's own supporting claims, its hops name steps, every step is reachable from the start, and a claim has one flow at most. A field the format does not name is refused by name |
-| `read` | Prints the view model page by page, headed by level and by what each page opens from, with each flow's steps in reading order, their branches and loops. It takes a YAML record only |
+| `read` | Prints the view model page by page, headed by level and by what each page opens from, with each flow's steps in reading order, their branches and loops. It takes a record folder only |
 | `build` | Writes one self-contained HTML page: the bundled script and stylesheet with the three typefaces as woff2, and one JSON element holding the record and the hunks it names, marked with the format version. The browser builds the view from it. Image figures are embedded as data URLs. Refuses a record `check --repo` reports errors for. #78 builds to about 800 KB |
 | `reference` | Markdown generated from the schema's descriptions; `--json` prints JSON Schema |
 | `init <dir>` | Writes the skill into `<dir>` and keeps it current. The skill is a stub naming the commands |
 | View model | `src/view/model.ts`. It is the contract between `read` and the renderer: every claim page (the top page, each drawer) draws its heading, its body blocks, then its supporting claims outside its flow as rows; a flow's steps are rows inside the flow, in reading order. Every row opens a drawer, to any depth. Hunk refs are resolved into files with counts and numbered lines |
-| Fixtures | `fixtures/78/record.yaml`, the walkdown of orkestra-ts #78 (`291b2ffe`): two changes and the real-trak walkthrough, each a Rail flow, all 24 hunks named. `fixtures/invented-branching/record.yaml`, invented: a flow that forks three ways, joins and loops, and a gate that forks and joins |
+| Fixtures | `fixtures/orkestra-ts-78/`, the walkdown of orkestra-ts #78 (`291b2ffe`): two changes and the real-trak walkthrough, each a Rail flow, all 24 hunks named. `fixtures/orkestra-ts-91/`, invented: a flow that forks three ways, joins and loops, and a gate that forks and joins |
 
 ## What passes
 
 Checked on 2026-09-24:
 
 - `pnpm verify` passes with zero warnings: fmt, tsc, oxlint, knip, and the tests.
-- `node bin/walkdown.ts check fixtures/78/record.yaml --repo <orkestra-ts>` prints `ok`.
+- `node bin/walkdown.ts check fixtures/orkestra-ts-78 --repo <orkestra-ts>` prints `ok`.
 - `pnpm build` emits `dist/bin/walkdown.js` and bundles the page into `dist/page/`.
 - `build` on #78 writes a page that opens from disk with the network blocked, and its
   claims, spines, close, prev/next and file folding all work.
