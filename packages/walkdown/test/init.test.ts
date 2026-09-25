@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { writeSkill } from '../src/cli/init.ts'
-import { TEMPLATES } from '../src/lib/paths.ts'
+import { PKG_ROOT, TEMPLATES } from '../src/lib/paths.ts'
 import { tmpDir } from './support.ts'
 
 describe('init', () => {
@@ -14,6 +14,11 @@ describe('init', () => {
     assert.equal(
       fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8'),
       fs.readFileSync(path.join(TEMPLATES, 'skill', 'SKILL.md'), 'utf8'),
+    )
+    assert.ok(first.written.includes('references/format.md'))
+    assert.equal(
+      fs.readFileSync(path.join(dir, 'references', 'format.md'), 'utf8'),
+      fs.readFileSync(path.join(PKG_ROOT, 'FORMAT.md'), 'utf8'),
     )
     const second = writeSkill(dir)
     assert.deepEqual(second, { dir, written: [], removed: [] })

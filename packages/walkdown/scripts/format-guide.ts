@@ -1,7 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { PKG_ROOT } from '../src/lib/paths.ts'
-import { guide } from '../src/reference/guide.ts'
+import { GUIDE_COPIES, guide } from '../src/reference/guide.ts'
 
-// Rewrites FORMAT.md from the schema and the example record. A test fails until it is run.
-fs.writeFileSync(path.join(PKG_ROOT, 'FORMAT.md'), guide())
+// Rewrites every copy of the format guide from the schema and the example record. A test
+// fails until it is run.
+const text = guide()
+for (const file of GUIDE_COPIES) {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, text)
+}

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { PKG_ROOT, TEMPLATES } from '../lib/paths.ts'
 import { loadRecord } from '../record/load.ts'
 import { fieldSections, LAYOUT } from './generate.ts'
 
@@ -12,6 +13,15 @@ import { fieldSections, LAYOUT } from './generate.ts'
  */
 
 export const EXAMPLE = fileURLToPath(new URL('./example/orkestra-ts-78', import.meta.url))
+
+/*
+ * Where `pnpm guide` writes it: FORMAT.md for this repository, and the skill's reference,
+ * which `walkdown init` ships because the skill may be installed where FORMAT.md is not.
+ */
+export const GUIDE_COPIES: readonly string[] = [
+  path.join(PKG_ROOT, 'FORMAT.md'),
+  path.join(TEMPLATES, 'skill', 'references', 'format.md'),
+]
 
 /** Every file under `dir`, `/`-joined and relative to it, in name order. */
 function filesUnder(dir: string, prefix = ''): string[] {
