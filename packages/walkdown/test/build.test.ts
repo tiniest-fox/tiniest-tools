@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { describe, it, mock } from 'node:test'
+import { build, buildPage } from '../src/cli/build.ts'
+import { hunksOf } from '../src/git/hunks.ts'
+import { readAssets } from '../src/html/page.ts'
+import { validate } from '../src/record/load.ts'
+import { PAYLOAD_FORMAT, PAYLOAD_ID, readPayload } from '../src/record/payload.ts'
+import { UsageError } from '../src/lib/errors.ts'
+import { fixtureRepo, minimalRecord, tmpDir, writeRecord } from './support.ts'
+
+/** The JSON element's attributes and text, taken back out of a built page. */
+function embedded(html: string): { attrs: string; json: string } {
+  const m = new RegExp(
+    `<script type="application/json" id="${PAYLOAD_ID}" ([^>]*)>(.*?)</script>`,
+    's',
+  ).exec(html)
+  if (m?.[1] === undefined || m[2] === undefined) throw new Error('no payload element')
+  return { attrs: m[1], json: m[2] }
+}
+
+function built(edit: (r: ReturnType<typeof minimalRecord>) => void = () => {}) {
+  const { repo, commit } = fixtureRepo()
+  const record = minimalRecord(commit)
+  edit(record)
+  const dir = tmpDir('build')
+  const file = writeRecord(dir, record)
+  const out = path.join(dir, 'out', 'page.html')
+  return { repo, commit, file, out, dir }
+}
+
+// `build` prints what `check` prints; the tests read the result, not stdout.
+const quietly = <T>(f: () => T): T => {
+  const log = mock.method(console, 'log', () => {})
+  try {
+    return f()
+  } finally {
+    log.mock.restore()
+  }
+}
+
+describe('build', () => {
+  it('writes one page whose payload parses back to the checked record and the named hunks', () => {
+    const { repo, commit, file, out } = built()
+    quietly(() => build([file, '--repo', repo, '--out', out]))
+    const html = fs.readFileSync(out, 'utf8')
+    const { attrs, json } = embedded(html)
+    assert.equal(attrs, `${PAYLOAD_FORMAT}="1"`)
+
+    const raw: unknown = JSON.parse(json)
+    const payload = readPayload(raw)
+    assert.ok(payload !== null)
+    const checked = validate(payload.record)
+    assert.ok(checked.ok)
+    assert.deepEqual(payload.record, checked.record)
+    // `a.txt#1` whole and `a.txt#2` whole, though the record slices the second.
+    const all = hunksOf(repo, commit).hunks
+    assert.deepEqual(
+      payload.hunks,
+      all.filter((h) => h.id === 'a.txt#1' || h.id === 'a.txt#2'),
+    )
+    assert.ok(all.length > payload.hunks.length)
+  })
+
+  it('inlines the script and stylesheet, and links nothing', () => {
+    const { repo, file, out } = built()
+    quietly(() => build([file, '--repo', repo, '--out', out]))
+    const html = fs.readFileSync(out, 'utf8')
+    const assets = readAssets()
+    assert.ok(html.includes(assets.style.slice(0, 200)))
+    assert.ok(html.includes(assets.script.slice(0, 200)))
+    assert.match(assets.style, /font-family:'Fraunces'/)
+    assert.match(assets.style, /font-family:'Instrument Sans'/)
+    assert.match(assets.style, /font-family:'JetBrains Mono'/)
+    assert.doesNotMatch(html, /(src|href)=["']?https?:|url\(["']?https?:/)
+  })
+
+  it('keeps `</script` in a record from ending the payload early', () => {
+    const { repo, file, out } = built((r) => {
+      r.title = 'Ends </script><!-- here'
+    })
+    quietly(() => build([file, '--repo', repo, '--out', out]))
+    const html = fs.readFileSync(out, 'utf8')
+    const raw: unknown = JSON.parse(embedded(html).json)
+    assert.equal(readPayload(raw)?.record.title, 'Ends </script><!-- here')
+    assert.match(html, /<title>Ends &lt;\/script&gt;&lt;!-- here<\/title>/)
+  })
+
+  it('embeds an image figure, so the page still shows it after the record’s directory is gone', () => {
+    const { repo, file, out, dir } = built((r) => {
+      const one = r.claims[0]
+      if (one !== undefined) one.body = [{ type: 'image', src: 'shot.png', alt: 'A shot' }]
+    })
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
+    fs.writeFileSync(path.join(dir, 'shot.png'), bytes)
+    const page = path.join(tmpDir('elsewhere'), 'page.html')
+    quietly(() => build([file, '--repo', repo, '--out', page]))
+    fs.rmSync(dir, { recursive: true })
+    assert.ok(!fs.existsSync(out))
+    const raw: unknown = JSON.parse(embedded(fs.readFileSync(page, 'utf8')).json)
+    const block = readPayload(raw)?.record.claims[0]?.body?.[0]
+    assert.ok(typeof block === 'object' && block.type === 'image')
+    assert.equal(block.src, `data:image/png;base64,${bytes.toString('base64')}`)
+  })
+
+  it('names the usage when a flag is missing, and writes nothing', () => {
+    const { repo, file, out } = built()
+    assert.throws(() => build([file, '--repo', repo]), UsageError)
+    assert.throws(() => build([file, '--out', out]), UsageError)
+    assert.throws(() => build(['--repo', repo, '--out', out]), /walkdown build <record.yaml>/)
+    assert.equal(fs.existsSync(out), false)
+  })
+
+  it('refuses a record `check --repo` reports errors for, and writes nothing', () => {
+    const { repo, file, out } = built((r) => {
+      r.claims[0]?.claims?.[0]?.code?.push('a.txt#9')
+    })
+    assert.throws(
+      () => quietly(() => build([file, '--repo', repo, '--out', out])),
+      /does not check; nothing built/,
+    )
+    assert.equal(fs.existsSync(out), false)
+  })
+
+  it('says how to bundle the page when it is missing, and writes nothing', () => {
+    const { repo, file, out, dir } = built()
+    assert.throws(
+      () => buildPage({ file, repo, out, assets: path.join(dir, 'no-bundle') }),
+      /the page is not bundled: .*page\.js is missing\. Run `pnpm bundle`/,
+    )
+    assert.equal(fs.existsSync(out), false)
+  })
+})
+
+describe('the payload reader', () => {
+  it('refuses what is not a payload of this format', () => {
+    const { commit } = fixtureRepo()
+    const record = minimalRecord(commit)
+    assert.ok(readPayload({ record, hunks: [] }) !== null)
+    assert.equal(readPayload({ record: { ...record, walkdown: 2 }, hunks: [] }), null)
+    assert.equal(readPayload({ record, hunks: [{ id: 'a' }] }), null)
+    assert.equal(readPayload([]), null)
+  })
+})

@@ -1,0 +1,192 @@
+# INVENTED. Not the walkdown of a real change. Written for the flow round
+# (.atelier/2026-09/flow/) in #78's voice, so a flow that forks, joins and loops can be
+# built, read and looked at. None of it describes real code.
+#
+# `commit` is a real commit of this repository (walkdown's first) only so that
+# `check --repo .` and `build --repo .` resolve it. The record names no code, so every hunk
+# of that commit is reported uncovered, as a warning.
+walkdown: 1
+id: orkestra-ts-91
+commit: dc0b8af35c4771062449799d6d3c5460ef807606
+title: A turn’s envelope decides where the step goes next
+line: >-
+  Invented, in #78’s voice, so a flow that forks, joins and loops can be seen. None of it
+  is a real change.
+body:
+  - |-
+    **Invented.** This record exists to exercise the flow figure. The route a turn takes
+    after it ends forks three ways, two of the ways come back, and the finishing gate forks
+    and joins again.
+claims:
+  - id: envelope
+    title: Every turn ends in one of three envelopes
+    line: >-
+      The agent’s last fenced block is read as the envelope, and nothing else in the output
+      is.
+    claims:
+      - id: envelope.read
+        title: Only the last `json` fence is read
+        line: >-
+          A fence quoted earlier in the output, in a code sample or an error, is never taken
+          for the envelope.
+      - id: envelope.none
+        title: An output with no envelope is refused, not filed empty
+        line: >-
+          Before, a turn that forgot its envelope filed an artifact with no sections, and the
+          next step read nothing.
+
+  - id: route
+    title: "The envelope routes the step: to the gate, to a person, or to a hold"
+    line: >-
+      Three ways out of a turn, and two of them come back. Questions return to the same step
+      as a new turn; a hold that is skipped joins the gate with the artifact.
+    body:
+      - |-
+        The step runs a turn, the envelope is checked, and what it holds decides the way on.
+        Two claims sit outside the flow because they happen on every hop, not at one.
+      - type: flow
+        steps:
+          - route.turn
+          - route.parse
+          - route.artifact
+          - route.questions
+          - route.stuck
+          - route.answer
+          - route.decide
+          - route.gate
+          - route.next
+        hops:
+          - {from: route.turn, to: route.parse}
+          - {from: route.parse, to: route.artifact, label: artifact}
+          - {from: route.parse, to: route.questions, label: questions}
+          - {from: route.parse, to: route.stuck, label: stuck}
+          - {from: route.questions, to: route.answer}
+          - {from: route.answer, to: route.turn, label: next turn}
+          - {from: route.stuck, to: route.decide}
+          - {from: route.artifact, to: route.gate}
+          - {from: route.decide, to: route.gate, label: skip}
+          - {from: route.gate, to: route.next}
+    claims:
+      - id: route.turn
+        title: The step runs a turn
+        line: >-
+          One session per step. A turn that follows answers resumes it, so the agent keeps
+          what it read before it asked.
+      - id: route.parse
+        title: The envelope is checked against the step’s contract
+        line: >-
+          Every required section present, every question with options, every `stuck` with
+          its four fields. A failed check is a refusal the agent sees, not a crash.
+      - id: route.artifact
+        title: An artifact is filed as the step’s document
+        line: Sections by title, with requirements and corrections riding beside them.
+      - id: route.questions
+        title: Questions stop the step in front of a person
+        line: Each question with its options drawn as choices, the recommended one marked.
+      - id: route.stuck
+        title: Stuck holds the trak, and nothing is planned from it
+        line: What was tried, what happened, and the agent’s guess at why.
+      - id: route.answer
+        title: The answers go back to the same session as the next turn
+      - id: route.decide
+        title: "A person reads the stuck account and decides: retry, skip or abandon"
+        line: >-
+          Retry and abandon are not drawn here; skip files the step with no document and
+          joins the gate.
+      - id: route.gate
+        title: The finishing gate decides whether the step closes
+        line: >-
+          `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.
+        body:
+          - type: flow
+            steps: [gate.checks, gate.approve, gate.back, gate.close]
+            hops:
+              - {from: gate.checks, to: gate.approve, label: approve}
+              - {from: gate.checks, to: gate.back, label: send back}
+              - {from: gate.approve, to: gate.close}
+              - {from: gate.back, to: gate.close}
+        claims:
+          - id: gate.checks
+            title: The gate’s checks run over what was filed
+            line: "`pnpm verify`, then the contract’s own checks."
+          - id: gate.approve
+            title: Approve closes the step
+          - id: gate.back
+            title: Send it back reopens the step with the reason as a correction
+            line: The correction is read by the next turn before anything else.
+          - id: gate.close
+            title: The step closes and its document is final
+          - id: gate.audit
+            title: Every gate decision is kept with who made it
+            line: >-
+              Approve and Send it back both name the person, whichever way the flow went.
+      - id: route.next
+        title: The next step in the plan starts
+        line: Or, after the last step, the trak finishes.
+      - id: route.log
+        title: Every route taken is written to the log as `StepRouted`
+        line: >-
+          Which envelope, which way it went, and the turn it came from. Not a step: it
+          happens on every hop.
+      - id: route.view
+        title: The trak view shows which way each step went
+
+  - id: stored
+    title: Nothing about the log’s shape changes
+    line: The three envelopes were already events; only what happens after them moved.
+    body:
+      - "`TurnFinished` still carries the envelope as written. `projection.ts` reads it exactly as before."
+
+notes:
+  - id: d.last
+    kind: decision
+    on: [envelope.read]
+    title: Read the last fence, not the first
+    body: |
+      An agent quotes code while it works; the envelope is what it ends on.
+
+      **Set aside:**
+      - A sentinel line before the envelope — agents forget it.
+
+      **Gives up.** An envelope followed by a stray fence is missed.
+  - id: w.loop
+    kind: warning
+    on: [route.answer, route.turn]
+    title: A step that keeps asking never reaches the gate
+    body: |
+      **Where it hides.** Between questions and answers: nothing counts the rounds.
+
+      **How you notice.** The trak sits on the same step for a day.
+
+      Not covered by any test.
+  - id: o.retry
+    kind: open
+    on: [route.decide]
+    title: Whether retry should start a fresh session
+    body: |
+      Nobody has decided.
+
+      **Settled by.** The first stuck step someone retries.
+  - id: dr.gate
+    kind: drift
+    on: [route.gate]
+    title: The gate was planned to run checks before filing
+    body: |
+      **Planned.** Checks before the document is filed.
+
+      **Shipped.** Checks after, over what was filed.
+  - id: d.skip
+    kind: decision
+    on: [route.decide, route.gate]
+    title: A skipped step joins the gate like any other
+    body: So `auto` can close it and `manual` still stops on it.
+  - id: i.session
+    kind: info
+    on: [route.turn]
+    title: Sessions are per step, not per trak
+    body: Already true before this change.
+  - id: i.log
+    kind: info
+    on: [route.log]
+    title: "`StepRouted` is new"
+    body: Older traks have no route events; the view infers the way from the envelope.

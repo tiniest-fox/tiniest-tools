@@ -4,9 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import YAML from 'yaml'
 import { PKG_ROOT } from '../src/lib/paths.ts'
-import type { Screen, View } from '../src/view/model.ts'
+import type { Page, View } from '../src/view/model.ts'
 
 export const FIXTURE_78 = path.join(PKG_ROOT, 'fixtures', '78', 'record.yaml')
+export const FIXTURE_INVENTED = path.join(PKG_ROOT, 'fixtures', 'invented-branching', 'record.yaml')
 
 export function tmpDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), `walkdown-${prefix}-`))
@@ -70,14 +71,13 @@ export function fixtureRepo(): { repo: string; commit: string } {
  * and needs no assertion. It is deliberately looser than the schema — a test writes what
  * the schema must refuse.
  */
-export interface LooseItem {
+export interface LooseClaim {
   id: string
   title: string
-  kind?: string
-  items?: LooseItem[]
-  hunks?: string[]
-  when?: Record<string, string>
-  detail?: Record<string, unknown>[]
+  line?: string
+  body?: unknown[]
+  code?: string[]
+  claims?: LooseClaim[]
 }
 
 export interface LooseNote {
@@ -86,20 +86,16 @@ export interface LooseNote {
   on: string[]
   title: string
   body?: string
+  chosen?: string
+  plan?: string
+  settles?: string
 }
 
-export interface LooseRecord {
+export interface LooseRecord extends LooseClaim {
   walkdown: number
-  id: string
   commit: string
-  title: string
-  headline: { before: string; after: string }
-  kind: string
-  items: LooseItem[]
+  claims: LooseClaim[]
   notes: LooseNote[]
-  edges?: [string, string][]
-  axes?: Record<string, string[]>
-  exposes?: Record<string, unknown>[]
 }
 
 /** The smallest record `check` accepts, with room to break it. */
@@ -109,20 +105,16 @@ export function minimalRecord(commit: string): LooseRecord {
     id: 'r',
     commit,
     title: 'A change',
-    headline: { before: 'was', after: 'is' },
-    kind: 'flow',
-    items: [
+    claims: [
       {
         id: 'one',
-        title: 'Stage one',
-        kind: 'sections',
-        items: [{ id: 'one.a', title: 'Step a', hunks: ['a.txt#1'] }],
+        title: 'Claim one',
+        claims: [{ id: 'one.a', title: 'Step a', code: ['a.txt#1'] }],
       },
       {
         id: 'two',
-        title: 'Stage two',
-        kind: 'sections',
-        items: [{ id: 'two.a', title: 'Step b', hunks: ['a.txt#2:1-3'] }],
+        title: 'Claim two',
+        claims: [{ id: 'two.a', title: 'Step b', code: ['a.txt#2:1-3'] }],
       },
     ],
     notes: [{ id: 'n1', kind: 'info', on: ['one.a'], title: 'Note', body: 'Body.' }],
@@ -138,9 +130,9 @@ export function at<T>(list: readonly T[], index: number): T {
   return found
 }
 
-export function screen(view: View, id: string): Screen {
-  const found = view.screens.find((s) => s.id === id)
+export function page(view: View, id: string): Page {
+  const found = view.pages.find((p) => p.id === id)
   if (found === undefined)
-    throw new Error(`no screen ${id}; have ${view.screens.map((s) => s.id).join(', ')}`)
+    throw new Error(`no page ${id}; have ${view.pages.map((p) => p.id).join(', ')}`)
   return found
 }

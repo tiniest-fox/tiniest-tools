@@ -1,8 +1,8 @@
 #!/bin/bash
 # ---
 # description: >
-#   Runs everything `pnpm verify` runs — formatting, types, lint, dead code and
-#   tests — stopping at the first failure. Attach to any step that changed files.
+#   Runs everything `pnpm verify` runs — formatting, types, lint, dead code, the
+#   page bundle and tests — stopping at the first failure. Attach to any step that changed files.
 #   It names each stage as it starts and again when it passes; on failure it adds
 #   the failing command's own output and nothing else.
 # timeout_seconds: 300
@@ -43,7 +43,7 @@ stage() {
   exit 1
 }
 
-want='pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm test'
+want='pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm bundle && pnpm test'
 got=$(node -p "require('./package.json').scripts.verify" 2>/dev/null)
 if [ "$got" != "$want" ]; then
   printf 'This check is out of date — package.json `verify` no longer runs what it ran.\n\n'
@@ -56,4 +56,5 @@ stage pnpm fmt:check
 stage pnpm check
 stage pnpm lint
 stage pnpm knip --no-config-hints
+stage pnpm bundle
 stage pnpm test

@@ -1,98 +1,152 @@
-import type { Block, Headline, Item, Note, NoteKind, Walkdown } from '../record/schema.ts'
-import { NOTE_KINDS } from '../record/schema.ts'
-import type { HunkRef } from '../record/walk.ts'
-import { descendants, hasGrandchildren, hunkRefsOf, parseHunkRef } from '../record/walk.ts'
+import type { Hunk } from '../git/resolve.ts'
+import { indexHunks, resolveRef } from '../git/resolve.ts'
+import { flowGraph } from '../record/flow.ts'
+import type { Claim, Figure, Note, NoteKind, Walkdown } from '../record/schema.ts'
+import { NOTE_KINDS } from '../record/vocabulary.ts'
+import { flowOf, parseHunkRef } from '../record/walk.ts'
 
 /*
- * The view model: record → screens → rows. `read` prints it and the renderer draws it,
- * so the levels the crit reads are the levels a person clicks through. Nothing here
- * knows what anything looks like; it knows what opens from where.
+ * The view model: record → pages → rows. `read` prints it and the renderer draws it, so
+ * what the crit reads is what a person clicks through. Nothing here knows what anything
+ * looks like; it knows what opens from where, and in what order.
  *
- * One rule places every element, and it is the same at every depth. The children of an
- * element are treated alike: they are all **cards** when any of them has grandchildren,
- * and all **stages** otherwise.
+ * One rule at every depth. A **claim page** — the top page, or a drawer — draws its
+ * claim's heading, its body blocks in order, then the supporting claims that are not steps
+ * of its flow as **rows**. A flow block draws its steps as rows inside the flow, where the
+ * block sits. Every row opens a drawer for its claim, which is a claim page one level
+ * down. Nothing is drawn open in place: a claim with no supporting claims is still a row.
  *
- *   - a card opens a **page** of its own — a change inside a bundle, a walkthrough beside
- *     two changes, a hop that holds a sub-flow;
- *   - a stage is drawn in place on its parent's page, with its children as one-line
- *     **rows**; a stage with no children has no rows, and its detail is drawn in place;
- *   - a row opens a **popout** over the page: the element's detail, its notes and its
- *     folded hunks, with previous and next through every row on that page.
+ * A row and a drawer are addressed by the claim's `id`, which the author wrote, is unique
+ * and survives reordering. A drawer is `drawer:<id>`.
  *
- * Alike rather than each by its own depth, because a bundle usually mixes depths — a
- * two-level flow beside a flat list — and drawing one child inline between two cards
- * would make the shallow change read as part of the deep one.
- *
- * A page also opens its own `pages:` and one notes page per kind that has a note anchored
- * inside it. A note anchored inside a card's subtree belongs to that card's page.
+ * Reading order is a flow's steps by rank, then the rows outside it in the order written.
+ * "Step n of N", prev and next in a drawer, and `read` all follow it. The flow's order,
+ * ranks and loops are worked out here so `read` prints what the page shows; where a
+ * station sits on the map is the page's.
  */
 
-export type ScreenKind = 'top' | 'page' | 'popout' | 'own' | 'notes'
+export type PageKind = 'top' | 'drawer'
 
 export interface Link {
-  readonly screen: string
+  readonly page: string
   readonly title: string
 }
 
-export interface ExposesLink {
-  readonly group: string
-  readonly where: string | null
-  readonly what: string
-  readonly none: boolean
-  readonly opens: Link | null
+/** How many notes of one kind are anchored on a claim. Only kinds present are listed. */
+export interface NoteCount {
+  readonly kind: NoteKind
+  readonly count: number
 }
 
+/** One line of a hunk, numbered in the column it belongs to: `-` has no new line, `+` no old. */
+export interface HunkLine {
+  readonly kind: 'context' | 'added' | 'removed'
+  readonly old: number | null
+  readonly new: number | null
+  /** Without its ` `, `+` or `-` prefix. */
+  readonly text: string
+}
+
+/**
+ * A hunk a record names, as far as it could be read: not at all without the commit's
+ * hunks, a reason when the reference does not resolve, its lines when it does.
+ */
+export type FoldedHunk =
+  | { readonly state: 'unread'; readonly ref: string }
+  | { readonly state: 'missing'; readonly ref: string; readonly reason: string }
+  | {
+      readonly state: 'read'
+      readonly ref: string
+      readonly header: string
+      readonly lines: readonly HunkLine[]
+    }
+
+/** A claim's code, gathered by file. */
+export interface FileChange {
+  readonly path: string
+  /** Over the lines shown, so a slice counts only what it keeps. Undefined without hunks. */
+  readonly counts: { readonly added: number; readonly removed: number } | undefined
+  readonly hunks: readonly FoldedHunk[]
+}
+
+/** A claim drawn closed: what it says, what it carries, and the page it opens. */
 export interface Row {
+  /** The claim's id, which is also its address. */
   readonly id: string
   readonly title: string
   readonly line: string | null
-  readonly here: string | null
-  readonly notes: number
-  readonly warning: boolean
+  /** In `NOTE_KINDS` order, so a row's evidence always reads the same way round. */
+  readonly notes: readonly NoteCount[]
+  /** Distinct files the claim's code touches. */
   readonly files: number
   readonly opens: string
 }
 
-export interface Stage {
-  readonly id: string
-  readonly title: string
-  readonly line: string | null
-  readonly here: string | null
-  readonly blocks: readonly Block[]
-  readonly hunks: readonly HunkRef[]
-  readonly notes: readonly Note[]
-  readonly rows: readonly Row[]
+/** A hop out of a step, as the step lists it. */
+export interface StepHop {
+  readonly to: string
+  /** The target's place in reading order. */
+  readonly n: number
+  readonly label: string | null
+  readonly back: boolean
 }
 
-export interface Card {
-  readonly id: string
-  readonly title: string
-  readonly line: string | null
-  readonly files: number
-  readonly stages: number
-  readonly notes: number
-  readonly warnings: number
-  readonly opens: string
+/** A step of a flow: its row, where it falls in reading order, and where it goes next. */
+export interface Step {
+  readonly row: Row
+  /** 1-based, in reading order: "Step n of N". */
+  readonly n: number
+  readonly rank: number
+  /** The label on the one forward hop into this step, if it has exactly one. */
+  readonly branch: string | null
+  readonly next: readonly StepHop[]
 }
 
-export interface Screen {
+export interface FlowHop {
+  readonly from: string
+  readonly to: string
+  readonly label: string | null
+  readonly back: boolean
+}
+
+export interface FlowView {
+  /** In reading order. */
+  readonly steps: readonly Step[]
+  readonly hops: readonly FlowHop[]
+  /** No fork, no join and no loop: drawn as Rail. Anything else is drawn as Split. */
+  readonly straight: boolean
+}
+
+/**
+ * A body block as a page draws it. Markdown and the figures other than a flow are the
+ * record's own, passed through; a flow is resolved into its steps.
+ */
+export type BodyBlock =
+  | { readonly kind: 'markdown'; readonly text: string }
+  | { readonly kind: 'figure'; readonly figure: Exclude<Figure, { type: 'flow' }> }
+  | { readonly kind: 'flow'; readonly flow: FlowView }
+
+export interface Page {
   readonly id: string
-  readonly kind: ScreenKind
+  /** The claim's id. */
+  readonly address: string
+  readonly kind: PageKind
+  /** 0 on the top page and one more for each drawer opened over it. Unbounded. */
   readonly level: number
-  readonly parent: string | null
+  /** The page this one opens from, for the stack beneath a drawer. */
+  readonly parent: Link | null
+  /** The row that opens this page, as drawn where it opens from. Null on the top page. */
+  readonly row: Row | null
   readonly title: string
   readonly line: string | null
-  readonly here: string | null
-  readonly headline: Headline | null
-  readonly exposes: readonly ExposesLink[]
-  /** The element's own detail: the lead of a page, the body of a popout or own page. */
-  readonly blocks: readonly Block[]
-  readonly cards: readonly Card[]
-  readonly stages: readonly Stage[]
-  readonly hunks: readonly HunkRef[]
+  readonly body: readonly BodyBlock[]
+  /** The supporting claims that are not steps of the flow, in the order written. */
+  readonly rows: readonly Row[]
+  /** Whether the body has a flow, so `rows` are the ones outside it. */
+  readonly flowed: boolean
   readonly notes: readonly Note[]
-  /** Own pages and notes pages, opened over this one. */
-  readonly pages: readonly Link[]
+  readonly files: readonly FileChange[]
+  /** The neighbours in the parent page's reading order. */
   readonly prev: Link | null
   readonly next: Link | null
 }
@@ -101,259 +155,196 @@ export interface View {
   readonly title: string
   readonly commit: string
   readonly questions: readonly string[]
-  /** The top page first, then every screen in reading order: a page, its popouts, its pages. */
-  readonly screens: readonly Screen[]
-}
-
-export const KIND_TITLE: Readonly<Record<NoteKind, string>> = {
-  decision: 'What was chosen, and what it gives up',
-  drift: 'Where it moved from the plan',
-  open: 'What is left unfinished',
-  warning: 'What to look out for',
-  info: 'Worth knowing',
+  /** The top page first, then each page's drawers in its reading order, depth first. */
+  readonly pages: readonly Page[]
 }
 
 export const TOP = 'top'
-export const popoutId = (item: string): string => `popout:${item}`
-export const pageId = (item: string): string => `page:${item}`
-export const ownId = (item: string, page: string): string => `own:${item}:${page}`
-export const notesId = (item: string, kind: NoteKind): string => `notes:${item}:${kind}`
+export const drawerId = (claim: string): string => `drawer:${claim}`
 
-const EMPTY: Pick<
-  Screen,
-  | 'headline'
-  | 'exposes'
-  | 'cards'
-  | 'stages'
-  | 'hunks'
-  | 'notes'
-  | 'pages'
-  | 'prev'
-  | 'next'
-  | 'line'
-  | 'here'
-> = {
-  line: null,
-  here: null,
-  headline: null,
-  exposes: [],
-  cards: [],
-  stages: [],
-  hunks: [],
-  notes: [],
-  pages: [],
-  prev: null,
-  next: null,
-}
-
-const filesOf = (items: readonly Item[]): number =>
-  new Set(items.flatMap(hunkRefsOf).map((r) => parseHunkRef(r).file)).size
-
-const asCards = (item: Item): boolean => (item.items ?? []).some(hasGrandchildren)
-
-/** What every screen needs to reach: the notes, where each element opens, and the output. */
+/** What every page needs to reach: the notes, the hunks, and the output. */
 interface Build {
   readonly notes: readonly Note[]
-  readonly screenOf: ReadonlyMap<string, string>
-  readonly titleOf: ReadonlyMap<string, string>
-  readonly screens: Screen[]
+  /** `null` when no commit's hunks were given: files list their refs, unread. */
+  readonly hunks: ReadonlyMap<string, Hunk> | null
+  readonly pages: Page[]
 }
 
-/**
- * Where each element is reached, worked out before any screen is built, because an
- * `exposes` row on the top page may open a popout three screens down.
- */
-function place(item: Item, screen: string, into: Map<string, string>): void {
-  const cards = asCards(item)
-  for (const child of item.items ?? []) {
-    if (cards) {
-      into.set(child.id, pageId(child.id))
-      place(child, pageId(child.id), into)
-    } else {
-      into.set(child.id, screen)
-      for (const g of child.items ?? []) into.set(g.id, popoutId(g.id))
-    }
-  }
-}
-
-export function buildView(record: Walkdown): View {
-  const screenOf = new Map<string, string>([[record.id, TOP]])
-  place(record, TOP, screenOf)
+/** The view of a checked record, with its hunk refs resolved against `hunks` when given. */
+export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View {
   const build: Build = {
     notes: record.notes ?? [],
-    screenOf,
-    titleOf: new Map([record, ...descendants(record)].map((i) => [i.id, i.title])),
-    screens: [],
+    hunks: hunks === null ? null : indexHunks(hunks),
+    pages: [],
   }
-  buildScreen(build, record, { id: TOP, kind: 'top', level: 0, parent: null })
+  buildPage(build, record, {
+    id: TOP,
+    kind: 'top',
+    level: 0,
+    parent: null,
+    row: null,
+    prev: null,
+    next: null,
+  })
   return {
     title: record.title,
     commit: record.commit,
     questions: record.questions ?? [],
-    screens: build.screens,
+    pages: build.pages,
   }
 }
 
 const anchored = (b: Build, id: string): Note[] => b.notes.filter((n) => n.on.includes(id))
 
-function exposesOf(b: Build, item: Item): ExposesLink[] {
-  return (item.exposes ?? []).map((row) => ({
-    group: row.group,
-    where: row.where ?? null,
-    what: row.what,
-    none: row.none ?? false,
-    opens:
-      row.opens === undefined
-        ? null
-        : {
-            screen: b.screenOf.get(row.opens) ?? TOP,
-            title: b.titleOf.get(row.opens) ?? row.opens,
-          },
-  }))
-}
-
-function cardOf(b: Build, child: Item): Card {
-  const inside = [child, ...descendants(child)]
-  const within = b.notes.filter((n) => n.on.some((on) => inside.some((i) => i.id === on)))
-  return {
-    id: child.id,
-    title: child.title,
-    line: child.line ?? null,
-    files: filesOf(inside),
-    stages: child.items?.length ?? 0,
-    notes: within.length,
-    warnings: within.filter((n) => n.kind === 'warning').length,
-    opens: pageId(child.id),
+/**
+ * A hunk's lines from `from` on, numbered. The first line's numbers are the hunk's
+ * starts advanced over the lines the slice skips, per column: a `-` line moves only the
+ * old count and a `+` line only the new, so a slice's numbers are not `start + from - 1`.
+ */
+function numbered(hunk: Hunk, from: number, lines: readonly string[]): HunkLine[] {
+  let old = hunk.oldStart
+  let now = hunk.newStart
+  for (const skipped of hunk.lines.slice(0, from - 1)) {
+    if (!skipped.startsWith('+')) old += 1
+    if (!skipped.startsWith('-')) now += 1
   }
+  return lines.map((raw): HunkLine => {
+    const text = raw.slice(1)
+    if (raw.startsWith('+')) return { kind: 'added', old: null, new: now++, text }
+    if (raw.startsWith('-')) return { kind: 'removed', old: old++, new: null, text }
+    return { kind: 'context', old: old++, new: now++, text }
+  })
 }
 
-function rowOf(b: Build, g: Item): Row {
-  const on = anchored(b, g.id)
-  return {
-    id: g.id,
-    title: g.title,
-    line: g.line ?? null,
-    here: g.here ?? null,
-    notes: on.length,
-    warning: on.some((n) => n.kind === 'warning'),
-    files: filesOf([g]),
-    opens: popoutId(g.id),
+function fold(b: Build, raw: string): FoldedHunk {
+  if (b.hunks === null) return { state: 'unread', ref: raw }
+  const ref = parseHunkRef(raw)
+  const found = resolveRef(b.hunks, ref.id, ref.slice)
+  if (!found.ok) return { state: 'missing', ref: raw, reason: found.reason }
+  const { hunk, from, lines } = found.extract
+  return { state: 'read', ref: raw, header: hunk.header, lines: numbered(hunk, from, lines) }
+}
+
+/** A claim's code, by file in the order first named. */
+function filesOf(b: Build, claim: Claim): FileChange[] {
+  const byPath = new Map<string, FoldedHunk[]>()
+  for (const raw of claim.code ?? []) {
+    const path = parseHunkRef(raw).file
+    byPath.set(path, [...(byPath.get(path) ?? []), fold(b, raw)])
   }
+  return [...byPath].map(([path, hunks]) => {
+    const shown = hunks.flatMap((h) => (h.state === 'read' ? h.lines : []))
+    return {
+      path,
+      counts:
+        b.hunks === null
+          ? undefined
+          : {
+              added: shown.filter((l) => l.kind === 'added').length,
+              removed: shown.filter((l) => l.kind === 'removed').length,
+            },
+      hunks,
+    }
+  })
 }
 
-function stageOf(b: Build, child: Item): Stage {
+function rowOf(b: Build, claim: Claim): Row {
+  const on = anchored(b, claim.id)
   return {
-    id: child.id,
-    title: child.title,
-    line: child.line ?? null,
-    here: child.here ?? null,
-    blocks: child.detail ?? [],
-    hunks: hunkRefsOf(child).map(parseHunkRef),
-    notes: anchored(b, child.id),
-    rows: (child.items ?? []).map((g) => rowOf(b, g)),
+    id: claim.id,
+    title: claim.title,
+    line: claim.line ?? null,
+    notes: NOTE_KINDS.map((kind) => ({
+      kind,
+      count: on.filter((n) => n.kind === kind).length,
+    })).filter((c) => c.count > 0),
+    files: new Set((claim.code ?? []).map((r) => parseHunkRef(r).file)).size,
+    opens: drawerId(claim.id),
   }
 }
 
 /**
- * The notes a page collects: anchored to the element itself or to anything under it that
- * does not sit inside a card, plus record-wide notes (`on: []`) at the top.
+ * A claim's flow resolved against its supporting claims, or null without one. A step
+ * that names no supporting claim is dropped: `check` refuses it, and the view is also
+ * built from records nothing checked.
  */
-function collected(b: Build, item: Item, cards: readonly Card[], top: boolean): Note[] {
-  const inCards = new Set(
-    (item.items ?? [])
-      .filter((c) => cards.some((card) => card.id === c.id))
-      .flatMap((c) => [c, ...descendants(c)].map((x) => x.id)),
-  )
-  const own = new Set([item, ...descendants(item)].map((i) => i.id).filter((i) => !inCards.has(i)))
-  return b.notes.filter((n) => n.on.some((on) => own.has(on)) || (top && n.on.length === 0))
+function flowView(b: Build, claim: Claim): FlowView | null {
+  const found = flowOf(claim)
+  if (found === null) return null
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  const known = [...new Set(found.flow.steps.filter((id) => byId.has(id)))]
+  const graph = flowGraph({ ...found.flow, steps: known })
+  const n = new Map(graph.order.map((id, i) => [id, i + 1]))
+  const steps = graph.order.flatMap((id): Step[] => {
+    const c = byId.get(id)
+    if (c === undefined) return []
+    const into = graph.hops.filter((h) => h.to === id && !h.back)
+    return [
+      {
+        row: rowOf(b, c),
+        n: n.get(id) ?? 0,
+        rank: graph.rank.get(id) ?? 0,
+        branch: into.length === 1 ? (into[0]?.label ?? null) : null,
+        next: graph.hops
+          .filter((h) => h.from === id)
+          .map((h) => ({ to: h.to, n: n.get(h.to) ?? 0, label: h.label, back: h.back })),
+      },
+    ]
+  })
+  return { steps, hops: graph.hops, straight: graph.straight }
 }
 
-/** Where a screen sits: its id, what it is, how deep, and what it opens from. */
+/** Where a page sits: its id, what it is, how deep, and what it opens from. */
 interface At {
   readonly id: string
-  readonly kind: ScreenKind
+  readonly kind: PageKind
   readonly level: number
-  readonly parent: string | null
+  readonly parent: Link | null
+  readonly row: Row | null
+  readonly prev: Link | null
+  readonly next: Link | null
 }
 
-function buildScreen(b: Build, item: Item, at: At): void {
-  const { id, kind, level } = at
-  const children = item.items ?? []
-  const cards = asCards(item) ? children.map((c) => cardOf(b, c)) : []
-  const stages = asCards(item) ? [] : children.map((c) => stageOf(b, c))
-  const top = kind === 'top'
+function buildPage(b: Build, claim: Claim, at: At): void {
+  const top = at.kind === 'top'
+  const flow = flowView(b, claim)
+  const inFlow = new Set(flow?.steps.map((s) => s.row.id))
+  const outside = (claim.claims ?? []).filter((c) => !inFlow.has(c.id))
+  const rows = outside.map((c) => rowOf(b, c))
+  const body = (claim.body ?? []).map((block): BodyBlock => {
+    if (typeof block === 'string') return { kind: 'markdown', text: block }
+    if (block.type !== 'flow') return { kind: 'figure', figure: block }
+    // A second flow is refused by `check`; unchecked, every flow block draws the first.
+    return { kind: 'flow', flow: flow ?? { steps: [], hops: [], straight: true } }
+  })
 
-  const notes = collected(b, item, cards, top)
-  const kindsHere = NOTE_KINDS.filter((k) => notes.some((n) => n.kind === k))
-  const pages: Link[] = [
-    ...(item.pages ?? []).map((p) => ({ screen: ownId(item.id, p.id), title: p.title })),
-    ...kindsHere.map((k) => ({ screen: notesId(item.id, k), title: KIND_TITLE[k] })),
-  ]
-
-  b.screens.push({
-    ...EMPTY,
+  b.pages.push({
     ...at,
-    title: item.title,
-    line: item.line ?? null,
-    here: item.here ?? null,
-    headline: item.headline ?? null,
-    exposes: exposesOf(b, item),
-    blocks: item.detail ?? [],
-    cards,
-    stages,
-    hunks: hunkRefsOf(item).map(parseHunkRef),
-    notes: [...anchored(b, item.id), ...(top ? b.notes.filter((n) => n.on.length === 0) : [])],
-    pages,
+    address: claim.id,
+    title: claim.title,
+    line: claim.line ?? null,
+    body,
+    rows,
+    flowed: flow !== null,
+    notes: [...anchored(b, claim.id), ...(top ? b.notes.filter((n) => n.on.length === 0) : [])],
+    files: filesOf(b, claim),
   })
 
-  const leaves = stages.flatMap((_, i) => children[i]?.items ?? [])
-  const rows = stages.flatMap((s) => s.rows)
-  leaves.forEach((leaf, i) => {
-    const before = rows[i - 1]
-    const after = rows[i + 1]
-    b.screens.push({
-      ...EMPTY,
-      id: popoutId(leaf.id),
-      kind: 'popout',
-      level: level + 1,
-      parent: id,
-      title: leaf.title,
-      line: leaf.line ?? null,
-      here: leaf.here ?? null,
-      blocks: leaf.detail ?? [],
-      hunks: hunkRefsOf(leaf).map(parseHunkRef),
-      notes: anchored(b, leaf.id),
-      prev: before === undefined ? null : { screen: before.opens, title: before.title },
-      next: after === undefined ? null : { screen: after.opens, title: after.title },
-    })
-  })
-
-  for (const page of item.pages ?? []) {
-    b.screens.push({
-      ...EMPTY,
-      id: ownId(item.id, page.id),
-      kind: 'own',
-      level: level + 1,
-      parent: id,
-      title: page.title,
-      blocks: page.blocks,
-    })
-  }
-  for (const k of kindsHere) {
-    b.screens.push({
-      ...EMPTY,
-      id: notesId(item.id, k),
-      kind: 'notes',
-      level: level + 1,
-      parent: id,
-      title: KIND_TITLE[k],
-      blocks: [],
-      notes: notes.filter((n) => n.kind === k),
-    })
-  }
-  for (const card of cards) {
-    const child = children.find((c) => c.id === card.id)
-    if (child !== undefined)
-      buildScreen(b, child, { id: card.opens, kind: 'page', level: level + 1, parent: id })
-  }
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  const reading = [...(flow?.steps.flatMap((s) => byId.get(s.row.id) ?? []) ?? []), ...outside]
+  const here: Link = { page: at.id, title: claim.title }
+  const link = (c: Claim | undefined): Link | null =>
+    c === undefined ? null : { page: drawerId(c.id), title: c.title }
+  const rowFor = new Map([...(flow?.steps.map((s) => s.row) ?? []), ...rows].map((r) => [r.id, r]))
+  reading.forEach((child, i) =>
+    buildPage(b, child, {
+      id: drawerId(child.id),
+      kind: 'drawer',
+      level: at.level + 1,
+      parent: here,
+      row: rowFor.get(child.id) ?? rowOf(b, child),
+      prev: link(reading[i - 1]),
+      next: link(reading[i + 1]),
+    }),
+  )
 }

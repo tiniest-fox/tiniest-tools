@@ -36,7 +36,7 @@ describe('reference', () => {
     assert.deepEqual(missing, [])
   })
 
-  it('has a section per named shape, with every block and note kind', () => {
+  it('has a section per named shape, with every block, and one for notes', () => {
     const text = reference()
     const sections = text
       .split('\n')
@@ -44,34 +44,26 @@ describe('reference', () => {
       .map((l) => l.slice(3))
     for (const expected of [
       'Record',
-      'Element',
-      'Headline',
-      'Exposes row',
-      'Page',
-      'prose',
+      'Claim',
       'excerpt',
       'table',
       'before-after',
       'image',
-      'hunks',
-      'decision',
-      'drift',
-      'open',
-      'warning',
-      'info',
-      'Set aside',
-      'Mark',
+      'flow',
+      'Hop',
+      'Note',
+      'Side',
     ]) {
       assert.ok(sections.includes(expected), `no section ${expected}`)
     }
     assert.equal(new Set(sections).size, sections.length, 'a section is repeated')
   })
 
-  it('says what is not supported yet, from the descriptions', () => {
+  it('names only what the page draws: no removed field is left in it', () => {
     const text = reference()
-    assert.match(text, /`schema` draws changed data shapes as field tables — not supported yet/)
-    assert.match(text, /Axes are not supported yet/)
-    assert.match(text, /Only a straight line is supported yet/)
+    for (const gone of ['`items`', '`detail`', '`figure`', '`edges`', '`axes`', '`when`'])
+      assert.ok(!text.includes(`| ${gone} |`), gone)
+    assert.match(text, /\| `body` \| list of one of text, \[before-after\]/)
   })
 
   it('keeps table cells free of unescaped bars', () => {

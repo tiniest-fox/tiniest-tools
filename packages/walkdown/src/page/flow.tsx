@@ -1,0 +1,646 @@
+import type { RefObject } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { FlowView, Step } from '../view/model.ts'
+import { Icon } from './glyphs.tsx'
+import type { MapLayout, Offset, Station } from './map.ts'
+import { layoutMap, panBounds, STATION } from './map.ts'
+import { Label, Rich } from './rich.tsx'
+import type { OpenPage } from './row.tsx'
+import { Evidence, RowText } from './row.tsx'
+
+/*
+ * A flow block, as the flow round picked it (`.atelier/2026-09/flow/2026-09-25-final/
+ * split-v5.tsx`). A flow that runs in a straight line is drawn as **Rail**: its steps as
+ * numbered rows on a rule. Anything with a fork, a join or a loop is drawn as **Split**: a
+ * map of stations pinned beside the steps, which follows the step being read.
+ *
+ * Every step is a row that opens its claim's page, as any row does. The order, the numbers
+ * and which hops are loops come from the view model, so `read` prints the same ones.
+ */
+
+export function FlowBlock({
+  flow,
+  current,
+  onOpen,
+}: {
+  flow: FlowView
+  current: string | null
+  onOpen: OpenPage
+}) {
+  return (
+    <section data-flow={flow.straight ? 'rail' : 'split'}>
+      <Label>Flow · {flow.steps.length} steps</Label>
+      {flow.straight ? (
+        <Rail flow={flow} current={current} onOpen={onOpen} />
+      ) : (
+        <Split flow={flow} current={current} onOpen={onOpen} />
+      )}
+    </section>
+  )
+}
+
+/** A straight flow: every step in full on a numbered rail. */
+function Rail({
+  flow,
+  current,
+  onOpen,
+}: {
+  flow: FlowView
+  current: string | null
+  onOpen: OpenPage
+}) {
+  return (
+    <div className="relative max-w-measure">
+      <div className="absolute top-3 bottom-3 left-4 border-l border-rule-strong" />
+      {flow.steps.map((s) => (
+        <div key={s.row.id} className="relative flex">
+          <div className="flex w-8 shrink-0 justify-center pt-3">
+            <span className="flex h-6 min-w-6 items-center justify-center border border-rule-strong bg-ground px-1 font-mono text-tag">
+              {s.n}
+            </span>
+          </div>
+          <button
+            type="button"
+            data-step={s.row.id}
+            aria-current={s.row.opens === current ? 'true' : undefined}
+            onClick={() => onOpen(s.row.opens)}
+            className={`flex min-w-0 flex-1 cursor-pointer items-start gap-3 py-3 pr-2 pl-3 text-left hover:bg-raised ${s.row.opens === current ? 'bg-raised' : ''}`}
+          >
+            <RowText row={s.row} />
+            <span className="pt-0.75">
+              <Icon name="chevron" />
+            </span>
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** How far down the window the reading line sits. */
+const READING_LINE = 0.33
+
+/**
+ * Which step is being read: the last one whose top has passed a line a third of the way
+ * down. Scroll is listened for on the document in the capture phase, so the same hook
+ * follows the window on the top page and a drawer's own scroll container inside a drawer.
+ */
+function useReading(ids: readonly string[], column: RefObject<HTMLElement | null>): string | null {
+  const [at, setAt] = useState<string | null>(ids[0] ?? null)
+  const key = ids.join('\n')
+  useEffect(() => {
+    const list = key.split('\n')
+    const on = () => {
+      const el = column.current
+      if (el === null) return
+      const line = window.innerHeight * READING_LINE
+      let best = list[0] ?? null
+      for (const id of list) {
+        const step = el.querySelector(`[data-step="${CSS.escape(id)}"]`)
+        if (step !== null && step.getBoundingClientRect().top <= line) best = id
+      }
+      setAt(best)
+    }
+    on()
+    document.addEventListener('scroll', on, true)
+    window.addEventListener('resize', on)
+    return () => {
+      document.removeEventListener('scroll', on, true)
+      window.removeEventListener('resize', on)
+    }
+  }, [key, column])
+  return at
+}
+
+/** The width an element actually gets: a drawer, not the window, decides whether it is a phone. */
+function useWidth(ref: RefObject<HTMLElement | null>): number {
+  const [w, setW] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (el === null) return undefined
+    const ro = new ResizeObserver(() => setW(el.clientWidth))
+    ro.observe(el)
+    setW(el.clientWidth)
+    return () => ro.disconnect()
+  }, [ref])
+  return w
+}
+
+interface Bounds {
+  readonly l: number
+  readonly t: number
+  readonly w: number
+  readonly h: number
+}
+
+/** A drawer's header, which the expanded map stops under. */
+const DRAWER_HEAD = 48
+
+const whole = (): Bounds => ({ l: 0, t: 0, w: window.innerWidth, h: window.innerHeight })
+
+/** The box the map may fill: the drawer it sits in, under its header, or the window. */
+function useBounds(ref: RefObject<HTMLElement | null>): Bounds {
+  const [box, setBox] = useState(whole)
+  useEffect(() => {
+    const on = () => {
+      const r = ref.current?.closest('[data-drawer]')?.getBoundingClientRect()
+      setBox(
+        r === undefined
+          ? whole()
+          : { l: r.left, t: r.top + DRAWER_HEAD, w: r.width, h: r.height - DRAWER_HEAD },
+      )
+    }
+    on()
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [ref])
+  return box
+}
+
+/**
+ * Scrolls a step to just above the reading line, so it becomes the step being read.
+ * Scrolling it to the top instead would let a short step's successor pass the line too,
+ * and the map would light the wrong station. The scroll root is the drawer's own scroll
+ * container inside a drawer, and the window on the top page.
+ */
+function scrollTo(column: HTMLElement | null, id: string): void {
+  const step = column?.querySelector(`[data-step="${CSS.escape(id)}"]`)
+  if (step === null || step === undefined) return
+  const by = step.getBoundingClientRect().top - (window.innerHeight * READING_LINE - 8)
+  const root = step.closest('[data-scroll-root]')
+  if (root === null) window.scrollBy({ top: by, behavior: 'smooth' })
+  else root.scrollBy({ top: by, behavior: 'smooth' })
+}
+
+/** The hops, as an SVG under the stations. The ones touching the step being read are ink. */
+function Wires({ map, lit }: { map: MapLayout; lit: string | null }) {
+  const id = useId()
+  return (
+    <>
+      <svg
+        className="pointer-events-none absolute top-0 left-0 overflow-visible"
+        width={1}
+        height={1}
+        aria-hidden="true"
+      >
+        <defs>
+          {(['off', 'on'] as const).map((k) => (
+            <marker
+              key={k}
+              id={`${id}-${k}`}
+              viewBox="0 0 8 8"
+              refX="7"
+              refY="4"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M0,0 L8,4 L0,8 z" className={k === 'on' ? 'fill-ink' : 'fill-rule-strong'} />
+            </marker>
+          ))}
+        </defs>
+        {map.wires.map((w, i) => {
+          const on = w.from === lit || w.to === lit
+          return (
+            <path
+              key={i}
+              d={w.d}
+              fill="none"
+              className={on ? 'stroke-ink' : 'stroke-rule-strong'}
+              strokeWidth={on ? 1.5 : 1}
+              strokeDasharray={w.back ? '4 3' : undefined}
+              markerEnd={`url(#${id}-${on ? 'on' : 'off'})`}
+            />
+          )
+        })}
+      </svg>
+      {map.wires.map(
+        (w, i) =>
+          w.label !== null && (
+            <span
+              key={i}
+              style={{ left: w.lx, top: w.ly }}
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 bg-ground px-1 font-mono text-tag whitespace-nowrap text-muted"
+            >
+              {w.label}
+            </span>
+          ),
+      )}
+    </>
+  )
+}
+
+/** A square button in a corner of the map's window. */
+function MapButton({
+  label,
+  corner,
+  onClick,
+  icon,
+}: {
+  label: string
+  corner: 'top' | 'bottom'
+  onClick: () => void
+  icon: 'expand' | 'collapse' | 'locate'
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`absolute right-1.5 flex h-8 w-8 cursor-pointer items-center justify-center border border-rule bg-ground text-ink hover:bg-raised ${corner === 'top' ? 'top-1.5' : 'bottom-1.5'}`}
+    >
+      <Icon name={icon} />
+    </button>
+  )
+}
+
+/**
+ * The map in its window. Drag to pan, up to a buffer past the map's edge; the window
+ * glides to centre the station being read, and a click on a station scrolls its step
+ * into view. Locate centres it again after a drag.
+ */
+function FlowMap({
+  map,
+  lit,
+  vw,
+  vh,
+  open,
+  onGo,
+  onToggle,
+}: {
+  map: MapLayout
+  lit: string | null
+  vw: number
+  vh: number
+  open: boolean
+  onGo: (id: string) => void
+  onToggle: () => void
+}) {
+  const { w: W, h: H } = STATION
+  const { fitsX, fitsY, bound } = panBounds(map, vw, vh)
+  const fits = fitsX && fitsY
+  const centreOn = (id: string | null): Offset => {
+    const s = map.stations.find((x) => x.id === id)
+    return s === undefined
+      ? bound({ x: 0, y: 0 })
+      : bound({ x: vw / 2 - (s.x + W / 2), y: vh / 2 - (s.y + H / 2) })
+  }
+  const [off, setOff] = useState(() => centreOn(lit))
+  const [drag, setDrag] = useState<{ x: number; y: number; ox: number; oy: number } | null>(null)
+  // A drag that moved is not a click on the station it ended over.
+  const moved = useRef(false)
+  const follow = `${lit ?? ''} ${vw} ${vh}`
+  useEffect(() => setOff(centreOn(lit)), [follow])
+  return (
+    <div
+      data-map
+      style={{ width: vw, height: vh, touchAction: 'none' }}
+      className={`relative overflow-hidden border border-rule bg-ground select-none ${fits ? '' : drag === null ? 'cursor-grab' : 'cursor-grabbing'}`}
+      onPointerDown={(e) => {
+        if (fits) return
+        moved.current = false
+        setDrag({ x: e.clientX, y: e.clientY, ox: off.x, oy: off.y })
+      }}
+      onPointerMove={(e) => {
+        if (drag === null) return
+        const dx = e.clientX - drag.x
+        const dy = e.clientY - drag.y
+        if (!moved.current && Math.hypot(dx, dy) < 4) return
+        if (!moved.current) e.currentTarget.setPointerCapture(e.pointerId)
+        moved.current = true
+        setOff(bound({ x: drag.ox + dx, y: drag.oy + dy }))
+      }}
+      onPointerUp={() => setDrag(null)}
+      onPointerCancel={() => setDrag(null)}
+    >
+      <div
+        style={{ transform: `translate(${off.x}px, ${off.y}px)`, width: map.w, height: map.h }}
+        className={`absolute top-0 left-0 ${drag === null ? 'transition-transform duration-300 ease-out' : ''}`}
+      >
+        <Wires map={map} lit={lit} />
+        {map.stations.map((s) => (
+          <StationBox key={s.id} station={s} lit={s.id === lit} moved={moved} onGo={onGo} />
+        ))}
+      </div>
+      <MapButton
+        label={open ? 'Close the map' : 'Open the map out'}
+        corner="top"
+        icon={open ? 'collapse' : 'expand'}
+        onClick={onToggle}
+      />
+      {!fits && (
+        <MapButton
+          label="Centre on the step being read"
+          corner="bottom"
+          icon="locate"
+          onClick={() => setOff(centreOn(lit))}
+        />
+      )}
+    </div>
+  )
+}
+
+function StationBox({
+  station,
+  lit,
+  moved,
+  onGo,
+}: {
+  station: Station
+  lit: boolean
+  moved: RefObject<boolean>
+  onGo: (id: string) => void
+}) {
+  return (
+    <button
+      type="button"
+      data-station={station.id}
+      aria-current={lit ? 'step' : undefined}
+      onClick={() => {
+        if (!moved.current) onGo(station.id)
+      }}
+      style={{ left: station.x, top: station.y, width: STATION.w, height: STATION.h }}
+      className={`absolute flex cursor-pointer flex-col overflow-hidden border px-2 py-1.5 text-left ${lit ? 'border-ink bg-ink text-ground' : 'border-rule-strong bg-ground hover:bg-raised'}`}
+    >
+      <span
+        className={`flex items-baseline gap-1.5 font-mono text-tag ${lit ? 'text-ground' : 'text-muted'}`}
+      >
+        <span className={lit ? '' : 'text-ink'}>{station.n}</span>
+        <span className="truncate">{station.id}</span>
+      </span>
+      <span className="mt-0.5 line-clamp-2 text-meta leading-[1.3] font-medium">
+        <Rich text={station.title} />
+      </span>
+    </button>
+  )
+}
+
+/**
+ * A step in Split's reading column: "Step n of N", its address and the branch it is
+ * reached by, then the row that opens it, then where it goes next. The step being read has
+ * an ink rule down its left, and the others fade.
+ */
+function StepView({
+  step,
+  of,
+  joins,
+  reading,
+  current,
+  onOpen,
+  onGo,
+}: {
+  step: Step
+  of: number
+  joins: ReadonlySet<string>
+  reading: boolean
+  current: boolean
+  onOpen: OpenPage
+  onGo: (id: string) => void
+}) {
+  const r = step.row
+  return (
+    <article
+      data-step={r.id}
+      className={`border-l-2 pl-4 ${reading ? 'border-ink' : 'border-transparent opacity-45'}`}
+    >
+      <div className="flex flex-wrap items-center gap-x-2 font-mono text-tag text-muted">
+        <span className="text-ink">
+          Step {step.n} of {of}
+        </span>
+        <span>·</span>
+        <span>{r.id}</span>
+        {step.branch !== null && (
+          <span className="inline-flex items-center gap-1">
+            <Icon name="branch" size={11} />
+            {step.branch}
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        aria-current={current ? 'true' : undefined}
+        onClick={() => onOpen(r.opens)}
+        className={`mt-1 flex w-full cursor-pointer items-start gap-3 text-left hover:bg-raised ${current ? 'bg-raised' : ''}`}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="text-body leading-[1.4] font-semibold">
+            <Rich text={r.title} />
+          </div>
+          {r.line !== null && (
+            <p className="mt-1 text-sentence">
+              <Rich text={r.line} />
+            </p>
+          )}
+          <Evidence row={r} />
+        </div>
+        <span className="flex items-center gap-1 pt-1 font-mono text-tag text-ink">
+          Open
+          <Icon name="chevron" size={13} />
+        </span>
+      </button>
+      <Onward step={step} joins={joins} onGo={onGo} />
+    </article>
+  )
+}
+
+/**
+ * Where a step goes next: each hop out, by label and step number. A hop into a join is
+ * marked as one, and a loop says "back to".
+ */
+function Onward({
+  step,
+  joins,
+  onGo,
+}: {
+  step: Step
+  joins: ReadonlySet<string>
+  onGo: (id: string) => void
+}) {
+  if (step.next.length === 0) return null
+  return (
+    <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-tag text-muted">
+      {step.next.map((h) => (
+        <button
+          key={h.to}
+          type="button"
+          onClick={() => onGo(h.to)}
+          className="inline-flex cursor-pointer items-center gap-1 hover:text-ink"
+        >
+          <Icon name={h.back ? 'loop' : joins.has(h.to) ? 'join' : 'hop'} size={11} />
+          {h.label !== null && <span className="text-ink">{h.label}</span>}
+          <span>
+            {h.back ? 'back to' : 'to'} step {h.n}
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** On a phone the map gives way to a bar of step numbers pinned over the column. */
+function StopBar({
+  flow,
+  lanes,
+  lit,
+  onGo,
+}: {
+  flow: FlowView
+  lanes: ReadonlyMap<string, number>
+  lit: string | null
+  onGo: (id: string) => void
+}) {
+  const at = flow.steps.find((s) => s.row.id === lit)
+  return (
+    <div data-stop-bar className="sticky top-0 z-10 -mx-4 border-b border-rule bg-ground px-4 py-2">
+      <div className="flex flex-wrap gap-1">
+        {flow.steps.map((s) => (
+          <button
+            key={s.row.id}
+            type="button"
+            onClick={() => onGo(s.row.id)}
+            aria-label={`Step ${s.n}, ${s.row.id}`}
+            className={`flex h-7 min-w-7 cursor-pointer items-center justify-center border font-mono text-tag ${s.row.id === lit ? 'border-ink bg-ink text-ground' : (lanes.get(s.row.id) ?? 0) > 0 ? 'border-dashed border-rule-strong' : 'border-rule-strong'}`}
+          >
+            {s.n}
+          </button>
+        ))}
+      </div>
+      {at !== undefined && (
+        <div className="mt-1.5 truncate font-mono text-tag text-muted">
+          {at.n} of {flow.steps.length} · {at.row.id}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The map's pinned width, as the flow round settled it. */
+const MAP_WIDTH = 420
+/** Under this width the flow's own box is a phone: no map, the stop bar instead. */
+const PHONE = 640
+
+/** A branching flow: the map pinned beside the steps, or the stop bar over them on a phone. */
+function Split({
+  flow,
+  current,
+  onOpen,
+}: {
+  flow: FlowView
+  current: string | null
+  onOpen: OpenPage
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const column = useRef<HTMLDivElement>(null)
+  const w = useWidth(box)
+  const bounds = useBounds(box)
+  const lit = useReading(
+    flow.steps.map((s) => s.row.id),
+    column,
+  )
+  const [expanded, setExpanded] = useState(false)
+  const map = layoutMap(flow)
+  const phone = w > 0 && w < PHONE
+  const onGo = (id: string) => scrollTo(column.current, id)
+  const lanes = new Map(map.stations.map((s) => [s.id, s.lane]))
+  const into = (id: string) => flow.hops.filter((h) => h.to === id && !h.back).length
+  const joins = new Set(flow.steps.map((s) => s.row.id).filter((id) => into(id) > 1))
+  const steps = (
+    <div ref={column} className="flex min-w-0 flex-1 flex-col gap-8 pb-[30vh]">
+      {phone && <StopBar flow={flow} lanes={lanes} lit={lit} onGo={onGo} />}
+      {flow.steps.map((s) => (
+        <StepView
+          key={s.row.id}
+          step={s}
+          of={flow.steps.length}
+          joins={joins}
+          reading={s.row.id === lit}
+          current={s.row.opens === current}
+          onOpen={onOpen}
+          onGo={onGo}
+        />
+      ))}
+    </div>
+  )
+  return (
+    <div ref={box} className="border-t border-rule-strong pt-5">
+      {w === 0 ? null : phone ? (
+        steps
+      ) : (
+        <div className="flex items-start gap-8">
+          <aside className="sticky top-4 shrink-0 self-start">
+            <FlowMap
+              map={map}
+              lit={lit}
+              vw={MAP_WIDTH}
+              vh={bounds.h - 32}
+              open={false}
+              onGo={onGo}
+              onToggle={() => setExpanded(true)}
+            />
+          </aside>
+          <div className="max-w-measure min-w-0 flex-1">{steps}</div>
+        </div>
+      )}
+      {expanded && !phone && (
+        <Expanded
+          flow={flow}
+          map={map}
+          lit={lit}
+          bounds={bounds}
+          onGo={(id) => {
+            setExpanded(false)
+            onGo(id)
+          }}
+          onClose={() => setExpanded(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+/** The map opened out over the whole page, or the whole drawer under its header. */
+function Expanded({
+  flow,
+  map,
+  lit,
+  bounds,
+  onGo,
+  onClose,
+}: {
+  flow: FlowView
+  map: MapLayout
+  lit: string | null
+  bounds: Bounds
+  onGo: (id: string) => void
+  onClose: () => void
+}) {
+  const at = flow.steps.find((s) => s.row.id === lit)
+  return (
+    <div
+      data-map-expanded
+      style={{ left: bounds.l, top: bounds.t, width: bounds.w, height: bounds.h }}
+      className="fixed z-40 flex flex-col bg-ground"
+    >
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-rule px-4 font-mono text-tag text-muted">
+        <span className="text-ink">Flow · {flow.steps.length} steps</span>
+        {at !== undefined && (
+          <span>
+            · reading step {at.n}, {at.row.id}
+          </span>
+        )}
+      </div>
+      <div className="flex-1 p-4">
+        <FlowMap
+          map={map}
+          lit={lit}
+          vw={bounds.w - 32}
+          vh={bounds.h - 44 - 32}
+          open
+          onGo={onGo}
+          onToggle={onClose}
+        />
+      </div>
+    </div>
+  )
+}
