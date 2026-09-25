@@ -23,7 +23,7 @@ commit's diff, and the tool takes the code from git.
 | `walkdown reference [--json]` | every field of the record format, generated from the schema. `FORMAT.md` is the same with an annotated example record folder, checked in to skim |
 | `walkdown init <dir>` | writes the authoring skill into `<dir>` and keeps it current on re-runs |
 
-Not built yet: `preview`, the authoring skill's stages, and publishing. `STATUS.md` lists
+Not built yet: `preview` and publishing. `STATUS.md` lists
 what is left, in order. The format names only what the page draws; anything else is
 refused as "not a field here", by name.
 

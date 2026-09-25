@@ -14,7 +14,7 @@ left. Replace it rather than append to it.
 | `read` | Prints the view model page by page, headed by level and by what each page opens from, with each flow's steps in reading order, their branches and loops. It takes a record folder only |
 | `build` | Writes one self-contained HTML page: the bundled script and stylesheet with the three typefaces as woff2, and one JSON element holding the record and the hunks it names, marked with the format version. The browser builds the view from it. Image figures are embedded as data URLs. Refuses a record `check --repo` reports errors for. #78 builds to about 800 KB |
 | `reference` | Markdown generated from the schema's descriptions; `--json` prints JSON Schema |
-| `init <dir>` | Writes the skill into `<dir>` and keeps it current. The skill is a stub naming the commands |
+| `init <dir>` | Writes the skill into `<dir>`, with the format guide as `references/format.md`, and keeps it current. The skill has the six authoring stages |
 | View model | `src/view/model.ts`. It is the contract between `read` and the renderer: every claim page (the top page, each drawer) draws its heading, its body blocks, then its supporting claims outside its flow as rows; a flow's steps are rows inside the flow, in reading order. Every row opens a drawer, to any depth. Hunk refs are resolved into files with counts and numbered lines |
 | Fixtures | `fixtures/orkestra-ts-78/`, the walkdown of orkestra-ts #78 (`291b2ffe`): two changes and the real-trak walkthrough, each a Rail flow, all 24 hunks named. `fixtures/orkestra-ts-91/`, invented: a flow that forks three ways, joins and loops, and a gate that forks and joins |
 
@@ -35,7 +35,8 @@ Checked on 2026-09-24:
 - The renderer draws claim pages, claim rows, every figure, Rail and Split, and the stacked
   drawer (`src/page/`), in the page `build` writes. Stages, `kind`, `edges`, `axes`, `when`
   and `kind: schema` left the format. No `preview`.
-- The skill `init` ships has none of the authoring stages.
+- The skill's last stage reviews through `build`, because `preview` is not built; it is
+  rewritten when `preview` is.
 - `read` cannot read a built page's embedded JSON. The payload is shaped so it can later.
 - There is no git remote, and nothing is published to npm. The person does both after v1
   has produced one real walkdown.
@@ -69,7 +70,8 @@ Checked on 2026-09-24:
    - `preview` serves a record locally and rebuilds on save. It has no pins and no
      in-page feedback; feedback reaches the agent through chat.
    - `read` may also learn to read a built page here.
-5. **Write the authoring skill that `init` installs.** It runs in this order:
+5. **Write the authoring skill that `init` installs.** Written (`templates/skill/SKILL.md`),
+   reviewing through `build` until `preview` exists. The plan it was written from:
    1. The agent and the person agree the key questions. The agent always proposes some,
       starting from reference questions, and stays open to new ones.
    2. They agree the shape. A value followed through steps gives a flow. Independent

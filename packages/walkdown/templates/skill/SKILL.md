@@ -7,18 +7,110 @@ description: Author a walkdown — an interactive record of a merged change that
 
 A walkdown is one record of one merged change, checked and built by the `walkdown`
 command. A record is a folder of markdown files, one claim in each: the folder's
-`index.md` is the central claim, and `walkdown reference` says how the rest is laid out.
-Code is never pasted into it: the record names hunks by id, and the tool takes the code
-from git.
+`index.md` is the central claim, drawn as the top page, and every other claim is a
+supporting claim under it, drawn as a row that opens a drawer. Code is never pasted into
+it: the record names hunks by id, and the tool takes the code from git.
 
-**The authoring stages are not written yet.** This file is what `walkdown init` ships
-today, so the commands are right and the process is still to come. Until it arrives:
+Every field, every figure and an annotated example record folder are in
+`references/format.md`, beside this file. `walkdown reference` prints the same fields
+from the installed tool, so trust it where the two differ.
 
-- `walkdown reference` prints every field of the record format, from the schema.
-- `walkdown hunks <commit> --repo <dir>` lists the hunks a record can name.
-- `walkdown check <record> --repo <dir>` says whether the record folder is valid, naming
-  each problem by file and line, and which hunks nothing names.
-- `walkdown read <record> --repo <dir>` prints the record as text, page by page,
-  which is what a reviewer who did not write it reads.
+## Why a walkdown exists
+
+A walkdown answers a reader's questions about a merged change. It has two readers: a
+reviewer meeting a feature they do not know, and an implementer checking an agent's work
+who may have been hands-off while it was done. One record serves both, and it teaches them
+what someone who had been hands-on would know.
+
+- **Progressive disclosure.** A reader goes only as deep as they need. The top page and
+  the drawers that open from it carry everything important. Each level deeper adds
+  specifics, and never teaches something critical that belonged higher up.
+- **Figures over prose.** Draw whatever can be drawn, in the simplest figure that carries
+  it: everything that needs conveying and nothing extra. A `shift` for what the change
+  moved, a `before-after` for one text as it was and as it is, an `excerpt` for source
+  text with its provenance, a `table` for things to compare, an `image` for a screenshot
+  or a drawing, a `flow` for a value followed through steps.
+- **Concrete examples, threaded into figures.** A traced API call, the value at each step
+  of a flow, realistic rows in a table, the UI with realistic data. Gather real data when
+  it is reasonable to get; a subagent can fetch it while you write. A synthetic example
+  is fine and often clearer, because full realism can bury the point. An example sits
+  inside the claim it illustrates, not in a claim of its own.
+- **Don't overstate what you don't know.** Where a source states the reason for the
+  change (a task, the PR description), give that reason. Otherwise infer it from the old
+  behaviour against the new, and claim no more certainty than you have. `measured` is only
+  for a check that was actually run, and `src: captured` only for text taken from a real
+  run or file.
+
+## The process
+
+Six stages, in order. The person agrees the questions and the shape when they are
+present; when nobody is (a CI run, a background agent), carry on and say in your reply
+that you did.
+
+### 1. Gather
+
+The default source is a pull request: its diff, through
+`walkdown hunks <commit> --repo <dir>`, which lists every hunk with the id a record names,
+and its description. Read the issue or task behind it, an agent session's history or a
+run log too, when there is one.
+
+### 2. Questions
+
+Propose the questions the record will answer. Start from these four, and add ones
+particular to the change:
+
+- What's the most important thing to know about this change?
+- If someone asks how it works, what do I tell them?
+- What key decisions could have gone another way, and why this choice over the
+  alternatives?
+- If something breaks in a week, where do I start looking?
+
+Wait for the person to agree them, if they are present. The agreed list goes in the
+central claim's `questions:`. The page never shows it; the crit reads it.
+
+### 3. Shape
+
+Propose the tree of claims, with the same wait. One record covers one merged commit.
+
+- Each independent change in the commit is a top-level claim, and the central claim says
+  why they shipped together.
+- A value followed through steps is a flow: its steps are its claim's own supporting
+  claims.
+- A tradeoff, something left open, a risk, a breaking change or a measurement is a
+  claim with that `kind`, placed in the tree where it applies.
+- Everything else is claims under claims.
+
+Titles state the answer, not the question: "The step prompt opens on its own
+instruction", not "What changed in step.md".
+
+Put a record at `walkdowns/YYYY-MM-DD/<id>/`, dated by the merge, unless the person or
+your other instructions say otherwise. The folder's name is the central claim's id, so
+the date stays out of it.
+
+### 4. Draft and check
+
+Write the record, then run `walkdown check <record> --repo <dir>`. Fix every error; each
+is named by file and line. `check` also warns about hunks no claim names. Leaving
+mechanical hunks unnamed is fine: lockfiles, generated files, formatting churn. Any other
+unnamed hunk is a part of the change the record does not account for.
+
+### 5. Crit
+
+Hand the record to a subagent that did not write it. It reads the output of
+`walkdown read <record> --repo <dir>` — the record as text, page by page, each page
+headed with its level — and answers the agreed questions in two passes:
+
+1. From the pages at levels 0 and 1 only: the top page and the drawers that open from it.
+2. From the whole record.
+
+A key question it can answer only in the second pass is buried: move what answers it
+higher up. Then fix whatever the crit got wrong or could not answer, and run `check`
+again.
+
+### 6. The person's review
+
+Build the page with `walkdown build <record> --repo <dir> --out <file.html>` and give the
+person the file to open. `build` refuses a record `check` reports errors for. Take their
+feedback in chat, change the record, check it and build it again.
 
 The tool assumes nothing about where anything lives. Every path is yours to give.
