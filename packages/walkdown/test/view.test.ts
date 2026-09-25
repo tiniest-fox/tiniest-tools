@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { hunksOf } from '../src/git/hunks.ts'
 import { loadRecord } from '../src/record/load.ts'
+import type { Figure } from '../src/view/model.ts'
 import { buildView } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseItem } from './support.ts'
@@ -26,6 +27,12 @@ const view78 = () => buildView(load78(), null)
 
 const TITLE_78 = "Open each step's prompt on its own instruction, not the trak's opening message"
 
+/** A figure's sides, or a failure when it is a table or absent. */
+function sides(figure: Figure | null | undefined): Figure & { kind: 'text' } {
+  assert.ok(figure?.kind === 'text', `not a text figure: ${JSON.stringify(figure)}`)
+  return figure
+}
+
 /** A chain `l1 > l2 > … > l<depth>`, each the only child of the one before. */
 function chain(depth: number, n = 1): LooseItem {
   return {
@@ -46,12 +53,21 @@ describe('the view model', () => {
     assert.deepEqual(
       top.stages.map((s) => s.claims.map((c) => c.opens)),
       [
-        ['drawer:plan', 'drawer:step'],
-        ['drawer:created', 'drawer:intent', 'drawer:names'],
+        ['drawer:change-1.surfaces', 'drawer:plan', 'drawer:step'],
+        ['drawer:change-2.surfaces', 'drawer:created', 'drawer:intent', 'drawer:names'],
         ['drawer:m.first', 'drawer:m.composer', 'drawer:m.later'],
       ],
     )
-    assert.equal(at(top.stages, 0).headline?.after.includes('lines 1 and 3'), true)
+  })
+
+  it('carries the top page’s own detail: the record’s before and after, as prose', () => {
+    const top = at(view78().screens, 0)
+    assert.deepEqual(
+      top.blocks.map((b) => b.type),
+      ['prose'],
+    )
+    const prose = at(top.blocks, 0)
+    assert.ok(prose.type === 'prose' && prose.text.includes('about 1,900 words down'))
   })
 
   it('draws a drawer’s children in place as stages, and links it to the surface it opens from', () => {
@@ -78,7 +94,7 @@ describe('the view model', () => {
     assert.equal(top.address, '')
     assert.deepEqual(
       at(top.stages, 1).claims.map((c) => c.address),
-      ['created', 'intent', 'names'],
+      ['change-2.surfaces', 'created', 'intent', 'names'],
     )
     assert.equal(screen(view, 'drawer:intent').address, 'intent')
     assert.equal(
@@ -90,69 +106,77 @@ describe('the view model', () => {
   it('counts a claim’s notes by kind and its files', () => {
     const later = at(at(at(view78().screens, 0).stages, 2).claims, 2)
     assert.deepEqual(later.notes, [{ kind: 'info', count: 1 }])
-    const intent = at(at(at(view78().screens, 0).stages, 1).claims, 1)
+    const intent = at(at(at(view78().screens, 0).stages, 1).claims, 2)
+    assert.equal(intent.id, 'intent')
     assert.equal(intent.files, 0)
   })
 
-  it('carries a figure on a drawer and on a stage: before and after, or one side as written', () => {
+  it('carries a figure on a drawer: before and after, one side as written, or a table', () => {
     const view = view78()
     assert.deepEqual(
-      screen(view, 'drawer:plan').figure?.sides.map((s) => [s.label, s.where]),
+      sides(screen(view, 'drawer:plan').figure).sides.map((s) => [s.label, s.where]),
       [['as written', 'quiet-emerald-capybara · log.jsonl line 27 · ComposerReturned, steps[0]']],
     )
     assert.deepEqual(
-      screen(view, 'drawer:step').figure?.sides.map((s) => [s.label, s.text.split('\n')[0]]),
+      sides(screen(view, 'drawer:step').figure).sides.map((s) => [s.label, s.text.split('\n')[0]]),
       [
         ['before', '# The request'],
         ['after', '# This step'],
       ],
     )
-    assert.equal(screen(view, 'drawer:names').figure, null)
+    const names = screen(view, 'drawer:names').figure
+    assert.ok(names?.kind === 'table')
+    assert.deepEqual(names.columns, [
+      'heading',
+      'where',
+      'what it holds',
+      'not to be confused with',
+    ])
+    assert.equal(names.rows.length, 5)
+    assert.equal(names.caption, 'The headings, and which one each is not.')
+  })
+
+  it('opens each change on a surfaces claim: the exposes table, Nothing rows kept, and the headline as prose', () => {
+    const view = view78()
+    const one = screen(view, 'drawer:change-1.surfaces')
+    assert.ok(one.figure?.kind === 'table')
+    assert.deepEqual(
+      one.figure.rows.map((r) => r[0]),
+      ['Prompt', 'Prompt', 'UI', 'API', 'On disk'],
+    )
+    const two = screen(view, 'drawer:change-2.surfaces')
+    assert.ok(two.figure?.kind === 'table')
+    assert.equal(two.figure.rows.filter((r) => (r[2] ?? '').startsWith('Nothing.')).length, 4)
+    for (const s of [one, two]) {
+      const prose = at(s.blocks, 0)
+      assert.ok(prose.type === 'prose' && prose.text.startsWith('**Before.**'), s.id)
+    }
   })
 
   it('walks a drawer to the previous and next claim across the stages of its surface', () => {
     const view = view78()
     const step = screen(view, 'drawer:step')
     assert.equal(step.prev?.screen, 'drawer:plan')
-    assert.equal(step.next?.screen, 'drawer:created')
+    assert.equal(step.next?.screen, 'drawer:change-2.surfaces')
     assert.equal(screen(view, 'drawer:m.later').next, null)
   })
 
-  it('collects notes per kind on each surface with children, and record-wide notes at the top', () => {
+  it('has only the top page and drawers, and draws a note where it is anchored', () => {
     const view = view78()
+    assert.deepEqual([...new Set(view.screens.map((s) => s.kind))], ['top', 'drawer'])
     assert.deepEqual(
-      at(view.screens, 0).pages.map((p) => p.screen),
-      ['notes:orkestra-ts-78:info'],
+      at(view.screens, 0).notes.map((n) => n.id),
+      ['i.client'],
     )
     assert.deepEqual(
-      screen(view, 'drawer:names').pages.map((p) => p.screen),
-      ['notes:names:decision', 'notes:names:warning', 'notes:names:info'],
+      screen(view, 'drawer:names').notes.map((n) => n.id),
+      [],
     )
+    const composer = at(screen(view, 'drawer:names').stages, 0)
     assert.deepEqual(
-      screen(view, 'notes:intent:warning').notes.map((n) => n.id),
-      ['w.strings'],
+      composer.notes.map((n) => n.id),
+      ['w.strings', 'w.shape'],
     )
-    // A drawer with no children draws its own notes and opens no notes page.
-    assert.deepEqual(screen(view, 'drawer:m.later').pages, [])
-  })
-
-  it('opens a stage’s own pages over the surface it is drawn on', () => {
-    const view = view78()
-    assert.deepEqual(
-      at(at(view.screens, 0).stages, 1).pages.map((p) => p.screen),
-      ['own:change-2:headings'],
-    )
-    assert.equal(screen(view, 'own:change-2:headings').parent?.screen, 'top')
-  })
-
-  it('resolves an exposes row to the screen its element is reached on', () => {
-    const change1 = at(at(view78().screens, 0).stages, 0)
-    assert.deepEqual(at(change1.exposes, 0).opens, {
-      screen: 'drawer:step',
-      title: '`# This step` and the instruction are the first thing in the prompt',
-    })
-    // The row that crosses to the other change opens that change's drawer.
-    assert.equal(at(change1.exposes, change1.exposes.length - 1).opens?.screen, 'drawer:names')
   })
 
   it('reads a record nested seven levels deep with a drawer at every level below the top', () => {
@@ -160,10 +184,6 @@ describe('the view model', () => {
       writeRecord(tmpDir('deep'), {
         ...minimalRecord(ZERO_SHA),
         items: [chain(7)],
-        exposes: [
-          { group: 'UI', what: 'the deepest', opens: 'l7' },
-          { group: 'UI', what: 'a stage', opens: 'l5' },
-        ],
         notes: [],
       }),
     )
@@ -179,10 +199,6 @@ describe('the view model', () => {
       ],
     )
     assert.equal(screen(view, 'drawer:l6').parent?.title, 'Level 4')
-    assert.deepEqual(
-      at(view.screens, 0).exposes.map((e) => e.opens?.screen),
-      ['drawer:l6', 'drawer:l4'],
-    )
   })
 
   it('draws a flow whose stages are leaves in place, with no drawers', () => {
@@ -279,15 +295,24 @@ describe('read', () => {
         '════ DRAWER  intent  [drawer:intent]  level 1 · opens from [top] · ← previous [drawer:created] · next → [drawer:names]',
       ),
     )
+    assert.ok(headers.every((h) => /^════ (TOP PAGE|DRAWER) /.test(h)))
+    assert.ok(text.includes('The questions this record promised to answer'))
+    for (const gone of ['What it exposes', 'Pages opened over this one', '▸ ', 'Before: '])
+      assert.ok(!text.includes(gone), gone)
+  })
+
+  it('prints the top page’s prose, both surfaces claims and a table figure', () => {
+    const text = renderText(view78(), null)
+    const top = text.slice(0, text.indexOf('Stage 1 of 3'))
+    assert.ok(top.includes("**Before.** A step's prompt opened on `# The request`"), top)
+    for (const id of ['change-1.surfaces', 'change-2.surfaces'])
+      assert.ok(text.includes(`  · ${id}  `) && text.includes(`[drawer:${id}]  level 1`), id)
     assert.ok(
       text.includes(
-        '════ NOTES PAGE  intent  [notes:intent:warning]  level 2 · opens from [drawer:intent]\n↩ back to: The opening message and the requirements become one section\n',
+        'Figure\n  | heading | where | what it holds | not to be confused with |\n  |---|---|---|---|\n',
       ),
     )
-    assert.ok(text.includes('The questions this record promised to answer'))
-    assert.ok(
-      text.includes('  ▸ The headings, and which one each is not  → opens [own:change-2:headings]'),
-    )
+    assert.ok(text.includes('| UI |  | Nothing. The client already draws'))
   })
 
   it('prints stages and claims by id, with evidence, and figures with a where-from line per side', () => {

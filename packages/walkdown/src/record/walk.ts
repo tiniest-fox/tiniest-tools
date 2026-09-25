@@ -30,8 +30,6 @@ export function descendants(item: Item): Item[] {
   return out
 }
 
-export const hasChildren = (item: Item): boolean => (item.items?.length ?? 0) > 0
-
 export interface HunkRef {
   readonly raw: string
   readonly file: string

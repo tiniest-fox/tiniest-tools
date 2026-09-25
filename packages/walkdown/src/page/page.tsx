@@ -17,9 +17,6 @@ import { StageView } from './stage.tsx'
  * spine, and a click on one closes everything above it. Clicks only: no keys, no focus
  * handling, no scroll lock, no URL.
  *
- * Headlines, exposes and pages — own pages and notes pages — are not drawn yet, on the top
- * page or anywhere else, so nothing opens an `own:` or `notes:` screen.
- *
  * The whole stack is one screen id — the top drawer's. What is beneath it is that
  * screen's chain of parents, so there is no second list to fall out of step with it.
  */

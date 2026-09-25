@@ -15,15 +15,16 @@ line: >-
   Two related but independent changes, shipped together because both answer one run:
   the reordering puts the step's job first, and the renamed heading makes the message
   read as where the work started rather than as the question on the table.
-headline:
-  before: >-
-    A step's prompt opened on `# The request` and the trak's opening message. Its own
-    instruction sat about 1,900 words down, under the plan and the previous step's
-    document. When the opening message was a question, the step answered the question.
-  after: >-
-    A step's prompt opens on `# This step` and its instruction. The opening message
-    follows under `## How this work was asked for`, with the requirements filed since,
-    and "It started as:" dates it.
+detail:
+  - type: prose
+    text: |-
+      **Before.** A step's prompt opened on `# The request` and the trak's opening message.
+      Its own instruction sat about 1,900 words down, under the plan and the previous step's
+      document. When the opening message was a question, the step answered the question.
+
+      **After.** A step's prompt opens on `# This step` and its instruction. The opening
+      message follows under `## How this work was asked for`, with the requirements filed
+      since, and "It started as:" dates it.
 questions:
   - Why was this change made, and what went wrong in the run that prompted it?
   - What does a step's prompt open on now, and where did its instruction sit before?
@@ -41,34 +42,30 @@ items:
     line: >-
       The instruction moves from about 1,900 words down to line 1 of a step's prompt,
       and the notes on how the turn came to run move with it.
-    headline:
-      before: >-
-        The instruction sat about 1,900 words down, under `## This step`, after the plan
-        and the previous step's document.
-      after: >-
-        `# This step` and the instruction are lines 1 and 3. The skip note and the
-        held-wait note move up with them.
-    exposes:
-      - group: Prompt
-        where: step prompt
-        what: "`# This step` and the instruction are the first lines"
-        opens: step.lead
-      - group: Prompt
-        where: step prompt
-        what: the skip note and the held-wait note follow the instruction, when either applies
-        opens: step.notes
-      - group: UI
-        what: Nothing. The client already draws the plan title as the headline and the message unlabelled beneath it.
-        none: true
-      - group: API
-        what: Nothing.
-        none: true
-      - group: On disk
-        what: Nothing. Change 2 renames a heading in trak.md.
-        none: true
-        opens: names.trak
     kind: flow
     items:
+      - id: change-1.surfaces
+        title: Only the step prompt changes; the UI, the API and the files on disk do not
+        line: >-
+          Every surface the change could reach, including the ones it leaves empty, with
+          the element that makes each one.
+        figure:
+          type: table
+          columns: [surface, where, what this change puts there, made by]
+          rows:
+            - [Prompt, step prompt, "`# This step` and the instruction are the first lines", "`step.lead`"]
+            - [Prompt, step prompt, "the skip note and the held-wait note follow the instruction, when either applies", "`step.notes`"]
+            - [UI, "", Nothing. The client already draws the plan title as the headline and the message unlabelled beneath it., ""]
+            - [API, "", Nothing., ""]
+            - [On disk, "", Nothing. Change 2 renames a heading in trak.md., "`names.trak`"]
+        detail:
+          - type: prose
+            text: |-
+              **Before.** The instruction sat about 1,900 words down, under `## This step`,
+              after the plan and the previous step's document.
+
+              **After.** `# This step` and the instruction are lines 1 and 3. The skip note
+              and the held-wait note move up with them.
       - id: plan
         title: The instruction is written into the plan
         line: >-
@@ -181,44 +178,34 @@ items:
     line: >-
       The message and the requirements filed since sit in one section,
       `## How this work was asked for`, in the step prompt, the composer prompt and trak.md.
-    headline:
-      before: >-
-        The message sat under `# The request` in a step, `## Request` in the composer and
-        `## The request` in trak.md. The requirements had a heading of their own.
-      after: >-
-        All three say `## How this work was asked for`. In a prompt, "It started as:" dates
-        the message and the requirements follow in the same section.
-    exposes:
-      - group: Prompt
-        where: step prompt
-        what: the opening message follows under `## How this work was asked for`, with the requirements in the same section
-        opens: intent.heading
-      - group: Prompt
-        where: composer prompt
-        what: its own `## Request` is gone; the message is under the same heading as a step's
-        opens: names.composer
-      - group: Prompt
-        where: system prompt
-        what: "one sentence: `trak.md` \"names the work and says how it was asked for\""
-        opens: names.system
-      - group: On disk
-        where: .orkestra/.trak/trak.md
-        what: "`## The request` is renamed `## How this work was asked for`"
-        opens: names.trak
-      - group: UI
-        what: Nothing. The client already draws the plan title as the headline and the message unlabelled beneath it.
-        none: true
-      - group: API
-        what: Nothing.
-        none: true
-      - group: Config
-        what: Nothing.
-        none: true
-      - group: MCP
-        what: Nothing. Orkestra exposes no MCP server.
-        none: true
     kind: flow
     items:
+      - id: change-2.surfaces
+        title: Three prompts and trak.md change; the UI, the API, config and MCP do not
+        line: >-
+          Every surface the change could reach, including the ones it leaves empty, with
+          the element that makes each one.
+        figure:
+          type: table
+          columns: [surface, where, what this change puts there, made by]
+          rows:
+            - [Prompt, step prompt, "the opening message follows under `## How this work was asked for`, with the requirements in the same section", "`intent.heading`"]
+            - [Prompt, composer prompt, "its own `## Request` is gone; the message is under the same heading as a step's", "`names.composer`"]
+            - [Prompt, system prompt, "one sentence: `trak.md` \"names the work and says how it was asked for\"", "`names.system`"]
+            - [On disk, .orkestra/.trak/trak.md, "`## The request` is renamed `## How this work was asked for`", "`names.trak`"]
+            - [UI, "", Nothing. The client already draws the plan title as the headline and the message unlabelled beneath it., ""]
+            - [API, "", Nothing., ""]
+            - [Config, "", Nothing., ""]
+            - [MCP, "", Nothing. Orkestra exposes no MCP server., ""]
+        detail:
+          - type: prose
+            text: |-
+              **Before.** The message sat under `# The request` in a step, `## Request` in the
+              composer and `## The request` in trak.md. The requirements had a heading of
+              their own.
+
+              **After.** All three say `## How this work was asked for`. In a prompt, "It
+              started as:" dates the message and the requirements follow in the same section.
       - id: created
         title: The opening message is set once, when the trak is created
         line: >-
@@ -351,6 +338,16 @@ items:
         line: >-
           The composer reads the message under the same heading as a step, and the file on
           disk matches both.
+        figure:
+          type: table
+          columns: [heading, where, what it holds, not to be confused with]
+          rows:
+            - ["`# This step`", "step.md, line 1 of the prompt", "the step's own instruction", "`## This step`, the old heading at the foot of the prompt. Removed."]
+            - ["`## How this work was asked for`", "intent.md · trak.md", "the opening message, and in a prompt the requirements too", "`## The request`, which survives only in `recordText`."]
+            - ["It started as:", "intent.md, when a requirement exists", "nothing: it dates the message under it", "a heading. It is absent on a trak's first step."]
+            - ["`**requirements**`", "intent.md", "the requirements, in a prompt", "`## Requirements`, which is still a heading in trak.md and the output contract."]
+            - ["`## Requirements`", "trak.md · system/requirements.md", "the same list, in a file somebody navigates", "a prompt heading. No prompt body has it now."]
+          caption: The headings, and which one each is not.
         kind: sections
         items:
           - id: names.composer
@@ -414,18 +411,6 @@ items:
                   was asked for, and there is one file per stage that has finished, named for it.
             hunks:
               - src/prompts/templates/system.md#1
-    pages:
-      - id: headings
-        title: The headings, and which one each is not
-        blocks:
-          - type: table
-            columns: [heading, where, what it holds, not to be confused with]
-            rows:
-              - ["`# This step`", "step.md, line 1 of the prompt", "the step's own instruction", "`## This step`, the old heading at the foot of the prompt. Removed."]
-              - ["`## How this work was asked for`", "intent.md · trak.md", "the opening message, and in a prompt the requirements too", "`## The request`, which survives only in `recordText`."]
-              - ["It started as:", "intent.md, when a requirement exists", "nothing: it dates the message under it", "a heading. It is absent on a trak's first step."]
-              - ["`**requirements**`", "intent.md", "the requirements, in a prompt", "`## Requirements`, which is still a heading in trak.md and the output contract."]
-              - ["`## Requirements`", "trak.md · system/requirements.md", "the same list, in a file somebody navigates", "a prompt heading. No prompt body has it now."]
 
   # ── The walkthrough ─────────────────────────────────────────────────────────
   - id: walkthrough

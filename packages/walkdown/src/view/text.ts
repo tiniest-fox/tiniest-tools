@@ -1,8 +1,8 @@
 import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
-import type { Block, Headline, Note } from '../record/schema.ts'
+import type { Block, Note } from '../record/schema.ts'
 import { parseHunkRef } from '../record/walk.ts'
-import type { ExposesLink, Figure, FileChange, FoldedHunk, Screen, Stage, View } from './model.ts'
+import type { Figure, FileChange, FoldedHunk, Screen, Stage, View } from './model.ts'
 
 /*
  * The view as text, screen by screen, for `walkdown read`. This is what the crit reads,
@@ -22,8 +22,6 @@ const GLYPH: Readonly<Record<Note['kind'], string>> = {
 const KIND_LABEL: Readonly<Record<Screen['kind'], string>> = {
   top: 'TOP PAGE',
   drawer: 'DRAWER',
-  own: 'PAGE OF ITS OWN',
-  notes: 'NOTES PAGE',
 }
 
 /** `hunks` is only for `hunks` blocks inside detail; folded files come resolved in `view`. */
@@ -63,32 +61,10 @@ function renderScreen(s: Screen, byId: ById): string[] {
   out.push(s.title)
   if (s.line !== null) out.push(s.line)
   if (s.figure !== null) out.push('', ...renderFigure(s.figure))
-  if (s.headline !== null) out.push('', ...renderHeadline(s.headline))
-  if (s.exposes.length > 0) out.push('', ...renderExposes(s.exposes))
   if (s.blocks.length > 0) out.push('', ...s.blocks.flatMap((b) => renderBlock(b, byId)))
   for (const st of s.stages) out.push('', ...renderStage(st, byId))
   if (s.files.length > 0) out.push('', ...renderFiles(s.files))
   if (s.notes.length > 0) out.push('', ...s.notes.flatMap(renderNote))
-  if (s.pages.length > 0) {
-    out.push('', 'Pages opened over this one')
-    for (const p of s.pages) out.push(`  ▸ ${p.title}  → opens [${p.screen}]`)
-  }
-  return out
-}
-
-function renderHeadline(h: Headline): string[] {
-  const out = [`Before: ${h.before.trim()}`, `After: ${h.after.trim()}`]
-  if (h.asked !== undefined) out.push(`Asked: ${h.asked.trim()}`)
-  return out
-}
-
-function renderExposes(rows: readonly ExposesLink[]): string[] {
-  const out = ['What it exposes']
-  for (const e of rows) {
-    const where = e.where === null ? '' : ` · ${e.where}`
-    const opens = e.opens === null ? '' : `  → opens [${e.opens.screen}]`
-    out.push(`  ${e.group}${where}${e.none ? ' (nothing)' : ''}: ${e.what}${opens}`)
-  }
   return out
 }
 
@@ -96,8 +72,6 @@ function renderStage(st: Stage, byId: ById): string[] {
   const out = [`Stage ${st.n} of ${st.of}  ${st.address}: ${st.title}`]
   if (st.line !== null) out.push(`  ${st.line}`)
   if (st.figure !== null) out.push(...nested(renderFigure(st.figure)))
-  if (st.headline !== null) out.push(...nested(renderHeadline(st.headline)))
-  if (st.exposes.length > 0) out.push(...nested(renderExposes(st.exposes)))
   if (st.blocks.length > 0) out.push(...nested(st.blocks.flatMap((b) => renderBlock(b, byId))))
   if (st.claims.length > 0) out.push('  Claims')
   for (const c of st.claims) {
@@ -114,7 +88,6 @@ function renderStage(st: Stage, byId: ById): string[] {
   }
   if (st.files.length > 0) out.push(...nested(renderFiles(st.files)))
   if (st.notes.length > 0) out.push(...nested(st.notes.flatMap(renderNote)))
-  for (const p of st.pages) out.push(`  ▸ ${p.title}  → opens [${p.screen}]`)
   return out
 }
 
@@ -160,15 +133,7 @@ function renderBlock(b: Block, byId: ById): string[] {
     out.push(...indent(b.text.trimEnd()))
     return out
   }
-  if (b.type === 'table') {
-    const out = [
-      `| ${b.columns.join(' | ')} |`,
-      `|${b.columns.map(() => '---').join('|')}|`,
-      ...b.rows.map((r) => `| ${r.join(' | ')} |`),
-    ]
-    if (b.caption !== undefined) out.push(b.caption)
-    return out
-  }
+  if (b.type === 'table') return renderTable(b.columns, b.rows, b.caption ?? null)
   if (b.type === 'before-after') {
     const out = ['before and after']
     if (b.how !== undefined) out.push(`  how: ${b.how}`)
@@ -206,12 +171,27 @@ function inlineHunks(refs: readonly string[], byId: ById): string[] {
   return out
 }
 
+function renderTable(
+  columns: readonly string[],
+  rows: readonly (readonly string[])[],
+  caption: string | null,
+): string[] {
+  const out = [
+    `| ${columns.join(' | ')} |`,
+    `|${columns.map(() => '---').join('|')}|`,
+    ...rows.map((r) => `| ${r.join(' | ')} |`),
+  ]
+  if (caption !== null) out.push(caption)
+  return out
+}
+
 /**
  * A figure as the page draws it: each side's label and where-from line, then the text
- * whole, with nothing marked in it.
+ * whole, with nothing marked in it; or the table.
  */
 function renderFigure(f: Figure): string[] {
   const out = ['Figure']
+  if (f.kind === 'table') return [...out, ...nested(renderTable(f.columns, f.rows, f.caption))]
   for (const side of f.sides)
     out.push(`  ${side.label} · ${side.where}`, ...indent(side.text.trimEnd()))
   return out

@@ -30,8 +30,8 @@ export function layout(viewport: number, depth: number): { shown: number; drawer
 
 /**
  * The screens from the top page up to `id`, following each one's parent. The stack is
- * this chain and nothing else, so a link that opens a drawer three levels down — an
- * `exposes` row — opens the two above it too, and the spines say how it was reached.
+ * this chain and nothing else, so a link that opens a drawer three levels down opens the
+ * two above it too, and the spines say how it was reached.
  */
 export function chain(screens: ReadonlyMap<string, Screen>, id: string): Screen[] {
   const out: Screen[] = []

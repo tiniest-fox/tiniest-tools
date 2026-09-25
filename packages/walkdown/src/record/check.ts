@@ -37,12 +37,6 @@ export function structural(root: Walkdown, recordFile: string): Problem[] {
       problems.push(error(`${at}edges`, 'edges without items'))
     }
     problems.push(...edgeTargets(item, at))
-    problems.push(...pageIds(item, at))
-    for (const [i, row] of (item.exposes ?? []).entries()) {
-      if (row.opens !== undefined && !ids.has(row.opens)) {
-        problems.push(error(`${at}exposes[${i}].opens`, `no element has the id "${row.opens}"`))
-      }
-    }
     problems.push(...images(item, at, path.dirname(recordFile)))
     for (const raw of hunkRefsOf(item)) {
       const ref = parseHunkRef(raw)
@@ -77,28 +71,12 @@ function edgeTargets(item: Item, at: string): Problem[] {
   return out
 }
 
-function pageIds(item: Item, at: string): Problem[] {
-  const seen = new Set<string>()
-  const out: Problem[] = []
-  for (const [i, page] of (item.pages ?? []).entries()) {
-    if (seen.has(page.id)) out.push(error(`${at}pages[${i}].id`, `"${page.id}" is used twice`))
-    seen.add(page.id)
-  }
-  return out
-}
-
 function images(item: Item, at: string, dir: string): Problem[] {
   const out: Problem[] = []
-  const blocks = [
-    ...(item.detail ?? []).map((b, i) => [b, `${at}detail[${i}]`] as const),
-    ...(item.pages ?? []).flatMap((p, pi) =>
-      p.blocks.map((b, i) => [b, `${at}pages[${pi}].blocks[${i}]`] as const),
-    ),
-  ]
-  for (const [block, where] of blocks) {
+  for (const [i, block] of (item.detail ?? []).entries()) {
     if (block.type !== 'image') continue
     if (!fs.existsSync(path.resolve(dir, block.src))) {
-      out.push(error(`${where}.src`, `no file at ${block.src} (relative to the record)`))
+      out.push(error(`${at}detail[${i}].src`, `no file at ${block.src} (relative to the record)`))
     }
   }
   return out

@@ -67,7 +67,8 @@ const Table = z
   })
   .meta({
     title: 'table',
-    description: 'A table. Use it for figures, a timeline, or anything with attributes to compare.',
+    description:
+      'A table: a timeline, a list of surfaces, or anything with attributes to compare. It can be an element’s `figure`.',
   })
 
 const Side = z
@@ -127,13 +128,14 @@ const HunksBlock = z
 
 /*
  * A figure is one block from the same vocabulary, not a list: stacking two figures was
- * never designed. `prose` and `table` are not figures at all. `image` and `hunks` are, and
+ * never designed. `prose` is not a figure at all — it is the author's own words, and a
+ * figure is something to look at beside them. `image` and `hunks` are, and
  * `unsupported.ts` refuses them here until a round designs how a stage draws them.
  */
 const Figure = z
-  .discriminatedUnion('type', [BeforeAfter, Excerpt, Image, HunksBlock])
+  .discriminatedUnion('type', [BeforeAfter, Excerpt, Table, Image, HunksBlock])
   .describe(
-    'The one thing to look at while reading this element, drawn under its title and line: a `before-after` of a text the change moved, or an `excerpt` shown as written. Exactly one block. `image` and `hunks` are not supported here yet; `check` refuses them.',
+    'The one thing to look at while reading this element, drawn under its title and line: a `before-after` of a text the change moved, an `excerpt` shown as written, or a `table`. Exactly one block. `image` and `hunks` are not supported here yet; `check` refuses them.',
   )
 
 export const Block = z
@@ -152,60 +154,6 @@ const Edges = z
     'For `flow` only: `[from, to]` pairs over the children’s ids. Leave it out and the children in order are the path. Only a straight line is supported yet; a fork or a join is refused by `check`.',
   )
 
-const ExposesRow = z
-  .strictObject({
-    group: z
-      .string()
-      .describe(
-        'The surface: UI, API, Prompt, On disk, Config, MCP, or whatever this codebase has.',
-      ),
-    where: z
-      .string()
-      .optional()
-      .describe('The place on that surface: the screen, the endpoint, the file.'),
-    what: z
-      .string()
-      .describe(
-        'What this change puts there. For an untouched surface, say “Nothing.” and why in one sentence.',
-      ),
-    opens: z
-      .string()
-      .optional()
-      .describe('The id of the element that makes it, so the row opens there.'),
-    none: z
-      .boolean()
-      .optional()
-      .describe(
-        '`true` marks a surface this change leaves empty. Every surface is listed, including these.',
-      ),
-  })
-  .meta({ title: 'Exposes row', description: 'One row of “What it exposes”.' })
-
-const Headline = z
-  .strictObject({
-    before: Markdown.describe('What a person saw or did before the change, in a paragraph.'),
-    after: Markdown.describe('The same after it.'),
-    asked: Markdown.optional().describe(
-      'What was asked for, when it differs from what shipped enough to say.',
-    ),
-  })
-  .meta({
-    title: 'Headline',
-    description: 'The headline: before and after, and what was asked for.',
-  })
-
-const Page = z
-  .strictObject({
-    id: z.string().describe('Unique within the record.'),
-    title: z.string().describe('States what the page holds.'),
-    blocks: z.array(Block).describe('The page’s content.'),
-  })
-  .meta({
-    title: 'Page',
-    description:
-      'A page of its own, opened over the surface its element is drawn on and closed back to the same scroll position: the accounting rules, a figures table.',
-  })
-
 const When = z
   .record(z.string(), z.string())
   .describe(
@@ -215,9 +163,7 @@ const When = z
 const itemFields = {
   id: z
     .string()
-    .describe(
-      'Unique across the whole record. Notes and `exposes` rows anchor to it. Dots are fine: `step.lead`.',
-    ),
+    .describe('Unique across the whole record. Notes anchor to it. Dots are fine: `step.lead`.'),
   title: z
     .string()
     .describe(
@@ -225,15 +171,6 @@ const itemFields = {
     ),
   line: z.string().optional().describe('One sentence under the title.'),
   figure: Figure.optional(),
-  headline: Headline.optional().describe(
-    'For an element that is a change of its own, such as one change in a bundle: its own before and after, drawn with it.',
-  ),
-  exposes: z
-    .array(ExposesRow)
-    .optional()
-    .describe(
-      'For an element that is a change of its own: every surface it touches, including the ones it leaves empty.',
-    ),
   detail: z
     .array(Block)
     .optional()
@@ -249,10 +186,6 @@ const itemFields = {
   kind: SpineKind.optional(),
   edges: Edges.optional(),
   when: When.optional(),
-  pages: z
-    .array(Page)
-    .optional()
-    .describe('Pages of its own, opened from where the element is drawn.'),
 }
 
 // Written out because zod cannot infer a recursive type; `| undefined` on each optional
@@ -262,14 +195,11 @@ export interface Item {
   readonly title: string
   readonly line?: string | undefined
   readonly figure?: z.infer<typeof Figure> | undefined
-  readonly headline?: z.infer<typeof Headline> | undefined
-  readonly exposes?: z.infer<typeof ExposesRow>[] | undefined
   readonly detail?: z.infer<typeof Block>[] | undefined
   readonly hunks?: string[] | undefined
   readonly kind?: z.infer<typeof SpineKind> | undefined
   readonly edges?: [string, string][] | undefined
   readonly when?: globalThis.Record<string, string> | undefined
-  readonly pages?: z.infer<typeof Page>[] | undefined
   readonly items?: Item[] | undefined
 }
 
@@ -295,9 +225,8 @@ export const NOTE_KINDS = ['decision', 'drift', 'open', 'warning', 'info'] as co
 export type NoteKind = (typeof NOTE_KINDS)[number]
 
 /*
- * One shape for every kind. The kind decides the glyph, the hue and the page a note is
- * collected on; what the note says is the author's markdown, in whatever order suits it.
- * Per-kind fields (`chosen`, `plan`, `settles` …) were a form to fill in, and a form
+ * One shape for every kind. The kind decides the icon and the hue; what the note says is
+ * the author's markdown, in whatever order suits it. Per-kind fields (`chosen`, `plan`, `settles` …) were a form to fill in, and a form
  * reads as one on the page.
  */
 export const Note = z
@@ -311,7 +240,7 @@ export const Note = z
     on: z
       .array(z.string())
       .describe(
-        'Ids of the elements this note concerns. It is drawn on each, and collected on the page for its kind. Empty means the record as a whole.',
+        'Ids of the elements this note concerns. It is drawn on each. Empty means the record as a whole, drawn on the top page.',
       ),
     title: z.string().describe('One line. Backtick code is the only markdown drawn in it.'),
     body: Markdown.describe(
@@ -366,6 +295,3 @@ export type Walkdown = z.infer<typeof Walkdown>
 export type Block = z.infer<typeof Block>
 export type Figure = z.infer<typeof Figure>
 export type Note = z.infer<typeof Note>
-export type ExposesRow = z.infer<typeof ExposesRow>
-export type Page = z.infer<typeof Page>
-export type Headline = z.infer<typeof Headline>

@@ -11,10 +11,6 @@ import { HUE, Rich } from './rich.tsx'
  * list, so it opens out in place, as the drawer round drew it: its detail, notes and
  * files under its head, and nothing to click into.
  *
- * A stage's headline, exposes and pages are in the model and `read` prints them, but the
- * page does not draw them yet: no round has placed them, and the person chose to leave
- * them out rather than guess.
- *
  * Phone sizes key off the stage's own width (`@container`), not the viewport, so a stage
  * drawn narrow on a wide screen still reads as it does on a phone.
  */

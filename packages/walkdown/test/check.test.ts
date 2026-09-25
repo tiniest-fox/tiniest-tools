@@ -125,11 +125,12 @@ describe('check', () => {
     )
   })
 
-  it('accepts a before-after or an excerpt as a figure, and refuses an image or hunks by name', () => {
+  it('accepts a before-after, an excerpt or a table as a figure, and refuses an image or hunks by name', () => {
     const side = { text: 'x', where: 'y' }
     const drawn = withRecord((r) => {
       at(r.items, 0).figure = { type: 'before-after', before: side, after: side }
       at(r.items, 1).figure = { type: 'excerpt', src: 'captured', where: 'y', text: 'x' }
+      r.figure = { type: 'table', columns: ['a'], rows: [['x']], caption: 'c' }
     })
     assert.deepEqual(messages(drawn), [])
     const refused = withRecord((r) => {
@@ -137,8 +138,8 @@ describe('check', () => {
       at(r.items, 1).figure = { type: 'hunks', refs: ['a.txt#1'] }
     })
     assert.deepEqual(messages(refused), [
-      'items[0].figure: a figure holding `image` is not supported yet; put it in `detail`, or use a `before-after` or an `excerpt`',
-      'items[1].figure: a figure holding `hunks` is not supported yet; put it in `detail`, or use a `before-after` or an `excerpt`',
+      'items[0].figure: a figure holding `image` is not supported yet; put it in `detail`, or use a `before-after`, an `excerpt` or a `table`',
+      'items[1].figure: a figure holding `hunks` is not supported yet; put it in `detail`, or use a `before-after`, an `excerpt` or a `table`',
     ])
     const prose = withRecord((r) => {
       at(r.items, 0).figure = { type: 'prose', text: 'x' }
@@ -163,6 +164,30 @@ describe('check', () => {
       'items[1].detail[0].read: not a field here',
       'items[1].detail[0].tag: not a field here',
       'items[1].detail[1].marks: not a field here',
+    ])
+  })
+
+  it('names `headline`, `exposes` and `pages` as unknown fields, at any depth', () => {
+    const record = minimalRecord(ZERO_SHA)
+    const [one, two] = record.items
+    assert.ok(one !== undefined && two !== undefined)
+    const file = writeRecord(tmpDir('check'), {
+      ...record,
+      headline: { before: 'was', after: 'is' },
+      items: [
+        { ...one, exposes: [{ group: 'UI', what: 'Nothing.', none: true }] },
+        {
+          ...two,
+          items: [
+            { id: 'two.a', title: 'Step b', pages: [{ id: 'p', title: 'A page', blocks: [] }] },
+          ],
+        },
+      ],
+    })
+    assert.deepEqual(messages(file).toSorted(), [
+      'headline: not a field here',
+      'items[0].exposes: not a field here',
+      'items[1].items[0].pages: not a field here',
     ])
   })
 
@@ -195,16 +220,14 @@ describe('check', () => {
     )
   })
 
-  it('refuses a duplicate id, a dangling note anchor, a dangling exposes row and a missing image', () => {
+  it('refuses a duplicate id, a dangling note anchor and a missing image', () => {
     const file = withRecord((r) => {
       at(r.items, 1).id = 'one'
       at(r.notes, 0).on = ['nowhere']
-      r.exposes = [{ group: 'UI', what: 'x', opens: 'nowhere' }]
       at(r.items, 0).detail = [{ type: 'image', src: 'missing.png', alt: 'a picture' }]
     })
     assert.deepEqual(messages(file), [
       'items[1].id: "one" is also the id of items[0]',
-      'exposes[0].opens: no element has the id "nowhere"',
       'items[0].detail[0].src: no file at missing.png (relative to the record)',
       'notes[0].on: no element has the id "nowhere"',
     ])

@@ -2,8 +2,8 @@
 
 Walk a merged change from its headline down to the hunks it touched. An agent writes one
 YAML record of the change; `walkdown` checks it, reads it back as text screen by screen,
-and builds one self-contained page a person walks through: the headline, what it exposes,
-the stages the change moves through, and under each one the worked example, the notes and
+and builds one self-contained page a person walks through: the stages the change moves
+through, and under each one the worked example, the notes and
 the code. Decisions, drift from the plan, open items and warnings are notes anchored to the
 parts they concern. The artifact is called a walkdown.
 
@@ -16,7 +16,7 @@ commit's diff, and the tool takes the code from git.
 |---|---|
 | `walkdown hunks <commit> --repo <dir>` | the commit's hunks against its first parent, each with the id a record names |
 | `walkdown check <record.yaml> [--repo <dir>]` | validates the record; with a repository, resolves every hunk id and warns about hunks nothing names |
-| `walkdown read <record.yaml> [--repo <dir>]` | the record as text: the top page, then each drawer and page that opens from it |
+| `walkdown read <record.yaml> [--repo <dir>]` | the record as text: the top page, then each drawer that opens from it |
 | `walkdown reference [--json]` | every field of the record format, generated from the schema |
 | `walkdown init <dir>` | writes the authoring skill into `<dir>` and keeps it current on re-runs |
 

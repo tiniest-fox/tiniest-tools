@@ -98,13 +98,12 @@ export interface LooseRecord {
   id: string
   commit: string
   title: string
-  headline: { before: string; after: string }
   kind: string
   items: LooseItem[]
   notes: LooseNote[]
   edges?: [string, string][]
   axes?: Record<string, string[]>
-  exposes?: Record<string, unknown>[]
+  figure?: Record<string, unknown>
 }
 
 /** The smallest record `check` accepts, with room to break it. */
@@ -114,7 +113,6 @@ export function minimalRecord(commit: string): LooseRecord {
     id: 'r',
     commit,
     title: 'A change',
-    headline: { before: 'was', after: 'is' },
     kind: 'flow',
     items: [
       {

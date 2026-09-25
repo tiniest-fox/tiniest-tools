@@ -179,6 +179,21 @@ and built in `src/page/page.tsx`. A claim opens a drawer from the right, and dra
 | spacing-spine | `w-spine` | 40px | — | a spine's set width |
 | shadow-drawer | `shadow-drawer` | `-8px 0 32px` at 8% black | — | the top drawer's edge |
 
+## Figure
+
+An element's one thing to look at, drawn under its title and line (`src/page/figure.tsx`).
+It holds exactly one block, and draws it as the record holds it, with nothing highlighted.
+
+- **`before-after`** is two sides, each a mono `text-label` label and a `text-where`
+  where-from line over a hairline `rule-strong` box of source. Side by side from the `@xl`
+  container width, stacked below it.
+- **`excerpt`** is one side, labelled "As written".
+- **`table`** is drawn as a detail table is (`src/page/table.tsx`): mono uppercase
+  headings on a `rule-strong` rule, markdown cells in `text-small` on hairline rules, and
+  an optional muted caption.
+- **`image` and `hunks`** are refused as a figure by `check` until a round designs them.
+  `prose` is never a figure.
+
 ## Diff
 
 Tinted added and removed lines, old and new line numbers, the file header in mono, and
@@ -198,12 +213,11 @@ folded hunks drawn as rows that open.
 
 ## Still to settle
 
-- **Each component's final form:** diff, hops, the headline tab, pages. Each is dialled
+- **Each component's final form:** diff and hops. Each is dialled
   in by its own round before the renderer is built against it.
 - **Dark mode.** The dark tokens exist and clear 4.5:1, but nobody has looked at them.
-- **Components never drawn:** a stage's or the top page's headline and "What it
-  exposes", own pages, the notes page per kind, and the map that follows the scroll.
-  `read` prints the first four; the page leaves them out until a round places them.
+- **Components never drawn:** the map that follows the scroll, and an `image` or `hunks`
+  figure.
 - **The drawer's open questions:** a marker for dropped levels, hover and focus beyond
   the spine's hover, motion, and a childless stage on the top page (none in #78).
 - **Warning in counts,** checked for colour-blind readers when counts are dialled in.

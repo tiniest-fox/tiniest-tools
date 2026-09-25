@@ -29,7 +29,7 @@ export function unsupported(root: Walkdown): Problem[] {
       out.push(
         error(
           `${path}figure`,
-          `a figure holding \`${figure}\` is ${NOT_YET}; put it in \`detail\`, or use a \`before-after\` or an \`excerpt\``,
+          `a figure holding \`${figure}\` is ${NOT_YET}; put it in \`detail\`, or use a \`before-after\`, an \`excerpt\` or a \`table\``,
         ),
       )
     }

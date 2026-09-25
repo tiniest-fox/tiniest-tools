@@ -3,14 +3,13 @@ import { indexHunks, resolveRef } from '../git/resolve.ts'
 import type {
   Block,
   Figure as FigureBlock,
-  Headline,
   Item,
   Note,
   NoteKind,
   Walkdown,
 } from '../record/schema.ts'
 import { NOTE_KINDS } from '../record/schema.ts'
-import { descendants, hasChildren, hunkRefsOf, parseHunkRef } from '../record/walk.ts'
+import { hunkRefsOf, parseHunkRef } from '../record/walk.ts'
 
 /*
  * The view model: record → screens → stages → claims. `read` prints it and the renderer
@@ -32,25 +31,16 @@ import { descendants, hasChildren, hunkRefsOf, parseHunkRef } from '../record/wa
  * unique, and survives reordering. A drawer is `drawer:<id>` and carries a link to the
  * surface it opens from, for the back action.
  *
- * A surface whose element has children also opens one notes page per kind, collecting
- * the notes anchored anywhere under it except under a claim with children of its own:
- * that claim's drawer collects those. Every element's `pages:` open over the surface it
- * is drawn on.
+ * The top page and drawers are the only screens. Pages of an element's own and a notes
+ * page per kind were screens `read` printed and the page never drew; a note is drawn
+ * where it is anchored, and nothing collects them.
  */
 
-export type ScreenKind = 'top' | 'drawer' | 'own' | 'notes'
+export type ScreenKind = 'top' | 'drawer'
 
 export interface Link {
   readonly screen: string
   readonly title: string
-}
-
-export interface ExposesLink {
-  readonly group: string
-  readonly where: string | null
-  readonly what: string
-  readonly none: boolean
-  readonly opens: Link | null
 }
 
 /**
@@ -64,9 +54,18 @@ export interface FigureSide {
   readonly text: string
 }
 
-export interface Figure {
-  readonly sides: readonly FigureSide[]
-}
+/**
+ * A figure as it is drawn: text on one side or two, or a table. `read` and the page both
+ * branch on `kind`, so a table is never forced into sides.
+ */
+export type Figure =
+  | { readonly kind: 'text'; readonly sides: readonly FigureSide[] }
+  | {
+      readonly kind: 'table'
+      readonly columns: readonly string[]
+      readonly rows: readonly (readonly string[])[]
+      readonly caption: string | null
+    }
 
 /** How many notes of one kind are anchored on a claim. Only kinds present are listed. */
 export interface NoteCount {
@@ -128,37 +127,29 @@ export interface Stage {
   readonly title: string
   readonly line: string | null
   readonly figure: Figure | null
-  readonly headline: Headline | null
-  readonly exposes: readonly ExposesLink[]
   readonly blocks: readonly Block[]
   readonly files: readonly FileChange[]
   readonly notes: readonly Note[]
   readonly claims: readonly Claim[]
-  /** The element's own pages, opened over the surface it is drawn on. */
-  readonly pages: readonly Link[]
 }
 
 export interface Screen {
   readonly id: string
-  /** The element's id; `''` on the top page. Own and notes pages take their element's. */
+  /** The element's id; `''` on the top page. */
   readonly address: string
   readonly kind: ScreenKind
-  /** 0 on the top page and one more for each drawer or page opened over it. Unbounded. */
+  /** 0 on the top page and one more for each drawer opened over it. Unbounded. */
   readonly level: number
   /** What the back action returns to: the surface this one opens from. */
   readonly parent: Link | null
   readonly title: string
   readonly line: string | null
   readonly figure: Figure | null
-  readonly headline: Headline | null
-  readonly exposes: readonly ExposesLink[]
-  /** The element's own detail: the body of a drawer or an own page. */
+  /** The element's own detail: the body of a drawer, or prose on the top page. */
   readonly blocks: readonly Block[]
   readonly stages: readonly Stage[]
   readonly files: readonly FileChange[]
   readonly notes: readonly Note[]
-  /** Own pages and notes pages, opened over this one. */
-  readonly pages: readonly Link[]
   readonly prev: Link | null
   readonly next: Link | null
 }
@@ -167,81 +158,25 @@ export interface View {
   readonly title: string
   readonly commit: string
   readonly questions: readonly string[]
-  /** The top page first, then each surface's pages and then its drawers, depth first. */
+  /** The top page first, then each surface's drawers, depth first. */
   readonly screens: readonly Screen[]
-}
-
-export const KIND_TITLE: Readonly<Record<NoteKind, string>> = {
-  decision: 'What was chosen, and what it gives up',
-  drift: 'Where it moved from the plan',
-  open: 'What is left unfinished',
-  warning: 'What to look out for',
-  info: 'Worth knowing',
 }
 
 export const TOP = 'top'
 export const drawerId = (item: string): string => `drawer:${item}`
-export const ownId = (item: string, page: string): string => `own:${item}:${page}`
-export const notesId = (item: string, kind: NoteKind): string => `notes:${item}:${kind}`
 
-const EMPTY: Pick<
-  Screen,
-  | 'line'
-  | 'figure'
-  | 'headline'
-  | 'exposes'
-  | 'stages'
-  | 'files'
-  | 'notes'
-  | 'pages'
-  | 'prev'
-  | 'next'
-> = {
-  line: null,
-  figure: null,
-  headline: null,
-  exposes: [],
-  stages: [],
-  files: [],
-  notes: [],
-  pages: [],
-  prev: null,
-  next: null,
-}
-
-/** What every screen needs to reach: the notes, where each element opens, and the output. */
+/** What every screen needs to reach: the notes, the hunks, and the output. */
 interface Build {
   readonly notes: readonly Note[]
-  readonly screenOf: ReadonlyMap<string, string>
-  readonly titleOf: ReadonlyMap<string, string>
   /** `null` when no commit's hunks were given: files list their refs, unread. */
   readonly hunks: ReadonlyMap<string, Hunk> | null
   readonly screens: Screen[]
 }
 
-/**
- * Where each element is reached, worked out before any screen is built, because an
- * `exposes` row on the top page may open a drawer several levels down. A stage is
- * reached on the surface that draws it, a claim in its own drawer.
- */
-function place(item: Item, screen: string, into: Map<string, string>): void {
-  for (const stage of item.items ?? []) {
-    into.set(stage.id, screen)
-    for (const claim of stage.items ?? []) {
-      into.set(claim.id, drawerId(claim.id))
-      place(claim, drawerId(claim.id), into)
-    }
-  }
-}
-
 /** The view of a checked record, with its hunk refs resolved against `hunks` when given. */
 export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View {
-  const screenOf = new Map<string, string>([[record.id, TOP]])
-  place(record, TOP, screenOf)
   const build: Build = {
     notes: record.notes ?? [],
-    screenOf,
-    titleOf: new Map([record, ...descendants(record)].map((i) => [i.id, i.title])),
     hunks: hunks === null ? null : indexHunks(hunks),
     screens: [],
   }
@@ -264,22 +199,6 @@ export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View
 
 const anchored = (b: Build, id: string): Note[] => b.notes.filter((n) => n.on.includes(id))
 
-function exposesOf(b: Build, item: Item): ExposesLink[] {
-  return (item.exposes ?? []).map((row) => ({
-    group: row.group,
-    where: row.where ?? null,
-    what: row.what,
-    none: row.none ?? false,
-    opens:
-      row.opens === undefined
-        ? null
-        : {
-            screen: b.screenOf.get(row.opens) ?? TOP,
-            title: b.titleOf.get(row.opens) ?? row.opens,
-          },
-  }))
-}
-
 /*
  * A figure holding `image` or `hunks` is refused by `check` (`unsupported.ts`), so it
  * never reaches here from a record that checks. Null rather than a throw because the
@@ -288,6 +207,7 @@ function exposesOf(b: Build, item: Item): ExposesLink[] {
 function figureOf(block: FigureBlock | undefined): Figure | null {
   if (block?.type === 'before-after') {
     return {
+      kind: 'text',
       sides: [
         { label: 'before', where: block.before.where, text: block.before.text },
         { label: 'after', where: block.after.where, text: block.after.text },
@@ -295,7 +215,15 @@ function figureOf(block: FigureBlock | undefined): Figure | null {
     }
   }
   if (block?.type === 'excerpt') {
-    return { sides: [{ label: 'as written', where: block.where, text: block.text }] }
+    return { kind: 'text', sides: [{ label: 'as written', where: block.where, text: block.text }] }
+  }
+  if (block?.type === 'table') {
+    return {
+      kind: 'table',
+      columns: block.columns,
+      rows: block.rows,
+      caption: block.caption ?? null,
+    }
   }
   return null
 }
@@ -358,9 +286,6 @@ function filesOf(b: Build, item: Item): FileChange[] {
 const fileCount = (item: Item): number =>
   new Set(hunkRefsOf(item).map((r) => parseHunkRef(r).file)).size
 
-const pagesOf = (item: Item): Link[] =>
-  (item.pages ?? []).map((p) => ({ screen: ownId(item.id, p.id), title: p.title }))
-
 function claimOf(b: Build, item: Item): Claim {
   const on = anchored(b, item.id)
   return {
@@ -385,29 +310,11 @@ function stageOf(b: Build, item: Item, at: { n: number; of: number }): Stage {
     title: item.title,
     line: item.line ?? null,
     figure: figureOf(item.figure),
-    headline: item.headline ?? null,
-    exposes: exposesOf(b, item),
     blocks: item.detail ?? [],
     files: filesOf(b, item),
     notes: anchored(b, item.id),
     claims: (item.items ?? []).map((c) => claimOf(b, c)),
-    pages: pagesOf(item),
   }
-}
-
-/**
- * The notes a surface collects: anchored to its element or to anything under it that
- * is not under a claim with children, plus record-wide notes (`on: []`) at the top.
- */
-function collected(b: Build, item: Item, top: boolean): Note[] {
-  const deeper = new Set(
-    (item.items ?? [])
-      .flatMap((stage) => stage.items ?? [])
-      .filter(hasChildren)
-      .flatMap((claim) => [claim, ...descendants(claim)].map((x) => x.id)),
-  )
-  const own = new Set([item, ...descendants(item)].map((i) => i.id).filter((i) => !deeper.has(i)))
-  return b.notes.filter((n) => n.on.some((on) => own.has(on)) || (top && n.on.length === 0))
 }
 
 /** Where a surface sits: its id, what it is, how deep, and what it opens from. */
@@ -423,61 +330,19 @@ interface At {
 
 function buildSurface(b: Build, item: Item, at: At): void {
   const children = item.items ?? []
-  const stages = children.map((c, i) => stageOf(b, c, { n: i + 1, of: children.length }))
   const top = at.kind === 'top'
   const here: Link = { screen: at.id, title: item.title }
 
-  // A drawer with no children holds only its own notes, drawn in it; a notes page would
-  // repeat them.
-  const notes = hasChildren(item) ? collected(b, item, top) : []
-  const kindsHere = NOTE_KINDS.filter((k) => notes.some((n) => n.kind === k))
-  const owners = [item, ...children]
-
   b.screens.push({
-    ...EMPTY,
     ...at,
     title: item.title,
     line: item.line ?? null,
     figure: figureOf(item.figure),
-    headline: item.headline ?? null,
-    exposes: exposesOf(b, item),
     blocks: item.detail ?? [],
-    stages,
+    stages: children.map((c, i) => stageOf(b, c, { n: i + 1, of: children.length })),
     files: filesOf(b, item),
     notes: [...anchored(b, item.id), ...(top ? b.notes.filter((n) => n.on.length === 0) : [])],
-    pages: [
-      ...pagesOf(item),
-      ...kindsHere.map((k) => ({ screen: notesId(item.id, k), title: KIND_TITLE[k] })),
-    ],
   })
-
-  for (const owner of owners) {
-    for (const page of owner.pages ?? []) {
-      b.screens.push({
-        ...EMPTY,
-        id: ownId(owner.id, page.id),
-        address: owner.id,
-        kind: 'own',
-        level: at.level + 1,
-        parent: here,
-        title: page.title,
-        blocks: page.blocks,
-      })
-    }
-  }
-  for (const k of kindsHere) {
-    b.screens.push({
-      ...EMPTY,
-      id: notesId(item.id, k),
-      address: at.address,
-      kind: 'notes',
-      level: at.level + 1,
-      parent: here,
-      title: KIND_TITLE[k],
-      blocks: [],
-      notes: notes.filter((n) => n.kind === k),
-    })
-  }
 
   // Previous and next run through every claim on this surface, across its stages.
   const claims = children.flatMap((stage) => stage.items ?? [])

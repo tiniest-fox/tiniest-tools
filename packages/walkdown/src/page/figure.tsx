@@ -1,11 +1,12 @@
 import type { Figure as FigureModel, FigureSide } from '../view/model.ts'
 import type { SourceLine, Span } from './source.ts'
 import { sourceLines } from './source.ts'
+import { TableView } from './table.tsx'
 
 /*
- * A stage's figure: the record's own text, before and after, drawn as source. Nothing in
- * it is highlighted — no computed diff tint and no author emphasis. The stage's line and
- * its claims do the pointing.
+ * A stage's figure: the record's own text, before and after, drawn as source, or a table
+ * drawn as a detail table is. Nothing in it is highlighted — no computed diff tint and no
+ * author emphasis. The stage's line and its claims do the pointing.
  *
  * A grid rather than two flex columns. Side by side, the labels share one row and the
  * boxes share the next, so the two line up and the shorter box takes the taller one's
@@ -92,6 +93,9 @@ function Side({ side, index }: { side: FigureSide; index: number }) {
 }
 
 export function FigureView({ figure }: { figure: FigureModel }) {
+  if (figure.kind === 'table') {
+    return <TableView columns={figure.columns} rows={figure.rows} caption={figure.caption} />
+  }
   const pair = figure.sides.length > 1
   return (
     <div className="@container">

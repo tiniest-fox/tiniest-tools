@@ -6,6 +6,7 @@ import { FigureView } from './figure.tsx'
 import { Icon } from './glyphs.tsx'
 import { MarkdownView } from './markdown.tsx'
 import { HUE, Label, Rich, TINT } from './rich.tsx'
+import { TableView } from './table.tsx'
 
 /*
  * What an element carries under its head, wherever it is drawn — in a drawer, or opened
@@ -152,51 +153,15 @@ function FileView({ file }: { file: FileChange }) {
   )
 }
 
-/** A table block: mono headings, cells in markdown, on hairline rules. */
-function TableView({ block }: { block: Extract<Block, { type: 'table' }> }) {
-  return (
-    <figure className="m-0">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-small">
-          <thead>
-            <tr>
-              {block.columns.map((c, i) => (
-                <th
-                  key={i}
-                  className="border-b border-rule-strong px-2 py-1.5 text-left align-bottom font-mono text-label font-medium text-muted uppercase"
-                >
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {block.rows.map((row, r) => (
-              <tr key={r} className="border-b border-rule">
-                {row.map((cell, i) => (
-                  <td key={i} className="px-2 py-1.5 align-top">
-                    <MarkdownView text={cell} size="small" />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {block.caption !== undefined && (
-        <figcaption className="mt-1.5 text-small text-muted">{block.caption}</figcaption>
-      )}
-    </figure>
-  )
-}
-
 /**
  * A detail block. `prose` is markdown, an `excerpt` is the record's text as written, and a
  * `before-after` is drawn as a figure. A `hunks` block is not drawn yet: its hunks are not
  * resolved by the view model, so it lists its refs rather than drawing as something else.
  */
 function BlockView({ block }: { block: Block }) {
-  if (block.type === 'table') return <TableView block={block} />
+  if (block.type === 'table') {
+    return <TableView columns={block.columns} rows={block.rows} caption={block.caption ?? null} />
+  }
   if (block.type === 'image') {
     return (
       <figure className="m-0">
@@ -212,6 +177,7 @@ function BlockView({ block }: { block: Block }) {
     return (
       <FigureView
         figure={{
+          kind: 'text',
           sides: [
             { label: 'before', ...block.before },
             { label: 'after', ...block.after },

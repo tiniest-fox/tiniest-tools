@@ -45,9 +45,6 @@ describe('reference', () => {
     for (const expected of [
       'Record',
       'Element',
-      'Headline',
-      'Exposes row',
-      'Page',
       'prose',
       'excerpt',
       'table',
