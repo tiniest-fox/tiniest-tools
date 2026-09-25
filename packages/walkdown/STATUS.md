@@ -53,12 +53,12 @@ Checked on 2026-09-24:
 3. **Build the renderer, with specimens and the 390px overflow check.**
    - React components with Tailwind and the tokens from step 2.
    - It is plain: keep the prototypes' information and navigation, not their tuned
-     layout. That means drawers that open from the right and stack,
-     previous and next through the flow, pages opened over the top page that return to
-     the same scroll position, notes drawn in place and collected on a page per kind, and
-     folded hunks that read clearly as something to open.
-   - The top page carries the headline, "What it exposes" and the flow's hops. A map
-     that follows the scroll holds only the hops.
+     layout. That means drawers that open from the right and stack, previous and next
+     through the flow, notes drawn in place, and folded hunks that read clearly as
+     something to open. The top page and drawers are the only screens: own pages and
+     notes pages are gone.
+   - The top page carries the record's title, its top-level detail and the flow's hops.
+     A map that follows the scroll holds only the hops.
    - It draws sections and straight-line flows only. It follows the view model, so any
      level `read` shows is a level the page has.
    - Specimens are small record-YAML snippets that the schema validates, rendered in
