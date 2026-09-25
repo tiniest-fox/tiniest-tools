@@ -28,7 +28,7 @@ const NAMED: Readonly<Record<string, string>> = {
   ' ': '·',
   '\t': '→',
   '\u007f': '␡',
-  ' ': '⍽',
+  '\u00a0': '⍽',
 }
 
 /** What a character draws as: its glyph, or null when it is visible as itself. */
