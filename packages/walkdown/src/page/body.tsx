@@ -1,6 +1,8 @@
+import { Fragment } from 'react'
 import type { Figure } from '../record/schema.ts'
 import type { BodyBlock } from '../view/model.ts'
-import { FigureView } from './figure.tsx'
+import type { ShownText } from '../view/whitespace.ts'
+import { bytesLabel, FigureView, ShownRuns } from './figure.tsx'
 import { FlowBlock } from './flow.tsx'
 import { MarkdownView } from './markdown.tsx'
 import type { OpenPage } from './row.tsx'
@@ -13,8 +15,14 @@ import { TableView } from './table.tsx'
  * needs the page's full width.
  */
 
-/** A figure other than a flow, drawn as the record holds it. */
-function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) {
+/** A figure other than a flow, drawn as the record holds it or with its whitespace shown. */
+function FigureBlock({
+  figure,
+  shown,
+}: {
+  figure: Exclude<Figure, { type: 'flow' }>
+  shown: readonly ShownText[] | null
+}) {
   if (figure.type === 'table') {
     return (
       <TableView columns={figure.columns} rows={figure.rows} caption={figure.caption ?? null} />
@@ -36,24 +44,34 @@ function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) 
       <div>
         <FigureView
           sides={[
-            { label: 'before', ...figure.before },
-            { label: 'after', ...figure.after },
+            { label: 'before', ...figure.before, shown: shown?.[0] ?? null },
+            { label: 'after', ...figure.after, shown: shown?.[1] ?? null },
           ]}
         />
         {figure.how !== undefined && <p className="mt-1.5 text-small text-muted">{figure.how}</p>}
       </div>
     )
   }
+  const text = shown?.[0]
   return (
     <figure className="border border-rule">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-rule px-3 py-1.5">
         <span className="font-mono text-label text-muted uppercase">
           {figure.src === 'derived' ? 'Derived' : 'As written'}
+          {text !== undefined && <span data-bytes=""> · {bytesLabel(text)}</span>}
         </span>
         <span className="font-mono text-where text-muted">{figure.where}</span>
       </div>
       <pre className="max-h-72 overflow-auto bg-raised px-3 py-2.5 font-mono text-code whitespace-pre-wrap">
-        {figure.text}
+        {text === undefined
+          ? figure.text
+          : text.lines.map((runs, i) => (
+              // The glyph ␊ ends a line but breaks nothing, so the break is ours.
+              <Fragment key={i}>
+                {i > 0 && '\n'}
+                <ShownRuns runs={runs} side={null} />
+              </Fragment>
+            ))}
       </pre>
       {figure.how !== undefined && (
         <figcaption className="border-t border-rule px-3 py-1.5 text-small text-muted">
@@ -97,7 +115,7 @@ export function Body({
             {b.kind === 'markdown' ? (
               <MarkdownView text={b.text} size="body" />
             ) : (
-              <FigureBlock figure={b.figure} />
+              <FigureBlock figure={b.figure} shown={b.shown} />
             )}
           </div>
         )

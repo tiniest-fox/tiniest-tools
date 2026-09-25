@@ -28,6 +28,12 @@ const Markdown = z
     'Markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. In a claim file it is the prose between figure fences.',
   )
 
+// The same switch on `excerpt` and `before-after`: one field to learn, not a figure.
+const WHITESPACE =
+  'Write `shown` to draw invisible characters as glyphs — `·` a space, `→` a tab, `␍` a carriage return, `␊` a line feed, `⍽` a no-break space — and each text’s size in bytes.'
+const ESCAPES =
+  ' A claim file’s line endings are read as `\\n`, so a `\\r` reaches the text only as an escape in a double-quoted string: `text: "First\\r\\nSecond"`.'
+
 const Excerpt = z
   .strictObject({
     type: z.literal('excerpt').describe(FIGURE_TYPE),
@@ -43,11 +49,15 @@ const Excerpt = z
       .string()
       .describe('Where this text lives or came from: the file, the log line, the store.'),
     how: z.string().optional().describe('How it was obtained or made, in one sentence.'),
+    whitespace: z
+      .literal('shown')
+      .optional()
+      .describe(`${WHITESPACE} Leave it out to draw the text as written.${ESCAPES}`),
   })
   .meta({
     title: 'excerpt',
     description:
-      'Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted; the claim’s title and line say what matters in it.',
+      'Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted, or with its invisible characters shown; the claim’s title and line say what matters in it.',
   })
 
 const Table = z
@@ -82,11 +92,17 @@ const BeforeAfter = z
     before: Side.describe('The text before the change.'),
     after: Side.describe('The same text after the change.'),
     how: z.string().optional().describe('How the two texts were produced.'),
+    whitespace: z
+      .literal('shown')
+      .optional()
+      .describe(
+        `${WHITESPACE} The characters one side has and the other does not are marked, from a character diff walkdown works out: use it when the change is in characters you cannot see, such as a line ending. Leave it out to draw both texts as written, with nothing marked.${ESCAPES}`,
+      ),
   })
   .meta({
     title: 'before-after',
     description:
-      'One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The claim’s title and line say what to look at. To say in your own words what was so before and what is so after, use `shift`.',
+      'One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted unless `whitespace` is `shown`. The claim’s title and line say what to look at. To say in your own words what was so before and what is so after, use `shift`.',
   })
 
 // A panel is prose the author writes, not quoted text, so it is markdown rather than a

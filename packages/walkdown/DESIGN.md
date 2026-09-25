@@ -268,12 +268,18 @@ and built in `src/page/page.tsx`. A claim opens a drawer from the right, and dra
 ## Figures
 
 A body's figures (`src/page/body.tsx`), each drawn as the record holds it, with nothing
-highlighted. The claim's title and line do the pointing.
+highlighted but what `whitespace: shown` computes. The claim's title and line do the
+pointing.
 
 - **`before-after`** is two sides, each a mono `text-label` label and a `text-where`
   where-from line over a hairline `rule-strong` box of source (`src/page/figure.tsx`).
   Side by side from the `@xl` container width, stacked below it. Its `how` is a muted
   `text-small` line under it.
+  With `whitespace: shown` each label gains its byte count (`BEFORE · 12 B`), invisible
+  characters draw as glyphs in `text-muted` (`·` `→` `␍` `␊` `⍽`, `⟨U+200B⟩` for the rest),
+  and the characters one side has and the other lacks are tinted as diff lines are:
+  `removed-bg`/`removed` on Before, `added-bg`/`added` on After. The mark is computed, never
+  the author's, so the "nothing highlighted" rule holds for every other `before-after`.
 - **`shift`** (`src/page/shift.tsx`, from the shift round,
   `.atelier/2026-09/shift/2026-09-25-final/ground-and-raised.tsx`) is two cells 4px apart
   with no frame round the pair. Before sits on the ground inside a 1px `rule` hairline;
@@ -283,7 +289,9 @@ highlighted. The claim's title and line do the pointing.
   `text-muted` sits loose in the gap. Side by side at equal widths from the `@xl` container
   width, both as tall as the taller; stacked below it, with the arrow turned `arrow-down`.
 - **`excerpt`** is a hairline box: `AS WRITTEN` or `DERIVED` and its where-from line on a
-  header row, the text in mono on `raised`, and its `how` as a caption.
+  header row, the text in mono on `raised`, and its `how` as a caption. With `whitespace: shown`
+  its label gains the byte count and its invisible characters draw as glyphs, as
+  `before-after`'s do, with nothing marked.
 - **`table`** (`src/page/table.tsx`): mono uppercase headings on a `rule-strong` rule,
   markdown cells in `text-small` on hairline rules, and an optional muted caption.
 - **`image`** is the picture on a hairline border with an optional muted caption. `build`

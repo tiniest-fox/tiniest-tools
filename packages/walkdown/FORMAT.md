@@ -234,7 +234,7 @@ A statement with what supports it: its body, its code, and the claims under it. 
 
 ### before-after
 
-One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The claim’s title and line say what to look at. To say in your own words what was so before and what is so after, use `shift`.
+One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted unless `whitespace` is `shown`. The claim’s title and line say what to look at. To say in your own words what was so before and what is so after, use `shift`.
 
 Written as a fence: ```` ```yaml before-after ````.
 
@@ -243,6 +243,7 @@ Written as a fence: ```` ```yaml before-after ````.
 | `before` | [Side](#side) | The text before the change. |
 | `after` | [Side](#side) | The same text after the change. |
 | `how` | text *(optional)* | How the two texts were produced. |
+| `whitespace` | `shown` *(optional)* | Write `shown` to draw invisible characters as glyphs — `·` a space, `→` a tab, `␍` a carriage return, `␊` a line feed, `⍽` a no-break space — and each text’s size in bytes. The characters one side has and the other does not are marked, from a character diff walkdown works out: use it when the change is in characters you cannot see, such as a line ending. Leave it out to draw both texts as written, with nothing marked. A claim file’s line endings are read as `\n`, so a `\r` reaches the text only as an escape in a double-quoted string: `text: "First\r\nSecond"`. |
 
 ### shift
 
@@ -257,7 +258,7 @@ Written as a fence: ```` ```yaml shift ````.
 
 ### excerpt
 
-Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted; the claim’s title and line say what matters in it.
+Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted, or with its invisible characters shown; the claim’s title and line say what matters in it.
 
 Written as a fence: ```` ```yaml excerpt ````.
 
@@ -267,6 +268,7 @@ Written as a fence: ```` ```yaml excerpt ````.
 | `src` | `captured` or `derived` | `captured` is text taken from a real run or file. `derived` was worked out by reading the code and is marked as such on the page. |
 | `where` | text | Where this text lives or came from: the file, the log line, the store. |
 | `how` | text *(optional)* | How it was obtained or made, in one sentence. |
+| `whitespace` | `shown` *(optional)* | Write `shown` to draw invisible characters as glyphs — `·` a space, `→` a tab, `␍` a carriage return, `␊` a line feed, `⍽` a no-break space — and each text’s size in bytes. Leave it out to draw the text as written. A claim file’s line endings are read as `\n`, so a `\r` reaches the text only as an escape in a double-quoted string: `text: "First\r\nSecond"`. |
 
 ### table
 

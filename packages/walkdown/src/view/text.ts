@@ -1,5 +1,6 @@
 import type { ClaimKind, Figure } from '../record/schema.ts'
 import type { BodyBlock, FileChange, FlowView, FoldedHunk, Page, Row, Step, View } from './model.ts'
+import type { ShownText } from './whitespace.ts'
 
 /*
  * The view as text, page by page, for `walkdown read`. This is what the crit reads, so it
@@ -91,7 +92,7 @@ function rowLines(r: Row, lead: string): string[] {
 function renderBlock(b: BodyBlock): string[] {
   if (b.kind === 'markdown') return [b.text.trim()]
   if (b.kind === 'flow') return renderFlow(b.flow)
-  return renderFigure(b.figure)
+  return renderFigure(b.figure, b.shown)
 }
 
 /**
@@ -149,12 +150,36 @@ function renderHunk(h: FoldedHunk): string[] {
   ]
 }
 
+/**
+ * A text with `whitespace: shown`, line by line, glyphs and all. The page marks what
+ * differs with a tint; text has none, so a marked stretch is set in `⟦ ⟧`.
+ */
+function shownLines(t: ShownText): string[] {
+  return t.lines.map((runs) => {
+    let out = ''
+    runs.forEach((r, i) => {
+      if (r.changed && runs[i - 1]?.changed !== true) out += '⟦'
+      out += r.text
+      if (r.changed && runs[i + 1]?.changed !== true) out += '⟧'
+    })
+    return `    ${out}`
+  })
+}
+
+const SHOWN = 'whitespace shown'
+
 /** A figure as the page draws it: each side's label and where-from line, then the text whole. */
-function renderFigure(f: Exclude<Figure, { type: 'flow' }>): string[] {
+function renderFigure(
+  f: Exclude<Figure, { type: 'flow' }>,
+  shown: readonly ShownText[] | null,
+): string[] {
   if (f.type === 'excerpt') {
-    const out = [`Excerpt · ${f.src === 'derived' ? 'derived' : 'as written'} · ${f.where}`]
+    const text = shown?.[0]
+    const out = [
+      `Excerpt · ${f.src === 'derived' ? 'derived' : 'as written'} · ${f.where}${text === undefined ? '' : ` · ${SHOWN} · ${text.bytes} B`}`,
+    ]
     if (f.how !== undefined) out.push(`  how: ${f.how}`)
-    return [...out, ...indent(f.text.trimEnd())]
+    return [...out, ...(text === undefined ? indent(f.text.trimEnd()) : shownLines(text))]
   }
   if (f.type === 'table') {
     return [
@@ -168,13 +193,22 @@ function renderFigure(f: Exclude<Figure, { type: 'flow' }>): string[] {
     ]
   }
   if (f.type === 'before-after') {
-    const out = ['Before and after']
+    const out = [
+      shown === null ? 'Before and after' : `Before and after · ${SHOWN}, what differs in ⟦ ⟧`,
+    ]
     if (f.how !== undefined) out.push(`  how: ${f.how}`)
-    for (const [name, side] of [
-      ['before', f.before],
-      ['after', f.after],
-    ] as const)
-      out.push(`  ${name} · ${side.where}`, ...indent(side.text.trimEnd()))
+    for (const [i, name, side] of [
+      [0, 'before', f.before],
+      [1, 'after', f.after],
+    ] as const) {
+      const text = shown?.[i]
+      out.push(
+        text === undefined
+          ? `  ${name} · ${side.where}`
+          : `  ${name} · ${side.where} · ${text.bytes} B`,
+        ...(text === undefined ? indent(side.text.trimEnd()) : shownLines(text)),
+      )
+    }
     return out
   }
   if (f.type === 'shift') {

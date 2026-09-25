@@ -4,6 +4,8 @@ import { flowGraph } from '../record/flow.ts'
 import type { Claim, ClaimKind, Figure, Walkdown } from '../record/schema.ts'
 import { CLAIM_KINDS } from '../record/vocabulary.ts'
 import { flowOf, parseHunkRef } from '../record/walk.ts'
+import type { ShownText } from './whitespace.ts'
+import { showPair, showText } from './whitespace.ts'
 
 /*
  * The view model: record → pages → rows. `read` prints it and the renderer draws it, so
@@ -129,11 +131,18 @@ export interface FlowView {
 
 /**
  * A body block as a page draws it. Markdown and the figures other than a flow are the
- * record's own, passed through; a flow is resolved into its steps.
+ * record's own, passed through; a flow is resolved into its steps. A figure with
+ * `whitespace: shown` carries its texts as drawn, so the page and `read` mark the same
+ * characters.
  */
 export type BodyBlock =
   | { readonly kind: 'markdown'; readonly text: string }
-  | { readonly kind: 'figure'; readonly figure: Exclude<Figure, { type: 'flow' }> }
+  | {
+      readonly kind: 'figure'
+      readonly figure: Exclude<Figure, { type: 'flow' }>
+      /** An excerpt's one text, or a before-after's before then after. Null when not shown. */
+      readonly shown: readonly ShownText[] | null
+    }
   | { readonly kind: 'flow'; readonly flow: FlowView }
 
 export interface Page {
@@ -331,6 +340,14 @@ function flowView(claim: Claim): FlowView | null {
   return { steps, hops: graph.hops, straight: graph.straight }
 }
 
+function shownOf(figure: Exclude<Figure, { type: 'flow' }>): readonly ShownText[] | null {
+  if (figure.type === 'excerpt' && figure.whitespace === 'shown') return [showText(figure.text)]
+  if (figure.type === 'before-after' && figure.whitespace === 'shown') {
+    return showPair(figure.before.text, figure.after.text)
+  }
+  return null
+}
+
 /** Where a page sits: its id, what it is, how deep, and what it opens from. */
 interface At {
   readonly id: string
@@ -349,7 +366,7 @@ function buildPage(b: Build, claim: Claim, at: At): void {
   const rows = outside.map((c) => rowOf(c))
   const body = (claim.body ?? []).map((block): BodyBlock => {
     if (typeof block === 'string') return { kind: 'markdown', text: block }
-    if (block.type !== 'flow') return { kind: 'figure', figure: block }
+    if (block.type !== 'flow') return { kind: 'figure', figure: block, shown: shownOf(block) }
     // A second flow is refused by `check`; unchecked, every flow block draws the first.
     return { kind: 'flow', flow: flow ?? { steps: [], hops: [], straight: true } }
   })
