@@ -33,6 +33,6 @@
   },
   // `templates/` is absent: it is copied as text into a host repo. `fixtures/` is YAML.
   // The page's components are JSX for a browser, checked by `tsconfig.page.json`.
-  "include": ["bin", "src", "test"],
+  "include": ["bin", "scripts", "src", "test"],
   "exclude": ["src/page/**/*.tsx"]
 }

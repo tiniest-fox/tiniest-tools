@@ -60,8 +60,9 @@ The note-kind hues and tints are under [Note kinds](#note-kinds).
 | sans | `font-sans` | Instrument Sans | body text; the page default |
 | mono | `font-mono` | JetBrains Mono | labels, tags, section headers, counts, code |
 
-The faces are named, not loaded; the page falls back to Georgia, system-ui and
-ui-monospace until `build` embeds them.
+`build` embeds the faces as woff2, latin subsets of the variable fonts, so every weight is
+one file: Fraunces with its optical-size axis, Instrument Sans upright and italic,
+JetBrains Mono upright. Georgia, system-ui and ui-monospace are the fallbacks.
 
 | size | Tailwind | value | settled? |
 |---|---|---|---|

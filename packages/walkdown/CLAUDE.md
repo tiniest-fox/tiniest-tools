@@ -6,21 +6,26 @@ is built against. This file says how to work here.
 ## Before you finish
 
 **`pnpm verify` must pass with zero warnings.** It is `fmt:check → check → lint → knip →
-test`. Nothing is complete until it has been run.
+bundle → test`. `bundle` writes the page's script and stylesheet into `dist/page/`, which
+the `build` tests inline. Nothing is complete until it has been run.
 
 ## The code
 
 Node runs `bin/walkdown.ts` and everything under `src/` directly, stripping the types, so
 relative imports end in `.ts` and nothing uses syntax Node cannot strip (`tsconfig.json`
 says which). `tsconfig.build.json` emits `dist/` for the published package only.
+`scripts/bundle-page.ts` (`pnpm bundle`, and part of `pnpm build`) bundles the page's
+script and stylesheet into `dist/page/`, with the typefaces inlined. `walkdown build` reads
+them from there, so a checkout runs `pnpm bundle` before its first `build`.
 
 | directory | what it holds | imports |
 |---|---|---|
 | `src/cli/` | one file per command; the only place that prints | everything below |
-| `src/record/` | the schema with its field descriptions, the loader, and the three checks: `unsupported`, `structural`, `coverage` | `git/` |
+| `src/record/` | the schema with its field descriptions, the loader, the three checks (`unsupported`, `structural`, `coverage`), and the payload a built page embeds. What the page needs as a value lives in `vocabulary.ts`, not the schema, so zod stays out of the page | `git/` |
 | `src/git/` | the one pinned `git diff` call, the hunk parser and hunk-id resolution | nothing |
 | `src/view/` | the view model (record → screens → rows) and its text rendering | `record/`, `git/` |
-| `src/page/` | the page's Tailwind theme, and its React components (the stage and its claims), checked by `tsconfig.page.json` | `view/`, `record/` |
+| `src/page/` | the page's Tailwind theme, its React components (the stage and its claims), and `main.tsx`, the entry a built page runs; checked by `tsconfig.page.json` | `view/`, `record/` |
+| `src/html/` | a built page: the bundled assets, the hunks a record names, and the HTML with its JSON payload | `record/`, `git/`, `lib/` |
 | `src/reference/` | the component reference, generated from the schema | `record/` |
 | `src/lib/` | argv, errors, package paths | nothing |
 | `templates/skill/` | what `walkdown init` writes | copied as text |

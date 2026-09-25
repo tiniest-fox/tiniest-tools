@@ -8,7 +8,7 @@ import type {
   NoteKind,
   Walkdown,
 } from '../record/schema.ts'
-import { NOTE_KINDS } from '../record/schema.ts'
+import { NOTE_KINDS } from '../record/vocabulary.ts'
 import { hunkRefsOf, parseHunkRef } from '../record/walk.ts'
 
 /*

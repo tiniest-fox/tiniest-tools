@@ -28,6 +28,16 @@ export function checkRecord(file: string): Checked {
     : { ok: true, record: loaded.record, problems }
 }
 
+/** Errors first, then warnings, one line each. `build` prints the same lines as `check`. */
+export function printProblems(problems: readonly Problem[]): void {
+  for (const p of problems.filter((q) => q.level === 'error')) {
+    console.log(`error    ${formatProblem(p)}`)
+  }
+  for (const p of problems.filter((q) => q.level === 'warning')) {
+    console.log(`warning  ${formatProblem(p)}`)
+  }
+}
+
 export function check(argv: string[]): void {
   const { flags, positional } = parseArgs(argv)
   const file = positional[0]
@@ -40,10 +50,9 @@ export function check(argv: string[]): void {
     problems.push(...coverage(checked.record, hunksOf(path.resolve(repo), checked.record.commit)))
   }
 
+  printProblems(problems)
   const errors = problems.filter((p) => p.level === 'error')
   const warnings = problems.filter((p) => p.level === 'warning')
-  for (const p of errors) console.log(`error    ${formatProblem(p)}`)
-  for (const p of warnings) console.log(`warning  ${formatProblem(p)}`)
   if (errors.length > 0) {
     console.log(`\n${file}: ${errors.length} error${errors.length === 1 ? '' : 's'}`)
     process.exitCode = 1

@@ -1,5 +1,5 @@
 import type { Item, Walkdown } from './schema.ts'
-import { HUNK_REF } from './schema.ts'
+import { HUNK_REF } from './vocabulary.ts'
 
 /** One element with the YAML path that reaches it, for a message that names the field. */
 export interface Located {

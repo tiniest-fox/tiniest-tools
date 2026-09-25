@@ -1,0 +1,7 @@
+/*
+ * The built page's stylesheet: the theme and the utilities the components use. The
+ * bundle step compiles this with `src/page` as the working directory, because Tailwind
+ * scans from there for class names, and from the repository root it would pick up the
+ * atelier studies and the fixtures. The typefaces are added by the bundle step.
+ */
+@import './theme.css';

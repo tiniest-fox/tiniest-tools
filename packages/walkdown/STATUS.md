@@ -12,6 +12,7 @@ left. Replace it rather than append to it.
 | `hunks` | Assigns `path#n` ids from one pinned `git diff` against the first parent. Against orkestra-ts `291b2ffe` it lists 24 hunks |
 | `check` | Validates ids, anchors, edges and images, resolves hunk refs with `--repo`, and warns about hunks nothing names. It refuses `kind: schema`, `axes`, `when`, and a flow that forks, joins or skips a child, naming the field |
 | `read` | Prints the view model screen by screen, headed by level and by what each screen opens from. It takes a YAML record only |
+| `build` | Writes one self-contained HTML page: the bundled script and stylesheet with the three typefaces as woff2, and one JSON element holding the record and the hunks it names, marked with the format version. The browser builds the view from it. Refuses a record `check --repo` reports errors for. #78 builds to about 790 KB |
 | `reference` | Markdown generated from the schema's descriptions; `--json` prints JSON Schema |
 | `init <dir>` | Writes the skill into `<dir>` and keeps it current. The skill is a stub naming the commands |
 | View model | `src/view/model.ts`. It is the contract between `read` and the renderer: every surface (the top page, each drawer) draws its element's children as stages, their children as claims that open drawers, to any depth. Hunk refs are resolved into files with counts and numbered lines |
@@ -21,22 +22,22 @@ left. Replace it rather than append to it.
 
 Checked on 2026-09-24:
 
-- `pnpm verify` passes with zero warnings: fmt, tsc, oxlint, knip, and 34 tests.
+- `pnpm verify` passes with zero warnings: fmt, tsc, oxlint, knip, and the tests.
 - `node bin/walkdown.ts check fixtures/78/record.yaml --repo <orkestra-ts>` prints `ok`.
-- `pnpm build` emits `dist/bin/walkdown.js`, which runs `reference` and `init` from the
-  built layout.
+- `pnpm build` emits `dist/bin/walkdown.js` and bundles the page into `dist/page/`.
+- `build` on #78 writes a page that opens from disk with the network blocked, and its
+  claims, spines, close, prev/next and file folding all work.
 - One crit on #78 answered all 8 agreed questions from `read` alone. It marked one answer
   partial, because change 2 has no open-items page.
 
 ## Unfinished or known broken
 
 - The renderer draws the top page, stages, claims and the stacked drawer (`src/page/page.tsx`),
-  seen only in atelier proofs. `headline`, `exposes` and an element's own `pages` left the
+  and in the page `build` writes. `headline`, `exposes` and an element's own `pages` left the
   format, and notes pages left the view model: the top page and drawers are the only
-  screens, in `read` and on the page. No `build`, no `preview`.
+  screens, in `read` and on the page. No `preview`.
 - The skill `init` ships has none of the authoring stages.
-- `read` cannot read a built page's embedded JSON, because no page exists yet. That
-  arrives with `build`.
+- `read` cannot read a built page's embedded JSON. The payload is shaped so it can later.
 - There is no git remote, and nothing is published to npm. The person does both after v1
   has produced one real walkdown.
 
@@ -65,15 +66,10 @@ Checked on 2026-09-24:
      sideways at 390px.
    - An image block is a screenshot or SVG file. Embedded HTML and custom components are
      out.
-4. **Add `build` and `preview`.**
-   - `build` writes one unsealed, self-contained HTML file: the renderer, a stylesheet,
-     and the record as JSON, with the code extracted from git. The browser renders from
-     the JSON, and nothing is prerendered.
-   - The record JSON sits in a script element of its own, marked with the format
-     version, so a later `republish` can swap the renderer without reading the record.
+4. **Add `preview`.** `build` is done.
    - `preview` serves a record locally and rebuilds on save. It has no pins and no
      in-page feedback; feedback reaches the agent through chat.
-   - `read` also learns to read a built page here.
+   - `read` may also learn to read a built page here.
 5. **Write the authoring skill that `init` installs.** It runs in this order:
    1. The agent and the person agree the key questions. The agent always proposes some,
       starting from reference questions, and stays open to new ones.

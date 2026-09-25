@@ -72,8 +72,8 @@
 
   /*
    * Serif for the headline and page titles only. Sans for body text. Mono for labels,
-   * tags, section headers, counts and code. The faces are named, not loaded: the page
-   * is one self-contained file, so how they arrive is `build`'s question.
+   * tags, section headers, counts and code. The faces are named here and embedded by the
+   * bundle step (`scripts/bundle-page.ts`), because the page is one self-contained file.
    */
   --font-serif: 'Fraunces', Georgia, serif;
   --font-sans: 'Instrument Sans', system-ui, sans-serif;

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { FORMAT_VERSION, HUNK_REF, NOTE_KINDS } from './vocabulary.ts'
 
 /*
  * The record format, with the description of every field — `walkdown reference` prints
@@ -9,14 +10,6 @@ import { z } from 'zod'
  * one is told "not supported yet" by name rather than "unknown field". `unsupported.ts`
  * is where they are refused; this file only names them.
  */
-
-export const FORMAT_VERSION = 1
-
-/**
- * `path#n`, with an optional `:a-b` slice over the hunk's printed lines. Kept as a regex
- * rather than a parsed object so the YAML stays one string per reference.
- */
-export const HUNK_REF = /^(?<file>[^#\s]+)#(?<index>\d+)(?::(?<from>\d+)-(?<to>\d+))?$/
 
 const HunkRef = z
   .string()
@@ -221,7 +214,6 @@ export const Item: z.ZodType<Item> = z
       'An element of the record: a stage of a flow, a step within one, a change within a bundle, a section. Every level of the tree is one of these.',
   })
 
-export const NOTE_KINDS = ['decision', 'drift', 'open', 'warning', 'info'] as const
 export type NoteKind = (typeof NOTE_KINDS)[number]
 
 /*
