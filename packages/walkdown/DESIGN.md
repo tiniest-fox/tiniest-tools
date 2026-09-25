@@ -282,7 +282,7 @@ highlighted. The claim's title and line do the pointing.
   `MarkdownView`, 6px under it, at `px-3.5 py-3`. A Lucide `arrow-right` at 16px in
   `text-muted` sits loose in the gap. Side by side at equal widths from the `@xl` container
   width, both as tall as the taller; stacked below it, with the arrow turned `arrow-down`.
- is a hairline box: `AS WRITTEN` or `DERIVED` and its where-from line on a
+- **`excerpt`** is a hairline box: `AS WRITTEN` or `DERIVED` and its where-from line on a
   header row, the text in mono on `raised`, and its `how` as a caption.
 - **`table`** (`src/page/table.tsx`): mono uppercase headings on a `rule-strong` rule,
   markdown cells in `text-small` on hairline rules, and an optional muted caption.
