@@ -20,6 +20,7 @@ commit's diff, and the tool takes the code from git.
 | `walkdown check <record> [--repo <dir>]` | validates the record and its flows; with a repository, resolves every hunk id and warns about hunks nothing names |
 | `walkdown read <record> [--repo <dir>]` | the record as text: the top page, then each drawer that opens from it, with each flow's steps in reading order |
 | `walkdown build <record> --repo <dir> --out <file.html>` | one self-contained page of the record: script, stylesheet, typefaces, images, and the record with the hunks it names, opened from disk with no network. Refuses a record `check --repo` reports errors for |
+| `walkdown audit <record> --repo <dir> --out <dir>` | builds the page into `<dir>`, opens every drawer in headless Chromium at desk width, and reports layout defects the page draws: a hop label or edge under a step box, stacked arrowheads, markdown shown as punctuation, an empty table header, a code line that wraps, text cut off with nothing to scroll to. One PNG per figure. Reports and exits 0 on a defect; needs `npx playwright install chromium` once |
 | `walkdown reference [--json]` | every field of the record format, generated from the schema. `FORMAT.md` is the same with an annotated example record folder, checked in to skim |
 | `walkdown init <dir>` | writes the authoring skill into `<dir>` and keeps it current on re-runs |
 

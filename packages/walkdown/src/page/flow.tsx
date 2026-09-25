@@ -169,7 +169,10 @@ function scrollTo(column: HTMLElement | null, id: string): void {
   else root.scrollBy({ top: by, behavior: 'smooth' })
 }
 
-/** The hops, as an SVG under the stations. The ones touching the step being read are ink. */
+/**
+ * The hops, as an SVG under the stations. The ones touching the step being read are ink.
+ * `data-hop` and `data-hop-label` are what `walkdown audit` finds them by.
+ */
 function Wires({ map, lit }: { map: MapLayout; lit: string | null }) {
   const id = useId()
   return (
@@ -201,6 +204,9 @@ function Wires({ map, lit }: { map: MapLayout; lit: string | null }) {
           return (
             <path
               key={i}
+              data-hop
+              data-from={w.from}
+              data-to={w.to}
               d={w.d}
               fill="none"
               className={on ? 'stroke-ink' : 'stroke-rule-strong'}
@@ -216,6 +222,9 @@ function Wires({ map, lit }: { map: MapLayout; lit: string | null }) {
           w.label !== null && (
             <span
               key={i}
+              data-hop-label
+              data-from={w.from}
+              data-to={w.to}
               style={{ left: w.lx, top: w.ly }}
               className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 bg-ground px-1 font-mono text-tag whitespace-nowrap text-muted"
             >

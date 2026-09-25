@@ -16,8 +16,9 @@ Node runs `bin/walkdown.ts` and everything under `src/` directly, stripping the 
 relative imports end in `.ts` and nothing uses syntax Node cannot strip (`tsconfig.json`
 says which). `tsconfig.build.json` emits `dist/` for the published package only.
 `scripts/bundle-page.ts` (`pnpm bundle`, and part of `pnpm build`) bundles the page's
-script and stylesheet into `dist/page/`, with the typefaces inlined. `walkdown build` reads
-them from there, so a checkout runs `pnpm bundle` before its first `build`.
+script and stylesheet into `dist/page/`, with the typefaces inlined, and beside them
+`audit.js`, the probe `walkdown audit` injects. `walkdown build` and `audit` read them from
+there, so a checkout runs `pnpm bundle` before its first `build`.
 
 | directory | what it holds | imports |
 |---|---|---|
@@ -28,6 +29,7 @@ them from there, so a checkout runs `pnpm bundle` before its first `build`.
 | `src/page/` | the page's Tailwind theme, its React components (the claim page, its rows, figures and flows), the map's geometry (`map.ts`), and `main.tsx`, the entry a built page runs; checked by `tsconfig.page.json` | `view/`, `record/` |
 | `src/html/` | a built page: the bundled assets, the hunks a record names, its images as data URLs, and the HTML with its JSON payload | `record/`, `git/`, `lib/` |
 | `src/reference/` | the component reference, generated from the schema, and `FORMAT.md` (`pnpm guide`): the same fields under an annotated example record folder (`src/reference/example/`) | `record/` |
+| `src/audit/` | `walkdown audit`: Playwright loaded on demand (`launch.ts`), the walk that opens every drawer of a built page and shoots each figure (`audit.ts`), and the probe that measures defects inside the page (`probe.ts`, bundled, checked by `tsconfig.page.json`; never shipped in a built page) | `html/`, `view/`, `lib/` |
 | `src/lib/` | argv, errors, package paths | nothing |
 | `templates/skill/` | what `walkdown init` writes | copied as text |
 | `fixtures/` | records the tests read: #78, and one invented to show a branching flow | — |

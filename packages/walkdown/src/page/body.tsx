@@ -64,7 +64,10 @@ function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) 
   )
 }
 
-/** `current` is the page open over this one, so the step or row that opened it is marked. */
+/**
+ * `current` is the page open over this one, so the step or row that opened it is marked.
+ * `data-figure` names each figure for `walkdown audit`, which screenshots one per figure.
+ */
 export function Body({
   body,
   current,
@@ -80,13 +83,17 @@ export function Body({
       {body.map((b, i) => {
         if (b.kind === 'flow') {
           return (
-            <div key={i} className={b.flow.straight ? 'max-w-measure' : ''}>
+            <div key={i} data-figure="flow" className={b.flow.straight ? 'max-w-measure' : ''}>
               <FlowBlock flow={b.flow} current={current} onOpen={onOpen} />
             </div>
           )
         }
         return (
-          <div key={i} className="max-w-measure">
+          <div
+            key={i}
+            data-figure={b.kind === 'markdown' ? undefined : b.figure.type}
+            className="max-w-measure"
+          >
             {b.kind === 'markdown' ? (
               <MarkdownView text={b.text} size="body" />
             ) : (
