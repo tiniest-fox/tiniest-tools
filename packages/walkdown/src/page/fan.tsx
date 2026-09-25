@@ -1,6 +1,6 @@
 import type { FlowView, Step } from '../view/model.ts'
 import { LabelStep } from './label.tsx'
-import { hoverOf, Rich } from './rich.tsx'
+import { hoverOf, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { Chevron, ClaimRow, Shown, useLeaf } from './row.tsx'
 
@@ -118,30 +118,39 @@ function Bar({
         <Rich text={row.title} />
       </span>
     )
-  const bar =
-    'sticky top-0 z-10 -mx-4 flex items-center gap-2 border-b border-rule bg-ground px-4 py-2 @xl:hidden'
-  if (opens === null && shows === null) {
-    return (
-      <div data-fan-bar className={bar}>
-        {text}
-      </div>
-    )
-  }
+  const kind = row?.kind ?? null
+  const on = opens !== null && opens === current
+  // As `ClaimRow` is split: the outer element owns the ground (a typed start's tint, or
+  // ground), the button only the hover and open tint. On one element, the stylesheet's
+  // order would pick between `bg-ground` and the deeper tint, and ground wins.
+  const ground = kind === null ? 'bg-ground' : tintOf(kind)
+  const inner = 'flex w-full items-center gap-2 px-4 py-2'
   return (
     <>
-      <button
-        type="button"
+      <div
         data-fan-bar
-        aria-current={opens !== null && opens === current ? 'true' : undefined}
-        aria-expanded={opens === null ? leaf.shown : undefined}
-        onClick={() => (opens === null ? leaf.toggle() : onOpen(opens))}
-        className={`${bar} w-[calc(100%+2rem)] cursor-pointer text-left ${hoverOf(row?.kind ?? null, opens !== null && opens === current)}`}
+        className={`sticky top-0 z-10 -mx-4 border-b border-rule @xl:hidden ${ground}`}
       >
-        {text}
-        <Chevron leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
-      </button>
+        {opens === null && shows === null ? (
+          <div className={inner}>{text}</div>
+        ) : (
+          <button
+            type="button"
+            aria-current={on ? 'true' : undefined}
+            aria-expanded={opens === null ? leaf.shown : undefined}
+            onClick={() => (opens === null ? leaf.toggle() : onOpen(opens))}
+            className={`${inner} cursor-pointer text-left ${hoverOf(kind, on)}`}
+          >
+            {text}
+            <Chevron leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
+          </button>
+        )}
+      </div>
       {leaf.shown && shows !== null && (
-        <div data-fan-shown className="border-b border-rule pt-2 @xl:hidden">
+        <div
+          data-fan-shown
+          className={`-mx-4 border-b border-rule px-4 pt-2 @xl:hidden ${tintOf(kind)}`}
+        >
           <Shown text={shows} />
         </div>
       )}

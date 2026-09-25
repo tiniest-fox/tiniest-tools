@@ -65,13 +65,24 @@ async function onPhone(html: string, f: (tab: Tab) => Promise<void>) {
   }
 }
 
+/**
+ * The computed background of the first element `selector` finds, asked as a string
+ * expression: the tests are typed without the DOM's globals.
+ */
+const ground = async (tab: Tab, selector: string): Promise<string> =>
+  String(
+    await tab.evaluate(
+      `getComputedStyle(document.querySelector(${JSON.stringify(selector)})).backgroundColor`,
+    ),
+  )
+
 const opened = { id: 's', title: 'The start', line: 'Has a page.', code: ['a.txt#1'] }
 
 describe('a fan’s start at phone width', { skip }, () => {
   it('opens the claim a label start names', async () => {
     const html = fanPage({ label: 'v = 1', where: 'a.txt:5', claim: 's' }, opened)
     await onPhone(html, async (tab) => {
-      const bar = tab.locator('button[data-fan-bar]')
+      const bar = tab.locator('[data-fan-bar] button')
       assert.match(await bar.innerText(), /v = 1/)
       await bar.click()
       await tab.locator('[data-drawer="drawer:s"]').waitFor()
@@ -81,8 +92,26 @@ describe('a fan’s start at phone width', { skip }, () => {
   it('opens the drawer of a claim start', async () => {
     const html = fanPage('s', opened)
     await onPhone(html, async (tab) => {
-      await tab.locator('button[data-fan-bar]').click()
+      await tab.locator('[data-fan-bar] button').click()
       await tab.locator('[data-drawer="drawer:s"]').waitFor()
+    })
+  })
+
+  it('keeps a breaking start on its tint, and marks it deeper while its drawer is open', async () => {
+    const html = fanPage('s', { ...opened, kind: 'breaking' })
+    await onPhone(html, async (tab) => {
+      const bar = tab.locator('[data-fan-bar]')
+      const button = bar.locator('button')
+      const tint = await ground(tab, '[data-fan-bar]')
+      // The tint is the breaking hue mixed into ground, so it is not ground's white.
+      assert.notEqual(tint, 'rgb(255, 255, 255)')
+      assert.equal(await ground(tab, '[data-fan-bar] button'), 'rgba(0, 0, 0, 0)')
+      await button.click()
+      await tab.locator('[data-drawer="drawer:s"]').waitFor()
+      assert.equal(await button.getAttribute('aria-current'), 'true')
+      const open = await ground(tab, '[data-fan-bar] button')
+      assert.notEqual(open, 'rgba(0, 0, 0, 0)')
+      assert.notEqual(open, tint)
     })
   })
 
@@ -94,7 +123,7 @@ describe('a fan’s start at phone width', { skip }, () => {
       body: ['The leaf says this.'],
     })
     await onPhone(html, async (tab) => {
-      const bar = tab.locator('button[data-fan-bar]')
+      const bar = tab.locator('[data-fan-bar] button')
       const shown = tab.locator('[data-fan-shown]')
       assert.equal(await bar.getAttribute('aria-expanded'), 'false')
       await bar.click()
