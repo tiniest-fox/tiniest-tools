@@ -1,8 +1,9 @@
 import type { Figure } from '../record/schema.ts'
 import type { BodyBlock } from '../view/model.ts'
-import { FigureView } from './figure.tsx'
+import { FigureView, hang } from './figure.tsx'
 import { FlowBlock } from './flow.tsx'
 import { MarkdownView } from './markdown.tsx'
+import { Rich } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { ShiftView } from './shift.tsx'
 import { TableView } from './table.tsx'
@@ -25,7 +26,9 @@ function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) 
       <figure className="m-0">
         <img src={figure.src} alt={figure.alt} className="max-w-full border border-rule" />
         {figure.caption !== undefined && (
-          <figcaption className="mt-1.5 text-small text-muted">{figure.caption}</figcaption>
+          <figcaption className="mt-1.5 text-small text-muted">
+            <Rich text={figure.caption} />
+          </figcaption>
         )}
       </figure>
     )
@@ -40,7 +43,11 @@ function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) 
             { label: 'after', ...figure.after },
           ]}
         />
-        {figure.how !== undefined && <p className="mt-1.5 text-small text-muted">{figure.how}</p>}
+        {figure.how !== undefined && (
+          <p className="mt-1.5 text-small text-muted">
+            <Rich text={figure.how} />
+          </p>
+        )}
       </div>
     )
   }
@@ -52,12 +59,25 @@ function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) 
         </span>
         <span className="font-mono text-where text-muted">{figure.where}</span>
       </div>
-      <pre className="max-h-72 overflow-auto bg-raised px-3 py-2.5 font-mono text-code whitespace-pre-wrap">
-        {figure.text}
-      </pre>
+      {/* Line by line, so a long line wraps under its own start, as a before-after's does. */}
+      <div className="max-h-72 overflow-auto bg-raised py-2.5 pr-3 font-mono text-code">
+        {/* A block scalar's closing newline is not a line the author wrote. */}
+        {figure.text
+          .replace(/\n$/, '')
+          .split('\n')
+          .map((line, i) => (
+            <div
+              key={i}
+              className="min-h-[1lh] break-words whitespace-pre-wrap [overflow-wrap:anywhere]"
+              style={hang(line, '0.75rem')}
+            >
+              {line}
+            </div>
+          ))}
+      </div>
       {figure.how !== undefined && (
         <figcaption className="border-t border-rule px-3 py-1.5 text-small text-muted">
-          {figure.how}
+          <Rich text={figure.how} />
         </figcaption>
       )}
     </figure>
