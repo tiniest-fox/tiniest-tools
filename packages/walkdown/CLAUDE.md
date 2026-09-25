@@ -27,7 +27,7 @@ them from there, so a checkout runs `pnpm bundle` before its first `build`.
 | `src/view/` | the view model (record → pages → rows, with each flow's reading order) and its text rendering | `record/`, `git/` |
 | `src/page/` | the page's Tailwind theme, its React components (the claim page, its rows, figures and flows), the map's geometry (`map.ts`), and `main.tsx`, the entry a built page runs; checked by `tsconfig.page.json` | `view/`, `record/` |
 | `src/html/` | a built page: the bundled assets, the hunks a record names, its images as data URLs, and the HTML with its JSON payload | `record/`, `git/`, `lib/` |
-| `src/reference/` | the component reference, generated from the schema | `record/` |
+| `src/reference/` | the component reference, generated from the schema, and `FORMAT.md` (`pnpm guide`): the same fields under an annotated example record | `record/` |
 | `src/lib/` | argv, errors, package paths | nothing |
 | `templates/skill/` | what `walkdown init` writes | copied as text |
 | `fixtures/` | records the tests read: #78, and one invented to show a branching flow | — |
