@@ -86,7 +86,24 @@ const BeforeAfter = z
   .meta({
     title: 'before-after',
     description:
-      'One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The claim’s title and line say what to look at.',
+      'One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The claim’s title and line say what to look at. To say in your own words what was so before and what is so after, use `shift`.',
+  })
+
+// A panel is prose the author writes, not quoted text, so it is markdown rather than a
+// `Side`: nothing else belongs to it, and an object would make every author write `text:`.
+const PANEL =
+  'Markdown. Write it as a `>-` block scalar, because in plain YAML ` #` starts a comment and a leading backtick is refused; a list needs `|`, because `>-` folds line breaks into spaces.'
+
+const Shift = z
+  .strictObject({
+    type: z.literal('shift').describe(FIGURE_TYPE),
+    before: z.string().describe(`What was so before this change, in a sentence or two. ${PANEL}`),
+    after: z.string().describe(`What is so after this change, in a sentence or two. ${PANEL}`),
+  })
+  .meta({
+    title: 'shift',
+    description:
+      'A short summary of what this change moved: a Before panel and an After panel joined by an arrow, side by side (stacked on a phone). The labels are fixed, so write no bold Before. or After. lead-in. It means before and after this change and nothing else. To show one text as it was and as it is, verbatim, use `before-after`.',
   })
 
 const Image = z
@@ -145,7 +162,7 @@ const Flow = z
       'A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail; anything else as a map beside the steps. A claim has at most one flow.',
   })
 
-const FIGURE_LIST = [BeforeAfter, Excerpt, Table, Image, Flow] as const
+const FIGURE_LIST = [BeforeAfter, Shift, Excerpt, Table, Image, Flow] as const
 
 export const Figure = z
   .discriminatedUnion('type', FIGURE_LIST)
@@ -262,7 +279,7 @@ const assembled = {
     .array(Block)
     .optional()
     .describe(
-      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page.',
+      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `shift`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page.',
     ),
 }
 

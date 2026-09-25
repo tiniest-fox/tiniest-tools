@@ -31,10 +31,13 @@ claims:
   - i.client
 ---
 
-**Before.** A step's prompt opened on `# The request` and the trak's opening message.
-Its own instruction sat about 1,900 words down, under the plan and the previous step's
-document. When the opening message was a question, the step answered the question.
-
-**After.** A step's prompt opens on `# This step` and its instruction. The opening
-message follows under `## How this work was asked for`, with the requirements filed
-since, and "It started as:" dates it.
+```yaml shift
+before: >-
+  A step's prompt opened on `# The request` and the trak's opening message.
+  Its own instruction sat about 1,900 words down, under the plan and the previous step's
+  document. When the opening message was a question, the step answered the question.
+after: >-
+  A step's prompt opens on `# This step` and its instruction. The opening
+  message follows under `## How this work was asked for`, with the requirements filed
+  since, and "It started as:" dates it.
+```

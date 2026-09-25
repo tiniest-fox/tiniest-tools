@@ -13,6 +13,10 @@ questions: # for the crit; the page never shows them
 claims: [step, route] # supporting claims, drawn as rows: step/ and route/ beside this file
 ---
 
-**Before.** A step's prompt opened on `# The request` and the trak's opening message.
-
-**After.** A step's prompt opens on `# This step` and its instruction.
+```yaml shift
+# a figure: yaml, then its type. `>-` keeps a leading backtick and ` #` from breaking the YAML
+before: >-
+  A step's prompt opened on `# The request` and the trak's opening message.
+after: >-
+  A step's prompt opens on `# This step` and its instruction.
+```

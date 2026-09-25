@@ -108,6 +108,7 @@ describe('theme', () => {
       'bg-breaking-hover',
       'text-risk',
       'bg-removed-bg',
+      'bg-shift-tint',
       'font-serif',
       'font-mono',
       'text-headline',
@@ -125,6 +126,7 @@ describe('theme', () => {
       '.bg-breaking-hover',
       '.text-risk',
       '.bg-removed-bg',
+      '.bg-shift-tint',
       '.font-serif',
       '.font-mono',
       '.text-headline',
@@ -166,6 +168,10 @@ describe('theme', () => {
         pairs.push([`muted on ${kind}-tint`, get(p, 'muted'), tint(get(p, kind), ground, 0.04)])
         pairs.push([`muted on ${kind}-hover`, get(p, 'muted'), tint(get(p, kind), ground, 0.07)])
       }
+      // A shift's After panel: its label is muted and its text ink, on 6% sand.
+      const shift = tint(get(p, 'sand'), ground, 0.06)
+      pairs.push(['ink on shift-tint', get(p, 'ink'), shift])
+      pairs.push(['muted on shift-tint', get(p, 'muted'), shift])
       for (const [name, fg, bg] of pairs)
         assert.ok(contrast(fg, bg) >= 4.5, `${scheme}: ${name} is ${contrast(fg, bg).toFixed(2)}:1`)
     }

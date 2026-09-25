@@ -49,6 +49,8 @@ Tailwind's defaults because the round did not settle them. Dark follows the syst
 | removed-bg | `bg-removed-bg` | `#fdecec` | `#2d1517` | behind a removed line |
 | code-tint | `bg-code-tint` | 12% `tradeoff` over ground | the same | inline code in titles, descriptions and claims |
 | code-ink | `text-code-ink` | `#6443af` | `#c0acfa` | text of that inline code; 6.1:1 on its tint |
+| sand | — | `#d97706` | the same | the hue of a `shift`'s After panel; never text, never anywhere else |
+| shift-tint | `bg-shift-tint` | 6% `sand` over ground | the same | a `shift`'s After panel; muted clears 4.8:1 on it |
 
 The claim-kind hues and tints are under [Claim kinds](#claim-kinds).
 
@@ -272,7 +274,15 @@ highlighted. The claim's title and line do the pointing.
   where-from line over a hairline `rule-strong` box of source (`src/page/figure.tsx`).
   Side by side from the `@xl` container width, stacked below it. Its `how` is a muted
   `text-small` line under it.
-- **`excerpt`** is a hairline box: `AS WRITTEN` or `DERIVED` and its where-from line on a
+- **`shift`** (`src/page/shift.tsx`, from the shift round,
+  `.atelier/2026-09/shift/2026-09-25-final/ground-and-raised.tsx`) is two cells 4px apart
+  with no frame round the pair. Before sits on the ground inside a 1px `rule` hairline;
+  After sits on `shift-tint` with no edge. Each holds a mono `text-label` label, `BEFORE` or
+  `AFTER`, in `text-muted`, then the author's markdown in `text-body` ink through
+  `MarkdownView`, 6px under it, at `px-3.5 py-3`. A Lucide `arrow-right` at 16px in
+  `text-muted` sits loose in the gap. Side by side at equal widths from the `@xl` container
+  width, both as tall as the taller; stacked below it, with the arrow turned `arrow-down`.
+ is a hairline box: `AS WRITTEN` or `DERIVED` and its where-from line on a
   header row, the text in mono on `raised`, and its `how` as a caption.
 - **`table`** (`src/page/table.tsx`): mono uppercase headings on a `rule-strong` rule,
   markdown cells in `text-small` on hairline rules, and an optional muted caption.
@@ -294,7 +304,7 @@ folded hunks drawn as rows that open.
 | Technical Document's sidenotes, figure numbers and small caps | "trying too hard to be a document and not an interactive walkthrough" |
 | Engineering Drawing's grid, title block, revision clouds and balloons | the squared sections carry over; the drafting furniture does not |
 | Developer Tool's pills and filled tiles | "too bubbly and busy" |
-| Beige or a visible paper tint | costs contrast; clarity comes first |
+| Beige or a visible paper tint | costs contrast; clarity comes first. A `shift`'s sand is not one: it sits behind one cell, never the page's ground |
 | Peach links | offered and left off; links stay ink |
 
 ## Still to settle
@@ -310,5 +320,8 @@ folded hunks drawn as rows that open.
 - **A Split step inside a tint.** Its 2px ink rule over the tint was drawn but not looked
   at closely. Stations and the phone stop bar carry no kind; no round compared marking
   them.
+- **A `shift` in dark.** The sand tint and Before's hairline were drawn in light only.
+- **A long `shift` panel,** or one holding a list, was never drawn. Only #78's one to
+  three sentences were.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

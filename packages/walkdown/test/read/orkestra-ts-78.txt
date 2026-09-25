@@ -15,13 +15,11 @@ The questions this record promised to answer (never on the page):
 Open each step's prompt on its own instruction, not the trak's opening message
 Two related but independent changes, shipped together because both answer one run: the reordering puts the step's job first, and the renamed heading makes the message read as where the work started rather than as the question on the table.
 
-**Before.** A step's prompt opened on `# The request` and the trak's opening message.
-Its own instruction sat about 1,900 words down, under the plan and the previous step's
-document. When the opening message was a question, the step answered the question.
-
-**After.** A step's prompt opens on `# This step` and its instruction. The opening
-message follows under `## How this work was asked for`, with the requirements filed
-since, and "It started as:" dates it.
+Shift
+  before
+    A step's prompt opened on `# The request` and the trak's opening message. Its own instruction sat about 1,900 words down, under the plan and the previous step's document. When the opening message was a question, the step answered the question.
+  after
+    A step's prompt opens on `# This step` and its instruction. The opening message follows under `## How this work was asked for`, with the requirements filed since, and "It started as:" dates it.
 
 Claims · 4
   · change-1  The step prompt opens on its own instruction — The instruction moves from about 1,900 words down to line 1 of a step's prompt, and the notes on how the turn came to run move with it.  (⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 9 plain claims)  → opens [drawer:change-1]
@@ -184,11 +182,11 @@ Table
   | API |  | Nothing. |  |
   | On disk |  | Nothing. Change 2 renames a heading in trak.md. | `names.trak` |
 
-**Before.** The instruction sat about 1,900 words down, under `## This step`,
-after the plan and the previous step's document.
-
-**After.** `# This step` and the instruction are lines 1 and 3. The skip note
-and the held-wait note move up with them.
+Shift
+  before
+    The instruction sat about 1,900 words down, under `## This step`, after the plan and the previous step's document.
+  after
+    `# This step` and the instruction are lines 1 and 3. The skip note and the held-wait note move up with them.
 
 ════ DRAWER  change-2  [drawer:change-2]  level 1 · opens from [top] · ← previous [drawer:change-1] · next → [drawer:walkthrough]
 ↩ back to: Open each step's prompt on its own instruction, not the trak's opening message
@@ -461,12 +459,11 @@ Table
   | Config |  | Nothing. |  |
   | MCP |  | Nothing. Orkestra exposes no MCP server. |  |
 
-**Before.** The message sat under `# The request` in a step, `## Request` in the
-composer and `## The request` in trak.md. The requirements had a heading of
-their own.
-
-**After.** All three say `## How this work was asked for`. In a prompt, "It
-started as:" dates the message and the requirements follow in the same section.
+Shift
+  before
+    The message sat under `# The request` in a step, `## Request` in the composer and `## The request` in trak.md. The requirements had a heading of their own.
+  after
+    All three say `## How this work was asked for`. In a prompt, "It started as:" dates the message and the requirements follow in the same section.
 
 ════ DRAWER  walkthrough  [drawer:walkthrough]  level 1 · opens from [top] · ← previous [drawer:change-2]
 ↩ back to: Open each step's prompt on its own instruction, not the trak's opening message

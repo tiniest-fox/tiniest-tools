@@ -75,6 +75,15 @@
   --color-code-tint: color-mix(in srgb, var(--color-tradeoff) 12%, var(--color-ground));
   --color-code-ink: #6443af;
 
+  /*
+   * Sand is a `shift`'s After panel and nothing else: 6% over the ground behind one cell,
+   * so the two panels read apart without either being muted. It is not the paper tint the
+   * visual-language round ruled out, which was the whole page's ground. Muted clears 4.8:1
+   * on it. Dark keeps the hue and mixes it over the dark ground; nobody has looked at that.
+   */
+  --color-sand: #d97706;
+  --color-shift-tint: color-mix(in srgb, var(--color-sand) 6%, var(--color-ground));
+
   /* Diff lines: the text and the tint behind it. */
   --color-added: #116329;
   --color-added-bg: #e9f7ec;

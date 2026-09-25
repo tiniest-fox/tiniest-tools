@@ -20,7 +20,7 @@ the view model and the page. Use these and no others. "Surface", "stage", "eleme
 | line | the one-sentence blurb under a title. Every claim has one |
 | body | an ordered list of blocks: the markdown under a claim file's header |
 | block | a markdown chunk, or a figure |
-| figure | a block to look at: `before-after`, `excerpt`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
+| figure | a block to look at: `before-after`, `shift`, `excerpt`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one |
 | step | a supporting claim a flow names. The first is the start |
 | hop | an arrow from one step to another. Left out, the steps are joined in the order listed |

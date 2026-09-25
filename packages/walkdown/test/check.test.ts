@@ -119,7 +119,7 @@ describe('check', () => {
 
   it('refuses a fence whose second word names no figure, and one that says its own `type`', () => {
     assert.deepEqual(messages(withBody('Words.\n\n```yaml tabel\ncolumns: [a]\nrows: []\n```\n')), [
-      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, excerpt, table, image, flow; a fence of plain `yaml` is prose',
+      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, table, image, flow; a fence of plain `yaml` is prose',
     ])
     assert.deepEqual(
       messages(withBody('```yaml table\ntype: table\ncolumns: [a]\nrows: []\n```\n')),
@@ -195,6 +195,7 @@ describe('check', () => {
       { type: 'excerpt', src: 'derived', where: 'y', text: 'x' },
       { type: 'table', columns: ['a'], rows: [['x']], caption: 'c' },
       { type: 'image', src: 'shots/a.png', alt: 'a picture' },
+      { type: 'shift', before: 'It was `x`.', after: 'It is `y`.' },
     ]
     const folder = writeRecord(tmpDir('check'), record)
     rewrite(folder, 'one/shots/a.png', 'png')
@@ -242,6 +243,28 @@ describe('check', () => {
     assert.ok(
       got.some((m) => m.startsWith('one/index.md:10  before:')),
       got.join('\n'),
+    )
+  })
+
+  it('reads a shift whose panels are `>-` markdown, and refuses one missing a panel or holding more', () => {
+    const ok = withBody(
+      '```yaml shift\nbefore: >-\n  Opened on `# The request`.\nafter: >-\n  Opens on\n  `# This step`.\n```\n',
+    )
+    assert.deepEqual(messages(ok), [])
+    const loaded = loadRecord(ok)
+    assert.ok(loaded.ok)
+    const shift = at(at(at(loaded.record.claims, 0).claims ?? [], 1).body ?? [], 0)
+    assert.deepEqual(shift, {
+      type: 'shift',
+      before: 'Opened on `# The request`.',
+      after: 'Opens on `# This step`.',
+    })
+    assert.deepEqual(
+      messages(withBody('Words.\n\n```yaml shift\nbefore: It was.\nhow: Read.\n```\n')),
+      [
+        'one/one.r.md:9  after: Invalid input: expected string, received undefined',
+        'one/one.r.md:10  how: not a field here',
+      ],
     )
   })
 

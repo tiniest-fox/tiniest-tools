@@ -32,8 +32,11 @@ rows:
     - "`names.trak`"
 ```
 
-**Before.** The instruction sat about 1,900 words down, under `## This step`,
-after the plan and the previous step's document.
-
-**After.** `# This step` and the instruction are lines 1 and 3. The skip note
-and the held-wait note move up with them.
+```yaml shift
+before: >-
+  The instruction sat about 1,900 words down, under `## This step`,
+  after the plan and the previous step's document.
+after: >-
+  `# This step` and the instruction are lines 1 and 3. The skip note
+  and the held-wait note move up with them.
+```

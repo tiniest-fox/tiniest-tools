@@ -177,6 +177,16 @@ function renderFigure(f: Exclude<Figure, { type: 'flow' }>): string[] {
       out.push(`  ${name} · ${side.where}`, ...indent(side.text.trimEnd()))
     return out
   }
+  if (f.type === 'shift') {
+    // The page labels the panels itself, so the labels here are ours, not the author's.
+    return [
+      'Shift',
+      '  before',
+      ...indent(f.before.trimEnd()),
+      '  after',
+      ...indent(f.after.trimEnd()),
+    ]
+  }
   // A built page carries the image itself as a data URL; `read` names it by its alt.
   const src = f.src.startsWith('data:') ? 'embedded' : f.src
   return [`Image · ${f.alt} (${src})`, ...(f.caption === undefined ? [] : [`  ${f.caption}`])]

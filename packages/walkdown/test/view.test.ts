@@ -53,7 +53,8 @@ function chain(depth: number, n = 1): LooseClaim {
 }
 
 describe('the fixtures', () => {
-  // Captured from each fixture's single YAML file before it became a folder.
+  // Captured from each fixture's single YAML file before it became a folder; #78's three
+  // bold Before./After. pairs have since moved into `shift` figures.
   it('read the same as a folder as they did as one YAML file', () => {
     for (const folder of [FIXTURE_78, FIXTURE_INVENTED]) {
       const golden = path.join(PKG_ROOT, 'test', 'read', `${path.basename(folder)}.txt`)
@@ -63,13 +64,17 @@ describe('the fixtures', () => {
 })
 
 describe('the view model', () => {
-  it('draws #78’s top page as the headline markdown, three rows that open drawers and a leaf', () => {
+  it('draws #78’s top page as the headline shift, three rows that open drawers and a leaf', () => {
     const top = at(view78().pages, 0)
     assert.equal(top.kind, 'top')
     assert.equal(top.address, 'orkestra-ts-78')
-    assert.deepEqual(top.body.map(kindOf), ['markdown'])
+    assert.deepEqual(top.body.map(kindOf), ['shift'])
     const first = at(top.body, 0)
-    assert.ok(first.kind === 'markdown' && first.text.includes('about 1,900 words down'))
+    assert.ok(
+      first.kind === 'figure' &&
+        first.figure.type === 'shift' &&
+        first.figure.before.includes('about 1,900 words down'),
+    )
     assert.equal(top.flowed, false)
     assert.deepEqual(
       top.rows.map((r) => r.opens),
@@ -106,12 +111,13 @@ describe('the view model', () => {
     ])
   })
 
-  it('keeps every block of #78 that has a page: seven markdown, five tables, sixteen excerpts, four before-afters, three flows', () => {
+  it('keeps every block of #78 that has a page: four markdown, five tables, sixteen excerpts, four before-afters, three shifts, three flows', () => {
     const counts = new Map<string, number>()
     for (const p of view78().pages)
       for (const b of p.body) counts.set(kindOf(b), (counts.get(kindOf(b)) ?? 0) + 1)
     assert.deepEqual(Object.fromEntries(counts), {
-      markdown: 7,
+      shift: 3,
+      markdown: 4,
       table: 5,
       excerpt: 16,
       'before-after': 4,
@@ -124,9 +130,7 @@ describe('the view model', () => {
   it('opens the surfaces claim on its exposes table and the change’s headline', () => {
     for (const id of ['change-1.surfaces', 'change-2.surfaces']) {
       const body = page(view78(), `drawer:${id}`).body
-      assert.deepEqual(body.map(kindOf), ['table', 'markdown'], id)
-      const prose = at(body, 1)
-      assert.ok(prose.kind === 'markdown' && prose.text.startsWith('**Before.**'), id)
+      assert.deepEqual(body.map(kindOf), ['table', 'shift'], id)
     }
     const names = at(page(view78(), 'drawer:names').body, 0)
     assert.ok(names.kind === 'figure' && names.figure.type === 'table')
@@ -370,7 +374,8 @@ describe('read', () => {
   it('prints the top page’s markdown, then its rows, with a leaf’s markdown under its row', () => {
     const text = renderText(view78())
     const top = text.slice(0, text.indexOf('════ DRAWER'))
-    assert.ok(top.includes("**Before.** A step's prompt opened on `# The request`"), top)
+    assert.ok(top.includes("Shift\n  before\n    A step's prompt opened on `# The request`"), top)
+    assert.ok(!text.includes('**Before.**') && !text.includes('**After.**'))
     assert.ok(top.includes('Claims · 4\n  · change-1  The step prompt opens'), top)
     assert.ok(
       top.includes(
