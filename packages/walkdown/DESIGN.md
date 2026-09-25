@@ -254,8 +254,14 @@ hop labelled: one value and everything that reads it. Settled in the fan round
   any typed row does, and the edge into it is drawn in the breaking hue. Every other
   edge, and the edge into a risk or open reader, is `rule-strong`.
 - **On a phone** — the fan's own box under `@xl` (576px) — the start gives way to a
-  one-line bar pinned over the readers (`border-rule` under it): the value truncated, no
-  where-from. The readers keep their boxes and stem down the left.
+  one-line bar pinned over the readers (`border-rule` under it): the value, or a claim
+  start's title, truncated, with no where-from. The bar does what the box does. A start
+  that opens a drawer (a label with a `claim`, or a claim row) makes the bar a button with
+  a right chevron that opens it, on `raised` under the pointer and while that drawer is
+  open. A leaf start's bar has a down chevron and shows its markdown under the bar, where
+  it scrolls with the readers rather than pinning, and the chevron turns up. A label
+  that opens nothing, or a leaf with no markdown, is text with no chevron. The readers keep
+  their boxes and stem down the left.
 
 ## The drawer stack
 

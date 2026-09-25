@@ -1,8 +1,8 @@
 import type { FlowView, Step } from '../view/model.ts'
 import { LabelStep } from './label.tsx'
-import { Rich } from './rich.tsx'
+import { hoverOf, Rich } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
-import { ClaimRow } from './row.tsx'
+import { Chevron, ClaimRow, Shown, useLeaf } from './row.tsx'
 
 /*
  * A fan: one value and everything that reads it, as the fan round picked it
@@ -14,7 +14,7 @@ import { ClaimRow } from './row.tsx'
  *
  * `@xl` is the fan's own width, not the window's: a drawer on a desk is a phone to it
  * when it is narrow enough. Under it the start gives way to a one-line bar pinned over
- * the readers, as Split's stop bar is.
+ * the readers, as Split's stop bar is, which opens or shows what the box would.
  */
 
 /** Where an edge meets a box: level with the address line, as Rail's squares sit. */
@@ -88,23 +88,64 @@ function Reader({
   )
 }
 
-/** The start on a phone: its words or its title on one line, truncated, and nothing else. */
-function Bar({ start }: { start: Step }) {
+/**
+ * The start on a phone: its words or its title on one line, truncated, doing what the
+ * pinned box does at desk width. A start that opens a drawer is a button with the pinned
+ * round's chevron; a leaf's shows its markdown under the bar, which scrolls with the
+ * readers rather than pinning a block of text over them. The bar carries no `data-row`
+ * or `data-opens`: at desk width it is hidden, and `walkdown audit` clicks the box.
+ */
+function Bar({
+  start,
+  current,
+  onOpen,
+}: {
+  start: Step
+  current: string | null
+  onOpen: OpenPage
+}) {
+  const leaf = useLeaf()
+  const row = start.row
+  const opens = row?.opens ?? start.label?.opens ?? null
+  const shows = row?.shows ?? null
+  const text =
+    row === null ? (
+      <code className="min-w-0 flex-1 truncate font-mono text-code text-ink">
+        {start.label?.text}
+      </code>
+    ) : (
+      <span className="min-w-0 flex-1 truncate text-small font-semibold">
+        <Rich text={row.title} />
+      </span>
+    )
+  const bar =
+    'sticky top-0 z-10 -mx-4 flex items-center gap-2 border-b border-rule bg-ground px-4 py-2 @xl:hidden'
+  if (opens === null && shows === null) {
+    return (
+      <div data-fan-bar className={bar}>
+        {text}
+      </div>
+    )
+  }
   return (
-    <div
-      data-fan-bar
-      className="sticky top-0 z-10 -mx-4 flex items-center gap-2 border-b border-rule bg-ground px-4 py-2 @xl:hidden"
-    >
-      {start.row === null ? (
-        <code className="min-w-0 flex-1 truncate font-mono text-code text-ink">
-          {start.label?.text}
-        </code>
-      ) : (
-        <span className="min-w-0 flex-1 truncate text-small font-semibold">
-          <Rich text={start.row.title} />
-        </span>
+    <>
+      <button
+        type="button"
+        data-fan-bar
+        aria-current={opens !== null && opens === current ? 'true' : undefined}
+        aria-expanded={opens === null ? leaf.shown : undefined}
+        onClick={() => (opens === null ? leaf.toggle() : onOpen(opens))}
+        className={`${bar} w-[calc(100%+2rem)] cursor-pointer text-left ${hoverOf(row?.kind ?? null, opens !== null && opens === current)}`}
+      >
+        {text}
+        <Chevron leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
+      </button>
+      {leaf.shown && shows !== null && (
+        <div data-fan-shown className="border-b border-rule pt-2 @xl:hidden">
+          <Shown text={shows} />
+        </div>
       )}
-    </div>
+    </>
   )
 }
 
@@ -123,7 +164,7 @@ export function Fan({
   return (
     <div className="@container">
       <div data-fan>
-        <Bar start={start} />
+        <Bar start={start} current={current} onOpen={onOpen} />
         <div className="flex">
           <div className="hidden w-56 shrink-0 @xl:block">
             {/* The start's edge leaves level with the first reader's, so unscrolled the two
