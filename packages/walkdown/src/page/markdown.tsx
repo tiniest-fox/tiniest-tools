@@ -16,13 +16,14 @@ import { textOf } from './source.ts'
 
 /*
  * A table's parts, shared by a markdown table and a `table` figure: mono uppercase headings
- * on a `rule-strong` rule, `text-small` cells on hairline rules. A heading row's `tr` takes
+ * on a `rule-strong` rule, `text-small` cells on hairline rules. Code in a heading keeps its
+ * case, because an identifier uppercased is a different identifier. A heading row's `tr` takes
  * the hairline too, and the heading's own rule covers it.
  */
 export const TABLE = 'w-full border-collapse text-small'
 export const TR = 'border-b border-rule'
 export const TH =
-  'border-b border-rule-strong px-2 py-1.5 text-left align-bottom font-mono text-label font-medium text-muted uppercase'
+  'border-b border-rule-strong px-2 py-1.5 text-left align-bottom font-mono text-label font-medium text-muted uppercase [&_code]:normal-case'
 export const TD = 'px-2 py-1.5 align-top'
 
 const COMPONENTS: Components = {

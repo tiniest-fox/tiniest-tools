@@ -287,7 +287,7 @@ highlighted. The claim's title and line do the pointing.
 - **`table`** (`src/page/table.tsx`): mono uppercase headings on a `rule-strong` rule,
   markdown cells in `text-small` on hairline rules, and an optional muted caption. A
   markdown table in a body draws the same way, full width. A table whose headings are all
-  empty draws no heading row.
+  empty draws no heading row. Code in a heading keeps its own case.
 - **Captions,** and every `how` line, draw backtick code as code and no other markdown.
 - **Source wraps under itself.** A long line in a `before-after` or an `excerpt` wraps
   with a hanging indent, two `ch` past the line's own indent, so a wrap never reads as a
