@@ -259,8 +259,9 @@ hop labelled: one value and everything that reads it. Settled in the fan round
   that opens a drawer (a label with a `claim`, or a claim row) makes the bar a button with
   a right chevron that opens it. The bar sits on ground, or on a typed start's tint, and
   under the pointer and while that drawer is open it takes `raised` on a plain start and
-  the kind's deeper tint on a typed one, as a claim row does. A leaf start's bar has a down chevron and shows its markdown under the bar, where
-  it scrolls with the readers rather than pinning, and the chevron turns up. A label
+  the kind's deeper tint on a typed one, as a claim row does. A leaf start's bar has a
+  down chevron and shows its markdown under the bar, where it scrolls with the readers
+  rather than pinning, and the chevron turns up. A label
   that opens nothing, or a leaf with no markdown, is text with no chevron. The readers keep
   their boxes and stem down the left.
 
