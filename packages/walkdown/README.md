@@ -6,8 +6,8 @@ builds one self-contained page a person walks through. A record is a tree of cla
 says something, shows it with markdown and figures, names the code behind it, and opens
 onto the claims that support it. A flow follows a value through some of those claims, and
 is drawn as a numbered rail, or as a map beside the steps when it forks, joins or loops.
-Decisions, drift from the plan, open items and warnings are notes anchored to the claims
-they concern. The artifact is called a walkdown; `GLOSSARY.md` has the rest of the words.
+A claim can carry a kind — a tradeoff, something left open, a risk, a breaking change or
+a measurement — and a claim small enough to read at a glance shows itself in place. The artifact is called a walkdown; `GLOSSARY.md` has the rest of the words.
 
 Code is never pasted into a record. The record names hunks by an id the tool assigns to the
 commit's diff, and the tool takes the code from git.

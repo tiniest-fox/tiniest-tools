@@ -11,6 +11,7 @@ function nest(depth: number, n = 1): LooseClaim {
   return {
     id: `l${n}`,
     title: `Level ${n}`,
+    line: `Why level ${n}.`,
     ...(n < depth ? { claims: [nest(depth, n + 1)] } : {}),
   }
 }
@@ -34,7 +35,7 @@ describe('the drawer stack', () => {
 
   it('stacks a page over its parents, so a deep link opens the levels above it', () => {
     const loaded = loadRecord(
-      writeRecord(tmpDir('stack'), { ...minimalRecord(ZERO_SHA), claims: [nest(7)], notes: [] }),
+      writeRecord(tmpDir('stack'), { ...minimalRecord(ZERO_SHA), claims: [nest(7)] }),
     )
     assert.ok(loaded.ok)
     const pages = new Map(buildView(loaded.record, null).pages.map((s) => [s.id, s]))

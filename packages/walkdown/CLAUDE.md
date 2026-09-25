@@ -46,7 +46,7 @@ Add a flag when git grows a default that moves one; never remove one.
 Change the model and both follow; change either alone and the crit tests the wrong thing.
 
 **`DESIGN.md` and `src/page/theme.css` say the same thing.** Change a token, where coral
-may appear or a note kind in one, and change the other. A component round that settles a
+may appear or a claim kind in one, and change the other. A component round that settles a
 component adds it to `DESIGN.md`.
 
 **The schema names only what the page draws.** A field the page does not draw is not in

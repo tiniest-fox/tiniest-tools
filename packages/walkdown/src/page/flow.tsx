@@ -4,9 +4,9 @@ import type { FlowView, Step } from '../view/model.ts'
 import { Icon } from './glyphs.tsx'
 import type { MapLayout, Offset, Station } from './map.ts'
 import { layoutMap, panBounds, STATION } from './map.ts'
-import { Label, Rich } from './rich.tsx'
+import { hoverOf, Label, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
-import { Evidence, RowText } from './row.tsx'
+import { Chevron, ClaimRow, Evidence, KindWord, Shown, useLeaf } from './row.tsx'
 
 /*
  * A flow block, as the flow round picked it (`.atelier/2026-09/flow/2026-09-25-final/
@@ -14,8 +14,9 @@ import { Evidence, RowText } from './row.tsx'
  * numbered rows on a rule. Anything with a fork, a join or a loop is drawn as **Split**: a
  * map of stations pinned beside the steps, which follows the step being read.
  *
- * Every step is a row that opens its claim's page, as any row does. The order, the numbers
- * and which hops are loops come from the view model, so `read` prints the same ones.
+ * Every step is a row that opens its claim's page, or shows a leaf's markdown in place, as
+ * any row does. The order, the numbers and which hops are loops come from the view model,
+ * so `read` prints the same ones.
  */
 
 export function FlowBlock({
@@ -59,18 +60,14 @@ function Rail({
               {s.n}
             </span>
           </div>
-          <button
-            type="button"
-            data-step={s.row.id}
-            aria-current={s.row.opens === current ? 'true' : undefined}
-            onClick={() => onOpen(s.row.opens)}
-            className={`flex min-w-0 flex-1 cursor-pointer items-start gap-3 py-3 pr-2 pl-3 text-left hover:bg-raised ${s.row.opens === current ? 'bg-raised' : ''}`}
-          >
-            <RowText row={s.row} />
-            <span className="pt-0.75">
-              <Icon name="chevron" />
-            </span>
-          </button>
+          <div data-step={s.row.id} className="flex min-w-0 flex-1">
+            <ClaimRow
+              row={s.row}
+              current={s.row.opens !== null && s.row.opens === current}
+              onOpen={onOpen}
+              rule={false}
+            />
+          </div>
         </div>
       ))}
     </div>
@@ -377,9 +374,10 @@ function StationBox({
 }
 
 /**
- * A step in Split's reading column: "Step n of N", its address and the branch it is
- * reached by, then the row that opens it, then where it goes next. The step being read has
- * an ink rule down its left, and the others fade.
+ * A step in Split's reading column: "Step n of N", its kind and address and the branch it
+ * is reached by, then the row that opens it, then where it goes next. The step being read
+ * has an ink rule down its left, and the others fade. A typed step sits on its kind's tint
+ * whole; a leaf reads `Show` and `Hide` where the others read `Open`.
  */
 function StepView({
   step,
@@ -399,16 +397,36 @@ function StepView({
   onGo: (id: string) => void
 }) {
   const r = step.row
+  const leaf = useLeaf()
+  const opens = r.opens
+  const text = (
+    <div className="min-w-0 flex-1">
+      <div className="text-body leading-[1.4] font-semibold">
+        <Rich text={r.title} />
+      </div>
+      <p className="mt-1 text-sentence">
+        <Rich text={r.line} />
+      </p>
+      <Evidence row={r} />
+    </div>
+  )
   return (
     <article
       data-step={r.id}
-      className={`border-l-2 pl-4 ${reading ? 'border-ink' : 'border-transparent opacity-45'}`}
+      data-kind={r.kind ?? 'plain'}
+      className={`border-l-2 py-1 pl-4 ${tintOf(r.kind)} ${reading ? 'border-ink' : 'border-transparent opacity-45'}`}
     >
       <div className="flex flex-wrap items-center gap-x-2 font-mono text-tag text-muted">
         <span className="text-ink">
           Step {step.n} of {of}
         </span>
         <span>·</span>
+        {r.kind !== null && (
+          <>
+            <KindWord kind={r.kind} />
+            <span>·</span>
+          </>
+        )}
         <span>{r.id}</span>
         {step.branch !== null && (
           <span className="inline-flex items-center gap-1">
@@ -417,28 +435,28 @@ function StepView({
           </span>
         )}
       </div>
-      <button
-        type="button"
-        aria-current={current ? 'true' : undefined}
-        onClick={() => onOpen(r.opens)}
-        className={`mt-1 flex w-full cursor-pointer items-start gap-3 text-left hover:bg-raised ${current ? 'bg-raised' : ''}`}
-      >
-        <div className="min-w-0 flex-1">
-          <div className="text-body leading-[1.4] font-semibold">
-            <Rich text={r.title} />
-          </div>
-          {r.line !== null && (
-            <p className="mt-1 text-sentence">
-              <Rich text={r.line} />
-            </p>
-          )}
-          <Evidence row={r} />
+      {opens === null && r.shows === null ? (
+        <div className="mt-1 flex">{text}</div>
+      ) : (
+        <button
+          type="button"
+          aria-current={current ? 'true' : undefined}
+          aria-expanded={opens === null ? leaf.shown : undefined}
+          onClick={() => (opens === null ? leaf.toggle() : onOpen(opens))}
+          className={`mt-1 flex w-full cursor-pointer items-start gap-3 text-left ${hoverOf(r.kind, current)}`}
+        >
+          {text}
+          <span className="flex items-center gap-1 pt-1 pr-2 font-mono text-tag text-ink">
+            {opens !== null ? 'Open' : leaf.shown ? 'Hide' : 'Show'}
+            <Chevron size={13} leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
+          </span>
+        </button>
+      )}
+      {leaf.shown && r.shows !== null && (
+        <div className="mt-2 pr-8">
+          <Shown text={r.shows} />
         </div>
-        <span className="flex items-center gap-1 pt-1 font-mono text-tag text-ink">
-          Open
-          <Icon name="chevron" size={13} />
-        </span>
-      </button>
+      )}
       <Onward step={step} joins={joins} onGo={onGo} />
     </article>
   )
@@ -555,7 +573,7 @@ function Split({
           of={flow.steps.length}
           joins={joins}
           reading={s.row.id === lit}
-          current={s.row.opens === current}
+          current={s.row.opens !== null && s.row.opens === current}
           onOpen={onOpen}
           onGo={onGo}
         />

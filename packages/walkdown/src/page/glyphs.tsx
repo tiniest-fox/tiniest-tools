@@ -3,33 +3,34 @@ import {
   ArrowLeft,
   ArrowRight,
   ChevronRight,
-  CircleCheck,
   CircleDashed,
   CornerDownRight,
   File,
-  GitBranch,
   House,
-  Info,
+  List,
   Locate,
   Maximize2,
   Merge,
   Minimize2,
+  Ruler,
+  Scale,
   TriangleAlert,
   Undo2,
+  Unplug,
   X,
   type LucideIcon,
 } from 'lucide-react'
-import type { NoteKind } from '../record/schema.ts'
+import type { EvidenceKind } from '../view/model.ts'
 
 /*
  * Every icon the page draws, from Lucide, picked in the drawer round; the flow's seven
- * came with the flow round. Each is drawn at
+ * came with the flow round, and the claim kinds' with the typed-claims round. Each is drawn at
  * Lucide's own 2px stroke on its 24px grid, in `currentColor` so a utility class sets the
  * colour. One map by name, so the set is swapped here and nowhere else.
  */
 
 export type IconName =
-  | NoteKind
+  | EvidenceKind
   | 'page'
   | 'chevron'
   | 'prev'
@@ -45,11 +46,12 @@ export type IconName =
   | 'locate'
 
 const ICONS: Readonly<Record<IconName, LucideIcon>> = {
-  decision: CircleCheck,
-  drift: GitBranch,
+  tradeoff: Scale,
   open: CircleDashed,
-  warning: TriangleAlert,
-  info: Info,
+  risk: TriangleAlert,
+  breaking: Unplug,
+  measured: Ruler,
+  plain: List,
   page: File,
   chevron: ChevronRight,
   prev: ArrowLeft,

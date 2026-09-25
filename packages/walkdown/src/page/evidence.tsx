@@ -1,45 +1,14 @@
 import { useState } from 'react'
-import type { Note } from '../record/schema.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type { FileChange, FoldedHunk, HunkLine } from '../view/model.ts'
 import { Icon } from './glyphs.tsx'
-import { MarkdownView } from './markdown.tsx'
-import { HUE, Label, Rich, TINT } from './rich.tsx'
+import { Label } from './rich.tsx'
 
 /*
- * What a claim page carries after its body and rows: `NOTES · n` as tinted boxes, then
- * `FILES · n` folded. Both are the popout round's
- * (`.atelier/2026-09/popout/2026-09-24-final/`), which the drawer round kept.
+ * What a claim page carries after its body and rows: `FILES · n`, folded. It is the
+ * popout round's (`.atelier/2026-09/popout/2026-09-24-final/`), which the drawer round
+ * kept.
  */
-
-/**
- * A note: its kind's icon and word, where else it sits, a title, and the author's markdown.
- * A hairline box on its kind's tint, with no coloured edge.
- */
-function NoteView({ note, here }: { note: Note; here: string }) {
-  const also = note.on.filter((id) => id !== here)
-  // A kind's word stays ink; info's is muted.
-  const word = note.kind === 'info' ? 'text-muted' : 'text-ink'
-  return (
-    <article data-note={note.id} className={`border border-rule ${TINT[note.kind]} px-4 py-3`}>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <span className={HUE[note.kind]}>
-          <Icon name={note.kind} />
-        </span>
-        <span className={`font-mono text-label uppercase ${word}`}>{note.kind}</span>
-        {also.length > 0 && (
-          <span className="font-mono text-tag text-muted">also on {also.join(', ')}</span>
-        )}
-      </div>
-      <h4 className="mt-1 leading-[1.4] font-semibold">
-        <Rich text={note.title} />
-      </h4>
-      <div className="mt-2">
-        <MarkdownView text={note.body} size="small" />
-      </div>
-    </article>
-  )
-}
 
 const ROW: Readonly<Record<HunkLine['kind'], string>> = {
   context: '',
@@ -146,21 +115,6 @@ function FileView({ file }: { file: FileChange }) {
           ))}
         </div>
       )}
-    </section>
-  )
-}
-
-/** `NOTES · n` as tinted boxes, when the claim has notes. */
-export function Notes({ notes, here }: { notes: readonly Note[]; here: string }) {
-  if (notes.length === 0) return null
-  return (
-    <section data-notes className="mt-8">
-      <Label>Notes · {notes.length}</Label>
-      <div className="flex flex-col gap-3">
-        {notes.map((n) => (
-          <NoteView key={n.id} note={n} here={here} />
-        ))}
-      </div>
     </section>
   )
 }

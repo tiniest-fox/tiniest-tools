@@ -21,6 +21,7 @@ questions: # for the crit; the page never shows them
 claims: # supporting claims, drawn as rows
   - id: step
     title: The step prompt opens on its own instruction
+    line: The instruction moves from about 1,900 words down to line 1.
     body:
       - type: flow # steps are this claim's own claims
         steps: [step.plan, step.lead] # no hops: joined in the order listed
@@ -33,6 +34,7 @@ claims: # supporting claims, drawn as rows
     claims:
       - id: step.plan
         title: The instruction is written into the plan
+        line: The composer writes one instruction per step; nothing here changed.
         body:
           - type: excerpt
             src: captured # or `derived`: worked out from the code
@@ -41,6 +43,7 @@ claims: # supporting claims, drawn as rows
               { "agent": "ui-prototype", "instruction": "Prototype the pitch card…" }
       - id: step.lead
         title: '`# This step` and the instruction are lines 1 and 3'
+        line: '`# The request` and the opening message used to lead.'
         body:
           - type: before-after
             how: Rendered through buildStepPrompt at the parent commit and at this one.
@@ -60,9 +63,18 @@ claims: # supporting claims, drawn as rows
         code: # hunk ids from `walkdown hunks`
           - src/prompts/templates/step.md#1 # a whole hunk: path#n
           - src/prompts/templates/step.md#2:1-27 # lines 1–27 of that hunk
+        claims:
+          - id: d.order
+            kind: tradeoff # tradeoff, open, risk, breaking or measured; none is plain
+            title: Reorder the prompt and rename one heading, and add nothing
+            line: The smallest change that puts the step's job first.
+            body: # one markdown block and nothing else: shown in place, not on a page
+              - |-
+                **Set aside:** passing the plan title into both prompts as their heading.
 
   - id: route
     title: 'The envelope routes the step: to the gate or to a person'
+    line: Two ways out of a turn, and questions come back.
     body:
       - type: flow # a fork and a loop: drawn as a map
         steps: [route.parse, route.artifact, route.questions]
@@ -73,15 +85,10 @@ claims: # supporting claims, drawn as rows
     claims:
       - id: route.parse
         title: The envelope is checked against the step's contract
+        line: Every required section present, every question with options.
       - id: route.artifact
         title: An artifact is filed as the step's document
+        line: Sections by title, with requirements beside them.
       - id: route.questions
         title: Questions stop the step in front of a person
-
-notes: # anchored to claims anywhere in the tree
-  - id: d.order
-    kind: decision # decision, drift, open, warning or info
-    on: [step.lead] # [] means the record as a whole
-    title: Reorder the prompt and rename one heading, and add nothing
-    body: |
-      **Set aside:** passing the plan title into both prompts as their heading.
+        line: Each question with its options drawn as choices.

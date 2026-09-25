@@ -36,7 +36,7 @@ Tailwind's defaults because the round did not settle them. Dark follows the syst
 |---|---|---|---|---|
 | ground | `bg-ground` | `#ffffff` | `#0a0a0b` | the page |
 | ink | `text-ink` | `#0a0a0a` | `#fafafa` | text, links |
-| muted | `text-muted` | `#717171` | `#828283` | secondary text; only just clears 4.5:1 |
+| muted | `text-muted` | `#6e6e6e` | `#828283` | secondary text; clears 4.5:1 on the deepest tint a row takes |
 | rule | `border-rule` | `#dfdfdf` | `#353536` | hairline between rows; every border's default |
 | rule-strong | `border-rule-strong` | `#b6b6b6` | `#6a6a6b` | hairline between sections |
 | raised | `bg-raised` | `#f9f9f9` | `#161617` | a cell set off from the ground |
@@ -47,10 +47,10 @@ Tailwind's defaults because the round did not settle them. Dark follows the syst
 | added-bg | `bg-added-bg` | `#e9f7ec` | `#12261a` | behind an added line |
 | removed | `text-removed` | `#a40e26` | `#f47067` | removed diff line |
 | removed-bg | `bg-removed-bg` | `#fdecec` | `#2d1517` | behind a removed line |
-| code-tint | `bg-code-tint` | 12% `decision` over ground | the same | inline code in titles, descriptions and claims |
+| code-tint | `bg-code-tint` | 12% `tradeoff` over ground | the same | inline code in titles, descriptions and claims |
 | code-ink | `text-code-ink` | `#6443af` | `#c0acfa` | text of that inline code; 6.1:1 on its tint |
 
-The note-kind hues and tints are under [Note kinds](#note-kinds).
+The claim-kind hues and tints are under [Claim kinds](#claim-kinds).
 
 ### Type
 
@@ -99,25 +99,35 @@ text.
 - **Must not appear:** as text in `coral` (use `coral-text`, 4.7:1); on links, which stay
   ink; as the mark of something that opens, which is a chevron.
 
-## Note kinds
+## Claim kinds
 
-| kind | icon | hue | light | dark | tint |
-|---|---|---|---|---|---|
-| decision | `circle-check` | `decision` | `#8b5cf6` | `#a78bfa` | `bg-decision-tint` |
-| drift | `git-branch` | `drift` | `#3b82f6` | `#60a5fa` | `bg-drift-tint` |
-| open | `circle-dashed` | `open` | `#10b981` | `#34d399` | `bg-open-tint` |
-| warning | `triangle-alert` | `warning` | `#f59e0b` | `#fbbf24` | `bg-warning-tint` |
-| info | `info` | `info` | `#94a3b8` | `#94a3b8` | `bg-info-tint` |
+Settled in the typed-claims round
+(`.atelier/2026-09/typed-claims/2026-09-25-final/tinted-row.tsx`).
 
-The icons are Lucide's (see [Icons](#icons)). A note is boxed and tinted with its hue.
+| kind | icon | hue | light | dark | tint | hover and open |
+|---|---|---|---|---|---|---|
+| tradeoff | `scale` | `tradeoff` | `#8b5cf6` | `#a78bfa` | `bg-tradeoff-tint` | `bg-tradeoff-hover` |
+| open | `circle-dashed` | `open` | `#10b981` | `#34d399` | `bg-open-tint` | `bg-open-hover` |
+| risk | `triangle-alert` | `risk` | `#f59e0b` | `#fbbf24` | `bg-risk-tint` | `bg-risk-hover` |
+| breaking | `unplug` | `breaking` | `#e11d48` | `#fb7185` | `bg-breaking-tint` | `bg-breaking-hover` |
+| measured | `ruler` | `measured` | `#3b82f6` | `#60a5fa` | `bg-measured-tint` | `bg-measured-hover` |
+| plain | `list` | none | — | — | none | `raised` |
+
+The icons are Lucide's (see [Icons](#icons)). A typed claim's row sits on its kind's tint,
+with the kind's icon and mono word before its address: `TRADEOFF · d.order`. There is no
+hairline around it; it keeps the list's `border-t` rule. Plain claims carry no mark, and
+use `list` only in a row's evidence.
 
 **Contrast rules.** The hues fail 4.5:1 as text on white, so:
 
-- A hue colours only the icon (`text-decision`) and the note's tint. Never text.
-- A kind's word stays ink; info's word is muted.
-- A tint is 4.5% of the hue over the ground — the most that keeps `muted` text inside the
-  note above 4.6:1. Tints recompute from the hue in dark through `color-mix`.
-- Warning is told apart from grey counts by amber and its triangle, not colour alone.
+- A hue colours only the icon (`text-tradeoff`) and the row's tint. Never text.
+- A kind's word stays ink.
+- A tint is 4% of the hue over the ground. Under the pointer, and while its drawer is
+  open, a typed row deepens to 7% rather than taking `raised`. `muted` was darkened to
+  `#6e6e6e` so it clears 4.5:1 on the deepest of those, breaking's hover (4.6:1).
+  `test/theme.test.ts` checks every kind at both. Tints recompute from the hue in dark
+  through `color-mix`.
+- Risk is told apart from grey counts by amber and its triangle, not colour alone.
 
 ## Icons
 
@@ -127,9 +137,10 @@ its Lucide icon; nothing else on the page draws an icon.
 
 | name | Lucide icon | where | size |
 |---|---|---|---|
-| the five note kinds | see [Note kinds](#note-kinds) | a claim's evidence, a note's head, a spine's foot | 14px |
+| the five claim kinds | see [Claim kinds](#claim-kinds) | a typed row's address, a row's evidence, a typed drawer's head, a spine | 14px, 13px on a spine |
+| `plain` | `list` | plain claims in a row's evidence and a spine's | 14px, 13px on a spine |
 | `page` | `file` | a claim's and a spine's file count | 13px |
-| `chevron` | `chevron-right` | what opens: a claim | 14px |
+| `chevron` | `chevron-right` | what opens: right for a claim's drawer; turned down for a closed leaf and up for an open one | 14px |
 | `prev`, `next` | `arrow-left`, `arrow-right` | a drawer's header | 14px |
 | `close` | `x` | a drawer's header | 14px |
 | `home` | `house` | the top page's spine, in place of a level number | 14px |
@@ -142,8 +153,7 @@ its Lucide icon; nothing else on the page draws an icon.
 
 Every claim is tagged with its `id`, the one the author wrote (`step.lead`), quietly, in
 small mono (`text-tag`): on its row, on its step in a flow, over the top page's title and
-in a drawer's header. A note names where it sits by the same ids: "on step.lead".
-Positional tags (`C1.S2.a`) are gone: they moved when the record was reordered.
+in a drawer's header. Positional tags (`C1.S2.a`) are gone: they moved when the record was reordered.
 
 ## The claim page
 
@@ -155,16 +165,27 @@ words are in `GLOSSARY.md`. From the top:
 2. The body, block by block in the order written: markdown and figures, `gap-6` apart.
    Each keeps to `max-w-measure` except a Split flow.
 3. The supporting claims that are not steps of the flow, as claim rows under a mono label:
-   `CLAIMS · n`, or `NOT IN THE FLOW · n` when the body has a flow.
-4. `NOTES · n` and `FILES · n` (see [The drawer stack](#the-drawer-stack)).
+   `CLAIMS · n`, or `NOT IN THE FLOW · n` when the body has a flow. Typed and plain rows
+   sit together in the order written.
+4. `FILES · n` (see [The drawer stack](#the-drawer-stack)).
 5. In a drawer, the prev and next cells.
 
-Nothing is drawn open in place: a claim with no supporting claims is still a row.
+**A claim row** is a button the full width of the measure on a hairline `border-t`: a
+typed claim's kind, its address, a semibold title, its line, its evidence, and a chevron.
+Hover and the row whose drawer is open sit on `raised`, or a typed row's deeper tint.
 
-**A claim row** is a button the full width of the measure on a hairline `border-t`: its
-address, a semibold title, its line, its evidence (an icon per note kind, a count when a
-kind repeats, then the file count), and a chevron. Hover and the row whose drawer is open
-sit on `raised`.
+**Evidence** counts every claim beneath the row, at any depth, by kind: one icon per kind
+in its hue, in the order of [Claim kinds](#claim-kinds) with plain last, and a number only
+when a kind appears more than once. The count of files the claim's own code touches comes
+last. The strip is named, "evidence", only in its tooltip.
+
+**A leaf** is a claim of a title, a line and at most one markdown block, with no figure,
+no code and no supporting claims. It is still a row, but it opens no drawer and has no
+page: its chevron points down, and a click shows its markdown under the row, in
+`text-small`, inside the row's tint; the chevron then points up. Every leaf starts closed,
+whatever its kind. A leaf with no markdown has nothing to show: its row is text with no
+chevron. The rule follows the claim's shape, so a hunk added to a leaf makes it open a
+drawer. Prev and next in a drawer skip leaves.
 
 ## Flow
 
@@ -174,9 +195,9 @@ out the order, the ranks and the loops, so `read` prints the same numbers. Settl
 flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and built in
 `src/page/flow.tsx`, with the map's geometry in `src/page/map.ts`.
 
-**Rail** draws a flow with no fork, no join and no loop. Each step is a row beside a
-numbered square (`border-rule-strong`, `text-tag`) on one vertical `rule-strong` rule. It
-keeps to the measure.
+**Rail** draws a flow with no fork, no join and no loop. Each step is a claim row, typed
+or leaf as any row is, beside a numbered square (`border-rule-strong`, `text-tag`) on one
+vertical `rule-strong` rule. It keeps to the measure.
 
 **Split** draws anything else, across `max-w-wide`:
 
@@ -196,9 +217,12 @@ keeps to the measure.
   when the map does not fit) centres the step being read. **Expand** (top-right) opens the
   map over the whole page, or the whole drawer under its header; a station click there
   closes it and scrolls.
-- **A step** in the column reads `Step n of N · address`, the branch label it is reached
-  by, then its title, line, evidence and `Open ›`, then where it goes next: `to step n`,
-  `back to step n` for a loop, with the hop's label in ink.
+- **A step** in the column reads `Step n of N · address`, with a typed step's kind
+  before the address, the branch label it is reached by, then its title, line, evidence
+  and `Open ›`, then where it goes next: `to step n`, `back to step n` for a loop, with
+  the hop's label in ink. A typed step sits on its kind's tint whole. A leaf step reads
+  `Show ⌄` and `Hide ⌃` where others read `Open ›`, and its markdown opens under it in
+  the column. Stations and the stop bar carry no kind.
 - **On a phone** — the flow's own box under 640px, not the viewport — the map gives way to
   a stop bar pinned over the column: a square per step, dashed for a step off the main
   line, ink-filled for the one being read, and `n of N · address` under it.
@@ -210,8 +234,8 @@ and built in `src/page/page.tsx`. A claim opens a drawer from the right, and dra
 
 - **Spines.** Every level beneath the top drawer, the top page included, is a vertical
   spine `w-spine` (40px) wide. From top to bottom it holds the level number (a `home` icon
-  for the top page), then the address and title set vertically, then the note-kind and
-  file counts of the row that opened it. Clicking a spine closes every drawer above it.
+  for the top page), a typed claim's kind icon, then the address and title set
+  vertically, then the evidence of the row that opened it. Clicking a spine closes every drawer above it.
 - **Width.** `shown = min(depth, max(1, floor((viewport − 640) / 40)))` and
   `drawer = viewport − shown × 40` (`src/page/stack.ts`). The oldest spines drop first. The
   newest always stays, even if that puts the drawer under 640px, so a phone keeps one
@@ -226,10 +250,10 @@ and built in `src/page/page.tsx`. A claim opens a drawer from the right, and dra
   only this drawer. On a phone the header keeps `close` only.
 - **Body.** A [claim page](#the-claim-page), then prev and next cells at the foot, each
   showing the neighbour's address and title.
-- **The current row.** The row or Rail step whose drawer is open sits on `raised`.
-- **Notes** are hairline boxes on their kind's tint. Each shows the kind's icon and mono
-  word, `also on` for its other anchors, a semibold title and a markdown body (CommonMark
-  with GFM via react-markdown, with raw HTML shown as text).
+- **The current row.** The row or Rail step whose drawer is open sits on `raised`, or on a
+  typed row's deeper tint.
+- **A typed drawer** shows its kind's icon and mono word over its title.
+- **Markdown** is CommonMark with GFM via react-markdown, with raw HTML shown as text.
 - **Clicks only.** No keys, focus handling, scroll lock or URL.
 
 | token | Tailwind | light | dark | use |
@@ -280,6 +304,11 @@ folded hunks drawn as rows that open.
 - **Dark mode.** The dark tokens exist and clear 4.5:1, but nobody has looked at them.
 - **The drawer's open questions:** a marker for dropped levels, hover and focus beyond
   the spine's hover, and motion.
-- **Warning in counts,** checked for colour-blind readers when counts are dialled in.
+- **Risk in counts,** checked for colour-blind readers when counts are dialled in.
+- **Typed claims, in dark.** The tints, the 7% hover and dark `breaking` (`#fb7185`) were
+  drawn in light only.
+- **A Split step inside a tint.** Its 2px ink rule over the tint was drawn but not looked
+  at closely. Stations and the phone stop bar carry no kind; no round compared marking
+  them.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

@@ -1,4 +1,4 @@
-import type { Figure, Note } from '../record/schema.ts'
+import type { ClaimKind, Figure } from '../record/schema.ts'
 import type { BodyBlock, FileChange, FlowView, FoldedHunk, Page, Row, Step, View } from './model.ts'
 
 /*
@@ -8,12 +8,12 @@ import type { BodyBlock, FileChange, FlowView, FoldedHunk, Page, Row, Step, View
  * from, so a reader can tell a row on the top page from one three drawers down.
  */
 
-const GLYPH: Readonly<Record<Note['kind'], string>> = {
-  decision: '●',
-  drift: '◆',
+const GLYPH: Readonly<Record<ClaimKind, string>> = {
+  tradeoff: '⇄',
   open: '○',
-  warning: '▲',
-  info: 'i',
+  risk: '▲',
+  breaking: '✕',
+  measured: '≡',
 }
 
 const KIND_LABEL: Readonly<Record<Page['kind'], string>> = {
@@ -51,27 +51,41 @@ function renderPage(p: Page): string[] {
     `════ ${KIND_LABEL[p.kind]}  ${p.address}  [${p.id}]  level ${p.level}${from}${nav === '' ? '' : ` · ${nav}`}`,
   ]
   if (p.parent !== null) out.push(`↩ back to: ${p.parent.title}`)
-  out.push(p.title)
-  if (p.line !== null) out.push(p.line)
+  if (p.claimKind !== null) out.push(`${GLYPH[p.claimKind]} ${p.claimKind.toUpperCase()}`)
+  out.push(p.title, p.line)
   for (const block of p.body) out.push('', ...renderBlock(block))
   if (p.rows.length > 0) {
     out.push('', `${p.flowed ? 'Not in the flow' : 'Claims'} · ${p.rows.length}`)
-    out.push(...p.rows.map((r) => `  · ${rowText(r)}`))
+    out.push(...p.rows.flatMap((r) => nested(rowLines(r, '· '))))
   }
-  if (p.notes.length > 0) out.push('', `Notes · ${p.notes.length}`, ...p.notes.flatMap(renderNote))
   if (p.files.length > 0) out.push('', ...renderFiles(p.files))
   return out
 }
 
-/** A row as the page draws it: address, title, line, the evidence its icons carry, and what it opens. */
-function rowText(r: Row): string {
+/**
+ * A row as the page draws it: its kind, address, title and line, the evidence its icons
+ * carry, and what a click does. A leaf's markdown follows it, indented, because the page
+ * shows it in place under the row rather than on a page of its own.
+ */
+function rowLines(r: Row, lead: string): string[] {
   const evidence = [
-    ...r.notes.map((n) => `${GLYPH[n.kind]} ${count(n.count, n.kind)}`),
+    ...r.claims.map((n) =>
+      n.kind === 'plain'
+        ? count(n.count, 'plain claim')
+        : `${GLYPH[n.kind]} ${count(n.count, n.kind)}`,
+    ),
     r.files > 0 ? count(r.files, 'file') : null,
   ]
     .filter((x) => x !== null)
     .join(' · ')
-  return `${r.id}  ${r.title}${r.line === null ? '' : ` — ${r.line}`}${evidence === '' ? '' : `  (${evidence})`}  → opens [${r.opens}]`
+  const kind = r.kind === null ? '' : `${GLYPH[r.kind]} ${r.kind.toUpperCase()} · `
+  const does =
+    r.opens !== null ? `→ opens [${r.opens}]` : r.shows !== null ? '⌄ shows in place' : ''
+  const head = `${lead}${kind}${r.id}  ${r.title} — ${r.line}${evidence === '' ? '' : `  (${evidence})`}`
+  return [
+    does === '' ? head : `${head}  ${does}`,
+    ...(r.shows === null ? [] : indent(r.shows.trimEnd(), '      ')),
+  ]
 }
 
 function renderBlock(b: BodyBlock): string[] {
@@ -95,9 +109,10 @@ function renderFlow(f: FlowView): string[] {
 }
 
 function renderStep(s: Step, of: number, idOf: ReadonlyMap<number, string>): string[] {
-  const out = [
-    `Step ${s.n} of ${of}${s.branch === null ? '' : `  via ${s.branch}`}  ${rowText(s.row)}`,
-  ]
+  const out = rowLines(
+    s.row,
+    `Step ${s.n} of ${of}${s.branch === null ? '' : `  via ${s.branch}`}  `,
+  )
   for (const h of s.next) {
     const label = h.label === null ? '' : `  (${h.label})`
     out.push(
@@ -131,13 +146,6 @@ function renderHunk(h: FoldedHunk): string[] {
   return [
     `${h.ref}  ${h.header}`,
     ...h.lines.map((l) => `  ${col(l.old)} ${col(l.new)}  ${mark[l.kind]}${l.text}`.trimEnd()),
-  ]
-}
-
-function renderNote(n: Note): string[] {
-  return [
-    `  ${GLYPH[n.kind]} ${n.kind} · ${n.id}: ${n.title}${n.on.length > 0 ? `  (on ${n.on.join(', ')})` : ''}`,
-    ...indent(n.body.trimEnd(), '      '),
   ]
 }
 

@@ -13,4 +13,5 @@ export const FORMAT_VERSION = 1
  */
 export const HUNK_REF = /^(?<file>[^#\s]+)#(?<index>\d+)(?::(?<from>\d+)-(?<to>\d+))?$/
 
-export const NOTE_KINDS = ['decision', 'drift', 'open', 'warning', 'info'] as const
+/** The kinds a claim may carry, in the order a row's evidence lists them. None is plain. */
+export const CLAIM_KINDS = ['tradeoff', 'open', 'risk', 'breaking', 'measured'] as const

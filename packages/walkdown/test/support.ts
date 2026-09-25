@@ -73,6 +73,7 @@ export function fixtureRepo(): { repo: string; commit: string } {
  */
 export interface LooseClaim {
   id: string
+  kind?: string
   title: string
   line?: string
   body?: unknown[]
@@ -80,22 +81,11 @@ export interface LooseClaim {
   claims?: LooseClaim[]
 }
 
-export interface LooseNote {
-  id: string
-  kind: string
-  on: string[]
-  title: string
-  body?: string
-  chosen?: string
-  plan?: string
-  settles?: string
-}
-
 export interface LooseRecord extends LooseClaim {
   walkdown: number
   commit: string
   claims: LooseClaim[]
-  notes: LooseNote[]
+  notes?: unknown
 }
 
 /** The smallest record `check` accepts, with room to break it. */
@@ -105,19 +95,24 @@ export function minimalRecord(commit: string): LooseRecord {
     id: 'r',
     commit,
     title: 'A change',
+    line: 'What it does.',
     claims: [
       {
         id: 'one',
         title: 'Claim one',
-        claims: [{ id: 'one.a', title: 'Step a', code: ['a.txt#1'] }],
+        line: 'Why one.',
+        claims: [
+          { id: 'one.a', title: 'Step a', line: 'Why a.', code: ['a.txt#1'] },
+          { id: 'one.r', kind: 'risk', title: 'A risk', line: 'Where.', body: ['How.'] },
+        ],
       },
       {
         id: 'two',
         title: 'Claim two',
-        claims: [{ id: 'two.a', title: 'Step b', code: ['a.txt#2:1-3'] }],
+        line: 'Why two.',
+        claims: [{ id: 'two.a', title: 'Step b', line: 'Why b.', code: ['a.txt#2:1-3'] }],
       },
     ],
-    notes: [{ id: 'n1', kind: 'info', on: ['one.a'], title: 'Note', body: 'Body.' }],
   }
 }
 

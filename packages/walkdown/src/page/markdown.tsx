@@ -4,10 +4,10 @@ import remarkGfm from 'remark-gfm'
 import { CODE } from './rich.tsx'
 
 /*
- * A note's body and a `prose` block: any markdown the author writes, CommonMark with GFM,
- * through a library, because hand-rolling CommonMark is the trap. Raw HTML stays text:
- * react-markdown turns it into a text node unless it is told otherwise, and nothing here
- * tells it otherwise. A title is not markdown; it draws backtick code only (`Rich`).
+ * A markdown block, in a body or shown in place under a leaf: any markdown the author
+ * writes, CommonMark with GFM, through a library, because hand-rolling CommonMark is the
+ * trap. Raw HTML stays text: react-markdown turns it into a text node unless it is told
+ * otherwise, and nothing here tells it otherwise. A title is not markdown; it draws backtick code only (`Rich`).
  *
  * Each element is mapped to the page's tokens, since the theme clears every default a
  * browser stylesheet would otherwise lean on.

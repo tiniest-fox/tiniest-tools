@@ -55,7 +55,8 @@ function componentClasses(): string[] {
       literals.push(body.replaceAll(/\$\{[^}]*\}/g, ' '))
       for (const q of body.matchAll(/'([^']*)'/g)) literals.push(q[1] ?? '')
     }
-    for (const m of source.matchAll(/: '(text-[a-z]+)',/g)) literals.push(m[1] ?? '')
+    for (const m of source.matchAll(/: '((?:hover:)?(?:text|bg)-[a-z-]+)',?/g))
+      literals.push(m[1] ?? '')
   }
   const out = new Set(
     literals.flatMap((l) => l.split(/\s+/)).filter((c) => c !== '' && !c.includes("'")),
@@ -103,8 +104,9 @@ describe('theme', () => {
       'border-rule',
       'bg-coral',
       'text-coral-text',
-      'bg-decision-tint',
-      'text-warning',
+      'bg-tradeoff-tint',
+      'bg-breaking-hover',
+      'text-risk',
       'bg-removed-bg',
       'font-serif',
       'font-mono',
@@ -119,8 +121,9 @@ describe('theme', () => {
       '.border-rule',
       '.bg-coral',
       '.text-coral-text',
-      '.bg-decision-tint',
-      '.text-warning',
+      '.bg-tradeoff-tint',
+      '.bg-breaking-hover',
+      '.text-risk',
       '.bg-removed-bg',
       '.font-serif',
       '.font-mono',
@@ -156,10 +159,13 @@ describe('theme', () => {
         ['on-coral', get(p, 'on-coral'), get(p, 'coral')],
         ['added', get(p, 'added'), get(p, 'added-bg')],
         ['removed', get(p, 'removed'), get(p, 'removed-bg')],
-        ['code-ink on code-tint', get(p, 'code-ink'), tint(get(p, 'decision'), ground, 0.12)],
+        ['code-ink on code-tint', get(p, 'code-ink'), tint(get(p, 'tradeoff'), ground, 0.12)],
       ]
-      for (const kind of ['decision', 'drift', 'open', 'warning', 'info'])
-        pairs.push([`muted on ${kind}-tint`, get(p, 'muted'), tint(get(p, kind), ground, 0.045)])
+      // Muted is the palest text a typed row carries, and 7% the deepest tint under it.
+      for (const kind of ['tradeoff', 'open', 'risk', 'breaking', 'measured']) {
+        pairs.push([`muted on ${kind}-tint`, get(p, 'muted'), tint(get(p, kind), ground, 0.04)])
+        pairs.push([`muted on ${kind}-hover`, get(p, 'muted'), tint(get(p, kind), ground, 0.07)])
+      }
       for (const [name, fg, bg] of pairs)
         assert.ok(contrast(fg, bg) >= 4.5, `${scheme}: ${name} is ${contrast(fg, bg).toFixed(2)}:1`)
     }

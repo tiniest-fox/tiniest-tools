@@ -1,6 +1,6 @@
 ---
 name: walkdown
-description: Author a walkdown — an interactive record of a merged change that walks from its headline down to the hunks it touched, with decisions, drift, open items and warnings anchored to the parts they concern. Use when asked to record, explain or document a merged change, a pull request or a commit so that someone can walk through what was built and why.
+description: Author a walkdown — an interactive record of a merged change that walks from its headline down to the hunks it touched, with its tradeoffs, open questions, risks, breaking changes and measurements as claims in the tree where they apply. Use when asked to record, explain or document a merged change, a pull request or a commit so that someone can walk through what was built and why.
 ---
 
 # walkdown
