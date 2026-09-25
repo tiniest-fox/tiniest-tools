@@ -242,7 +242,7 @@ Written as a fence: ```` ```yaml before-after ````.
 |---|---|---|
 | `before` | [Side](#side) | The text before the change. |
 | `after` | [Side](#side) | The same text after the change. |
-| `how` | text *(optional)* | How the two texts were produced. |
+| `how` | text *(optional)* | How the two texts were produced. `Backtick` code draws as code; no other markdown does. |
 
 ### shift
 
@@ -266,7 +266,7 @@ Written as a fence: ```` ```yaml excerpt ````.
 | `text` | text | The source text, verbatim: a log line, a prompt, a config file, a JSON object. |
 | `src` | `captured` or `derived` | `captured` is text taken from a real run or file. `derived` was worked out by reading the code and is marked as such on the page. |
 | `where` | text | Where this text lives or came from: the file, the log line, the store. |
-| `how` | text *(optional)* | How it was obtained or made, in one sentence. |
+| `how` | text *(optional)* | How it was obtained or made, in one sentence. `Backtick` code draws as code; no other markdown does. |
 
 ### table
 
@@ -276,9 +276,9 @@ Written as a fence: ```` ```yaml table ````.
 
 | field | type | description |
 |---|---|---|
-| `columns` | list of text | Column headings. |
+| `columns` | list of text | Column headings. `Backtick` code draws as code. Leave every heading empty for a table with no heading row. |
 | `rows` | list of list of text | Rows; each has one cell per column, in Markdown. |
-| `caption` | text *(optional)* | One line under the table. |
+| `caption` | text *(optional)* | One line under the table. `Backtick` code draws as code; no other markdown does. |
 
 ### image
 
@@ -290,7 +290,7 @@ Written as a fence: ```` ```yaml image ````.
 |---|---|---|
 | `src` | text | A PNG, JPEG, GIF, WebP or SVG file, by path relative to the claim file the figure is in. `check` fails when it is missing, and `build` embeds it in the page. |
 | `alt` | text | The sentence you would have written without the picture. |
-| `caption` | text *(optional)* | One line under the image. |
+| `caption` | text *(optional)* | One line under the image. `Backtick` code draws as code; no other markdown does. |
 
 ### flow
 

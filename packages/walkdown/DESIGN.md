@@ -288,7 +288,13 @@ highlighted. The claim's title and line do the pointing.
 - **`excerpt`** is a hairline box: `AS WRITTEN` or `DERIVED` and its where-from line on a
   header row, the text in mono on `raised`, and its `how` as a caption.
 - **`table`** (`src/page/table.tsx`): mono uppercase headings on a `rule-strong` rule,
-  markdown cells in `text-small` on hairline rules, and an optional muted caption.
+  markdown cells in `text-small` on hairline rules, and an optional muted caption. A
+  markdown table in a body draws the same way, full width. A table whose headings are all
+  empty draws no heading row. Code in a heading keeps its own case.
+- **Captions,** and every `how` line, draw backtick code as code and no other markdown.
+- **Source wraps under itself.** A long line in a `before-after` or an `excerpt` wraps
+  with a hanging indent, two `ch` past the line's own indent, so a wrap never reads as a
+  new line.
 - **`image`** is the picture on a hairline border with an optional muted caption. `build`
   embeds its file, so the page stays one file.
 - **`flow`** is drawn as Rail or Split (see [Flow](#flow)).
