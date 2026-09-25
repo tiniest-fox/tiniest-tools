@@ -7,8 +7,9 @@ description: Author a walkdown — an interactive record of a merged change that
 
 A walkdown is one record of one merged change, checked and built by the `walkdown`
 command. A record is a folder of markdown files, one claim in each: the folder's
-`index.md` is the central claim, and `walkdown reference` says how the rest is laid out. Code is never pasted into it: the record names hunks by id, and the tool takes
-the code from git.
+`index.md` is the central claim, and `walkdown reference` says how the rest is laid out.
+Code is never pasted into it: the record names hunks by id, and the tool takes the code
+from git.
 
 **The authoring stages are not written yet.** This file is what `walkdown init` ships
 today, so the commands are right and the process is still to come. Until it arrives:
