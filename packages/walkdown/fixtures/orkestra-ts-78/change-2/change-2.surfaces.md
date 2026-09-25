@@ -44,9 +44,12 @@ rows:
     - ""
 ```
 
-**Before.** The message sat under `# The request` in a step, `## Request` in the
-composer and `## The request` in trak.md. The requirements had a heading of
-their own.
-
-**After.** All three say `## How this work was asked for`. In a prompt, "It
-started as:" dates the message and the requirements follow in the same section.
+```yaml shift
+before: >-
+  The message sat under `# The request` in a step, `## Request` in the
+  composer and `## The request` in trak.md. The requirements had a heading of
+  their own.
+after: >-
+  All three say `## How this work was asked for`. In a prompt, "It
+  started as:" dates the message and the requirements follow in the same section.
+```

@@ -48,6 +48,7 @@ describe('reference', () => {
       'excerpt',
       'table',
       'before-after',
+      'shift',
       'image',
       'flow',
       'Hop',
@@ -78,7 +79,7 @@ describe('reference', () => {
     for (const field of ['`id`', '`body`', '`type`'])
       assert.ok(!text.includes(`| ${field} |`), field)
     assert.match(text, /\| `claims` \| list of text \| The supporting claims, by id/)
-    for (const type of ['before-after', 'excerpt', 'table', 'image', 'flow'])
+    for (const type of ['before-after', 'shift', 'excerpt', 'table', 'image', 'flow'])
       assert.ok(text.includes(`Written as a fence: \`\`\`\` \`\`\`yaml ${type} \`\`\`\`.`), type)
   })
 

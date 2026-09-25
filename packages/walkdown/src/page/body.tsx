@@ -4,6 +4,7 @@ import { FigureView } from './figure.tsx'
 import { FlowBlock } from './flow.tsx'
 import { MarkdownView } from './markdown.tsx'
 import type { OpenPage } from './row.tsx'
+import { ShiftView } from './shift.tsx'
 import { TableView } from './table.tsx'
 
 /*
@@ -29,6 +30,7 @@ function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) 
       </figure>
     )
   }
+  if (figure.type === 'shift') return <ShiftView before={figure.before} after={figure.after} />
   if (figure.type === 'before-after') {
     return (
       <div>

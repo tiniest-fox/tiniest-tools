@@ -34,7 +34,7 @@ orkestra-ts-78/step/step.plan.md
 
 ### `orkestra-ts-78/index.md`
 
-```markdown
+````markdown
 ---
 # The root index.md is the central claim, drawn as the top page. The folder's name,
 # orkestra-ts-78, is its id. Cut down from fixtures/orkestra-ts-78 and fixtures/orkestra-ts-91;
@@ -50,10 +50,14 @@ questions: # for the crit; the page never shows them
 claims: [step, route] # supporting claims, drawn as rows: step/ and route/ beside this file
 ---
 
-**Before.** A step's prompt opened on `# The request` and the trak's opening message.
-
-**After.** A step's prompt opens on `# This step` and its instruction.
+```yaml shift
+# a figure: yaml, then its type. `>-` keeps a leading backtick and ` #` from breaking the YAML
+before: >-
+  A step's prompt opened on `# The request` and the trak's opening message.
+after: >-
+  A step's prompt opens on `# This step` and its instruction.
 ```
+````
 
 ### `orkestra-ts-78/step/index.md`
 
@@ -230,7 +234,7 @@ A statement with what supports it: its body, its code, and the claims under it. 
 
 ### before-after
 
-One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The claim’s title and line say what to look at.
+One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The claim’s title and line say what to look at. To say in your own words what was so before and what is so after, use `shift`.
 
 Written as a fence: ```` ```yaml before-after ````.
 
@@ -239,6 +243,17 @@ Written as a fence: ```` ```yaml before-after ````.
 | `before` | [Side](#side) | The text before the change. |
 | `after` | [Side](#side) | The same text after the change. |
 | `how` | text *(optional)* | How the two texts were produced. |
+
+### shift
+
+A short summary of what this change moved: a Before panel and an After panel joined by an arrow, side by side (stacked on a phone). The labels are fixed, so write no bold Before. or After. lead-in. It means before and after this change and nothing else. To show one text as it was and as it is, verbatim, use `before-after`.
+
+Written as a fence: ```` ```yaml shift ````.
+
+| field | type | description |
+|---|---|---|
+| `before` | text | What was so before this change, in a sentence or two. Markdown. Write it as a `>-` block scalar, because in plain YAML ` #` starts a comment and a leading backtick is refused; a list needs `\|`, because `>-` folds line breaks into spaces. |
+| `after` | text | What is so after this change, in a sentence or two. Markdown. Write it as a `>-` block scalar, because in plain YAML ` #` starts a comment and a leading backtick is refused; a list needs `\|`, because `>-` folds line breaks into spaces. |
 
 ### excerpt
 
