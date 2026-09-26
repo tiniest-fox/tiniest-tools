@@ -584,6 +584,44 @@ describe('read', () => {
     assert.ok(text.includes('\n≡ MEASURED\nThe instruction moved to word 1 in all three prompts\n'))
   })
 
+  it('prints a list in a line, a caption, a `how` or a cell as its source, hung under its lead', () => {
+    const folder = writeRecord(tmpDir('lists'), {
+      ...minimalRecord(ZERO_SHA),
+      claims: [
+        {
+          id: 'l',
+          title: 'Lists',
+          line: 'Two readers:\n\n- `a`\n- `b`\n',
+          body: [
+            {
+              type: 'table',
+              columns: ['input', 'outcome'],
+              rows: [['`x`', '- saved\n- logged']],
+              caption: 'Both:\n\n- one\n- two',
+            },
+            {
+              type: 'excerpt',
+              src: 'captured',
+              where: 'log',
+              text: 'x',
+              how: 'From:\n\n- a run',
+            },
+          ],
+          claims: [{ id: 'l.a', title: 'A', line: 'First:\n\n- one\n- two', body: ['A.'] }],
+        },
+      ],
+    })
+    const text = renderText(viewOf(folder))
+    assert.ok(text.includes('\nLists\nTwo readers:\n\n- `a`\n- `b`\n'), text)
+    assert.ok(text.includes('  | `x` | - saved<br>- logged |\n  Both:\n\n  - one\n  - two\n'), text)
+    assert.ok(text.includes('  how: From:\n\n       - a run\n'), text)
+    assert.ok(text.includes('  · l.a  A  ⌄ shows in place\n    — First:\n\n      - one\n'), text)
+    // The row keeps its evidence and its click on its own line, above the line it hangs.
+    assert.ok(
+      text.includes('  · l  Lists  (1 plain claim)  → opens [drawer:l]\n    — Two readers:\n'),
+    )
+  })
+
   it('prints folded files by id without a repository, and their counts and numbered lines with one', () => {
     const { repo, commit } = fixtureRepo()
     const loaded = loadRecord(writeRecord(tmpDir('read'), minimalRecord(commit)))

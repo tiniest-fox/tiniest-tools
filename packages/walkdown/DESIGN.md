@@ -163,7 +163,8 @@ Every opened claim is a claim page (`src/page/page.tsx`): the top page, or a dra
 words are in `GLOSSARY.md`. From the top:
 
 1. The address, then the serif title (`text-title` on the top page, `text-title-phone` in
-   a drawer) and the line in `text-sentence`.
+   a drawer) and the line in `text-sentence`. The line is markdown, lists included, wherever
+   it is drawn: on the page, a row, or a step.
 2. The body, block by block in the order written: markdown and figures, `gap-6` apart.
    Each keeps to `max-w-measure` except a Split flow.
 3. The supporting claims that are not steps of the flow, as claim rows under a mono label:
@@ -361,7 +362,8 @@ pointing.
   markdown cells in `text-small` on hairline rules, and an optional muted caption. A
   markdown table in a body draws the same way, full width. A table whose headings are all
   empty draws no heading row. Code in a heading keeps its own case.
-- **Captions,** and every `how` line, draw backtick code as code and no other markdown.
+- **Captions,** and every `how` line, are markdown through `MarkdownView` in muted
+  `text-small`, lists included, as a table's cells are. A title draws backtick code only.
 - **Source wraps under itself.** A long line in a `before-after` or an `excerpt` wraps
   with a hanging indent, two `ch` past the line's own indent, so a wrap never reads as a
   new line. With `whitespace: shown` it wraps at the box's edge instead.

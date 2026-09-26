@@ -89,9 +89,9 @@ export function RowText({ row }: { row: Row }) {
       <div className="leading-[1.4] font-semibold">
         <Rich text={row.title} />
       </div>
-      <p className="mt-1 text-sentence">
-        <Rich text={row.line} />
-      </p>
+      <div className="mt-1">
+        <MarkdownView text={row.line} size="sentence" />
+      </div>
       <Evidence row={row} />
     </div>
   )

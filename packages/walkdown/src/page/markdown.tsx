@@ -8,7 +8,8 @@ import { textOf } from './source.ts'
  * A markdown block, in a body or shown in place under a leaf: any markdown the author
  * writes, CommonMark with GFM, through a library, because hand-rolling CommonMark is the
  * trap. Raw HTML stays text: react-markdown turns it into a text node unless it is told
- * otherwise, and nothing here tells it otherwise. A title is not markdown; it draws backtick code only (`Rich`).
+ * otherwise, and nothing here tells it otherwise. A claim's line, a table's cells, a caption and
+ * a `how` are markdown too, lists and all. A title is not: it draws backtick code only (`Rich`).
  *
  * Each element is mapped to the page's tokens, since the theme clears every default a
  * browser stylesheet would otherwise lean on.
@@ -71,8 +72,11 @@ const COMPONENTS: Components = {
   td: ({ children }) => <td className={TD}>{children}</td>,
 }
 
-export function MarkdownView({ text, size }: { text: string; size: 'small' | 'body' }) {
-  const type = size === 'small' ? 'text-small' : 'text-body'
+const SIZE = { small: 'text-small', sentence: 'text-sentence', body: 'text-body' } as const
+
+/** `sentence` is a claim's line, under its title. */
+export function MarkdownView({ text, size }: { text: string; size: keyof typeof SIZE }) {
+  const type = SIZE[size]
   return (
     <div className={`flex flex-col gap-2 ${type}`}>
       <Markdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>

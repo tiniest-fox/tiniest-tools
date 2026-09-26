@@ -40,6 +40,15 @@ const indent = (text: string, by = '    '): string[] =>
 const nested = (lines: readonly string[], by = '  '): string[] =>
   lines.map((l) => (l === '' ? '' : `${by}${l}`))
 
+/**
+ * Markdown after a lead-in, as its source: a line, a caption or a `how` may hold a list, so
+ * its later lines hang under its first rather than back at the margin.
+ */
+function hung(lead: string, text: string): string[] {
+  const [first = '', ...rest] = text.trimEnd().split('\n')
+  return [`${lead}${first}`, ...rest.map((l) => (l === '' ? '' : `${' '.repeat(lead.length)}${l}`))]
+}
+
 function renderPage(p: Page): string[] {
   const from = p.parent === null ? '' : ` · opens from [${p.parent.page}]`
   const nav = [
@@ -53,7 +62,7 @@ function renderPage(p: Page): string[] {
   ]
   if (p.parent !== null) out.push(`↩ back to: ${p.parent.title}`)
   if (p.claimKind !== null) out.push(`${GLYPH[p.claimKind]} ${p.claimKind.toUpperCase()}`)
-  out.push(p.title, p.line)
+  out.push(p.title, p.line.trimEnd())
   for (const block of p.body) out.push('', ...renderBlock(block))
   if (p.rows.length > 0) {
     out.push('', `${p.flowed ? 'Not in the flow' : 'Claims'} · ${p.rows.length}`)
@@ -82,11 +91,13 @@ function rowLines(r: Row, lead: string): string[] {
   const kind = r.kind === null ? '' : `${GLYPH[r.kind]} ${r.kind.toUpperCase()} · `
   const does =
     r.opens !== null ? `→ opens [${r.opens}]` : r.shows !== null ? '⌄ shows in place' : ''
-  const head = `${lead}${kind}${r.id}  ${r.title} — ${r.line}${evidence === '' ? '' : `  (${evidence})`}`
-  return [
-    does === '' ? head : `${head}  ${does}`,
-    ...(r.shows === null ? [] : indent(r.shows.trimEnd(), '      ')),
-  ]
+  const tail = `${evidence === '' ? '' : `  (${evidence})`}${does === '' ? '' : `  ${does}`}`
+  // A line that is one line of text stays on the row's own; one holding a list hangs under it.
+  const line = r.line.trimEnd()
+  const head = line.includes('\n')
+    ? [`${lead}${kind}${r.id}  ${r.title}${tail}`, ...hung('  — ', line)]
+    : [`${lead}${kind}${r.id}  ${r.title} — ${line}${tail}`]
+  return [...head, ...(r.shows === null ? [] : indent(r.shows.trimEnd(), '      '))]
 }
 
 function renderBlock(b: BodyBlock): string[] {
@@ -220,7 +231,7 @@ function renderFigure(
     const out = [
       `Excerpt · ${f.src === 'derived' ? 'derived' : 'as written'} · ${f.where}${text === undefined ? '' : ` · ${SHOWN} · ${text.bytes} B`}`,
     ]
-    if (f.how !== undefined) out.push(`  how: ${f.how}`)
+    if (f.how !== undefined) out.push(...hung('  how: ', f.how))
     return [...out, ...(text === undefined ? indent(f.text.trimEnd()) : shownLines(text))]
   }
   if (f.type === 'table') {
@@ -229,16 +240,19 @@ function renderFigure(
       ...nested([
         `| ${f.columns.join(' | ')} |`,
         `|${f.columns.map(() => '---').join('|')}|`,
-        ...f.rows.map((r) => `| ${r.join(' | ')} |`),
+        // A cell's own line breaks would end its row, so they are written as GFM writes them.
+        ...f.rows.map(
+          (r) => `| ${r.map((c) => c.trimEnd().replaceAll('\n', '<br>')).join(' | ')} |`,
+        ),
       ]),
-      ...(f.caption === undefined ? [] : [`  ${f.caption}`]),
+      ...(f.caption === undefined ? [] : hung('  ', f.caption)),
     ]
   }
   if (f.type === 'before-after') {
     const out = [
       shown === null ? 'Before and after' : `Before and after · ${SHOWN}, what differs in ⟦ ⟧`,
     ]
-    if (f.how !== undefined) out.push(`  how: ${f.how}`)
+    if (f.how !== undefined) out.push(...hung('  how: ', f.how))
     for (const [i, name, side] of [
       [0, 'before', f.before],
       [1, 'after', f.after],
@@ -265,5 +279,5 @@ function renderFigure(
   }
   // A built page carries the image itself as a data URL; `read` names it by its alt.
   const src = f.src.startsWith('data:') ? 'embedded' : f.src
-  return [`Image · ${f.alt} (${src})`, ...(f.caption === undefined ? [] : [`  ${f.caption}`])]
+  return [`Image · ${f.alt} (${src})`, ...(f.caption === undefined ? [] : hung('  ', f.caption))]
 }

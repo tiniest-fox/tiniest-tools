@@ -6,6 +6,7 @@ import { Icon } from './glyphs.tsx'
 import { LabelStep } from './label.tsx'
 import type { MapLayout, Offset, Station } from './map.ts'
 import { layoutMap, panBounds, pinnedHeight, STATION } from './map.ts'
+import { MarkdownView } from './markdown.tsx'
 import { hoverOf, Label, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { Chevron, ClaimRow, Evidence, KindWord, Shown, useLeaf } from './row.tsx'
@@ -552,9 +553,9 @@ function StepRow({ row: r, current, onOpen }: { row: Row; current: boolean; onOp
       <div className="text-body leading-[1.4] font-semibold">
         <Rich text={r.title} />
       </div>
-      <p className="mt-1 text-sentence">
-        <Rich text={r.line} />
-      </p>
+      <div className="mt-1">
+        <MarkdownView text={r.line} size="sentence" />
+      </div>
       <Evidence row={r} />
     </div>
   )

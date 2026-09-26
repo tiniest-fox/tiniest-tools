@@ -5,7 +5,6 @@ import type { ShownText } from '../view/whitespace.ts'
 import { bytesLabel, FigureView, hang, ShownRuns } from './figure.tsx'
 import { FlowBlock } from './flow.tsx'
 import { MarkdownView } from './markdown.tsx'
-import { Rich } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { ShiftView } from './shift.tsx'
 import { TableView } from './table.tsx'
@@ -34,8 +33,8 @@ function FigureBlock({
       <figure className="m-0">
         <img src={figure.src} alt={figure.alt} className="max-w-full border border-rule" />
         {figure.caption !== undefined && (
-          <figcaption className="mt-1.5 text-small text-muted">
-            <Rich text={figure.caption} />
+          <figcaption className="mt-1.5 text-muted">
+            <MarkdownView text={figure.caption} size="small" />
           </figcaption>
         )}
       </figure>
@@ -52,9 +51,9 @@ function FigureBlock({
           ]}
         />
         {figure.how !== undefined && (
-          <p className="mt-1.5 text-small text-muted">
-            <Rich text={figure.how} />
-          </p>
+          <div className="mt-1.5 text-muted">
+            <MarkdownView text={figure.how} size="small" />
+          </div>
         )}
       </div>
     )
@@ -100,8 +99,8 @@ function FigureBlock({
         </pre>
       )}
       {figure.how !== undefined && (
-        <figcaption className="border-t border-rule px-3 py-1.5 text-small text-muted">
-          <Rich text={figure.how} />
+        <figcaption className="border-t border-rule px-3 py-1.5 text-muted">
+          <MarkdownView text={figure.how} size="small" />
         </figcaption>
       )}
     </figure>

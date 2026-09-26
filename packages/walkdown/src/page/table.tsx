@@ -43,8 +43,8 @@ export function TableView({
         </table>
       </div>
       {caption !== null && (
-        <figcaption className="mt-1.5 text-small text-muted">
-          <Rich text={caption} />
+        <figcaption className="mt-1.5 text-muted">
+          <MarkdownView text={caption} size="small" />
         </figcaption>
       )}
     </figure>

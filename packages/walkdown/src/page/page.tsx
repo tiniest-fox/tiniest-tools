@@ -5,6 +5,7 @@ import { TOP } from '../view/model.ts'
 import { Body } from './body.tsx'
 import { Files } from './evidence.tsx'
 import { Icon } from './glyphs.tsx'
+import { MarkdownView } from './markdown.tsx'
 import { HUE, Label, Rich } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { ClaimRow, KindWord } from './row.tsx'
@@ -54,9 +55,9 @@ function ClaimPage({
 }) {
   return (
     <>
-      <p className="mt-2 max-w-measure text-sentence">
-        <Rich text={page.line} />
-      </p>
+      <div className="mt-2 max-w-measure">
+        <MarkdownView text={page.line} size="sentence" />
+      </div>
       <Body body={page.body} current={current} onOpen={onOpen} />
       {page.rows.length > 0 && (
         <section data-rows className="mt-8 max-w-measure">

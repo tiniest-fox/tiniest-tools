@@ -28,6 +28,10 @@ const Markdown = z
     'Markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. In a claim file it is the prose between figure fences.',
   )
 
+// A short piece of markdown in a header or a figure: a line, a caption, a `how`, a cell.
+const SHORT_MARKDOWN =
+  'Markdown, lists included. A list needs a `|` block scalar, because `>-` folds line breaks into spaces.'
+
 // The same switch on `excerpt` and `before-after`: one field to learn, not a figure.
 const WHITESPACE =
   'Write `shown` to draw invisible characters as glyphs — `·` a space, `→` a tab, `␍` a carriage return, `␊` a line feed, `⍽` a no-break space — and each text’s size in bytes.'
@@ -52,7 +56,7 @@ const Excerpt = z
       .string()
       .optional()
       .describe(
-        'How it was obtained or made, in one sentence. `Backtick` code draws as code; no other markdown does.',
+        `How it was obtained or made, in one sentence, drawn as a caption. ${SHORT_MARKDOWN}`,
       ),
     whitespace: z
       .literal('shown')
@@ -74,11 +78,10 @@ const Table = z
       .describe(
         'Column headings. `Backtick` code draws as code. Leave every heading empty for a table with no heading row.',
       ),
-    rows: z.array(z.array(z.string())).describe('Rows; each has one cell per column, in Markdown.'),
-    caption: z
-      .string()
-      .optional()
-      .describe('One line under the table. `Backtick` code draws as code; no other markdown does.'),
+    rows: z
+      .array(z.array(z.string()))
+      .describe(`Rows; each has one cell per column. ${SHORT_MARKDOWN}`),
+    caption: z.string().optional().describe(`One line under the table. ${SHORT_MARKDOWN}`),
   })
   .meta({
     title: 'table',
@@ -107,9 +110,7 @@ const BeforeAfter = z
     how: z
       .string()
       .optional()
-      .describe(
-        'How the two texts were produced. `Backtick` code draws as code; no other markdown does.',
-      ),
+      .describe(`How the two texts were produced, drawn as a caption. ${SHORT_MARKDOWN}`),
     whitespace: z
       .literal('shown')
       .optional()
@@ -149,10 +150,7 @@ const Image = z
         'A PNG, JPEG, GIF, WebP or SVG file, by path relative to the claim file the figure is in. `check` fails when it is missing, and `build` embeds it in the page.',
       ),
     alt: z.string().describe('The sentence you would have written without the picture.'),
-    caption: z
-      .string()
-      .optional()
-      .describe('One line under the image. `Backtick` code draws as code; no other markdown does.'),
+    caption: z.string().optional().describe(`One line under the image. ${SHORT_MARKDOWN}`),
   })
   .meta({
     title: 'image',
@@ -299,7 +297,7 @@ const claimFields = {
   line: z
     .string()
     .describe(
-      'One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Backtick code is the only markdown drawn in it.',
+      `One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. ${SHORT_MARKDOWN}`,
     ),
   code: z
     .array(HunkRef)
