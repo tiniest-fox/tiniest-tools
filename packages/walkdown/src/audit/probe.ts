@@ -177,9 +177,14 @@ function hiddenEdges(map: Element, root: Element): Found[] {
   })
 }
 
-/** Hops whose ends, and so whose arrowheads, land within an arrowhead of each other. */
+/**
+ * Arrowheads drawn within an arrowhead of each other. Only a hop carrying a marker draws
+ * one: the map draws a join's head on one of its hops and leaves the rest bare, so
+ * comparing where every hop ends would report each correct join.
+ */
 function stackedArrowheads(map: Element, root: Element): Found[] {
   const ends = [...map.querySelectorAll<SVGPathElement>('path[data-hop]')].flatMap((path) => {
+    if (getComputedStyle(path).markerEnd === 'none') return []
     const ctm = path.getScreenCTM()
     if (ctm === null) return []
     const p = path.getPointAtLength(path.getTotalLength())
@@ -195,7 +200,7 @@ function stackedArrowheads(map: Element, root: Element): Found[] {
           'stacked-arrowheads',
           a.path,
           root,
-          `${hopName(a.path)} and ${hopName(b.path)} end on the same spot`,
+          `${hopName(a.path)} and ${hopName(b.path)} draw their arrowheads on the same spot`,
         ),
       )
     }

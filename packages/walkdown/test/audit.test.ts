@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { after, describe, it, mock } from 'node:test'
-import { auditPage, DESK, probe, readProbe } from '../src/audit/audit.ts'
+import { auditPage, DESK, probe, readProbe, showLeaves } from '../src/audit/audit.ts'
 import type { DefectKind } from '../src/audit/defects.ts'
 import { launch } from '../src/audit/launch.ts'
 import { audit } from '../src/cli/audit.ts'
@@ -51,8 +52,12 @@ const map = (under: string, stations: string): string =>
 const station = (id: string, x: number, y: number): string =>
   `<button data-station="${id}" style="${box(x, y, 160, 60)};background:#fff;border:1px solid #000"></button>`
 
-const hop = (from: string, to: string, d: string): string =>
-  `<path data-hop data-from="${from}" data-to="${to}" d="${d}" fill="none" stroke="#000"/>`
+const hop = (from: string, to: string, d: string, head = false): string =>
+  `<path data-hop data-from="${from}" data-to="${to}" d="${d}" fill="none" stroke="#000"${head ? ' marker-end="url(#head)"' : ''}/>`
+
+/** The marker a hop's `head` names, as `Wires` defines it. */
+const HEAD =
+  '<defs><marker id="head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z"/></marker></defs>'
 
 const label = (x: number, y: number): string =>
   `<span data-hop-label data-from="a" data-to="b" style="position:absolute;left:${x}px;top:${y}px;pointer-events:none;background:#fff;font:12px monospace">again</span>`
@@ -74,6 +79,21 @@ describe('audit detectors', { skip }, () => {
     assert.deepEqual(await found(labelled(260, 260)), [])
   })
 
+  it('overlapping-labels: two hop labels drawn into each other', async () => {
+    const two = (x: number) =>
+      `<div data-figure="flow"><div data-map style="position:relative;width:420px;height:400px;overflow:hidden;background:#fff">${label(40, 40)}${label(x, 40)}</div></div>`
+    assert.deepEqual(await found(two(60)), ['overlapping-labels'])
+    assert.deepEqual(await found(two(200)), [])
+  })
+
+  it('cropped-step: a step box past the side of a map that does not pan across', async () => {
+    const at = (x: number, pans: boolean) =>
+      `<div data-figure="flow"><div data-map${pans ? ' data-pans' : ''} style="position:relative;width:420px;height:400px;overflow:hidden;background:#fff">${station('b', x, 40)}</div></div>`
+    assert.deepEqual(await found(at(320, false)), ['cropped-step'])
+    assert.deepEqual(await found(at(320, true)), [])
+    assert.deepEqual(await found(at(100, false)), [])
+  })
+
   it('hidden-edge: a hop routed behind a step box', async () => {
     assert.deepEqual(
       await found(map(hop('a', 'c', 'M 20 150 L 400 150'), station('b', 120, 120))),
@@ -85,11 +105,37 @@ describe('audit detectors', { skip }, () => {
     )
   })
 
-  it('stacked-arrowheads: two hops ending on the same spot', async () => {
+  it('crossed-label: a hop drawn through a fainter hop’s label, and not through its own', async () => {
+    const faded = label(100, 60).replace('style="', 'style="opacity:0.3;')
+    const through = (from: string, y: number, over = faded) =>
+      map(hop(from, 'd', `M 20 ${y} L 400 ${y}`), over)
+    assert.deepEqual(await found(through('c', 68)), ['crossed-label'])
+    assert.deepEqual(await found(through('c', 200)), [])
+    // A label in ink covers the wire, as on the bar a fork's labels share.
+    assert.deepEqual(await found(through('c', 68, label(100, 60))), [])
+    // `label` names the hop a → b.
+    assert.deepEqual(await found(through('a', 68).replace('data-to="d"', 'data-to="b"')), [])
+  })
+
+  it('stacked-arrowheads: two heads drawn on the same spot', async () => {
     const two = (end: number) =>
-      map(hop('a', 'c', 'M 20 20 L 200 200') + hop('b', 'c', `M 380 20 L ${end} 200`), '')
+      map(
+        HEAD +
+          hop('a', 'c', 'M 20 20 L 200 200', true) +
+          hop('b', 'c', `M 380 20 L ${end} 200`, true),
+        '',
+      )
     assert.deepEqual(await found(two(202)), ['stacked-arrowheads'])
     assert.deepEqual(await found(two(260)), [])
+  })
+
+  it('stacked-arrowheads: not a join, whose hops end together under the one head the map draws', async () => {
+    // As a record's flow draws two guards that both lead to one step.
+    const join = map(
+      HEAD + hop('a', 'c', 'M 20 20 L 200 200', true) + hop('b', 'c', 'M 380 20 L 200 200'),
+      '',
+    )
+    assert.deepEqual(await found(join), [])
   })
 
   it('literal-markdown: a caption showing its backticks, and not the same caption rendered', async () => {
@@ -144,14 +190,20 @@ const PNG = Buffer.from(
   'base64',
 )
 
+/** A flow's steps as claims, with nothing of their own. */
+const stepClaims = (ids: string[]) =>
+  ids.map((id) => ({ id, title: `Step ${id}`, line: 'Its part.' }))
+
 function recordWithDefect(): { repo: string; file: string; out: string } {
   const { repo, commit } = fixtureRepo()
   const record = minimalRecord(commit)
   const a = record.claims[0]?.claims?.[0]
   if (a === undefined) throw new Error('the minimal record has no one.a')
+  // A caption is markdown and draws its link; a heading draws backtick code only, so its bold
+  // shows as punctuation.
   a.body = [
     { type: 'image', src: 'shot.png', alt: 'A shot', caption: 'see [the PR](https://x.invalid)' },
-    { type: 'table', columns: ['a'], rows: [['1']] },
+    { type: 'table', columns: ['**a**'], rows: [['1']] },
   ]
   const dir = tmpDir('audit')
   const file = writeRecord(dir, record)
@@ -161,7 +213,7 @@ function recordWithDefect(): { repo: string; file: string; out: string } {
 
 describe('audit', () => {
   it(
-    'opens drawers two deep, shoots every figure there, and reports a defect without failing',
+    'opens pages two deep by their addresses, shoots every figure there, and reports a defect without failing',
     { skip },
     async () => {
       const { repo, file, out } = recordWithDefect()
@@ -169,7 +221,11 @@ describe('audit', () => {
       const { result: payload } = await quietly(() =>
         Promise.resolve(buildPage({ record: file, repo, out: html })),
       )
-      const report = await auditPage(html, buildView(payload.record, payload.hunks), out)
+      const report = await auditPage(
+        html,
+        buildView(payload.record, payload.hunks, payload.payloads),
+        out,
+      )
       assert.deepEqual(
         report.shots.map((s) => path.basename(s.file)),
         ['02-one.a-1-image.png', '02-one.a-2-table.png'],
@@ -177,15 +233,248 @@ describe('audit', () => {
       for (const s of report.shots) assert.ok(fs.statSync(s.file).size > 0)
       assert.deepEqual(
         report.defects.map((d) => [d.kind, d.page, d.figure?.n, path.basename(d.shot ?? '')]),
-        [['literal-markdown', 'one.a', 1, '02-one.a-1-image.png']],
+        [['literal-markdown', 'one.a', 2, '02-one.a-2-table.png']],
       )
     },
   )
 
+  it(
+    'finds a four-way fork held at its station size and panned, its labels clear of each other',
+    { skip },
+    async () => {
+      const { repo, commit } = fixtureRepo()
+      const outcomes = ['exact', 'near', 'insufficient', 'no_match']
+      const rules = [
+        'applicability ≥ 0.45',
+        'answerable ≥ 0.70',
+        'partially ≥ 0.30',
+        'partially < 0.30',
+      ]
+      const record = {
+        ...minimalRecord(commit),
+        body: [
+          {
+            type: 'flow',
+            steps: [
+              'score',
+              { label: 'which route?' },
+              ...outcomes.map((name) => ({ label: name })),
+            ],
+            hops: [
+              { from: 'score', to: 'which route?' },
+              ...outcomes.map((to, i) => ({ from: 'which route?', to, label: rules[i] })),
+            ],
+            lenses: outcomes.map((name) => ({ name, steps: ['score', 'which route?', name] })),
+          },
+        ],
+        claims: [...minimalRecord(commit).claims, { id: 'score', title: 'Scores', line: 'All.' }],
+      }
+      const dir = tmpDir('audit-wide')
+      const file = writeRecord(dir, record)
+      const out = path.join(dir, 'out')
+      const html = path.join(out, 'page.html')
+      const { result: payload } = await quietly(() =>
+        Promise.resolve(buildPage({ record: file, repo, out: html })),
+      )
+      const report = await auditPage(
+        html,
+        buildView(payload.record, payload.hunks, payload.payloads),
+        out,
+      )
+      assert.ok(report.shots.some((s) => s.page === 'r' && s.type === 'flow'))
+      assert.deepEqual(report.defects, [])
+      // Too wide for its pane at 168px a station, so it pans rather than shrinking, and a
+      // panning map's cut-off stations are not reported.
+      if (browser === null) throw new Error('unreachable: the test is skipped')
+      const tab = await browser.newPage({ viewport: DESK })
+      try {
+        await tab.goto(pathToFileURL(html).href)
+        await tab.locator('[data-map]').waitFor()
+        assert.equal(await tab.locator('[data-map][data-pans]').count(), 1)
+      } finally {
+        await tab.close()
+      }
+    },
+  )
+
+  it('shoots a flow under each lens after the first', { skip }, async () => {
+    const { repo, commit } = fixtureRepo()
+    const record = {
+      ...minimalRecord(commit),
+      body: [
+        {
+          type: 'flow',
+          steps: ['a', 'b', 'c'],
+          hops: [
+            { from: 'a', to: 'b', label: 'fits' },
+            { from: 'b', to: 'c' },
+            { from: 'a', to: 'c', label: 'too big' },
+          ],
+          lenses: [
+            { name: 'fits', steps: ['a', 'b', 'c'], payload: 'payloads/fits.yaml' },
+            { name: 'too big', steps: ['a', 'c'] },
+          ],
+        },
+      ],
+      claims: ['a', 'b', 'c'].map((id) => ({ id, title: `Step ${id}`, line: 'Its part.' })),
+    }
+    const dir = tmpDir('audit-lens')
+    const file = writeRecord(dir, record)
+    fs.mkdirSync(path.join(file, 'payloads'))
+    fs.writeFileSync(
+      path.join(file, 'payloads', 'fits.yaml'),
+      'input: { data: { n: 0 } }\nstages:\n  - { step: a, data: { n: 1 } }\n  - { step: b }\n  - { step: c, data: { n: 2 } }\n',
+    )
+    const out = path.join(dir, 'out')
+    const html = path.join(out, 'page.html')
+    const { result: payload } = await quietly(() =>
+      Promise.resolve(buildPage({ record: file, repo, out: html })),
+    )
+    const report = await auditPage(
+      html,
+      buildView(payload.record, payload.hunks, payload.payloads),
+      out,
+    )
+    assert.deepEqual(
+      report.shots.filter((s) => s.page === 'r').map((s) => s.state),
+      [null, 'lens too big'],
+    )
+    for (const s of report.shots) assert.ok(fs.statSync(s.file).size > 0)
+  })
+
+  it(
+    'finds no defect in a lit wire past a faded label, or in a loop read round',
+    { skip },
+    async () => {
+      const { repo, commit } = fixtureRepo()
+      // Shaped as a fork seen once: under one lens, the lit `differs` wire runs along the bar
+      // the faded `equal` label sits on.
+      const fork = {
+        id: 'fork',
+        title: 'A fork',
+        line: 'Where it forks.',
+        body: [
+          {
+            type: 'flow',
+            steps: ['f.size', 'f.lf', 'f.compare', 'f.drop'],
+            hops: [
+              { from: 'f.size', to: 'f.compare', label: 'fits' },
+              { from: 'f.size', to: 'f.lf', label: 'too big' },
+              { from: 'f.compare', to: 'f.drop', label: 'equal' },
+              { from: 'f.compare', to: 'f.lf', label: 'differs' },
+            ],
+            lenses: [
+              { name: 'untouched', steps: ['f.size', 'f.compare', 'f.drop'] },
+              {
+                name: 'edited',
+                steps: ['f.size', 'f.compare', 'f.lf'],
+                // Lit by both ends, `too big` would be taken too: two ways out of `f.size`.
+                hops: [
+                  { from: 'f.size', to: 'f.compare' },
+                  { from: 'f.compare', to: 'f.lf' },
+                ],
+              },
+            ],
+          },
+        ],
+        claims: stepClaims(['f.size', 'f.lf', 'f.compare', 'f.drop']),
+      }
+      // Shaped as a loop seen once: with no lenses, a payload that goes round the loop.
+      const loop = {
+        id: 'loop',
+        title: 'A loop',
+        line: 'Where it loops.',
+        body: [
+          {
+            type: 'flow',
+            steps: ['l.a', 'l.b', 'l.c', 'l.d'],
+            hops: [
+              { from: 'l.a', to: 'l.b' },
+              { from: 'l.b', to: 'l.c' },
+              { from: 'l.c', to: 'l.d' },
+              { from: 'l.d', to: 'l.b', label: 'again' },
+            ],
+            payload: 'payloads/run.yaml',
+          },
+        ],
+        claims: stepClaims(['l.a', 'l.b', 'l.c', 'l.d']),
+      }
+      const dir = tmpDir('audit-wires')
+      const file = writeRecord(dir, { ...minimalRecord(commit), claims: [fork, loop] })
+      fs.mkdirSync(path.join(file, 'loop', 'payloads'))
+      fs.writeFileSync(
+        path.join(file, 'loop', 'payloads', 'run.yaml'),
+        'stages:\n  - { step: l.a, data: { n: 0 } }\n  - { step: l.b, data: { n: 1 } }\n  - { step: l.c }\n  - { step: l.d }\n  - { step: l.b, data: { n: 2 } }\n',
+      )
+      const out = path.join(dir, 'out')
+      const html = path.join(out, 'page.html')
+      const { result: payload } = await quietly(() =>
+        Promise.resolve(buildPage({ record: file, repo, out: html })),
+      )
+      const report = await auditPage(
+        html,
+        buildView(payload.record, payload.hunks, payload.payloads),
+        out,
+      )
+      // The states the defects were drawn in, so the test cannot pass by not reaching them.
+      const states = report.shots.map((s) => `${s.page} ${s.state ?? ''}`)
+      assert.ok(states.includes('fork lens edited'), states.join('\n'))
+      assert.ok(states.includes('loop '), states.join('\n'))
+      assert.deepEqual(
+        report.defects.map((d) => `${d.kind} ${d.page} ${d.state ?? ''}`),
+        [],
+      )
+    },
+  )
+
+  it('shows a leaf whose row has a glossary mark at its centre', { skip }, async () => {
+    const { repo, commit } = fixtureRepo()
+    // A line that is one marked phrase, long enough to wrap, so the row's centre is on the
+    // mark. A click there hovers the mark, whose card once held the click up, or lands on it
+    // and opens the glossary page instead of the leaf.
+    const phrase = Array.from(
+      { length: 6 },
+      () => 'every version of the text it went through',
+    ).join(' then ')
+    const record = {
+      ...minimalRecord(commit),
+      claims: [{ id: 'leaf', title: 'A leaf', line: phrase, body: ['What it shows.'] }],
+    }
+    const dir = tmpDir('audit-term')
+    const file = writeRecord(dir, record)
+    fs.writeFileSync(
+      path.join(file, 'glossary.yaml'),
+      `- term: ${phrase}\n  definition: The versions a document's text went through.\n`,
+    )
+    const html = path.join(dir, 'out', 'page.html')
+    await quietly(() => Promise.resolve(buildPage({ record: file, repo, out: html })))
+    if (browser === null) throw new Error('unreachable: the test is skipped')
+    const tab = await browser.newPage({ viewport: DESK })
+    try {
+      await tab.goto(pathToFileURL(html).href)
+      const b = await tab.locator('[data-row="leaf"] > button').boundingBox()
+      assert.ok(b !== null)
+      // The test's premise, so it cannot pass by the mark having moved off the centre.
+      const centre = `${b.x + b.width / 2}, ${b.y + b.height / 2}`
+      const onMark = await tab.evaluate(
+        `document.elementFromPoint(${centre})?.closest('[data-term]') != null`,
+      )
+      assert.equal(onMark, true, 'the row’s centre is not on a mark')
+      await showLeaves(tab, 'main')
+      assert.equal(
+        await tab.locator('[data-row="leaf"] [data-shown]').textContent(),
+        'What it shows.',
+      )
+      assert.equal(await tab.evaluate('location.hash'), '')
+    } finally {
+      await tab.close()
+    }
+  })
+
   it('exits 0 when it finds a defect, and says so', { skip }, async () => {
     const { repo, file, out } = recordWithDefect()
     const { printed } = await quietly(() => audit([file, '--repo', repo, '--out', out]))
-    assert.match(printed, /1 defect\b/)
+    assert.match(printed, /: 1 warning\b/)
     assert.match(printed, /literal-markdown/)
   })
 
@@ -198,7 +487,7 @@ describe('audit', () => {
     )
   })
 
-  it('exits non-zero with the install hint when Chromium is missing', () => {
+  it('exits non-zero with the install hint when no browser launches', () => {
     const { repo, file, out } = recordWithDefect()
     const run = () =>
       execFileSync(
@@ -207,7 +496,14 @@ describe('audit', () => {
         {
           encoding: 'utf8',
           stdio: 'pipe',
-          env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: tmpDir('no-browsers') },
+          // A named browser that is not there, so an installed Chrome is not found instead.
+          // Playwright leaves its profile and artifacts folders in the temp dir when a launch
+          // fails, so the child gets a temp dir this file deletes.
+          env: {
+            ...process.env,
+            TINIESTFOX_BROWSER: path.join(tmpDir('no-browsers'), 'chrome'),
+            TMPDIR: tmpDir('no-browsers-tmp'),
+          },
         },
       )
     assert.throws(run, (err: unknown) => {
@@ -215,7 +511,7 @@ describe('audit', () => {
       assert.equal(Reflect.get(err, 'status'), 1)
       assert.match(
         String(Reflect.get(err, 'stderr')),
-        /could not launch Chromium[\s\S]*npx playwright install chromium/,
+        /could not launch a browser[\s\S]*npx playwright install chromium/,
       )
       return true
     })
