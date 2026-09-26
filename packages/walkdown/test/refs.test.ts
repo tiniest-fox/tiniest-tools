@@ -49,7 +49,7 @@ afterAll(async () => {
 })
 
 describe('references, on the built page', { skip }, () => {
-  it('opens the claim a reference names, not the row it sits in, and a leaf’s page for a leaf', async () => {
+  it('opens the claim a reference names, not the row it sits in, and a leaf’s page for a leaf, over the route the reader took', async () => {
     if (browser === null) throw new Error('unreachable: the test is skipped')
     const { repo, commit } = fixtureRepo()
     const record = minimalRecord(commit)
@@ -59,7 +59,13 @@ describe('references, on the built page', { skip }, () => {
       ...record,
       claims: [
         { ...one, line: 'Leans on [step b](#two.a).' },
-        { ...two, body: ['See [the risk](#one.r).'] },
+        {
+          ...two,
+          body: ['See [the risk](#one.r).'],
+          claims: [
+            { id: 'two.a', title: 'Step b', line: 'Under [two](#two).', code: ['a.txt#2:1-3'] },
+          ],
+        },
       ],
     })
     const html = path.join(tmpDir('refs-page'), 'page.html')
@@ -77,11 +83,24 @@ describe('references, on the built page', { skip }, () => {
       await tab.locator('[data-drawer="drawer:two.a"]').waitFor()
       assert.equal(await tab.locator('[data-drawer="drawer:one"]').count(), 0)
       assert.equal(new URL(tab.url()).hash, '')
-      // The spine beneath is `two`, the page `two.a` sits on.
-      await tab.locator('[data-spine="1"]').click()
+      // The stack is the route, not the tree: `two`, the page `two.a` sits on, never opened.
+      assert.equal(await tab.locator('[data-spine]').count(), 1)
+      await tab.locator('[data-spine="0"]').click()
+      await tab.locator('[data-row="two"] > button').click()
       // `one.r` is a leaf, so its reference opens `one`, the page its row is on.
       await tab.locator('[data-drawer="drawer:two"] a[data-ref="one.r"]').click()
       await tab.locator('[data-drawer="drawer:one"]').waitFor()
+      // `one` sits over `two`, where the reader came from.
+      assert.equal(await tab.locator('[data-spine="1"]').getAttribute('title'), 'two — Claim two')
+      // A claim already in the route is pushed again, not closed back to.
+      await tab.locator('[data-drawer="drawer:one"] a[data-ref="two.a"]').click()
+      await tab.locator('[data-drawer="drawer:two.a"] a[data-ref="two"]').click()
+      await tab.locator('[data-drawer="drawer:two"]').waitFor()
+      assert.equal(await tab.locator('[data-spine]').count(), 4)
+      assert.equal(await tab.locator('[data-spine="1"]').getAttribute('title'), 'two — Claim two')
+      // Its close goes back along the route, to `two.a`.
+      await tab.getByRole('button', { name: 'Close this drawer' }).click()
+      await tab.locator('[data-drawer="drawer:two.a"]').waitFor()
     } finally {
       await tab.close()
     }

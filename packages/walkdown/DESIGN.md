@@ -145,7 +145,7 @@ its Lucide icon; nothing else on the page draws an icon.
 | `chevron` | `chevron-right` | what opens: right for a claim's drawer; turned down for a closed leaf and up for an open one | 14px |
 | `prev`, `next` | `arrow-left`, `arrow-right` | a drawer's header | 14px |
 | `close` | `x` | a drawer's header | 14px |
-| `home` | `house` | the top page's spine, in place of a level number | 14px |
+| `home` | `house` | the top page's spine, in place of its place in the route | 14px |
 | `hop`, `join`, `loop` | `arrow-down`, `merge`, `undo-2` | where a Split step goes next: on, into a join, back | 11px |
 | `branch` | `corner-down-right` | the branch label a Split step is reached by | 11px |
 | `expand`, `collapse` | `maximize-2`, `minimize-2` | the map's corner, opening it out over the page | 14px |
@@ -300,9 +300,15 @@ hop labelled: one value and everything that reads it. Settled in the fan round
 Settled in the drawer round (`.atelier/2026-09/drawer-stack/2026-09-24-final/spines-v2.tsx`)
 and built in `src/page/page.tsx`. A claim opens a drawer from the right, and drawers stack.
 
+- **The stack is the route.** It holds the pages in the order the reader opened them, not
+  the claim's place in the tree (`src/page/stack.ts`). Opening a claim, from a row, a step
+  or a reference, pushes its drawer, and a claim already in the stack is pushed again.
+  `prev` and `next` replace the top drawer rather than stacking. A page that loads on a
+  drawer starts with that drawer's parents beneath it, since no route has been walked yet.
+
 - **Spines.** Every level beneath the top drawer, the top page included, is a vertical
-  spine `w-spine` (40px) wide. From top to bottom it holds the level number (a `home` icon
-  for the top page), a typed claim's kind icon, then the address and title set
+  spine `w-spine` (40px) wide. From top to bottom it holds its place in the route (a `home`
+  icon for the top page), a typed claim's kind icon, then the address and title set
   vertically, then the evidence of the row that opened it. Clicking a spine closes every drawer above it.
 - **Width.** `shown = min(depth, max(1, floor((viewport − 640) / 40)))` and
   `drawer = viewport − shown × 40` (`src/page/stack.ts`). The oldest spines drop first. The
@@ -312,10 +318,10 @@ and built in `src/page/page.tsx`. A claim opens a drawer from the right, and dra
   black, up to 20%. Hover is `bg-spine-hover` and solid, never translucent. A hairline
   sits between spines, but not between the newest spine and the drawer, because the
   drawer's `border-rule-strong` edge and `shadow-drawer` already divide them. The back
-  spine's level number is ink and every other one is muted. Nothing else marks it.
+  spine's number is ink and every other one is muted. Nothing else marks it.
 - **Header.** A row 48px high holding the address in `text-tag`, then `prev` and `next`
-  through the claims of the page it opens from, in reading order, a hairline, and `close`. `close` closes
-  only this drawer. On a phone the header keeps `close` only.
+  through the claims of the page its claim sits on, in reading order, a hairline, and `close`. `close`
+  closes only this drawer, back to the page opened before it. On a phone the header keeps `close` only.
 - **Body.** A [claim page](#the-claim-page), then prev and next cells at the foot, each
   showing the neighbour's address and title.
 - **The current row.** The row or Rail step whose drawer is open sits on `raised`, or on a

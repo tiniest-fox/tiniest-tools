@@ -9,7 +9,7 @@ import { MarkdownView, RefContext } from './markdown.tsx'
 import { HUE, Label, Rich } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { ClaimRow, KindWord } from './row.tsx'
-import { chain, layout } from './stack.ts'
+import { backTo, chain, layout, push, swap } from './stack.ts'
 
 /*
  * The page: the top page, and the drawers opened over it, as the drawer round settled
@@ -19,8 +19,9 @@ import { chain, layout } from './stack.ts'
  * spine, and a click on one closes everything above it. Clicks only: no keys, no focus
  * handling, no scroll lock, no URL.
  *
- * The whole stack is one page id — the top drawer's. What is beneath it is that page's
- * chain of parents, so there is no second list to fall out of step with it.
+ * The stack is the reader's route (`stack.ts`): the pages in the order they were opened,
+ * not the top drawer's parents. A spine is a place in that route, so its number is how
+ * far along the route it is, not how deep its claim sits in the tree.
  */
 
 // The one custom property a component sets: how far a spine is shaded toward black.
@@ -181,11 +182,13 @@ function SpineEvidence({ row }: { row: Row | null }) {
  */
 function Spine({
   page,
+  level,
   age,
   back,
   onClose,
 }: {
   page: Page
+  level: number
   age: number
   back: boolean
   onClose: () => void
@@ -194,7 +197,7 @@ function Spine({
   return (
     <button
       type="button"
-      data-spine={page.level}
+      data-spine={level}
       aria-label={`Back to ${page.title}`}
       title={`${page.address} — ${page.title}`}
       onClick={onClose}
@@ -202,7 +205,7 @@ function Spine({
       className={`flex h-full w-spine shrink-0 cursor-pointer flex-col items-center gap-3 bg-[color-mix(in_srgb,var(--color-spine),black_var(--spine-age))] py-4 hover:bg-spine-hover ${back ? '' : 'border-r border-rule'}`}
     >
       <span className={`font-mono text-tag ${back ? 'text-ink' : 'text-muted'}`}>
-        {page.level === 0 ? <Icon name="home" /> : page.level}
+        {level === 0 ? <Icon name="home" /> : level}
       </span>
       {page.claimKind !== null && (
         <span className={HUE[page.claimKind]}>
@@ -225,15 +228,19 @@ function Drawer({
   page,
   width,
   phone,
+  level,
   address,
   onOpen,
+  onStep,
   onClose,
 }: {
   page: Page
   width: number
   phone: boolean
+  level: number
   address: (id: string) => string
   onOpen: OpenPage
+  onStep: OpenPage
   onClose: () => void
 }) {
   return (
@@ -248,10 +255,10 @@ function Drawer({
           {/* On a phone the foot's cells are prev and next; the header keeps close only. */}
           {!phone && (
             <>
-              <NavButton label="Previous claim" target={page.prev} onOpen={onOpen}>
+              <NavButton label="Previous claim" target={page.prev} onOpen={onStep}>
                 <Icon name="prev" />
               </NavButton>
-              <NavButton label="Next claim" target={page.next} onOpen={onOpen}>
+              <NavButton label="Next claim" target={page.next} onOpen={onStep}>
                 <Icon name="next" />
               </NavButton>
               <span className="mx-1 h-5 w-px bg-rule" />
@@ -268,8 +275,11 @@ function Drawer({
           </button>
         </div>
       </header>
-      {/* Keyed by page, so prev and next start the new drawer at its top. */}
-      <div key={page.id} data-scroll-root className="flex-1 overflow-y-auto">
+      {/*
+       * Keyed by page and place, so prev and next start the new drawer at its top, and so
+       * does a claim pushed straight over itself.
+       */}
+      <div key={`${level}:${page.id}`} data-scroll-root className="flex-1 overflow-y-auto">
         <div className="px-4 pt-6 pb-10 sm:px-8">
           <div className="max-w-wide">
             {page.claimKind !== null && (
@@ -282,7 +292,7 @@ function Drawer({
             </h2>
             {/* The top drawer has nothing open over it, so no row in it is current. */}
             <ClaimPage page={page} current={null} onOpen={onOpen} />
-            <Neighbours page={page} address={address} onOpen={onOpen} />
+            <Neighbours page={page} address={address} onOpen={onStep} />
           </div>
         </div>
       </div>
@@ -293,19 +303,27 @@ function Drawer({
 /** `start` is the page open when the page loads: the top page unless it says otherwise. */
 export function WalkdownPage({ view, start = TOP }: { view: View; start?: string }) {
   const pages = useMemo(() => new Map(view.pages.map((p) => [p.id, p])), [view])
-  const [open, setOpen] = useState(start)
+  const [route, setRoute] = useState(() => {
+    const loaded = chain(pages, start).map((p) => p.id)
+    return loaded.length > 0 ? loaded : [TOP]
+  })
   const vw = useViewport()
 
-  const stack = chain(pages, open)
+  const stack = route.flatMap((id) => pages.get(id) ?? [])
   const top = stack.at(0)
   const depth = stack.length - 1
   const last = stack.at(-1)
   if (top === undefined || last === undefined) return null
   const { shown, drawer } = layout(vw, depth)
   const address = (id: string): string => pages.get(id)?.address ?? ''
-  // Opening from anywhere is opening that page: its parents come with it.
-  const onOpen: OpenPage = (id) => setOpen(chain(pages, id).length > 0 ? id : TOP)
-  const closeTo = (level: number) => setOpen(stack.at(level)?.id ?? TOP)
+  // An id the view has no page for opens nothing, rather than a spine that draws nothing.
+  const onOpen: OpenPage = (id) => {
+    if (pages.has(id)) setRoute((r) => push(r, id))
+  }
+  const onStep: OpenPage = (id) => {
+    if (pages.has(id)) setRoute((r) => swap(r, id))
+  }
+  const closeTo = (level: number) => setRoute((r) => backTo(r, level))
   const opener = { refs: view.refs, onOpen }
 
   return (
@@ -325,22 +343,29 @@ export function WalkdownPage({ view, start = TOP }: { view: View; start?: string
         {depth > 0 && (
           <>
             <nav aria-label="Open drawers" className="fixed inset-y-0 left-0 flex bg-ground">
-              {stack.slice(depth - shown, depth).map((p) => (
-                <Spine
-                  key={p.id}
-                  page={p}
-                  age={depth - 1 - p.level}
-                  back={p.level === depth - 1}
-                  onClose={() => closeTo(p.level)}
-                />
-              ))}
+              {stack.slice(depth - shown, depth).map((p, i) => {
+                const level = depth - shown + i
+                return (
+                  <Spine
+                    // A page can be in the route twice; its place in it is unique.
+                    key={level}
+                    page={p}
+                    level={level}
+                    age={depth - 1 - level}
+                    back={level === depth - 1}
+                    onClose={() => closeTo(level)}
+                  />
+                )
+              })}
             </nav>
             <Drawer
               page={last}
               width={drawer}
               phone={vw < 640}
+              level={depth}
               address={address}
               onOpen={onOpen}
+              onStep={onStep}
               onClose={() => closeTo(depth - 1)}
             />
           </>

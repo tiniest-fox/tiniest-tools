@@ -29,9 +29,8 @@ export function layout(viewport: number, depth: number): { shown: number; drawer
 }
 
 /**
- * The pages from the top page up to `id`, following each one's parent. The stack is
- * this chain and nothing else, so a link that opens a drawer three levels down opens the
- * two above it too, and the spines say how it was reached.
+ * The pages from the top page up to `id`, following each one's parent: the stack a page
+ * loads with when it starts on a drawer, since no route has been walked yet.
  */
 export function chain(pages: ReadonlyMap<string, Page>, id: string): Page[] {
   const out: Page[] = []
@@ -43,3 +42,23 @@ export function chain(pages: ReadonlyMap<string, Page>, id: string): Page[] {
   // An id nothing names, or a chain cut off above, is empty rather than a broken stack.
   return out[0]?.id === TOP ? out : []
 }
+
+/*
+ * Once the page is open the stack is the reader's route: the page ids in the order they
+ * were opened, the top page first. It is not the tree. A reference can open a claim in
+ * another branch, and the spines have to say where the reader came from, so the way back
+ * goes back there rather than up to the claim's parent. For the same reason a claim
+ * already in the stack is pushed again, not closed back to: closing back would drop the
+ * pages opened since, and those are the way the reader came.
+ */
+
+/** Opening `id`, from a row, a step or a reference: pushed over whatever is open. */
+export const push = (stack: readonly string[], id: string): string[] => [...stack, id]
+
+/** Prev and next walk the top drawer's neighbours, so they replace it rather than stack. */
+export const swap = (stack: readonly string[], id: string): string[] =>
+  stack.length > 1 ? [...stack.slice(0, -1), id] : push(stack, id)
+
+/** Back to the page at `level`: everything opened over it closes. */
+export const backTo = (stack: readonly string[], level: number): string[] =>
+  stack.slice(0, Math.max(1, level + 1))

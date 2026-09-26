@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { chain, DRAWER_MIN, layout, SPINE } from '../src/page/stack.ts'
+import { backTo, chain, DRAWER_MIN, layout, push, SPINE, swap } from '../src/page/stack.ts'
 import { loadRecord } from '../src/record/load.ts'
 import { buildView } from '../src/view/model.ts'
 import { FIXTURE_78, minimalRecord, tmpDir, writeRecord, ZERO_SHA } from './support.ts'
@@ -58,5 +58,16 @@ describe('the drawer stack', () => {
       chain(pages, 'drawer:step').map((s) => s.id),
       ['top', 'drawer:change-1', 'drawer:step'],
     )
+  })
+
+  it('records the route: a claim already open is pushed again, and prev and next replace the top', () => {
+    const route = push(push(push(['top'], 'drawer:a'), 'drawer:b.c'), 'drawer:a')
+    assert.deepEqual(route, ['top', 'drawer:a', 'drawer:b.c', 'drawer:a'])
+    assert.deepEqual(swap(route, 'drawer:b'), ['top', 'drawer:a', 'drawer:b.c', 'drawer:b'])
+    // With no drawer open there is nothing to replace, so prev or next opens one.
+    assert.deepEqual(swap(['top'], 'drawer:a'), ['top', 'drawer:a'])
+    assert.deepEqual(backTo(route, 1), ['top', 'drawer:a'])
+    // The top page never closes.
+    assert.deepEqual(backTo(route, -1), ['top'])
   })
 })
