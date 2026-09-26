@@ -2,6 +2,7 @@ import Markdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { CODE } from './rich.tsx'
+import { textOf } from './source.ts'
 
 /*
  * A markdown block, in a body or shown in place under a leaf: any markdown the author
@@ -12,6 +13,18 @@ import { CODE } from './rich.tsx'
  * Each element is mapped to the page's tokens, since the theme clears every default a
  * browser stylesheet would otherwise lean on.
  */
+
+/*
+ * A table's parts, shared by a markdown table and a `table` figure: mono uppercase headings
+ * on a `rule-strong` rule, `text-small` cells on hairline rules. Code in a heading keeps its
+ * case, because an identifier uppercased is a different identifier. A heading row's `tr` takes
+ * the hairline too, and the heading's own rule covers it.
+ */
+export const TABLE = 'w-full border-collapse text-small'
+export const TR = 'border-b border-rule'
+export const TH =
+  'border-b border-rule-strong px-2 py-1.5 text-left align-bottom font-mono text-label font-medium text-muted uppercase [&_code]:normal-case'
+export const TD = 'px-2 py-1.5 align-top'
 
 const COMPONENTS: Components = {
   p: ({ children }) => <p>{children}</p>,
@@ -42,15 +55,20 @@ const COMPONENTS: Components = {
     </pre>
   ),
   hr: () => <hr className="border-rule" />,
+  // A table in a body draws as a `table` figure does, since a reader cannot tell which one
+  // the author wrote.
   table: ({ children }) => (
     <div className="overflow-x-auto">
-      <table className="border-collapse">{children}</table>
+      <table className={TABLE}>{children}</table>
     </div>
   ),
-  th: ({ children }) => (
-    <th className="border border-rule px-2 py-1 text-left font-semibold">{children}</th>
-  ),
-  td: ({ children }) => <td className="border border-rule px-2 py-1 align-top">{children}</td>,
+  // GFM has no table without a header row, so an author who wants none leaves its cells
+  // empty. Drawn, those would be an empty strip over the table.
+  thead: ({ node, children }) =>
+    node !== undefined && textOf(node).trim() === '' ? null : <thead>{children}</thead>,
+  tr: ({ children }) => <tr className={TR}>{children}</tr>,
+  th: ({ children }) => <th className={TH}>{children}</th>,
+  td: ({ children }) => <td className={TD}>{children}</td>,
 }
 
 export function MarkdownView({ text, size }: { text: string; size: 'small' | 'body' }) {

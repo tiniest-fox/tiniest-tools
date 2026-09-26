@@ -48,7 +48,12 @@ const Excerpt = z
     where: z
       .string()
       .describe('Where this text lives or came from: the file, the log line, the store.'),
-    how: z.string().optional().describe('How it was obtained or made, in one sentence.'),
+    how: z
+      .string()
+      .optional()
+      .describe(
+        'How it was obtained or made, in one sentence. `Backtick` code draws as code; no other markdown does.',
+      ),
     whitespace: z
       .literal('shown')
       .optional()
@@ -63,9 +68,17 @@ const Excerpt = z
 const Table = z
   .strictObject({
     type: z.literal('table').describe(FIGURE_TYPE),
-    columns: z.array(z.string()).min(1).describe('Column headings.'),
+    columns: z
+      .array(z.string())
+      .min(1)
+      .describe(
+        'Column headings. `Backtick` code draws as code. Leave every heading empty for a table with no heading row.',
+      ),
     rows: z.array(z.array(z.string())).describe('Rows; each has one cell per column, in Markdown.'),
-    caption: z.string().optional().describe('One line under the table.'),
+    caption: z
+      .string()
+      .optional()
+      .describe('One line under the table. `Backtick` code draws as code; no other markdown does.'),
   })
   .meta({
     title: 'table',
@@ -91,7 +104,12 @@ const BeforeAfter = z
     type: z.literal('before-after').describe(FIGURE_TYPE),
     before: Side.describe('The text before the change.'),
     after: Side.describe('The same text after the change.'),
-    how: z.string().optional().describe('How the two texts were produced.'),
+    how: z
+      .string()
+      .optional()
+      .describe(
+        'How the two texts were produced. `Backtick` code draws as code; no other markdown does.',
+      ),
     whitespace: z
       .literal('shown')
       .optional()
@@ -131,7 +149,10 @@ const Image = z
         'A PNG, JPEG, GIF, WebP or SVG file, by path relative to the claim file the figure is in. `check` fails when it is missing, and `build` embeds it in the page.',
       ),
     alt: z.string().describe('The sentence you would have written without the picture.'),
-    caption: z.string().optional().describe('One line under the image.'),
+    caption: z
+      .string()
+      .optional()
+      .describe('One line under the image. `Backtick` code draws as code; no other markdown does.'),
   })
   .meta({
     title: 'image',

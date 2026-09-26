@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { codeSpans, sourceLines, sourceSpans } from '../src/page/source.ts'
+import { codeSpans, hangOf, sourceLines, sourceSpans, textOf } from '../src/page/source.ts'
+
+const cell = (value: string) => ({
+  type: 'element',
+  children: value === '' ? [] : [{ type: 'text', value }],
+})
+/** A parsed markdown table's heading row, cell by cell. */
+const headingRow = (...cells: string[]) => ({
+  type: 'element',
+  children: [{ type: 'element', children: cells.map(cell) }],
+})
 
 describe('the page’s text', () => {
   it('draws backtick spans in a title as code, and nothing else', () => {
@@ -42,5 +52,17 @@ describe('the page’s text', () => {
       { kind: 'key', lead: '  ', key: '"note"', rest: ': "# not a heading" }' },
     ])
     assert.equal(sourceLines('[…]').at(0)?.kind, 'elided')
+  })
+
+  it('hangs a wrapped line of source past its own indent', () => {
+    assert.equal(hangOf('plain'), 2)
+    assert.equal(hangOf('    indented'), 6)
+    assert.equal(hangOf('  \tafter a tab'), 10)
+    assert.equal(hangOf(''), 2)
+  })
+
+  it('finds a markdown table’s heading row blank when its cells hold no text', () => {
+    assert.equal(textOf(headingRow('', '')).trim(), '')
+    assert.equal(textOf(headingRow('', 'kind')), 'kind')
   })
 })

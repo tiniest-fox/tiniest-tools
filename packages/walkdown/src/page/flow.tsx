@@ -5,7 +5,7 @@ import { Fan } from './fan.tsx'
 import { Icon } from './glyphs.tsx'
 import { LabelStep } from './label.tsx'
 import type { MapLayout, Offset, Station } from './map.ts'
-import { layoutMap, panBounds, STATION } from './map.ts'
+import { layoutMap, panBounds, pinnedHeight, STATION } from './map.ts'
 import { hoverOf, Label, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { Chevron, ClaimRow, Evidence, KindWord, Shown, useLeaf } from './row.tsx'
@@ -205,12 +205,19 @@ function scrollTo(column: HTMLElement | null, id: string): void {
   else root.scrollBy({ top: by, behavior: 'smooth' })
 }
 
+/** A label is centred on its point, or ends at it. */
+const ANCHOR = { middle: '-translate-x-1/2', end: '-translate-x-full' } as const
+
 /**
  * The hops, as an SVG under the stations. The ones touching the step being read are ink.
  * `data-hop` and `data-hop-label` are what `walkdown audit` finds them by.
  */
 function Wires({ map, lit }: { map: MapLayout; lit: string | null }) {
   const id = useId()
+  const all = map.wires.map((w, i) => ({ w, i, on: w.from === lit || w.to === lit }))
+  const wires = [...all.filter((x) => !x.on), ...all.filter((x) => x.on)]
+  // A join draws one arrowhead for all its hops, ink when any of them is.
+  const litEnds = new Set(wires.filter((x) => x.on).map((x) => x.w.end))
   return (
     <>
       <svg
@@ -235,23 +242,21 @@ function Wires({ map, lit }: { map: MapLayout; lit: string | null }) {
             </marker>
           ))}
         </defs>
-        {map.wires.map((w, i) => {
-          const on = w.from === lit || w.to === lit
-          return (
-            <path
-              key={i}
-              data-hop
-              data-from={w.from}
-              data-to={w.to}
-              d={w.d}
-              fill="none"
-              className={on ? 'stroke-ink' : 'stroke-rule-strong'}
-              strokeWidth={on ? 1.5 : 1}
-              strokeDasharray={w.back ? '4 3' : undefined}
-              markerEnd={`url(#${id}-${on ? 'on' : 'off'})`}
-            />
-          )
-        })}
+        {/* Lit wires last, so a line into a join is not drawn over in grey. */}
+        {wires.map(({ w, i, on }) => (
+          <path
+            key={i}
+            data-hop
+            data-from={w.from}
+            data-to={w.to}
+            d={w.d}
+            fill="none"
+            className={on ? 'stroke-ink' : 'stroke-rule-strong'}
+            strokeWidth={on ? 1.5 : 1}
+            strokeDasharray={w.back ? '4 3' : undefined}
+            markerEnd={w.head ? `url(#${id}-${litEnds.has(w.end) ? 'on' : 'off'})` : undefined}
+          />
+        ))}
       </svg>
       {map.wires.map(
         (w, i) =>
@@ -262,7 +267,7 @@ function Wires({ map, lit }: { map: MapLayout; lit: string | null }) {
               data-from={w.from}
               data-to={w.to}
               style={{ left: w.lx, top: w.ly }}
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 bg-ground px-1 font-mono text-tag whitespace-nowrap text-muted"
+              className={`pointer-events-none absolute -translate-y-1/2 ${ANCHOR[w.anchor]} bg-ground px-1 font-mono text-tag whitespace-nowrap text-muted`}
             >
               {w.label}
             </span>
@@ -666,7 +671,7 @@ function Split({
               map={map}
               lit={lit}
               vw={MAP_WIDTH}
-              vh={bounds.h - 32}
+              vh={pinnedHeight(map, bounds.h - 32)}
               open={false}
               onGo={onGo}
               onToggle={() => setExpanded(true)}

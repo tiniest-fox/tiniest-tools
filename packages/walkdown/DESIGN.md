@@ -210,13 +210,16 @@ instead, with no number. It keeps to the measure.
 **Split** draws anything else, across `max-w-wide`:
 
 - **The map** is pinned (`sticky top-4`) in a 420px window as tall as the page or drawer
-  less 32px, `border-rule`. Stations are 168×64, 28px apart across and 30px down: lanes
-  across, ranks down, a step outside every fork centred over the lanes. A station holds
-  its number and address in `text-tag` and two lines of title in `text-meta`; a label
-  step's station has no address, only its words in mono `text-tag`, up to three lines. Hops are
-  1px `rule-strong` with an arrowhead; the hops touching the step being read are 1.5px
-  ink. A loop is dashed and runs up the left edge outside the lanes. A branch label sits
-  on its hop in muted `text-tag` on the ground.
+  less 32px, or as the map and its 24px buffer when that is shorter, `border-rule`.
+  Stations are 168×64, 28px apart across and 30px down: lanes across, ranks down, a step
+  outside every fork, and outside every rank a hop skips, centred over the lanes. A
+  station holds its number and address in `text-tag` and two lines of title in
+  `text-meta`; a label step's station has no address, only its words in mono `text-tag`,
+  up to three lines. Hops are 1px `rule-strong` with an arrowhead, one where hops join; the
+  hops touching the step being read are 1.5px ink. A hop that skips a rank runs down a
+  lane clear of the steps it passes, or a channel right of them all, never behind a
+  station. A loop is dashed and runs up the left edge outside the lanes, its label left
+  of it. A branch label sits on its hop in muted `text-tag` on the ground.
 - **The step being read** is the last whose top has passed a line a third of the way down
   the window. Its station is ink-filled with ground text, not coral; its step in the
   column has a 2px ink rule down its left, and the other steps fade to 45%.
@@ -329,7 +332,13 @@ pointing.
   its label gains the byte count and its invisible characters draw as glyphs, as
   `before-after`'s do, with nothing marked.
 - **`table`** (`src/page/table.tsx`): mono uppercase headings on a `rule-strong` rule,
-  markdown cells in `text-small` on hairline rules, and an optional muted caption.
+  markdown cells in `text-small` on hairline rules, and an optional muted caption. A
+  markdown table in a body draws the same way, full width. A table whose headings are all
+  empty draws no heading row. Code in a heading keeps its own case.
+- **Captions,** and every `how` line, draw backtick code as code and no other markdown.
+- **Source wraps under itself.** A long line in a `before-after` or an `excerpt` wraps
+  with a hanging indent, two `ch` past the line's own indent, so a wrap never reads as a
+  new line.
 - **`image`** is the picture on a hairline border with an optional muted caption. `build`
   embeds its file, so the page stays one file.
 - **`flow`** is drawn as Rail, Split or Fan (see [Flow](#flow)).

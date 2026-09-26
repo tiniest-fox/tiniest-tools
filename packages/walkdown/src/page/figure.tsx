@@ -1,6 +1,6 @@
 import type { Run, ShownText } from '../view/whitespace.ts'
 import type { SourceLine, Span } from './source.ts'
-import { sourceLines } from './source.ts'
+import { hangOf, sourceLines } from './source.ts'
 
 /*
  * A `before-after`: the record's own text, before and after, drawn as source. Nothing in
@@ -54,14 +54,30 @@ function Spans({ spans }: { spans: readonly Span[] }) {
   })
 }
 
-const BOX = 'pr-2.5 pl-2 break-words whitespace-pre-wrap [overflow-wrap:anywhere]'
+/**
+ * A line of source that wraps under its own start rather than at the box's edge: the
+ * hanging indent is padding, and the first line is pulled back to `pad` by `text-indent`.
+ */
+export function hang(raw: string, pad = '0.5rem') {
+  const ch = hangOf(raw)
+  return { paddingLeft: `calc(${pad} + ${ch}ch)`, textIndent: `-${ch}ch` }
+}
 
-function Line({ line }: { line: SourceLine }) {
-  if (line.kind === 'blank') return <div className={`${BOX} min-h-[0.8em]`} />
-  if (line.kind === 'elided') return <div className={`${BOX} text-muted italic`}>{line.text}</div>
+const BOX = 'pr-2.5 break-words whitespace-pre-wrap [overflow-wrap:anywhere]'
+
+function Line({ line, raw }: { line: SourceLine; raw: string }) {
+  const style = hang(raw)
+  if (line.kind === 'blank') return <div className={`${BOX} min-h-[0.8em]`} style={style} />
+  if (line.kind === 'elided') {
+    return (
+      <div className={`${BOX} text-muted italic`} style={style}>
+        {line.text}
+      </div>
+    )
+  }
   if (line.kind === 'heading') {
     return (
-      <div className={`${BOX} font-semibold`}>
+      <div className={`${BOX} font-semibold`} style={style}>
         <span className="font-normal text-muted">{line.marks} </span>
         {line.text}
       </div>
@@ -69,7 +85,7 @@ function Line({ line }: { line: SourceLine }) {
   }
   if (line.kind === 'key') {
     return (
-      <div className={BOX}>
+      <div className={BOX} style={style}>
         {line.lead}
         <span className="font-semibold">{line.key}</span>
         {line.rest}
@@ -77,7 +93,7 @@ function Line({ line }: { line: SourceLine }) {
     )
   }
   return (
-    <div className={BOX}>
+    <div className={BOX} style={style}>
       {line.kind === 'item' && <span className="text-muted">- </span>}
       <Spans spans={line.spans} />
     </div>
@@ -119,6 +135,8 @@ export function ShownRuns({
 export const bytesLabel = (shown: ShownText): string => `${shown.bytes} B`
 
 function Side({ side, index }: { side: FigureSide; index: number }) {
+  // `sourceLines` splits the same way, so each line keeps its raw text for its indent.
+  const raw = side.text.split('\n')
   return (
     <>
       <div className={`flex min-w-0 flex-col gap-0.5 ${index > 0 ? 'mt-2.5 @xl:mt-0' : ''}`}>
@@ -133,9 +151,9 @@ function Side({ side, index }: { side: FigureSide; index: number }) {
         className="min-w-0 self-stretch border border-rule-strong bg-ground py-2.5 font-mono text-code"
       >
         {side.shown === null
-          ? sourceLines(side.text).map((line, i) => <Line key={i} line={line} />)
+          ? sourceLines(side.text).map((line, i) => <Line key={i} line={line} raw={raw[i] ?? ''} />)
           : side.shown.lines.map((runs, i) => (
-              <div key={i} className={`${BOX} min-h-[1.25rem]`}>
+              <div key={i} className={`${BOX} min-h-[1.25rem] pl-2`}>
                 <ShownRuns runs={runs} side={side.label} />
               </div>
             ))}
