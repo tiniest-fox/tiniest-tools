@@ -322,6 +322,9 @@ and built in `src/page/page.tsx`. A claim opens a drawer from the right, and dra
   typed row's deeper tint.
 - **A typed drawer** shows its kind's icon and mono word over its title.
 - **Markdown** is CommonMark with GFM via react-markdown, with raw HTML shown as text.
+- **A reference** draws as a link does, ink on a `rule-strong` underline, and a click
+  opens its claim's drawer, or a leaf's page, as a row does. Inside a row it opens its own
+  claim, not the row's. No round has drawn it apart from a link.
 - **Clicks only.** No keys, focus handling, scroll lock or URL.
 
 | token | Tailwind | light | dark | use |

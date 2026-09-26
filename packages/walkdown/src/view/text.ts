@@ -1,3 +1,4 @@
+import { replaceRefs } from '../record/refs.ts'
 import type { ClaimKind, Figure } from '../record/schema.ts'
 import type { BodyBlock, FileChange, FlowView, FoldedHunk, Page, Row, Step, View } from './model.ts'
 import type { ShownText } from './whitespace.ts'
@@ -22,13 +23,25 @@ const KIND_LABEL: Readonly<Record<Page['kind'], string>> = {
   drawer: 'DRAWER',
 }
 
+/**
+ * Markdown with each reference written as what a click on it does: its words, then the
+ * page it opens, `the size guard [→ drawer:guard.size]`. A reference naming no claim is
+ * its words alone, as the page draws it.
+ */
+type Refs = (markdown: string) => string
+
 export function renderText(view: View): string {
+  const md: Refs = (text) =>
+    replaceRefs(text, (ref) => {
+      const to = view.refs.get(ref.id)
+      return to === undefined ? ref.words : `${ref.words} [→ ${to}]`
+    })
   const out: string[] = [`WALKDOWN  ${view.title}`, `commit ${view.commit}`]
   if (view.questions.length > 0) {
     out.push('', 'The questions this record promised to answer (never on the page):')
     view.questions.forEach((q, i) => out.push(`  ${i + 1}. ${q}`))
   }
-  for (const page of view.pages) out.push('', ...renderPage(page))
+  for (const page of view.pages) out.push('', ...renderPage(page, md))
   return `${out.join('\n')}\n`
 }
 
@@ -49,7 +62,7 @@ function hung(lead: string, text: string): string[] {
   return [`${lead}${first}`, ...rest.map((l) => (l === '' ? '' : `${' '.repeat(lead.length)}${l}`))]
 }
 
-function renderPage(p: Page): string[] {
+function renderPage(p: Page, md: Refs): string[] {
   const from = p.parent === null ? '' : ` · opens from [${p.parent.page}]`
   const nav = [
     p.prev === null ? null : `← previous [${p.prev.page}]`,
@@ -62,11 +75,11 @@ function renderPage(p: Page): string[] {
   ]
   if (p.parent !== null) out.push(`↩ back to: ${p.parent.title}`)
   if (p.claimKind !== null) out.push(`${GLYPH[p.claimKind]} ${p.claimKind.toUpperCase()}`)
-  out.push(p.title, p.line.trimEnd())
-  for (const block of p.body) out.push('', ...renderBlock(block))
+  out.push(p.title, md(p.line).trimEnd())
+  for (const block of p.body) out.push('', ...renderBlock(block, md))
   if (p.rows.length > 0) {
     out.push('', `${p.flowed ? 'Not in the flow' : 'Claims'} · ${p.rows.length}`)
-    out.push(...p.rows.flatMap((r) => nested(rowLines(r, '· '))))
+    out.push(...p.rows.flatMap((r) => nested(rowLines(r, '· ', md))))
   }
   if (p.files.length > 0) out.push('', ...renderFiles(p.files))
   return out
@@ -77,7 +90,7 @@ function renderPage(p: Page): string[] {
  * carry, and what a click does. A leaf's markdown follows it, indented, because the page
  * shows it in place under the row rather than on a page of its own.
  */
-function rowLines(r: Row, lead: string): string[] {
+function rowLines(r: Row, lead: string, md: Refs): string[] {
   const evidence = [
     ...r.claims.map((n) =>
       n.kind === 'plain'
@@ -93,17 +106,17 @@ function rowLines(r: Row, lead: string): string[] {
     r.opens !== null ? `→ opens [${r.opens}]` : r.shows !== null ? '⌄ shows in place' : ''
   const tail = `${evidence === '' ? '' : `  (${evidence})`}${does === '' ? '' : `  ${does}`}`
   // A line that is one line of text stays on the row's own; one holding a list hangs under it.
-  const line = r.line.trimEnd()
+  const line = md(r.line).trimEnd()
   const head = line.includes('\n')
     ? [`${lead}${kind}${r.id}  ${r.title}${tail}`, ...hung('  — ', line)]
     : [`${lead}${kind}${r.id}  ${r.title} — ${line}${tail}`]
-  return [...head, ...(r.shows === null ? [] : indent(r.shows.trimEnd(), '      '))]
+  return [...head, ...(r.shows === null ? [] : indent(md(r.shows).trimEnd(), '      '))]
 }
 
-function renderBlock(b: BodyBlock): string[] {
-  if (b.kind === 'markdown') return [b.text.trim()]
-  if (b.kind === 'flow') return renderFlow(b.flow)
-  return renderFigure(b.figure, b.shown)
+function renderBlock(b: BodyBlock, md: Refs): string[] {
+  if (b.kind === 'markdown') return [md(b.text).trim()]
+  if (b.kind === 'flow') return renderFlow(b.flow, md)
+  return renderFigure(b.figure, b.shown, md)
 }
 
 /**
@@ -113,15 +126,15 @@ function renderBlock(b: BodyBlock): string[] {
  * the page draws them; its hops all leave the start, so they are not listed. A fan with
  * spans is drawn as Split, so a fan here has none.
  */
-function renderFlow(f: FlowView): string[] {
+function renderFlow(f: FlowView, md: Refs): string[] {
   const labels = f.steps.length - f.numbered
   if (f.shape === 'fan') {
     const [start, ...readers] = f.steps
     return [
       `Flow · a fan from one step to ${count(readers.length, 'reader')}, drawn as Fan`,
       ...nested([
-        ...(start === undefined ? [] : stepLines(start, 'From  ', '')),
-        ...readers.flatMap((s) => stepLines(s, '· ', 'Label  ')),
+        ...(start === undefined ? [] : stepLines(start, 'From  ', '', md)),
+        ...readers.flatMap((s) => stepLines(s, '· ', 'Label  ', md)),
       ]),
     ]
   }
@@ -141,7 +154,7 @@ function renderFlow(f: FlowView): string[] {
       out.push(`  ${bars()}┌ span ${sp.name}${sp.line === null ? '' : ` · ${sp.line}`}`)
       depth += 1
     }
-    for (const l of renderStep(s, f.numbered)) {
+    for (const l of renderStep(s, f.numbered, md)) {
       out.push(l === '' ? `  ${bars()}`.trimEnd() : `  ${bars()}${l}`)
     }
     for (const sp of f.spans.filter((x) => x.steps.at(-1) === s.id).toReversed()) {
@@ -161,13 +174,15 @@ function labelLine(s: Step, lead: string): string[] {
 }
 
 /** A fan's start or reader: its row, or its label. */
-const stepLines = (s: Step, lead: string, tag: string): string[] =>
-  s.row === null ? labelLine(s, `${lead}${tag}`) : rowLines(s.row, lead)
+const stepLines = (s: Step, lead: string, tag: string, md: Refs): string[] =>
+  s.row === null ? labelLine(s, `${lead}${tag}`) : rowLines(s.row, lead, md)
 
-function renderStep(s: Step, of: number): string[] {
+function renderStep(s: Step, of: number, md: Refs): string[] {
   const via = s.branch === null ? '' : `  via ${s.branch}`
   const out =
-    s.row === null ? labelLine(s, `Label${via}  `) : rowLines(s.row, `Step ${s.n} of ${of}${via}  `)
+    s.row === null
+      ? labelLine(s, `Label${via}  `)
+      : rowLines(s.row, `Step ${s.n} of ${of}${via}  `, md)
   for (const h of s.next) {
     const label = h.label === null ? '' : `  (${h.label})`
     const to = h.n === null ? 'label' : `step ${h.n}`
@@ -225,13 +240,14 @@ const SHOWN = 'whitespace shown'
 function renderFigure(
   f: Exclude<Figure, { type: 'flow' }>,
   shown: readonly ShownText[] | null,
+  md: Refs,
 ): string[] {
   if (f.type === 'excerpt') {
     const text = shown?.[0]
     const out = [
       `Excerpt · ${f.src === 'derived' ? 'derived' : 'as written'} · ${f.where}${text === undefined ? '' : ` · ${SHOWN} · ${text.bytes} B`}`,
     ]
-    if (f.how !== undefined) out.push(...hung('  how: ', f.how))
+    if (f.how !== undefined) out.push(...hung('  how: ', md(f.how)))
     return [...out, ...(text === undefined ? indent(f.text.trimEnd()) : shownLines(text))]
   }
   if (f.type === 'table') {
@@ -242,17 +258,17 @@ function renderFigure(
         `|${f.columns.map(() => '---').join('|')}|`,
         // A cell's own line breaks would end its row, so they are written as GFM writes them.
         ...f.rows.map(
-          (r) => `| ${r.map((c) => c.trimEnd().replaceAll('\n', '<br>')).join(' | ')} |`,
+          (r) => `| ${r.map((c) => md(c).trimEnd().replaceAll('\n', '<br>')).join(' | ')} |`,
         ),
       ]),
-      ...(f.caption === undefined ? [] : hung('  ', f.caption)),
+      ...(f.caption === undefined ? [] : hung('  ', md(f.caption))),
     ]
   }
   if (f.type === 'before-after') {
     const out = [
       shown === null ? 'Before and after' : `Before and after · ${SHOWN}, what differs in ⟦ ⟧`,
     ]
-    if (f.how !== undefined) out.push(...hung('  how: ', f.how))
+    if (f.how !== undefined) out.push(...hung('  how: ', md(f.how)))
     for (const [i, name, side] of [
       [0, 'before', f.before],
       [1, 'after', f.after],
@@ -272,12 +288,15 @@ function renderFigure(
     return [
       'Shift',
       '  before',
-      ...indent(f.before.trimEnd()),
+      ...indent(md(f.before).trimEnd()),
       '  after',
-      ...indent(f.after.trimEnd()),
+      ...indent(md(f.after).trimEnd()),
     ]
   }
   // A built page carries the image itself as a data URL; `read` names it by its alt.
   const src = f.src.startsWith('data:') ? 'embedded' : f.src
-  return [`Image · ${f.alt} (${src})`, ...(f.caption === undefined ? [] : hung('  ', f.caption))]
+  return [
+    `Image · ${f.alt} (${src})`,
+    ...(f.caption === undefined ? [] : hung('  ', md(f.caption))),
+  ]
 }

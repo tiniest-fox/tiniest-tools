@@ -2,13 +2,15 @@ import type { FlowGraph } from './flow.ts'
 import { flowGraph, stepKey } from './flow.ts'
 import type { Problem } from './problems.ts'
 import { error } from './problems.ts'
+import { markdownOf, refsIn } from './refs.ts'
 import type { Claim, Flow, Walkdown } from './schema.ts'
 import type { Segment, Sources } from './source.ts'
 import { placeOf } from './source.ts'
 import { everyClaim, isLeaf, parseHunkRef } from './walk.ts'
 
 /*
- * What the schema cannot say: ids are unique and every flow is drawable. Images are found
+ * What the schema cannot say: ids are unique, every reference names a claim, and every flow
+ * is drawable. Images are found
  * by the loader, which knows the file each one is relative to. Anything about the
  * commit — whether a hunk id resolves, what is uncovered — needs the repository and lives
  * in `coverage.ts`.
@@ -31,6 +33,7 @@ export function structural(root: Walkdown, sources: Sources): Problem[] {
   for (const { claim, path: at } of located) {
     const place = (fields: readonly Segment[]) => placeOf(sources, at, fields)
     problems.push(...flows(claim, place))
+    problems.push(...references(claim, ids, place))
     for (const [i, raw] of (claim.code ?? []).entries()) {
       const ref = parseHunkRef(raw)
       if (ref.slice !== null && ref.slice.from > ref.slice.to) {
@@ -43,6 +46,29 @@ export function structural(root: Walkdown, sources: Sources): Problem[] {
 }
 
 type PlaceIn = (fields: readonly Segment[]) => ReturnType<typeof placeOf>
+
+/**
+ * A reference opens the claim it names, so one naming no claim would open nothing. Prose
+ * is placed at the reference's own line; a field in YAML at the field, since a folded
+ * scalar's lines are not the file's.
+ */
+function references(claim: Claim, ids: ReadonlyMap<string, string>, place: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  for (const { fields, text } of markdownOf(claim)) {
+    const prose = fields.length === 2 && fields[0] === 'body'
+    for (const ref of refsIn(text)) {
+      if (ids.has(ref.id)) continue
+      const at = place(fields)
+      out.push(
+        error(
+          at !== null && prose ? { ...at, line: at.line + ref.line } : at,
+          `"[${ref.words}](#${ref.id})" names no claim in this record: "${ref.id}" is not a claim's id`,
+        ),
+      )
+    }
+  }
+  return out
+}
 
 /** At most one flow per claim, and each one a graph the page can draw. */
 function flows(claim: Claim, place: PlaceIn): Problem[] {

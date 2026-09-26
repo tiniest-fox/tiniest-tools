@@ -95,7 +95,8 @@ caption: Every surface the change could reach.
 ---
 # A claim with no supporting claims is one file, named for its id.
 title: The instruction is written into the plan
-line: The composer writes one instruction per step; nothing here changed.
+# `(#step.lead)` names a claim anywhere in the record: a click opens it.
+line: The composer writes one instruction per step, which [the prompt now leads with](#step.lead); nothing here changed.
 ---
 
 ````yaml excerpt
@@ -216,7 +217,7 @@ A walkdown: one record of one change, as a folder. Its `index.md` is the central
 | `commit` | text | The merged commit, as its full SHA. Hunk ids are resolved against it, so write the record after the merge. |
 | `questions` | list of text *(optional)* | The questions this record promises to answer, agreed with the person. The page never shows them; the crit reads them. |
 | `title` | text | States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”. Backtick code is the only markdown drawn in it. |
-| `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. |
+| `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `code` | list of text *(optional)* | The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks no claim names. |
 | `claims` | list of text | The supporting claims, by id, in the order they are drawn as rows. Each names a `<id>.md` or a `<id>/` folder beside this `index.md`, and every claim file beside it is listed here. Only an `index.md` lists claims. |
 
@@ -228,7 +229,7 @@ A statement with what supports it: its body, its code, and the claims under it. 
 |---|---|---|
 | `kind` | `tradeoff`, `open`, `risk`, `breaking` or `measured` *(optional)* | Leave it out for a plain claim. Give one when the claim is one of these, and its row is marked with the kind’s icon, word and tint. `tradeoff`: what was chosen, what was set aside, and what it costs. `open`: something left unfinished or unknown, and what would settle it. `risk`: where a bug would hide, what nothing tests or what is taken on trust, and how you would notice. `breaking`: behaviour that others relying on this will see change, and what they should do about it. `measured`: a check that was actually run — a timing, a sample of real records, a count — and what it found. Only `measured` says something was confirmed. |
 | `title` | text | States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”. Backtick code is the only markdown drawn in it. |
-| `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. |
+| `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `code` | list of text *(optional)* | The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks no claim names. |
 | `claims` | list of text *(optional)* | The supporting claims, by id, in the order they are drawn as rows. Each names a `<id>.md` or a `<id>/` folder beside this `index.md`, and every claim file beside it is listed here. Only an `index.md` lists claims. |
 
@@ -242,7 +243,7 @@ Written as a fence: ```` ```yaml before-after ````.
 |---|---|---|
 | `before` | [Side](#side) | The text before the change. |
 | `after` | [Side](#side) | The same text after the change. |
-| `how` | text *(optional)* | How the two texts were produced, drawn as a caption. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. |
+| `how` | text *(optional)* | How the two texts were produced, drawn as a caption. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `whitespace` | `shown` *(optional)* | Write `shown` to draw invisible characters as glyphs — `·` a space, `→` a tab, `␍` a carriage return, `␊` a line feed, `⍽` a no-break space — and each text’s size in bytes. The characters one side has and the other does not are marked, from a character diff walkdown works out: use it when the change is in characters you cannot see, such as a line ending. Leave it out to draw both texts as written, with nothing marked. A claim file’s line endings are read as `\n`, so a `\r` reaches the text only as an escape in a double-quoted string: `text: "First\r\nSecond"`. |
 
 ### shift
@@ -253,8 +254,8 @@ Written as a fence: ```` ```yaml shift ````.
 
 | field | type | description |
 |---|---|---|
-| `before` | text | What was so before this change, in a sentence or two. Markdown. Write it as a `>-` block scalar, because in plain YAML ` #` starts a comment and a leading backtick is refused; a list needs `\|`, because `>-` folds line breaks into spaces. |
-| `after` | text | What is so after this change, in a sentence or two. Markdown. Write it as a `>-` block scalar, because in plain YAML ` #` starts a comment and a leading backtick is refused; a list needs `\|`, because `>-` folds line breaks into spaces. |
+| `before` | text | What was so before this change, in a sentence or two. Markdown. Write it as a `>-` block scalar, because in plain YAML ` #` starts a comment and a leading backtick is refused; a list needs `\|`, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
+| `after` | text | What is so after this change, in a sentence or two. Markdown. Write it as a `>-` block scalar, because in plain YAML ` #` starts a comment and a leading backtick is refused; a list needs `\|`, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 
 ### excerpt
 
@@ -267,7 +268,7 @@ Written as a fence: ```` ```yaml excerpt ````.
 | `text` | text | The source text, verbatim: a log line, a prompt, a config file, a JSON object. |
 | `src` | `captured` or `derived` | `captured` is text taken from a real run or file. `derived` was worked out by reading the code and is marked as such on the page. |
 | `where` | text | Where this text lives or came from: the file, the log line, the store. |
-| `how` | text *(optional)* | How it was obtained or made, in one sentence, drawn as a caption. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. |
+| `how` | text *(optional)* | How it was obtained or made, in one sentence, drawn as a caption. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `whitespace` | `shown` *(optional)* | Write `shown` to draw invisible characters as glyphs — `·` a space, `→` a tab, `␍` a carriage return, `␊` a line feed, `⍽` a no-break space — and each text’s size in bytes. Leave it out to draw the text as written. A claim file’s line endings are read as `\n`, so a `\r` reaches the text only as an escape in a double-quoted string: `text: "First\r\nSecond"`. |
 
 ### table
@@ -279,8 +280,8 @@ Written as a fence: ```` ```yaml table ````.
 | field | type | description |
 |---|---|---|
 | `columns` | list of text | Column headings. `Backtick` code draws as code. Leave every heading empty for a table with no heading row. |
-| `rows` | list of list of text | Rows; each has one cell per column. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. |
-| `caption` | text *(optional)* | One line under the table. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. |
+| `rows` | list of list of text | Rows; each has one cell per column. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
+| `caption` | text *(optional)* | One line under the table. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 
 ### image
 
@@ -292,7 +293,7 @@ Written as a fence: ```` ```yaml image ````.
 |---|---|---|
 | `src` | text | A PNG, JPEG, GIF, WebP or SVG file, by path relative to the claim file the figure is in. `check` fails when it is missing, and `build` embeds it in the page. |
 | `alt` | text | The sentence you would have written without the picture. |
-| `caption` | text *(optional)* | One line under the image. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. |
+| `caption` | text *(optional)* | One line under the image. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 
 ### flow
 

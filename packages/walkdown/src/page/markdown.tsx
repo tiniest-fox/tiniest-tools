@@ -1,6 +1,9 @@
+import { createContext, use } from 'react'
+import type { ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { claimOf } from '../record/refs.ts'
 import { CODE } from './rich.tsx'
 import { textOf } from './source.ts'
 
@@ -27,15 +30,59 @@ export const TH =
   'border-b border-rule-strong px-2 py-1.5 text-left align-bottom font-mono text-label font-medium text-muted uppercase [&_code]:normal-case'
 export const TD = 'px-2 py-1.5 align-top'
 
+/**
+ * What a reference needs to open its claim: the page each claim's reference opens
+ * (`View.refs`), and the page's own open. Given once, at the page's root, because markdown
+ * is drawn at every depth and in every figure, and none of them should have to pass it on.
+ */
+export interface RefOpener {
+  readonly refs: ReadonlyMap<string, string>
+  readonly onOpen: (page: string) => void
+}
+
+export const RefContext = createContext<RefOpener | null>(null)
+
+const LINK = 'underline decoration-rule-strong underline-offset-2'
+
+/**
+ * A link: to a claim when its target is `#` and an id (`record/refs.ts`), elsewhere when
+ * not. A reference opens its claim's page and nothing else: no URL, and not the row it
+ * may sit in, whose click would open the row's own drawer over it. One naming no claim is
+ * its words, since `check` refuses it and there is nothing for it to open.
+ */
+function Anchor({ href, children }: { href: string | undefined; children: ReactNode }) {
+  const opener = use(RefContext)
+  const id = href === undefined ? null : claimOf(href)
+  if (id === null) {
+    return (
+      <a href={href} className={LINK}>
+        {children}
+      </a>
+    )
+  }
+  const page = opener?.refs.get(id)
+  if (opener === null || page === undefined) return <span>{children}</span>
+  return (
+    <a
+      href={href}
+      data-ref={id}
+      onClick={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        opener.onOpen(page)
+      }}
+      className={`${LINK} cursor-pointer`}
+    >
+      {children}
+    </a>
+  )
+}
+
 const COMPONENTS: Components = {
   p: ({ children }) => <p>{children}</p>,
   strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
-  a: ({ children, href }) => (
-    <a href={href} className="underline decoration-rule-strong underline-offset-2">
-      {children}
-    </a>
-  ),
+  a: ({ children, href }) => <Anchor href={href}>{children}</Anchor>,
   ul: ({ children }) => <ul className="flex list-[square] flex-col gap-1 pl-4">{children}</ul>,
   ol: ({ children }) => <ol className="flex list-decimal flex-col gap-1 pl-5">{children}</ol>,
   li: ({ children }) => <li className="marker:text-muted">{children}</li>,

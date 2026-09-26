@@ -81,6 +81,8 @@ Propose the tree of claims, with the same wait. One record covers one merged com
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a
   claim with that `kind`, placed in the tree where it applies.
 - Everything else is claims under claims.
+- A claim that leans on one elsewhere in the tree names it rather than retelling it: a
+  link to `#` and its id, `[the size guard](#guard.size)`, in any markdown, opens it.
 
 Titles state the answer, not the question: "The step prompt opens on its own
 instruction", not "What changed in step.md".

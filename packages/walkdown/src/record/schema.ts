@@ -22,15 +22,18 @@ const HunkRef = z
 // second word instead, so the reference leaves it out of each figure's fields.
 const FIGURE_TYPE = 'Names the figure: the second word of its fence, ```` ```yaml flow ````.'
 
+// Every markdown field says it, since an author writing one field reads only that one.
+const REFERENCE =
+  'A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim.'
+
 const Markdown = z
   .string()
   .describe(
-    'Markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. In a claim file it is the prose between figure fences.',
+    `Markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. In a claim file it is the prose between figure fences. ${REFERENCE}`,
   )
 
 // A short piece of markdown in a header or a figure: a line, a caption, a `how`, a cell.
-const SHORT_MARKDOWN =
-  'Markdown, lists included. A list needs a `|` block scalar, because `>-` folds line breaks into spaces.'
+const SHORT_MARKDOWN = `Markdown, lists included. A list needs a \`|\` block scalar, because \`>-\` folds line breaks into spaces. ${REFERENCE}`
 
 // The same switch on `excerpt` and `before-after`: one field to learn, not a figure.
 const WHITESPACE =
@@ -126,8 +129,7 @@ const BeforeAfter = z
 
 // A panel is prose the author writes, not quoted text, so it is markdown rather than a
 // `Side`: nothing else belongs to it, and an object would make every author write `text:`.
-const PANEL =
-  'Markdown. Write it as a `>-` block scalar, because in plain YAML ` #` starts a comment and a leading backtick is refused; a list needs `|`, because `>-` folds line breaks into spaces.'
+const PANEL = `Markdown. Write it as a \`>-\` block scalar, because in plain YAML \` #\` starts a comment and a leading backtick is refused; a list needs \`|\`, because \`>-\` folds line breaks into spaces. ${REFERENCE}`
 
 const Shift = z
   .strictObject({

@@ -622,6 +622,36 @@ describe('read', () => {
     )
   })
 
+  it('prints a reference as its words and the page a click on it opens', () => {
+    const record = minimalRecord(ZERO_SHA)
+    const folder = writeRecord(tmpDir('refs'), {
+      ...record,
+      line: 'Starts at [the first claim](#one).',
+      claims: [
+        {
+          id: 'one',
+          title: 'Claim one',
+          line: 'Beside [the risk](#one.r) and [the top](#r).',
+          body: [
+            'Across to [step b](#two.a), not `[code](#two)`; [gone](#gone) opens nothing.',
+            { type: 'table', columns: ['a'], rows: [['[two](#two)']] },
+          ],
+          claims: [{ id: 'one.r', kind: 'risk', title: 'A risk', line: 'Where.', body: ['How.'] }],
+        },
+        ...record.claims.slice(1),
+      ],
+    })
+    const text = renderText(viewOf(folder))
+    assert.ok(text.includes('\nStarts at the first claim [→ drawer:one].\n'), text)
+    // A leaf has no page, so a reference to it opens the page its row is on.
+    assert.ok(text.includes('Beside the risk [→ drawer:one] and the top [→ top].'), text)
+    assert.ok(
+      text.includes('Across to step b [→ drawer:two.a], not `[code](#two)`; gone opens nothing.'),
+      text,
+    )
+    assert.ok(text.includes('  | two [→ drawer:two] |'), text)
+  })
+
   it('prints folded files by id without a repository, and their counts and numbered lines with one', () => {
     const { repo, commit } = fixtureRepo()
     const loaded = loadRecord(writeRecord(tmpDir('read'), minimalRecord(commit)))

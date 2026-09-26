@@ -201,6 +201,11 @@ export interface View {
   readonly questions: readonly string[]
   /** The top page first, then each page's drawers in its reading order, depth first. */
   readonly pages: readonly Page[]
+  /**
+   * The page a reference to each claim opens (`record/refs.ts`): its own, or for a leaf,
+   * which has none, the page its row is on. A claim not here is one no reference opens.
+   */
+  readonly refs: ReadonlyMap<string, string>
 }
 
 export const TOP = 'top'
@@ -233,7 +238,22 @@ export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View
     commit: record.commit,
     questions: record.questions ?? [],
     pages: build.pages,
+    refs: refTargets(record),
   }
+}
+
+/** Each claim's id, and the page a reference to it opens. */
+function refTargets(record: Walkdown): Map<string, string> {
+  const out = new Map([[record.id, TOP]])
+  const visit = (claim: Claim, page: string): void => {
+    for (const child of claim.claims ?? []) {
+      const own = isLeaf(child) ? page : drawerId(child.id)
+      out.set(child.id, own)
+      visit(child, own)
+    }
+  }
+  visit(record, TOP)
+  return out
 }
 
 /** Every claim beneath this one, counted by kind. */

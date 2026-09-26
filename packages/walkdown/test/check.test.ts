@@ -544,4 +544,18 @@ describe('check, on a flow', () => {
       "f/index.md:19  a claim has at most one flow, and the one at line 13 is this one's",
     ])
   })
+
+  it('accepts a reference to any claim, and refuses one naming no claim, where it is written', () => {
+    assert.deepEqual(
+      messages(
+        withBody(
+          'See [the other branch](#two.a) and [the top](#r).\n\nThen [nothing](#gone), but not `[code](#gone)`.\n\n```yaml table\ncolumns: [a]\nrows: [["[cell](#nope)"]]\n```\n',
+        ),
+      ),
+      [
+        'one/one.r.md:8  "[nothing](#gone)" names no claim in this record: "gone" is not a claim\'s id',
+        'one/one.r.md:12  rows[0][0]: "[cell](#nope)" names no claim in this record: "nope" is not a claim\'s id',
+      ],
+    )
+  })
 })

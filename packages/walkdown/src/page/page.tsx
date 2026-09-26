@@ -5,7 +5,7 @@ import { TOP } from '../view/model.ts'
 import { Body } from './body.tsx'
 import { Files } from './evidence.tsx'
 import { Icon } from './glyphs.tsx'
-import { MarkdownView } from './markdown.tsx'
+import { MarkdownView, RefContext } from './markdown.tsx'
 import { HUE, Label, Rich } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { ClaimRow, KindWord } from './row.tsx'
@@ -306,43 +306,46 @@ export function WalkdownPage({ view, start = TOP }: { view: View; start?: string
   // Opening from anywhere is opening that page: its parents come with it.
   const onOpen: OpenPage = (id) => setOpen(chain(pages, id).length > 0 ? id : TOP)
   const closeTo = (level: number) => setOpen(stack.at(level)?.id ?? TOP)
+  const opener = { refs: view.refs, onOpen }
 
   return (
-    <div className="relative min-h-screen bg-ground text-ink antialiased">
-      <main className="px-4 py-6 sm:px-10 sm:py-10">
-        <div className="max-w-wide">
-          <div className="max-w-measure border-b border-rule pb-2 font-mono text-tag text-muted">
-            {top.address}
+    <RefContext value={opener}>
+      <div className="relative min-h-screen bg-ground text-ink antialiased">
+        <main className="px-4 py-6 sm:px-10 sm:py-10">
+          <div className="max-w-wide">
+            <div className="max-w-measure border-b border-rule pb-2 font-mono text-tag text-muted">
+              {top.address}
+            </div>
+            <h1 className="mt-5 max-w-measure font-serif text-title-phone font-medium sm:text-title">
+              <Rich text={top.title} />
+            </h1>
+            <ClaimPage page={top} current={stack.at(1)?.id ?? null} onOpen={onOpen} />
           </div>
-          <h1 className="mt-5 max-w-measure font-serif text-title-phone font-medium sm:text-title">
-            <Rich text={top.title} />
-          </h1>
-          <ClaimPage page={top} current={stack.at(1)?.id ?? null} onOpen={onOpen} />
-        </div>
-      </main>
-      {depth > 0 && (
-        <>
-          <nav aria-label="Open drawers" className="fixed inset-y-0 left-0 flex bg-ground">
-            {stack.slice(depth - shown, depth).map((p) => (
-              <Spine
-                key={p.id}
-                page={p}
-                age={depth - 1 - p.level}
-                back={p.level === depth - 1}
-                onClose={() => closeTo(p.level)}
-              />
-            ))}
-          </nav>
-          <Drawer
-            page={last}
-            width={drawer}
-            phone={vw < 640}
-            address={address}
-            onOpen={onOpen}
-            onClose={() => closeTo(depth - 1)}
-          />
-        </>
-      )}
-    </div>
+        </main>
+        {depth > 0 && (
+          <>
+            <nav aria-label="Open drawers" className="fixed inset-y-0 left-0 flex bg-ground">
+              {stack.slice(depth - shown, depth).map((p) => (
+                <Spine
+                  key={p.id}
+                  page={p}
+                  age={depth - 1 - p.level}
+                  back={p.level === depth - 1}
+                  onClose={() => closeTo(p.level)}
+                />
+              ))}
+            </nav>
+            <Drawer
+              page={last}
+              width={drawer}
+              phone={vw < 640}
+              address={address}
+              onOpen={onOpen}
+              onClose={() => closeTo(depth - 1)}
+            />
+          </>
+        )}
+      </div>
+    </RefContext>
   )
 }
