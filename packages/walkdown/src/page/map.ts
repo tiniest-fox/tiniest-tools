@@ -36,8 +36,10 @@ export function labelWidth(label: string): number {
 
 export interface Station {
   readonly id: string
+  /** A claim's title, or a label step's words. */
   readonly title: string
-  readonly n: number
+  /** Null for a label step: a station with no address. */
+  readonly n: number | null
   readonly rank: number
   readonly lane: number
   readonly x: number
@@ -84,19 +86,19 @@ function lanes(flow: FlowView): Map<string, number> {
   for (let r = 0; r < ranks; r++) {
     const taken = new Set<number>()
     for (const s of flow.steps.filter((x) => x.rank === r)) {
-      const ins = forward.filter((h) => h.to === s.row.id)
+      const ins = forward.filter((h) => h.to === s.id)
       let want =
         ins.length === 0
           ? 0
           : Math.min(
               ...ins.map((h) => {
                 const siblings = forward.filter((x) => x.from === h.from)
-                return (lane.get(h.from) ?? 0) + siblings.findIndex((x) => x.to === s.row.id)
+                return (lane.get(h.from) ?? 0) + siblings.findIndex((x) => x.to === s.id)
               }),
             )
       while (taken.has(want)) want++
       taken.add(want)
-      lane.set(s.row.id, want)
+      lane.set(s.id, want)
     }
   }
   return lane
@@ -116,7 +118,7 @@ function place(flow: FlowView): { stations: Station[]; laneCount: number } {
   const { w: W, h: H } = STATION
   const lane = lanes(flow)
   const laneCount = Math.max(0, ...lane.values()) + 1
-  const rankOf = new Map(flow.steps.map((s) => [s.row.id, s.rank]))
+  const rankOf = new Map(flow.steps.map((s) => [s.id, s.rank]))
   const skipped = flow.hops
     .filter((h) => !h.back)
     .flatMap((h) => {
@@ -125,7 +127,7 @@ function place(flow: FlowView): { stations: Station[]; laneCount: number } {
       return Array.from({ length: Math.max(0, b - a - 1) }, (_, i) => a + 1 + i)
     })
   const forked = [
-    ...flow.steps.filter((s) => (lane.get(s.row.id) ?? 0) > 0).map((s) => s.rank),
+    ...flow.steps.filter((s) => (lane.get(s.id) ?? 0) > 0).map((s) => s.rank),
     ...skipped,
   ]
   const lo = Math.min(...forked)
@@ -133,10 +135,10 @@ function place(flow: FlowView): { stations: Station[]; laneCount: number } {
   const main = (rank: number) => forked.length === 0 || rank < lo || rank > hi
   const mid = ((laneCount - 1) * (W + GAP.x)) / 2
   const stations = flow.steps.map((s): Station => {
-    const l = lane.get(s.row.id) ?? 0
+    const l = lane.get(s.id) ?? 0
     return {
-      id: s.row.id,
-      title: s.row.title,
+      id: s.id,
+      title: s.row?.title ?? s.label?.text ?? '',
       n: s.n,
       rank: s.rank,
       lane: l,

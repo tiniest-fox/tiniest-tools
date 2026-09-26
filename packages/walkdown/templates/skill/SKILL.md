@@ -75,7 +75,9 @@ Propose the tree of claims, with the same wait. One record covers one merged com
 - Each independent change in the commit is a top-level claim, and the central claim says
   why they shipped together.
 - A value followed through steps is a flow: its steps are its claim's own supporting
-  claims.
+  claims, or labels for a point no claim is about. One value read in many places is a
+  flow too, from a label such as `manual_edit = true` to each reader, and draws as a fan;
+  a reader it breaks is a `breaking` claim.
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a
   claim with that `kind`, placed in the tree where it applies.
 - Everything else is claims under claims.

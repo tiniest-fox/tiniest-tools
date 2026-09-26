@@ -28,6 +28,12 @@ const Markdown = z
     'Markdown (CommonMark with GFM: paragraphs, lists, bold, code, tables). Raw HTML is shown as text, never rendered. In a claim file it is the prose between figure fences.',
   )
 
+// The same switch on `excerpt` and `before-after`: one field to learn, not a figure.
+const WHITESPACE =
+  'Write `shown` to draw invisible characters as glyphs — `·` a space, `→` a tab, `␍` a carriage return, `␊` a line feed, `⍽` a no-break space — and each text’s size in bytes.'
+const ESCAPES =
+  ' A claim file’s line endings are read as `\\n`, so a `\\r` reaches the text only as an escape in a double-quoted string: `text: "First\\r\\nSecond"`.'
+
 const Excerpt = z
   .strictObject({
     type: z.literal('excerpt').describe(FIGURE_TYPE),
@@ -48,11 +54,15 @@ const Excerpt = z
       .describe(
         'How it was obtained or made, in one sentence. `Backtick` code draws as code; no other markdown does.',
       ),
+    whitespace: z
+      .literal('shown')
+      .optional()
+      .describe(`${WHITESPACE} Leave it out to draw the text as written.${ESCAPES}`),
   })
   .meta({
     title: 'excerpt',
     description:
-      'Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted; the claim’s title and line say what matters in it.',
+      'Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted, or with its invisible characters shown; the claim’s title and line say what matters in it.',
   })
 
 const Table = z
@@ -100,11 +110,17 @@ const BeforeAfter = z
       .describe(
         'How the two texts were produced. `Backtick` code draws as code; no other markdown does.',
       ),
+    whitespace: z
+      .literal('shown')
+      .optional()
+      .describe(
+        `${WHITESPACE} The characters one side has and the other does not are marked, from a character diff walkdown works out: use it when the change is in characters you cannot see, such as a line ending. Leave it out to draw both texts as written, with nothing marked.${ESCAPES}`,
+      ),
   })
   .meta({
     title: 'before-after',
     description:
-      'One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The claim’s title and line say what to look at. To say in your own words what was so before and what is so after, use `shift`.',
+      'One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted unless `whitespace` is `shown`. The claim’s title and line say what to look at. To say in your own words what was so before and what is so after, use `shift`.',
   })
 
 // A panel is prose the author writes, not quoted text, so it is markdown rather than a
@@ -146,11 +162,15 @@ const Image = z
 
 const Hop = z
   .strictObject({
-    from: z.string().describe('The step the hop leaves: one of this flow’s `steps`.'),
+    from: z
+      .string()
+      .describe(
+        'The step the hop leaves: one of this flow’s `steps`, by its claim id or a label step’s `label`.',
+      ),
     to: z
       .string()
       .describe(
-        'The step the hop reaches. A hop back to a step on the way to `from` is a loop, drawn dashed.',
+        'The step the hop reaches, named as `from` names one. A hop back to a step on the way to `from` is a loop, drawn dashed.',
       ),
     label: z
       .string()
@@ -161,14 +181,43 @@ const Hop = z
   })
   .meta({ title: 'Hop', description: 'An arrow from one step of a flow to another.' })
 
+const LabelStep = z
+  .strictObject({
+    label: z
+      .string()
+      .describe(
+        'The words on the step, drawn in mono: a value such as `manual_edit = true`, or a point the flow passes that no claim is about. Hops name the step by these words, so no other step of the flow may use them.',
+      ),
+    where: z
+      .string()
+      .optional()
+      .describe(
+        'Where the value lives or comes from, drawn under the label: `app/models/document.rb:88`.',
+      ),
+    claim: z
+      .string()
+      .optional()
+      .describe(
+        'One of this claim’s supporting claims, whose page a click on the label opens. It may not also be a step, and it may not be a leaf, which has no page to open. It counts as in the flow, so it is not drawn under “Not in the flow”. Leave it out and the label opens nothing.',
+      ),
+  })
+  .meta({
+    title: 'Label step',
+    description:
+      'A flow step that is words rather than a claim: the value a fan starts from, or a point the flow passes. It has no number, no address and no evidence, and opens nothing unless it names a `claim`. In a rail it is an unnumbered row; on a map, a station with no address.',
+  })
+
+/** A flow step: a supporting claim's id, or a label. */
+export type FlowStep = z.infer<typeof LabelStep> | string
+
 const Flow = z
   .strictObject({
     type: z.literal('flow').describe(FIGURE_TYPE),
     steps: z
-      .array(z.string())
+      .array(z.union([z.string(), LabelStep]))
       .min(2)
       .describe(
-        'Ids of this claim’s own supporting claims, each once. The first is the start. Supporting claims left out are drawn after the body, under “Not in the flow”.',
+        'The steps, in order: each the id of one of this claim’s own supporting claims, once, or a label step. The first is the start. Supporting claims left out are drawn after the body, under “Not in the flow”.',
       ),
     hops: z
       .array(Hop)
@@ -180,7 +229,7 @@ const Flow = z
   .meta({
     title: 'flow',
     description:
-      'A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail; anything else as a map beside the steps. A claim has at most one flow.',
+      'A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail. A flow whose first step has a hop to every other step, with no hop anywhere else and no hop labelled, is drawn as a fan: one value and everything that reads it, the start pinned beside its readers, which are unnumbered and in the order written; a `breaking` reader is one the value damages. Anything else is drawn as a map beside the steps. A claim has at most one flow.',
   })
 
 const FIGURE_LIST = [BeforeAfter, Shift, Excerpt, Table, Image, Flow] as const

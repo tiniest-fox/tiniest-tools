@@ -234,7 +234,7 @@ A statement with what supports it: its body, its code, and the claims under it. 
 
 ### before-after
 
-One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted. The claim’s title and line say what to look at. To say in your own words what was so before and what is so after, use `shift`.
+One text before and after the change, drawn whole and side by side (stacked on a phone), with nothing highlighted unless `whitespace` is `shown`. The claim’s title and line say what to look at. To say in your own words what was so before and what is so after, use `shift`.
 
 Written as a fence: ```` ```yaml before-after ````.
 
@@ -243,6 +243,7 @@ Written as a fence: ```` ```yaml before-after ````.
 | `before` | [Side](#side) | The text before the change. |
 | `after` | [Side](#side) | The same text after the change. |
 | `how` | text *(optional)* | How the two texts were produced. `Backtick` code draws as code; no other markdown does. |
+| `whitespace` | `shown` *(optional)* | Write `shown` to draw invisible characters as glyphs — `·` a space, `→` a tab, `␍` a carriage return, `␊` a line feed, `⍽` a no-break space — and each text’s size in bytes. The characters one side has and the other does not are marked, from a character diff walkdown works out: use it when the change is in characters you cannot see, such as a line ending. Leave it out to draw both texts as written, with nothing marked. A claim file’s line endings are read as `\n`, so a `\r` reaches the text only as an escape in a double-quoted string: `text: "First\r\nSecond"`. |
 
 ### shift
 
@@ -257,7 +258,7 @@ Written as a fence: ```` ```yaml shift ````.
 
 ### excerpt
 
-Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted; the claim’s title and line say what matters in it.
+Source text with its provenance: where it lives and whether it was captured or derived. The page draws the text as written, with nothing highlighted, or with its invisible characters shown; the claim’s title and line say what matters in it.
 
 Written as a fence: ```` ```yaml excerpt ````.
 
@@ -267,6 +268,7 @@ Written as a fence: ```` ```yaml excerpt ````.
 | `src` | `captured` or `derived` | `captured` is text taken from a real run or file. `derived` was worked out by reading the code and is marked as such on the page. |
 | `where` | text | Where this text lives or came from: the file, the log line, the store. |
 | `how` | text *(optional)* | How it was obtained or made, in one sentence. `Backtick` code draws as code; no other markdown does. |
+| `whitespace` | `shown` *(optional)* | Write `shown` to draw invisible characters as glyphs — `·` a space, `→` a tab, `␍` a carriage return, `␊` a line feed, `⍽` a no-break space — and each text’s size in bytes. Leave it out to draw the text as written. A claim file’s line endings are read as `\n`, so a `\r` reaches the text only as an escape in a double-quoted string: `text: "First\r\nSecond"`. |
 
 ### table
 
@@ -294,13 +296,13 @@ Written as a fence: ```` ```yaml image ````.
 
 ### flow
 
-A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail; anything else as a map beside the steps. A claim has at most one flow.
+A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail. A flow whose first step has a hop to every other step, with no hop anywhere else and no hop labelled, is drawn as a fan: one value and everything that reads it, the start pinned beside its readers, which are unnumbered and in the order written; a `breaking` reader is one the value damages. Anything else is drawn as a map beside the steps. A claim has at most one flow.
 
 Written as a fence: ```` ```yaml flow ````.
 
 | field | type | description |
 |---|---|---|
-| `steps` | list of text | Ids of this claim’s own supporting claims, each once. The first is the start. Supporting claims left out are drawn after the body, under “Not in the flow”. |
+| `steps` | list of one of text, [Label step](#label-step) | The steps, in order: each the id of one of this claim’s own supporting claims, once, or a label step. The first is the start. Supporting claims left out are drawn after the body, under “Not in the flow”. |
 | `hops` | list of [Hop](#hop) *(optional)* | The arrows between steps. Leave them out and the steps are joined in the order listed. Every step has to be reachable from the start; no hop joins a step to itself, and none is written twice. |
 
 ### Side
@@ -312,12 +314,22 @@ The text before the change.
 | `text` | text | The whole text on this side, verbatim. Elide with a `[…]` line. |
 | `where` | text | Where this side’s text came from: the file and commit, the log line, the store. Drawn under the side’s label. |
 
+### Label step
+
+A flow step that is words rather than a claim: the value a fan starts from, or a point the flow passes. It has no number, no address and no evidence, and opens nothing unless it names a `claim`. In a rail it is an unnumbered row; on a map, a station with no address.
+
+| field | type | description |
+|---|---|---|
+| `label` | text | The words on the step, drawn in mono: a value such as `manual_edit = true`, or a point the flow passes that no claim is about. Hops name the step by these words, so no other step of the flow may use them. |
+| `where` | text *(optional)* | Where the value lives or comes from, drawn under the label: `app/models/document.rb:88`. |
+| `claim` | text *(optional)* | One of this claim’s supporting claims, whose page a click on the label opens. It may not also be a step, and it may not be a leaf, which has no page to open. It counts as in the flow, so it is not drawn under “Not in the flow”. Leave it out and the label opens nothing. |
+
 ### Hop
 
 An arrow from one step of a flow to another.
 
 | field | type | description |
 |---|---|---|
-| `from` | text | The step the hop leaves: one of this flow’s `steps`. |
-| `to` | text | The step the hop reaches. A hop back to a step on the way to `from` is a loop, drawn dashed. |
+| `from` | text | The step the hop leaves: one of this flow’s `steps`, by its claim id or a label step’s `label`. |
+| `to` | text | The step the hop reaches, named as `from` names one. A hop back to a step on the way to `from` is a loop, drawn dashed. |
 | `label` | text *(optional)* | A word or two for the branch: `artifact`, `send back`. Written on the arrow, and on the step it leads to. |

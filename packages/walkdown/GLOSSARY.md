@@ -22,7 +22,8 @@ the view model and the page. Use these and no others. "Surface", "stage", "eleme
 | block | a markdown chunk, or a figure |
 | figure | a block to look at: `before-after`, `shift`, `excerpt`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one |
-| step | a supporting claim a flow names. The first is the start |
+| step | a supporting claim a flow names, or a label step. The first is the start |
+| label step | a flow step that is words rather than a claim, set in mono: a value, or a point the flow passes. Unnumbered, with no address; it opens a claim's drawer only when it names one. Hops name it by its words |
 | hop | an arrow from one step to another. Left out, the steps are joined in the order listed |
 | loop | a hop back to a step on the way from the start to its source |
 | code | a claim's hunk ids (`path#n`), drawn as folded files |
@@ -42,4 +43,6 @@ the view model and the page. Use these and no others. "Surface", "stage", "eleme
 | rank | a step's longest path from the start, over hops that are not loops |
 | Rail | how a flow with no fork, no join and no loop is drawn: numbered rows on a rule |
 | Split | how any other flow is drawn: a pinned map of stations beside the steps |
+| Fan | how a flow is drawn whose start has a hop to every other step and no other hop, none labelled: the start pinned on the left, its readers as boxed claim rows off one stem |
+| reader | a step of a fan other than its start. Unnumbered, in the order written; a `breaking` reader is one the value damages |
 | station | a step's box on Split's map |

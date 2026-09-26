@@ -2,7 +2,8 @@
 // Node, so they get the DOM and JSX that `tsconfig.json` refuses the CLI — a browser API
 // that typechecks there is a crash. What the components import from `src/view/` and
 // `src/record/` is checked again here under the browser's lib, which is the point: code
-// the page reaches must not lean on Node.
+// the page reaches must not lean on Node. `walkdown audit`'s probe runs inside a built
+// page too, so it is checked here and not there.
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
@@ -10,6 +11,6 @@
     "jsx": "react-jsx",
     "types": []
   },
-  "include": ["src/page"],
+  "include": ["src/page", "src/audit/probe.ts"],
   "exclude": []
 }

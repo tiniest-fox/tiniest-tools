@@ -191,15 +191,21 @@ drawer. Prev and next in a drawer skip leaves.
 
 ## Flow
 
-A flow figure draws its steps as claim rows inside the flow, under `FLOW · n steps`,
-numbered in reading order: rank, then the order `steps` lists them. The view model works
+A flow figure draws its steps as claim rows inside the flow, under `FLOW · n steps`
+(`· n labels` after it when it has label steps), numbered in reading order: rank, then the
+order `steps` lists them. A **label step** is words, not a claim: mono `text-code` in ink,
+its where-from line under it in muted `text-where`, and no number, address, kind or
+evidence. It opens nothing unless it names a claim; then it is a button with the claim's
+id in muted `text-tag` under it and a chevron, and takes `raised` under the pointer as a
+plain row does. The view model works
 out the order, the ranks and the loops, so `read` prints the same numbers. Settled in the
 flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and built in
 `src/page/flow.tsx`, with the map's geometry in `src/page/map.ts`.
 
 **Rail** draws a flow with no fork, no join and no loop. Each step is a claim row, typed
 or leaf as any row is, beside a numbered square (`border-rule-strong`, `text-tag`) on one
-vertical `rule-strong` rule. It keeps to the measure.
+vertical `rule-strong` rule. A label step sits on the rule beside an 8px hollow square
+instead, with no number. It keeps to the measure.
 
 **Split** draws anything else, across `max-w-wide`:
 
@@ -208,7 +214,8 @@ vertical `rule-strong` rule. It keeps to the measure.
   Stations are 168×64, 28px apart across and 30px down: lanes across, ranks down, a step
   outside every fork, and outside every rank a hop skips, centred over the lanes. A
   station holds its number and address in `text-tag` and two lines of title in
-  `text-meta`. Hops are 1px `rule-strong` with an arrowhead, one where hops join; the
+  `text-meta`; a label step's station has no address, only its words in mono `text-tag`,
+  up to three lines. Hops are 1px `rule-strong` with an arrowhead, one where hops join; the
   hops touching the step being read are 1.5px ink. A hop that skips a rank runs down a
   lane clear of the steps it passes, or a channel right of them all, never behind a
   station. A loop is dashed and runs up the left edge outside the lanes, its label left
@@ -225,12 +232,41 @@ vertical `rule-strong` rule. It keeps to the measure.
 - **A step** in the column reads `Step n of N · address`, with a typed step's kind
   before the address, the branch label it is reached by, then its title, line, evidence
   and `Open ›`, then where it goes next: `to step n`, `back to step n` for a loop, with
-  the hop's label in ink. A typed step sits on its kind's tint whole. A leaf step reads
+  the hop's label in ink, and a hop to a label step names the label. A label step in the
+  column has no `Step n of N` line, only the branch it is reached by, if any. A typed step
+  sits on its kind's tint whole. A leaf step reads
   `Show ⌄` and `Hide ⌃` where others read `Open ›`, and its markdown opens under it in
   the column. Stations and the stop bar carry no kind.
 - **On a phone** — the flow's own box under 640px, not the viewport — the map gives way to
   a stop bar pinned over the column: a square per step, dashed for a step off the main
   line, ink-filled for the one being read, and `n of N · address` under it.
+
+**Fan** draws a flow whose start has a hop to every other step, with no other hop and no
+hop labelled: one value and everything that reads it. Settled in the fan round
+(`.atelier/2026-09/fan-out/2026-09-25-final/pinned-fan.tsx`) and built in
+`src/page/fan.tsx`. It keeps to the measure and has no `FLOW ·` label.
+
+- **The start** is boxed in a 224px column (`w-56`, `border-rule`), a label step as above
+  or the start's claim row, and pinned (`sticky top-4`) while the readers scroll past.
+  Its edge leaves level with the first reader's, 21px down, so the two form one line.
+- **The readers** are the other steps in the order written, unnumbered, with no count.
+  Each is the page's claim row, or a label, in its own 1px `rule` box, 8px apart, off
+  one 1px `rule-strong` stem that runs from the first reader's edge to the last's. An
+  edge meets a box 21px down, level with the address line.
+- **A damaged reader** is a `breaking` claim: its row takes the breaking tint and icon as
+  any typed row does, and the edge into it is drawn in the breaking hue. Every other
+  edge, and the edge into a risk or open reader, is `rule-strong`.
+- **On a phone** — the fan's own box under `@xl` (576px) — the start gives way to a
+  one-line bar pinned over the readers (`border-rule` under it): the value, or a claim
+  start's title, truncated, with no where-from. The bar does what the box does. A start
+  that opens a drawer (a label with a `claim`, or a claim row) makes the bar a button with
+  a right chevron that opens it. The bar sits on ground, or on a typed start's tint, and
+  under the pointer and while that drawer is open it takes `raised` on a plain start and
+  the kind's deeper tint on a typed one, as a claim row does. A leaf start's bar has a
+  down chevron and shows its markdown under the bar, where it scrolls with the readers
+  rather than pinning, and the chevron turns up. A label
+  that opens nothing, or a leaf with no markdown, is text with no chevron. The readers keep
+  their boxes and stem down the left.
 
 ## The drawer stack
 
@@ -271,12 +307,18 @@ and built in `src/page/page.tsx`. A claim opens a drawer from the right, and dra
 ## Figures
 
 A body's figures (`src/page/body.tsx`), each drawn as the record holds it, with nothing
-highlighted. The claim's title and line do the pointing.
+highlighted but what `whitespace: shown` computes. The claim's title and line do the
+pointing.
 
 - **`before-after`** is two sides, each a mono `text-label` label and a `text-where`
   where-from line over a hairline `rule-strong` box of source (`src/page/figure.tsx`).
   Side by side from the `@xl` container width, stacked below it. Its `how` is a muted
   `text-small` line under it.
+  With `whitespace: shown` each label gains its byte count (`BEFORE · 12 B`), invisible
+  characters draw as glyphs in `text-muted` (`·` `→` `␍` `␊` `⍽`, `⟨U+200B⟩` for the rest),
+  and the characters one side has and the other lacks are tinted as diff lines are:
+  `removed-bg`/`removed` on Before, `added-bg`/`added` on After. The mark is computed, never
+  the author's, so the "nothing highlighted" rule holds for every other `before-after`.
 - **`shift`** (`src/page/shift.tsx`, from the shift round,
   `.atelier/2026-09/shift/2026-09-25-final/ground-and-raised.tsx`) is two cells 4px apart
   with no frame round the pair. Before sits on the ground inside a 1px `rule` hairline;
@@ -286,7 +328,9 @@ highlighted. The claim's title and line do the pointing.
   `text-muted` sits loose in the gap. Side by side at equal widths from the `@xl` container
   width, both as tall as the taller; stacked below it, with the arrow turned `arrow-down`.
 - **`excerpt`** is a hairline box: `AS WRITTEN` or `DERIVED` and its where-from line on a
-  header row, the text in mono on `raised`, and its `how` as a caption.
+  header row, the text in mono on `raised`, and its `how` as a caption. With `whitespace: shown`
+  its label gains the byte count and its invisible characters draw as glyphs, as
+  `before-after`'s do, with nothing marked.
 - **`table`** (`src/page/table.tsx`): mono uppercase headings on a `rule-strong` rule,
   markdown cells in `text-small` on hairline rules, and an optional muted caption. A
   markdown table in a body draws the same way, full width. A table whose headings are all
@@ -294,10 +338,10 @@ highlighted. The claim's title and line do the pointing.
 - **Captions,** and every `how` line, draw backtick code as code and no other markdown.
 - **Source wraps under itself.** A long line in a `before-after` or an `excerpt` wraps
   with a hanging indent, two `ch` past the line's own indent, so a wrap never reads as a
-  new line.
+  new line. With `whitespace: shown` it wraps at the box's edge instead.
 - **`image`** is the picture on a hairline border with an optional muted caption. `build`
   embeds its file, so the page stays one file.
-- **`flow`** is drawn as Rail or Split (see [Flow](#flow)).
+- **`flow`** is drawn as Rail, Split or Fan (see [Flow](#flow)).
 
 ## Diff
 
@@ -329,6 +373,14 @@ folded hunks drawn as rows that open.
 - **A Split step inside a tint.** Its 2px ink rule over the tint was drawn but not looked
   at closely. Stations and the phone stop bar carry no kind; no round compared marking
   them.
+- **A label step in Rail and Split.** Built from the fan round's label, with the Rail
+  square and the address-less station decided here; no round drew them.
+- **A fan's claim start.** A start that is a claim draws as its claim row in the pinned
+  box, and a label that opens a claim adds its id and a chevron; neither was drawn in a
+  round, nor whether the pinned start should show the claim's title.
+- **A fan in dark, a long value, and a fan on the top page.** The breaking edges and a
+  run of boxed breaking rows were drawn in light only; a long value wraps over three lines
+  in the 224px column and was left; only a fan in a drawer was drawn.
 - **A `shift` in dark.** The sand tint and Before's hairline were drawn in light only.
 - **A long `shift` panel,** or one holding a list, was never drawn. Only #78's one to
   three sentences were.

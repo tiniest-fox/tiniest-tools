@@ -32,9 +32,12 @@ function invented(steps: string[], hops: [string, string, string?][]): FlowView 
     ),
   })
   return {
-    straight: graph.straight,
+    shape: graph.shape,
+    numbered: graph.order.length,
     hops: graph.hops,
     steps: graph.order.map((id, i) => ({
+      id,
+      label: null,
       row: {
         id,
         kind: null,
@@ -65,6 +68,13 @@ describe('Split’s map', () => {
     for (const id of ['route.turn', 'route.parse', 'route.next'])
       assert.equal(at.get(id)?.x, mid, id)
     assert.equal(map.h, 6 * STATION.h + 5 * 30)
+  })
+
+  it('draws a label step as a station with no number, titled by its words', () => {
+    const map = layoutMap(flowOf('drawer:route.gate'))
+    const label = map.stations.find((s) => s.id === 'the filed document')
+    assert.deepEqual([label?.n, label?.title, label?.rank], [null, 'the filed document', 0])
+    assert.equal(map.stations.find((s) => s.id === 'gate.checks')?.n, 1)
   })
 
   it('runs the loop up the left edge, dashed, and makes room for it and its label', () => {

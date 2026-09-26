@@ -1,5 +1,6 @@
 import type { ClaimKind, Figure } from '../record/schema.ts'
 import type { BodyBlock, FileChange, FlowView, FoldedHunk, Page, Row, Step, View } from './model.ts'
+import type { ShownText } from './whitespace.ts'
 
 /*
  * The view as text, page by page, for `walkdown read`. This is what the crit reads, so it
@@ -91,33 +92,55 @@ function rowLines(r: Row, lead: string): string[] {
 function renderBlock(b: BodyBlock): string[] {
   if (b.kind === 'markdown') return [b.text.trim()]
   if (b.kind === 'flow') return renderFlow(b.flow)
-  return renderFigure(b.figure)
+  return renderFigure(b.figure, b.shown)
 }
 
 /**
  * A flow's steps in reading order, each with its number, the branch it is reached by and
- * where it goes next. Rail or Split is said once, at the top, because the page draws one
- * or the other from the same steps.
+ * where it goes next. Rail, Split or Fan is said once, at the top, because the page draws
+ * one of them from the same steps. A fan is its start, then its readers, unnumbered as
+ * the page draws them; its hops all leave the start, so they are not listed.
  */
 function renderFlow(f: FlowView): string[] {
+  const labels = f.steps.length - f.numbered
+  if (f.shape === 'fan') {
+    const [start, ...readers] = f.steps
+    return [
+      `Flow · a fan from one step to ${count(readers.length, 'reader')}, drawn as Fan`,
+      ...nested([
+        ...(start === undefined ? [] : stepLines(start, 'From  ', '')),
+        ...readers.flatMap((s) => stepLines(s, '· ', 'Label  ')),
+      ]),
+    ]
+  }
+  const shape = f.shape === 'rail' ? 'a straight line, drawn as Rail' : 'branching, drawn as Split'
   const out = [
-    `Flow · ${count(f.steps.length, 'step')} · ${f.straight ? 'a straight line, drawn as Rail' : 'branching, drawn as Split'}`,
+    `Flow · ${count(f.numbered, 'step')}${labels > 0 ? ` · ${count(labels, 'label')}` : ''} · ${shape}`,
   ]
-  const idOf = new Map(f.steps.map((s) => [s.n, s.row.id]))
-  for (const s of f.steps) out.push(...nested(renderStep(s, f.steps.length, idOf)))
+  for (const s of f.steps) out.push(...nested(renderStep(s, f.numbered)))
   return out
 }
 
-function renderStep(s: Step, of: number, idOf: ReadonlyMap<number, string>): string[] {
-  const out = rowLines(
-    s.row,
-    `Step ${s.n} of ${of}${s.branch === null ? '' : `  via ${s.branch}`}  `,
-  )
+/** A label step: its words, where they are from, and the page it opens, if any. */
+function labelLine(s: Step, lead: string): string[] {
+  const l = s.label
+  if (l === null) return []
+  const where = l.where === null ? '' : ` · ${l.where}`
+  return [`${lead}${l.text}${where}${l.opens === null ? '' : `  → opens [${l.opens}]`}`]
+}
+
+/** A fan's start or reader: its row, or its label. */
+const stepLines = (s: Step, lead: string, tag: string): string[] =>
+  s.row === null ? labelLine(s, `${lead}${tag}`) : rowLines(s.row, lead)
+
+function renderStep(s: Step, of: number): string[] {
+  const via = s.branch === null ? '' : `  via ${s.branch}`
+  const out =
+    s.row === null ? labelLine(s, `Label${via}  `) : rowLines(s.row, `Step ${s.n} of ${of}${via}  `)
   for (const h of s.next) {
     const label = h.label === null ? '' : `  (${h.label})`
-    out.push(
-      `  ${h.back ? `↺ back to step ${h.n}` : `→ step ${h.n}`}  ${idOf.get(h.n) ?? h.to}${label}`,
-    )
+    const to = h.n === null ? 'label' : `step ${h.n}`
+    out.push(`  ${h.back ? `↺ back to ${to}` : `→ ${to}`}  ${h.to}${label}`)
   }
   return out
 }
@@ -149,12 +172,36 @@ function renderHunk(h: FoldedHunk): string[] {
   ]
 }
 
+/**
+ * A text with `whitespace: shown`, line by line, glyphs and all. The page marks what
+ * differs with a tint; text has none, so a marked stretch is set in `⟦ ⟧`.
+ */
+function shownLines(t: ShownText): string[] {
+  return t.lines.map((runs) => {
+    let out = ''
+    runs.forEach((r, i) => {
+      if (r.changed && runs[i - 1]?.changed !== true) out += '⟦'
+      out += r.text
+      if (r.changed && runs[i + 1]?.changed !== true) out += '⟧'
+    })
+    return `    ${out}`
+  })
+}
+
+const SHOWN = 'whitespace shown'
+
 /** A figure as the page draws it: each side's label and where-from line, then the text whole. */
-function renderFigure(f: Exclude<Figure, { type: 'flow' }>): string[] {
+function renderFigure(
+  f: Exclude<Figure, { type: 'flow' }>,
+  shown: readonly ShownText[] | null,
+): string[] {
   if (f.type === 'excerpt') {
-    const out = [`Excerpt · ${f.src === 'derived' ? 'derived' : 'as written'} · ${f.where}`]
+    const text = shown?.[0]
+    const out = [
+      `Excerpt · ${f.src === 'derived' ? 'derived' : 'as written'} · ${f.where}${text === undefined ? '' : ` · ${SHOWN} · ${text.bytes} B`}`,
+    ]
     if (f.how !== undefined) out.push(`  how: ${f.how}`)
-    return [...out, ...indent(f.text.trimEnd())]
+    return [...out, ...(text === undefined ? indent(f.text.trimEnd()) : shownLines(text))]
   }
   if (f.type === 'table') {
     return [
@@ -168,13 +215,22 @@ function renderFigure(f: Exclude<Figure, { type: 'flow' }>): string[] {
     ]
   }
   if (f.type === 'before-after') {
-    const out = ['Before and after']
+    const out = [
+      shown === null ? 'Before and after' : `Before and after · ${SHOWN}, what differs in ⟦ ⟧`,
+    ]
     if (f.how !== undefined) out.push(`  how: ${f.how}`)
-    for (const [name, side] of [
-      ['before', f.before],
-      ['after', f.after],
-    ] as const)
-      out.push(`  ${name} · ${side.where}`, ...indent(side.text.trimEnd()))
+    for (const [i, name, side] of [
+      [0, 'before', f.before],
+      [1, 'after', f.after],
+    ] as const) {
+      const text = shown?.[i]
+      out.push(
+        text === undefined
+          ? `  ${name} · ${side.where}`
+          : `  ${name} · ${side.where} · ${text.bytes} B`,
+        ...(text === undefined ? indent(side.text.trimEnd()) : shownLines(text)),
+      )
+    }
     return out
   }
   if (f.type === 'shift') {

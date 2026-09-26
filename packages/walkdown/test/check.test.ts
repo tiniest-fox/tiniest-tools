@@ -430,6 +430,40 @@ describe('check, on a flow', () => {
     )
   })
 
+  it('accepts label steps, one of which opens a claim that is not a leaf', () => {
+    const folder = withRecord((r) => {
+      const f = flowing({
+        steps: [{ label: 'v = 1', where: 'a.ts:1', claim: 'd' }, 'a', 'b', { label: 'done' }],
+      })
+      const d = f.claims?.[3]
+      if (d !== undefined) d.body = ['More than a leaf.', { type: 'flow', steps: ['e', 'g'] }]
+      if (d !== undefined) d.claims = ['e', 'g'].map((id) => ({ id, title: id, line: id }))
+      r.claims.push(f)
+    })
+    assert.deepEqual(messages(folder), [])
+  })
+
+  it('refuses a label used twice, and a label’s claim that is a step, a leaf or not here', () => {
+    assert.deepEqual(
+      withFlow({
+        steps: [
+          'a',
+          { label: 'a' },
+          'b',
+          { label: 'x', claim: 'b' },
+          { label: 'y', claim: 'c' },
+          { label: 'z', claim: 'nope' },
+        ],
+      }),
+      [
+        'f/index.md:16  steps[1]: "a" is already a step',
+        'f/index.md:19  steps[3].claim: "b" is already in this flow',
+        'f/index.md:21  steps[4].claim: "c" is a leaf, so it has no page to open',
+        'f/index.md:23  steps[5].claim: "nope" is not one of this claim\'s supporting claims',
+      ],
+    )
+  })
+
   it('refuses two flows on one claim', () => {
     const folder = withRecord((r) => {
       const f = flowing({ steps: ['a', 'b'] })

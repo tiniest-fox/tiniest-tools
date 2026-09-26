@@ -1,9 +1,12 @@
 import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
-import { flowGraph } from '../record/flow.ts'
+import type { FlowShape } from '../record/flow.ts'
+import { flowGraph, stepKey } from '../record/flow.ts'
 import type { Claim, ClaimKind, Figure, Walkdown } from '../record/schema.ts'
 import { CLAIM_KINDS } from '../record/vocabulary.ts'
-import { flowOf, parseHunkRef } from '../record/walk.ts'
+import { flowOf, isLeaf, leafText, parseHunkRef } from '../record/walk.ts'
+import type { ShownText } from './whitespace.ts'
+import { showPair, showText } from './whitespace.ts'
 
 /*
  * The view model: record → pages → rows. `read` prints it and the renderer draws it, so
@@ -94,18 +97,37 @@ export interface Row {
 
 /** A hop out of a step, as the step lists it. */
 export interface StepHop {
+  /** The target's key: its claim's id, or a label step's words. */
   readonly to: string
-  /** The target's place in reading order. */
-  readonly n: number
+  /** The target's number in reading order. Null for a label step, which has none. */
+  readonly n: number | null
   readonly label: string | null
   readonly back: boolean
 }
 
-/** A step of a flow: its row, where it falls in reading order, and where it goes next. */
+/** A label step: words, not a claim, with the page it opens if it names a claim. */
+export interface StepLabel {
+  readonly text: string
+  readonly where: string | null
+  /** The supporting claim a click opens. Null when the label opens nothing. */
+  readonly claim: string | null
+  /** That claim's drawer. */
+  readonly opens: string | null
+}
+
+/**
+ * A step of a flow: a claim's row or a label, where it falls in reading order, and where
+ * it goes next.
+ */
 export interface Step {
-  readonly row: Row
-  /** 1-based, in reading order: "Step n of N". */
-  readonly n: number
+  /** What hops name the step by: its claim's id, or its label's words. */
+  readonly id: string
+  /** Null for a label step. */
+  readonly row: Row | null
+  /** Null for a claim step. */
+  readonly label: StepLabel | null
+  /** 1-based among the claim steps, in reading order: "Step n of N". Null for a label. */
+  readonly n: number | null
   readonly rank: number
   /** The label on the one forward hop into this step, if it has exactly one. */
   readonly branch: string | null
@@ -120,20 +142,29 @@ export interface FlowHop {
 }
 
 export interface FlowView {
-  /** In reading order. */
+  /** In reading order. A fan's are its start, then its readers in the order written. */
   readonly steps: readonly Step[]
   readonly hops: readonly FlowHop[]
-  /** No fork, no join and no loop: drawn as Rail. Anything else is drawn as Split. */
-  readonly straight: boolean
+  /** Drawn as Rail, Split or Fan; `FlowShape` says which shape is which. */
+  readonly shape: FlowShape
+  /** How many steps are claims: the N of "Step n of N". */
+  readonly numbered: number
 }
 
 /**
  * A body block as a page draws it. Markdown and the figures other than a flow are the
- * record's own, passed through; a flow is resolved into its steps.
+ * record's own, passed through; a flow is resolved into its steps. A figure with
+ * `whitespace: shown` carries its texts as drawn, so the page and `read` mark the same
+ * characters.
  */
 export type BodyBlock =
   | { readonly kind: 'markdown'; readonly text: string }
-  | { readonly kind: 'figure'; readonly figure: Exclude<Figure, { type: 'flow' }> }
+  | {
+      readonly kind: 'figure'
+      readonly figure: Exclude<Figure, { type: 'flow' }>
+      /** An excerpt's one text, or a before-after's before then after. Null when not shown. */
+      readonly shown: readonly ShownText[] | null
+    }
   | { readonly kind: 'flow'; readonly flow: FlowView }
 
 export interface Page {
@@ -202,22 +233,6 @@ export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View
     pages: build.pages,
   }
 }
-
-/**
- * A leaf's one markdown block, `null` for a leaf with none, or `undefined` for a claim
- * that is not a leaf.
- */
-function leafText(claim: Claim): string | null | undefined {
-  const body = claim.body ?? []
-  if ((claim.claims ?? []).length > 0 || (claim.code ?? []).length > 0 || body.length > 1) {
-    return undefined
-  }
-  const only = body[0]
-  if (only === undefined) return null
-  return typeof only === 'string' ? only : undefined
-}
-
-const isLeaf = (claim: Claim): boolean => leafText(claim) !== undefined
 
 /** Every claim beneath this one, counted by kind. */
 function kindCounts(claim: Claim): KindCount[] {
@@ -302,33 +317,65 @@ function rowOf(claim: Claim): Row {
 
 /**
  * A claim's flow resolved against its supporting claims, or null without one. A step
- * that names no supporting claim is dropped: `check` refuses it, and the view is also
- * built from records nothing checked.
+ * that names no supporting claim is dropped, and so is a label's claim that is not one:
+ * `check` refuses both, and the view is also built from records nothing checked.
  */
 function flowView(claim: Claim): FlowView | null {
   const found = flowOf(claim)
   if (found === null) return null
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  const known = [...new Set(found.flow.steps.filter((id) => byId.has(id)))]
+  const seen = new Set<string>()
+  const known = found.flow.steps.filter((step) => {
+    const key = stepKey(step)
+    const keep = (typeof step !== 'string' || byId.has(step)) && !seen.has(key)
+    seen.add(key)
+    return keep
+  })
+  const byKey = new Map(known.map((step) => [stepKey(step), step]))
   const graph = flowGraph({ ...found.flow, steps: known })
-  const n = new Map(graph.order.map((id, i) => [id, i + 1]))
+  const claims = graph.order.filter((id) => typeof byKey.get(id) === 'string')
+  const n = new Map(claims.map((id, i) => [id, i + 1]))
   const steps = graph.order.flatMap((id): Step[] => {
-    const c = byId.get(id)
-    if (c === undefined) return []
+    const step = byKey.get(id)
+    if (step === undefined) return []
+    const c = typeof step === 'string' ? byId.get(step) : undefined
+    const opens = typeof step === 'string' ? undefined : byId.get(step.claim ?? '')
     const into = graph.hops.filter((h) => h.to === id && !h.back)
     return [
       {
-        row: rowOf(c),
-        n: n.get(id) ?? 0,
+        id,
+        row: c === undefined ? null : rowOf(c),
+        label:
+          typeof step === 'string'
+            ? null
+            : {
+                text: step.label,
+                where: step.where ?? null,
+                claim: opens?.id ?? null,
+                opens: opens === undefined || isLeaf(opens) ? null : drawerId(opens.id),
+              },
+        n: n.get(id) ?? null,
         rank: graph.rank.get(id) ?? 0,
         branch: into.length === 1 ? (into[0]?.label ?? null) : null,
         next: graph.hops
           .filter((h) => h.from === id)
-          .map((h) => ({ to: h.to, n: n.get(h.to) ?? 0, label: h.label, back: h.back })),
+          .map((h) => ({ to: h.to, n: n.get(h.to) ?? null, label: h.label, back: h.back })),
       },
     ]
   })
-  return { steps, hops: graph.hops, straight: graph.straight }
+  return { steps, hops: graph.hops, shape: graph.shape, numbered: claims.length }
+}
+
+/** The claims a flow's steps and labels name, in reading order. */
+const claimsIn = (flow: FlowView | null): string[] =>
+  (flow?.steps ?? []).flatMap((s) => s.row?.id ?? s.label?.claim ?? [])
+
+function shownOf(figure: Exclude<Figure, { type: 'flow' }>): readonly ShownText[] | null {
+  if (figure.type === 'excerpt' && figure.whitespace === 'shown') return [showText(figure.text)]
+  if (figure.type === 'before-after' && figure.whitespace === 'shown') {
+    return showPair(figure.before.text, figure.after.text)
+  }
+  return null
 }
 
 /** Where a page sits: its id, what it is, how deep, and what it opens from. */
@@ -344,14 +391,14 @@ interface At {
 
 function buildPage(b: Build, claim: Claim, at: At): void {
   const flow = flowView(claim)
-  const inFlow = new Set(flow?.steps.map((s) => s.row.id))
+  const inFlow = new Set(claimsIn(flow))
   const outside = (claim.claims ?? []).filter((c) => !inFlow.has(c.id))
   const rows = outside.map((c) => rowOf(c))
   const body = (claim.body ?? []).map((block): BodyBlock => {
     if (typeof block === 'string') return { kind: 'markdown', text: block }
-    if (block.type !== 'flow') return { kind: 'figure', figure: block }
+    if (block.type !== 'flow') return { kind: 'figure', figure: block, shown: shownOf(block) }
     // A second flow is refused by `check`; unchecked, every flow block draws the first.
-    return { kind: 'flow', flow: flow ?? { steps: [], hops: [], straight: true } }
+    return { kind: 'flow', flow: flow ?? { steps: [], hops: [], shape: 'rail', numbered: 0 } }
   })
 
   b.pages.push({
@@ -367,14 +414,15 @@ function buildPage(b: Build, claim: Claim, at: At): void {
   })
 
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  const reading = [
-    ...(flow?.steps.flatMap((s) => byId.get(s.row.id) ?? []) ?? []),
-    ...outside,
-  ].filter((c) => !isLeaf(c))
+  const reading = [...claimsIn(flow).flatMap((id) => byId.get(id) ?? []), ...outside].filter(
+    (c) => !isLeaf(c),
+  )
   const here: Link = { page: at.id, title: claim.title }
   const link = (c: Claim | undefined): Link | null =>
     c === undefined ? null : { page: drawerId(c.id), title: c.title }
-  const rowFor = new Map([...(flow?.steps.map((s) => s.row) ?? []), ...rows].map((r) => [r.id, r]))
+  const rowFor = new Map(
+    [...(flow?.steps.flatMap((s) => s.row ?? []) ?? []), ...rows].map((r) => [r.id, r]),
+  )
   reading.forEach((child, i) =>
     buildPage(b, child, {
       id: drawerId(child.id),

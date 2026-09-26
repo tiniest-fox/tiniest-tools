@@ -91,9 +91,9 @@ describe('the view model', () => {
       ['walkthrough', ['m.first', 'm.composer', 'm.later', 'm.words'], []],
     ] as const) {
       const flow = flowOn(view, `drawer:${id}`)
-      assert.equal(flow.straight, true, id)
+      assert.equal(flow.shape, 'rail', id)
       assert.deepEqual(
-        flow.steps.map((s) => [s.row.id, s.n]),
+        flow.steps.map((s) => [s.id, s.n]),
         steps.map((s, i) => [s, i + 1]),
         id,
       )
@@ -290,9 +290,9 @@ describe('the view model', () => {
 describe('the view model, on a branching flow', () => {
   it('puts steps in reading order by rank, ties in the order written, and numbers them', () => {
     const flow = flowOn(invented(), 'drawer:route')
-    assert.equal(flow.straight, false)
+    assert.equal(flow.shape, 'split')
     assert.deepEqual(
-      flow.steps.map((s) => [s.n, s.row.id, s.rank]),
+      flow.steps.map((s) => [s.n, s.id, s.rank]),
       [
         [1, 'route.turn', 0],
         [2, 'route.parse', 1],
@@ -313,7 +313,7 @@ describe('the view model, on a branching flow', () => {
       flow.hops.filter((h) => h.back).map((h) => [h.from, h.to, h.label]),
       [['route.answer', 'route.turn', 'next turn']],
     )
-    const step = (id: string) => flow.steps.find((s) => s.row.id === id)
+    const step = (id: string) => flow.steps.find((s) => s.id === id)
     assert.deepEqual(step('route.answer')?.next, [
       { to: 'route.turn', n: 1, label: 'next turn', back: true },
     ])
@@ -335,11 +335,18 @@ describe('the view model, on a branching flow', () => {
   it('draws a fork that joins again as Split, with the claim outside it after', () => {
     const view = invented()
     const gate = flowOn(view, 'drawer:route.gate')
-    assert.equal(gate.straight, false)
+    assert.equal(gate.shape, 'split')
     assert.deepEqual(
-      gate.steps.map((s) => s.row.id),
-      ['gate.checks', 'gate.approve', 'gate.back', 'gate.close'],
+      gate.steps.map((s) => [s.id, s.n]),
+      [
+        ['the filed document', null],
+        ['gate.checks', 1],
+        ['gate.approve', 2],
+        ['gate.back', 3],
+        ['gate.close', 4],
+      ],
     )
+    assert.equal(gate.numbered, 4)
     assert.deepEqual(
       page(view, 'drawer:route.gate').rows.map((r) => r.id),
       ['gate.audit', 'dr.gate'],
@@ -352,6 +359,71 @@ describe('the view model, on a branching flow', () => {
     assert.equal(page(view, 'drawer:route.answer').next?.page, 'drawer:route.decide')
     assert.equal(page(view, 'drawer:route.gate').next?.page, 'drawer:route.log')
     assert.equal(page(view, 'drawer:route.log').next, null)
+  })
+})
+
+/** A hop out of a fan's start, `v = 1`. */
+const out = (to: string, label?: string) => ({
+  from: 'v = 1',
+  to,
+  ...(label === undefined ? {} : { label }),
+})
+
+describe('the view model, on a fan and label steps', () => {
+  it('draws a start with a hop to every other step as a fan, readers in the order written', () => {
+    const fan = flowOn(invented(), 'drawer:readers')
+    assert.equal(fan.shape, 'fan')
+    assert.deepEqual(
+      fan.steps.map((s) => s.id),
+      ["envelope.type = 'stuck'", 'readers.hold', 'readers.view', 'readers.notify', 'readers.log'],
+    )
+    assert.deepEqual(fan.steps[0]?.label, {
+      text: "envelope.type = 'stuck'",
+      where: 'src/envelope.ts:40',
+      claim: null,
+      opens: null,
+    })
+    assert.equal(fan.steps.find((s) => s.id === 'readers.notify')?.row?.kind, 'breaking')
+  })
+
+  it('keeps a flow a map when a hop into a reader is labelled or a reader goes further', () => {
+    const shape = (hops: { from: string; to: string; label?: string }[]) => {
+      const folder = writeRecord(tmpDir('fan'), {
+        ...minimalRecord(ZERO_SHA),
+        claims: [
+          {
+            id: 'f',
+            title: 'F',
+            line: 'F.',
+            body: [{ type: 'flow', steps: [{ label: 'v = 1' }, 'a', 'b'], hops }],
+            claims: ['a', 'b'].map((id) => ({ id, title: id, line: id })),
+          },
+        ],
+      })
+      return flowOn(viewOf(folder), 'drawer:f').shape
+    }
+    assert.equal(shape([out('a'), out('b')]), 'fan')
+    assert.equal(shape([out('a', 'yes'), out('b')]), 'split')
+    assert.equal(shape([out('a'), out('b'), { from: 'a', to: 'b' }]), 'split')
+    assert.equal(shape([out('a'), { from: 'a', to: 'b' }]), 'rail')
+  })
+
+  it('puts a label’s claim in the flow, in reading order, and opens it from the label', () => {
+    const view = invented()
+    const flow = flowOn(view, 'drawer:envelope')
+    assert.equal(flow.shape, 'rail')
+    assert.deepEqual(flow.steps[0]?.label, {
+      text: 'the agent’s output',
+      where: null,
+      claim: 'envelope.read',
+      opens: 'drawer:envelope.read',
+    })
+    assert.deepEqual(
+      flow.steps.map((s) => s.n),
+      [null, 1],
+    )
+    assert.deepEqual(page(view, 'drawer:envelope').rows, [])
+    assert.equal(page(view, 'drawer:envelope.read').row?.id, 'envelope.read')
   })
 })
 
@@ -407,6 +479,23 @@ describe('read', () => {
         'Before and after\n  how: Template text laid around the captured values; the middle of the before is elided.\n  before · step prompt for entry 4, rendered from step.md at the parent commit\n    # The request\n',
       ),
     )
+  })
+
+  it('prints a fan’s start and its readers, unnumbered, and a label step', () => {
+    const text = renderText(invented())
+    assert.ok(
+      text.includes(
+        "Flow · a fan from one step to 4 readers, drawn as Fan\n  From  envelope.type = 'stuck' · src/envelope.ts:40\n  · readers.hold  The hold stops the trak",
+      ),
+      text,
+    )
+    assert.ok(text.includes('  · ✕ BREAKING · readers.notify  The notifier'))
+    assert.ok(
+      text.includes(
+        'Flow · 1 step · 1 label · a straight line, drawn as Rail\n  Label  the agent’s output  → opens [drawer:envelope.read]\n    → step 1  envelope.none\n',
+      ),
+    )
+    assert.ok(text.includes('  Label  the filed document\n    → step 1  gate.checks\n'))
   })
 
   it('prints a Split flow’s order, branches and loops as the page draws them', () => {

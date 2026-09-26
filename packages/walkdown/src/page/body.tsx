@@ -1,6 +1,8 @@
+import { Fragment } from 'react'
 import type { Figure } from '../record/schema.ts'
 import type { BodyBlock } from '../view/model.ts'
-import { FigureView, hang } from './figure.tsx'
+import type { ShownText } from '../view/whitespace.ts'
+import { bytesLabel, FigureView, hang, ShownRuns } from './figure.tsx'
 import { FlowBlock } from './flow.tsx'
 import { MarkdownView } from './markdown.tsx'
 import { Rich } from './rich.tsx'
@@ -10,12 +12,18 @@ import { TableView } from './table.tsx'
 
 /*
  * A claim's body, block by block in the order written: markdown, and the figures. Every
- * block keeps to the measure except a branching flow, whose map sits beside its steps and
+ * block keeps to the measure except a Split flow, whose map sits beside its steps and
  * needs the page's full width.
  */
 
-/** A figure other than a flow, drawn as the record holds it. */
-function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) {
+/** A figure other than a flow, drawn as the record holds it or with its whitespace shown. */
+function FigureBlock({
+  figure,
+  shown,
+}: {
+  figure: Exclude<Figure, { type: 'flow' }>
+  shown: readonly ShownText[] | null
+}) {
   if (figure.type === 'table') {
     return (
       <TableView columns={figure.columns} rows={figure.rows} caption={figure.caption ?? null} />
@@ -39,8 +47,8 @@ function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) 
       <div>
         <FigureView
           sides={[
-            { label: 'before', ...figure.before },
-            { label: 'after', ...figure.after },
+            { label: 'before', ...figure.before, shown: shown?.[0] ?? null },
+            { label: 'after', ...figure.after, shown: shown?.[1] ?? null },
           ]}
         />
         {figure.how !== undefined && (
@@ -51,30 +59,46 @@ function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) 
       </div>
     )
   }
+  const text = shown?.[0]
   return (
     <figure className="border border-rule">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-rule px-3 py-1.5">
         <span className="font-mono text-label text-muted uppercase">
           {figure.src === 'derived' ? 'Derived' : 'As written'}
+          {text !== undefined && <span data-bytes=""> · {bytesLabel(text)}</span>}
         </span>
         <span className="font-mono text-where text-muted">{figure.where}</span>
       </div>
-      {/* Line by line, so a long line wraps under its own start, as a before-after's does. */}
-      <div className="max-h-72 overflow-auto bg-raised py-2.5 pr-3 font-mono text-code">
-        {/* A block scalar's closing newline is not a line the author wrote. */}
-        {figure.text
-          .replace(/\n$/, '')
-          .split('\n')
-          .map((line, i) => (
-            <div
-              key={i}
-              className="min-h-[1lh] break-words whitespace-pre-wrap [overflow-wrap:anywhere]"
-              style={hang(line, '0.75rem')}
-            >
-              {line}
-            </div>
+      {text === undefined ? (
+        <>
+          {/* Line by line, so a long line wraps under its own start, as a before-after's does. */}
+          <div className="max-h-72 overflow-auto bg-raised py-2.5 pr-3 font-mono text-code">
+            {/* A block scalar's closing newline is not a line the author wrote. */}
+            {figure.text
+              .replace(/\n$/, '')
+              .split('\n')
+              .map((line, i) => (
+                <div
+                  key={i}
+                  className="min-h-[1lh] break-words whitespace-pre-wrap [overflow-wrap:anywhere]"
+                  style={hang(line, '0.75rem')}
+                >
+                  {line}
+                </div>
+              ))}
+          </div>
+        </>
+      ) : (
+        <pre className="max-h-72 overflow-auto bg-raised px-3 py-2.5 font-mono text-code whitespace-pre-wrap">
+          {text.lines.map((runs, i) => (
+            // The glyph ␊ ends a line but breaks nothing, so the break is ours.
+            <Fragment key={i}>
+              {i > 0 && '\n'}
+              <ShownRuns runs={runs} side={null} />
+            </Fragment>
           ))}
-      </div>
+        </pre>
+      )}
       {figure.how !== undefined && (
         <figcaption className="border-t border-rule px-3 py-1.5 text-small text-muted">
           <Rich text={figure.how} />
@@ -84,7 +108,10 @@ function FigureBlock({ figure }: { figure: Exclude<Figure, { type: 'flow' }> }) 
   )
 }
 
-/** `current` is the page open over this one, so the step or row that opened it is marked. */
+/**
+ * `current` is the page open over this one, so the step or row that opened it is marked.
+ * `data-figure` names each figure for `walkdown audit`, which screenshots one per figure.
+ */
 export function Body({
   body,
   current,
@@ -100,17 +127,25 @@ export function Body({
       {body.map((b, i) => {
         if (b.kind === 'flow') {
           return (
-            <div key={i} className={b.flow.straight ? 'max-w-measure' : ''}>
+            <div
+              key={i}
+              data-figure="flow"
+              className={b.flow.shape === 'split' ? '' : 'max-w-measure'}
+            >
               <FlowBlock flow={b.flow} current={current} onOpen={onOpen} />
             </div>
           )
         }
         return (
-          <div key={i} className="max-w-measure">
+          <div
+            key={i}
+            data-figure={b.kind === 'markdown' ? undefined : b.figure.type}
+            className="max-w-measure"
+          >
             {b.kind === 'markdown' ? (
               <MarkdownView text={b.text} size="body" />
             ) : (
-              <FigureBlock figure={b.figure} />
+              <FigureBlock figure={b.figure} shown={b.shown} />
             )}
           </div>
         )
