@@ -338,7 +338,7 @@ pointing.
 - **Captions,** and every `how` line, draw backtick code as code and no other markdown.
 - **Source wraps under itself.** A long line in a `before-after` or an `excerpt` wraps
   with a hanging indent, two `ch` past the line's own indent, so a wrap never reads as a
-  new line.
+  new line. With `whitespace: shown` it wraps at the box's edge instead.
 - **`image`** is the picture on a hairline border with an optional muted caption. `build`
   embeds its file, so the page stays one file.
 - **`flow`** is drawn as Rail, Split or Fan (see [Flow](#flow)).
