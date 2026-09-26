@@ -17,6 +17,9 @@ fence opened at the start of its line with `yaml` and a figure type, ```` ```yam
 is a figure, and its YAML holds the figure’s fields; everything else is markdown. A
 figure whose text holds a line of three backticks opens with four.
 
+Where a paragraph lists things, write them as a bulleted list, one to a line, in any
+markdown: a body, a `line`, a caption, a table cell.
+
 ## Example
 
 ```

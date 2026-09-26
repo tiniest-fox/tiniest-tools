@@ -30,6 +30,10 @@ what someone who had been hands-on would know.
   moved, a `before-after` for one text as it was and as it is, an `excerpt` for source
   text with its provenance, a `table` for things to compare, an `image` for a screenshot
   or a drawing, a `flow` for a value followed through steps.
+- **Lists as lists.** Where a paragraph lists things, such as the surfaces a change
+  touches or the cases a guard covers, write them as a bulleted list, one to a line. This
+  holds in any markdown: a body, a claim's `line`, a caption, a table cell. `check` does
+  not look for it, so catch it while you draft.
 - **Concrete examples, threaded into figures.** A traced API call, the value at each step
   of a flow, realistic rows in a table, the UI with realistic data. Gather real data when
   it is reasonable to get; a subagent can fetch it while you write. A synthetic example
