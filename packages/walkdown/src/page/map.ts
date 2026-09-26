@@ -24,6 +24,15 @@ const LOOP = { first: 14, step: 8 } as const
 const LOOP_INSET = { x: 12, y: GAP.y - 5 } as const
 /** The clear space kept between a label and a line or station beside it. */
 const CLEAR = 4
+/**
+ * A span's box, as the spans round settled it (`.atelier/2026-09/flow-spans/
+ * 2026-09-26-final/frame.tsx`). Each level of nesting sits 6px further out than the one
+ * inside it, not the rail's 8px, so two lanes and their boxes fit the 420px window. The
+ * gap above a rank where spans open grows 18px for each, for its tab, and the gap below
+ * one where they close 10px for each; a box's top sits 14px further up, and its bottom
+ * 8px further down, for each box inside it that opens or closes on the same rank.
+ */
+const SPAN = { inset: 6, open: 18, close: 10, tab: 14, foot: 8, tabIn: 8 } as const
 
 /**
  * A hop label's drawn width: `text-tag` in the mono face (11px, a 0.6em advance plus
@@ -65,9 +74,26 @@ export interface Wire {
   readonly head: boolean
 }
 
+/** A span's box, drawn under the hops and stations, with its name on a tab in its top edge. */
+export interface Frame {
+  readonly name: string
+  readonly depth: number
+  readonly x: number
+  readonly y: number
+  readonly w: number
+  readonly h: number
+  /**
+   * How wide the tab may draw before it reaches the hops into the span's first rank,
+   * which enter its stations at their middles. A longer name is cut with an ellipsis.
+   */
+  readonly tab: number
+}
+
 export interface MapLayout {
   readonly stations: readonly Station[]
   readonly wires: readonly Wire[]
+  /** Outermost first. */
+  readonly frames: readonly Frame[]
   readonly w: number
   readonly h: number
   /** How far left of the lanes the loops and their labels reach, which the pan's left bound makes room for. */
@@ -104,6 +130,42 @@ function lanes(flow: FlowView): Map<string, number> {
   return lane
 }
 
+/**
+ * Where each rank sits down the map, with room opened between ranks where spans open and
+ * close. `above` is the bottom of the plain 30px gap over a rank, and `below` its top
+ * under one: hops turn and put their labels in that gap, clear of every tab and box edge.
+ */
+interface Rows {
+  readonly top: (rank: number) => number
+  readonly above: (rank: number) => number
+  readonly below: (rank: number) => number
+  readonly h: number
+}
+
+function rowsOf(flow: FlowView, rankCount: number): Rows {
+  const rankOf = new Map(flow.steps.map((s) => [s.id, s.rank]))
+  const ends = flow.spans.map((sp) => ({
+    first: rankOf.get(sp.steps[0] ?? '') ?? 0,
+    last: rankOf.get(sp.steps.at(-1) ?? '') ?? 0,
+  }))
+  const opens = (r: number) => ends.filter((e) => e.first === r).length
+  const closes = (r: number) => ends.filter((e) => e.last === r).length
+  const tops: number[] = []
+  let y = 0
+  for (let r = 0; r < rankCount; r++) {
+    y += SPAN.open * opens(r)
+    tops.push(y)
+    y += STATION.h + SPAN.close * closes(r) + GAP.y
+  }
+  const top = (r: number) => tops[r] ?? 0
+  return {
+    top,
+    above: (r) => top(r) - SPAN.open * opens(r),
+    below: (r) => top(r) + STATION.h + SPAN.close * closes(r),
+    h: y - GAP.y,
+  }
+}
+
 type Draft = Omit<Wire, 'head'>
 type Hop = FlowView['hops'][number]
 
@@ -114,8 +176,12 @@ const overlaps = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 && 
  * the lanes. A rank a hop skips over is inside a fork even when all its steps are in lane
  * 0: centred, its step would stand across the lane the skipping hop needs to pass it by.
  */
-function place(flow: FlowView): { stations: Station[]; laneCount: number } {
-  const { w: W, h: H } = STATION
+function place(
+  flow: FlowView,
+  ranks: Rows,
+  left: number,
+): { stations: Station[]; laneCount: number } {
+  const { w: W } = STATION
   const lane = lanes(flow)
   const laneCount = Math.max(0, ...lane.values()) + 1
   const rankOf = new Map(flow.steps.map((s) => [s.id, s.rank]))
@@ -142,8 +208,8 @@ function place(flow: FlowView): { stations: Station[]; laneCount: number } {
       n: s.n,
       rank: s.rank,
       lane: l,
-      x: main(s.rank) ? mid : l * (W + GAP.x),
-      y: s.rank * (H + GAP.y),
+      x: left + (main(s.rank) ? mid : l * (W + GAP.x)),
+      y: ranks.top(s.rank),
     }
   })
   return { stations, laneCount }
@@ -159,18 +225,20 @@ function loopWire(
   h: Hop,
   [s, t]: readonly [Station, Station],
   stations: readonly Station[],
-  x: number,
-  lx: number,
+  ranks: Rows,
+  { x, lx }: { readonly x: number; readonly lx: number },
 ): Draft {
   const H = STATION.h
   const hemmed = (a: Station) => stations.some((o) => o.rank === a.rank && o.x < a.x)
+  const sy = ranks.above(s.rank) - LOOP_INSET.y
+  const ty = ranks.above(t.rank) - LOOP_INSET.y
   const out = hemmed(s)
-    ? { d: `M${s.x + LOOP_INSET.x},${s.y} V${s.y - LOOP_INSET.y} H${x}`, y: s.y - LOOP_INSET.y }
+    ? { d: `M${s.x + LOOP_INSET.x},${s.y} V${sy} H${x}`, y: sy }
     : { d: `M${s.x},${s.y + H / 2} H${x}`, y: s.y + H / 2 }
   const inn = hemmed(t)
     ? {
-        d: `V${t.y - LOOP_INSET.y} H${t.x + LOOP_INSET.x} V${t.y - 1}`,
-        y: t.y - LOOP_INSET.y,
+        d: `V${ty} H${t.x + LOOP_INSET.x} V${t.y - 1}`,
+        y: ty,
         end: `${t.x + LOOP_INSET.x},${t.y - 1}`,
       }
     : { d: `V${t.y + H / 2} H${t.x - 1}`, y: t.y + H / 2, end: `${t.x - 1},${t.y + H / 2}` }
@@ -190,11 +258,16 @@ function loopWire(
  * it, if that is its only hop out, or else partway along its own leg, clear of the labels
  * its siblings put above their targets.
  */
-function stepWire(h: Hop, [s, t]: readonly [Station, Station], forward: readonly Hop[]): Draft {
+function stepWire(
+  h: Hop,
+  [s, t]: readonly [Station, Station],
+  forward: readonly Hop[],
+  ranks: Rows,
+): Draft {
   const { w: W, h: H } = STATION
   const sx = s.x + W / 2
   const tx = t.x + W / 2
-  const my = t.y - GAP.y / 2
+  const my = ranks.above(t.rank) - GAP.y / 2
   const d =
     Math.abs(sx - tx) < 1
       ? `M${sx},${s.y + H} V${t.y - 1}`
@@ -202,7 +275,8 @@ function stepWire(h: Hop, [s, t]: readonly [Station, Station], forward: readonly
   const join = forward.filter((x) => x.to === h.to).length > 1
   const alone = forward.filter((x) => x.from === h.from).length === 1
   const lx = !join ? tx : alone ? sx : (sx + tx) / 2
-  const ly = join && alone ? s.y + H + (my - s.y - H) / 2 : my
+  const under = ranks.below(s.rank)
+  const ly = join && alone ? under + (my - under) / 2 : my
   return { ...h, d, lx, ly, anchor: 'middle', end: `${tx},${t.y - 1}` }
 }
 
@@ -212,9 +286,10 @@ function stepWire(h: Hop, [s, t]: readonly [Station, Station], forward: readonly
  * than the last so two never share a line. Its label sits on the channel beside the first
  * rank it passes, which is where the channel was checked clear for it.
  */
-function skipRouter(stations: readonly Station[]) {
+function skipRouter(stations: readonly Station[], ranks: Rows, margin: number) {
   const { w: W, h: H } = STATION
-  let right = Math.max(0, ...stations.map((s) => s.x + W))
+  // Right of every box as well as every station, so a channel never runs along a box's edge.
+  let right = Math.max(0, ...stations.map((s) => s.x + W)) + margin
   const channels: { x: number; from: number; to: number }[] = []
   const route = (h: Hop, [s, t]: readonly [Station, Station]): Draft => {
     const sx = s.x + W / 2
@@ -239,13 +314,16 @@ function skipRouter(stations: readonly Station[]) {
     const down =
       Math.abs(cx - sx) < 1
         ? `M${sx},${s.y + H}`
-        : `M${sx},${s.y + H} V${s.y + H + GAP.y / 2} H${cx}`
-    const land = Math.abs(cx - tx) < 1 ? `V${t.y - 1}` : `V${t.y - GAP.y / 2} H${tx} V${t.y - 1}`
+        : `M${sx},${s.y + H} V${ranks.below(s.rank) + GAP.y / 2} H${cx}`
+    const land =
+      Math.abs(cx - tx) < 1
+        ? `V${t.y - 1}`
+        : `V${ranks.above(t.rank) - GAP.y / 2} H${tx} V${t.y - 1}`
     return {
       ...h,
       d: `${down} ${land}`,
       lx: cx,
-      ly: s.y + H + GAP.y + H / 2,
+      ly: ranks.top(s.rank + 1) + H / 2,
       anchor: 'middle',
       end: `${tx},${t.y - 1}`,
     }
@@ -254,14 +332,18 @@ function skipRouter(stations: readonly Station[]) {
 }
 
 export function layoutMap(flow: FlowView): MapLayout {
-  const { w: W, h: H } = STATION
-  const { stations, laneCount } = place(flow)
+  const { w: W } = STATION
   const rankCount = Math.max(0, ...flow.steps.map((s) => s.rank)) + 1
+  const ranks = rowsOf(flow, rankCount)
+  // Room left and right for the outermost box, so the loops and skip channels run outside it.
+  const margin =
+    flow.spans.length === 0 ? 0 : (Math.max(...flow.spans.map((s) => s.depth)) + 1) * SPAN.inset
+  const { stations, laneCount } = place(flow, ranks, margin)
   const at = new Map(stations.map((s) => [s.id, s]))
   const forward = flow.hops.filter((h) => !h.back)
 
-  // The loops run outside every lane, so their labels go further out still, where no line
-  // or station can cover them: right-aligned just left of the outermost loop.
+  // The loops run outside every lane and box, so their labels go further out still, where
+  // no line or station can cover them: right-aligned just left of the outermost loop.
   const backs = flow.hops.filter((h) => h.back)
   const outer = -LOOP.first - Math.max(0, backs.length - 1) * LOOP.step
   const loopLabels = Math.max(
@@ -269,7 +351,7 @@ export function layoutMap(flow: FlowView): MapLayout {
     ...backs.map((h) => (h.label === null ? 0 : CLEAR + labelWidth(h.label))),
   )
   let loops = 0
-  const skips = skipRouter(stations)
+  const skips = skipRouter(stations, ranks, margin)
 
   const wires: Wire[] = []
   const heads = new Set<string>()
@@ -279,10 +361,13 @@ export function layoutMap(flow: FlowView): MapLayout {
     if (s === undefined || t === undefined) continue
     const ends = [s, t] as const
     const w = h.back
-      ? loopWire(h, ends, stations, -LOOP.first - loops++ * LOOP.step, outer - CLEAR)
+      ? loopWire(h, ends, stations, ranks, {
+          x: -LOOP.first - loops++ * LOOP.step,
+          lx: outer - CLEAR,
+        })
       : t.rank - s.rank > 1
         ? skips.route(h, ends)
-        : stepWire(h, ends, forward)
+        : stepWire(h, ends, forward, ranks)
     wires.push({ ...w, head: !heads.has(w.end) })
     heads.add(w.end)
   }
@@ -290,10 +375,51 @@ export function layoutMap(flow: FlowView): MapLayout {
   return {
     stations,
     wires,
-    w: Math.max(laneCount * W + (laneCount - 1) * GAP.x, skips.right()),
-    h: rankCount * H + (rankCount - 1) * GAP.y,
+    frames: frames(flow, stations, margin),
+    w: Math.max(2 * margin + laneCount * W + (laneCount - 1) * GAP.x, skips.right()),
+    h: ranks.h,
     loops: loops === 0 ? 0 : -outer + loopLabels,
   }
+}
+
+/**
+ * Each span's box: its stations' bounding box, set out by its level. Boxes that open at
+ * one rank stack their tops 14px apart, outermost highest, and boxes that close at one
+ * stack their bottoms 8px apart, innermost highest.
+ */
+function frames(flow: FlowView, stations: readonly Station[], margin: number): Frame[] {
+  const { w: W, h: H } = STATION
+  const at = new Map(stations.map((s) => [s.id, s]))
+  const rankOf = (id: string | undefined) => at.get(id ?? '')?.rank ?? 0
+  const first = (sp: FlowView['spans'][number]) => rankOf(sp.steps[0])
+  const last = (sp: FlowView['spans'][number]) => rankOf(sp.steps.at(-1))
+  return flow.spans.flatMap((sp): Frame[] => {
+    const held = sp.steps.flatMap((id) => at.get(id) ?? [])
+    if (held.length === 0) return []
+    const e = margin - sp.depth * SPAN.inset
+    const x0 = Math.min(...held.map((s) => s.x)) - e
+    const x1 = Math.max(...held.map((s) => s.x + W)) + e
+    const y0 = Math.min(...held.map((s) => s.y))
+    const y1 = Math.max(...held.map((s) => s.y + H))
+    // The boxes inside this one that open, or close, on its own first or last rank.
+    const opening = flow.spans.filter((o) => first(o) === first(sp) && o.depth > sp.depth)
+    const closing = flow.spans.filter((o) => last(o) === last(sp) && o.depth > sp.depth)
+    const top = y0 - SPAN.tab * (opening.length + 1)
+    const bottom = y1 + SPAN.foot * (closing.length + 1)
+    const entries = held.filter((s) => s.rank === first(sp)).map((s) => s.x + W / 2)
+    const tabLeft = x0 + SPAN.tabIn
+    return [
+      {
+        name: sp.name,
+        depth: sp.depth,
+        x: x0,
+        y: top,
+        w: x1 - x0,
+        h: bottom - top,
+        tab: Math.max(0, Math.min(x1 - SPAN.tabIn, ...entries.map((x) => x - CLEAR)) - tabLeft),
+      },
+    ]
+  })
 }
 
 export interface Offset {

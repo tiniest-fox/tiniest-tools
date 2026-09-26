@@ -464,6 +464,76 @@ describe('check, on a flow', () => {
     )
   })
 
+  it('accepts spans that nest, share a first or last step, or sit apart', () => {
+    assert.deepEqual(
+      withFlow({
+        steps: ['a', 'b', 'c', 'd'],
+        spans: [
+          { name: 'outer', line: 'held', steps: ['a', 'b', 'c'] },
+          { name: 'inner', steps: ['b', 'c'] },
+          { name: 'last', steps: ['d'] },
+        ],
+      }),
+      [],
+    )
+  })
+
+  it('refuses a span step that is not a step, one named twice, and a name used twice', () => {
+    assert.deepEqual(
+      withFlow({
+        steps: ['a', 'b', 'c'],
+        spans: [
+          { name: 's', steps: ['a', 'd'] },
+          { name: 's', steps: ['b', 'b'] },
+        ],
+      }),
+      [
+        'f/index.md:22  spans[0].steps[1]: "d" is not a step of this flow',
+        'f/index.md:23  spans[1].name: "s" is already a span of this flow',
+        'f/index.md:26  spans[1].steps[1]: "b" is already in this span',
+      ],
+    )
+  })
+
+  it('refuses a span with a gap in reading order, or one holding one side of a fork', () => {
+    assert.deepEqual(
+      withFlow({ steps: ['a', 'b', 'c'], spans: [{ name: 's', steps: ['a', 'c'] }] }),
+      [
+        'f/index.md:20  spans[0].steps: "b" comes between the steps of the span "s" in reading order, so the span has to hold it too',
+      ],
+    )
+    assert.deepEqual(
+      withFlow({
+        steps: ['a', 'b', 'c', 'd'],
+        hops: [
+          { from: 'a', to: 'b', label: 'yes' },
+          { from: 'a', to: 'c', label: 'no' },
+          { from: 'b', to: 'd' },
+          { from: 'c', to: 'd' },
+        ],
+        spans: [{ name: 'yes', steps: ['a', 'b'] }],
+      }),
+      [
+        'f/index.md:32  spans[0].steps: "c" is drawn beside the steps of the span "yes" on the map, so the span has to hold it too',
+      ],
+    )
+  })
+
+  it('refuses spans that partly overlap', () => {
+    assert.deepEqual(
+      withFlow({
+        steps: ['a', 'b', 'c'],
+        spans: [
+          { name: 'one', steps: ['a', 'b'] },
+          { name: 'two', steps: ['b', 'c'] },
+        ],
+      }),
+      [
+        'f/index.md:23  spans[1]: the span "two" partly overlaps "one": one has to hold the other whole, or they share no step',
+      ],
+    )
+  })
+
   it('refuses two flows on one claim', () => {
     const folder = withRecord((r) => {
       const f = flowing({ steps: ['a', 'b'] })

@@ -24,6 +24,7 @@ the view model and the page. Use these and no others. "Surface", "stage", "eleme
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one |
 | step | a supporting claim a flow names, or a label step. The first is the start |
 | label step | a flow step that is words rather than a claim, set in mono: a value, or a point the flow passes. Unnumbered, with no address; it opens a claim's drawer only when it names one. Hops name it by its words |
+| span | a scope over a run of a flow's steps, such as a transaction: a name, an optional short line, and the steps it holds, whole ranks in reading order. Drawn as a box around them; one may sit inside another |
 | hop | an arrow from one step to another. Left out, the steps are joined in the order listed |
 | loop | a hop back to a step on the way from the start to its source |
 | code | a claim's hunk ids (`path#n`), drawn as folded files |

@@ -1,4 +1,4 @@
-import type { Flow, FlowStep } from './schema.ts'
+import type { Flow, FlowSpan, FlowStep } from './schema.ts'
 
 /*
  * A flow as a graph: which hops are loops, each step's rank, the reading order and the
@@ -21,10 +21,20 @@ export interface FlowHop {
   readonly back: boolean
 }
 
+/** A span over the steps it holds, as the view model and the page draw it. */
+export interface SpanRun {
+  readonly name: string
+  readonly line: string | null
+  /** In reading order. */
+  readonly steps: readonly string[]
+  /** How many other spans hold it: 0 for an outermost one. */
+  readonly depth: number
+}
+
 /**
  * `rail`: no fork, no join and no loop. `fan`: the start has a hop to every other step, no
- * other step has one out, and no hop is labelled, since a fan has nowhere to write a label.
- * `split`: anything else.
+ * other step has one out, no hop is labelled, since a fan has nowhere to write a label, and
+ * there are no spans, since a fan has nowhere to draw one. `split`: anything else.
  */
 export type FlowShape = 'rail' | 'split' | 'fan'
 
@@ -38,6 +48,8 @@ export interface FlowGraph {
   readonly shape: FlowShape
   /** Steps no walk from the start reaches. `check` refuses a flow with any. */
   readonly unreachable: readonly string[]
+  /** Outermost first, then by where they open in reading order. */
+  readonly spans: readonly SpanRun[]
 }
 
 /**
@@ -114,8 +126,46 @@ export function flowGraph(flow: Flow): FlowGraph {
     steps.length >= 3 &&
     unreachable.length === 0 &&
     hops.length === steps.length - 1 &&
-    hops.every((h) => h.from === start && h.label === null)
+    hops.every((h) => h.from === start && h.label === null) &&
+    (flow.spans ?? []).length === 0
   const shape = straight ? 'rail' : fan ? 'fan' : 'split'
 
-  return { order, rank, hops, shape, unreachable }
+  return { order, rank, hops, shape, unreachable, spans: spanRuns(flow.spans ?? [], order) }
+}
+
+interface Held {
+  readonly sp: FlowSpan
+  readonly steps: readonly string[]
+}
+
+const holds = (o: Held, s: Held): boolean => s.steps.every((id) => o.steps.includes(id))
+
+/**
+ * Each span's steps in reading order, and how deep it sits. Of two spans over the same
+ * steps, the one written first is the outer. Steps that are not steps of the flow are
+ * left out, and a span left with none is dropped, for a record nothing checked.
+ */
+function spanRuns(spans: readonly FlowSpan[], order: readonly string[]): SpanRun[] {
+  const at = new Map(order.map((id, i) => [id, i]))
+  const held = spans.map(
+    (sp): Held => ({
+      sp,
+      steps: order.filter((id) => sp.steps.includes(id)),
+    }),
+  )
+  const runs = held
+    .filter((s) => s.steps.length > 0)
+    .map((s, _, all) => ({
+      name: s.sp.name,
+      line: s.sp.line ?? null,
+      steps: s.steps,
+      depth: all.filter(
+        (o) =>
+          o !== s &&
+          holds(o, s) &&
+          (o.steps.length > s.steps.length || held.indexOf(o) < held.indexOf(s)),
+      ).length,
+    }))
+  const first = (r: SpanRun) => at.get(r.steps[0] ?? '') ?? 0
+  return runs.toSorted((a, b) => a.depth - b.depth || first(a) - first(b))
 }

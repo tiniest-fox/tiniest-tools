@@ -1,6 +1,6 @@
 import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
-import type { FlowShape } from '../record/flow.ts'
+import type { FlowShape, SpanRun } from '../record/flow.ts'
 import { flowGraph, stepKey } from '../record/flow.ts'
 import type { Claim, ClaimKind, Figure, Walkdown } from '../record/schema.ts'
 import { CLAIM_KINDS } from '../record/vocabulary.ts'
@@ -149,6 +149,8 @@ export interface FlowView {
   readonly shape: FlowShape
   /** How many steps are claims: the N of "Step n of N". */
   readonly numbered: number
+  /** The boxes drawn around runs of steps, outermost first. */
+  readonly spans: readonly SpanRun[]
 }
 
 /**
@@ -363,7 +365,13 @@ function flowView(claim: Claim): FlowView | null {
       },
     ]
   })
-  return { steps, hops: graph.hops, shape: graph.shape, numbered: claims.length }
+  return {
+    steps,
+    hops: graph.hops,
+    shape: graph.shape,
+    numbered: claims.length,
+    spans: graph.spans,
+  }
 }
 
 /** The claims a flow's steps and labels name, in reading order. */
@@ -398,7 +406,10 @@ function buildPage(b: Build, claim: Claim, at: At): void {
     if (typeof block === 'string') return { kind: 'markdown', text: block }
     if (block.type !== 'flow') return { kind: 'figure', figure: block, shown: shownOf(block) }
     // A second flow is refused by `check`; unchecked, every flow block draws the first.
-    return { kind: 'flow', flow: flow ?? { steps: [], hops: [], shape: 'rail', numbered: 0 } }
+    return {
+      kind: 'flow',
+      flow: flow ?? { steps: [], hops: [], shape: 'rail', numbered: 0, spans: [] },
+    }
   })
 
   b.pages.push({

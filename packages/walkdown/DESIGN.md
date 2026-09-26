@@ -241,6 +241,32 @@ instead, with no number. It keeps to the measure.
   a stop bar pinned over the column: a square per step, dashed for a step off the main
   line, ink-filled for the one being read, and `n of N · address` under it.
 
+**A span** is a scope some steps run inside, such as a transaction: a 1px solid `ink` box
+around the steps it holds, with no fill. Settled in the spans round
+(`.atelier/2026-09/flow-spans/2026-09-26-final/frame.tsx`) and built in
+`src/page/span.tsx`, with the map's boxes in `src/page/map.ts`. It holds a run of whole
+ranks, so a box never encloses a step it does not hold; `check` refuses a span with a gap,
+one holding one side of a fork, and two spans that partly overlap.
+
+- **The tab** breaks the box's top edge 8px in, on `ground`: the name in ink mono
+  `text-tag`, then `· line` in muted. The line is cut with an ellipsis first, then the
+  name.
+- **Rail and Split's column.** The box encloses whole steps, Rail's squares included, and
+  Rail's one rule runs straight through it. A step where a span opens keeps 24px above it
+  for the tab; one where a span closes keeps 8px below it. Every step keeps one left edge
+  however many boxes hold it.
+- **Nesting.** A span may sit inside another, 8px in, with its own tab, and the two may
+  share a first or last step: tops 24px apart, bottoms 8px apart, inner above outer.
+- **The map.** An outline box behind the span's stations, 6px further out per level so
+  two lanes and their boxes fit the 420px window. Its tab shows the name only, cut short
+  before the hops into the span's first rank. Room opens between ranks: 18px above a rank
+  for each span that opens on it, 10px below one for each that closes; hops turn and put
+  their labels in the plain 30px between. Loops and skip channels run outside every box.
+- **The phone stop bar.** A box around the span's squares inside the bar, and a line
+  under the caption, `in transaction › Document#save`, naming the spans that hold the
+  step being read.
+- **A fan with spans** draws as Split; a fan draws no span.
+
 **Fan** draws a flow whose start has a hop to every other step, with no other hop and no
 hop labelled: one value and everything that reads it. Settled in the fan round
 (`.atelier/2026-09/fan-out/2026-09-25-final/pinned-fan.tsx`) and built in
@@ -381,6 +407,9 @@ folded hunks drawn as rows that open.
 - **A fan in dark, a long value, and a fan on the top page.** The breaking edges and a
   run of boxed breaking rows were drawn in light only; a long value wraps over three lines
   in the 224px column and was left; only a fan in a drawer was drawn.
+- **Spans.** Dark mode, a span inside the expanded map and on the top page, a long name
+  on the map, a risk row's tint meeting an inner box, and a stop bar that wraps with a box
+  across the break were not drawn in the spans round.
 - **A `shift` in dark.** The sand tint and Before's hairline were drawn in light only.
 - **A long `shift` panel,** or one holding a list, was never drawn. Only #78's one to
   three sentences were.

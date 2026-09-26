@@ -99,7 +99,8 @@ function renderBlock(b: BodyBlock): string[] {
  * A flow's steps in reading order, each with its number, the branch it is reached by and
  * where it goes next. Rail, Split or Fan is said once, at the top, because the page draws
  * one of them from the same steps. A fan is its start, then its readers, unnumbered as
- * the page draws them; its hops all leave the start, so they are not listed.
+ * the page draws them; its hops all leave the start, so they are not listed. A fan with
+ * spans is drawn as Split, so a fan here has none.
  */
 function renderFlow(f: FlowView): string[] {
   const labels = f.steps.length - f.numbered
@@ -114,10 +115,29 @@ function renderFlow(f: FlowView): string[] {
     ]
   }
   const shape = f.shape === 'rail' ? 'a straight line, drawn as Rail' : 'branching, drawn as Split'
+  const spans = f.spans.length > 0 ? ` · ${count(f.spans.length, 'span')}` : ''
   const out = [
-    `Flow · ${count(f.numbered, 'step')}${labels > 0 ? ` · ${count(labels, 'label')}` : ''} · ${shape}`,
+    `Flow · ${count(f.numbered, 'step')}${labels > 0 ? ` · ${count(labels, 'label')}` : ''}${spans} · ${shape}`,
   ]
-  for (const s of f.steps) out.push(...nested(renderStep(s, f.numbered)))
+  /*
+   * A span is drawn as a box around its steps, so here it opens with `┌`, closes with `└`,
+   * and every line inside it carries a `│`: a step three boxes in reads three bars in.
+   */
+  let depth = 0
+  const bars = (): string => '│ '.repeat(depth)
+  for (const s of f.steps) {
+    for (const sp of f.spans.filter((x) => x.steps[0] === s.id)) {
+      out.push(`  ${bars()}┌ span ${sp.name}${sp.line === null ? '' : ` · ${sp.line}`}`)
+      depth += 1
+    }
+    for (const l of renderStep(s, f.numbered)) {
+      out.push(l === '' ? `  ${bars()}`.trimEnd() : `  ${bars()}${l}`)
+    }
+    for (const sp of f.spans.filter((x) => x.steps.at(-1) === s.id).toReversed()) {
+      depth -= 1
+      out.push(`  ${bars()}└ end of ${sp.name}`)
+    }
+  }
   return out
 }
 

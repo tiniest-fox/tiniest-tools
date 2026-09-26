@@ -1,3 +1,4 @@
+import type { FlowGraph } from './flow.ts'
 import { flowGraph, stepKey } from './flow.ts'
 import type { Problem } from './problems.ts'
 import { error } from './problems.ts'
@@ -107,9 +108,26 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn): Problem[] {
     }
     written.add(key)
   }
+  const names = new Set<string>()
+  for (const [i, span] of (flow.spans ?? []).entries()) {
+    if (names.has(span.name)) {
+      out.push(error(at(['spans', i, 'name']), `"${span.name}" is already a span of this flow`))
+    }
+    names.add(span.name)
+    const held = new Set<string>()
+    for (const [j, id] of span.steps.entries()) {
+      if (!steps.has(id)) {
+        out.push(error(at(['spans', i, 'steps', j]), `"${id}" is not a step of this flow`))
+      } else if (held.has(id)) {
+        out.push(error(at(['spans', i, 'steps', j]), `"${id}" is already in this span`))
+      }
+      held.add(id)
+    }
+  }
   // Reachability means something only once every step and hop end is real.
   if (out.length > 0) return out
-  const { unreachable } = flowGraph(flow)
+  const graph = flowGraph(flow)
+  const { unreachable } = graph
   const start = flow.steps[0]
   if (unreachable.length > 0) {
     out.push(
@@ -118,6 +136,57 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn): Problem[] {
         `no hop from the start, "${start === undefined ? '' : stepKey(start)}", reaches ${unreachable.map((id) => `"${id}"`).join(', ')}`,
       ),
     )
+  }
+  return [...out, ...spanProblems(flow, graph, at)]
+}
+
+/**
+ * Spans the page can draw as boxes: each a run of whole ranks in reading order, and any
+ * two either nested or apart. A box on the map is a rectangle, so a span holding one
+ * side of a fork would enclose the other side too.
+ */
+function spanProblems(flow: Flow, graph: FlowGraph, at: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  const spans = flow.spans ?? []
+  const index = new Map(graph.order.map((id, i) => [id, i]))
+  const rankOf = (id: string) => graph.rank.get(id) ?? 0
+  for (const [i, span] of spans.entries()) {
+    const run = graph.order.filter((id) => span.steps.includes(id))
+    const from = index.get(run[0] ?? '') ?? 0
+    const between = graph.order.slice(from, from + run.length)
+    const gap = between.find((id) => !span.steps.includes(id))
+    const lo = Math.min(...run.map(rankOf))
+    const hi = Math.max(...run.map(rankOf))
+    const beside = graph.order.find(
+      (id) => !span.steps.includes(id) && rankOf(id) >= lo && rankOf(id) <= hi,
+    )
+    if (gap !== undefined) {
+      out.push(
+        error(
+          at(['spans', i, 'steps']),
+          `"${gap}" comes between the steps of the span "${span.name}" in reading order, so the span has to hold it too`,
+        ),
+      )
+    } else if (beside !== undefined) {
+      out.push(
+        error(
+          at(['spans', i, 'steps']),
+          `"${beside}" is drawn beside the steps of the span "${span.name}" on the map, so the span has to hold it too`,
+        ),
+      )
+    }
+  }
+  for (const [j, b] of spans.entries()) {
+    for (const a of spans.slice(0, j)) {
+      const shared = b.steps.filter((id) => a.steps.includes(id)).length
+      if (shared === 0 || shared === a.steps.length || shared === b.steps.length) continue
+      out.push(
+        error(
+          at(['spans', j]),
+          `the span "${b.name}" partly overlaps "${a.name}": one has to hold the other whole, or they share no step`,
+        ),
+      )
+    }
   }
   return out
 }

@@ -9,6 +9,7 @@ import { layoutMap, panBounds, pinnedHeight, STATION } from './map.ts'
 import { hoverOf, Label, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { Chevron, ClaimRow, Evidence, KindWord, Shown, useLeaf } from './row.tsx'
+import { nest, SpanBox, SpanTab, stepInset, stepPad } from './span.tsx'
 
 /*
  * A flow block, as the flow round picked it (`.atelier/2026-09/flow/2026-09-25-final/
@@ -19,8 +20,9 @@ import { Chevron, ClaimRow, Evidence, KindWord, Shown, useLeaf } from './row.tsx
  *
  * Every claim step is a row that opens its claim's page, or shows a leaf's markdown in
  * place, as any row does. A label step (`label.tsx`) is words with no number, which open
- * a claim only when they name one. The order, the numbers and which hops are loops come from the view model,
- * so `read` prints the same ones.
+ * a claim only when they name one. A span is a box around the steps it holds, on Rail,
+ * the map, the reading column and the stop bar (`span.tsx`). The order, the numbers and
+ * which hops are loops come from the view model, so `read` prints the same ones.
  */
 
 const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`
@@ -58,9 +60,14 @@ export function FlowBlock({
   )
 }
 
+/** Room a box takes over the step it opens on, and under the one it closes on. */
+const BOX_TOP = 24
+const BOX_FOOT = 8
+
 /**
  * A straight flow: every step in full on a numbered rail. A label step sits on the rail
- * with a small square and no number, and opens nothing unless it names a claim.
+ * with a small square and no number, and opens nothing unless it names a claim. The rail's
+ * one rule runs from the first square to the last, straight through any span's boxes.
  */
 function Rail({
   flow,
@@ -71,41 +78,58 @@ function Rail({
   current: string | null
   onOpen: OpenPage
 }) {
+  const first = flow.steps[0]?.id
+  const last = flow.steps.at(-1)?.id
+  const opens = flow.spans.filter((sp) => sp.steps[0] === first).length
+  const closes = flow.spans.filter((sp) => sp.steps.at(-1) === last).length
+  const pad = stepInset(flow.spans, 0)
   return (
-    <div className="relative max-w-measure">
-      <div className="absolute top-3 bottom-3 left-4 border-l border-rule-strong" />
-      {flow.steps.map((s) => (
-        <div key={s.id} className="relative flex">
-          <div className="flex w-8 shrink-0 justify-center pt-3">
-            {s.n === null ? (
-              <span className="mt-2 h-2 w-2 border border-rule-strong bg-ground" />
-            ) : (
-              <span className="flex h-6 min-w-6 items-center justify-center border border-rule-strong bg-ground px-1 font-mono text-tag">
-                {s.n}
-              </span>
-            )}
-          </div>
-          <div data-step={s.id} className="flex min-w-0 flex-1">
-            {s.row !== null ? (
-              <ClaimRow
-                row={s.row}
-                current={s.row.opens !== null && s.row.opens === current}
-                onOpen={onOpen}
-                rule={false}
-              />
-            ) : (
-              s.label !== null && (
-                <LabelStep
-                  label={s.label}
-                  current={current}
+    <div className="relative flex max-w-measure flex-col">
+      <div
+        className="absolute border-l border-rule-strong"
+        style={{ left: pad + 16, top: 12 + BOX_TOP * opens, bottom: 12 + BOX_FOOT * closes }}
+      />
+      {nest(
+        flow.steps,
+        flow.spans,
+        (sp, inner) => (
+          <SpanBox key={sp.name} span={sp}>
+            {inner}
+          </SpanBox>
+        ),
+        (s, held) => (
+          <div key={s.id} className="relative flex" style={stepPad(flow.spans, held)}>
+            <div className="flex w-8 shrink-0 justify-center pt-3">
+              {s.n === null ? (
+                <span className="mt-2 h-2 w-2 border border-rule-strong bg-ground" />
+              ) : (
+                <span className="flex h-6 min-w-6 items-center justify-center border border-rule-strong bg-ground px-1 font-mono text-tag">
+                  {s.n}
+                </span>
+              )}
+            </div>
+            <div data-step={s.id} className="flex min-w-0 flex-1">
+              {s.row !== null ? (
+                <ClaimRow
+                  row={s.row}
+                  current={s.row.opens !== null && s.row.opens === current}
                   onOpen={onOpen}
-                  className="py-3 pr-2 pl-3"
+                  rule={false}
                 />
-              )
-            )}
+              ) : (
+                s.label !== null && (
+                  <LabelStep
+                    label={s.label}
+                    current={current}
+                    onOpen={onOpen}
+                    className="py-3 pr-2 pl-3"
+                  />
+                )
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        ),
+      )}
     </div>
   )
 }
@@ -277,6 +301,25 @@ function Wires({ map, lit }: { map: MapLayout; lit: string | null }) {
   )
 }
 
+/**
+ * The spans' boxes, under the hops and stations: an outline with no fill, and a tab with
+ * the name only, cut short before it reaches a hop into the span.
+ */
+function Frames({ map }: { map: MapLayout }) {
+  return map.frames.map((f) => (
+    <div
+      key={f.name}
+      data-span={f.name}
+      style={{ left: f.x, top: f.y, width: f.w, height: f.h }}
+      className="pointer-events-none absolute border border-ink"
+    >
+      <div className="absolute -top-2 left-2 flex" style={{ maxWidth: f.tab }}>
+        <SpanTab name={f.name} line={null} />
+      </div>
+    </div>
+  ))
+}
+
 /** A square button in a corner of the map's window. */
 function MapButton({
   label,
@@ -365,6 +408,7 @@ function FlowMap({
         style={{ transform: `translate(${off.x}px, ${off.y}px)`, width: map.w, height: map.h }}
         className={`absolute top-0 left-0 ${drag === null ? 'transition-transform duration-300 ease-out' : ''}`}
       >
+        <Frames map={map} />
         <Wires map={map} lit={lit} />
         {map.stations.map((s) => (
           <StationBox key={s.id} station={s} lit={s.id === lit} moved={moved} onGo={onGo} />
@@ -576,7 +620,11 @@ function Onward({
   )
 }
 
-/** On a phone the map gives way to a bar of step numbers pinned over the column. */
+/**
+ * On a phone the map gives way to a bar of step numbers pinned over the column. A span is
+ * a box around its squares, and a line under the caption names the spans holding the step
+ * being read, outermost first.
+ */
 function StopBar({
   flow,
   lanes,
@@ -589,24 +637,43 @@ function StopBar({
   onGo: (id: string) => void
 }) {
   const at = flow.steps.find((s) => s.id === lit)
+  const within = flow.spans.filter((sp) => lit !== null && sp.steps.includes(lit))
   return (
     <div data-stop-bar className="sticky top-0 z-10 -mx-4 border-b border-rule bg-ground px-4 py-2">
-      <div className="flex flex-wrap gap-1">
-        {flow.steps.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => onGo(s.id)}
-            aria-label={s.n === null ? s.id : `Step ${s.n}, ${s.id}`}
-            className={`flex h-7 min-w-7 cursor-pointer items-center justify-center border font-mono text-tag ${s.id === lit ? 'border-ink bg-ink text-ground' : (lanes.get(s.id) ?? 0) > 0 ? 'border-dashed border-rule-strong' : 'border-rule-strong'}`}
-          >
-            {s.n ?? '·'}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-1">
+        {nest(
+          flow.steps,
+          flow.spans,
+          (sp, inner) => (
+            <span
+              key={sp.name}
+              data-span={sp.name}
+              className="flex flex-wrap items-center gap-1 border border-ink p-0.5"
+            >
+              {inner}
+            </span>
+          ),
+          (s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => onGo(s.id)}
+              aria-label={s.n === null ? s.id : `Step ${s.n}, ${s.id}`}
+              className={`flex h-7 min-w-7 cursor-pointer items-center justify-center border font-mono text-tag ${s.id === lit ? 'border-ink bg-ink text-ground' : (lanes.get(s.id) ?? 0) > 0 ? 'border-dashed border-rule-strong' : 'border-rule-strong'}`}
+            >
+              {s.n ?? '·'}
+            </button>
+          ),
+        )}
       </div>
       {at !== undefined && (
         <div className="mt-1.5 truncate font-mono text-tag text-muted">
           {at.n === null ? at.id : `${at.n} of ${flow.numbered} · ${at.id}`}
+        </div>
+      )}
+      {within.length > 0 && (
+        <div className="truncate font-mono text-tag text-muted">
+          in {within.map((sp) => sp.name).join(' › ')}
         </div>
       )}
     </div>
@@ -646,18 +713,28 @@ function Split({
   const steps = (
     <div ref={column} className="flex min-w-0 flex-1 flex-col gap-8 pb-[30vh]">
       {phone && <StopBar flow={flow} lanes={lanes} lit={lit} onGo={onGo} />}
-      {flow.steps.map((s) => (
-        <StepView
-          key={s.id}
-          step={s}
-          of={flow.numbered}
-          joins={joins}
-          reading={s.id === lit}
-          current={current}
-          onOpen={onOpen}
-          onGo={onGo}
-        />
-      ))}
+      {nest(
+        flow.steps,
+        flow.spans,
+        (sp, inner) => (
+          <SpanBox key={sp.name} span={sp} gap="gap-8">
+            {inner}
+          </SpanBox>
+        ),
+        (s, held) => (
+          <div key={s.id} style={stepPad(flow.spans, held)}>
+            <StepView
+              step={s}
+              of={flow.numbered}
+              joins={joins}
+              reading={s.id === lit}
+              current={current}
+              onOpen={onOpen}
+              onGo={onGo}
+            />
+          </div>
+        ),
+      )}
     </div>
   )
   return (

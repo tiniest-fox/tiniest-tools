@@ -56,4 +56,4 @@ changes; a test fails until it has.
 
 `fixtures/orkestra-ts-78/` is the walkdown of orkestra-ts pull request #78, commit
 `291b2ffe`. `fixtures/orkestra-ts-91/` is invented: a flow that forks, joins
-and loops, a fan and label steps, with no code, built against this repository (`--repo .`). The tests read both.
+and loops, a fan, label steps and nested spans, with no code, built against this repository (`--repo .`). The tests read both.

@@ -210,6 +210,34 @@ const LabelStep = z
 /** A flow step: a supporting claim's id, or a label. */
 export type FlowStep = z.infer<typeof LabelStep> | string
 
+const Span = z
+  .strictObject({
+    name: z
+      .string()
+      .describe(
+        'What the scope is, a word or two: `transaction`, `Document#save`. Drawn in mono on a tab in the box’s top edge. No other span of the flow may use it.',
+      ),
+    line: z
+      .string()
+      .optional()
+      .describe(
+        'A short line after the name on the tab: `logidze.meta set`. The map’s tab drops it, and a long one is cut short with an ellipsis.',
+      ),
+    steps: z
+      .array(z.string())
+      .min(1)
+      .describe(
+        'The steps it holds, each named as a hop names one: a run of steps next to each other in reading order, with nothing between them left out. On a map it holds whole ranks, so a step drawn beside one it holds is held too: a span cannot hold one side of a fork and not the other.',
+      ),
+  })
+  .meta({
+    title: 'Span',
+    description:
+      'A scope some steps of a flow run inside, such as a database transaction: drawn as a box around them, named on a tab. A span may sit inside another, and the two may share a first or last step; spans that only partly overlap are refused.',
+  })
+
+export type FlowSpan = z.infer<typeof Span>
+
 const Flow = z
   .strictObject({
     type: z.literal('flow').describe(FIGURE_TYPE),
@@ -225,11 +253,17 @@ const Flow = z
       .describe(
         'The arrows between steps. Leave them out and the steps are joined in the order listed. Every step has to be reachable from the start; no hop joins a step to itself, and none is written twice.',
       ),
+    spans: z
+      .array(Span)
+      .optional()
+      .describe(
+        'Scopes over runs of steps, each drawn as a box around the steps it holds: a transaction, a lock, a request. A span that holds another is drawn around it; of two that hold the same steps, the one written first is drawn outside. A flow shaped as a fan that has spans is drawn as a map.',
+      ),
   })
   .meta({
     title: 'flow',
     description:
-      'A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail. A flow whose first step has a hop to every other step, with no hop anywhere else and no hop labelled, is drawn as a fan: one value and everything that reads it, the start pinned beside its readers, which are unnumbered and in the order written; a `breaking` reader is one the value damages. Anything else is drawn as a map beside the steps. A claim has at most one flow.',
+      'A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail. A flow whose first step has a hop to every other step, with no hop anywhere else and no hop labelled, is drawn as a fan: one value and everything that reads it, the start pinned beside its readers, which are unnumbered and in the order written; a `breaking` reader is one the value damages. Anything else, and a fan with `spans`, is drawn as a map beside the steps. A claim has at most one flow.',
   })
 
 const FIGURE_LIST = [BeforeAfter, Shift, Excerpt, Table, Image, Flow] as const

@@ -296,7 +296,7 @@ Written as a fence: ```` ```yaml image ````.
 
 ### flow
 
-A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail. A flow whose first step has a hop to every other step, with no hop anywhere else and no hop labelled, is drawn as a fan: one value and everything that reads it, the start pinned beside its readers, which are unnumbered and in the order written; a `breaking` reader is one the value damages. Anything else is drawn as a map beside the steps. A claim has at most one flow.
+A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail. A flow whose first step has a hop to every other step, with no hop anywhere else and no hop labelled, is drawn as a fan: one value and everything that reads it, the start pinned beside its readers, which are unnumbered and in the order written; a `breaking` reader is one the value damages. Anything else, and a fan with `spans`, is drawn as a map beside the steps. A claim has at most one flow.
 
 Written as a fence: ```` ```yaml flow ````.
 
@@ -304,6 +304,7 @@ Written as a fence: ```` ```yaml flow ````.
 |---|---|---|
 | `steps` | list of one of text, [Label step](#label-step) | The steps, in order: each the id of one of this claim’s own supporting claims, once, or a label step. The first is the start. Supporting claims left out are drawn after the body, under “Not in the flow”. |
 | `hops` | list of [Hop](#hop) *(optional)* | The arrows between steps. Leave them out and the steps are joined in the order listed. Every step has to be reachable from the start; no hop joins a step to itself, and none is written twice. |
+| `spans` | list of [Span](#span) *(optional)* | Scopes over runs of steps, each drawn as a box around the steps it holds: a transaction, a lock, a request. A span that holds another is drawn around it; of two that hold the same steps, the one written first is drawn outside. A flow shaped as a fan that has spans is drawn as a map. |
 
 ### Side
 
@@ -333,3 +334,13 @@ An arrow from one step of a flow to another.
 | `from` | text | The step the hop leaves: one of this flow’s `steps`, by its claim id or a label step’s `label`. |
 | `to` | text | The step the hop reaches, named as `from` names one. A hop back to a step on the way to `from` is a loop, drawn dashed. |
 | `label` | text *(optional)* | A word or two for the branch: `artifact`, `send back`. Written on the arrow, and on the step it leads to. |
+
+### Span
+
+A scope some steps of a flow run inside, such as a database transaction: drawn as a box around them, named on a tab. A span may sit inside another, and the two may share a first or last step; spans that only partly overlap are refused.
+
+| field | type | description |
+|---|---|---|
+| `name` | text | What the scope is, a word or two: `transaction`, `Document#save`. Drawn in mono on a tab in the box’s top edge. No other span of the flow may use it. |
+| `line` | text *(optional)* | A short line after the name on the tab: `logidze.meta set`. The map’s tab drops it, and a long one is cut short with an ellipsis. |
+| `steps` | list of text | The steps it holds, each named as a hop names one: a run of steps next to each other in reading order, with nothing between them left out. On a map it holds whole ranks, so a step drawn beside one it holds is held too: a span cannot hold one side of a fork and not the other. |

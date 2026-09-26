@@ -23,18 +23,24 @@ function flowOf(id: string): FlowView {
 }
 
 /** A flow written here, ranked as the view model ranks one. */
-function invented(steps: string[], hops: [string, string, string?][]): FlowView {
+function invented(
+  steps: string[],
+  hops: [string, string, string?][],
+  spans: { name: string; steps: string[] }[] = [],
+): FlowView {
   const graph = flowGraph({
     type: 'flow',
     steps,
     hops: hops.map(([from, to, label]) =>
       label === undefined ? { from, to } : { from, to, label },
     ),
+    spans,
   })
   return {
     shape: graph.shape,
     numbered: graph.order.length,
     hops: graph.hops,
+    spans: graph.spans,
     steps: graph.order.map((id, i) => ({
       id,
       label: null,
@@ -67,7 +73,8 @@ describe('Split’s map', () => {
     const mid = at.get('route.questions')?.x
     for (const id of ['route.turn', 'route.parse', 'route.next'])
       assert.equal(at.get(id)?.x, mid, id)
-    assert.equal(map.h, 6 * STATION.h + 5 * 30)
+    // Six ranks, with 18px over the two where a span opens and 10px under the one where two close.
+    assert.equal(map.h, 6 * STATION.h + 5 * 30 + 2 * 18 + 2 * 10)
   })
 
   it('draws a label step as a station with no number, titled by its words', () => {
@@ -179,6 +186,95 @@ describe('Split’s map', () => {
       into.map((w) => w.head),
       [true, false],
     )
+  })
+
+  it('draws a span as a box round its stations, nested ones inside, the loop outside both', () => {
+    const map = layoutMap(
+      invented(
+        ['open', 'check', 'flag', 'skip', 'save', 'commit'],
+        [
+          ['open', 'check'],
+          ['check', 'flag', 'text changed'],
+          ['check', 'skip', 'unchanged'],
+          ['flag', 'save'],
+          ['skip', 'save'],
+          ['save', 'commit'],
+          ['commit', 'open', 'again'],
+        ],
+        [
+          { name: 'transaction', steps: ['open', 'check', 'flag', 'skip', 'save'] },
+          { name: 'Document#save', steps: ['check', 'flag', 'skip', 'save'] },
+        ],
+      ),
+    )
+    const at = new Map(map.stations.map((s) => [s.id, s]))
+    const [outer, inner] = map.frames
+    assert.deepEqual(
+      map.frames.map((f) => [f.name, f.depth]),
+      [
+        ['transaction', 0],
+        ['Document#save', 1],
+      ],
+    )
+    assert.ok(outer !== undefined && inner !== undefined)
+    // Each box is 6px further out per level, and every station it holds is inside it.
+    const flag = at.get('flag')
+    const skip = at.get('skip')
+    const commit = at.get('commit')
+    assert.ok(flag !== undefined && skip !== undefined && commit !== undefined)
+    assert.equal(inner.x, flag.x - 6)
+    assert.equal(outer.x, flag.x - 12)
+    assert.equal(inner.x + inner.w, skip.x + STATION.w + 6)
+    assert.equal(outer.x, 0)
+    for (const id of ['open', 'check', 'flag', 'skip', 'save']) {
+      const s = at.get(id)
+      assert.ok(s !== undefined && s.y > outer.y && s.y + STATION.h < outer.y + outer.h, id)
+    }
+    // Both close on `save`: the inner bottom 8px above the outer, and COMMIT below both.
+    assert.equal(outer.y + outer.h - (inner.y + inner.h), 8)
+    assert.ok(commit.y > outer.y + outer.h)
+    // The gap over `check`, where the inner box opens, grows by 18px for its tab.
+    const open = at.get('open')
+    const check = at.get('check')
+    assert.ok(open !== undefined && check !== undefined)
+    assert.equal(check.y - (open.y + STATION.h), 30 + 18)
+    assert.equal(open.y, 18)
+    // The loop runs 14px outside the outer box, not along it.
+    const loop = map.wires.find((w) => w.back)
+    assert.match(loop?.d ?? '', /H-14 /)
+    // The tab stops short of the hop into `check`, which enters it at its middle.
+    assert.ok(inner.x + 8 + inner.tab < check.x + STATION.w / 2)
+  })
+
+  it('turns a fork and writes its labels above the tab of a box that opens on its branches', () => {
+    const map = layoutMap(
+      invented(
+        ['a', 'b', 'c', 'd'],
+        [
+          ['a', 'b', 'yes'],
+          ['a', 'c', 'no'],
+          ['b', 'd'],
+          ['c', 'd'],
+        ],
+        [{ name: 'both', steps: ['b', 'c'] }],
+      ),
+    )
+    const a = map.stations.find((s) => s.id === 'a')
+    const [box] = map.frames
+    assert.ok(a !== undefined && box !== undefined)
+    for (const w of map.wires.filter((x) => x.from === 'a')) {
+      // The tab straddles the box's top edge, 8px above it at most.
+      assert.ok(w.ly > a.y + STATION.h && w.ly + 8 < box.y - 8, `${w.label} at ${w.ly}`)
+      assert.match(w.d, new RegExp(`V${w.ly} `))
+    }
+  })
+
+  it('leaves a map with no spans as it was', () => {
+    const map = layoutMap(flowOf('drawer:route.gate'))
+    assert.deepEqual(map.frames, [])
+    assert.equal(map.stations.find((s) => s.id === 'the filed document')?.y, 0)
+    const ranks = Math.max(...map.stations.map((s) => s.rank)) + 1
+    assert.equal(map.h, ranks * STATION.h + (ranks - 1) * 30)
   })
 
   it('shrinks the pinned window to a short map', () => {
