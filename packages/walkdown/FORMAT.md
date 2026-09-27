@@ -20,6 +20,10 @@ figure whose text holds a line of three backticks opens with four.
 Where a paragraph lists things, write them as a bulleted list, one to a line, in any
 markdown: a body, a `line`, a caption, a table cell.
 
+Aim for about three figures in a record, not counting the header. The one that tells
+the change best goes in full in the central claim’s body, on the top page; any other
+figure has to earn its place.
+
 ## Example
 
 ```

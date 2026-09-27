@@ -13,7 +13,9 @@ it: the record names hunks by id, and the tool takes the code from git.
 
 Every field, every figure and an annotated example record folder are in
 `references/format.md`, beside this file. `walkdown reference` prints the same fields
-from the installed tool, so trust it where the two differ.
+from the installed tool, so trust it where the two differ. A proposed shape for each kind
+of change is beside it too: `references/fix.md`, `references/feature.md` and
+`references/refactor.md`.
 
 ## Why a walkdown exists
 
@@ -25,12 +27,22 @@ what someone who had been hands-on would know.
 - **Progressive disclosure.** A reader goes only as deep as they need. The top page and
   the drawers that open from it carry everything important. Each level deeper adds
   specifics, and never teaches something critical that belonged higher up.
-- **Figures over prose.** Draw whatever can be drawn, in the simplest figure that carries
-  it: everything that needs conveying and nothing extra. A `shift` for what the change
+- **Figures over prose, and few of them.** Draw what prose would carry worse, in the
+  simplest figure that carries it: everything that needs conveying and nothing extra. A
+  `shift` for what the change
   moved, a `before-after` for one text as it was and as it is, an `excerpt` for source
   text with its provenance, a `snippet` for the code doing the work, by hunk id and with
   claims beside its lines, a `table` for things to compare, an `image` for a screenshot
   or a drawing, a `flow` for a value followed through steps, with each step's code.
+- **About three figures in a record.** The header on the top page does not count. A
+  record with many figures shows off the format rather than explaining the change: the
+  reader cannot tell which one matters. Lenses, payloads, spans and the rest stay unused
+  unless the explanation needs them. Past three, each figure has to earn its place.
+- **The telling figure goes on the top page.** One figure explains the change better
+  than any other, often a flow with `before` and `after` lenses. It goes in full in the
+  central claim's body, so it is on the first screen with nothing to click. The header
+  already carries the motivation and a sentence each of before and after, as a pull
+  request does, so the body is for what goes deeper.
 - **Lists as lists.** Where a paragraph lists things, such as the surfaces a change
   touches or the cases a guard covers, write them as a bulleted list, one to a line. This
   holds in any markdown: a body, a claim's `line`, a caption, a table cell. `check` does
@@ -76,6 +88,17 @@ central claim's `questions:`. The page never shows it; the crit reads it.
 ### 3. Shape
 
 Propose the tree of claims, with the same wait. One record covers one merged commit.
+
+Start from the reference for the change's kind: `references/fix.md`,
+`references/feature.md` or `references/refactor.md`, the same kind as the central claim's
+`change`. Each proposes a shape; bend it to the change. A change that is none of the three,
+or that one of them fits badly, takes its own shape from the agreed questions and leaves
+`change` out if it is none of them.
+
+Propose the shape as a markdown outline in chat, before writing any file: the telling
+figure and its type, each claim's title with its kind and figure type, and the hunks and
+line ranges each code form draws. Add a mermaid sketch where a flow's steps and forks
+are easier to agree as a picture.
 
 - Each independent change in the commit is a top-level claim, and the central claim says
   why they shipped together.

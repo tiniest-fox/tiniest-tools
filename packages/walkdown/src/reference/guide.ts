@@ -69,6 +69,10 @@ export function guide(): string {
     '',
     LAYOUT,
     '',
+    'Aim for about three figures in a record, not counting the header. The one that tells',
+    'the change best goes in full in the central claim’s body, on the top page; any other',
+    'figure has to earn its place.',
+    '',
     '## Example',
     '',
     ...fenced(
