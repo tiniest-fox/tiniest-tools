@@ -71,6 +71,32 @@ function rejoining(commit: string, flow: Record<string, unknown>): LooseRecord {
   }
 }
 
+/** A top claim whose flow is a fan: `o` hands its value to `r1`, `r2` and `r3`. */
+function fanning(commit: string, flow: Record<string, unknown>): LooseRecord {
+  const readers = ['r1', 'r2', 'r3']
+  return {
+    ...minimalRecord(commit),
+    body: [
+      {
+        type: 'flow',
+        steps: ['o', ...readers],
+        hops: readers.map((to) => ({ from: 'o', to })),
+        ...flow,
+      },
+    ],
+    claims: ['o', ...readers].map((id) => ({ id, title: `Step ${id}`, line: 'Reads it.' })),
+  }
+}
+
+/** A fan lens over every reader, whose payload reaches `r1` and `r3` only. */
+const fanLensed = (lens: Record<string, unknown> = {}) =>
+  written(
+    fanning(ZERO_SHA, {
+      lenses: [{ name: 'two', steps: ['r1', 'r2', 'r3'], payload: 'payloads/p.yaml', ...lens }],
+    }),
+    { 'payloads/p.yaml': { stages: [{ step: 'r1' }, { step: 'r3' }] } },
+  )
+
 /** The record written, with each payload file beside its `index.md`. */
 function written(record: LooseRecord, files: Record<string, unknown> = {}): string {
   const folder = writeRecord(tmpDir('lens'), record)
@@ -221,6 +247,17 @@ describe('lenses and payloads in check', () => {
     ])
   })
 
+  it('on a fan, refuses a lens listing hops that leaves out the hop from the start to a stage', () => {
+    assert.deepEqual(errors(fanLensed({ hops: [{ from: 'o', to: 'r1' }] })), [
+      'payloads/p.yaml:3  stages[1].step: "o" → "r3" is not a hop of the lens "two", which carries this payload',
+    ])
+    const both = [
+      { from: 'o', to: 'r1' },
+      { from: 'o', to: 'r3' },
+    ]
+    assert.deepEqual(errors(fanLensed({ hops: both })), [])
+  })
+
   it('refuses a stage outside its lens, at its line in the payload file', () => {
     const payload = { stages: [{ step: 'a' }, { step: 'd' }] }
     const found = errors(lensed(payload))
@@ -344,6 +381,13 @@ describe('lenses and payloads in the view model', () => {
       assert.equal(lens.start, 'x')
       assert.deepEqual(lens.ends, ['e'])
     }
+  })
+
+  it('lights a fan lens’s hops from the start to each reader its payload reaches, and no other', () => {
+    const lens = at(flowOf(fanLensed()).lenses, 0)
+    // `r2` is lit, but the payload never reaches it, so the hop to it stays faded.
+    assert.deepEqual(lens.steps, ['o', 'r1', 'r2', 'r3'])
+    assert.deepEqual([...lens.hops], ['o\nr1', 'o\nr3'])
   })
 
   it('lights every hop of the whole flow’s lens, whatever its payload takes', () => {
