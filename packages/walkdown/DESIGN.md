@@ -174,8 +174,49 @@ words are in `GLOSSARY.md`. From the top:
 5. In a drawer, the prev and next cells.
 
 **A claim row** is a button the full width of the measure on a hairline `border-t`: a
-typed claim's kind, its address, a semibold title, its line, its evidence, and a chevron.
-Hover and the row whose drawer is open sit on `raised`, or a typed row's deeper tint.
+typed claim's kind, its address, a semibold title, its line, its evidence, then its
+preview, then a chevron. Hover and the row whose drawer is open sit on `raised`, or a
+typed row's deeper tint. It is one component (`ClaimRow`, `src/page/row.tsx`) wherever a
+claim is drawn: a page's rows, Rail's steps, a fan's readers and Split's column. Each place
+keeps its own frame around it; map stations are not rows. Settled in the claim-row round
+(`.atelier/2026-09/claim-row/2026-09-26-final/lead-and-strip.tsx`). The chevron is the
+only open affordance, in every place: right for a drawer, down for a leaf, none for a
+leaf with nothing to show.
+
+**The preview** is the drawer's figures drawn small, right of the text. The **lead** is
+144×92, the drawer's most telling figure by rank: flow, before-after, shift, code,
+excerpt, image, table. The rest follow in the order the drawer draws them, the claim's
+code last, as 70×46 **tiles** under the lead, 4px apart. Three figures in all; from four,
+a hairline `+n` tile in muted `text-tag` takes the second tile's place. A row whose drawer
+has no figure has no preview, and its text takes the width. The row is its own container:
+under `@md` (448px) the lead gives way to the **strip**, every figure a 44×30 tile under
+the line and before the evidence, as a 390px phone draws it, and so does a fan's reader or
+a narrow drawer. `read` prints the desk's preview, `preview: flow · table · +2`.
+
+**A thumbnail** (`src/page/thumb.tsx`) is a 1px `rule` box on `ground`, drawn from the
+figure's own numbers, as the thumbnails round settled it
+(`.atelier/2026-09/thumbnails/2026-09-26-final/lettered-v2.tsx`). A part carries up to six
+letters in 7px mono, ink or muted, wherever its box holds them, and none where it does not.
+
+- **Flow:** its real steps, hops, forks, loops and spans, compact and centred, ranks at
+  most 22px apart. Split takes its lanes and ranks from the map's layout; Rail is squares
+  on a rule; a fan is its start left of its readers. Boxes are 1px ink; a loop is dashed
+  `rule-strong`; a span is a 1px ink box; a breaking reader and the edge into it take the
+  breaking tint and hue. A step's letters are its address's last dotted part.
+- **Table:** columns as wide as their longest cell (60 characters at most), every cell a
+  `rule-strong` bar as long as its text, rows at most 6px, headings cut in muted uppercase.
+- **Before-after:** two hairline panes with each side's byte count over it when its
+  whitespace is shown, the real text, and a changed stretch in the side's hue. **Excerpt**
+  is one such pane on `raised`; **shift** two, After on the sand tint with no edge.
+  Too narrow to read, a line is a bar as long as it.
+- **Code:** a row per file, its letters, then one bar growing with the square root of its
+  changed lines, added then removed, in `added-bg` and `removed-bg` outlined in the hues
+  at 60%. A file's letters are its base name less the words every file in the drawer
+  starts or ends with, cut to six; files that still collide take three letters of their
+  nearest differing directory (`sys/docume`), or their words' initials in one directory.
+- **Image:** the image itself, shrunk to fit.
+
+A thumbnail carries `data-thumb`, never `data-figure`, which `walkdown audit` shoots.
 
 **Evidence** counts every claim beneath the row, at any depth, by kind: one icon per kind
 in its hue, in the order of [Claim kinds](#claim-kinds) with plain last, and a number only
@@ -230,14 +271,13 @@ instead, with no number. It keeps to the measure.
   when the map does not fit) centres the step being read. **Expand** (top-right) opens the
   map over the whole page, or the whole drawer under its header; a station click there
   closes it and scrolls.
-- **A step** in the column reads `Step n of N · address`, with a typed step's kind
-  before the address, the branch label it is reached by, then its title, line, evidence
-  and `Open ›`, then where it goes next: `to step n`, `back to step n` for a loop, with
-  the hop's label in ink, and a hop to a label step names the label. A label step in the
-  column has no `Step n of N` line, only the branch it is reached by, if any. A typed step
-  sits on its kind's tint whole. A leaf step reads
-  `Show ⌄` and `Hide ⌃` where others read `Open ›`, and its markdown opens under it in
-  the column. Stations and the stop bar carry no kind.
+- **A step** in the column is the claim row with no inset of its own, its address line
+  reading `Step n of N · kind · address` and then the branch label it is reached by,
+  then where it goes next: `to step n`, `back to step n` for a loop, with the hop's label
+  in ink, and a hop to a label step names the label. A label step in the column has no
+  `Step n of N` line, only the branch it is reached by, if any. A typed step sits on its
+  kind's tint whole. A leaf step's markdown opens under it in the column. Stations and
+  the stop bar carry no kind.
 - **On a phone** — the flow's own box under 640px, not the viewport — the map gives way to
   a stop bar pinned over the column: a square per step, dashed for a step off the main
   line, ink-filled for the one being read, and `n of N · address` under it.
@@ -424,5 +464,8 @@ folded hunks drawn as rows that open.
 - **A `shift` in dark.** The sand tint and Before's hairline were drawn in light only.
 - **A long `shift` panel,** or one holding a list, was never drawn. Only #78's one to
   three sentences were.
+- **Thumbnails in dark,** and the code bars' tints outlined in green and red, were drawn
+  in light only. Shift, excerpt and image thumbnails were built from their content with
+  no round, and the lead's `@md` breakpoint was chosen in the build; both want a look.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

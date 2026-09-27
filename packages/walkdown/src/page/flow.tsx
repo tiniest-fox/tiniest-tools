@@ -1,15 +1,14 @@
 import type { RefObject } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
-import type { FlowView, Row, Step } from '../view/model.ts'
+import type { FlowView, Step } from '../view/model.ts'
 import { Fan } from './fan.tsx'
 import { Icon } from './glyphs.tsx'
 import { LabelStep } from './label.tsx'
 import type { MapLayout, Offset, Station } from './map.ts'
 import { layoutMap, panBounds, pinnedHeight, STATION } from './map.ts'
-import { MarkdownView } from './markdown.tsx'
-import { hoverOf, Label, Rich, tintOf } from './rich.tsx'
+import { Label, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
-import { Chevron, ClaimRow, Evidence, KindWord, Shown, useLeaf } from './row.tsx'
+import { ClaimRow } from './row.tsx'
 import { nest, SpanBox, SpanTab, stepInset, stepPad } from './span.tsx'
 
 /*
@@ -478,10 +477,10 @@ function StationBox({
 }
 
 /**
- * A step in Split's reading column: "Step n of N", its kind and address and the branch it
- * is reached by, then the row that opens it, then where it goes next. The step being read
+ * A step in Split's reading column: the claim row, its address line led by "Step n of N"
+ * and ending in the branch it is reached by, then where it goes next. The step being read
  * has an ink rule down its left, and the others fade. A typed step sits on its kind's tint
- * whole; a leaf reads `Show` and `Hide` where the others read `Open`.
+ * whole. A label step has no number, so its branch sits alone over its words.
  */
 function StepView({
   step,
@@ -507,83 +506,31 @@ function StepView({
       data-kind={r?.kind ?? 'plain'}
       className={`border-l-2 py-1 pl-4 ${tintOf(r?.kind ?? null)} ${reading ? 'border-ink' : 'border-transparent opacity-45'}`}
     >
-      {(r !== null || step.branch !== null) && (
-        <div className="flex flex-wrap items-center gap-x-2 font-mono text-tag text-muted">
-          {r !== null && (
-            <>
-              <span className="text-ink">
-                Step {step.n} of {of}
-              </span>
-              <span>·</span>
-              {r.kind !== null && (
-                <>
-                  <KindWord kind={r.kind} />
-                  <span>·</span>
-                </>
-              )}
-              <span>{r.id}</span>
-            </>
-          )}
-          {step.branch !== null && (
-            <span className="inline-flex items-center gap-1">
-              <Icon name="branch" size={11} />
-              {step.branch}
-            </span>
-          )}
-        </div>
-      )}
       {r !== null ? (
-        <StepRow row={r} current={r.opens !== null && r.opens === current} onOpen={onOpen} />
+        <div className="flex">
+          <ClaimRow
+            row={r}
+            current={r.opens !== null && r.opens === current}
+            onOpen={onOpen}
+            rule={false}
+            step={{ n: step.n, of, branch: step.branch }}
+          />
+        </div>
       ) : (
         step.label !== null && (
-          <LabelStep label={step.label} current={current} onOpen={onOpen} className="mt-1 pr-2" />
+          <>
+            {step.branch !== null && (
+              <div className="flex items-center gap-1 font-mono text-tag text-muted">
+                <Icon name="branch" size={11} />
+                {step.branch}
+              </div>
+            )}
+            <LabelStep label={step.label} current={current} onOpen={onOpen} className="mt-1 pr-2" />
+          </>
         )
       )}
       <Onward step={step} joins={joins} onGo={onGo} />
     </article>
-  )
-}
-
-/** A claim step's title, line and evidence, and what a click on it does. */
-function StepRow({ row: r, current, onOpen }: { row: Row; current: boolean; onOpen: OpenPage }) {
-  const leaf = useLeaf()
-  const opens = r.opens
-  const text = (
-    <div className="min-w-0 flex-1">
-      <div className="text-body leading-[1.4] font-semibold">
-        <Rich text={r.title} />
-      </div>
-      <div className="mt-1">
-        <MarkdownView text={r.line} size="sentence" />
-      </div>
-      <Evidence row={r} />
-    </div>
-  )
-  return (
-    <>
-      {opens === null && r.shows === null ? (
-        <div className="mt-1 flex">{text}</div>
-      ) : (
-        <button
-          type="button"
-          aria-current={current ? 'true' : undefined}
-          aria-expanded={opens === null ? leaf.shown : undefined}
-          onClick={() => (opens === null ? leaf.toggle() : onOpen(opens))}
-          className={`mt-1 flex w-full cursor-pointer items-start gap-3 text-left ${hoverOf(r.kind, current)}`}
-        >
-          {text}
-          <span className="flex items-center gap-1 pt-1 pr-2 font-mono text-tag text-ink">
-            {opens !== null ? 'Open' : leaf.shown ? 'Hide' : 'Show'}
-            <Chevron size={13} leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
-          </span>
-        </button>
-      )}
-      {leaf.shown && r.shows !== null && (
-        <div className="mt-2 pr-8">
-          <Shown text={r.shows} />
-        </div>
-      )}
-    </>
   )
 }
 

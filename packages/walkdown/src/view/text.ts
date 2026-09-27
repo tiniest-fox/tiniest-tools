@@ -1,6 +1,7 @@
 import { replaceRefs } from '../record/refs.ts'
 import type { ClaimKind, Figure } from '../record/schema.ts'
 import type { BodyBlock, FileChange, FlowView, FoldedHunk, Page, Row, Step, View } from './model.ts'
+import { previewName, previewTiles } from './model.ts'
 import type { ShownText } from './whitespace.ts'
 
 /*
@@ -110,7 +111,22 @@ function rowLines(r: Row, lead: string, md: Refs): string[] {
   const head = line.includes('\n')
     ? [`${lead}${kind}${r.id}  ${r.title}${tail}`, ...hung('  — ', line)]
     : [`${lead}${kind}${r.id}  ${r.title} — ${line}${tail}`]
-  return [...head, ...(r.shows === null ? [] : indent(md(r.shows).trimEnd(), '      '))]
+  return [
+    ...head,
+    ...previewLine(r),
+    ...(r.shows === null ? [] : indent(md(r.shows).trimEnd(), '      ')),
+  ]
+}
+
+/**
+ * The figures a row's preview draws at desk width, lead first: `preview: flow · table · +2`.
+ * A phone draws every one as a tile, but `read` prints the desk's, `+n` and all.
+ */
+function previewLine(r: Row): string[] {
+  const { lead, tiles, more } = previewTiles(r.preview)
+  if (lead === null) return []
+  const names = [lead, ...tiles].map(previewName)
+  return [`  preview: ${[...names, ...(more > 0 ? [`+${more}`] : [])].join(' · ')}`]
 }
 
 function renderBlock(b: BodyBlock, md: Refs): string[] {

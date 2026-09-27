@@ -5,6 +5,7 @@ import { flowGraph, stepKey } from '../record/flow.ts'
 import type { Claim, ClaimKind, Figure, Walkdown } from '../record/schema.ts'
 import { CLAIM_KINDS } from '../record/vocabulary.ts'
 import { flowOf, isLeaf, leafText, parseHunkRef } from '../record/walk.ts'
+import { fileLetters } from './letters.ts'
 import type { ShownText } from './whitespace.ts'
 import { showPair, showText } from './whitespace.ts'
 
@@ -93,6 +94,75 @@ export interface Row {
   readonly opens: string | null
   /** A leaf's markdown, shown under its row. Null when the row opens a drawer, or has none. */
   readonly shows: string | null
+  /** The drawer's figures drawn small, the lead first (`previewOrder`). Empty for a leaf. */
+  readonly preview: readonly Preview[]
+}
+
+/** A file of a claim's code as a thumbnail draws it: its letters, and how much it changed. */
+export interface CodeBar {
+  readonly path: string
+  /** Unique among the claim's files (`letters.ts`). */
+  readonly letters: string
+  /** Undefined without the commit's hunks, as on `FileChange`. */
+  readonly counts: FileChange['counts']
+}
+
+/**
+ * One of a drawer's figures as its row's preview draws it. A claim's code, drawn after its
+ * body as `FILES`, is one figure, `code`, with a bar for each file.
+ */
+export type Preview =
+  | { readonly type: 'flow'; readonly flow: FlowView }
+  | { readonly type: 'code'; readonly files: readonly CodeBar[] }
+  | {
+      readonly type: 'figure'
+      readonly figure: Exclude<Figure, { type: 'flow' }>
+      readonly shown: readonly ShownText[] | null
+    }
+
+/** What a preview is called: its figure's type, `flow` or `code`. */
+export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figure.type : p.type)
+
+/**
+ * Which figure leads a row's preview: the first in this order, whatever the body's order,
+ * because a flow says more at 144px than a table does. The claim-row round settled it.
+ */
+const LEAD_RANK: readonly string[] = [
+  'flow',
+  'before-after',
+  'shift',
+  'code',
+  'excerpt',
+  'image',
+  'table',
+]
+
+/** The most telling figure first, then the rest in the order the drawer draws them. */
+function previewOrder(figures: readonly Preview[]): Preview[] {
+  const rank = (p: Preview): number => LEAD_RANK.indexOf(previewName(p))
+  const lead = figures.reduce<Preview | undefined>(
+    (best, p) => (best === undefined || rank(p) < rank(best) ? p : best),
+    undefined,
+  )
+  return lead === undefined ? [] : [lead, ...figures.filter((p) => p !== lead)]
+}
+
+/** A preview holds three figures at most; from four, `+n` takes the third one's place. */
+const PREVIEW_ROOM = 3
+
+/**
+ * What a row's preview draws at desk width: the lead, up to two tiles under it, and how
+ * many figures a `+n` tile counts in place of the second. `read` prints the same.
+ */
+export function previewTiles(preview: readonly Preview[]): {
+  readonly lead: Preview | null
+  readonly tiles: readonly Preview[]
+  readonly more: number
+} {
+  const [lead = null, ...rest] = preview
+  const over = preview.length > PREVIEW_ROOM
+  const tiles = rest.slice(0, over ? PREVIEW_ROOM - 2 : PREVIEW_ROOM - 1)
+  return { lead, tiles, more: rest.length - tiles.length }
 }
 
 /** A hop out of a step, as the step lists it. */
@@ -216,6 +286,12 @@ interface Build {
   /** `null` when no commit's hunks were given: files list their refs, unread. */
   readonly hunks: ReadonlyMap<string, Hunk> | null
   readonly pages: Page[]
+  /**
+   * Each claim's row and flow, worked out once: a row's preview draws its claim's flow,
+   * whose steps are rows with previews of their own, and the page draws the same flow.
+   */
+  readonly rows: WeakMap<Claim, Row>
+  readonly flows: WeakMap<Claim, FlowView | null>
 }
 
 /** The view of a checked record, with its hunk refs resolved against `hunks` when given. */
@@ -223,6 +299,8 @@ export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View
   const build: Build = {
     hunks: hunks === null ? null : indexHunks(hunks),
     pages: [],
+    rows: new WeakMap(),
+    flows: new WeakMap(),
   }
   buildPage(build, record, {
     id: TOP,
@@ -323,9 +401,37 @@ function filesOf(b: Build, claim: Claim): FileChange[] {
   })
 }
 
-function rowOf(claim: Claim): Row {
+/** A claim's figures and its code, drawn small, in the order its row's preview draws them. */
+function previewOf(b: Build, claim: Claim): Preview[] {
+  const figures = (claim.body ?? []).flatMap((block): Preview[] => {
+    if (typeof block === 'string') return []
+    if (block.type !== 'flow') return [{ type: 'figure', figure: block, shown: shownOf(block) }]
+    const flow = flowView(b, claim)
+    return flow === null ? [] : [{ type: 'flow', flow }]
+  })
+  const files = filesOf(b, claim)
+  const letters = fileLetters(files.map((f) => f.path))
+  const code: Preview[] =
+    files.length === 0
+      ? []
+      : [
+          {
+            type: 'code',
+            files: files.map((f) => ({
+              path: f.path,
+              letters: letters.get(f.path) ?? '',
+              counts: f.counts,
+            })),
+          },
+        ]
+  return previewOrder([...figures, ...code])
+}
+
+function rowOf(b: Build, claim: Claim): Row {
+  const known = b.rows.get(claim)
+  if (known !== undefined) return known
   const shows = leafText(claim)
-  return {
+  const row: Row = {
     id: claim.id,
     kind: claim.kind ?? null,
     title: claim.title,
@@ -334,7 +440,11 @@ function rowOf(claim: Claim): Row {
     files: new Set((claim.code ?? []).map((r) => parseHunkRef(r).file)).size,
     opens: shows === undefined ? drawerId(claim.id) : null,
     shows: shows ?? null,
+    // A leaf has no figure and no code, so nothing to preview.
+    preview: shows === undefined ? previewOf(b, claim) : [],
   }
+  b.rows.set(claim, row)
+  return row
 }
 
 /**
@@ -342,7 +452,15 @@ function rowOf(claim: Claim): Row {
  * that names no supporting claim is dropped, and so is a label's claim that is not one:
  * `check` refuses both, and the view is also built from records nothing checked.
  */
-function flowView(claim: Claim): FlowView | null {
+function flowView(b: Build, claim: Claim): FlowView | null {
+  const known = b.flows.get(claim)
+  if (known !== undefined) return known
+  const flow = resolveFlow(b, claim)
+  b.flows.set(claim, flow)
+  return flow
+}
+
+function resolveFlow(b: Build, claim: Claim): FlowView | null {
   const found = flowOf(claim)
   if (found === null) return null
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
@@ -366,7 +484,7 @@ function flowView(claim: Claim): FlowView | null {
     return [
       {
         id,
-        row: c === undefined ? null : rowOf(c),
+        row: c === undefined ? null : rowOf(b, c),
         label:
           typeof step === 'string'
             ? null
@@ -418,10 +536,10 @@ interface At {
 }
 
 function buildPage(b: Build, claim: Claim, at: At): void {
-  const flow = flowView(claim)
+  const flow = flowView(b, claim)
   const inFlow = new Set(claimsIn(flow))
   const outside = (claim.claims ?? []).filter((c) => !inFlow.has(c.id))
-  const rows = outside.map((c) => rowOf(c))
+  const rows = outside.map((c) => rowOf(b, c))
   const body = (claim.body ?? []).map((block): BodyBlock => {
     if (typeof block === 'string') return { kind: 'markdown', text: block }
     if (block.type !== 'flow') return { kind: 'figure', figure: block, shown: shownOf(block) }
@@ -451,16 +569,13 @@ function buildPage(b: Build, claim: Claim, at: At): void {
   const here: Link = { page: at.id, title: claim.title }
   const link = (c: Claim | undefined): Link | null =>
     c === undefined ? null : { page: drawerId(c.id), title: c.title }
-  const rowFor = new Map(
-    [...(flow?.steps.flatMap((s) => s.row ?? []) ?? []), ...rows].map((r) => [r.id, r]),
-  )
   reading.forEach((child, i) =>
     buildPage(b, child, {
       id: drawerId(child.id),
       kind: 'drawer',
       level: at.level + 1,
       parent: here,
-      row: rowFor.get(child.id) ?? rowOf(child),
+      row: rowOf(b, child),
       prev: link(reading[i - 1]),
       next: link(reading[i + 1]),
     }),

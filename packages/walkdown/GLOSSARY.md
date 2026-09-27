@@ -38,6 +38,11 @@ the view model and the page. Use these and no others. "Surface", "stage", "eleme
 | claim page | an opened claim: the top page, or a drawer |
 | claim row | a claim drawn closed, which opens its claim page. A leaf's row shows its markdown in place instead, and a leaf has no page |
 | evidence | the icons and counts on a row: every claim beneath it by kind, then the files its code touches |
+| preview | a row's drawer's figures drawn small, right of its text; the claim's code counts as one figure, `code` |
+| lead | the preview's first and largest thumbnail: the drawer's most telling figure by rank |
+| tile | a smaller thumbnail under the lead; from four figures, a `+n` tile counts the rest |
+| strip | the preview where a row is too narrow for the lead: every figure a small tile under the line |
+| thumbnail | a figure drawn small from its own numbers, with a few letters on its parts where they fit |
 | drawer | a claim page over another |
 | spine | a page shrunk to a 40px strip under a drawer |
 | address | a claim's `id`, printed small |

@@ -53,6 +53,7 @@ function invented(
         files: 0,
         opens: null,
         shows: null,
+        preview: [],
       },
       n: i + 1,
       rank: graph.rank.get(id) ?? 0,

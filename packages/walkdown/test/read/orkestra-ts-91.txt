@@ -11,10 +11,13 @@ and joins again.
 
 Claims · 4
   · envelope  Every turn ends in one of three envelopes — The agent’s last fenced block is read as the envelope, and nothing else in the output is.  (⇄ 1 tradeoff · 2 plain claims)  → opens [drawer:envelope]
+    preview: flow
   · route  The envelope routes the step: to the gate, to a person, or to a hold — Three ways out of a turn, and two of them come back. Questions return to the same step as a new turn; a hold that is skipped joins the gate with the artifact.  (⇄ 2 tradeoffs · ○ 1 open · ▲ 1 risk · ✕ 1 breaking · 17 plain claims)  → opens [drawer:route]
+    preview: flow
   · stored  Nothing about the log’s shape changes — The three envelopes were already events; only what happens after them moved.  ⌄ shows in place
         `TurnFinished` still carries the envelope as written. `projection.ts` reads it exactly as before.
   · readers  Four things read a `stuck` envelope, and one of them breaks — The hold, the view, the notifier and the log each look at the envelope’s type; only the notifier compared it to the old name.  (▲ 1 risk · ✕ 1 breaking · 2 plain claims)  → opens [drawer:readers]
+    preview: flow
 
 ════ DRAWER  envelope  [drawer:envelope]  level 1 · opens from [top] · next → [drawer:route]
 ↩ back to: A turn’s envelope decides where the step goes next
@@ -75,6 +78,7 @@ Flow · 9 steps · 2 spans · branching, drawn as Split
   │ └ end of a person
   └ end of the envelope
   Step 8 of 9  route.gate  The finishing gate decides whether the step closes — `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.  (6 plain claims)  → opens [drawer:route.gate]
+    preview: flow
     → step 9  route.next
   Step 9 of 9  route.next  The next step in the plan starts — Or, after the last step, the trak finishes.
 
