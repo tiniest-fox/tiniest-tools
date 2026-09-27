@@ -104,6 +104,10 @@ const payloadOf = (flow: FlowView): PayloadView => {
   return p
 }
 
+/** What `check` says of a reference that names no claim. */
+const says = (words: string, id: string) =>
+  `"[${words}](#${id})" names no claim in this record: "${id}" is not a claim's id`
+
 describe('lenses and payloads in check', () => {
   it('accepts lenses with a payload, and the invented record’s', () => {
     assert.deepEqual(errors(lensed()), [])
@@ -169,6 +173,39 @@ describe('lenses and payloads in check', () => {
       at(found, 0),
       /^payloads\/loop\.yaml:3 {2}stages\[1\]\.step: no hop from an earlier stage’s step reaches "c"/,
     )
+  })
+
+  it('names a reference to no claim in a payload file, at its field’s line there', () => {
+    const payload = [
+      'input:',
+      '  value: from [nowhere](#no.input)',
+      'stages:',
+      '  - step: a',
+      '    does: counts, as [step b](#b) says and [gone](#no.does) does not',
+      '    value: see [it](#no.value)',
+      '  - step: b',
+      'outcome: ends at [the end](#no.outcome)',
+      '',
+    ].join('\n')
+    assert.deepEqual(errors(lensed(payload)), [
+      `payloads/loop.yaml:2  input.value: ${says('nowhere', 'no.input')}`,
+      `payloads/loop.yaml:5  stages[0].does: ${says('gone', 'no.does')}`,
+      `payloads/loop.yaml:6  stages[0].value: ${says('it', 'no.value')}`,
+      `payloads/loop.yaml:8  outcome: ${says('the end', 'no.outcome')}`,
+    ])
+  })
+
+  it('checks a payload file two lenses name once', () => {
+    const folder = written(
+      flowing(ZERO_SHA, {
+        lenses: [
+          { name: 'one', steps: ['a', 'b'], payload: 'payloads/p.yaml' },
+          { name: 'two', steps: ['a', 'b', 'c'], payload: 'payloads/p.yaml' },
+        ],
+      }),
+      { 'payloads/p.yaml': { stages: [{ step: 'a', does: '[x](#no.such)' }] } },
+    )
+    assert.equal(errors(folder).filter((e) => e.includes('no.such')).length, 1)
   })
 
   it('names a payload file’s own fields at their lines', () => {

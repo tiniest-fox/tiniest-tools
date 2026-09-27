@@ -2,7 +2,7 @@ import type { FlowGraph } from './flow.ts'
 import { flowGraph, stageBases, stepKey } from './flow.ts'
 import type { Problem } from './problems.ts'
 import { error } from './problems.ts'
-import { markdownOf, refsIn } from './refs.ts'
+import { markdownOf, markdownOfPayload, refsIn } from './refs.ts'
 import type { Claim, Flow, Payload, Walkdown } from './schema.ts'
 import type { PayloadSources, Segment, Sources } from './source.ts'
 import { placeIn, placeOf } from './source.ts'
@@ -51,7 +51,32 @@ export function structural(loaded: Loaded): Problem[] {
     }
   }
 
+  // Each payload file once, however many lenses name it: its problems are its own.
+  for (const [file, payload] of loaded.payloads) {
+    const src = loaded.payloadSources.get(file)
+    if (src === undefined) continue
+    problems.push(
+      ...deadRefs(markdownOfPayload(payload), ids, (fields) => placeIn(file, src, fields)),
+    )
+  }
+
   return problems
+}
+
+const deadRef = (words: string, id: string): string =>
+  `"[${words}](#${id})" names no claim in this record: "${id}" is not a claim's id`
+
+/** References in YAML fields that name no claim, each placed at its field. */
+function deadRefs(
+  texts: readonly { fields: Segment[]; text: string }[],
+  ids: ReadonlyMap<string, string>,
+  place: PlaceIn,
+): Problem[] {
+  return texts.flatMap(({ fields, text }) =>
+    refsIn(text)
+      .filter((ref) => !ids.has(ref.id))
+      .map((ref) => error(place(fields), deadRef(ref.words, ref.id))),
+  )
 }
 
 type PlaceIn = (fields: readonly Segment[]) => ReturnType<typeof placeOf>
@@ -71,7 +96,7 @@ function references(claim: Claim, ids: ReadonlyMap<string, string>, place: Place
       out.push(
         error(
           at !== null && prose ? { ...at, line: at.line + ref.line } : at,
-          `"[${ref.words}](#${ref.id})" names no claim in this record: "${ref.id}" is not a claim's id`,
+          deadRef(ref.words, ref.id),
         ),
       )
     }

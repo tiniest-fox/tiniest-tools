@@ -1,4 +1,4 @@
-import type { Claim } from './schema.ts'
+import type { Claim, Payload } from './schema.ts'
 import type { Segment } from './source.ts'
 
 /*
@@ -107,5 +107,22 @@ export function markdownOf(claim: Claim): { fields: Segment[]; text: string }[] 
       if (block.caption !== undefined) out.push({ fields: at('caption'), text: block.caption })
     }
   }
+  return out
+}
+
+/**
+ * Every piece of text in a payload file that may hold a reference, with the path to it:
+ * the input's value, each stage's `does` and `value`, and the outcome.
+ */
+export function markdownOfPayload(payload: Payload): { fields: Segment[]; text: string }[] {
+  const out: { fields: Segment[]; text: string }[] = []
+  if (payload.input?.value !== undefined) {
+    out.push({ fields: ['input', 'value'], text: payload.input.value })
+  }
+  for (const [k, stage] of payload.stages.entries()) {
+    if (stage.does !== undefined) out.push({ fields: ['stages', k, 'does'], text: stage.does })
+    if (stage.value !== undefined) out.push({ fields: ['stages', k, 'value'], text: stage.value })
+  }
+  if (payload.outcome !== undefined) out.push({ fields: ['outcome'], text: payload.outcome })
   return out
 }
