@@ -8,7 +8,8 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 
 | word | means |
 |---|---|
-| record | one folder: the central claim in its `index.md`, whose header adds `walkdown`, `commit` and `questions`. The folder's name is the central claim's id |
+| record | one folder: the central claim in its `index.md`, whose header adds `walkdown`, `commit`, `questions` and the fields the top page's header draws: `pr`, `change`, `motivation`, `before` and `after`. The folder's name is the central claim's id |
+| change kind | what the whole change is, when it is one of three: `fix`, `feature` or `refactor`, drawn as `bug fix`, `new functionality` or `refactor`. Not a claim's kind |
 | claim file | one claim on disk: a YAML header between `---` lines, then its body as markdown. `<id>.md` for a claim with no supporting claims, `<id>/index.md` for one with them |
 | claim | `id`, `kind`, `title`, `line`, `body`, `code` and `claims`. The only node in the record. Its id is its file or folder name |
 | central claim | the root claim, drawn as the top page |
@@ -44,6 +45,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | word | means |
 |---|---|
 | claim page | an opened claim: the top page, or a drawer |
+| header | the top page's fixed head, the same shape on every record: a strip of the change kind, the PR and the commit over the title, then under the line why the change was made and what was so before and after it, a sentence each. Not a claim file's YAML header |
 | claim row | a claim drawn closed, which opens its claim page. A leaf's row shows its markdown in place instead, and a leaf has no page |
 | evidence | the icons and counts on a row: every claim beneath it by kind, then the files its code touches |
 | preview | a row's drawer's figures drawn small, right of its text; the claim's code counts as one figure, `code` |

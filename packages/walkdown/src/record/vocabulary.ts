@@ -20,3 +20,15 @@ export const LINE_RANGE = /^(?<from>\d+)(?:-(?<to>\d+))?$/
 
 /** The kinds a claim may carry, in the order a row's evidence lists them. None is plain. */
 export const CLAIM_KINDS = ['tradeoff', 'open', 'risk', 'breaking', 'measured'] as const
+
+/**
+ * The kinds of change a record may say it is, with the words the header draws. A change
+ * of no one kind leaves it out rather than taking a fourth.
+ */
+export const CHANGE_KINDS = ['fix', 'feature', 'refactor'] as const
+
+export const CHANGE_WORD: Readonly<Record<(typeof CHANGE_KINDS)[number], string>> = {
+  fix: 'bug fix',
+  feature: 'new functionality',
+  refactor: 'refactor',
+}

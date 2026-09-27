@@ -4,6 +4,15 @@
 # `pnpm test` checks it.
 walkdown: 1 # the format version
 commit: 291b2ffe9919e661da2b06ae1240ef0555499e7d # the merged commit, full SHA
+# The header, drawn at the head of the top page, the same on every record
+pr: https://github.com/tiniest-fox/orkestra-ts/pull/78 # drawn as #78
+change: fix # optional: fix, feature or refactor
+motivation: >- # why it was made, in a sentence or two
+  A trak that opened on a question had its steps answer the question instead of doing
+  their own job.
+before: >- # a sentence each; the body's figure shows it in full
+  A step's prompt opened on the trak's opening message.
+after: A step's prompt opens on its own instruction.
 title: Open each step's prompt on its own instruction, not the trak's opening message
 line: >- # one sentence under the title
   The reordering puts the step's job first, and the renamed heading makes the message

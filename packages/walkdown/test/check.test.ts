@@ -91,8 +91,8 @@ describe('check', () => {
       )
     })
     assert.deepEqual(messages(folder).toSorted(), [
-      'index.md:4  kind: not a field here',
-      'index.md:7  axes: not a field here',
+      'index.md:11  axes: not a field here',
+      'index.md:8  kind: not a field here',
       'one.md:12  hunks: not a field here',
       'one.md:14  edges: not a field here',
       'one.md:17  when: not a field here',
@@ -216,8 +216,8 @@ describe('check', () => {
       Object.assign(r, { kind: 'risk' })
     })
     assert.deepEqual(messages(folder).toSorted(), [
-      'index.md:4  kind: not a field here',
-      'index.md:7  notes: not a field here',
+      'index.md:11  notes: not a field here',
+      'index.md:8  kind: not a field here',
       'one/index.md:2  line: Invalid input: expected string, received undefined',
       'two/index.md:2  kind: Invalid option: expected one of "tradeoff"|"open"|"risk"|"breaking"|"measured"',
     ])
@@ -299,6 +299,52 @@ describe('check', () => {
   })
 })
 
+describe('check, on the header', () => {
+  it('refuses a record with no motivation or after, a PR that is not a link, and a kind that is not one', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          delete r.motivation
+          delete r.after
+          r.pr = '#5043'
+          r.change = 'bugfix'
+        }),
+      ),
+      [
+        'index.md:4  pr: a link, `https://github.com/owner/repo/pull/5043`',
+        'index.md:5  change: Invalid option: expected one of "fix"|"feature"|"refactor"',
+        'index.md:2  motivation: Invalid input: expected string, received undefined',
+        'index.md:2  after: Invalid input: expected string, received undefined',
+      ],
+    )
+  })
+
+  it('refuses a reference in the header that names no claim, at its field', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          r.motivation = 'Because of [claim one](#one).'
+          r.before = 'See [nothing](#gone).'
+        }),
+      ),
+      [
+        'index.md:6  before: "[nothing](#gone)" names no claim in this record: "gone" is not a claim\'s id',
+      ],
+    )
+  })
+
+  it('refuses the header’s fields in a supporting claim', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          Object.assign(at(r.claims, 0), { motivation: 'Why.' })
+        }),
+      ),
+      ["one/index.md:2  motivation: the record's own field: it goes in the root index.md"],
+    )
+  })
+})
+
 describe('check, on the folder', () => {
   it('refuses a path that is not a folder, and a folder with no index.md', () => {
     const dir = tmpDir('check')
@@ -332,7 +378,7 @@ describe('check, on the folder', () => {
     const folder = withRecord(() => {})
     rewrite(folder, 'one.md', '---\ntitle: s\nline: s\n---\n')
     assert.deepEqual(messages(folder), [
-      'index.md:7  claims[0]: both one.md and one/ are here: a claim is a file or a folder, not both',
+      'index.md:11  claims[0]: both one.md and one/ are here: a claim is a file or a folder, not both',
     ])
   })
 

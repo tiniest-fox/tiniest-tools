@@ -7,6 +7,7 @@ import type {
   FileChange,
   FlowView,
   FoldedHunk,
+  Header,
   HunkLine,
   LensView,
   Page,
@@ -62,12 +63,16 @@ export function renderText(view: View): string {
       const to = view.refs.get(ref.id)
       return to === undefined ? ref.words : `${ref.words} [→ ${to}]`
     })
-  const out: string[] = [`WALKDOWN  ${view.title}`, `commit ${view.commit}`]
+  // With a header the commit is in it, on the top page, as the page draws it.
+  const out: string[] = [`WALKDOWN  ${view.title}`]
+  if (view.header === null) out.push(`commit ${view.commit}`)
   if (view.questions.length > 0) {
     out.push('', 'The questions this record promised to answer (never on the page):')
     view.questions.forEach((q, i) => out.push(`  ${i + 1}. ${q}`))
   }
-  for (const page of view.pages) out.push('', ...renderPage(page, md))
+  for (const page of view.pages) {
+    out.push('', ...renderPage(page, md, page.kind === 'top' ? view.header : null))
+  }
   return `${out.join('\n')}\n`
 }
 
@@ -88,7 +93,27 @@ function hung(lead: string, text: string): string[] {
   return [`${lead}${first}`, ...rest.map((l) => (l === '' ? '' : `${' '.repeat(lead.length)}${l}`))]
 }
 
-function renderPage(p: Page, md: Refs): string[] {
+/** The header's strip: the change's kind, the pull request and the commit, one line. */
+function headerStrip(h: Header): string {
+  return [
+    h.change === null ? null : h.change.toUpperCase(),
+    `PR ${h.pr.label} <${h.pr.url}>`,
+    `commit ${h.commit.short} (${h.commit.sha})`,
+  ]
+    .filter((x) => x !== null)
+    .join(' · ')
+}
+
+/** The header's three rows under the title and line, each label hanging its markdown. */
+function headerRows(h: Header, md: Refs): string[] {
+  return [
+    ...hung('Why     ', md(h.motivation)),
+    ...hung('Before  ', md(h.before)),
+    ...hung('After   ', md(h.after)),
+  ]
+}
+
+function renderPage(p: Page, md: Refs, header: Header | null): string[] {
   const from = p.parent === null ? '' : ` · opens from [${p.parent.page}]`
   const nav = [
     p.prev === null ? null : `← previous [${p.prev.page}]`,
@@ -101,7 +126,9 @@ function renderPage(p: Page, md: Refs): string[] {
   ]
   if (p.parent !== null) out.push(`↩ back to: ${p.parent.title}`)
   if (p.claimKind !== null) out.push(`${GLYPH[p.claimKind]} ${p.claimKind.toUpperCase()}`)
+  if (header !== null) out.push(headerStrip(header))
   out.push(p.title, md(p.line).trimEnd())
+  if (header !== null) out.push('', ...headerRows(header, md))
   for (const block of p.body) out.push('', ...renderBlock(block, md))
   if (p.rows.length > 0) {
     out.push('', `${p.flowed ? 'Not in the flow' : 'Claims'} · ${p.rows.length}`)

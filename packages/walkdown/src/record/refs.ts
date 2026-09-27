@@ -1,4 +1,4 @@
-import type { Claim, Payload } from './schema.ts'
+import type { Claim, Payload, Walkdown } from './schema.ts'
 import type { Segment } from './source.ts'
 
 /*
@@ -125,4 +125,12 @@ export function markdownOfPayload(payload: Payload): { fields: Segment[]; text: 
   }
   if (payload.outcome !== undefined) out.push({ fields: ['outcome'], text: payload.outcome })
   return out
+}
+
+/** The markdown the top page's header draws: the motivation and the change before and after. */
+export function markdownOfHeader(record: Walkdown): { fields: Segment[]; text: string }[] {
+  return (['motivation', 'before', 'after'] as const).map((field) => ({
+    fields: [field],
+    text: record[field],
+  }))
 }

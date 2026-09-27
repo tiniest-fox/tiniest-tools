@@ -4,6 +4,7 @@ import type { Link, Page, Row, View } from '../view/model.ts'
 import { TOP } from '../view/model.ts'
 import { Body } from './body.tsx'
 import { Files } from './evidence.tsx'
+import { HeaderRows, HeaderStrip } from './header.tsx'
 import { Icon } from './glyphs.tsx'
 import { MarkdownView, RefContext } from './markdown.tsx'
 import { HUE, Label, Rich } from './rich.tsx'
@@ -42,23 +43,26 @@ function useViewport(): number {
 }
 
 /**
- * A claim page under its title: its line, its body, the rows not in its flow, then its
- * files. `current` is the page open over this one.
+ * A claim page under its title: its line, what follows the line (the top page's header),
+ * its body, the rows not in its flow, then its files. `current` is the page open over this one.
  */
 function ClaimPage({
   page,
   current,
   onOpen,
+  lead,
 }: {
   page: Page
   current: string | null
   onOpen: OpenPage
+  lead?: ReactNode
 }) {
   return (
     <>
       <div className="mt-2 max-w-measure">
         <MarkdownView text={page.line} size="sentence" />
       </div>
+      {lead}
       <Body body={page.body} current={current} onOpen={onOpen} />
       {page.rows.length > 0 && (
         <section data-rows className="mt-8 max-w-measure">
@@ -331,13 +335,16 @@ export function WalkdownPage({ view, start = TOP }: { view: View; start?: string
       <div className="relative min-h-screen bg-ground text-ink antialiased">
         <main className="px-4 py-6 sm:px-10 sm:py-10">
           <div className="max-w-wide">
-            <div className="max-w-measure border-b border-rule pb-2 font-mono text-tag text-muted">
-              {top.address}
-            </div>
+            <HeaderStrip address={top.address} header={view.header} />
             <h1 className="mt-5 max-w-measure font-serif text-title-phone font-medium sm:text-title">
               <Rich text={top.title} />
             </h1>
-            <ClaimPage page={top} current={stack.at(1)?.id ?? null} onOpen={onOpen} />
+            <ClaimPage
+              page={top}
+              current={stack.at(1)?.id ?? null}
+              onOpen={onOpen}
+              lead={view.header === null ? undefined : <HeaderRows header={view.header} />}
+            />
           </div>
         </main>
         {depth > 0 && (

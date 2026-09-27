@@ -27,7 +27,20 @@ export function writeRecord(dir: string, record: LooseRecord, comment = ''): str
 }
 
 // Record fields first, then a claim's in the order the reference lists them.
-const HEADER_ORDER = ['walkdown', 'commit', 'kind', 'title', 'line', 'questions', 'code']
+const HEADER_ORDER = [
+  'walkdown',
+  'commit',
+  'pr',
+  'change',
+  'motivation',
+  'before',
+  'after',
+  'kind',
+  'title',
+  'line',
+  'questions',
+  'code',
+]
 
 function writeClaim(folder: string, claim: LooseClaim, comment = ''): void {
   const { body, claims } = claim
@@ -130,6 +143,11 @@ export interface LooseClaim {
 export interface LooseRecord extends LooseClaim {
   walkdown: number
   commit: string
+  pr?: string
+  change?: string
+  motivation?: string
+  before?: string
+  after?: string
   questions?: string[]
   claims: LooseClaim[]
   notes?: unknown
@@ -141,6 +159,10 @@ export function minimalRecord(commit: string): LooseRecord {
     walkdown: 1,
     id: 'r',
     commit,
+    pr: 'https://github.com/owner/repo/pull/1',
+    motivation: 'Why it was made.',
+    before: 'How it was.',
+    after: 'How it is.',
     title: 'A change',
     line: 'What it does.',
     claims: [

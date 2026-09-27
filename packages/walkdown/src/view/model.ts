@@ -4,7 +4,7 @@ import type { Payloads } from '../record/embed.ts'
 import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from '../record/flow.ts'
 import type { Claim, ClaimKind, Figure, Flow, Snippet, Walkdown } from '../record/schema.ts'
-import { CLAIM_KINDS } from '../record/vocabulary.ts'
+import { CHANGE_WORD, CLAIM_KINDS } from '../record/vocabulary.ts'
 import { flowOf, isLeaf, leafText, parseHunkRef, parseRange } from '../record/walk.ts'
 import { fileLetters } from './letters.ts'
 import type { PayloadDiff } from './payload.ts'
@@ -401,9 +401,24 @@ export interface Page {
   readonly next: Link | null
 }
 
+/** The top page's header: what kind of change this is, where it was merged, and why. */
+export interface Header {
+  /** The change's kind in words, `bug fix`. Null when the record gives none. */
+  readonly change: string | null
+  /** The pull request, and what the header writes for it: `#5043`, or the link itself. */
+  readonly pr: { readonly url: string; readonly label: string }
+  /** The commit, cut to 7 characters, and a link to it where the pull request's host has one. */
+  readonly commit: { readonly sha: string; readonly short: string; readonly url: string | null }
+  readonly motivation: string
+  readonly before: string
+  readonly after: string
+}
+
 export interface View {
   readonly title: string
   readonly commit: string
+  /** Null for a page built before records had a header: it still opens, without one. */
+  readonly header: Header | null
   readonly questions: readonly string[]
   /** The top page first, then each page's drawers in its reading order, depth first. */
   readonly pages: readonly Page[]
@@ -460,9 +475,40 @@ export function buildView(
   return {
     title: record.title,
     commit: record.commit,
+    header: headerOf(record),
     questions: record.questions ?? [],
     pages: build.pages,
     refs: refTargets(record),
+  }
+}
+
+const PR_NUMBER = /\/(?:pull|pulls|merge_requests)\/(\d+)(?:[/?#]|$)/
+const GITHUB_PR = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+/
+
+/*
+ * The page reads records it did not check (`embed.ts`), so one built before the header
+ * lacks its fields, whatever `Walkdown` says: typed as optional here so the check stays.
+ */
+type HeaderFields = Pick<Walkdown, 'commit' | 'change'> &
+  Partial<Pick<Walkdown, 'pr' | 'motivation' | 'before' | 'after'>>
+
+function headerOf(record: HeaderFields): Header | null {
+  const { pr, motivation, before, after } = record
+  if (pr === undefined || motivation === undefined || before === undefined || after === undefined)
+    return null
+  const number = PR_NUMBER.exec(pr)?.[1]
+  const repo = GITHUB_PR.exec(pr)?.[1]
+  return {
+    change: record.change === undefined ? null : CHANGE_WORD[record.change],
+    pr: { url: pr, label: number === undefined ? pr.replace(/^https?:\/\//, '') : `#${number}` },
+    commit: {
+      sha: record.commit,
+      short: record.commit.slice(0, 7),
+      url: repo === undefined ? null : `https://github.com/${repo}/commit/${record.commit}`,
+    },
+    motivation,
+    before,
+    after,
   }
 }
 

@@ -9,6 +9,11 @@
 # of that commit is reported uncovered, as a warning.
 walkdown: 1
 commit: dc0b8af35c4771062449799d6d3c5460ef807606
+# Invented too: there is no such pull request.
+pr: https://example.invalid/walkdown/pull/91
+motivation: A flow that forks, joins and loops needs a record to be seen in.
+before: No record had a flow with a fork, a join or a loop.
+after: This one has all three, and a fan, label steps and nested spans.
 title: A turn’s envelope decides where the step goes next
 line: "Invented, in #78’s voice, so a flow that forks, joins and loops can be seen. None of it is a real change."
 claims:

@@ -1,9 +1,13 @@
 WALKDOWN  A turn’s envelope decides where the step goes next
-commit dc0b8af35c4771062449799d6d3c5460ef807606
 
 ════ TOP PAGE  orkestra-ts-91  [top]  level 0
+PR #91 <https://example.invalid/walkdown/pull/91> · commit dc0b8af (dc0b8af35c4771062449799d6d3c5460ef807606)
 A turn’s envelope decides where the step goes next
 Invented, in #78’s voice, so a flow that forks, joins and loops can be seen. None of it is a real change.
+
+Why     A flow that forks, joins and loops needs a record to be seen in.
+Before  No record had a flow with a fork, a join or a loop.
+After   This one has all three, and a fan, label steps and nested spans.
 
 **Invented.** This record exists to exercise the flow figure. The route a turn takes
 after it ends forks three ways, two of the ways come back, and the finishing gate forks

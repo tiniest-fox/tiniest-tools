@@ -45,6 +45,15 @@ orkestra-ts-78/step/step.plan.md
 # `pnpm test` checks it.
 walkdown: 1 # the format version
 commit: 291b2ffe9919e661da2b06ae1240ef0555499e7d # the merged commit, full SHA
+# The header, drawn at the head of the top page, the same on every record
+pr: https://github.com/tiniest-fox/orkestra-ts/pull/78 # drawn as #78
+change: fix # optional: fix, feature or refactor
+motivation: >- # why it was made, in a sentence or two
+  A trak that opened on a question had its steps answer the question instead of doing
+  their own job.
+before: >- # a sentence each; the body's figure shows it in full
+  A step's prompt opened on the trak's opening message.
+after: A step's prompt opens on its own instruction.
 title: Open each step's prompt on its own instruction, not the trak's opening message
 line: >- # one sentence under the title
   The reordering puts the step's job first, and the renamed heading makes the message
@@ -257,12 +266,17 @@ Every field, from the schema. A field marked *(optional)* may be left out.
 
 ### Record
 
-A walkdown: one record of one change, as a folder. Its `index.md` is the central claim, drawn as the top page with the commit beside it, and the folder’s name is its id. Its header holds these fields, the record’s and the claim’s together; the markdown under it is the top page’s body.
+A walkdown: one record of one change, as a folder. Its `index.md` is the central claim, drawn as the top page, and the folder’s name is its id. Its header holds these fields, the record’s and the claim’s together. The top page opens on the header — the change’s kind, the pull request and the commit, then the title and line, the motivation, and the change before and after in a sentence each — and the markdown under it is the top page’s body: the one figure that tells the change best.
 
 | field | type | description |
 |---|---|---|
 | `walkdown` | `1` | The format version. Always 1 for now. |
 | `commit` | text | The merged commit, as its full SHA. Hunk ids are resolved against it, so write the record after the merge. |
+| `pr` | text | A link to the pull request that merged the change, drawn in the header as its number: `https://github.com/owner/repo/pull/5043` reads `#5043`. A GitHub link also makes the commit a link. |
+| `change` | `fix`, `feature` or `refactor` *(optional)* | What kind of change this is, drawn first in the header: `fix`, `feature` or `refactor`. Leave it out for a change that is none of them. |
+| `motivation` | text | Why the change was made, in a sentence or two: the problem a reader would not know from the code. Drawn first in the header, under the title. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
+| `before` | text | What was so before the change, in a sentence, drawn small in the header beside `after`. The top page's body carries the figure; this is the one-line version. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
+| `after` | text | What is so after the change, in a sentence. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `questions` | list of text *(optional)* | The questions this record promises to answer, agreed with the person. The page never shows them; the crit reads them. |
 | `title` | text | States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”. Backtick code is the only markdown drawn in it. |
 | `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |

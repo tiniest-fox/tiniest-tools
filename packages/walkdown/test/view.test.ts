@@ -4,6 +4,7 @@ import path from 'node:path'
 import { describe, it } from 'node:test'
 import { hunksOf } from '../src/git/hunks.ts'
 import { PKG_ROOT } from '../src/lib/paths.ts'
+import { readEmbedded } from '../src/record/embed.ts'
 import { loadRecord } from '../src/record/load.ts'
 import type { BodyBlock, FlowView, View } from '../src/view/model.ts'
 import { buildView } from '../src/view/model.ts'
@@ -64,6 +65,41 @@ describe('the fixtures', () => {
 })
 
 describe('the view model', () => {
+  it('builds the header from the record, linking the commit where the PR is on GitHub', () => {
+    assert.deepEqual(view78().header, {
+      change: 'bug fix',
+      pr: { url: 'https://github.com/tiniest-fox/orkestra-ts/pull/78', label: '#78' },
+      commit: {
+        sha: '291b2ffe9919e661da2b06ae1240ef0555499e7d',
+        short: '291b2ff',
+        url: 'https://github.com/tiniest-fox/orkestra-ts/commit/291b2ffe9919e661da2b06ae1240ef0555499e7d',
+      },
+      motivation:
+        'In quiet-emerald-capybara the trak opened on a question, and the ui-prototype step answered the question instead of doing its own job.',
+      before:
+        "A step's prompt opened on the trak's opening message; its instruction sat about 1,900 words down.",
+      after:
+        "A step's prompt opens on `# This step` and its instruction; the opening message follows as where the work started.",
+    })
+    const header = invented().header
+    assert.ok(header !== null)
+    assert.equal(header.change, null)
+    assert.equal(header.pr.label, '#91')
+    assert.equal(header.commit.url, null)
+  })
+
+  it('has no header for a page built before records had one, and still builds', () => {
+    const loaded = loadRecord(writeRecord(tmpDir('old'), minimalRecord(ZERO_SHA)))
+    assert.ok(loaded.ok)
+    const { pr: _pr, motivation: _m, before: _b, after: _a, ...old } = loaded.record
+    // What `build` embedded before the header: the page reads it without the schema.
+    const embedded = readEmbedded(JSON.parse(JSON.stringify({ record: old, hunks: [] })))
+    assert.ok(embedded !== null)
+    const view = buildView(embedded.record, embedded.hunks, embedded.payloads)
+    assert.equal(view.header, null)
+    assert.ok(renderText(view).includes(`\ncommit ${ZERO_SHA}\n`))
+  })
+
   it('draws #78’s top page as the headline shift, three rows that open drawers and a leaf', () => {
     const top = at(view78().pages, 0)
     assert.equal(top.kind, 'top')
@@ -480,6 +516,21 @@ describe('the view model, on spans', () => {
 })
 
 describe('read', () => {
+  it('prints the header on the top page: the strip over the title, the rows under its line', () => {
+    const text = renderText(view78())
+    assert.ok(
+      text.includes(
+        `════ TOP PAGE  orkestra-ts-78  [top]  level 0\nBUG FIX · PR #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78> · commit 291b2ff (291b2ffe9919e661da2b06ae1240ef0555499e7d)\n${TITLE_78}\n`,
+      ),
+      text,
+    )
+    assert.ok(text.includes('\n\nWhy     In quiet-emerald-capybara'))
+    assert.ok(text.includes('\nBefore  A step'))
+    assert.ok(text.includes('\nAfter   A step'))
+    // The commit is printed once, in the header, not again over the questions.
+    assert.ok(!text.includes('\ncommit 291b2ff'))
+  })
+
   it('opens a span before its first step, bars every line inside it, and closes it after its last', () => {
     const text = renderText(invented())
     assert.ok(

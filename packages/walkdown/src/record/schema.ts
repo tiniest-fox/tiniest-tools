@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CLAIM_KINDS, FORMAT_VERSION, HUNK_REF, LINE_RANGE } from './vocabulary.ts'
+import { CHANGE_KINDS, CLAIM_KINDS, FORMAT_VERSION, HUNK_REF, LINE_RANGE } from './vocabulary.ts'
 
 /*
  * The record format, with the description of every field — `walkdown reference` prints
@@ -518,6 +518,29 @@ const recordFields = {
     .describe(
       'The merged commit, as its full SHA. Hunk ids are resolved against it, so write the record after the merge.',
     ),
+  pr: z
+    .string()
+    .regex(/^https?:\/\/\S+$/, 'a link, `https://github.com/owner/repo/pull/5043`')
+    .describe(
+      'A link to the pull request that merged the change, drawn in the header as its number: `https://github.com/owner/repo/pull/5043` reads `#5043`. A GitHub link also makes the commit a link.',
+    ),
+  change: z
+    .enum(CHANGE_KINDS)
+    .optional()
+    .describe(
+      'What kind of change this is, drawn first in the header: `fix`, `feature` or `refactor`. Leave it out for a change that is none of them.',
+    ),
+  motivation: z
+    .string()
+    .describe(
+      `Why the change was made, in a sentence or two: the problem a reader would not know from the code. Drawn first in the header, under the title. ${SHORT_MARKDOWN}`,
+    ),
+  before: z
+    .string()
+    .describe(
+      `What was so before the change, in a sentence, drawn small in the header beside \`after\`. The top page's body carries the figure; this is the one-line version. ${SHORT_MARKDOWN}`,
+    ),
+  after: z.string().describe(`What is so after the change, in a sentence. ${SHORT_MARKDOWN}`),
   questions: z
     .array(z.string())
     .optional()
@@ -563,7 +586,7 @@ export const RecordHeader = z
   .meta({
     title: 'Record',
     description:
-      'A walkdown: one record of one change, as a folder. Its `index.md` is the central claim, drawn as the top page with the commit beside it, and the folder’s name is its id. Its header holds these fields, the record’s and the claim’s together; the markdown under it is the top page’s body.',
+      'A walkdown: one record of one change, as a folder. Its `index.md` is the central claim, drawn as the top page, and the folder’s name is its id. Its header holds these fields, the record’s and the claim’s together. The top page opens on the header — the change’s kind, the pull request and the commit, then the title and line, the motivation, and the change before and after in a sentence each — and the markdown under it is the top page’s body: the one figure that tells the change best.',
   })
 
 export type ClaimHeader = z.infer<typeof ClaimHeader>
@@ -640,7 +663,7 @@ export const Walkdown = z
   .meta({
     title: 'Record',
     description:
-      'A walkdown as the loader assembles it from its folder: the central claim, with the commit beside it.',
+      'A walkdown as the loader assembles it from its folder: the central claim, with the header drawn over it.',
   })
 
 export type Walkdown = z.infer<typeof Walkdown>

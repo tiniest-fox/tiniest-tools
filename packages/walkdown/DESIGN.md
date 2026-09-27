@@ -165,7 +165,8 @@ words are in `GLOSSARY.md`. From the top:
 
 1. The address, then the serif title (`text-title` on the top page, `text-title-phone` in
    a drawer) and the line in `text-sentence`. The line is markdown, lists included, wherever
-   it is drawn: on the page, a row, or a step.
+   it is drawn: on the page, a row, or a step. On the top page the address shares its strip
+   with the header's, and the header's rows follow the line (see below).
 2. The body, block by block in the order written: markdown and figures, `gap-6` apart.
    Each keeps to `max-w-measure` except a Split flow.
 3. The supporting claims that are not steps of the flow, as claim rows under a mono label:
@@ -173,6 +174,23 @@ words are in `GLOSSARY.md`. From the top:
    sit together in the order written.
 4. `FILES · n` (see [The drawer stack](#the-drawer-stack)).
 5. In a drawer, the prev and next cells.
+
+**The header** is the top page's fixed head, the same shape on every record, so a reader
+arriving from the pull request finds what the change is, where it was merged and why in
+one place, and the body under it is free for the one figure that tells the change
+(`src/page/header.tsx`). Squared and ruled like a drawing's title block, with no tint. It
+was drawn at build, not settled in a design round.
+
+- **The strip** over the title, mono `text-tag` in muted on the address's `border-b`
+  hairline: the address left; right, the change kind in ink inside a 1px `rule-strong`
+  box, the PR as its number (`#5043`), and the commit's first seven characters, its full
+  SHA in the tooltip. PR and commit are ink links with a `rule-strong` underline; the
+  commit links only where the PR is on GitHub. A record with no change kind draws no box.
+- **The rows** under the line, `mt-6`, as a two-column list on `rule` hairlines across the
+  measure: a label column (`Why`, `Before`, `After` in muted `text-label`, 80px, 60px on a
+  phone), then the text. `Why` is in `text-sentence`; `Before` and `After` in
+  `text-small`, a sentence each, so they read as a summary and not as a `shift`, whose
+  sand stays that figure's alone.
 
 **A claim row** is a button the full width of the measure on a hairline `border-t`: a
 typed claim's kind, its address, a semibold title, its line, its evidence, then its

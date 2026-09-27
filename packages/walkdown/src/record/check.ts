@@ -2,7 +2,7 @@ import type { FlowGraph } from './flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from './flow.ts'
 import type { Problem } from './problems.ts'
 import { error } from './problems.ts'
-import { markdownOf, markdownOfPayload, refsIn } from './refs.ts'
+import { markdownOf, markdownOfHeader, markdownOfPayload, refsIn } from './refs.ts'
 import type { Claim, Flow, Payload, Walkdown } from './schema.ts'
 import type { PayloadSources, Segment, Sources } from './source.ts'
 import { placeIn, placeOf } from './source.ts'
@@ -58,6 +58,8 @@ export function structural(loaded: Loaded): Problem[] {
     }
     problems.push(...snippets(claim, place))
   }
+
+  problems.push(...deadRefs(markdownOfHeader(root), ids, (fields) => placeOf(sources, '', fields)))
 
   // Each payload file once, however many lenses name it: its problems are its own.
   for (const [file, payload] of loaded.payloads) {

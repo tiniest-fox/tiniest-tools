@@ -128,6 +128,11 @@ class Loader {
     return {
       walkdown: h.walkdown,
       commit: h.commit,
+      pr: h.pr,
+      ...(h.change === undefined ? {} : { change: h.change }),
+      motivation: h.motivation,
+      before: h.before,
+      after: h.after,
       ...(h.questions === undefined ? {} : { questions: h.questions }),
       id: path.basename(this.dir),
       title: h.title,
