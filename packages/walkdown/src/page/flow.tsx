@@ -434,13 +434,20 @@ function Wires({ map, lit, lensing }: { map: MapLayout; lit: string | null; lens
   // Under a lens written, its hops are ink and the rest fade; with none, the hops touching
   // the step being read are ink.
   const inLens = (w: MapLayout['wires'][number]) => lensing.lens.hops.has(hopKey(w.from, w.to))
-  const all = map.wires.map((w, i) => ({
-    w,
-    i,
-    on: lensing.named ? inLens(w) : w.from === lit || w.to === lit,
-    faded: lensing.named && !inLens(w),
-    hot: hot !== null && hot !== 'in' && hot.from === w.from && hot.to === w.to,
-  }))
+  const all = map.wires.map((w, i) => {
+    const coral = hot !== null && hot !== 'in' && hot.from === w.from && hot.to === w.to
+    // The hop the open stage leaves by is lit whatever is being read: the whole-flow lens
+    // lights only the hops touching the step being read, and the stage need not be it.
+    return {
+      w,
+      i,
+      on: coral || (lensing.named ? inLens(w) : w.from === lit || w.to === lit),
+      faded: lensing.named && !inLens(w) && !coral,
+      hot: coral,
+    }
+  })
+  // Each hop is drawn once. Drawn again under its coral copy, its grey arrowhead would
+  // show round the ink one, scaled by the wider stroke.
   const wires = [
     ...all.filter((x) => !x.on),
     ...all.filter((x) => x.on && !x.hot),
@@ -457,18 +464,23 @@ function Wires({ map, lit, lensing }: { map: MapLayout; lit: string | null; lens
         aria-hidden="true"
       >
         <defs>
-          {(['off', 'on'] as const).map((k) => (
+          {/* A marker scales with its wire's stroke, so the coral wire's, twice as wide as
+              an ink one, is drawn at half the size to come out the same. */}
+          {(['off', 'on', 'hot'] as const).map((k) => (
             <marker
               key={k}
               id={`${id}-${k}`}
               viewBox="0 0 8 8"
               refX="7"
               refY="4"
-              markerWidth="7"
-              markerHeight="7"
+              markerWidth={k === 'hot' ? 3.5 : 7}
+              markerHeight={k === 'hot' ? 3.5 : 7}
               orient="auto-start-reverse"
             >
-              <path d="M0,0 L8,4 L0,8 z" className={k === 'on' ? 'fill-ink' : 'fill-rule-strong'} />
+              <path
+                d="M0,0 L8,4 L0,8 z"
+                className={k === 'off' ? 'fill-rule-strong' : 'fill-ink'}
+              />
             </marker>
           ))}
         </defs>
@@ -485,7 +497,11 @@ function Wires({ map, lit, lensing }: { map: MapLayout; lit: string | null; lens
             strokeWidth={coral ? 3 : on ? 1.5 : 1}
             opacity={faded ? FADED : 1}
             strokeDasharray={w.back ? '4 3' : undefined}
-            markerEnd={w.head ? `url(#${id}-${litEnds.has(w.end) ? 'on' : 'off'})` : undefined}
+            markerEnd={
+              w.head
+                ? `url(#${id}-${coral ? 'hot' : litEnds.has(w.end) ? 'on' : 'off'})`
+                : undefined
+            }
           />
         ))}
       </svg>
@@ -497,14 +513,13 @@ function Wires({ map, lit, lensing }: { map: MapLayout; lit: string | null; lens
               data-hop-label
               data-from={w.from}
               data-to={w.to}
-              style={{
-                left: w.lx,
-                top: w.ly,
-                opacity: lensing.named && !inLens(w) ? FADED : 1,
-              }}
+              style={{ left: w.lx, top: w.ly }}
               className={`pointer-events-none absolute -translate-y-1/2 ${ANCHOR[w.anchor]} bg-ground px-1 font-mono text-tag whitespace-nowrap ${lensing.named && inLens(w) ? 'text-ink' : 'text-muted'}`}
             >
-              {w.label}
+              {/* Only the words fade. A label sits on the bar a fork's hops share, and its
+                  ground has to cover a lit wire there as it does with no lens picked; faded
+                  whole, it would let the wire through and read as naming it. */}
+              <span style={{ opacity: lensing.named && !inLens(w) ? FADED : 1 }}>{w.label}</span>
             </span>
           ),
       )}

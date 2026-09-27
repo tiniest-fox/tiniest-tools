@@ -351,7 +351,9 @@ and `fan.tsx`. Every shape takes them: Rail, Split and Fan, on a desk and on a p
 - **Fading.** Under a lens written, its steps and its hops stay in ink: the hops it lists,
   or those its payload's stages take, or with neither those with both ends in it. Every
   other station, hop, hop label, Rail row, column step, stop-bar square and fan reader
-  fades to 30%. On Split's map the lens's hops are 1.5px ink in place of the
+  fades to 30%. A hop label fades its words only: its ground stays opaque, so a lit wire
+  on the bar it sits on stops at it as it does with no lens, rather than running through
+  a faint label that would then read as naming it. On Split's map the lens's hops are 1.5px ink in place of the
   hops touching the step being read. A lit fan reader's edge is ink, or the breaking hue
   on a breaking one.
 - **START and END.** Small bordered mono tags (`border-ink`, 10px, 20px tall) on every
@@ -366,7 +368,8 @@ and `fan.tsx`. Every shape takes them: Rail, Split and Fan, on a desk and on a p
   map, under its number in Rail's gutter, off the top-right of a fan reader's box, and
   under the row in Split's column on a phone. The input's mark sits beside `START`, or on
   the fan's start box and phone bar. The open stage's mark is coral, and so is the hop
-  its payload leaves by, at 3px.
+  its payload leaves by, at 3px, lit whether or not it touches the step being read, drawn
+  once, with an ink arrowhead the size of a 1.5px hop's.
 - **The sheet** opens over the right half of the flow, level with the map and as tall
   as it on Split, up to 760px beside Rail or a fan, pinned (`sticky top-4`) while the
   steps scroll under it; the steps under it dim to 45%, the map does not. It has
