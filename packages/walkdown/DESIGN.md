@@ -253,8 +253,10 @@ instead, with no number. It keeps to the measure.
 **Split** draws anything else, across `max-w-wide`:
 
 - **The map** is pinned (`sticky top-4`) in a 420px window as tall as the page or drawer
-  less 32px, or as the map and its 24px buffer when that is shorter, `border-rule`.
-  Stations are 168×64, 28px apart across and 30px down: lanes across, ranks down, a step
+  less 32px, or as the map and its 24px buffer when that is shorter, `border-rule`; 540px
+  when its stations carry code (see [Code](#code)).
+  Stations are 168×64, 28px apart across and 30px down, and a rank is as tall as its
+  tallest station: lanes across, ranks down, a step
   outside every fork, and outside every rank a hop skips, centred over the lanes. A
   station holds its number and address in `text-tag` and two lines of title in
   `text-meta`; a label step's station has no address, only its words in mono `text-tag`,
@@ -476,7 +478,49 @@ pointing.
   new line. With `whitespace: shown` it wraps at the box's edge instead.
 - **`image`** is the picture on a hairline border with an optional muted caption. `build`
   embeds its file, so the page stays one file.
+- **`snippet`** is code from the commit (see [Code](#code)). With `annotations` its rows
+  sit beside it, so it takes `max-w-wide`, not the measure.
 - **`flow`** is drawn as Rail, Split or Fan (see [Flow](#flow)).
+
+## Code
+
+Settled in the code-forms round (`.atelier/2026-09/code-forms/2026-09-27-final/
+in-the-box.tsx`) and built in `src/page/code.tsx`. Code sits inside what it belongs to: a
+snippet in a body, a step's code under its row, and its key lines in its station. Every
+line comes from git by hunk id and slice; a record never holds code text.
+
+- **A code block** is a 1px `rule-strong` box on the ground. Its head, 32px on a `rule`
+  hairline, holds the directory in muted mono `text-tag` (dropped under the `@md` container
+  width), the base name in ink and the new file's `Ln–m` in muted; the `code | diff`
+  switch sits at the right, the showing word ink and underlined, `diff` followed by
+  `+n −m` in the diff's inks.
+- **Its lines** are `text-code` mono on 20px rows: the new file's number right-aligned in
+  muted, a 12px mark column, then the text, dedented by the indent every line shares.
+  `code`, the view it opens on, is the code after the change: removed lines left out,
+  added lines on `added-bg` with no other mark. `diff` shows every line, `+` and `−` in the
+  mark column, added and removed lines in the diff's tints and inks, a removed line with its
+  old number. Lines a slice leaves out are one `⋯` row in muted with no number. Lines never
+  wrap: the block scrolls across inside itself.
+- **An annotated snippet** is the code, 560px, then a 44px gutter, then the annotations'
+  claim rows. Each row has a muted `Ln–m` tag over it and sits level with its lines'
+  first line where it can; rows are measured and pushed down so none overlaps the one
+  above. A bracket on the code's right edge spans the row's lines and an elbow runs from
+  it to the row, both 1px `rule-strong`. Pointing at a row lights its lines on `raised`,
+  dims the others to 40% and draws its connector in 1.5px ink. Under 904px the rows stack
+  under the code, each on a 2px `rule` left edge with its tag, which a tap lights its lines
+  by (the edge turns ink); a tap on the row opens it.
+- **A step's code** draws in full under its claim row: on Rail inside the measure, 12px
+  in; in Split's column between the row and where it goes next; on a fan inside the
+  reader's box.
+- **A station with key lines.** A map where any step names key lines draws every station
+  232px wide, not 168, in a 540px window, not 420. A station with key lines grows down to
+  hold them: under its title, a `rule` hairline, then the lines in 11px mono on 15px rows,
+  no numbers, an added line on `added-bg`, `⋯` between runs. A long line wraps at spaces
+  and hangs 2ch under itself. On the station being read, which is ink, the lines are in the
+  ground's colour on a hairline of 25% ground, an added line on 15% ground. A station
+  without key lines keeps its 64px.
+- **On a phone** Split's stop bar carries the step being read's title and key lines under
+  it in an ink box, since there is no map to show them.
 
 ## Diff
 
@@ -496,6 +540,15 @@ folded hunks drawn as rows that open.
 | Peach links | offered and left off; links stay ink |
 
 ## Still to settle
+
+- **Code.** Split draws a step's lines twice, in the station and in the column; the
+  person picked it anyway, and reading the rewritten #5043 will show whether it grates.
+  An annotated snippet's rows drift below their lines as they stack (about 70px by the
+  third on #5043), and nobody decided whether that is acceptable. A hunk that is wholly new
+  is tinted top to bottom, so the tint says nothing there. Long lines scroll sideways in a
+  block with no hint that they do. A snippet on the top page, step code on a fan, the
+  phone's key-line box inside the stop bar, code in dark and `read`'s text for code were
+  built with no round drawing them.
 
 - **Each component's final form:** diff and hops. Each is dialled
   in by its own round before the renderer is built against it.

@@ -3,9 +3,9 @@ import { indexHunks, resolveRef } from '../git/resolve.ts'
 import type { Payloads } from '../record/embed.ts'
 import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from '../record/flow.ts'
-import type { Claim, ClaimKind, Figure, Flow, Walkdown } from '../record/schema.ts'
+import type { Claim, ClaimKind, Figure, Flow, Snippet, Walkdown } from '../record/schema.ts'
 import { CLAIM_KINDS } from '../record/vocabulary.ts'
-import { flowOf, isLeaf, leafText, parseHunkRef } from '../record/walk.ts'
+import { flowOf, isLeaf, leafText, parseHunkRef, parseRange } from '../record/walk.ts'
 import { fileLetters } from './letters.ts'
 import type { PayloadDiff } from './payload.ts'
 import { diffPayload } from './payload.ts'
@@ -53,6 +53,8 @@ export interface KindCount {
 /** One line of a hunk, numbered in the column it belongs to: `-` has no new line, `+` no old. */
 export interface HunkLine {
   readonly kind: 'context' | 'added' | 'removed'
+  /** Where it is among the hunk's printed lines, from 1: what a slice and an annotation count. */
+  readonly at: number
   readonly old: number | null
   readonly new: number | null
   /** Without its ` `, `+` or `-` prefix. */
@@ -61,7 +63,8 @@ export interface HunkLine {
 
 /**
  * A hunk a record names, as far as it could be read: not at all without the commit's
- * hunks, a reason when the reference does not resolve, its lines when it does.
+ * hunks, a reason when the reference does not resolve, its lines when it does. A slice of
+ * several ranges is several runs, and the page draws `⋯` between them.
  */
 export type FoldedHunk =
   | { readonly state: 'unread'; readonly ref: string }
@@ -70,8 +73,38 @@ export type FoldedHunk =
       readonly state: 'read'
       readonly ref: string
       readonly header: string
-      readonly lines: readonly HunkLine[]
+      readonly runs: readonly (readonly HunkLine[])[]
     }
+
+/** Every line a hunk's runs keep, in order. */
+export const linesOf = (h: FoldedHunk): readonly HunkLine[] =>
+  h.state === 'read' ? h.runs.flat() : []
+
+/**
+ * `L60–63`: the new file's numbers over some lines, first to last, or the old file's,
+ * `was L12`, over lines the change removed. Null for none.
+ */
+export function lineTag(lines: readonly HunkLine[]): string | null {
+  const now = lines.flatMap((l) => l.new ?? [])
+  if (now.length > 0) return span(now)
+  const old = lines.flatMap((l) => l.old ?? [])
+  return old.length > 0 ? `was ${span(old)}` : null
+}
+
+function span(ns: readonly number[]): string {
+  const a = Math.min(...ns)
+  const b = Math.max(...ns)
+  return a === b ? `L${a}` : `L${a}–${b}`
+}
+
+/** How many lines a hunk's runs add and remove, which the `diff` switch counts. */
+export function countsOf(hunks: readonly FoldedHunk[]): { added: number; removed: number } {
+  const shown = hunks.flatMap(linesOf)
+  return {
+    added: shown.filter((l) => l.kind === 'added').length,
+    removed: shown.filter((l) => l.kind === 'removed').length,
+  }
+}
 
 /** A claim's code, gathered by file. */
 export interface FileChange {
@@ -119,9 +152,12 @@ export type Preview =
   | { readonly type: 'code'; readonly files: readonly CodeBar[] }
   | {
       readonly type: 'figure'
-      readonly figure: Exclude<Figure, { type: 'flow' }>
+      readonly figure: Picture
       readonly shown: readonly ShownText[] | null
     }
+
+/** A figure the page draws as the record holds it: not a flow or a snippet, which are resolved. */
+export type Picture = Exclude<Figure, { type: 'flow' | 'snippet' }>
 
 /** What a preview is called: its figure's type, `flow` or `code`. */
 export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figure.type : p.type)
@@ -188,6 +224,13 @@ export interface StepLabel {
   readonly opens: string | null
 }
 
+/** A step's code: all of it, drawn under its row, and the key lines its station draws. */
+export interface StepCode {
+  readonly lines: readonly FoldedHunk[]
+  /** Empty when none were named: the station then draws no code. */
+  readonly key: readonly FoldedHunk[]
+}
+
 /**
  * A step of a flow: a claim's row or a label, where it falls in reading order, and where
  * it goes next.
@@ -205,6 +248,8 @@ export interface Step {
   /** The label on the one forward hop into this step, if it has exactly one. */
   readonly branch: string | null
   readonly next: readonly StepHop[]
+  /** Null for a step the flow gives no code. */
+  readonly code: StepCode | null
 }
 
 export interface FlowHop {
@@ -298,17 +343,33 @@ export interface FlowView {
   readonly named: boolean
 }
 
+/** A snippet's annotation: the lines it is about, and the claim drawn beside them. */
+export interface Annotation {
+  /** The hunk's printed lines, as the record names them. */
+  readonly from: number
+  readonly to: number
+  /** `L91–92`, over those lines as the file numbers them. Null before the hunk is read. */
+  readonly tag: string | null
+  readonly row: Row
+}
+
 /**
- * A body block as a page draws it. Markdown and the figures other than a flow are the
- * record's own, passed through; a flow is resolved into its steps. A figure with
- * `whitespace: shown` carries its texts as drawn, so the page and `read` mark the same
- * characters.
+ * A body block as a page draws it. Markdown and most figures are the record's own, passed
+ * through; a flow is resolved into its steps, and a snippet into its code, read from the
+ * commit, and the rows of its annotations. A figure with `whitespace: shown` carries its texts as
+ * drawn, so the page and `read` mark the same characters.
  */
 export type BodyBlock =
   | { readonly kind: 'markdown'; readonly text: string }
   | {
+      readonly kind: 'snippet'
+      /** One block per hunk id, in the order written. */
+      readonly code: readonly FoldedHunk[]
+      readonly annotations: readonly Annotation[]
+    }
+  | {
       readonly kind: 'figure'
-      readonly figure: Exclude<Figure, { type: 'flow' }>
+      readonly figure: Picture
       /** An excerpt's one text, or a before-after's before then after. Null when not shown. */
       readonly shown: readonly ShownText[] | null
     }
@@ -330,7 +391,7 @@ export interface Page {
   readonly title: string
   readonly line: string
   readonly body: readonly BodyBlock[]
-  /** The supporting claims that are not steps of the flow, in the order written. */
+  /** The supporting claims that are not steps of the flow or annotations, in the order written. */
   readonly rows: readonly Row[]
   /** Whether the body has a flow, so `rows` are the ones outside it. */
   readonly flowed: boolean
@@ -446,70 +507,72 @@ function numbered(hunk: Hunk, from: number, lines: readonly string[]): HunkLine[
     if (!skipped.startsWith('+')) old += 1
     if (!skipped.startsWith('-')) now += 1
   }
-  return lines.map((raw): HunkLine => {
+  return lines.map((raw, i): HunkLine => {
     const text = raw.slice(1)
-    if (raw.startsWith('+')) return { kind: 'added', old: null, new: now++, text }
-    if (raw.startsWith('-')) return { kind: 'removed', old: old++, new: null, text }
-    return { kind: 'context', old: old++, new: now++, text }
+    const at = from + i
+    if (raw.startsWith('+')) return { kind: 'added', at, old: null, new: now++, text }
+    if (raw.startsWith('-')) return { kind: 'removed', at, old: old++, new: null, text }
+    return { kind: 'context', at, old: old++, new: now++, text }
   })
 }
 
 function fold(b: Build, raw: string): FoldedHunk {
   if (b.hunks === null) return { state: 'unread', ref: raw }
   const ref = parseHunkRef(raw)
-  const found = resolveRef(b.hunks, ref.id, ref.slice)
+  const found = resolveRef(b.hunks, ref.id, ref.ranges)
   if (!found.ok) return { state: 'missing', ref: raw, reason: found.reason }
-  const { hunk, from, lines } = found.extract
-  return { state: 'read', ref: raw, header: hunk.header, lines: numbered(hunk, from, lines) }
+  const { hunk, runs } = found.extract
+  return {
+    state: 'read',
+    ref: raw,
+    header: hunk.header,
+    runs: runs.map((r) => numbered(hunk, r.from, r.lines)),
+  }
 }
 
-/** A claim's code, by file in the order first named. */
-function filesOf(b: Build, claim: Claim): FileChange[] {
+/** Hunk references, by file in the order first named. */
+function filesOf(b: Build, refs: readonly string[]): FileChange[] {
   const byPath = new Map<string, FoldedHunk[]>()
-  for (const raw of claim.code ?? []) {
+  for (const raw of refs) {
     const path = parseHunkRef(raw).file
     byPath.set(path, [...(byPath.get(path) ?? []), fold(b, raw)])
   }
-  return [...byPath].map(([path, hunks]) => {
-    const shown = hunks.flatMap((h) => (h.state === 'read' ? h.lines : []))
-    return {
-      path,
-      counts:
-        b.hunks === null
-          ? undefined
-          : {
-              added: shown.filter((l) => l.kind === 'added').length,
-              removed: shown.filter((l) => l.kind === 'removed').length,
-            },
-      hunks,
-    }
-  })
+  return [...byPath].map(([path, hunks]) => ({
+    path,
+    counts: b.hunks === null ? undefined : countsOf(hunks),
+    hunks,
+  }))
 }
 
-/** A claim's figures and its code, drawn small, in the order its row's preview draws them. */
+/** Files as a `code` preview draws them: a bar each, with its letters. */
+function codePreview(files: readonly FileChange[]): Preview[] {
+  if (files.length === 0) return []
+  const letters = fileLetters(files.map((f) => f.path))
+  return [
+    {
+      type: 'code',
+      files: files.map((f) => ({
+        path: f.path,
+        letters: letters.get(f.path) ?? '',
+        counts: f.counts,
+      })),
+    },
+  ]
+}
+
+/**
+ * A claim's figures and its code, drawn small, in the order its row's preview draws them.
+ * A snippet is code too, so it is drawn as the claim's code is: a bar for each file.
+ */
 function previewOf(b: Build, claim: Claim): Preview[] {
   const figures = (claim.body ?? []).flatMap((block): Preview[] => {
     if (typeof block === 'string') return []
+    if (block.type === 'snippet') return codePreview(filesOf(b, block.code))
     if (block.type !== 'flow') return [{ type: 'figure', figure: block, shown: shownOf(block) }]
     const flow = flowView(b, claim)
     return flow === null ? [] : [{ type: 'flow', flow }]
   })
-  const files = filesOf(b, claim)
-  const letters = fileLetters(files.map((f) => f.path))
-  const code: Preview[] =
-    files.length === 0
-      ? []
-      : [
-          {
-            type: 'code',
-            files: files.map((f) => ({
-              path: f.path,
-              letters: letters.get(f.path) ?? '',
-              counts: f.counts,
-            })),
-          },
-        ]
-  return previewOrder([...figures, ...code])
+  return previewOrder([...figures, ...codePreview(filesOf(b, claim.code ?? []))])
 }
 
 function rowOf(b: Build, claim: Claim): Row {
@@ -566,6 +629,7 @@ function resolveFlow(b: Build, claim: Claim): FlowView | null {
     const c = typeof step === 'string' ? byId.get(step) : undefined
     const opens = typeof step === 'string' ? undefined : byId.get(step.claim ?? '')
     const into = graph.hops.filter((h) => h.to === id && !h.back)
+    const code = found.flow.code?.[id]
     return [
       {
         id,
@@ -585,6 +649,13 @@ function resolveFlow(b: Build, claim: Claim): FlowView | null {
         next: graph.hops
           .filter((h) => h.from === id)
           .map((h) => ({ to: h.to, n: n.get(h.to) ?? null, label: h.label, back: h.back })),
+        code:
+          code === undefined
+            ? null
+            : {
+                lines: code.lines.map((r) => fold(b, r)),
+                key: (code.key ?? []).map((r) => fold(b, r)),
+              },
       },
     ]
   })
@@ -698,7 +769,34 @@ function payloadView(
 const claimsIn = (flow: FlowView | null): string[] =>
   (flow?.steps ?? []).flatMap((s) => s.row?.id ?? s.label?.claim ?? [])
 
-function shownOf(figure: Exclude<Figure, { type: 'flow' }>): readonly ShownText[] | null {
+/**
+ * The claims a snippet's annotations name, in the order written: drawn beside the code, so not
+ * again as rows. Annotations naming no supporting claim are dropped, for a record nothing checked.
+ */
+function annotatedIn(claim: Claim): string[] {
+  const own = new Set((claim.claims ?? []).map((c) => c.id))
+  return (claim.body ?? []).flatMap((block) =>
+    typeof block === 'string' || block.type !== 'snippet'
+      ? []
+      : (block.annotations ?? []).flatMap((n) => (own.has(n.claim) ? [n.claim] : [])),
+  )
+}
+
+function snippetBlock(b: Build, claim: Claim, snippet: Snippet): BodyBlock {
+  const code = snippet.code.map((r) => fold(b, r))
+  const lines = code.length === 1 ? linesOf(code[0] ?? { state: 'unread', ref: '' }) : []
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  const annotations = (snippet.annotations ?? []).flatMap((annotation): Annotation[] => {
+    const c = byId.get(annotation.claim)
+    const range = parseRange(String(annotation.lines))
+    if (c === undefined || range === null) return []
+    const over = lines.filter((l) => l.at >= range.from && l.at <= range.to)
+    return [{ ...range, tag: lineTag(over), row: rowOf(b, c) }]
+  })
+  return { kind: 'snippet', code, annotations }
+}
+
+function shownOf(figure: Picture): readonly ShownText[] | null {
   if (figure.type === 'excerpt' && figure.whitespace === 'shown') return [showText(figure.text)]
   if (figure.type === 'before-after' && figure.whitespace === 'shown') {
     return showPair(figure.before.text, figure.after.text)
@@ -719,11 +817,12 @@ interface At {
 
 function buildPage(b: Build, claim: Claim, at: At): void {
   const flow = flowView(b, claim)
-  const inFlow = new Set(claimsIn(flow))
-  const outside = (claim.claims ?? []).filter((c) => !inFlow.has(c.id))
+  const drawn = [...claimsIn(flow), ...annotatedIn(claim)]
+  const outside = (claim.claims ?? []).filter((c) => !drawn.includes(c.id))
   const rows = outside.map((c) => rowOf(b, c))
   const body = (claim.body ?? []).map((block): BodyBlock => {
     if (typeof block === 'string') return { kind: 'markdown', text: block }
+    if (block.type === 'snippet') return snippetBlock(b, claim, block)
     if (block.type !== 'flow') return { kind: 'figure', figure: block, shown: shownOf(block) }
     // A second flow is refused by `check`; unchecked, every flow block draws the first.
     return {
@@ -749,11 +848,12 @@ function buildPage(b: Build, claim: Claim, at: At): void {
     body,
     rows,
     flowed: flow !== null,
-    files: filesOf(b, claim),
+    files: filesOf(b, claim.code ?? []),
   })
 
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  const reading = [...claimsIn(flow).flatMap((id) => byId.get(id) ?? []), ...outside].filter(
+  // The flow's steps, then the annotations' claims, then the rows: the order the page draws them.
+  const reading = [...drawn.flatMap((id) => byId.get(id) ?? []), ...outside].filter(
     (c) => !isLeaf(c),
   )
   const here: Link = { page: at.id, title: claim.title }

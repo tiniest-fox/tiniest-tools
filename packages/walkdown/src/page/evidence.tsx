@@ -22,10 +22,12 @@ const INK: Readonly<Record<HunkLine['kind'], string>> = {
 }
 const MARK: Readonly<Record<HunkLine['kind'], string>> = { context: '', added: '+', removed: '−' }
 
-/** `path#2:1-16` keeps lines 1 to 16 of its hunk; a whole hunk says nothing. */
+/** `path#2:1-16,20` keeps lines 1 to 16 and 20 of its hunk; a whole hunk says nothing. */
 function sliceOf(ref: string): string | null {
-  const slice = parseHunkRef(ref).slice
-  return slice === null ? null : `lines ${slice.from}–${slice.to} of this hunk`
+  const ranges = parseHunkRef(ref).ranges
+  if (ranges === null) return null
+  const said = ranges.map((r) => (r.from === r.to ? `${r.from}` : `${r.from}–${r.to}`))
+  return `lines ${said.join(', ')} of this hunk`
 }
 
 /** One hunk: its header on `raised`, then its lines numbered old and new, never wrapped. */
@@ -51,22 +53,33 @@ function HunkView({ hunk }: { hunk: FoldedHunk }) {
       <div className="overflow-x-auto">
         <table className="w-full border-collapse font-mono text-code">
           <tbody>
-            {hunk.lines.map((l, i) => (
-              <tr key={i} className={ROW[l.kind]}>
-                <td className="w-[1%] px-1.5 text-right align-top text-muted select-none">
-                  {l.old ?? ''}
-                </td>
-                <td className="w-[1%] px-1.5 text-right align-top text-muted select-none">
-                  {l.new ?? ''}
-                </td>
-                <td className={`w-[1%] pl-1.5 align-top select-none ${INK[l.kind]}`}>
-                  {MARK[l.kind]}
-                </td>
-                <td className={`pr-3 pl-1 align-top whitespace-pre ${INK[l.kind]}`}>
-                  {l.text === '' ? ' ' : l.text}
-                </td>
-              </tr>
-            ))}
+            {hunk.runs.flatMap((run, k) => [
+              // Lines a slice leaves out between two ranges: one row, with no numbers.
+              ...(k > 0
+                ? [
+                    <tr key={`gap-${k}`} data-elided className="text-muted select-none">
+                      <td colSpan={3} />
+                      <td className="pl-1">⋯</td>
+                    </tr>,
+                  ]
+                : []),
+              ...run.map((l) => (
+                <tr key={l.at} className={ROW[l.kind]}>
+                  <td className="w-[1%] px-1.5 text-right align-top text-muted select-none">
+                    {l.old ?? ''}
+                  </td>
+                  <td className="w-[1%] px-1.5 text-right align-top text-muted select-none">
+                    {l.new ?? ''}
+                  </td>
+                  <td className={`w-[1%] pl-1.5 align-top select-none ${INK[l.kind]}`}>
+                    {MARK[l.kind]}
+                  </td>
+                  <td className={`pr-3 pl-1 align-top whitespace-pre ${INK[l.kind]}`}>
+                    {l.text === '' ? ' ' : l.text}
+                  </td>
+                </tr>
+              )),
+            ])}
           </tbody>
         </table>
       </div>

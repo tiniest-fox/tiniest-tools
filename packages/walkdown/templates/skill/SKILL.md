@@ -28,8 +28,9 @@ what someone who had been hands-on would know.
 - **Figures over prose.** Draw whatever can be drawn, in the simplest figure that carries
   it: everything that needs conveying and nothing extra. A `shift` for what the change
   moved, a `before-after` for one text as it was and as it is, an `excerpt` for source
-  text with its provenance, a `table` for things to compare, an `image` for a screenshot
-  or a drawing, a `flow` for a value followed through steps.
+  text with its provenance, a `snippet` for the code doing the work, by hunk id and with
+  claims beside its lines, a `table` for things to compare, an `image` for a screenshot
+  or a drawing, a `flow` for a value followed through steps, with each step's code.
 - **Lists as lists.** Where a paragraph lists things, such as the surfaces a change
   touches or the cases a guard covers, write them as a bulleted list, one to a line. This
   holds in any markdown: a body, a claim's `line`, a caption, a table cell. `check` does

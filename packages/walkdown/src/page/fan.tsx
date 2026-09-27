@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { FlowView, Step } from '../view/model.ts'
+import { StepCodeBlocks } from './code.tsx'
 import { LabelStep } from './label.tsx'
 import type { Lensing } from './lens.tsx'
 import { DIMMED, EndTag, FADED, InputMark, litIn, StepMark } from './lens.tsx'
@@ -28,7 +29,7 @@ import { Chevron, ClaimRow, Shown, useLeaf } from './row.tsx'
 /** Where an edge meets a box: level with the address line, as Rail's squares sit. */
 const EDGE = '21px'
 
-/** The start or a reader: its claim row, or its label. */
+/** The start or a reader: its claim row, or its label, then its code. */
 function StepBody({
   step,
   current,
@@ -38,18 +39,26 @@ function StepBody({
   current: string | null
   onOpen: OpenPage
 }) {
-  if (step.row !== null) {
-    return (
+  const body =
+    step.row !== null ? (
       <ClaimRow
         row={step.row}
         current={step.row.opens !== null && step.row.opens === current}
         onOpen={onOpen}
         rule={false}
       />
+    ) : step.label === null ? null : (
+      <LabelStep label={step.label} current={current} onOpen={onOpen} className="px-3 py-3" />
     )
-  }
-  if (step.label === null) return null
-  return <LabelStep label={step.label} current={current} onOpen={onOpen} className="px-3 py-3" />
+  if (step.code === null) return body
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex">{body}</div>
+      <div className="px-3 pb-3">
+        <StepCodeBlocks code={step.code} />
+      </div>
+    </div>
+  )
 }
 
 function Reader({

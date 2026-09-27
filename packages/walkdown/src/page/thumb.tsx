@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Figure } from '../record/schema.ts'
 import { stepLetters } from '../view/letters.ts'
-import type { CodeBar, FlowView, Preview, Step } from '../view/model.ts'
+import type { CodeBar, FlowView, Picture, Preview, Step } from '../view/model.ts'
 import type { Run, ShownText } from '../view/whitespace.ts'
 import { layoutMap } from './map.ts'
 
@@ -531,7 +531,7 @@ function FigureThumb({
   w,
   h,
 }: {
-  figure: Exclude<Figure, { type: 'flow' }>
+  figure: Picture
   shown: readonly ShownText[] | null
   w: number
   h: number

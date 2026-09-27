@@ -6,7 +6,16 @@ import { markdownOf, markdownOfPayload, refsIn } from './refs.ts'
 import type { Claim, Flow, Payload, Walkdown } from './schema.ts'
 import type { PayloadSources, Segment, Sources } from './source.ts'
 import { placeIn, placeOf } from './source.ts'
-import { everyClaim, isLeaf, parseHunkRef } from './walk.ts'
+import type { HunkRef } from './walk.ts'
+import {
+  everyClaim,
+  flowOf,
+  hunkRefsOf,
+  isLeaf,
+  parseHunkRef,
+  parseRange,
+  sliceProblem,
+} from './walk.ts'
 
 /** A loaded record: the tree, where each part was written, and the payload files its flows name. */
 export interface Loaded {
@@ -43,12 +52,11 @@ export function structural(loaded: Loaded): Problem[] {
     const place = (fields: readonly Segment[]) => placeOf(sources, at, fields)
     problems.push(...flows(claim, place, loaded))
     problems.push(...references(claim, ids, place))
-    for (const [i, raw] of (claim.code ?? []).entries()) {
-      const ref = parseHunkRef(raw)
-      if (ref.slice !== null && ref.slice.from > ref.slice.to) {
-        problems.push(error(place(['code', i]), `"${raw}" slices backwards`))
-      }
+    for (const { fields, raw } of hunkRefsOf(claim)) {
+      const problem = sliceProblem(parseHunkRef(raw))
+      if (problem !== null) problems.push(error(place(fields), problem))
     }
+    problems.push(...snippets(claim, place))
   }
 
   // Each payload file once, however many lenses name it: its problems are its own.
@@ -99,6 +107,104 @@ function references(claim: Claim, ids: ReadonlyMap<string, string>, place: Place
           deadRef(ref.words, ref.id),
         ),
       )
+    }
+  }
+  return out
+}
+
+/** Whether every line from `from` to `to` is one a reference keeps. */
+function keeps(ref: HunkRef, from: number, to: number): boolean {
+  if (ref.ranges === null) return true
+  for (let n = from; n <= to; n++) {
+    if (!ref.ranges.some((r) => n >= r.from && n <= r.to)) return false
+  }
+  return true
+}
+
+/** The claims a claim's flow draws: its claim steps, and the claims its labels open. */
+function flowClaims(claim: Claim): Set<string> {
+  const flow = flowOf(claim)?.flow
+  return new Set(
+    (flow?.steps ?? []).flatMap((s) => (typeof s === 'string' ? [s] : (s.claim ?? []))),
+  )
+}
+
+/**
+ * A snippet's annotations: on one hunk id, each over lines its slice keeps, and each naming one
+ * of this claim's own supporting claims that nothing else on the page draws. An annotation's claim
+ * is drawn beside the code in place of its row, as a flow's steps are.
+ */
+function snippets(claim: Claim, place: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  const own = new Set((claim.claims ?? []).map((c) => c.id))
+  const inFlow = flowClaims(claim)
+  const annotated = new Set<string>()
+  for (const [b, block] of (claim.body ?? []).entries()) {
+    if (typeof block === 'string' || block.type !== 'snippet' || block.annotations === undefined)
+      continue
+    const at = (...fields: Segment[]) => place(['body', b, ...fields])
+    const only = block.code.length === 1 ? block.code[0] : undefined
+    if (only === undefined) {
+      out.push(
+        error(
+          at('code'),
+          'a snippet with `annotations` shows one hunk id, so each annotation’s lines are in it',
+        ),
+      )
+    }
+    for (const [i, annotation] of block.annotations.entries()) {
+      const range = parseRange(String(annotation.lines))
+      if (range === null || range.from > range.to) {
+        out.push(error(at('annotations', i, 'lines'), `${annotation.lines} runs backwards`))
+      } else if (only !== undefined && !keeps(parseHunkRef(only), range.from, range.to)) {
+        out.push(
+          error(
+            at('annotations', i, 'lines'),
+            `${annotation.lines} is not all inside the slice "${only}"`,
+          ),
+        )
+      }
+      const where = at('annotations', i, 'claim')
+      if (!own.has(annotation.claim)) {
+        out.push(error(where, `"${annotation.claim}" is not one of this claim's supporting claims`))
+      } else if (inFlow.has(annotation.claim)) {
+        out.push(error(where, `"${annotation.claim}" is already in this claim's flow`))
+      } else if (annotated.has(annotation.claim)) {
+        out.push(error(where, `"${annotation.claim}" is already an annotation`))
+      }
+      annotated.add(annotation.claim)
+    }
+  }
+  return out
+}
+
+/**
+ * Code for the flow's own steps, with key lines the station can draw from it: each in a
+ * hunk the step's lines name, and inside their slice.
+ */
+function codeProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  for (const [step, code] of Object.entries(flow.code ?? {})) {
+    if (!steps.has(step)) {
+      out.push(error(at(['code', step]), `"${step}" is not a step of this flow`))
+      continue
+    }
+    const lines = code.lines.map(parseHunkRef)
+    for (const [i, raw] of (code.key ?? []).entries()) {
+      const key = parseHunkRef(raw)
+      const same = lines.filter((l) => l.id === key.id)
+      const kept = (key.ranges ?? [{ from: 1, to: Number.MAX_SAFE_INTEGER }]).every((r) =>
+        same.some((l) => (key.ranges === null ? l.ranges === null : keeps(l, r.from, r.to))),
+      )
+      if (same.length === 0) {
+        out.push(
+          error(at(['code', step, 'key', i]), `${key.id} is not a hunk this step's \`lines\` name`),
+        )
+      } else if (!kept) {
+        out.push(
+          error(at(['code', step, 'key', i]), `"${raw}" is not all inside this step's \`lines\``),
+        )
+      }
     }
   }
   return out
@@ -185,6 +291,7 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Pr
     }
   }
   out.push(...lensProblems(flow, steps, at))
+  out.push(...codeProblems(flow, steps, at))
   // Reachability means something only once every step and hop end is real.
   if (out.length > 0) return out
   const graph = flowGraph(flow)

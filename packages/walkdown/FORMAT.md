@@ -76,6 +76,10 @@ claims: [step.plan, step.lead] # step.plan.md and step.lead/, beside this file
 ```yaml flow
 # The fence's second word names the figure; its body is the figure's fields, as YAML.
 steps: [step.plan, step.lead] # this claim's own claims. No hops: joined in the order listed
+code: # the code a step runs, by the step's name: drawn in full under its row
+  step.lead:
+    lines: [src/prompts/templates/step.md#1]
+    key: [src/prompts/templates/step.md#1:4] # the lines a map's station shows: one to three
 ```
 
 A plain `yaml` fence, or one in any other language, is prose:
@@ -140,6 +144,14 @@ after:
     # This step
 
     Prototype the pitch card…
+```
+
+```yaml snippet
+# Code from git, never pasted: `:1-3,6` keeps lines 1–3 and 6, and draws ⋯ for 4–5.
+code: # a list item, not `[...]`, whose commas would split the id
+  - src/prompts/templates/step.md#2:1-3,6
+annotations: # this claim's own claims, each drawn beside the lines it explains
+  - { lines: 1-2, claim: d.order } # lines as `walkdown hunks` numbers them
 ```
 
 ```yaml image
@@ -254,7 +266,7 @@ A walkdown: one record of one change, as a folder. Its `index.md` is the central
 | `questions` | list of text *(optional)* | The questions this record promises to answer, agreed with the person. The page never shows them; the crit reads them. |
 | `title` | text | States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”. Backtick code is the only markdown drawn in it. |
 | `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
-| `code` | list of text *(optional)* | The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks no claim names. |
+| `code` | list of text *(optional)* | The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks nothing names: not a claim’s `code`, a snippet or a flow step’s code. |
 | `claims` | list of text | The supporting claims, by id, in the order they are drawn as rows. Each names a `<id>.md` or a `<id>/` folder beside this `index.md`, and every claim file beside it is listed here. Only an `index.md` lists claims. |
 
 ### Claim
@@ -266,7 +278,7 @@ A statement with what supports it: its body, its code, and the claims under it. 
 | `kind` | `tradeoff`, `open`, `risk`, `breaking` or `measured` *(optional)* | Leave it out for a plain claim. Give one when the claim is one of these, and its row is marked with the kind’s icon, word and tint. `tradeoff`: what was chosen, what was set aside, and what it costs. `open`: something left unfinished or unknown, and what would settle it. `risk`: where a bug would hide, what nothing tests or what is taken on trust, and how you would notice. `breaking`: behaviour that others relying on this will see change, and what they should do about it. `measured`: a check that was actually run — a timing, a sample of real records, a count — and what it found. Only `measured` says something was confirmed. |
 | `title` | text | States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”. Backtick code is the only markdown drawn in it. |
 | `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
-| `code` | list of text *(optional)* | The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks no claim names. |
+| `code` | list of text *(optional)* | The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks nothing names: not a claim’s `code`, a snippet or a flow step’s code. |
 | `claims` | list of text *(optional)* | The supporting claims, by id, in the order they are drawn as rows. Each names a `<id>.md` or a `<id>/` folder beside this `index.md`, and every claim file beside it is listed here. Only an `index.md` lists claims. |
 
 ### before-after
@@ -307,6 +319,17 @@ Written as a fence: ```` ```yaml excerpt ````.
 | `how` | text *(optional)* | How it was obtained or made, in one sentence, drawn as a caption. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `whitespace` | `shown` *(optional)* | Write `shown` to draw invisible characters as glyphs — `·` a space, `→` a tab, `␍` a carriage return, `␊` a line feed, `⍽` a no-break space — and each text’s size in bytes. Leave it out to draw the text as written. A claim file’s line endings are read as `\n`, so a `\r` reaches the text only as an escape in a double-quoted string: `text: "First\r\nSecond"`. |
 
+### snippet
+
+Code from the commit, drawn as it is after the change: removed lines left out, added lines on a green tint, the file’s line numbers beside them, and a `code | diff` switch in the head that shows the change. The text comes from git, never from the record. With `annotations` it is an annotated snippet: the code on the left and a claim beside each range it explains.
+
+Written as a fence: ```` ```yaml snippet ````.
+
+| field | type | description |
+|---|---|---|
+| `code` | list of text | The code to show, each hunk id drawn as a block of its own. A slice cuts the hunk to the lines doing the work, and `⋯` stands for lines left out between its ranges. With `annotations`, name one. |
+| `annotations` | list of [Annotation](#annotation) *(optional)* | Supporting claims tied to ranges of the lines, drawn as their rows beside the code (under it on a phone), in the order written. Leave them out for plain code between two paragraphs. |
+
 ### table
 
 A table: a timeline, a list of surfaces, or anything with attributes to compare.
@@ -344,6 +367,7 @@ Written as a fence: ```` ```yaml flow ````.
 | `spans` | list of [Span](#span) *(optional)* | Scopes over runs of steps, each drawn as a box around the steps it holds: a transaction, a lock, a request. A span that holds another is drawn around it; of two that hold the same steps, the one written first is drawn outside. A flow shaped as a fan that has spans is drawn as a map. |
 | `lenses` | list of [Lens](#lens) *(optional)* | Named subsets of the flow a reader can pick, each drawn as a button above it; the first is picked when the page opens. Use them in place of a table that traces inputs through the flow. Leave them out and the whole flow is its one lens, with no buttons. |
 | `payload` | text *(optional)* | The data the whole flow carries, when it has no `lenses`: with lenses, each lens names its own. A payload file, by path relative to the claim file the flow is in: `payloads/crlf-edit.yaml`. Its fields are under [Payload file](#payload-file). `check` fails when it is missing and reads it with the record. |
+| `code` | map of text to [Step code](#step-code) *(optional)* | The code each step runs, by the step’s name as a hop names it: `guard.size: { lines: [app/x.rb#2:30-33], key: [app/x.rb#2:33] }`. A step left out draws no code. |
 
 ### Payload file
 
@@ -363,6 +387,15 @@ The text before the change.
 |---|---|---|
 | `text` | text | The whole text on this side, verbatim. Elide with a `[…]` line. |
 | `where` | text | Where this side’s text came from: the file and commit, the log line, the store. Drawn under the side’s label. |
+
+### Annotation
+
+A supporting claim tied to a range of a snippet’s lines.
+
+| field | type | description |
+|---|---|---|
+| `lines` | one of number, text | The lines it is about, as `walkdown hunks` numbers the hunk’s printed lines: `30-31`, or one line, `30`. They are inside the snippet’s slice. The page tags the row with the file’s own line numbers, `L91–92`, and lights these lines when the row is pointed at. |
+| `claim` | text | One of this claim’s supporting claims, drawn as its row beside the lines, as a flow draws its steps: it is not drawn again under the rows, and it may not also be a flow step or another annotation’s claim. |
 
 ### Label step
 
@@ -404,6 +437,15 @@ A named subset of a flow that a reader picks from the buttons above it: its step
 | `steps` | list of text | The steps it lights, each named as a hop names one. They need not be a connected route: on a fan they are readers, and the start is always lit. |
 | `hops` | list of [Lens hop](#lens-hop) *(optional)* | The hops it lights, each one of the flow’s hops between two of its steps. Leave them out and it lights the hops its payload’s stages take, or with no payload every hop whose two ends it lights. Write them when a fork rejoins and the case took one side: lighting both ends would light the other side too. |
 | `payload` | text *(optional)* | The data this lens carries. A payload file, by path relative to the claim file the flow is in: `payloads/crlf-edit.yaml`. Its fields are under [Payload file](#payload-file). `check` fails when it is missing and reads it with the record. |
+
+### Step code
+
+The code a flow step runs: all of it, and the key lines a map shows.
+
+| field | type | description |
+|---|---|---|
+| `lines` | list of text | The step’s code: hunk ids, sliced to what the step does. Drawn in full under the step’s row in a rail, a map’s reading column and a fan. |
+| `key` | list of text *(optional)* | One to three of those lines that do the work, as hunk ids again: each one a hunk `lines` names, and inside its slice. A map’s station draws them under its title, and grows to hold them; on a phone they sit in a box under the stop bar. Leave it out and the station stays a compact box with no code. |
 
 ### Payload input
 

@@ -8,10 +8,15 @@
 export const FORMAT_VERSION = 1
 
 /**
- * `path#n`, with an optional `:a-b` slice over the hunk's printed lines. Kept as a regex
- * rather than a parsed object so the YAML stays one string per reference.
+ * `path#n`, with an optional slice over the hunk's printed lines: `:a-b`, or several
+ * ranges, `:a-b,c,d-e`, whose gaps the page draws as `⋯`. Kept as a regex rather than a
+ * parsed object so the YAML stays one string per reference.
  */
-export const HUNK_REF = /^(?<file>[^#\s]+)#(?<index>\d+)(?::(?<from>\d+)-(?<to>\d+))?$/
+export const HUNK_REF =
+  /^(?<file>[^#\s]+)#(?<index>\d+)(?::(?<ranges>\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*))?$/
+
+/** A line range an annotation names: `a-b`, or one line, `a`. */
+export const LINE_RANGE = /^(?<from>\d+)(?:-(?<to>\d+))?$/
 
 /** The kinds a claim may carry, in the order a row's evidence lists them. None is plain. */
 export const CLAIM_KINDS = ['tradeoff', 'open', 'risk', 'breaking', 'measured'] as const

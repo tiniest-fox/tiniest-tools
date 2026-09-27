@@ -6,7 +6,7 @@ import type { Embedded } from '../record/embed.ts'
 import { EMBED_FORMAT, EMBED_ID } from '../record/embed.ts'
 import type { Block, Claim, Walkdown } from '../record/schema.ts'
 import { FORMAT_VERSION } from '../record/vocabulary.ts'
-import { everyClaim, parseHunkRef } from '../record/walk.ts'
+import { everyClaim, hunkRefsOf, parseHunkRef } from '../record/walk.ts'
 
 /*
  * One self-contained page: the bundled stylesheet and script inlined, and the record with
@@ -35,11 +35,14 @@ export function readAssets(dir: string = PAGE_ASSETS): PageAssets {
 
 /**
  * The hunks the record names, in the commit's order, each whole: a slice is applied in
- * the browser. Code nobody points at stays out of the page.
+ * the browser. A claim's code, a snippet and a flow step's code all name hunks. Code
+ * nobody points at stays out of the page.
  */
 export function namedHunks(record: Walkdown, hunks: readonly Hunk[]): Hunk[] {
   const named = new Set(
-    everyClaim(record).flatMap(({ claim }) => (claim.code ?? []).map((r) => parseHunkRef(r).id)),
+    everyClaim(record).flatMap(({ claim }) =>
+      hunkRefsOf(claim).map(({ raw }) => parseHunkRef(raw).id),
+    ),
   )
   return hunks.filter((h) => named.has(h.id))
 }

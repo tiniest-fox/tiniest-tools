@@ -20,7 +20,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | line | the one-sentence blurb under a title. Every claim has one |
 | body | an ordered list of blocks: the markdown under a claim file's header |
 | block | a markdown chunk, or a figure |
-| figure | a block to look at: `before-after`, `shift`, `excerpt`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
+| figure | a block to look at: `before-after`, `shift`, `excerpt`, `snippet`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one |
 | step | a supporting claim a flow names, or a label step. The first is the start |
 | label step | a flow step that is words rather than a claim, set in mono: a value, or a point the flow passes. Unnumbered, with no address; it opens a claim's drawer only when it names one. Hops name it by its words |
@@ -33,6 +33,11 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | stage | the payload after one step, in the order it passes them. A step taken twice round a loop is two stages, each a pass |
 | code | a claim's hunk ids (`path#n`), drawn as folded files |
 | hunk | a piece of the commit's diff |
+| slice | the part of a hunk an id keeps, over its printed lines: `path#n:12-30`, or ranges in order, `:4-6,9`. Lines left out between ranges are elided, drawn as `⋯` |
+| snippet | a figure of code from the commit, by hunk id: the code after the change, one block per id. Code is never pasted |
+| annotation | a supporting claim tied to a range of a snippet's lines, drawn as its row beside them. A snippet with annotations is an annotated snippet |
+| step code | the code a flow step runs, named in the flow's `code` by step: its `lines`, drawn whole under the step's row, and its key lines |
+| key lines | the one to three lines of a step's code that do the work, drawn in its station on a map |
 
 ## The page
 
@@ -49,13 +54,14 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | drawer | a claim page over another |
 | spine | a page shrunk to a 40px strip under a drawer |
 | address | a claim's `id`, printed small |
-| reading order | a flow's steps by rank, ties in the order written, then the supporting claims outside it in the order written. "Step n of N", prev and next, and `read` follow it |
+| reading order | a flow's steps by rank, ties in the order written, then the claims its snippets' annotations name, then the supporting claims outside both in the order written. "Step n of N", prev and next, and `read` follow it |
 | rank | a step's longest path from the start, over hops that are not loops |
 | Rail | how a flow with no fork, no join and no loop is drawn: numbered rows on a rule |
 | Split | how any other flow is drawn: a pinned map of stations beside the steps |
 | Fan | how a flow is drawn whose start has a hop to every other step and no other hop, none labelled: the start pinned on the left, its readers as boxed claim rows off one stem |
 | reader | a step of a fan other than its start. Unnumbered, in the order written; a `breaking` reader is one the value damages |
-| station | a step's box on Split's map |
+| station | a step's box on Split's map; 232px wide on a map with code, and as tall as its key lines need |
+| code block | a snippet's or a step's code drawn from one hunk id: the file and its `Ln–m` over the lines, and a `code \| diff` switch |
 | lens strip | the buttons over a flow with lenses, one per lens, the picked one ink-filled |
 | START, END | where a lens begins, at its first step in reading order, and where it ends, after each lit step no lit hop leaves. A fan has no START |
 | mark | the `{ }` on each step a payload passes, which opens that stage in the sheet |

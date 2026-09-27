@@ -17,12 +17,17 @@ export interface Hunk {
   readonly lines: readonly string[]
 }
 
-/** The hunk a reference names, and the lines its slice keeps. */
+/** A run of lines a slice keeps: where it starts in the hunk, counted from 1, and its lines. */
+export interface Run {
+  readonly from: number
+  readonly lines: readonly string[]
+}
+
+/** The hunk a reference names, and the runs of lines its slice keeps. */
 export interface Extract {
   readonly hunk: Hunk
-  readonly from: number
-  readonly to: number
-  readonly lines: readonly string[]
+  /** One run for a whole hunk or a single range; a gap between two is lines left out. */
+  readonly runs: readonly Run[]
 }
 
 export type Resolution = { ok: true; extract: Extract } | { ok: false; reason: string }
@@ -30,19 +35,26 @@ export type Resolution = { ok: true; extract: Extract } | { ok: false; reason: s
 export function resolveRef(
   byId: ReadonlyMap<string, Hunk>,
   id: string,
-  slice: { readonly from: number; readonly to: number } | null,
+  ranges: readonly { readonly from: number; readonly to: number }[] | null,
 ): Resolution {
   const hunk = byId.get(id)
   if (hunk === undefined) return { ok: false, reason: `no hunk ${id} in this commit` }
-  const from = slice?.from ?? 1
-  const to = slice?.to ?? hunk.lines.length
-  if (from < 1 || to > hunk.lines.length || from > to) {
+  const n = hunk.lines.length
+  const kept = ranges ?? [{ from: 1, to: n }]
+  const outside = kept.find((r) => r.from < 1 || r.to > n || r.from > r.to)
+  if (outside !== undefined) {
     return {
       ok: false,
-      reason: `${id} has ${hunk.lines.length} lines; the slice ${from}-${to} is outside them`,
+      reason: `${id} has ${n} lines; the slice ${outside.from}-${outside.to} is outside them`,
     }
   }
-  return { ok: true, extract: { hunk, from, to, lines: hunk.lines.slice(from - 1, to) } }
+  return {
+    ok: true,
+    extract: {
+      hunk,
+      runs: kept.map((r) => ({ from: r.from, lines: hunk.lines.slice(r.from - 1, r.to) })),
+    },
+  }
 }
 
 export const indexHunks = (hunks: readonly Hunk[]): Map<string, Hunk> =>

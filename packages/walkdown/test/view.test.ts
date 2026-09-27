@@ -257,7 +257,7 @@ describe('the view model', () => {
     assert.equal(missing?.state, 'missing')
     assert.ok(sliced?.state === 'read')
     assert.deepEqual(
-      sliced.lines.map((l) => [l.kind, l.old, l.new]),
+      sliced.runs.flat().map((l) => [l.kind, l.old, l.new]),
       [
         ['context', 30, 30],
         ['removed', 31, null],
@@ -267,7 +267,7 @@ describe('the view model', () => {
     const whole = at(page(view, 'drawer:y').files, 0).hunks[0]
     assert.ok(whole?.state === 'read')
     assert.deepEqual(
-      whole.lines.map((l) => [l.old, l.new]),
+      whole.runs.flat().map((l) => [l.old, l.new]),
       [
         [2, 2],
         [3, 3],

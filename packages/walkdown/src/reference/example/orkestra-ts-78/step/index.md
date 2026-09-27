@@ -8,6 +8,10 @@ claims: [step.plan, step.lead] # step.plan.md and step.lead/, beside this file
 ```yaml flow
 # The fence's second word names the figure; its body is the figure's fields, as YAML.
 steps: [step.plan, step.lead] # this claim's own claims. No hops: joined in the order listed
+code: # the code a step runs, by the step's name: drawn in full under its row
+  step.lead:
+    lines: [src/prompts/templates/step.md#1]
+    key: [src/prompts/templates/step.md#1:4] # the lines a map's station shows: one to three
 ```
 
 A plain `yaml` fence, or one in any other language, is prose:

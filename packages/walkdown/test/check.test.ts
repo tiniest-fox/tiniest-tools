@@ -119,7 +119,7 @@ describe('check', () => {
 
   it('refuses a fence whose second word names no figure, and one that says its own `type`', () => {
     assert.deepEqual(messages(withBody('Words.\n\n```yaml tabel\ncolumns: [a]\nrows: []\n```\n')), [
-      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, table, image, flow; a fence of plain `yaml` is prose',
+      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, snippet, table, image, flow; a fence of plain `yaml` is prose',
     ])
     assert.deepEqual(
       messages(withBody('```yaml table\ntype: table\ncolumns: [a]\nrows: []\n```\n')),
@@ -275,7 +275,7 @@ describe('check', () => {
     })
     assert.deepEqual(messages(dup), [
       'two/one.a.md:1  "one.a" is also the id of one/one.a.md',
-      'two/one.a.md:5  code[0]: "a.txt#2:5-3" slices backwards',
+      'two/one.a.md:5  code[0]: "a.txt#2:5-3" slices backwards at 5-3',
     ])
     const image = withRecord((r) => {
       at(r.claims, 0).body = [{ type: 'image', src: 'missing.png', alt: 'a picture' }]

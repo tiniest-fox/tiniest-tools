@@ -64,6 +64,7 @@ function invented(
       rank: graph.rank.get(id) ?? 0,
       branch: null,
       next: [],
+      code: null,
     })),
   }
 }

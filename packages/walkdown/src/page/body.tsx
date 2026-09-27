@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
-import type { Figure } from '../record/schema.ts'
-import type { BodyBlock } from '../view/model.ts'
+import type { BodyBlock, Picture } from '../view/model.ts'
 import type { ShownText } from '../view/whitespace.ts'
+import { SnippetView } from './code.tsx'
 import { bytesLabel, FigureView, hang, ShownRuns } from './figure.tsx'
 import { FlowBlock } from './flow.tsx'
 import { MarkdownView } from './markdown.tsx'
@@ -11,18 +11,12 @@ import { TableView } from './table.tsx'
 
 /*
  * A claim's body, block by block in the order written: markdown, and the figures. Every
- * block keeps to the measure except a Split flow, whose map sits beside its steps and
- * needs the page's full width.
+ * block keeps to the measure except a Split flow, whose map sits beside its steps, and an
+ * annotated snippet, whose rows sit beside its code: those need the page's full width.
  */
 
 /** A figure other than a flow, drawn as the record holds it or with its whitespace shown. */
-function FigureBlock({
-  figure,
-  shown,
-}: {
-  figure: Exclude<Figure, { type: 'flow' }>
-  shown: readonly ShownText[] | null
-}) {
+function FigureBlock({ figure, shown }: { figure: Picture; shown: readonly ShownText[] | null }) {
   if (figure.type === 'table') {
     return (
       <TableView columns={figure.columns} rows={figure.rows} caption={figure.caption ?? null} />
@@ -138,6 +132,23 @@ export function Body({
               }
             >
               <FlowBlock flow={b.flow} current={current} onOpen={onOpen} />
+            </div>
+          )
+        }
+        if (b.kind === 'snippet') {
+          return (
+            <div
+              key={i}
+              data-figure="snippet"
+              // An annotated snippet's rows sit beside its code, past the measure.
+              className={b.annotations.length > 0 ? 'max-w-wide' : 'max-w-measure'}
+            >
+              <SnippetView
+                code={b.code}
+                annotations={b.annotations}
+                current={current}
+                onOpen={onOpen}
+              />
             </div>
           )
         }

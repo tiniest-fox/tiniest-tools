@@ -24,6 +24,14 @@ after:
     Prototype the pitch card…
 ```
 
+```yaml snippet
+# Code from git, never pasted: `:1-3,6` keeps lines 1–3 and 6, and draws ⋯ for 4–5.
+code: # a list item, not `[...]`, whose commas would split the id
+  - src/prompts/templates/step.md#2:1-3,6
+annotations: # this claim's own claims, each drawn beside the lines it explains
+  - { lines: 1-2, claim: d.order } # lines as `walkdown hunks` numbers them
+```
+
 ```yaml image
 src: card.svg # relative to this file
 alt: The pitch card, with the step's instruction on its first line.

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CLAIM_KINDS, FORMAT_VERSION, HUNK_REF } from './vocabulary.ts'
+import { CLAIM_KINDS, FORMAT_VERSION, HUNK_REF, LINE_RANGE } from './vocabulary.ts'
 
 /*
  * The record format, with the description of every field — `walkdown reference` prints
@@ -13,9 +13,9 @@ import { CLAIM_KINDS, FORMAT_VERSION, HUNK_REF } from './vocabulary.ts'
 
 const HunkRef = z
   .string()
-  .regex(HUNK_REF, 'a hunk id looks like `src/a.ts#2` or `src/a.ts#2:12-30`')
+  .regex(HUNK_REF, 'a hunk id looks like `src/a.ts#2`, `src/a.ts#2:12-30` or `src/a.ts#2:4-6,9`')
   .describe(
-    'A hunk id from `walkdown hunks <commit>`: the file path, `#`, and the hunk’s number within that file, with an optional `:from-to` slice over the hunk’s printed lines. Code is never pasted; the tool extracts it from git.',
+    'A hunk id from `walkdown hunks <commit>`: the file path, `#`, and the hunk’s number within that file, with an optional slice over the hunk’s printed lines, as `walkdown hunks` numbers them: `:12-30`, or several ranges in order, `:4-6,9,12-14`. Lines left out between two ranges are drawn as `⋯`; write an id with a comma as a `- ` list item or in quotes, since a `[...]` list splits at commas. Code is never pasted; the tool extracts it from git.',
   )
 
 // In the assembled record `type` names the figure; a claim file writes it as the fence's
@@ -158,6 +158,68 @@ const Image = z
     title: 'image',
     description:
       'A drawing no other figure can express: a screenshot, or an SVG you drew. Embedded HTML is not a figure.',
+  })
+
+const Annotation = z
+  .strictObject({
+    lines: z
+      .union([z.int().positive(), z.string().regex(LINE_RANGE, 'lines look like `30-31`, or `30`')])
+      .describe(
+        'The lines it is about, as `walkdown hunks` numbers the hunk’s printed lines: `30-31`, or one line, `30`. They are inside the snippet’s slice. The page tags the row with the file’s own line numbers, `L91–92`, and lights these lines when the row is pointed at.',
+      ),
+    claim: z
+      .string()
+      .describe(
+        'One of this claim’s supporting claims, drawn as its row beside the lines, as a flow draws its steps: it is not drawn again under the rows, and it may not also be a flow step or another annotation’s claim.',
+      ),
+  })
+  .meta({
+    title: 'Annotation',
+    description: 'A supporting claim tied to a range of a snippet’s lines.',
+  })
+
+const Snippet = z
+  .strictObject({
+    type: z.literal('snippet').describe(FIGURE_TYPE),
+    code: z
+      .array(HunkRef)
+      .min(1)
+      .describe(
+        'The code to show, each hunk id drawn as a block of its own. A slice cuts the hunk to the lines doing the work, and `⋯` stands for lines left out between its ranges. With `annotations`, name one.',
+      ),
+    annotations: z
+      .array(Annotation)
+      .min(1)
+      .optional()
+      .describe(
+        'Supporting claims tied to ranges of the lines, drawn as their rows beside the code (under it on a phone), in the order written. Leave them out for plain code between two paragraphs.',
+      ),
+  })
+  .meta({
+    title: 'snippet',
+    description:
+      'Code from the commit, drawn as it is after the change: removed lines left out, added lines on a green tint, the file’s line numbers beside them, and a `code | diff` switch in the head that shows the change. The text comes from git, never from the record. With `annotations` it is an annotated snippet: the code on the left and a claim beside each range it explains.',
+  })
+
+const StepCode = z
+  .strictObject({
+    lines: z
+      .array(HunkRef)
+      .min(1)
+      .describe(
+        'The step’s code: hunk ids, sliced to what the step does. Drawn in full under the step’s row in a rail, a map’s reading column and a fan.',
+      ),
+    key: z
+      .array(HunkRef)
+      .min(1)
+      .optional()
+      .describe(
+        'One to three of those lines that do the work, as hunk ids again: each one a hunk `lines` names, and inside its slice. A map’s station draws them under its title, and grows to hold them; on a phone they sit in a box under the stop bar. Leave it out and the station stays a compact box with no code.',
+      ),
+  })
+  .meta({
+    title: 'Step code',
+    description: 'The code a flow step runs: all of it, and the key lines a map shows.',
   })
 
 const Hop = z
@@ -315,6 +377,12 @@ const Flow = z
       .describe(
         `The data the whole flow carries, when it has no \`lenses\`: with lenses, each lens names its own. ${PAYLOAD_PATH}`,
       ),
+    code: z
+      .record(z.string(), StepCode)
+      .optional()
+      .describe(
+        'The code each step runs, by the step’s name as a hop names it: `guard.size: { lines: [app/x.rb#2:30-33], key: [app/x.rb#2:33] }`. A step left out draws no code.',
+      ),
   })
   .meta({
     title: 'flow',
@@ -399,7 +467,7 @@ export const PayloadFile = z
 
 export type Payload = z.infer<typeof PayloadFile>
 
-const FIGURE_LIST = [BeforeAfter, Shift, Excerpt, Table, Image, Flow] as const
+const FIGURE_LIST = [BeforeAfter, Shift, Excerpt, Snippet, Table, Image, Flow] as const
 
 export const Figure = z
   .discriminatedUnion('type', FIGURE_LIST)
@@ -438,7 +506,7 @@ const claimFields = {
     .array(HunkRef)
     .optional()
     .describe(
-      'The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks no claim names.',
+      'The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks nothing names: not a claim’s `code`, a snippet or a flow step’s code.',
     ),
 }
 
@@ -516,7 +584,7 @@ const assembled = {
     .array(Block)
     .optional()
     .describe(
-      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `shift`, `excerpt`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page.',
+      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `shift`, `excerpt`, `snippet`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page.',
     ),
 }
 
@@ -545,7 +613,7 @@ export const Claim: z.ZodType<Claim> = z
         .array(Claim)
         .optional()
         .describe(
-          'Supporting claims: each is drawn as a row on this claim’s page, in the order written, and opens its own page over it unless it is a leaf. A flow in the body names some of them as its steps.',
+          'Supporting claims: each is drawn as a row on this claim’s page, in the order written, and opens its own page over it unless it is a leaf. A flow in the body names some of them as its steps, and a snippet’s annotations some as the claims beside its lines: those are drawn there instead.',
         )
     },
   })
@@ -579,3 +647,4 @@ export type Walkdown = z.infer<typeof Walkdown>
 export type Block = z.infer<typeof Block>
 export type Figure = z.infer<typeof Figure>
 export type Flow = z.infer<typeof Flow>
+export type Snippet = z.infer<typeof Snippet>

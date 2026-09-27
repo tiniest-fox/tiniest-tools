@@ -68,11 +68,23 @@ describe('hunks', () => {
     const byId = indexHunks(hunksOf(repo, commit).hunks)
     const whole = resolveRef(byId, 'a.txt#1', null)
     assert.ok(whole.ok)
-    assert.equal(whole.extract.lines.length, whole.extract.hunk.lines.length)
-    const slice = resolveRef(byId, 'a.txt#1', { from: 4, to: 5 })
+    assert.deepEqual(whole.extract.runs, [{ from: 1, lines: whole.extract.hunk.lines }])
+    const slice = resolveRef(byId, 'a.txt#1', [{ from: 4, to: 5 }])
     assert.ok(slice.ok)
-    assert.deepEqual(slice.extract.lines, ['-a line 5', '+a line 5 changed'])
-    const outside = resolveRef(byId, 'a.txt#1', { from: 1, to: 99 })
+    assert.deepEqual(slice.extract.runs, [{ from: 4, lines: ['-a line 5', '+a line 5 changed'] }])
+    const runs = resolveRef(byId, 'a.txt#1', [
+      { from: 1, to: 1 },
+      { from: 4, to: 5 },
+    ])
+    assert.ok(runs.ok)
+    assert.deepEqual(
+      runs.extract.runs.map((r) => [r.from, r.lines.length]),
+      [
+        [1, 1],
+        [4, 2],
+      ],
+    )
+    const outside = resolveRef(byId, 'a.txt#1', [{ from: 1, to: 99 }])
     assert.equal(outside.ok, false)
     assert.equal(resolveRef(byId, 'a.txt#9', null).ok, false)
   })

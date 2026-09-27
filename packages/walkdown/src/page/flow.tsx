@@ -18,11 +18,12 @@ import {
   StepMark,
 } from './lens.tsx'
 import type { MapLayout, Offset, Station } from './map.ts'
-import { layoutMap, panBounds, pinnedHeight, STATION } from './map.ts'
+import { hasStationCode, layoutMap, panBounds, pinnedHeight } from './map.ts'
 import { Label, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { ClaimRow } from './row.tsx'
 import { nest, SpanBox, SpanTab, stepInset, stepPad } from './span.tsx'
+import { StationLines, StepCodeBlocks, useWidth } from './code.tsx'
 
 /*
  * A flow block, as the flow round picked it (`.atelier/2026-09/flow/2026-09-25-final/
@@ -291,25 +292,7 @@ function Rail({
                     <StepMark lensing={lensing} id={s.id} />
                   </span>
                 </div>
-                <div data-step={s.id} className="flex min-w-0 flex-1">
-                  {s.row !== null ? (
-                    <ClaimRow
-                      row={s.row}
-                      current={s.row.opens !== null && s.row.opens === current}
-                      onOpen={onOpen}
-                      rule={false}
-                    />
-                  ) : (
-                    s.label !== null && (
-                      <LabelStep
-                        label={s.label}
-                        current={current}
-                        onOpen={onOpen}
-                        className="py-3 pr-2 pl-3"
-                      />
-                    )
-                  )}
-                </div>
+                <RailStepBody step={s} current={current} onOpen={onOpen} />
               </div>
               <div style={stepPad(flow.spans, held)}>
                 <EndRow lensing={lensing} id={s.id} />
@@ -319,6 +302,47 @@ function Rail({
         )}
       </div>
       {sheet}
+    </div>
+  )
+}
+
+/** A rail step's row or label, then its code in full under the claim's line. */
+function RailStepBody({
+  step: s,
+  current,
+  onOpen,
+}: {
+  step: Step
+  current: string | null
+  onOpen: OpenPage
+}) {
+  return (
+    <div data-step={s.id} className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0">
+        {s.row !== null ? (
+          <ClaimRow
+            row={s.row}
+            current={s.row.opens !== null && s.row.opens === current}
+            onOpen={onOpen}
+            rule={false}
+          />
+        ) : (
+          s.label !== null && (
+            <LabelStep
+              label={s.label}
+              current={current}
+              onOpen={onOpen}
+              className="py-3 pr-2 pl-3"
+            />
+          )
+        )}
+      </div>
+      {/* Its code in full, under the claim's line, inside the measure. */}
+      {s.code !== null && (
+        <div className="pb-3 pl-3">
+          <StepCodeBlocks code={s.code} />
+        </div>
+      )}
     </div>
   )
 }
@@ -359,20 +383,6 @@ function useReading(ids: readonly string[], column: RefObject<HTMLElement | null
     }
   }, [key, column])
   return at
-}
-
-/** The width an element actually gets: a drawer, not the window, decides whether it is a phone. */
-function useWidth(ref: RefObject<HTMLElement | null>): number {
-  const [w, setW] = useState(0)
-  useEffect(() => {
-    const el = ref.current
-    if (el === null) return undefined
-    const ro = new ResizeObserver(() => setW(el.clientWidth))
-    ro.observe(el)
-    setW(el.clientWidth)
-    return () => ro.disconnect()
-  }, [ref])
-  return w
 }
 
 interface Bounds {
@@ -577,6 +587,7 @@ function MapButton({
  * into view. Locate centres it again after a drag.
  */
 function FlowMap({
+  flow,
   map,
   lit,
   lensing,
@@ -586,6 +597,7 @@ function FlowMap({
   onGo,
   onToggle,
 }: {
+  flow: FlowView
   map: MapLayout
   lit: string | null
   lensing: Lensing
@@ -595,20 +607,20 @@ function FlowMap({
   onGo: (id: string) => void
   onToggle: () => void
 }) {
-  const { w: W, h: H } = STATION
   const { fitsX, fitsY, bound } = panBounds(withEnds(map), vw, vh)
   const fits = fitsX && fitsY
   const centreOn = (id: string | null): Offset => {
     const s = map.stations.find((x) => x.id === id)
     return s === undefined
       ? bound({ x: 0, y: 0 })
-      : bound({ x: vw / 2 - (s.x + W / 2), y: vh / 2 - (s.y + ENDS.top + H / 2) })
+      : bound({ x: vw / 2 - (s.x + s.w / 2), y: vh / 2 - (s.y + ENDS.top + s.h / 2) })
   }
   const [off, setOff] = useState(() => centreOn(lit))
   const [drag, setDrag] = useState<{ x: number; y: number; ox: number; oy: number } | null>(null)
   // A drag that moved is not a click on the station it ended over.
   const moved = useRef(false)
   const follow = `${lit ?? ''} ${vw} ${vh}`
+  const code = new Map(flow.steps.map((s) => [s.id, s.code]))
   useEffect(() => setOff(centreOn(lit)), [follow])
   return (
     <div
@@ -647,6 +659,7 @@ function FlowMap({
           <StationBox
             key={s.id}
             station={s}
+            code={code.get(s.id) ?? null}
             lit={s.id === lit}
             faded={!litIn(lensing, s.id)}
             moved={moved}
@@ -688,7 +701,6 @@ const withEnds = (map: MapLayout): MapLayout => ({ ...map, h: map.h + ENDS.top +
  * leaves by is coral, as a hop out of an open stage is.
  */
 function Ends({ map, lensing }: { map: MapLayout; lensing: Lensing }) {
-  const { w: W, h: H } = STATION
   const id = useId()
   const start = map.stations.find((s) => s.id === lensing.lens.start)
   const ends = map.stations.filter((s) => lensing.lens.ends.includes(s.id))
@@ -716,7 +728,7 @@ function Ends({ map, lensing }: { map: MapLayout; lensing: Lensing }) {
         </defs>
         {start !== undefined && (
           <path
-            d={`M${start.x + W / 2},${start.y - ENDS.top + ENDS.tag} V${start.y - 1}`}
+            d={`M${start.x + start.w / 2},${start.y - ENDS.top + ENDS.tag} V${start.y - 1}`}
             fill="none"
             className={hot ? 'stroke-coral' : 'stroke-ink'}
             strokeWidth={hot ? 3 : 1.5}
@@ -726,7 +738,7 @@ function Ends({ map, lensing }: { map: MapLayout; lensing: Lensing }) {
         {ends.map((s) => (
           <path
             key={s.id}
-            d={`M${s.x + W / 2},${s.y + H} V${s.y + H + ENDS.stub}`}
+            d={`M${s.x + s.w / 2},${s.y + s.h} V${s.y + s.h + ENDS.stub}`}
             fill="none"
             className="stroke-ink"
             strokeWidth={1.5}
@@ -737,7 +749,7 @@ function Ends({ map, lensing }: { map: MapLayout; lensing: Lensing }) {
         // START is centred on its stub; the input's mark hangs beside it.
         <div
           className="absolute z-10 flex -translate-x-1/2"
-          style={{ left: start.x + W / 2, top: start.y - ENDS.top }}
+          style={{ left: start.x + start.w / 2, top: start.y - ENDS.top }}
         >
           <EndTag word="START" />
           <span className="absolute top-0 left-full ml-1">
@@ -749,7 +761,7 @@ function Ends({ map, lensing }: { map: MapLayout; lensing: Lensing }) {
         <div
           key={s.id}
           className="absolute z-10 -translate-x-1/2"
-          style={{ left: s.x + W / 2, top: s.y + H + ENDS.stub }}
+          style={{ left: s.x + s.w / 2, top: s.y + s.h + ENDS.stub }}
         >
           <EndTag word="END" />
         </div>
@@ -764,21 +776,27 @@ function StationMarks({ map, lensing }: { map: MapLayout; lensing: Lensing }) {
     <div
       key={s.id}
       className="absolute z-10 -translate-y-1/2"
-      style={{ left: s.x + STATION.w - 22, top: s.y }}
+      style={{ left: s.x + s.w - 22, top: s.y }}
     >
       <StepMark lensing={lensing} id={s.id} />
     </div>
   ))
 }
 
+/**
+ * A station: its number, address and title, or a label's words, then its step's key lines
+ * when it has some. The station being read is ink, its lines in the ground's colour.
+ */
 function StationBox({
   station,
+  code,
   lit,
   faded,
   moved,
   onGo,
 }: {
   station: Station
+  code: Step['code']
   lit: boolean
   faded: boolean
   moved: RefObject<boolean>
@@ -795,8 +813,8 @@ function StationBox({
       style={{
         left: station.x,
         top: station.y,
-        width: STATION.w,
-        height: STATION.h,
+        width: station.w,
+        height: station.h,
         opacity: faded ? FADED : 1,
       }}
       className={`absolute flex cursor-pointer flex-col overflow-hidden border px-2 py-1.5 text-left ${lit ? 'border-ink bg-ink text-ground' : 'border-rule-strong bg-ground hover:bg-raised'}`}
@@ -819,6 +837,7 @@ function StationBox({
           </span>
         </>
       )}
+      <StationLines code={code} reading={lit} />
     </button>
   )
 }
@@ -882,6 +901,11 @@ function StepView({
             <LabelStep label={step.label} current={current} onOpen={onOpen} className="mt-1 pr-2" />
           </>
         )
+      )}
+      {step.code !== null && (
+        <div className="mt-2">
+          <StepCodeBlocks code={step.code} />
+        </div>
       )}
       {/* On a phone there is no map to hang the payload's mark on, so it sits in the step. */}
       {phone && (
@@ -987,12 +1011,24 @@ function StopBar({
           in {within.map((sp) => sp.name).join(' › ')}
         </div>
       )}
+      {/* No map on a phone, so the key lines of the step being read sit under the bar. */}
+      {at !== undefined && (at.code?.key.length ?? 0) > 0 && (
+        <div data-stop-code className="-mx-4 mt-2 -mb-2 bg-ink px-4 py-2 text-ground">
+          <div className="truncate text-meta font-medium">
+            {at.row === null ? (at.label?.text ?? at.id) : <Rich text={at.row.title} />}
+          </div>
+          <StationLines code={at.code} reading />
+        </div>
+      )}
     </div>
   )
 }
 
-/** The map's pinned width, as the flow round settled it. */
-const MAP_WIDTH = 420
+/**
+ * The map's pinned width, as the flow round settled it, and as the code-forms round
+ * widened it for a map whose stations carry code.
+ */
+const MAP_WIDTH = { plain: 420, code: 540 } as const
 /** Under this width the flow's own box is a phone: no map, the stop bar instead. */
 const PHONE = 640
 
@@ -1104,10 +1140,11 @@ function Split({
         <div className="flex items-start gap-8">
           <aside className="sticky top-4 shrink-0 self-start">
             <FlowMap
+              flow={flow}
               map={map}
               lit={lit}
               lensing={lensing}
-              vw={MAP_WIDTH}
+              vw={hasStationCode(flow) ? MAP_WIDTH.code : MAP_WIDTH.plain}
               vh={vh}
               open={false}
               onGo={onGo}
@@ -1172,6 +1209,7 @@ function Expanded({
       </div>
       <div className="flex-1 p-4">
         <FlowMap
+          flow={flow}
           map={map}
           lit={lit}
           lensing={lensing}

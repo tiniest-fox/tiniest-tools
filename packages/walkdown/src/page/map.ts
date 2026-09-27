@@ -1,4 +1,4 @@
-import type { FlowView } from '../view/model.ts'
+import type { FlowView, FoldedHunk, HunkLine } from '../view/model.ts'
 
 /*
  * Where Split's map puts each station and draws each hop, ported from the flow round's
@@ -10,6 +10,66 @@ import type { FlowView } from '../view/model.ts'
 
 /** A station's size and the gaps between them, as the flow round settled them. */
 export const STATION = { w: 168, h: 64 } as const
+/**
+ * A map with code is drawn wider, as the code-forms round settled it
+ * (`.atelier/2026-09/code-forms/2026-09-27-final/in-the-box.tsx`): every station is 232px,
+ * so a key line of about 30 characters fits one row, and a station with key lines grows
+ * down to hold them. Its window widens from 420px to 540px.
+ */
+export const CODE_STATION_W = 232
+
+/**
+ * A station's key lines, set in 11px mono on 15px rows: its head (12px of padding, the
+ * number and address, two lines of title), a rule and its gap (11px), then the rows. A line
+ * wider than the station wraps at spaces under itself, 2ch in; the count of rows it takes
+ * is worked out from the face's 0.6em advance, since the layout has no DOM to measure.
+ */
+export const STATION_CODE = { size: 11, row: 15, head: 61, rule: 11, pad: 2, mark: 8 } as const
+
+/** A row of a station's code: a line, dedented with the rest of its hunk, or `⋯` between runs. */
+export type StationRow =
+  | { readonly kind: 'line'; readonly line: HunkLine; readonly text: string }
+  | { readonly kind: 'gap' }
+
+/**
+ * The rows a station draws for its key lines: the new file's lines, removed ones left out,
+ * each hunk dedented to its least-indented line, and `⋯` between runs and between hunks.
+ */
+export function stationRows(key: readonly FoldedHunk[]): StationRow[] {
+  const out: StationRow[] = []
+  for (const h of key) {
+    if (h.state !== 'read') continue
+    const runs = h.runs
+      .map((r) => r.filter((l) => l.kind !== 'removed'))
+      .filter((r) => r.length > 0)
+    const cut = indentOf(runs.flat())
+    for (const run of runs) {
+      if (out.length > 0) out.push({ kind: 'gap' })
+      for (const line of run) out.push({ kind: 'line', line, text: line.text.slice(cut) })
+    }
+  }
+  return out
+}
+
+/** The indent every non-blank line shares, which a block of code is drawn without. */
+export function indentOf(lines: readonly HunkLine[]): number {
+  const ind = lines
+    .filter((l) => l.text.trim() !== '')
+    .map((l) => l.text.length - l.text.trimStart().length)
+  return ind.length === 0 ? 0 : Math.min(...ind)
+}
+
+/** How tall a station of width `w` draws, with its key lines under its head. */
+export function stationHeight(key: readonly FoldedHunk[], w: number): number {
+  const rows = stationRows(key)
+  if (rows.length === 0) return STATION.h
+  const C = STATION_CODE
+  const cpl = Math.max(8, Math.floor((w - 16 - 2 - C.mark) / (C.size * 0.6)))
+  // A wrapped line hangs 2ch under itself, and breaks at a space, not at the last column.
+  const taken = (n: number) => (n <= cpl ? 1 : 1 + Math.ceil((n - cpl + 6) / (cpl - 8)))
+  const count = rows.reduce((sum, r) => sum + (r.kind === 'gap' ? 1 : taken(r.text.length)), 0)
+  return C.head + C.rule + count * C.row + C.pad
+}
 const GAP = { x: 28, y: 30 } as const
 /** How far past its own edge the map may be dragged, on every side. */
 export const PAN_BUFFER = 24
@@ -45,6 +105,9 @@ export function labelWidth(label: string): number {
 
 export interface Station {
   readonly id: string
+  /** Its size: every station of a map with code is wider, and one with key lines taller. */
+  readonly w: number
+  readonly h: number
   /** A claim's title, or a label step's words. */
   readonly title: string
   /** Null for a label step: a station with no address. */
@@ -137,12 +200,14 @@ function lanes(flow: FlowView): Map<string, number> {
  */
 interface Rows {
   readonly top: (rank: number) => number
+  /** The tallest station's height on a rank: where the rank's own gap below begins. */
+  readonly height: (rank: number) => number
   readonly above: (rank: number) => number
   readonly below: (rank: number) => number
   readonly h: number
 }
 
-function rowsOf(flow: FlowView, rankCount: number): Rows {
+function rowsOf(flow: FlowView, rankCount: number, tall: (rank: number) => number): Rows {
   const rankOf = new Map(flow.steps.map((s) => [s.id, s.rank]))
   const ends = flow.spans.map((sp) => ({
     first: rankOf.get(sp.steps[0] ?? '') ?? 0,
@@ -155,13 +220,14 @@ function rowsOf(flow: FlowView, rankCount: number): Rows {
   for (let r = 0; r < rankCount; r++) {
     y += SPAN.open * opens(r)
     tops.push(y)
-    y += STATION.h + SPAN.close * closes(r) + GAP.y
+    y += tall(r) + SPAN.close * closes(r) + GAP.y
   }
   const top = (r: number) => tops[r] ?? 0
   return {
     top,
+    height: tall,
     above: (r) => top(r) - SPAN.open * opens(r),
-    below: (r) => top(r) + STATION.h + SPAN.close * closes(r),
+    below: (r) => top(r) + tall(r) + SPAN.close * closes(r),
     h: y - GAP.y,
   }
 }
@@ -180,8 +246,9 @@ function place(
   flow: FlowView,
   ranks: Rows,
   left: number,
+  W: number,
+  heightOf: (id: string) => number,
 ): { stations: Station[]; laneCount: number } {
-  const { w: W } = STATION
   const lane = lanes(flow)
   const laneCount = Math.max(0, ...lane.values()) + 1
   const rankOf = new Map(flow.steps.map((s) => [s.id, s.rank]))
@@ -204,6 +271,8 @@ function place(
     const l = lane.get(s.id) ?? 0
     return {
       id: s.id,
+      w: W,
+      h: heightOf(s.id),
       title: s.row?.title ?? s.label?.text ?? '',
       n: s.n,
       rank: s.rank,
@@ -228,20 +297,19 @@ function loopWire(
   ranks: Rows,
   { x, lx }: { readonly x: number; readonly lx: number },
 ): Draft {
-  const H = STATION.h
   const hemmed = (a: Station) => stations.some((o) => o.rank === a.rank && o.x < a.x)
   const sy = ranks.above(s.rank) - LOOP_INSET.y
   const ty = ranks.above(t.rank) - LOOP_INSET.y
   const out = hemmed(s)
     ? { d: `M${s.x + LOOP_INSET.x},${s.y} V${sy} H${x}`, y: sy }
-    : { d: `M${s.x},${s.y + H / 2} H${x}`, y: s.y + H / 2 }
+    : { d: `M${s.x},${s.y + s.h / 2} H${x}`, y: s.y + s.h / 2 }
   const inn = hemmed(t)
     ? {
         d: `V${ty} H${t.x + LOOP_INSET.x} V${t.y - 1}`,
         y: ty,
         end: `${t.x + LOOP_INSET.x},${t.y - 1}`,
       }
-    : { d: `V${t.y + H / 2} H${t.x - 1}`, y: t.y + H / 2, end: `${t.x - 1},${t.y + H / 2}` }
+    : { d: `V${t.y + t.h / 2} H${t.x - 1}`, y: t.y + t.h / 2, end: `${t.x - 1},${t.y + t.h / 2}` }
   return {
     ...h,
     d: `${out.d} ${inn.d}`,
@@ -264,14 +332,13 @@ function stepWire(
   forward: readonly Hop[],
   ranks: Rows,
 ): Draft {
-  const { w: W, h: H } = STATION
-  const sx = s.x + W / 2
-  const tx = t.x + W / 2
+  const sx = s.x + s.w / 2
+  const tx = t.x + t.w / 2
   const my = ranks.above(t.rank) - GAP.y / 2
   const d =
     Math.abs(sx - tx) < 1
-      ? `M${sx},${s.y + H} V${t.y - 1}`
-      : `M${sx},${s.y + H} V${my} H${tx} V${t.y - 1}`
+      ? `M${sx},${s.y + s.h} V${t.y - 1}`
+      : `M${sx},${s.y + s.h} V${my} H${tx} V${t.y - 1}`
   const join = forward.filter((x) => x.to === h.to).length > 1
   const alone = forward.filter((x) => x.from === h.from).length === 1
   const lx = !join ? tx : alone ? sx : (sx + tx) / 2
@@ -287,16 +354,15 @@ function stepWire(
  * rank it passes, which is where the channel was checked clear for it.
  */
 function skipRouter(stations: readonly Station[], ranks: Rows, margin: number) {
-  const { w: W, h: H } = STATION
   // Right of every box as well as every station, so a channel never runs along a box's edge.
-  let right = Math.max(0, ...stations.map((s) => s.x + W)) + margin
+  let right = Math.max(0, ...stations.map((s) => s.x + s.w)) + margin
   const channels: { x: number; from: number; to: number }[] = []
   const route = (h: Hop, [s, t]: readonly [Station, Station]): Draft => {
-    const sx = s.x + W / 2
-    const tx = t.x + W / 2
+    const sx = s.x + s.w / 2
+    const tx = t.x + t.w / 2
     const hw = h.label === null ? 0 : labelWidth(h.label) / 2
     const beside = (o: Station, x0: number, x1: number) =>
-      overlaps(o.x - CLEAR, o.x + W + CLEAR, x0, x1)
+      overlaps(o.x - CLEAR, o.x + o.w + CLEAR, x0, x1)
     const clear = (cx: number) =>
       stations.every(
         (o) =>
@@ -313,8 +379,8 @@ function skipRouter(stations: readonly Station[], ranks: Rows, margin: number) {
     channels.push({ x: cx, from: s.rank + 1, to: t.rank })
     const down =
       Math.abs(cx - sx) < 1
-        ? `M${sx},${s.y + H}`
-        : `M${sx},${s.y + H} V${ranks.below(s.rank) + GAP.y / 2} H${cx}`
+        ? `M${sx},${s.y + s.h}`
+        : `M${sx},${s.y + s.h} V${ranks.below(s.rank) + GAP.y / 2} H${cx}`
     const land =
       Math.abs(cx - tx) < 1
         ? `V${t.y - 1}`
@@ -323,7 +389,7 @@ function skipRouter(stations: readonly Station[], ranks: Rows, margin: number) {
       ...h,
       d: `${down} ${land}`,
       lx: cx,
-      ly: ranks.top(s.rank + 1) + H / 2,
+      ly: ranks.top(s.rank + 1) + ranks.height(s.rank + 1) / 2,
       anchor: 'middle',
       end: `${tx},${t.y - 1}`,
     }
@@ -331,14 +397,22 @@ function skipRouter(stations: readonly Station[], ranks: Rows, margin: number) {
   return { route, right: () => right }
 }
 
+/** Whether a flow's map draws code: whether any step names key lines. */
+export const hasStationCode = (flow: FlowView): boolean =>
+  flow.steps.some((s) => (s.code?.key.length ?? 0) > 0)
+
 export function layoutMap(flow: FlowView): MapLayout {
-  const { w: W } = STATION
+  const W = hasStationCode(flow) ? CODE_STATION_W : STATION.w
+  const heights = new Map(flow.steps.map((s) => [s.id, stationHeight(s.code?.key ?? [], W)]))
+  const heightOf = (id: string) => heights.get(id) ?? STATION.h
   const rankCount = Math.max(0, ...flow.steps.map((s) => s.rank)) + 1
-  const ranks = rowsOf(flow, rankCount)
+  const ranks = rowsOf(flow, rankCount, (r) =>
+    Math.max(STATION.h, ...flow.steps.filter((s) => s.rank === r).map((s) => heightOf(s.id))),
+  )
   // Room left and right for the outermost box, so the loops and skip channels run outside it.
   const margin =
     flow.spans.length === 0 ? 0 : (Math.max(...flow.spans.map((s) => s.depth)) + 1) * SPAN.inset
-  const { stations, laneCount } = place(flow, ranks, margin)
+  const { stations, laneCount } = place(flow, ranks, margin, W, heightOf)
   const at = new Map(stations.map((s) => [s.id, s]))
   const forward = flow.hops.filter((h) => !h.back)
 
@@ -388,7 +462,6 @@ export function layoutMap(flow: FlowView): MapLayout {
  * stack their bottoms 8px apart, innermost highest.
  */
 function frames(flow: FlowView, stations: readonly Station[], margin: number): Frame[] {
-  const { w: W, h: H } = STATION
   const at = new Map(stations.map((s) => [s.id, s]))
   const rankOf = (id: string | undefined) => at.get(id ?? '')?.rank ?? 0
   const first = (sp: FlowView['spans'][number]) => rankOf(sp.steps[0])
@@ -398,15 +471,15 @@ function frames(flow: FlowView, stations: readonly Station[], margin: number): F
     if (held.length === 0) return []
     const e = margin - sp.depth * SPAN.inset
     const x0 = Math.min(...held.map((s) => s.x)) - e
-    const x1 = Math.max(...held.map((s) => s.x + W)) + e
+    const x1 = Math.max(...held.map((s) => s.x + s.w)) + e
     const y0 = Math.min(...held.map((s) => s.y))
-    const y1 = Math.max(...held.map((s) => s.y + H))
+    const y1 = Math.max(...held.map((s) => s.y + s.h))
     // The boxes inside this one that open, or close, on its own first or last rank.
     const opening = flow.spans.filter((o) => first(o) === first(sp) && o.depth > sp.depth)
     const closing = flow.spans.filter((o) => last(o) === last(sp) && o.depth > sp.depth)
     const top = y0 - SPAN.tab * (opening.length + 1)
     const bottom = y1 + SPAN.foot * (closing.length + 1)
-    const entries = held.filter((s) => s.rank === first(sp)).map((s) => s.x + W / 2)
+    const entries = held.filter((s) => s.rank === first(sp)).map((s) => s.x + s.w / 2)
     const tabLeft = x0 + SPAN.tabIn
     return [
       {

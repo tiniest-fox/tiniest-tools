@@ -1,19 +1,30 @@
 import { replaceRefs } from '../record/refs.ts'
 import { hopKey } from '../record/flow.ts'
-import type { ClaimKind, Figure } from '../record/schema.ts'
+import type { ClaimKind } from '../record/schema.ts'
+import { parseHunkRef } from '../record/walk.ts'
 import type {
   BodyBlock,
   FileChange,
   FlowView,
   FoldedHunk,
+  HunkLine,
   LensView,
   Page,
+  Picture,
   PayloadView,
   Row,
   Step,
   View,
 } from './model.ts'
-import { previewName, previewTiles, stageTag, stageWhere } from './model.ts'
+import {
+  countsOf,
+  lineTag,
+  linesOf,
+  previewName,
+  previewTiles,
+  stageTag,
+  stageWhere,
+} from './model.ts'
 import type { PayloadDiff } from './payload.ts'
 import { foldedText, foldLines } from './payload.ts'
 import type { ShownText } from './whitespace.ts'
@@ -146,6 +157,7 @@ function previewLine(r: Row): string[] {
 function renderBlock(b: BodyBlock, md: Refs): string[] {
   if (b.kind === 'markdown') return [md(b.text).trim()]
   if (b.kind === 'flow') return renderFlow(b.flow, md)
+  if (b.kind === 'snippet') return renderSnippet(b, md)
   return renderFigure(b.figure, b.shown, md)
 }
 
@@ -301,9 +313,74 @@ function labelLine(s: Step, lead: string): string[] {
   return [`${lead}${l.text}${where}${l.opens === null ? '' : `  → opens [${l.opens}]`}`]
 }
 
-/** A fan's start or reader: its row, or its label. */
-const stepLines = (s: Step, lead: string, tag: string, md: Refs): string[] =>
-  s.row === null ? labelLine(s, `${lead}${tag}`) : rowLines(s.row, lead, md)
+/** A fan's start or reader: its row, or its label, then its code. */
+const stepLines = (s: Step, lead: string, tag: string, md: Refs): string[] => [
+  ...(s.row === null ? labelLine(s, `${lead}${tag}`) : rowLines(s.row, lead, md)),
+  ...nested(stepCode(s)),
+]
+
+/**
+ * A step's code, each block whole as Rail and the reading column draw it. The key lines a
+ * map's station draws are marked `▸`.
+ */
+function stepCode(s: Step): string[] {
+  if (s.code === null) return []
+  const key = new Set(
+    s.code.key.flatMap((h) => linesOf(h).map((l) => `${parseHunkRef(h.ref).id}\n${l.at}`)),
+  )
+  const said = key.size > 0 ? ', the station’s key lines marked ▸' : ''
+  return [
+    `code${said}`,
+    ...s.code.lines.flatMap((h) =>
+      nested(codeBlock(h, (l) => key.has(`${parseHunkRef(h.ref).id}\n${l.at}`))),
+    ),
+  ]
+}
+
+/**
+ * A code block as the page opens it, on `code`: its file and the new file's lines, the
+ * removed ones left out, `+` where the page tints an added line and `⋯` between runs. The
+ * `diff` a click away is counted in the head, as the switch counts it.
+ */
+function codeBlock(h: FoldedHunk, marked: (l: HunkLine) => boolean = () => false): string[] {
+  if (h.state === 'unread') return [`Code · ${h.ref}`]
+  if (h.state === 'missing') return [`Code · ${h.ref}  (${h.reason})`]
+  const shown = h.runs.map((r) => r.filter((l) => l.kind !== 'removed')).filter((r) => r.length > 0)
+  const width = Math.max(1, ...shown.flat().map((l) => String(l.new ?? 0).length))
+  const gutter = shown.flat().some(marked)
+  const n = countsOf([h])
+  const tag = lineTag(linesOf(h))
+  const out = [
+    `Code · ${parseHunkRef(h.ref).file}${tag === null ? '' : ` ${tag}`} · diff +${n.added} −${n.removed}`,
+  ]
+  const mark = (l: HunkLine) => (gutter ? (marked(l) ? '▸ ' : '  ') : '')
+  for (const [i, run] of shown.entries()) {
+    if (i > 0) out.push(`  ${' '.repeat(width + (gutter ? 2 : 0))}   ⋯`)
+    for (const l of run) {
+      const sign = l.kind === 'added' ? '+' : ' '
+      out.push(`  ${mark(l)}${String(l.new ?? '').padStart(width)} ${sign} ${l.text}`.trimEnd())
+    }
+  }
+  return out
+}
+
+/**
+ * A snippet: each block as it opens, and with annotations, each annotation's claim as its row, led by
+ * the lines it is about. The page draws them beside the code, level with those lines.
+ */
+function renderSnippet(b: Extract<BodyBlock, { kind: 'snippet' }>, md: Refs): string[] {
+  const head =
+    b.annotations.length === 0
+      ? 'Snippet'
+      : `Snippet · annotated, ${count(b.annotations.length, 'annotation')} beside the code`
+  return [
+    head,
+    ...nested(b.code.flatMap((h) => codeBlock(h))),
+    ...b.annotations.flatMap((n) =>
+      nested(rowLines(n.row, `${n.tag ?? `lines ${n.from}–${n.to}`}  `, md)),
+    ),
+  ]
+}
 
 function renderStep(s: Step, of: number, md: Refs): string[] {
   const via = s.branch === null ? '' : `  via ${s.branch}`
@@ -311,6 +388,7 @@ function renderStep(s: Step, of: number, md: Refs): string[] {
     s.row === null
       ? labelLine(s, `Label${via}  `)
       : rowLines(s.row, `Step ${s.n} of ${of}${via}  `, md)
+  out.push(...nested(stepCode(s)))
   for (const h of s.next) {
     const label = h.label === null ? '' : `  (${h.label})`
     const to = h.n === null ? 'label' : `step ${h.n}`
@@ -336,13 +414,18 @@ function renderHunk(h: FoldedHunk): string[] {
   if (h.state === 'missing') return [`${h.ref}  (${h.reason})`]
   const width = Math.max(
     1,
-    ...h.lines.flatMap((l) => [l.old ?? 0, l.new ?? 0]).map((n) => String(n).length),
+    ...linesOf(h)
+      .flatMap((l) => [l.old ?? 0, l.new ?? 0])
+      .map((n) => String(n).length),
   )
   const col = (n: number | null): string => (n === null ? '' : String(n)).padStart(width)
   const mark = { context: ' ', added: '+', removed: '-' } as const
   return [
     `${h.ref}  ${h.header}`,
-    ...h.lines.map((l) => `  ${col(l.old)} ${col(l.new)}  ${mark[l.kind]}${l.text}`.trimEnd()),
+    ...h.runs.flatMap((run, i) => [
+      ...(i > 0 ? [`  ${' '.repeat(2 * width + 1)}  ⋯`] : []),
+      ...run.map((l) => `  ${col(l.old)} ${col(l.new)}  ${mark[l.kind]}${l.text}`.trimEnd()),
+    ]),
   ]
 }
 
@@ -365,11 +448,7 @@ function shownLines(t: ShownText): string[] {
 const SHOWN = 'whitespace shown'
 
 /** A figure as the page draws it: each side's label and where-from line, then the text whole. */
-function renderFigure(
-  f: Exclude<Figure, { type: 'flow' }>,
-  shown: readonly ShownText[] | null,
-  md: Refs,
-): string[] {
+function renderFigure(f: Picture, shown: readonly ShownText[] | null, md: Refs): string[] {
   if (f.type === 'excerpt') {
     const text = shown?.[0]
     const out = [
