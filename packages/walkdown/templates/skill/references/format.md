@@ -182,6 +182,8 @@ lenses:
   - name: asks first
     steps: [route.parse, route.questions]
     payload: payloads/asks.yaml # a YAML file beside this one: the data this case carries
+  # A lens lights the hops its payload takes; one with no payload lights every hop between
+  # its steps, unless it lists them as `hops: [{ from: route.parse, to: route.artifact }]`.
   - name: files at once
     steps: [route.parse, route.artifact]
 ```
@@ -394,12 +396,13 @@ A scope some steps of a flow run inside, such as a database transaction: drawn a
 
 ### Lens
 
-A named subset of a flow that a reader picks from the buttons above it: its steps and the hops between them stay lit and the rest fade. `START` marks its first step in reading order and `END` each lit step with no lit hop out; a fan has no `START`. It may carry one payload.
+A named subset of a flow that a reader picks from the buttons above it: its steps and hops stay lit and the rest fade. `START` marks its first step in reading order and `END` each lit step with no lit hop out; a fan has no `START`. It may carry one payload.
 
 | field | type | description |
 |---|---|---|
 | `name` | text | What the lens picks out, a few words: `CRLF edit`, `what broke`. Drawn on its button above the flow. No other lens of the flow may use it. |
-| `steps` | list of text | The steps it lights, each named as a hop names one. They need not be a connected route: on a fan they are readers, and the start is always lit. A hop is lit when both of its ends are. |
+| `steps` | list of text | The steps it lights, each named as a hop names one. They need not be a connected route: on a fan they are readers, and the start is always lit. |
+| `hops` | list of [Lens hop](#lens-hop) *(optional)* | The hops it lights, each one of the flow’s hops between two of its steps. Leave them out and it lights the hops its payload’s stages take, or with no payload every hop whose two ends it lights. Write them when a fork rejoins and the case took one side: lighting both ends would light the other side too. |
 | `payload` | text *(optional)* | The data this lens carries. A payload file, by path relative to the claim file the flow is in: `payloads/crlf-edit.yaml`. Its fields are under [Payload file](#payload-file). `check` fails when it is missing and reads it with the record. |
 
 ### Payload input
@@ -421,3 +424,12 @@ The payload after one step. Stages are in the order the payload travels, and a s
 | `does` | text *(optional)* | What the step does to the payload, or decides about it, in a sentence under the value. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `value` | text *(optional)* | The value as it leaves the step, as one short line of mono. Backtick code is the only markdown drawn in it. |
 | `data` | any JSON value *(optional)* | The whole payload as it leaves the step: any JSON value, written as YAML. It is drawn diffed against the payload the step received. Leave it out when the step changes nothing. |
+
+### Lens hop
+
+One of the flow’s hops, lit under the lens: its `from` and `to`, without its label.
+
+| field | type | description |
+|---|---|---|
+| `from` | text | The step the hop leaves, named as a hop of the flow names it. |
+| `to` | text | The step the hop reaches. |

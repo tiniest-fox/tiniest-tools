@@ -12,16 +12,20 @@ const USAGE = 'walkdown audit <record> --repo <dir> --out <dir>'
 /** The report: each kind found, its defects under it, and the figure's PNG beside each. */
 function printReport(record: string, out: string, report: AuditReport): void {
   const n = report.defects.length
+  const figures = report.shots.filter((s) => s.state === null).length
+  const states = report.shots.length - figures
+  const more = states === 0 ? '' : ` (${states} more shots under other lenses and sheets)`
   console.log(
-    `\n${record}: ${report.pages} pages, ${report.shots.length} figures, ${n === 0 ? 'no defects' : `${n} defect${n === 1 ? '' : 's'}`}`,
+    `\n${record}: ${report.pages} pages, ${figures} figures${more}, ${n === 0 ? 'no defects' : `${n} defect${n === 1 ? '' : 's'}`}`,
   )
   for (const kind of DEFECT_KINDS) {
     const of = report.defects.filter((d) => d.kind === kind)
     if (of.length === 0) continue
     console.log(`\n${kind} — ${DEFECT_MEANING[kind]}`)
     for (const d of of) {
-      const where =
+      const figure =
         d.figure === null ? d.page : `${d.page} · figure ${d.figure.n} (${d.figure.type})`
+      const where = d.state === null ? figure : `${figure} · ${d.state}`
       console.log(`  ${where}\n    ${d.detail}`)
       if (d.shot !== null) console.log(`    ${path.join(out, path.basename(d.shot))}`)
     }

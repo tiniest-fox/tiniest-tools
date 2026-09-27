@@ -33,6 +33,8 @@ export interface Defect {
   readonly page: string
   /** 1-based among the page's figures, with its type; null outside a figure. */
   readonly figure: { readonly n: number; readonly type: string } | null
+  /** The lens picked and the payload stage open, `lens edited · sheet at 2`; null as opened. */
+  readonly state: string | null
   readonly detail: string
   /** The figure's PNG, or null outside a figure. */
   readonly shot: string | null
@@ -42,6 +44,8 @@ export interface Shot {
   readonly page: string
   readonly n: number
   readonly type: string
+  /** As a defect's: null for the figure as the page opens. */
+  readonly state: string | null
   readonly file: string
 }
 
@@ -212,7 +216,7 @@ async function shoot(tab: Tab, root: string, n: number, page: Page, out: string)
     const name = `${String(n).padStart(2, '0')}-${slug(page.address)}-${i + 1}-${type}.png`
     const file = path.join(out, name)
     const shot = await shootOne(tab, root, i, type, file)
-    return shot ? [{ page: page.address, n: i + 1, type, file }] : []
+    return shot ? [{ page: page.address, n: i + 1, type, state: null, file }] : []
   })
   return taken.flat()
 }
@@ -239,7 +243,14 @@ export async function auditPage(html: string, view: View, out: string): Promise<
       await settle(tab)
       const found = await probe(tab, root)
       const shots = await shoot(tab, root, n, page, out)
-      return { shots, defects: found.map((f) => place(f, page, shots)) }
+      const states = await flowStates(tab, root, n, page, out)
+      return {
+        shots: [...shots, ...states.flatMap((s) => s.shots)],
+        defects: once([
+          ...found.map((f) => place(f, page, shots)),
+          ...states.flatMap((s) => s.defects),
+        ]),
+      }
     })
     return {
       pages: view.pages.length,
@@ -257,7 +268,86 @@ function place(f: Found, page: Page, shots: readonly Shot[]): Defect {
     kind: f.kind,
     page: page.address,
     figure: shot === undefined ? null : { n: shot.n, type: shot.type },
+    state: shot?.state ?? null,
     detail: f.detail,
     shot: shot?.file ?? null,
   }
+}
+
+/**
+ * Each defect once: one the page has as it opens is still there under every lens, and is
+ * reported where it was first seen.
+ */
+function once(defects: readonly Defect[]): Defect[] {
+  const seen = new Set<string>()
+  return defects.filter((d) => {
+    const key = [d.kind, d.figure?.n ?? '', d.detail].join('\n')
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+interface Taken {
+  readonly shots: readonly Shot[]
+  readonly defects: readonly Defect[]
+}
+
+/**
+ * Every flow on the page in the states the page opens it in none of: each lens after the
+ * first picked, and under every lens each stop of its payload's sheet, from `in` to the
+ * last stage. A lens lights and fades other hops and labels, and a sheet covers half the
+ * flow, so each is a drawing of its own and is probed and shot as one. The flow is left
+ * as it opened, on its first lens with no sheet, for the walk to go on from.
+ *
+ * Clicks are dispatched rather than made: a map pans, so a mark on a station may be
+ * outside its window, and the sheet is drawn over the steps.
+ */
+async function flowStates(tab: Tab, root: string, n: number, page: Page, out: string) {
+  const figures = tab.locator(root).locator('[data-figure]')
+  const types = await inTurn(upTo(await figures.count()), (i) =>
+    figures.nth(i).getAttribute('data-figure'),
+  )
+  const flows = upTo(types.length).filter((i) => types[i] === 'flow')
+  const each = await inTurn(flows, async (i): Promise<Taken[]> => {
+    const figure = figures.nth(i)
+    const capture = async (state: string): Promise<Taken> => {
+      await settle(tab)
+      const found = (await probe(tab, root)).filter((f) => f.figure === i)
+      const file = path.join(
+        out,
+        `${String(n).padStart(2, '0')}-${slug(page.address)}-${i + 1}-flow-${slug(state)}.png`,
+      )
+      const shot = await shootOne(tab, root, i, 'flow', file)
+      const shots = shot ? [{ page: page.address, n: i + 1, type: 'flow', state, file }] : []
+      return { shots, defects: found.map((f) => place(f, page, shots)) }
+    }
+    const buttons = figure.locator('[data-lenses] > button')
+    const names = await buttons.allTextContents()
+    // A flow with no lenses written is its one lens, which may still carry a payload.
+    const lenses = names.length === 0 ? [null] : names
+    const taken = await inTurn(lenses, async (name, j): Promise<Taken[]> => {
+      const lens = name === null ? null : `lens ${name}`
+      if (j > 0) await buttons.nth(j).dispatchEvent('click')
+      const picked = lens === null || j === 0 ? [] : [await capture(lens)]
+      const mark = figure.locator('[data-payload-mark]').first()
+      if ((await mark.count()) === 0) return picked
+      await mark.dispatchEvent('click')
+      const stops = figure.locator('[data-payload-sheet] [data-route] button:not([disabled])')
+      const tags = await stops.allTextContents()
+      const sheet = await inTurn(tags, async (tag, k) => {
+        await stops.nth(k).dispatchEvent('click')
+        // A step round a loop is two stops with one tag; the second is its second pass.
+        const pass = tags.slice(0, k + 1).filter((t) => t === tag).length
+        const at = `sheet at ${tag}${pass > 1 ? ` pass ${pass}` : ''}`
+        return capture(lens === null ? at : `${lens} · ${at}`)
+      })
+      await figure.locator('[aria-label="Close the payload"]').dispatchEvent('click')
+      return [...picked, ...sheet]
+    })
+    if (names.length > 1) await buttons.nth(0).dispatchEvent('click')
+    await settle(tab)
+    return taken.flat()
+  })
+  return each.flat()
 }

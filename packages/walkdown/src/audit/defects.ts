@@ -8,6 +8,7 @@
 export const DEFECT_KINDS = [
   'hidden-label',
   'hidden-edge',
+  'crossed-label',
   'stacked-arrowheads',
   'literal-markdown',
   'empty-header',
@@ -21,6 +22,7 @@ export type DefectKind = (typeof DEFECT_KINDS)[number]
 export const DEFECT_MEANING: Readonly<Record<DefectKind, string>> = {
   'hidden-label': 'a hop label drawn under a step box',
   'hidden-edge': 'a hop drawn behind a step box',
+  'crossed-label': 'a hop drawn through a fainter hop’s label',
   'stacked-arrowheads': 'two arrowheads drawn on the same spot',
   'literal-markdown': 'markdown shown as its punctuation',
   'empty-header': 'a table header row with nothing in it',

@@ -348,9 +348,10 @@ and `fan.tsx`. Every shape takes them: Rail, Split and Fan, on a desk and on a p
   ground text. The first is picked on open, and there is no whole-flow button. A flow
   with no lenses draws no strip: the whole flow is its one lens. `FLOW · n steps` adds
   `· n lenses`.
-- **Fading.** Under a lens written, its steps and the hops with both ends in it stay in
-  ink; every other station, hop, hop label, Rail row, column step, stop-bar square and
-  fan reader fades to 30%. On Split's map the lens's hops are 1.5px ink in place of the
+- **Fading.** Under a lens written, its steps and its hops stay in ink: the hops it lists,
+  or those its payload's stages take, or with neither those with both ends in it. Every
+  other station, hop, hop label, Rail row, column step, stop-bar square and fan reader
+  fades to 30%. On Split's map the lens's hops are 1.5px ink in place of the
   hops touching the step being read. A lit fan reader's edge is ink, or the breaking hue
   on a breaking one.
 - **START and END.** Small bordered mono tags (`border-ink`, 10px, 20px tall) on every

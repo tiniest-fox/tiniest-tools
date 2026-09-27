@@ -84,7 +84,8 @@ Propose the tree of claims, with the same wait. One record covers one merged com
   a reader it breaks is a `breaking` claim.
 - Inputs traced through a flow are lenses and payloads on the flow, not a table beside
   it. A lens names the steps one case takes (`CRLF edit`, `what broke`) and the reader
-  picks it above the flow. A payload is the data that case carries, stage by stage, in a
+  picks it above the flow. Where a fork rejoins and the case took one side, give the lens
+  its `hops` too, or a payload, whose stages say which hops it took. A payload is the data that case carries, stage by stage, in a
   YAML file beside the claim that the lens names; the page diffs each stage against the
   one before it.
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a

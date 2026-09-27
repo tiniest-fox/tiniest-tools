@@ -51,6 +51,26 @@ function flowing(commit: string, flow: Record<string, unknown>): LooseRecord {
   }
 }
 
+/** A top claim whose flow forks at `s` and rejoins at `e`: `s → x → e`, and `s → e`. */
+function rejoining(commit: string, flow: Record<string, unknown>): LooseRecord {
+  return {
+    ...minimalRecord(commit),
+    body: [
+      {
+        type: 'flow',
+        steps: ['s', 'x', 'e'],
+        hops: [
+          { from: 's', to: 'x', label: 'fits' },
+          { from: 'x', to: 'e' },
+          { from: 's', to: 'e', label: 'too big' },
+        ],
+        ...flow,
+      },
+    ],
+    claims: ['s', 'x', 'e'].map((id) => ({ id, title: `Step ${id}`, line: 'Does its part.' })),
+  }
+}
+
 /** The record written, with each payload file beside its `index.md`. */
 function written(record: LooseRecord, files: Record<string, unknown> = {}): string {
   const folder = writeRecord(tmpDir('lens'), record)
@@ -157,6 +177,50 @@ describe('lenses and payloads in check', () => {
     )
   })
 
+  it('refuses a lens hop the flow does not have, one named twice, and one leaving the lens', () => {
+    const folder = written(
+      flowing(ZERO_SHA, {
+        lenses: [
+          {
+            name: 'l',
+            steps: ['a', 'b'],
+            hops: [
+              { from: 'b', to: 'a' },
+              { from: 'a', to: 'b' },
+              { from: 'a', to: 'b' },
+              { from: 'a', to: 'd' },
+            ],
+          },
+        ],
+      }),
+    )
+    const found = errors(folder).map((e) => e.replace(/^index\.md:\d+ {2}/, ''))
+    assert.deepEqual(found, [
+      'lenses[0].hops[0]: "b" → "a" is not a hop of this flow',
+      'lenses[0].hops[2]: "a" → "b" is already in this lens',
+      'lenses[0].hops[3]: "d" is not one of this lens\'s steps',
+    ])
+  })
+
+  it('refuses a stage whose hop in is not one its lens lists', () => {
+    const folder = written(
+      rejoining(ZERO_SHA, {
+        lenses: [
+          {
+            name: 'fits',
+            steps: ['s', 'x', 'e'],
+            hops: [{ from: 's', to: 'x' }],
+            payload: 'payloads/p.yaml',
+          },
+        ],
+      }),
+      { 'payloads/p.yaml': { stages: [{ step: 's' }, { step: 'x' }, { step: 'e' }] } },
+    )
+    assert.deepEqual(errors(folder), [
+      'payloads/p.yaml:4  stages[2].step: "x" → "e" is not a hop of the lens "fits", which carries this payload',
+    ])
+  })
+
   it('refuses a stage outside its lens, at its line in the payload file', () => {
     const payload = { stages: [{ step: 'a' }, { step: 'd' }] }
     const found = errors(lensed(payload))
@@ -241,6 +305,33 @@ describe('lenses and payloads in the view model', () => {
     assert.deepEqual(straight.ends, ['d'])
   })
 
+  it('lights the hops a lens lists, else its payload’s, else those with both ends lit', () => {
+    const folder = written(
+      rejoining(ZERO_SHA, {
+        lenses: [
+          { name: 'listed', steps: ['s', 'x', 'e'], hops: [{ from: 's', to: 'x' }] },
+          { name: 'carried', steps: ['s', 'x', 'e'], payload: 'payloads/p.yaml' },
+          { name: 'both ends', steps: ['s', 'x', 'e'] },
+        ],
+      }),
+      { 'payloads/p.yaml': { stages: [{ step: 's' }, { step: 'x' }, { step: 'e' }] } },
+    )
+    const flow = flowOf(folder)
+    const [listed, carried, both] = [0, 1, 2].map((i) => at(flow.lenses, i))
+    assert.deepEqual([...(listed?.hops ?? [])], ['s\nx'])
+    // A step no lit hop leaves ends the lens, so the listed lens ends at `x` and at `e`.
+    assert.deepEqual(listed?.ends, ['x', 'e'])
+    assert.deepEqual([...(carried?.hops ?? [])], ['s\nx', 'x\ne'])
+    assert.deepEqual([...(both?.hops ?? [])], ['s\nx', 'x\ne', 's\ne'])
+  })
+
+  it('lights every hop of the whole flow’s lens, whatever its payload takes', () => {
+    const folder = written(rejoining(ZERO_SHA, { payload: 'payloads/p.yaml' }), {
+      'payloads/p.yaml': { stages: [{ step: 's' }, { step: 'e' }] },
+    })
+    assert.equal(at(flowOf(folder).lenses, 0).hops.size, 3)
+  })
+
   it('diffs each stage against the one it came from, and counts passes round a loop', () => {
     const p = payloadOf(flowOf(lensed()))
     assert.deepEqual(
@@ -283,11 +374,14 @@ describe('lenses and payloads in read', () => {
     assert.ok(text.includes('Flow · 4 steps · 2 lenses · branching, drawn as Split'), text)
     assert.ok(
       text.includes(
-        '  Lens round the loop (picked on open) · steps 1, 2, 4 · START step 1 · payload',
+        '  Lens round the loop (picked on open) · steps 1, 2, 4 · hops 1 → 2, 2 → 4, 4 → 1 · START step 1 · payload',
       ),
       text,
     )
-    assert.ok(text.includes('  Lens straight out · steps 1, 3 · START step 1 · END step 3'), text)
+    assert.ok(
+      text.includes('  Lens straight out · steps 1, 3 · hops 1 → 3 · START step 1 · END step 3'),
+      text,
+    )
     assert.ok(text.includes('Payload · lens round the loop · in → 1 → 2 → 4 → 1 → out'), text)
     assert.ok(text.includes('  after step 1 · pass 2'), text)
     assert.ok(text.includes('    payload unchanged by this step'), text)

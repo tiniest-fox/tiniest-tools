@@ -242,6 +242,17 @@ export type FlowSpan = z.infer<typeof Span>
 const PAYLOAD_PATH =
   'A payload file, by path relative to the claim file the flow is in: `payloads/crlf-edit.yaml`. Its fields are under [Payload file](#payload-file). `check` fails when it is missing and reads it with the record.'
 
+const LensHop = z
+  .strictObject({
+    from: z.string().describe('The step the hop leaves, named as a hop of the flow names it.'),
+    to: z.string().describe('The step the hop reaches.'),
+  })
+  .meta({
+    title: 'Lens hop',
+    description:
+      'One of the flow’s hops, lit under the lens: its `from` and `to`, without its label.',
+  })
+
 const Lens = z
   .strictObject({
     name: z
@@ -253,14 +264,21 @@ const Lens = z
       .array(z.string())
       .min(1)
       .describe(
-        'The steps it lights, each named as a hop names one. They need not be a connected route: on a fan they are readers, and the start is always lit. A hop is lit when both of its ends are.',
+        'The steps it lights, each named as a hop names one. They need not be a connected route: on a fan they are readers, and the start is always lit.',
+      ),
+    hops: z
+      .array(LensHop)
+      .min(1)
+      .optional()
+      .describe(
+        'The hops it lights, each one of the flow’s hops between two of its steps. Leave them out and it lights the hops its payload’s stages take, or with no payload every hop whose two ends it lights. Write them when a fork rejoins and the case took one side: lighting both ends would light the other side too.',
       ),
     payload: z.string().optional().describe(`The data this lens carries. ${PAYLOAD_PATH}`),
   })
   .meta({
     title: 'Lens',
     description:
-      'A named subset of a flow that a reader picks from the buttons above it: its steps and the hops between them stay lit and the rest fade. `START` marks its first step in reading order and `END` each lit step with no lit hop out; a fan has no `START`. It may carry one payload.',
+      'A named subset of a flow that a reader picks from the buttons above it: its steps and hops stay lit and the rest fade. `START` marks its first step in reading order and `END` each lit step with no lit hop out; a fan has no `START`. It may carry one payload.',
   })
 
 const Flow = z

@@ -2,7 +2,7 @@ import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
 import type { Payloads } from '../record/embed.ts'
 import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
-import { flowGraph, stageBases, stepKey } from '../record/flow.ts'
+import { flowGraph, hopKey, stageBases, stageHops, stepKey } from '../record/flow.ts'
 import type { Claim, ClaimKind, Figure, Flow, Walkdown } from '../record/schema.ts'
 import { CLAIM_KINDS } from '../record/vocabulary.ts'
 import { flowOf, isLeaf, leafText, parseHunkRef } from '../record/walk.ts'
@@ -256,7 +256,8 @@ export interface LensView {
   /** The lit steps' keys, in reading order. A fan's start is lit under every lens. */
   readonly steps: readonly string[]
   /**
-   * The hops lit: both ends in the lens. By `from\nto`, which is unique in a flow.
+   * The hops lit: those the lens lists, or its payload's stages take, or with neither
+   * those with both ends in it. By `from\nto`, which is unique in a flow.
    */
   readonly hops: ReadonlySet<string>
   /** Where `START` sits: the first lit step in reading order. Null on a fan, which has none. */
@@ -265,8 +266,6 @@ export interface LensView {
   readonly ends: readonly string[]
   readonly payload: PayloadView | null
 }
-
-export const hopKey = (from: string, to: string): string => `${from}\n${to}`
 
 /**
  * Where a stage is, as the sheet's header and `read` say it: `after step 2`, and `pass 2`
@@ -609,19 +608,40 @@ function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[
   const order = steps.map((s) => s.id)
   const start = order[0]
   const fan = graph.shape === 'fan'
-  const written = flow.lenses ?? [{ name: null, steps: order, payload: flow.payload }]
+  const written = flow.lenses ?? [
+    { name: null, steps: order, hops: undefined, payload: flow.payload },
+  ]
   return written.map((lens): LensView => {
     const named = new Set([...lens.steps, ...(fan && start !== undefined ? [start] : [])])
     const lit = order.filter((id) => named.has(id))
+    const file = lens.payload
+    const payload = file === undefined ? undefined : b.payloads[file]
+    /*
+     * The hops it lists, or with none listed the hops its payload's stages take, or with
+     * neither every hop whose two ends it lights. Both ends lit is not enough where a fork
+     * rejoins: it lights the side the case never took. The whole flow's lens lights every
+     * hop, whatever its payload takes.
+     */
+    const taken =
+      lens.hops ??
+      (payload === undefined || flow.lenses === undefined
+        ? undefined
+        : stageHops(
+            payload.stages.map((st) => st.step),
+            graph,
+            start,
+          ))
     const hops = new Set(
       graph.hops
-        .filter((h) => named.has(h.from) && named.has(h.to))
+        .filter((h) =>
+          taken === undefined
+            ? named.has(h.from) && named.has(h.to)
+            : taken.some((t) => t.from === h.from && t.to === h.to),
+        )
         .map((h) => hopKey(h.from, h.to)),
     )
     const out = (id: string) =>
       graph.hops.some((h) => h.from === id && hops.has(hopKey(h.from, h.to)))
-    const file = lens.payload
-    const payload = file === undefined ? undefined : b.payloads[file]
     return {
       name: lens.name,
       steps: lit,

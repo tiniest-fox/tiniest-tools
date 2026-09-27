@@ -13,6 +13,9 @@ import type { Flow, FlowSpan, FlowStep } from './schema.ts'
 /** What hops name a step by: a claim's id, or a label step's words. */
 export const stepKey = (step: FlowStep): string => (typeof step === 'string' ? step : step.label)
 
+/** A hop's key, `from\nto`, which is unique in a flow. */
+export const hopKey = (from: string, to: string): string => `${from}\n${to}`
+
 export interface FlowHop {
   readonly from: string
   readonly to: string
@@ -187,5 +190,24 @@ export function stageBases(
     for (let j = k - 1; j >= 0; j--) if (hop(steps[j], id)) return j
     if (k === 0) return 'in'
     return graph.shape === 'fan' && hop(start, id) ? 'in' : null
+  })
+}
+
+/**
+ * The hops a payload's stages take, in stage order: from the step of the stage each takes
+ * its payload from, or from the start for one the start hands it, as on a fan. The first
+ * stage of a chain enters at its step and takes no hop, unless the start has a hop into it.
+ */
+export function stageHops(
+  steps: readonly string[],
+  graph: Pick<FlowGraph, 'hops' | 'shape' | 'order'>,
+  start: string | undefined,
+): { from: string; to: string }[] {
+  const bases = stageBases(steps, graph, start)
+  return steps.flatMap((to, k) => {
+    const base = bases[k]
+    const from = base === 'in' ? start : typeof base === 'number' ? steps[base] : undefined
+    const taken = graph.hops.some((h) => h.from === from && h.to === to)
+    return from === undefined || !taken ? [] : [{ from, to }]
   })
 }

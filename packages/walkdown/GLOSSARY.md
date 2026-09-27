@@ -28,7 +28,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | reference | a markdown link to `#` and a claim's id, `[words](#id)`, in any markdown of the record. It may name any claim; a click opens that claim's page, or for a leaf the page its row is on |
 | hop | an arrow from one step to another. Left out, the steps are joined in the order listed |
 | loop | a hop back to a step on the way from the start to its source |
-| lens | a named subset of a flow's steps a reader picks: its steps and the hops between them stay lit, the rest fade. Need not be a connected route; on a fan it names readers, and the start is always lit. A flow with no `lenses` has one, the whole flow |
+| lens | a named subset of a flow's steps a reader picks: its steps and hops stay lit, the rest fade. Its hops are those it lists, or those its payload's stages take, or with neither every hop with both ends in it. Need not be a connected route; on a fan it names readers, and the start is always lit. A flow with no `lenses` has one, the whole flow |
 | payload | example data followed through a flow: a YAML file beside the claim, named by a lens's `payload`, or the flow's when it has no lenses. At most one per lens |
 | stage | the payload after one step, in the order it passes them. A step taken twice round a loop is two stages, each a pass |
 | code | a claim's hunk ids (`path#n`), drawn as folded files |

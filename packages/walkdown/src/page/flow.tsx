@@ -1,7 +1,7 @@
 import type { ReactNode, RefObject } from 'react'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import type { FlowView, LensView, Step } from '../view/model.ts'
-import { hopKey } from '../view/model.ts'
+import { hopKey } from '../record/flow.ts'
 import { Fan } from './fan.tsx'
 import { Icon } from './glyphs.tsx'
 import { LabelStep } from './label.tsx'

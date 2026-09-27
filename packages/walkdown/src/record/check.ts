@@ -1,5 +1,5 @@
 import type { FlowGraph } from './flow.ts'
-import { flowGraph, stageBases, stepKey } from './flow.ts'
+import { flowGraph, hopKey, stageBases, stepKey } from './flow.ts'
 import type { Problem } from './problems.ts'
 import { error } from './problems.ts'
 import { markdownOf, markdownOfPayload, refsIn } from './refs.ts'
@@ -208,6 +208,9 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Pr
  */
 function lensProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Problem[] {
   const out: Problem[] = []
+  const graph = flowGraph(flow)
+  const flowHops = graph.hops
+  const start = flow.steps[0]
   if (flow.lenses !== undefined && flow.payload !== undefined) {
     out.push(
       error(
@@ -218,6 +221,10 @@ function lensProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Prob
   }
   const names = new Set<string>()
   for (const [i, lens] of (flow.lenses ?? []).entries()) {
+    // A fan's start is lit under every lens: it is where the value comes from.
+    const lit = (id: string) =>
+      lens.steps.includes(id) ||
+      (graph.shape === 'fan' && start !== undefined && id === stepKey(start))
     if (names.has(lens.name)) {
       out.push(error(at(['lenses', i, 'name']), `"${lens.name}" is already a lens of this flow`))
     }
@@ -231,8 +238,39 @@ function lensProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Prob
       }
       held.add(id)
     }
+    out.push(
+      ...lensHopProblems(lens.hops ?? [], flowHops, lit, (j) => at(['lenses', i, 'hops', j])),
+    )
   }
   return out
+}
+
+/**
+ * The hops a lens lists: each one of the flow's, once, between two of its steps. A lit hop
+ * into a faded step would lead the eye out of the lens.
+ */
+function lensHopProblems(
+  hops: readonly { from: string; to: string }[],
+  flowHops: readonly { from: string; to: string }[],
+  lit: (id: string) => boolean,
+  at: (j: number) => ReturnType<PlaceIn>,
+): Problem[] {
+  const listed = new Set<string>()
+  return hops.flatMap((hop, j) => {
+    const name = `"${hop.from}" → "${hop.to}"`
+    const key = hopKey(hop.from, hop.to)
+    const twice = listed.has(key)
+    listed.add(key)
+    const off = [hop.from, hop.to].find((id) => !lit(id))
+    const why = !flowHops.some((h) => h.from === hop.from && h.to === hop.to)
+      ? `${name} is not a hop of this flow`
+      : twice
+        ? `${name} is already in this lens`
+        : off === undefined
+          ? null
+          : `"${off}" is not one of this lens's steps`
+    return why === null ? [] : [error(at(j), why)]
+  })
 }
 
 /**
@@ -246,7 +284,9 @@ function payloadProblems(flow: Flow, graph: FlowGraph, loaded: Loaded): Problem[
   const start = all[0]
   const lenses =
     flow.lenses ??
-    (flow.payload === undefined ? [] : [{ name: null, steps: all, payload: flow.payload }])
+    (flow.payload === undefined
+      ? []
+      : [{ name: null, steps: all, hops: undefined, payload: flow.payload }])
   for (const lens of lenses) {
     const file = lens.payload
     const payload = file === undefined ? undefined : loaded.payloads.get(file)
@@ -259,25 +299,23 @@ function payloadProblems(flow: Flow, graph: FlowGraph, loaded: Loaded): Problem[
     ])
     const ids = payload.stages.map((st) => st.step)
     const bases = stageBases(ids, graph, start)
-    for (const [k, id] of ids.entries()) {
-      const place = placeIn(file, src, ['stages', k, 'step'])
-      if (!all.includes(id)) {
-        out.push(error(place, `"${id}" is not a step of the flow that names this payload`))
-      } else if (!lit.has(id)) {
-        out.push(
-          error(
-            place,
-            `"${id}" is not in the lens "${lens.name ?? ''}", which carries this payload`,
-          ),
-        )
-      } else if (bases[k] === null) {
-        out.push(
-          error(
-            place,
-            `no hop from an earlier stage’s step reaches "${id}": a payload goes only where the flow’s hops take it`,
-          ),
-        )
+    const carries = `the lens "${lens.name ?? ''}", which carries this payload`
+    const why = (id: string, k: number): string | null => {
+      if (!all.includes(id)) return `"${id}" is not a step of the flow that names this payload`
+      if (!lit.has(id)) return `"${id}" is not in ${carries}`
+      const base = bases[k]
+      if (base === null) {
+        return `no hop from an earlier stage’s step reaches "${id}": a payload goes only where the flow’s hops take it`
       }
+      // Its sheet draws the hop it came by, which a lens naming its hops has to light.
+      const from = base === 'in' ? start : typeof base === 'number' ? ids[base] : undefined
+      const taken = graph.hops.some((h) => h.from === from && h.to === id)
+      const listed = lens.hops?.some((h) => h.from === from && h.to === id) ?? true
+      return taken && !listed ? `"${from ?? ''}" → "${id}" is not a hop of ${carries}` : null
+    }
+    for (const [k, id] of ids.entries()) {
+      const problem = why(id, k)
+      if (problem !== null) out.push(error(placeIn(file, src, ['stages', k, 'step']), problem))
     }
   }
   return out

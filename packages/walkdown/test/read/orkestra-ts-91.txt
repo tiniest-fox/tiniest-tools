@@ -81,8 +81,8 @@ The step runs a turn, the envelope is checked, and what it holds decides the way
 Two claims sit outside the flow because they happen on every hop, not at one.
 
 Flow · 9 steps · 2 spans · 2 lenses · branching, drawn as Split
-  Lens asks, then files (picked on open) · steps 1, 2, 3, 4, 6, 8, 9 · START step 1 · END step 9 · payload
-  Lens stuck, then skipped · steps 1, 2, 5, 7, 8, 9 · START step 1 · END step 9
+  Lens asks, then files (picked on open) · steps 1, 2, 3, 4, 6, 8, 9 · hops 1 → 2, 2 → 3, 2 → 4, 4 → 6, 6 → 1, 3 → 8, 8 → 9 · START step 1 · END step 9 · payload
+  Lens stuck, then skipped · steps 1, 2, 5, 7, 8, 9 · hops 1 → 2, 2 → 5, 5 → 7, 7 → 8, 8 → 9 · START step 1 · END step 9
   Step 1 of 9  route.turn  The step runs a turn — One session per step. A turn that follows answers resumes it, so the agent keeps what it read before it asked.  (1 plain claim)  → opens [drawer:route.turn]
     → step 2  route.parse
   ┌ span the envelope · checked, then routed

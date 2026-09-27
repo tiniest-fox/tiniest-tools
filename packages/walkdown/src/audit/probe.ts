@@ -177,6 +177,48 @@ function hiddenEdges(map: Element, root: Element): Found[] {
   })
 }
 
+/** How opaque an element is drawn, its own opacity times each ancestor's up to `top`. */
+function opacityIn(el: Element, top: Element): number {
+  let o = 1
+  for (let at: Element | null = el; at !== null && at !== top; at = at.parentElement) {
+    o *= Number(getComputedStyle(at).opacity)
+  }
+  return o
+}
+
+/**
+ * A hop's wire drawn through a fainter hop's label, as a lens draws a lit wire through a
+ * label it fades: the label then reads as naming the wire. Where the label is drawn as
+ * strongly as the wire, its ground covers the wire, as on the bar a fork's labels share,
+ * and it is not reported. A hop runs under its own label by design. The test is
+ * geometric: a faded label lets the wire through, so a hit test finds the label.
+ */
+function crossedLabels(map: Element, root: Element): Found[] {
+  const paths = [...map.querySelectorAll<SVGPathElement>('path[data-hop]')]
+  return [...map.querySelectorAll<HTMLElement>('[data-hop-label]')].flatMap((label) => {
+    const r = label.getBoundingClientRect()
+    const faint = opacityIn(label, map)
+    // A pixel in from each edge, so a wire running along the label's box does not count.
+    const within = (p: DOMPoint) =>
+      p.x > r.left + 1 && p.x < r.right - 1 && p.y > r.top + 1 && p.y < r.bottom - 1
+    // A hop may be drawn twice, once under the other for the open stage, and is named once.
+    const crossing = new Set(
+      paths
+        .filter((path) => hopName(path) !== hopName(label) && opacityIn(path, map) > faint)
+        .filter((path) => along(path, 2, 0).some(within))
+        .map(hopName),
+    )
+    return [...crossing].map((hop) =>
+      found(
+        'crossed-label',
+        label,
+        root,
+        `the hop ${hop} runs through the fainter label "${short(label.textContent)}" on ${hopName(label)}`,
+      ),
+    )
+  })
+}
+
 /**
  * Arrowheads drawn within an arrowhead of each other. Only a hop carrying a marker draws
  * one: the map draws a join's head on one of its hops and leaves the rest bare, so
@@ -361,6 +403,11 @@ window.walkdownAudit = {
     const root = rootOf(selector)
     const map = nth(root, '[data-map]', index)
     if (map === undefined) return []
-    return [...hiddenLabels(map, root), ...hiddenEdges(map, root), ...stackedArrowheads(map, root)]
+    return [
+      ...hiddenLabels(map, root),
+      ...hiddenEdges(map, root),
+      ...crossedLabels(map, root),
+      ...stackedArrowheads(map, root),
+    ]
   },
 }

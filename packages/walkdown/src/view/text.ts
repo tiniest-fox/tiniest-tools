@@ -1,4 +1,5 @@
 import { replaceRefs } from '../record/refs.ts'
+import { hopKey } from '../record/flow.ts'
 import type { ClaimKind, Figure } from '../record/schema.ts'
 import type {
   BodyBlock,
@@ -212,18 +213,24 @@ function stepRef(f: FlowView, id: string): string {
 }
 
 /**
- * One line per lens written, as its button: the steps it lights, where START and END sit,
- * and whether it carries a payload. The first is the one the page opens on.
+ * One line per lens written, as its button: the steps and hops it lights, where START and
+ * END sit, and whether it carries a payload. The first is the one the page opens on.
  */
 function lensLines(f: FlowView): string[] {
   if (!f.named) return []
   const fan = f.shape === 'fan'
   return f.lenses.map((l, i) => {
     const lit = fan ? l.steps.slice(l.steps[0] === f.steps[0]?.id ? 1 : 0) : l.steps
-    const names = lit.map((id) => stepRef(f, id).replace(/^step /, ''))
+    const short = (id: string) => stepRef(f, id).replace(/^step /, '')
+    const names = lit.map(short)
+    // A fan's lit hops are its lit readers', so only another shape lists them.
+    const hops = f.hops
+      .filter((h) => l.hops.has(hopKey(h.from, h.to)))
+      .map((h) => `${short(h.from)} → ${short(h.to)}`)
     const parts = [
       `Lens ${l.name ?? ''}${i === 0 ? ' (picked on open)' : ''}`,
       `${fan ? 'readers' : 'steps'} ${names.join(', ')}`,
+      ...(fan || hops.length === 0 ? [] : [`hops ${hops.join(', ')}`]),
       ...(l.start === null ? [] : [`START ${stepRef(f, l.start)}`]),
       ...(fan
         ? ['END at the foot of the stem']
