@@ -5,7 +5,7 @@ import { embedImages, namedHunks, PAGE_ASSETS, readAssets, renderPage } from '..
 import { asString, parseArgs } from '../lib/args.ts'
 import { UsageError } from '../lib/errors.ts'
 import { coverage } from '../record/coverage.ts'
-import type { Payload } from '../record/payload.ts'
+import type { Embedded } from '../record/embed.ts'
 import { checkRecord, printProblems } from './check.ts'
 
 const USAGE = 'walkdown build <record> --repo <dir> --out <file.html>'
@@ -24,7 +24,7 @@ export interface BuildOptions {
  * bundled page is read before anything else, so a missing bundle costs no git call.
  * Returns what the page embeds, so `audit` walks the view the page draws.
  */
-export function buildPage({ record, repo, out, assets = PAGE_ASSETS }: BuildOptions): Payload {
+export function buildPage({ record, repo, out, assets = PAGE_ASSETS }: BuildOptions): Embedded {
   const bundle = readAssets(assets)
   const checked = checkRecord(path.resolve(record))
   const commit = checked.ok ? hunksOf(path.resolve(repo), checked.record.commit) : null
@@ -37,15 +37,16 @@ export function buildPage({ record, repo, out, assets = PAGE_ASSETS }: BuildOpti
   if (!checked.ok || commit === null || problems.some((p) => p.level === 'error')) {
     throw new Error(`${record} does not check; nothing built`)
   }
-  const payload: Payload = {
+  const embedded: Embedded = {
     record: embedImages(checked.record, path.resolve(record)),
     hunks: namedHunks(checked.record, commit.hunks),
+    payloads: Object.fromEntries(checked.payloads),
   }
-  const html = renderPage(payload, bundle)
+  const html = renderPage(embedded, bundle)
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true })
   fs.writeFileSync(out, html)
   console.log(`${out}: ${Math.round(Buffer.byteLength(html) / 1024)} KB`)
-  return payload
+  return embedded
 }
 
 export function build(argv: string[]): void {

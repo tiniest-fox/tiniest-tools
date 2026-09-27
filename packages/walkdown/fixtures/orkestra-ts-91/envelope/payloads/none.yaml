@@ -1,0 +1,20 @@
+# INVENTED, like the rest of this record: an output that forgot its envelope.
+input:
+  value: 3 paragraphs, no fence
+  data:
+    output: [Read the plan., Wrote the migration., Ran the tests.]
+    fences: 0
+stages:
+  - step: the agent’s output
+    does: the last fenced block is looked for, and there is none
+    value: "`envelope: null`"
+    data:
+      output: [Read the plan., Wrote the migration., Ran the tests.]
+      fences: 0
+      envelope: null
+  - step: envelope.none
+    does: refuses the turn rather than filing it empty
+    value: "`refused`"
+    data:
+      refused: the output has no envelope
+outcome: the agent is told, and the step is not filed

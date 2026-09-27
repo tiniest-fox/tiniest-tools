@@ -1,0 +1,360 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { after, describe, it, mock } from 'node:test'
+import { pathToFileURL } from 'node:url'
+import YAML from 'yaml'
+import { launch } from '../src/audit/launch.ts'
+import { buildPage } from '../src/cli/build.ts'
+import { checkRecord } from '../src/cli/check.ts'
+import { formatProblem } from '../src/record/problems.ts'
+import type { FlowView, PayloadView } from '../src/view/model.ts'
+import { buildView, TOP } from '../src/view/model.ts'
+import { foldedText, foldLines } from '../src/view/payload.ts'
+import { renderText } from '../src/view/text.ts'
+import type { LooseRecord } from './support.ts'
+import {
+  at,
+  FIXTURE_INVENTED,
+  fixtureRepo,
+  minimalRecord,
+  page,
+  tmpDir,
+  writeRecord,
+  ZERO_SHA,
+} from './support.ts'
+
+/*
+ * Lenses and payloads on a flow: what `check` refuses, what the view model works out, what
+ * `read` prints, and what the page does when a lens is picked and a mark is clicked. The
+ * page tests need a browser, and skip without one.
+ */
+
+/** A top claim whose flow runs `a → b → c`, with a loop `c → a` and a fork `a → d`. */
+function flowing(commit: string, flow: Record<string, unknown>): LooseRecord {
+  return {
+    ...minimalRecord(commit),
+    body: [
+      {
+        type: 'flow',
+        steps: ['a', 'b', 'c', 'd'],
+        hops: [
+          { from: 'a', to: 'b' },
+          { from: 'b', to: 'c' },
+          { from: 'c', to: 'a', label: 'again' },
+          { from: 'a', to: 'd' },
+        ],
+        ...flow,
+      },
+    ],
+    claims: ['a', 'b', 'c', 'd'].map((id) => ({ id, title: `Step ${id}`, line: 'Does its part.' })),
+  }
+}
+
+/** The record written, with each payload file beside its `index.md`. */
+function written(record: LooseRecord, files: Record<string, unknown> = {}): string {
+  const folder = writeRecord(tmpDir('lens'), record)
+  for (const [name, body] of Object.entries(files)) {
+    const file = path.join(folder, name)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, typeof body === 'string' ? body : YAML.stringify(body))
+  }
+  return folder
+}
+
+const errors = (folder: string): string[] =>
+  checkRecord(folder)
+    .problems.filter((p) => p.level === 'error')
+    .map(formatProblem)
+
+const PAYLOAD = {
+  input: { value: '`n: 0`', data: { n: 0, seen: [] } },
+  stages: [
+    { step: 'a', does: 'counts', data: { n: 1, seen: [] } },
+    { step: 'b', data: { n: 1, seen: ['b'] } },
+    { step: 'c' },
+    { step: 'a', does: 'counts again', data: { n: 2, seen: ['b'] } },
+  ],
+  outcome: 'two passes',
+}
+
+const lensed = (payload: unknown = PAYLOAD) =>
+  written(
+    flowing(ZERO_SHA, {
+      lenses: [
+        { name: 'round the loop', steps: ['a', 'b', 'c'], payload: 'payloads/loop.yaml' },
+        { name: 'straight out', steps: ['a', 'd'] },
+      ],
+    }),
+    { 'payloads/loop.yaml': payload },
+  )
+
+function flowOf(folder: string): FlowView {
+  const checked = checkRecord(folder)
+  assert.ok(checked.ok, JSON.stringify(checked.problems))
+  const view = buildView(checked.record, null, Object.fromEntries(checked.payloads))
+  const block = page(view, TOP).body.find((b) => b.kind === 'flow')
+  assert.ok(block?.kind === 'flow')
+  return block.flow
+}
+
+const payloadOf = (flow: FlowView): PayloadView => {
+  const p = at(flow.lenses, 0).payload
+  assert.ok(p !== null)
+  return p
+}
+
+describe('lenses and payloads in check', () => {
+  it('accepts lenses with a payload, and the invented record’s', () => {
+    assert.deepEqual(errors(lensed()), [])
+    assert.deepEqual(errors(FIXTURE_INVENTED), [])
+  })
+
+  it('names a missing payload file at the field that names it', () => {
+    const folder = written(
+      flowing(ZERO_SHA, { lenses: [{ name: 'l', steps: ['a'], payload: 'payloads/none.yaml' }] }),
+    )
+    const [problem = ''] = errors(folder)
+    assert.match(problem, /^index\.md:\d+ {2}lenses\[0\]\.payload: no file at payloads\/none\.yaml/)
+  })
+
+  it('refuses a payload beside lenses, at the flow’s `payload`', () => {
+    const folder = written(
+      flowing(ZERO_SHA, {
+        payload: 'payloads/loop.yaml',
+        lenses: [{ name: 'l', steps: ['a'] }],
+      }),
+      { 'payloads/loop.yaml': PAYLOAD },
+    )
+    assert.ok(
+      errors(folder).some((e) =>
+        /^index\.md:\d+ {2}payload: a flow with `lenses` has no payload of its own/.test(e),
+      ),
+    )
+  })
+
+  it('refuses a lens step that is not a step, and a lens named twice', () => {
+    const folder = written(
+      flowing(ZERO_SHA, {
+        lenses: [
+          { name: 'l', steps: ['a', 'x'] },
+          { name: 'l', steps: ['a'] },
+        ],
+      }),
+    )
+    const found = errors(folder)
+    assert.ok(
+      found.some((e) => e.includes('lenses[0].steps[1]: "x" is not a step of this flow')),
+      found.join('\n'),
+    )
+    assert.ok(
+      found.some((e) => e.includes('lenses[1].name: "l" is already a lens of this flow')),
+      found.join('\n'),
+    )
+  })
+
+  it('refuses a stage outside its lens, at its line in the payload file', () => {
+    const payload = { stages: [{ step: 'a' }, { step: 'd' }] }
+    const found = errors(lensed(payload))
+    assert.deepEqual(found, [
+      'payloads/loop.yaml:3  stages[1].step: "d" is not in the lens "round the loop", which carries this payload',
+    ])
+  })
+
+  it('refuses a stage no hop from an earlier stage reaches', () => {
+    const payload = { stages: [{ step: 'a' }, { step: 'c' }] }
+    const found = errors(lensed(payload))
+    assert.equal(found.length, 1)
+    assert.match(
+      at(found, 0),
+      /^payloads\/loop\.yaml:3 {2}stages\[1\]\.step: no hop from an earlier stage’s step reaches "c"/,
+    )
+  })
+
+  it('names a payload file’s own fields at their lines', () => {
+    const found = errors(lensed('stages:\n  - step: a\n    note: extra\n'))
+    assert.deepEqual(found, ['payloads/loop.yaml:3  stages[0].note: not a field here'])
+  })
+
+  it('takes a payload on a flow with no lenses, over the whole flow', () => {
+    const folder = written(flowing(ZERO_SHA, { payload: 'payloads/loop.yaml' }), {
+      'payloads/loop.yaml': { stages: [{ step: 'a' }, { step: 'd' }] },
+    })
+    assert.deepEqual(errors(folder), [])
+    const flow = flowOf(folder)
+    assert.equal(flow.named, false)
+    assert.equal(at(flow.lenses, 0).name, null)
+    assert.deepEqual(
+      payloadOf(flow).stages.map((s) => s.from),
+      ['in', 0],
+    )
+  })
+})
+
+describe('lenses and payloads in the view model', () => {
+  it('lights a lens’s hops, puts START at its first step and END where no lit hop leaves', () => {
+    const flow = flowOf(lensed())
+    const loop = at(flow.lenses, 0)
+    const straight = at(flow.lenses, 1)
+    assert.deepEqual(loop.steps, ['a', 'b', 'c'])
+    assert.equal(loop.start, 'a')
+    // `c` leaves by the loop back to `a`, which is lit, so the loop has no end.
+    assert.deepEqual(loop.ends, [])
+    assert.deepEqual([...straight.hops], ['a\nd'])
+    assert.deepEqual(straight.ends, ['d'])
+  })
+
+  it('diffs each stage against the one it came from, and counts passes round a loop', () => {
+    const p = payloadOf(flowOf(lensed()))
+    assert.deepEqual(
+      p.stages.map((s) => [s.step, s.pass, s.from, s.diff.kind]),
+      [
+        ['a', 1, 'in', 'changed'],
+        ['b', 1, 0, 'changed'],
+        ['c', 1, 1, 'unchanged'],
+        ['a', 2, 2, 'changed'],
+      ],
+    )
+    assert.equal(p.input?.diff.kind, 'whole')
+  })
+
+  it('diffs a fan’s readers against the input, since no reader hands the value on', () => {
+    const folder = path.join(FIXTURE_INVENTED)
+    const checked = checkRecord(folder)
+    assert.ok(checked.ok)
+    const view = buildView(checked.record, null, Object.fromEntries(checked.payloads))
+    const block = page(view, 'drawer:readers').body.find((b) => b.kind === 'flow')
+    assert.ok(block?.kind === 'flow')
+    const fan = block.flow
+    assert.equal(fan.shape, 'fan')
+    assert.equal(at(fan.lenses, 0).start, null)
+    assert.deepEqual(
+      payloadOf(fan).stages.map((s) => s.from),
+      ['in', 'in', 'in', 'in'],
+    )
+    // A fan's start is lit under every lens, even one that names a single reader.
+    assert.deepEqual(at(fan.lenses, 1).steps, ["envelope.type = 'stuck'", 'readers.notify'])
+  })
+})
+
+describe('lenses and payloads in read', () => {
+  it('prints each lens, START and END, and each stage folded as the Changes view folds it', () => {
+    const flow = flowOf(lensed())
+    const checked = checkRecord(lensed())
+    assert.ok(checked.ok)
+    const text = renderText(buildView(checked.record, null, Object.fromEntries(checked.payloads)))
+    assert.ok(text.includes('Flow · 4 steps · 2 lenses · branching, drawn as Split'), text)
+    assert.ok(
+      text.includes(
+        '  Lens round the loop (picked on open) · steps 1, 2, 4 · START step 1 · payload',
+      ),
+      text,
+    )
+    assert.ok(text.includes('  Lens straight out · steps 1, 3 · START step 1 · END step 3'), text)
+    assert.ok(text.includes('Payload · lens round the loop · in → 1 → 2 → 4 → 1 → out'), text)
+    assert.ok(text.includes('  after step 1 · pass 2'), text)
+    assert.ok(text.includes('    payload unchanged by this step'), text)
+    // The lines `read` prints for a stage are the view model's own fold of its diff.
+    const stage = at(payloadOf(flow).stages, 1)
+    assert.ok(stage.diff.kind === 'changed')
+    const folded = foldLines(stage.diff.lines).map((l) =>
+      'skipped' in l
+        ? `    ${foldedText(l)}`
+        : `    ${l.mark === 'add' ? '+' : l.mark === 'del' ? '-' : ' '} ${l.text}`,
+    )
+    const block = [
+      `  after step 2`,
+      `    +${stage.diff.added} −${stage.diff.removed}`,
+      ...folded,
+    ].join('\n')
+    assert.ok(text.includes(block), `${block}\n---\n${text}`)
+  })
+
+  it('prints START and END among the steps of a flow with no lenses', () => {
+    const checked = checkRecord(written(flowing(ZERO_SHA, {})))
+    assert.ok(checked.ok)
+    const text = renderText(buildView(checked.record, null, {}))
+    assert.ok(text.includes('  START → step 1\n'), text)
+    assert.ok(/Step 3 of 4 {2}d[^\n]*\n {4}→ END\n/.test(text), text)
+  })
+
+  it('folds a long run of unchanged lines into its count, keeping two either side', () => {
+    const lines = Array.from({ length: 12 }, (_, i) => ({
+      text: `l${i}`,
+      mark: i === 6 ? ('add' as const) : ('same' as const),
+    }))
+    const folded = foldLines(lines)
+    assert.deepEqual(
+      folded.map((l) => ('skipped' in l ? foldedText(l) : l.text)),
+      ['⋯ 4 unchanged lines', 'l4', 'l5', 'l6', 'l7', 'l8', '⋯ 3 unchanged lines'],
+    )
+  })
+})
+
+const browser = await launch().catch(() => null)
+const skip = browser === null ? 'no browser launches: npx playwright install chromium' : false
+after(async () => {
+  await browser?.close()
+})
+
+function builtLensed(): string {
+  const { repo, commit } = fixtureRepo()
+  const dir = tmpDir('lens-page')
+  const record = flowing(commit, {
+    lenses: [
+      { name: 'round the loop', steps: ['a', 'b', 'c'], payload: 'payloads/loop.yaml' },
+      { name: 'straight out', steps: ['a', 'd'] },
+    ],
+  })
+  const folder = writeRecord(dir, record)
+  fs.mkdirSync(path.join(folder, 'payloads'))
+  fs.writeFileSync(path.join(folder, 'payloads', 'loop.yaml'), YAML.stringify(PAYLOAD))
+  const out = path.join(dir, 'page.html')
+  const log = mock.method(console, 'log', () => undefined)
+  try {
+    buildPage({ record: folder, repo, out })
+  } finally {
+    log.mock.restore()
+  }
+  return out
+}
+
+describe('lenses and payloads on the page', () => {
+  it(
+    'fades the steps outside the picked lens, and opens a stage’s sheet from its mark',
+    { skip },
+    async () => {
+      if (browser === null) throw new Error('unreachable: the test is skipped')
+      const tab = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await tab.goto(pathToFileURL(builtLensed()).href)
+        await tab.locator('[data-map]').waitFor()
+        const opacity = async (id: string) =>
+          Number(
+            await tab.evaluate(
+              `getComputedStyle(document.querySelector('[data-map] [data-station="${id}"]')).opacity`,
+            ),
+          )
+        assert.equal(await opacity('a'), 1)
+        assert.ok((await opacity('d')) < 0.5)
+        // One mark per step the payload passes, and one for the input beside START.
+        assert.equal(await tab.locator('[data-map] [data-payload-mark]').count(), 4)
+        await tab.getByRole('button', { name: 'Payload after step 2', exact: true }).click()
+        const sheet = tab.locator('[data-payload-sheet]')
+        await sheet.waitFor()
+        assert.match(await sheet.locator('header').innerText(), /payload · after step 2/)
+        await sheet.getByRole('button', { name: 'Next stage' }).click()
+        assert.match(await sheet.locator('header').innerText(), /after step 4/)
+        assert.match(await sheet.innerText(), /payload unchanged by this step/)
+        await sheet.getByRole('button', { name: 'Next stage' }).click()
+        assert.match(await sheet.locator('header').innerText(), /after step 1 · pass 2/)
+        await tab.getByRole('button', { name: 'straight out' }).click()
+        assert.equal(await tab.locator('[data-payload-sheet]').count(), 0)
+        assert.ok((await opacity('b')) < 0.5)
+        assert.equal(await opacity('d'), 1)
+      } finally {
+        await tab.close()
+      }
+    },
+  )
+})

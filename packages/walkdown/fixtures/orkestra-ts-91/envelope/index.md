@@ -14,4 +14,5 @@ steps:
 hops:
   - from: the agent’s output
     to: envelope.none
+payload: payloads/none.yaml
 ```

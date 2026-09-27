@@ -62,4 +62,10 @@ spans:
   - name: a person
     line: waits on an answer or a decision
     steps: [route.answer, route.decide]
+lenses:
+  - name: asks, then files
+    steps: [route.turn, route.parse, route.questions, route.answer, route.artifact, route.gate, route.next]
+    payload: payloads/asks.yaml
+  - name: stuck, then skipped
+    steps: [route.turn, route.parse, route.stuck, route.decide, route.gate, route.next]
 ```

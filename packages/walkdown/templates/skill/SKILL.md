@@ -82,6 +82,11 @@ Propose the tree of claims, with the same wait. One record covers one merged com
   claims, or labels for a point no claim is about. One value read in many places is a
   flow too, from a label such as `manual_edit = true` to each reader, and draws as a fan;
   a reader it breaks is a `breaking` claim.
+- Inputs traced through a flow are lenses and payloads on the flow, not a table beside
+  it. A lens names the steps one case takes (`CRLF edit`, `what broke`) and the reader
+  picks it above the flow. A payload is the data that case carries, stage by stage, in a
+  YAML file beside the claim that the lens names; the page diffs each stage against the
+  one before it.
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a
   claim with that `kind`, placed in the tree where it applies.
 - Everything else is claims under claims.

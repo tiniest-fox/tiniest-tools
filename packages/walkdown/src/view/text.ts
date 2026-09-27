@@ -1,7 +1,20 @@
 import { replaceRefs } from '../record/refs.ts'
 import type { ClaimKind, Figure } from '../record/schema.ts'
-import type { BodyBlock, FileChange, FlowView, FoldedHunk, Page, Row, Step, View } from './model.ts'
-import { previewName, previewTiles } from './model.ts'
+import type {
+  BodyBlock,
+  FileChange,
+  FlowView,
+  FoldedHunk,
+  LensView,
+  Page,
+  PayloadView,
+  Row,
+  Step,
+  View,
+} from './model.ts'
+import { previewName, previewTiles, stageTag, stageWhere } from './model.ts'
+import type { PayloadDiff } from './payload.ts'
+import { foldedText, foldLines } from './payload.ts'
 import type { ShownText } from './whitespace.ts'
 
 /*
@@ -144,21 +157,31 @@ function renderBlock(b: BodyBlock, md: Refs): string[] {
  */
 function renderFlow(f: FlowView, md: Refs): string[] {
   const labels = f.steps.length - f.numbered
+  const n = f.lenses.length
+  const lenses = f.named ? ` · ${n} ${n === 1 ? 'lens' : 'lenses'}` : ''
+  // With no lenses written, the whole flow's one lens has its START and ENDs among the steps.
+  const whole = f.named ? null : (f.lenses[0] ?? null)
   if (f.shape === 'fan') {
     const [start, ...readers] = f.steps
     return [
-      `Flow · a fan from one step to ${count(readers.length, 'reader')}, drawn as Fan`,
+      `Flow · a fan from one step to ${count(readers.length, 'reader')}${lenses}, drawn as Fan`,
       ...nested([
+        ...lensLines(f),
         ...(start === undefined ? [] : stepLines(start, 'From  ', '', md)),
         ...readers.flatMap((s) => stepLines(s, '· ', 'Label  ', md)),
+        ...(whole === null ? [] : ['END at the foot of the stem']),
       ]),
+      ...payloadLines(f, md),
     ]
   }
   const shape = f.shape === 'rail' ? 'a straight line, drawn as Rail' : 'branching, drawn as Split'
   const spans = f.spans.length > 0 ? ` · ${count(f.spans.length, 'span')}` : ''
   const out = [
-    `Flow · ${count(f.numbered, 'step')}${labels > 0 ? ` · ${count(labels, 'label')}` : ''}${spans} · ${shape}`,
+    `Flow · ${count(f.numbered, 'step')}${labels > 0 ? ` · ${count(labels, 'label')}` : ''}${spans}${lenses} · ${shape}`,
+    ...nested(lensLines(f)),
   ]
+  const first = whole?.start ?? null
+  if (first !== null) out.push(`  START → ${stepRef(f, first)}`)
   /*
    * A span is drawn as a box around its steps, so here it opens with `┌`, closes with `└`,
    * and every line inside it carries a `│`: a step three boxes in reads three bars in.
@@ -170,7 +193,8 @@ function renderFlow(f: FlowView, md: Refs): string[] {
       out.push(`  ${bars()}┌ span ${sp.name}${sp.line === null ? '' : ` · ${sp.line}`}`)
       depth += 1
     }
-    for (const l of renderStep(s, f.numbered, md)) {
+    const ends = whole?.ends.includes(s.id) === true ? ['  → END'] : []
+    for (const l of [...renderStep(s, f.numbered, md), ...ends]) {
       out.push(l === '' ? `  ${bars()}`.trimEnd() : `  ${bars()}${l}`)
     }
     for (const sp of f.spans.filter((x) => x.steps.at(-1) === s.id).toReversed()) {
@@ -178,7 +202,88 @@ function renderFlow(f: FlowView, md: Refs): string[] {
       out.push(`  ${bars()}└ end of ${sp.name}`)
     }
   }
+  return [...out, ...payloadLines(f, md)]
+}
+
+/** A step as a lens names it: `step 2`, or a label's or a fan reader's address. */
+function stepRef(f: FlowView, id: string): string {
+  const n = f.shape === 'fan' ? null : (f.steps.find((s) => s.id === id)?.n ?? null)
+  return n === null ? id : `step ${n}`
+}
+
+/**
+ * One line per lens written, as its button: the steps it lights, where START and END sit,
+ * and whether it carries a payload. The first is the one the page opens on.
+ */
+function lensLines(f: FlowView): string[] {
+  if (!f.named) return []
+  const fan = f.shape === 'fan'
+  return f.lenses.map((l, i) => {
+    const lit = fan ? l.steps.slice(l.steps[0] === f.steps[0]?.id ? 1 : 0) : l.steps
+    const names = lit.map((id) => stepRef(f, id).replace(/^step /, ''))
+    const parts = [
+      `Lens ${l.name ?? ''}${i === 0 ? ' (picked on open)' : ''}`,
+      `${fan ? 'readers' : 'steps'} ${names.join(', ')}`,
+      ...(l.start === null ? [] : [`START ${stepRef(f, l.start)}`]),
+      ...(fan
+        ? ['END at the foot of the stem']
+        : // A lens that ends only by a loop back has no END.
+          l.ends.length === 0
+          ? []
+          : [`END ${l.ends.map((id) => stepRef(f, id)).join(', ')}`]),
+      ...(l.payload === null ? [] : ['payload']),
+    ]
+    return parts.join(' · ')
+  })
+}
+
+/** Each lens's payload, after the steps, as the sheet's default Changes view shows it. */
+function payloadLines(f: FlowView, md: Refs): string[] {
+  return f.lenses.flatMap((l) =>
+    l.payload === null ? [] : ['', ...renderPayload(l, l.payload, md)],
+  )
+}
+
+function renderPayload(l: LensView, p: PayloadView, md: Refs): string[] {
+  const route = [
+    ...(p.input === null ? [] : ['in']),
+    ...p.stages.map(stageTag),
+    ...(p.outcome === null ? [] : ['out']),
+  ]
+  const out = [
+    `Payload · ${l.name === null ? 'whole flow' : `lens ${l.name}`} · ${route.join(' → ')}`,
+  ]
+  if (p.input !== null) {
+    out.push(
+      `  IN${p.input.value === null ? '' : ` · ${p.input.value}`}`,
+      ...diffText(p.input.diff),
+    )
+  }
+  for (const st of p.stages) {
+    out.push(`  ${stageWhere(st)}${st.value === null ? '' : ` · ${st.value}`}`)
+    if (st.does !== null) out.push(...hung('    does: ', md(st.does)))
+    out.push(...diffText(st.diff))
+  }
+  if (p.outcome !== null) out.push(...hung('  OUT · ', md(p.outcome)))
   return out
+}
+
+/**
+ * A stage's data as the Changes view shows it: `+` and `-` on the lines the step added and
+ * removed, two lines of context, the rest folded. Text has no tints, so the marks carry it.
+ */
+function diffText(d: PayloadDiff): string[] {
+  if (d.kind === 'none') return []
+  if (d.kind === 'unchanged') return ['    payload unchanged by this step']
+  if (d.kind === 'whole') return d.lines.map((l) => `      ${l.text}`)
+  return [
+    `    +${d.added} −${d.removed}`,
+    ...foldLines(d.lines).map((l) =>
+      'skipped' in l
+        ? `    ${foldedText(l)}`
+        : `    ${l.mark === 'add' ? '+' : l.mark === 'del' ? '-' : ' '} ${l.text}`,
+    ),
+  ]
 }
 
 /** A label step: its words, where they are from, and the page it opens, if any. */

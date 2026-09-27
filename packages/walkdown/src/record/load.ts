@@ -5,17 +5,25 @@ import type { z } from 'zod'
 import { splitBody } from './fences.ts'
 import type { Place, Problem } from './problems.ts'
 import { error } from './problems.ts'
-import type { Block, Claim, ClaimHeader, RecordHeader } from './schema.ts'
+import type { Block, Claim, ClaimHeader, Figure, Payload, RecordHeader } from './schema.ts'
 import {
   ClaimHeader as ClaimHeaderSchema,
   FIGURE_TYPES,
   Figure as FigureSchema,
+  PayloadFile,
   RECORD_ONLY,
   RecordHeader as RecordHeaderSchema,
   Walkdown as Schema,
 } from './schema.ts'
 import type { Walkdown } from './schema.ts'
-import type { BlockSource, ClaimSource, Segment, Sources, YamlSource } from './source.ts'
+import type {
+  BlockSource,
+  ClaimSource,
+  PayloadSources,
+  Segment,
+  Sources,
+  YamlSource,
+} from './source.ts'
 import { placeIn } from './source.ts'
 
 /*
@@ -24,11 +32,19 @@ import { placeIn } from './source.ts'
  * is a folder `<id>/` holding its own `index.md`, whose header lists them, beside it. Each
  * file is a YAML header between `---` lines and a markdown body, in which a fence opened
  * with `yaml <type>` is a figure. The loader assembles the same tree the page draws, and a
- * map of where each part was written, so every problem names a file and a line.
+ * map of where each part was written, so every problem names a file and a line. A flow
+ * may name payload files, YAML beside its claim file, which are read here too.
  */
 
 export type Loaded =
-  | { ok: true; record: Walkdown; sources: Sources }
+  | {
+      ok: true
+      record: Walkdown
+      sources: Sources
+      /** Each payload file a flow names, by its path relative to the record folder. */
+      payloads: ReadonlyMap<string, Payload>
+      payloadSources: PayloadSources
+    }
   | { ok: false; problems: Problem[] }
 
 /** The record folder on disk, read, assembled and validated. */
@@ -50,7 +66,13 @@ export function loadRecord(folder: string): Loaded {
   const record = loader.root()
   return record === null || loader.problems.length > 0
     ? { ok: false, problems: loader.problems }
-    : { ok: true, record, sources: loader.sources }
+    : {
+        ok: true,
+        record,
+        sources: loader.sources,
+        payloads: loader.payloads,
+        payloadSources: loader.payloadSources,
+      }
 }
 
 /** A value already in memory — the JSON a page embeds — checked against the assembled record. */
@@ -76,6 +98,10 @@ const HINTS: Readonly<Record<string, string>> = {
 class Loader {
   readonly problems: Problem[] = []
   readonly sources = new Map<string, ClaimSource>()
+  readonly payloads = new Map<string, Payload>()
+  readonly payloadSources = new Map<string, YamlSource>()
+  /** Payload files already read, so two lenses naming one file report its problems once. */
+  private readonly payloadsRead = new Set<string>()
   private readonly dir: string
 
   constructor(dir: string) {
@@ -286,11 +312,73 @@ class Loader {
         }
         figure = { ...figure, src: this.rel(image) }
       }
+      if (figure.type === 'flow') {
+        const flow = this.payloadsOf(figure, file, rel, yaml.src)
+        if (flow === null) continue
+        figure = flow
+      }
       body.push(figure)
       blocks.push({ line: part.line, yaml: yaml.src })
     }
     // A figure that failed is left out; the problem it left fails the record.
     return { rel, header: header.src, raw: header.raw, body, blocks }
+  }
+
+  /**
+   * A flow with each payload it names read, and the path rewritten relative to the record
+   * folder as an image's `src` is, since two claims may name files by the same relative
+   * path. Null when a file is missing; a file that is there but wrong fails the record
+   * with its own problems, at its own lines.
+   */
+  private payloadsOf(
+    flow: Extract<Figure, { type: 'flow' }>,
+    file: string,
+    rel: string,
+    src: YamlSource,
+  ): Extract<Figure, { type: 'flow' }> | null {
+    const missing: string[] = []
+    const resolve = (named: string, at: readonly Segment[]): string => {
+      const found = path.resolve(path.dirname(file), named)
+      if (!isFile(found)) {
+        this.problems.push(
+          error(placeIn(rel, src, at), `no file at ${named} (relative to this file)`),
+        )
+        missing.push(named)
+        return named
+      }
+      const key = this.rel(found)
+      if (!this.payloadsRead.has(key)) {
+        this.payloadsRead.add(key)
+        this.payload(found, key)
+      }
+      return key
+    }
+    const lenses = flow.lenses?.map((lens, i) =>
+      lens.payload === undefined
+        ? lens
+        : { ...lens, payload: resolve(lens.payload, ['lenses', i, 'payload']) },
+    )
+    const payload = flow.payload === undefined ? undefined : resolve(flow.payload, ['payload'])
+    if (missing.length > 0) return null
+    return {
+      ...flow,
+      ...(lenses === undefined ? {} : { lenses }),
+      ...(payload === undefined ? {} : { payload }),
+    }
+  }
+
+  /** A payload file, parsed and checked against its schema, its problems at its own lines. */
+  private payload(file: string, rel: string): void {
+    const text = fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n')
+    const yaml = this.yaml(text, 0, rel)
+    if (yaml === null) return
+    this.payloadSources.set(rel, yaml.src)
+    const parsed = PayloadFile.safeParse(yaml.raw)
+    if (!parsed.success) {
+      this.issues(parsed.error, rel, yaml.src, null)
+      return
+    }
+    this.payloads.set(rel, parsed.data)
   }
 
   /** A YAML text at `offset` lines into its file, or null with the parse error named. */

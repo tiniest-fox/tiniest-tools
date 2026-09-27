@@ -17,7 +17,10 @@ import { FIXTURE_INVENTED, page } from './support.ts'
 function flowOf(id: string): FlowView {
   const loaded = loadRecord(FIXTURE_INVENTED)
   assert.ok(loaded.ok)
-  const block = page(buildView(loaded.record, null), id).body.find((b) => b.kind === 'flow')
+  const block = page(
+    buildView(loaded.record, null, Object.fromEntries(loaded.payloads)),
+    id,
+  ).body.find((b) => b.kind === 'flow')
   assert.ok(block?.kind === 'flow')
   return block.flow
 }
@@ -41,6 +44,8 @@ function invented(
     numbered: graph.order.length,
     hops: graph.hops,
     spans: graph.spans,
+    lenses: [],
+    named: false,
     steps: graph.order.map((id, i) => ({
       id,
       label: null,

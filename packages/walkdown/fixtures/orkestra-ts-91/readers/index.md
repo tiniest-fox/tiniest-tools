@@ -25,4 +25,10 @@ hops:
     to: readers.notify
   - from: envelope.type = 'stuck'
     to: readers.log
+lenses:
+  - name: every reader
+    steps: [readers.hold, readers.view, readers.notify, readers.log]
+    payload: payloads/stuck.yaml
+  - name: what broke
+    steps: [readers.notify]
 ```

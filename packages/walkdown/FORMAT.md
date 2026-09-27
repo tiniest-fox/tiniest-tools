@@ -25,6 +25,7 @@ markdown: a body, a `line`, a caption, a table cell.
 ```
 orkestra-ts-78/index.md
 orkestra-ts-78/route/index.md
+orkestra-ts-78/route/payloads/asks.yaml
 orkestra-ts-78/route/route.artifact.md
 orkestra-ts-78/route/route.parse.md
 orkestra-ts-78/route/route.questions.md
@@ -176,6 +177,13 @@ hops:
   - { from: route.parse, to: route.artifact, label: artifact }
   - { from: route.parse, to: route.questions, label: questions }
   - { from: route.questions, to: route.parse, label: next turn }
+# Lenses: the cases a reader can pick, each lighting its steps. The first is picked on open.
+lenses:
+  - name: asks first
+    steps: [route.parse, route.questions]
+    payload: payloads/asks.yaml # a YAML file beside this one: the data this case carries
+  - name: files at once
+    steps: [route.parse, route.artifact]
 ```
 ````
 
@@ -204,6 +212,29 @@ line: Sections by title, with requirements beside them.
 title: Questions stop the step in front of a person
 line: Each question with its options drawn as choices.
 ---
+```
+
+### `orkestra-ts-78/route/payloads/asks.yaml`
+
+```yaml
+# A payload file: not a claim, so no header. Its stages are the payload after each step,
+# in the order it passes them; each is diffed against the stage whose step handed it on.
+input:
+  value: '`type: questions`, turn 1' # one mono line, drawn as IN beside START
+  data: { turn: 1, envelope: { type: questions, questions: 1 }, answers: [] }
+stages:
+  - step: route.parse
+    does: finds questions, so the step stops for a person
+    value: '`status: waiting`'
+    data: { turn: 1, envelope: { type: questions, questions: 1 }, answers: [], status: waiting }
+  - step: route.questions
+    does: records the answer and runs the next turn
+    value: '`turn: 2`'
+    data: { turn: 2, envelope: null, answers: [list only], status: running }
+  - step: route.parse # the same step round the loop: a second pass, a stage of its own
+    does: reads the new envelope
+    # No `data`: this step changes nothing, and the sheet says so.
+outcome: the step asks once, then runs again with the answer
 ```
 
 ## Fields
@@ -309,6 +340,18 @@ Written as a fence: ```` ```yaml flow ````.
 | `steps` | list of one of text, [Label step](#label-step) | The steps, in order: each the id of one of this claim’s own supporting claims, once, or a label step. The first is the start. Supporting claims left out are drawn after the body, under “Not in the flow”. |
 | `hops` | list of [Hop](#hop) *(optional)* | The arrows between steps. Leave them out and the steps are joined in the order listed. Every step has to be reachable from the start; no hop joins a step to itself, and none is written twice. |
 | `spans` | list of [Span](#span) *(optional)* | Scopes over runs of steps, each drawn as a box around the steps it holds: a transaction, a lock, a request. A span that holds another is drawn around it; of two that hold the same steps, the one written first is drawn outside. A flow shaped as a fan that has spans is drawn as a map. |
+| `lenses` | list of [Lens](#lens) *(optional)* | Named subsets of the flow a reader can pick, each drawn as a button above it; the first is picked when the page opens. Use them in place of a table that traces inputs through the flow. Leave them out and the whole flow is its one lens, with no buttons. |
+| `payload` | text *(optional)* | The data the whole flow carries, when it has no `lenses`: with lenses, each lens names its own. A payload file, by path relative to the claim file the flow is in: `payloads/crlf-edit.yaml`. Its fields are under [Payload file](#payload-file). `check` fails when it is missing and reads it with the record. |
+
+### Payload file
+
+Example data followed through a flow: what goes in, the payload after each step, and what comes out. A YAML file of its own, not a claim file, beside the claim whose flow names it; a folder holding only payload files is not a claim. The page opens it in a side sheet from the `{ }` mark on each lit step, with each stage’s changes folded and the whole payload a click away.
+
+| field | type | description |
+|---|---|---|
+| `input` | [Payload input](#payload-input) *(optional)* | What goes in. |
+| `stages` | list of [Payload stage](#payload-stage) | The payload after each step it passes, in the order it passes them. It is diffed against the stage whose step hands it on: on a chain the stage before, on a fan the input. |
+| `outcome` | text *(optional)* | What came of it, drawn as `OUT` after the last stage. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 
 ### Side
 
@@ -348,3 +391,33 @@ A scope some steps of a flow run inside, such as a database transaction: drawn a
 | `name` | text | What the scope is, a word or two: `transaction`, `Document#save`. Drawn in mono on a tab in the box’s top edge. No other span of the flow may use it. |
 | `line` | text *(optional)* | A short line after the name on the tab: `logidze.meta set`. The map’s tab drops it, and a long one is cut short with an ellipsis. |
 | `steps` | list of text | The steps it holds, each named as a hop names one: a run of steps next to each other in reading order, with nothing between them left out. On a map it holds whole ranks, so a step drawn beside one it holds is held too: a span cannot hold one side of a fork and not the other. |
+
+### Lens
+
+A named subset of a flow that a reader picks from the buttons above it: its steps and the hops between them stay lit and the rest fade. `START` marks its first step in reading order and `END` each lit step with no lit hop out; a fan has no `START`. It may carry one payload.
+
+| field | type | description |
+|---|---|---|
+| `name` | text | What the lens picks out, a few words: `CRLF edit`, `what broke`. Drawn on its button above the flow. No other lens of the flow may use it. |
+| `steps` | list of text | The steps it lights, each named as a hop names one. They need not be a connected route: on a fan they are readers, and the start is always lit. A hop is lit when both of its ends are. |
+| `payload` | text *(optional)* | The data this lens carries. A payload file, by path relative to the claim file the flow is in: `payloads/crlf-edit.yaml`. Its fields are under [Payload file](#payload-file). `check` fails when it is missing and reads it with the record. |
+
+### Payload input
+
+What enters the flow, drawn as `IN` beside `START`.
+
+| field | type | description |
+|---|---|---|
+| `value` | text *(optional)* | The value going in, as one short line of mono: `` `raw: "First\r\nThird"` ``. Backtick code is the only markdown drawn in it. |
+| `data` | any JSON value *(optional)* | The payload going in: any JSON value, written as YAML. Drawn pretty-printed. |
+
+### Payload stage
+
+The payload after one step. Stages are in the order the payload travels, and a stage’s place in that order is what the page goes by.
+
+| field | type | description |
+|---|---|---|
+| `step` | text | The step this stage is the payload after, named as a hop names one. It is in the lens, and a hop from an earlier stage’s step reaches it. A step taken twice, round a loop, is two stages: each pass is its own. |
+| `does` | text *(optional)* | What the step does to the payload, or decides about it, in a sentence under the value. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
+| `value` | text *(optional)* | The value as it leaves the step, as one short line of mono. Backtick code is the only markdown drawn in it. |
+| `data` | any JSON value *(optional)* | The whole payload as it leaves the step: any JSON value, written as YAML. It is drawn diffed against the payload the step received. Leave it out when the step changes nothing. |

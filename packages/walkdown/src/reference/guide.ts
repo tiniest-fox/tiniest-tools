@@ -51,6 +51,12 @@ export function guide(): string {
     files.push(...fenced('markdown', fs.readFileSync(path.join(EXAMPLE, file), 'utf8').trimEnd()))
     files.push('')
   }
+  // Then the payload files the flows name, which are YAML rather than claim files.
+  for (const file of loaded.ok ? loaded.payloadSources.keys() : []) {
+    files.push(`### \`${name}/${file}\``, '')
+    files.push(...fenced('yaml', fs.readFileSync(path.join(EXAMPLE, file), 'utf8').trimEnd()))
+    files.push('')
+  }
   return [
     '# The walkdown record format',
     '',

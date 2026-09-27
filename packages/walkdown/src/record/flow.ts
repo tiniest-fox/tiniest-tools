@@ -169,3 +169,23 @@ function spanRuns(spans: readonly FlowSpan[], order: readonly string[]): SpanRun
   const first = (r: SpanRun) => at.get(r.steps[0] ?? '') ?? 0
   return runs.toSorted((a, b) => a.depth - b.depth || first(a) - first(b))
 }
+
+/**
+ * Where each stage of a payload takes its payload from: the latest earlier stage whose
+ * step has a hop into its step, or `in`, the input, for the first stage and, on a fan,
+ * for a reader the start hands the value to. Null for a stage no hop reaches, which
+ * `check` refuses. On a chain this is the stage before; round a loop, the pass before.
+ */
+export function stageBases(
+  steps: readonly string[],
+  graph: Pick<FlowGraph, 'hops' | 'shape' | 'order'>,
+  start: string | undefined,
+): (number | 'in' | null)[] {
+  const hop = (from: string | undefined, to: string) =>
+    graph.hops.some((h) => h.from === from && h.to === to)
+  return steps.map((id, k) => {
+    for (let j = k - 1; j >= 0; j--) if (hop(steps[j], id)) return j
+    if (k === 0) return 'in'
+    return graph.shape === 'fan' && hop(start, id) ? 'in' : null
+  })
+}

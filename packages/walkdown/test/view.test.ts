@@ -24,7 +24,7 @@ import {
 const viewOf = (file: string): View => {
   const loaded = loadRecord(file)
   assert.ok(loaded.ok)
-  return buildView(loaded.record, null)
+  return buildView(loaded.record, null, Object.fromEntries(loaded.payloads))
 }
 
 const view78 = () => viewOf(FIXTURE_78)
@@ -211,7 +211,7 @@ describe('the view model', () => {
       writeRecord(tmpDir('deep'), { ...minimalRecord(ZERO_SHA), claims: [chain(7)] }),
     )
     assert.ok(loaded.ok)
-    const view = buildView(loaded.record, null)
+    const view = buildView(loaded.record, null, Object.fromEntries(loaded.payloads))
     assert.deepEqual(
       view.pages.map((p) => [p.id, p.level, p.parent?.page ?? null]),
       [
@@ -239,7 +239,11 @@ describe('the view model', () => {
       }),
     )
     assert.ok(loaded.ok)
-    const view = buildView(loaded.record, hunksOf(repo, commit).hunks)
+    const view = buildView(
+      loaded.record,
+      hunksOf(repo, commit).hunks,
+      Object.fromEntries(loaded.payloads),
+    )
     const x = page(view, 'drawer:x')
     assert.deepEqual(
       x.files.map((f) => [f.path, f.counts]),
@@ -275,7 +279,7 @@ describe('the view model', () => {
         [8, 8],
       ],
     )
-    const bare = buildView(loaded.record, null)
+    const bare = buildView(loaded.record, null, Object.fromEntries(loaded.payloads))
     assert.deepEqual(page(bare, 'drawer:x').files.at(0), {
       path: 'a.txt',
       counts: undefined,
@@ -526,7 +530,7 @@ describe('read', () => {
     const text = renderText(view78())
     assert.ok(
       text.includes(
-        'Flow · 2 steps · a straight line, drawn as Rail\n  Step 1 of 2  plan  The instruction is written into the plan',
+        'Flow · 2 steps · a straight line, drawn as Rail\n  START → step 1\n  Step 1 of 2  plan  The instruction is written into the plan',
       ),
       text,
     )
@@ -550,14 +554,14 @@ describe('read', () => {
     const text = renderText(invented())
     assert.ok(
       text.includes(
-        "Flow · a fan from one step to 4 readers, drawn as Fan\n  From  envelope.type = 'stuck' · src/envelope.ts:40\n  · readers.hold  The hold stops the trak",
+        "Flow · a fan from one step to 4 readers · 2 lenses, drawn as Fan\n  Lens every reader (picked on open) · readers readers.hold, readers.view, readers.notify, readers.log · END at the foot of the stem · payload\n  Lens what broke · readers readers.notify · END at the foot of the stem\n  From  envelope.type = 'stuck' · src/envelope.ts:40\n  · readers.hold  The hold stops the trak",
       ),
       text,
     )
     assert.ok(text.includes('  · ✕ BREAKING · readers.notify  The notifier'))
     assert.ok(
       text.includes(
-        'Flow · 1 step · 1 label · a straight line, drawn as Rail\n  Label  the agent’s output  → opens [drawer:envelope.read]\n    → step 1  envelope.none\n',
+        'Flow · 1 step · 1 label · a straight line, drawn as Rail\n  START → the agent’s output\n  Label  the agent’s output  → opens [drawer:envelope.read]\n    → step 1  envelope.none\n',
       ),
     )
     assert.ok(text.includes('  Label  the filed document\n    → step 1  gate.checks\n'))
@@ -565,7 +569,7 @@ describe('read', () => {
 
   it('prints a Split flow’s order, branches and loops as the page draws them', () => {
     const text = renderText(invented())
-    assert.ok(text.includes('Flow · 9 steps · 2 spans · branching, drawn as Split'))
+    assert.ok(text.includes('Flow · 9 steps · 2 spans · 2 lenses · branching, drawn as Split'))
     assert.ok(text.includes('  │ Step 4 of 9  via questions  route.questions  Questions stop'))
     assert.ok(text.includes('  │ │   ↺ back to step 1  route.turn  (next turn)\n'))
     assert.ok(text.includes('  │ │   → step 8  route.gate  (skip)\n'))
@@ -656,9 +660,11 @@ describe('read', () => {
     const { repo, commit } = fixtureRepo()
     const loaded = loadRecord(writeRecord(tmpDir('read'), minimalRecord(commit)))
     assert.ok(loaded.ok)
-    const bare = renderText(buildView(loaded.record, null))
+    const bare = renderText(buildView(loaded.record, null, Object.fromEntries(loaded.payloads)))
     assert.ok(bare.includes('Files · 1, folded\n  a.txt\n    a.txt#2:1-3\n'), bare)
-    const withCode = renderText(buildView(loaded.record, hunksOf(repo, commit).hunks))
+    const withCode = renderText(
+      buildView(loaded.record, hunksOf(repo, commit).hunks, Object.fromEntries(loaded.payloads)),
+    )
     assert.ok(
       withCode.includes(
         'Files · 1, folded\n  a.txt  +1 −1\n    a.txt#1  @@ -2,7 +2,7 @@ a line 1\n      2 2   a line 2\n',

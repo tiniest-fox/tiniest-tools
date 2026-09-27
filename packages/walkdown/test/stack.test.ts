@@ -38,7 +38,12 @@ describe('the drawer stack', () => {
       writeRecord(tmpDir('stack'), { ...minimalRecord(ZERO_SHA), claims: [nest(7)] }),
     )
     assert.ok(loaded.ok)
-    const pages = new Map(buildView(loaded.record, null).pages.map((s) => [s.id, s]))
+    const pages = new Map(
+      buildView(loaded.record, null, Object.fromEntries(loaded.payloads)).pages.map((s) => [
+        s.id,
+        s,
+      ]),
+    )
     assert.deepEqual(
       chain(pages, 'drawer:l3').map((s) => s.id),
       ['top', 'drawer:l1', 'drawer:l2', 'drawer:l3'],
@@ -53,7 +58,12 @@ describe('the drawer stack', () => {
   it('stacks a step’s drawer in #78 on the page its flow is drawn on', () => {
     const loaded = loadRecord(FIXTURE_78)
     assert.ok(loaded.ok)
-    const pages = new Map(buildView(loaded.record, null).pages.map((s) => [s.id, s]))
+    const pages = new Map(
+      buildView(loaded.record, null, Object.fromEntries(loaded.payloads)).pages.map((s) => [
+        s.id,
+        s,
+      ]),
+    )
     assert.deepEqual(
       chain(pages, 'drawer:step').map((s) => s.id),
       ['top', 'drawer:change-1', 'drawer:step'],

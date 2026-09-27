@@ -1,11 +1,14 @@
 import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
-import type { FlowShape, SpanRun } from '../record/flow.ts'
-import { flowGraph, stepKey } from '../record/flow.ts'
-import type { Claim, ClaimKind, Figure, Walkdown } from '../record/schema.ts'
+import type { Payloads } from '../record/embed.ts'
+import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
+import { flowGraph, stageBases, stepKey } from '../record/flow.ts'
+import type { Claim, ClaimKind, Figure, Flow, Walkdown } from '../record/schema.ts'
 import { CLAIM_KINDS } from '../record/vocabulary.ts'
 import { flowOf, isLeaf, leafText, parseHunkRef } from '../record/walk.ts'
 import { fileLetters } from './letters.ts'
+import type { PayloadDiff } from './payload.ts'
+import { diffPayload } from './payload.ts'
 import type { ShownText } from './whitespace.ts'
 import { showPair, showText } from './whitespace.ts'
 
@@ -211,6 +214,72 @@ export interface FlowHop {
   readonly back: boolean
 }
 
+/** A payload's input, drawn as `IN` beside `START`. */
+export interface PayloadInput {
+  readonly value: string | null
+  readonly diff: PayloadDiff
+}
+
+/** The payload after one step: what the step did, the value it let go, and the data diffed. */
+export interface Stage {
+  /** The step's key. */
+  readonly step: string
+  /** The step's number, or null for a label step or a fan's reader, which go by address. */
+  readonly n: number | null
+  /** 1 the first time the payload reaches this step, 2 round a loop, and so on. */
+  readonly pass: number
+  readonly does: string | null
+  readonly value: string | null
+  /** The data against the payload the step received: the input's, or `from`'s. */
+  readonly diff: PayloadDiff
+  /** The stage the payload came from, by its index; `in` for the input. */
+  readonly from: number | 'in'
+}
+
+/** Example data followed through a lens, stage by stage. */
+export interface PayloadView {
+  /** The file, relative to the record folder. */
+  readonly file: string
+  /** Null when the file gives none: the sheet then opens on the first stage. */
+  readonly input: PayloadInput | null
+  readonly stages: readonly Stage[]
+  readonly outcome: string | null
+}
+
+/**
+ * A lens: the steps a reader picks out of a flow, lit while the rest fade. A flow with no
+ * lenses written has one, the whole flow, with no name and no button.
+ */
+export interface LensView {
+  /** Null for the whole-flow lens of a flow with none written. */
+  readonly name: string | null
+  /** The lit steps' keys, in reading order. A fan's start is lit under every lens. */
+  readonly steps: readonly string[]
+  /**
+   * The hops lit: both ends in the lens. By `from\nto`, which is unique in a flow.
+   */
+  readonly hops: ReadonlySet<string>
+  /** Where `START` sits: the first lit step in reading order. Null on a fan, which has none. */
+  readonly start: string | null
+  /** The lit steps with no lit hop out, each followed by `END`. Empty on a fan, whose one END ends its stem. */
+  readonly ends: readonly string[]
+  readonly payload: PayloadView | null
+}
+
+export const hopKey = (from: string, to: string): string => `${from}\n${to}`
+
+/**
+ * Where a stage is, as the sheet's header and `read` say it: `after step 2`, and `pass 2`
+ * round a loop. A label step or a fan's reader goes by its address.
+ */
+export function stageWhere(stage: Stage): string {
+  const at = stage.n === null ? stage.step : `step ${stage.n}`
+  return `after ${at}${stage.pass > 1 ? ` · pass ${stage.pass}` : ''}`
+}
+
+/** A stage in the route strip, `in → 1 → 2 → out`: its number, or its address. */
+export const stageTag = (stage: Stage): string => (stage.n === null ? stage.step : String(stage.n))
+
 export interface FlowView {
   /** In reading order. A fan's are its start, then its readers in the order written. */
   readonly steps: readonly Step[]
@@ -221,6 +290,13 @@ export interface FlowView {
   readonly numbered: number
   /** The boxes drawn around runs of steps, outermost first. */
   readonly spans: readonly SpanRun[]
+  /**
+   * At least one: the lenses written, the first picked when the page opens, or the whole
+   * flow's. `named` says which.
+   */
+  readonly lenses: readonly LensView[]
+  /** Whether the lenses were written, so the page draws a button for each. */
+  readonly named: boolean
 }
 
 /**
@@ -285,6 +361,8 @@ export const drawerId = (claim: string): string => `drawer:${claim}`
 interface Build {
   /** `null` when no commit's hunks were given: files list their refs, unread. */
   readonly hunks: ReadonlyMap<string, Hunk> | null
+  /** The payload files the flows name, by path. */
+  readonly payloads: Payloads
   readonly pages: Page[]
   /**
    * Each claim's row and flow, worked out once: a row's preview draws its claim's flow,
@@ -294,10 +372,18 @@ interface Build {
   readonly flows: WeakMap<Claim, FlowView | null>
 }
 
-/** The view of a checked record, with its hunk refs resolved against `hunks` when given. */
-export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View {
+/**
+ * The view of a checked record, with its hunk refs resolved against `hunks` when given,
+ * and its flows' payload files read from `payloads`.
+ */
+export function buildView(
+  record: Walkdown,
+  hunks: readonly Hunk[] | null,
+  payloads: Payloads,
+): View {
   const build: Build = {
     hunks: hunks === null ? null : indexHunks(hunks),
+    payloads,
     pages: [],
     rows: new WeakMap(),
     flows: new WeakMap(),
@@ -503,12 +589,88 @@ function resolveFlow(b: Build, claim: Claim): FlowView | null {
       },
     ]
   })
+  const lenses = lensViews(b, found.flow, graph, steps)
   return {
     steps,
     hops: graph.hops,
     shape: graph.shape,
     numbered: claims.length,
     spans: graph.spans,
+    lenses,
+    named: found.flow.lenses !== undefined,
+  }
+}
+
+/**
+ * The flow's lenses, or its one whole-flow lens. Steps a lens names that are not steps are
+ * dropped, for a record nothing checked.
+ */
+function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[]): LensView[] {
+  const order = steps.map((s) => s.id)
+  const start = order[0]
+  const fan = graph.shape === 'fan'
+  const written = flow.lenses ?? [{ name: null, steps: order, payload: flow.payload }]
+  return written.map((lens): LensView => {
+    const named = new Set([...lens.steps, ...(fan && start !== undefined ? [start] : [])])
+    const lit = order.filter((id) => named.has(id))
+    const hops = new Set(
+      graph.hops
+        .filter((h) => named.has(h.from) && named.has(h.to))
+        .map((h) => hopKey(h.from, h.to)),
+    )
+    const out = (id: string) =>
+      graph.hops.some((h) => h.from === id && hops.has(hopKey(h.from, h.to)))
+    const file = lens.payload
+    const payload = file === undefined ? undefined : b.payloads[file]
+    return {
+      name: lens.name,
+      steps: lit,
+      hops,
+      start: fan ? null : (lit[0] ?? null),
+      ends: fan ? [] : lit.filter((id) => !out(id)),
+      payload:
+        file === undefined || payload === undefined
+          ? null
+          : payloadView(file, payload, graph, steps),
+    }
+  })
+}
+
+/** A payload file as its sheet draws it, each stage diffed against the one it came from. */
+function payloadView(
+  file: string,
+  payload: Payloads[string],
+  graph: FlowGraph,
+  steps: readonly Step[],
+): PayloadView {
+  const ids = payload.stages.map((st) => st.step)
+  const bases = stageBases(ids, graph, steps[0]?.id)
+  const input = payload.input?.data
+  // A stage that leaves `data` out changed nothing: it carries what it received.
+  const data: unknown[] = []
+  const stages = payload.stages.map((st, k): Stage => {
+    const from = bases[k] ?? 'in'
+    const before = from === 'in' ? input : data[from]
+    data.push(st.data === undefined ? before : st.data)
+    return {
+      step: st.step,
+      // A fan's readers are unnumbered on the page, so they go by address here too.
+      n: graph.shape === 'fan' ? null : (steps.find((s) => s.id === st.step)?.n ?? null),
+      pass: ids.slice(0, k + 1).filter((id) => id === st.step).length,
+      does: st.does ?? null,
+      value: st.value ?? null,
+      diff: diffPayload(before, st.data),
+      from,
+    }
+  })
+  return {
+    file,
+    input:
+      payload.input === undefined
+        ? null
+        : { value: payload.input.value ?? null, diff: diffPayload(undefined, input) },
+    stages,
+    outcome: payload.outcome ?? null,
   }
 }
 
@@ -546,7 +708,15 @@ function buildPage(b: Build, claim: Claim, at: At): void {
     // A second flow is refused by `check`; unchecked, every flow block draws the first.
     return {
       kind: 'flow',
-      flow: flow ?? { steps: [], hops: [], shape: 'rail', numbered: 0, spans: [] },
+      flow: flow ?? {
+        steps: [],
+        hops: [],
+        shape: 'rail',
+        numbered: 0,
+        spans: [],
+        lenses: [],
+        named: false,
+      },
     }
   })
 

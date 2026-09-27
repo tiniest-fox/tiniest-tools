@@ -41,7 +41,11 @@ export async function audit(argv: string[]): Promise<void> {
   const out = asString(flags['out'])
   if (record === undefined || repo === undefined || out === undefined) throw new UsageError(USAGE)
   const html = path.join(path.resolve(out), 'page.html')
-  const payload = buildPage({ record, repo, out: html })
-  const report = await auditPage(html, buildView(payload.record, payload.hunks), path.resolve(out))
+  const embedded = buildPage({ record, repo, out: html })
+  const report = await auditPage(
+    html,
+    buildView(embedded.record, embedded.hunks, embedded.payloads),
+    path.resolve(out),
+  )
   printReport(record, out, report)
 }

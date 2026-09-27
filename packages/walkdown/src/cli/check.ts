@@ -2,16 +2,15 @@ import path from 'node:path'
 import { hunksOf } from '../git/hunks.ts'
 import { asString, parseArgs } from '../lib/args.ts'
 import { UsageError } from '../lib/errors.ts'
+import type { Loaded } from '../record/check.ts'
 import { structural } from '../record/check.ts'
 import { coverage } from '../record/coverage.ts'
 import { loadRecord } from '../record/load.ts'
 import type { Problem } from '../record/problems.ts'
 import { formatProblem } from '../record/problems.ts'
-import type { Walkdown } from '../record/schema.ts'
-import type { Sources } from '../record/source.ts'
 
 export type Checked =
-  | { ok: true; record: Walkdown; sources: Sources; problems: Problem[] }
+  | ({ ok: true; problems: Problem[] } & Loaded)
   | { ok: false; problems: Problem[] }
 
 /**
@@ -21,10 +20,10 @@ export type Checked =
 export function checkRecord(folder: string): Checked {
   const loaded = loadRecord(folder)
   if (!loaded.ok) return loaded
-  const problems = structural(loaded.record, loaded.sources)
+  const problems = structural(loaded)
   return problems.some((p) => p.level === 'error')
     ? { ok: false, problems }
-    : { ok: true, record: loaded.record, sources: loaded.sources, problems }
+    : { ...loaded, problems }
 }
 
 /** Errors first, then warnings, one line each. `build` prints the same lines as `check`. */

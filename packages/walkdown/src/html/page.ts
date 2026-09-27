@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Hunk } from '../git/resolve.ts'
 import { PKG_ROOT } from '../lib/paths.ts'
-import type { Payload } from '../record/payload.ts'
-import { PAYLOAD_FORMAT, PAYLOAD_ID } from '../record/payload.ts'
+import type { Embedded } from '../record/embed.ts'
+import { EMBED_FORMAT, EMBED_ID } from '../record/embed.ts'
 import type { Block, Claim, Walkdown } from '../record/schema.ts'
 import { FORMAT_VERSION } from '../record/vocabulary.ts'
 import { everyClaim, parseHunkRef } from '../record/walk.ts'
@@ -77,14 +77,14 @@ export function embedImages(record: Walkdown, dir: string): Walkdown {
  * `</script` or `<!--` in a record's text would end the JSON element early. JSON reads
  * `<` as `<`, so escaping every `<` changes nothing the browser parses back.
  */
-export const payloadJson = (payload: Payload): string =>
-  JSON.stringify(payload).replaceAll('<', '\\u003c')
+export const embedJson = (embedded: Embedded): string =>
+  JSON.stringify(embedded).replaceAll('<', '\\u003c')
 
 const escapeText = (s: string): string =>
   s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
 /** The page, as one string of HTML. */
-export function renderPage(payload: Payload, assets: PageAssets): string {
+export function renderPage(embedded: Embedded, assets: PageAssets): string {
   // A bundler already escapes `</script` in strings; this keeps it true of any bundle.
   const script = assets.script.replaceAll('</script', '<\\/script')
   const style = assets.style.replaceAll('</style', '<\\/style')
@@ -94,12 +94,12 @@ export function renderPage(payload: Payload, assets: PageAssets): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="walkdown">
-<title>${escapeText(payload.record.title)}</title>
+<title>${escapeText(embedded.record.title)}</title>
 <style>${style}</style>
 </head>
 <body>
 <div id="walkdown"></div>
-<script type="application/json" id="${PAYLOAD_ID}" ${PAYLOAD_FORMAT}="${FORMAT_VERSION}">${payloadJson(payload)}</script>
+<script type="application/json" id="${EMBED_ID}" ${EMBED_FORMAT}="${FORMAT_VERSION}">${embedJson(embedded)}</script>
 <script>${script}</script>
 </body>
 </html>

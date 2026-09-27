@@ -1,8 +1,8 @@
 # GLOSSARY.md
 
 The words walkdown uses, in the record format, the schema's descriptions, `read`'s text,
-the view model and the page. Use these and no others. "Surface", "stage", "element" and
-"item" are no longer walkdown's words.
+the view model and the page. Use these and no others. "Surface", "element" and "item" are
+no longer walkdown's words, and neither is "path" or "view" for a lens.
 
 ## The record
 
@@ -28,6 +28,9 @@ the view model and the page. Use these and no others. "Surface", "stage", "eleme
 | reference | a markdown link to `#` and a claim's id, `[words](#id)`, in any markdown of the record. It may name any claim; a click opens that claim's page, or for a leaf the page its row is on |
 | hop | an arrow from one step to another. Left out, the steps are joined in the order listed |
 | loop | a hop back to a step on the way from the start to its source |
+| lens | a named subset of a flow's steps a reader picks: its steps and the hops between them stay lit, the rest fade. Need not be a connected route; on a fan it names readers, and the start is always lit. A flow with no `lenses` has one, the whole flow |
+| payload | example data followed through a flow: a YAML file beside the claim, named by a lens's `payload`, or the flow's when it has no lenses. At most one per lens |
+| stage | the payload after one step, in the order it passes them. A step taken twice round a loop is two stages, each a pass |
 | code | a claim's hunk ids (`path#n`), drawn as folded files |
 | hunk | a piece of the commit's diff |
 
@@ -53,3 +56,7 @@ the view model and the page. Use these and no others. "Surface", "stage", "eleme
 | Fan | how a flow is drawn whose start has a hop to every other step and no other hop, none labelled: the start pinned on the left, its readers as boxed claim rows off one stem |
 | reader | a step of a fan other than its start. Unnumbered, in the order written; a `breaking` reader is one the value damages |
 | station | a step's box on Split's map |
+| lens strip | the buttons over a flow with lenses, one per lens, the picked one ink-filled |
+| START, END | where a lens begins, at its first step in reading order, and where it ends, after each lit step no lit hop leaves. A fan has no START |
+| mark | the `{ }` on each step a payload passes, which opens that stage in the sheet |
+| sheet | where a payload opens: over the right half of the flow, or up from the foot on a phone. Changes folds what the stage left alone; Whole payload shows all of it |

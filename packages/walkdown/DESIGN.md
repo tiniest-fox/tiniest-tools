@@ -97,7 +97,8 @@ Coral is walkdown's one brand colour. At 2.3:1 on white it is a fill or a mark, 
 text.
 
 - **May appear:** the brand square, the corner tab over the headline, the current hop,
-  the `here` marker.
+  the `here` marker, the `{ }` mark of the payload stage open in its sheet, and the hop
+  (or `START`'s stub) that stage's payload leaves by, at 3px.
 - **Must not appear:** as text in `coral` (use `coral-text`, 4.7:1); on links, which stay
   ink; as the mark of something that opens, which is a chevron.
 
@@ -335,6 +336,59 @@ hop labelled: one value and everything that reads it. Settled in the fan round
   that opens nothing, or a leaf with no markdown, is text with no chevron. The readers keep
   their boxes and stem down the left.
 
+### Lenses and payloads
+
+Settled in the flow-paths round
+(`.atelier/2026-09/flow-paths/2026-09-26-final/payload-panel-v3.tsx`, where lenses are
+still called paths) and built in `src/page/lens.tsx`, placed by each shape in `flow.tsx`
+and `fan.tsx`. Every shape takes them: Rail, Split and Fan, on a desk and on a phone.
+
+- **The lens strip.** A flow with `lenses` draws one bordered mono `text-tag` button per
+  lens above it (`border-rule-strong`), wrapping; the picked one is ink-filled with
+  ground text. The first is picked on open, and there is no whole-flow button. A flow
+  with no lenses draws no strip: the whole flow is its one lens. `FLOW · n steps` adds
+  `· n lenses`.
+- **Fading.** Under a lens written, its steps and the hops with both ends in it stay in
+  ink; every other station, hop, hop label, Rail row, column step, stop-bar square and
+  fan reader fades to 30%. On Split's map the lens's hops are 1.5px ink in place of the
+  hops touching the step being read. A lit fan reader's edge is ink, or the breaking hue
+  on a breaking one.
+- **START and END.** Small bordered mono tags (`border-ink`, 10px, 20px tall) on every
+  flow but a fan. `START` sits over the lens's first step in reading order, on the map
+  with an arrowed 1.5px ink stub down into its station; `END` under each lit step with no
+  lit hop out, on the map at the foot of a 12px stub. On Rail, and in Split's column on a
+  phone, each is a row of its own before or after its step. A lens that ends only by a
+  loop back has no `END`. A fan has no `START`, since its pinned start is where
+  everything leaves from, and one `END` at the foot of its stem.
+- **The `{ }` mark** (Lucide `Braces` in a 24×20 `border-ink` box, never wrapping) sits
+  on each step the lens's payload passes: off the top-right corner of its station on the
+  map, under its number in Rail's gutter, off the top-right of a fan reader's box, and
+  under the row in Split's column on a phone. The input's mark sits beside `START`, or on
+  the fan's start box and phone bar. The open stage's mark is coral, and so is the hop
+  its payload leaves by, at 3px.
+- **The sheet** opens over the right half of the flow, level with the map and as tall
+  as it on Split, up to 760px beside Rail or a fan, pinned (`sticky top-4`) while the
+  steps scroll under it; the steps under it dim to 45%, the map does not. It has
+  `border-rule-strong` and the drawer's shadow. A short Rail or fan grows to the sheet's
+  height while it is open, so nothing below is covered. Top to bottom:
+  - a 44px header: `payload · after step n` (`· pass 2` round a loop; a label step or fan
+    reader by its address, the input `in`), prev, next and close;
+  - the route strip, `in → 1 → 2 → 4 → out`, each a bordered mono button, the open stage
+    ink-filled;
+  - the value the step lets go, one mono `text-meta` line, and what the step does under
+    it in muted;
+  - a Changes / Whole payload switch (ink border, the picked half ink-filled) and the
+    counts `+n −n`; a step that changed nothing says `payload unchanged by this step` in
+    a `raised` badge, and a payload with nothing to diff against (the input, or a payload
+    that changed shape) is drawn whole with its line count;
+  - the payload, pretty-printed JSON in 12px mono in a `rule` box, added and removed
+    lines in the diff's tints with `+` and `−`. Changes keeps two lines around each change
+    and folds the rest into a `raised` row, `⋯ n unchanged lines`;
+  - two cells naming the stages either side; after the last, the next cell is `OUT` and
+    the outcome, in a 2px ink box on `raised`.
+- **On a phone** — the flow's own box under 640px — the sheet rises from the foot of the
+  drawer or window over 72% of its height, `border-t` ink.
+
 ## The drawer stack
 
 Settled in the drawer round (`.atelier/2026-09/drawer-stack/2026-09-24-final/spines-v2.tsx`)
@@ -467,5 +521,11 @@ folded hunks drawn as rows that open.
 - **Thumbnails in dark,** and the code bars' tints outlined in green and red, were drawn
   in light only. Shift, excerpt and image thumbnails were built from their content with
   no round, and the lead's `@md` breakpoint was chosen in the build; both want a look.
+- **Lenses and payloads.** The sheet between a 390px phone and a 1240px drawer, a
+  flow with a payload and no lens strip, and lenses with no payload were built with no
+  round drawing them. So were `START` and `END` on a flow with no lenses, the Rail and
+  phone-column rows they sit in, and the steps a lens leaves out on a phone, which fade
+  here where the round hid them. The diff tints, the coral mark and the dimming were
+  drawn in light only.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

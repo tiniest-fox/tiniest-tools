@@ -25,9 +25,38 @@ Every turn ends in one of three envelopes
 The agent’s last fenced block is read as the envelope, and nothing else in the output is.
 
 Flow · 1 step · 1 label · a straight line, drawn as Rail
+  START → the agent’s output
   Label  the agent’s output  → opens [drawer:envelope.read]
     → step 1  envelope.none
   Step 1 of 1  envelope.none  An output with no envelope is refused, not filed empty — Before, a turn that forgot its envelope filed an artifact with no sections, and the next step read nothing.
+    → END
+
+Payload · whole flow · in → the agent’s output → 1 → out
+  IN · 3 paragraphs, no fence
+      {
+        "output": [
+          "Read the plan.",
+          "Wrote the migration.",
+          "Ran the tests."
+        ],
+        "fences": 0
+      }
+  after the agent’s output · `envelope: null`
+    does: the last fenced block is looked for, and there is none
+    +2 −1
+    ⋯ 4 unchanged lines
+          "Ran the tests."
+        ],
+    -   "fences": 0
+    +   "fences": 0,
+    +   "envelope": null
+      }
+  after step 1 · `refused`
+    does: refuses the turn rather than filing it empty
+      {
+        "refused": "the output has no envelope"
+      }
+  OUT · the agent is told, and the step is not filed
 
 ════ DRAWER  envelope.read  [drawer:envelope.read]  level 2 · opens from [drawer:envelope]
 ↩ back to: Every turn ends in one of three envelopes
@@ -51,7 +80,9 @@ Three ways out of a turn, and two of them come back. Questions return to the sam
 The step runs a turn, the envelope is checked, and what it holds decides the way on.
 Two claims sit outside the flow because they happen on every hop, not at one.
 
-Flow · 9 steps · 2 spans · branching, drawn as Split
+Flow · 9 steps · 2 spans · 2 lenses · branching, drawn as Split
+  Lens asks, then files (picked on open) · steps 1, 2, 3, 4, 6, 8, 9 · START step 1 · END step 9 · payload
+  Lens stuck, then skipped · steps 1, 2, 5, 7, 8, 9 · START step 1 · END step 9
   Step 1 of 9  route.turn  The step runs a turn — One session per step. A turn that follows answers resumes it, so the agent keeps what it read before it asked.  (1 plain claim)  → opens [drawer:route.turn]
     → step 2  route.parse
   ┌ span the envelope · checked, then routed
@@ -81,6 +112,125 @@ Flow · 9 steps · 2 spans · branching, drawn as Split
     preview: flow
     → step 9  route.next
   Step 9 of 9  route.next  The next step in the plan starts — Or, after the last step, the trak finishes.
+
+Payload · lens asks, then files · in → 1 → 2 → 4 → 6 → 1 → 2 → 3 → 8 → 9 → out
+  IN · `step: plan`, first turn
+      {
+        "step": "plan",
+        "turn": 1,
+        "session": null,
+        "envelope": null,
+        "answers": [],
+        "document": null,
+        "status": "running"
+      }
+  after step 1 · `session: s-41`
+    does: opens a session for the step and runs the agent
+    +1 −1
+    ⋯ 1 unchanged line
+        "step": "plan",
+        "turn": 1,
+    -   "session": null,
+    +   "session": "s-41",
+        "envelope": null,
+        "answers": [],
+    ⋯ 3 unchanged lines
+  after step 2 · `type: questions`, 2 questions
+    does: reads the last fenced block as the envelope and checks it
+    +7 −1
+    ⋯ 2 unchanged lines
+        "turn": 1,
+        "session": "s-41",
+    -   "envelope": null,
+    +   "envelope": {
+    +     "type": "questions",
+    +     "questions": [
+    +       "Which subcommands take the flag?",
+    +       "Keep the old name?"
+    +     ]
+    +   },
+        "answers": [],
+        "document": null,
+    ⋯ 2 unchanged lines
+  after step 4 · `status: waiting`
+    does: stops the step in front of a person
+    +1 −1
+    ⋯ 11 unchanged lines
+        "answers": [],
+        "document": null,
+    -   "status": "running"
+    +   "status": "waiting"
+      }
+  after step 6 · `turn: 2`, 2 answers
+    does: records the answers and queues the next turn in the same session
+    +7 −10
+      {
+        "step": "plan",
+    -   "turn": 1,
+    +   "turn": 2,
+        "session": "s-41",
+    -   "envelope": {
+    -     "type": "questions",
+    -     "questions": [
+    -       "Which subcommands take the flag?",
+    -       "Keep the old name?"
+    -     ]
+    -   },
+    -   "answers": [],
+    +   "envelope": null,
+    +   "answers": [
+    +     "list only",
+    +     "no"
+    +   ],
+        "document": null,
+    -   "status": "waiting"
+    +   "status": "running"
+      }
+  after step 1 · pass 2 · `session: s-41`, resumed
+    does: resumes the same session with the answers
+    payload unchanged by this step
+  after step 2 · pass 2 · `type: artifact`
+    does: reads the new envelope
+    +8 −1
+    ⋯ 2 unchanged lines
+        "turn": 2,
+        "session": "s-41",
+    -   "envelope": null,
+    +   "envelope": {
+    +     "type": "artifact",
+    +     "sections": [
+    +       "Summary",
+    +       "Changes",
+    +       "Verification"
+    +     ]
+    +   },
+        "answers": [
+          "list only",
+    ⋯ 5 unchanged lines
+  after step 3 · `document: plan.md`
+    does: files the sections as the step's document
+    +2 −2
+    ⋯ 14 unchanged lines
+          "no"
+        ],
+    -   "document": null,
+    -   "status": "running"
+    +   "document": "plan.md",
+    +   "status": "filed"
+      }
+  after step 8 · `status: closed`
+    does: `auto`: closes it
+    +1 −1
+    ⋯ 15 unchanged lines
+        ],
+        "document": "plan.md",
+    -   "status": "filed"
+    +   "status": "closed"
+      }
+  after step 9 · `step: build`
+    does: starts the next step in the plan
+    payload unchanged by this step
+  OUT · the plan is filed after two turns, and `build` starts
 
 Not in the flow · 2
   · route.log  Every route taken is written to the log as `StepRouted` — Which envelope, which way it went, and the turn it came from. Not a step: it happens on every hop.  (1 plain claim)  → opens [drawer:route.log]
@@ -126,6 +276,7 @@ The finishing gate decides whether the step closes
 `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.
 
 Flow · 4 steps · 1 label · branching, drawn as Split
+  START → the filed document
   Label  the filed document
     → step 1  gate.checks
   Step 1 of 4  gate.checks  The gate’s checks run over what was filed — `pnpm verify`, then the contract’s own checks.
@@ -136,6 +287,7 @@ Flow · 4 steps · 1 label · branching, drawn as Split
   Step 3 of 4  via send back  gate.back  Send it back reopens the step with the reason as a correction — The correction is read by the next turn before anything else.
     → step 4  gate.close
   Step 4 of 4  gate.close  The step closes and its document is final — Nothing later edits it; a correction arrives as a new document.
+    → END
 
 Not in the flow · 2
   · gate.audit  Every gate decision is kept with who made it — Approve and Send it back both name the person, whichever way the flow went.
@@ -157,10 +309,48 @@ Claims · 1
 Four things read a `stuck` envelope, and one of them breaks
 The hold, the view, the notifier and the log each look at the envelope’s type; only the notifier compared it to the old name.
 
-Flow · a fan from one step to 4 readers, drawn as Fan
+Flow · a fan from one step to 4 readers · 2 lenses, drawn as Fan
+  Lens every reader (picked on open) · readers readers.hold, readers.view, readers.notify, readers.log · END at the foot of the stem · payload
+  Lens what broke · readers readers.notify · END at the foot of the stem
   From  envelope.type = 'stuck' · src/envelope.ts:40
   · readers.hold  The hold stops the trak — It reads the type to choose the hold over the gate, as it did before.
   · ▲ RISK · readers.view  The trak view draws the stuck account from the envelope — Nothing tests a stuck account with no diagnosis.  ⌄ shows in place
         **Where it hides.** The view assumes all four fields are present.
   · ✕ BREAKING · readers.notify  The notifier no longer pages anyone — It matched on `'blocked'`, the old name, so a stuck step now waits silently.
   · readers.log  The log writes the type as it is — Nothing compares it.
+
+Payload · lens every reader · in → readers.hold → readers.view → readers.notify → readers.log → out
+  IN · `type: 'stuck'`
+      {
+        "type": "stuck",
+        "tried": "ran the migration twice",
+        "happened": "the lock was held",
+        "diagnosis": "another trak holds it"
+      }
+  after readers.hold · `hold: true`
+    does: holds the trak, as it did before
+    +2 −1
+    ⋯ 2 unchanged lines
+        "tried": "ran the migration twice",
+        "happened": "the lock was held",
+    -   "diagnosis": "another trak holds it"
+    +   "diagnosis": "another trak holds it",
+    +   "hold": true
+      }
+  after readers.view · four fields drawn
+    does: draws the stuck account
+    payload unchanged by this step
+  after readers.notify · `paged: []`
+    does: matches on `'blocked'`, so it pages nobody
+    +2 −1
+    ⋯ 2 unchanged lines
+        "tried": "ran the migration twice",
+        "happened": "the lock was held",
+    -   "diagnosis": "another trak holds it"
+    +   "diagnosis": "another trak holds it",
+    +   "paged": []
+      }
+  after readers.log · `StepStuck` logged
+    does: writes the type as it is
+    payload unchanged by this step
+  OUT · the trak is held, and nobody is told

@@ -92,7 +92,9 @@ function withFigures(commit: string): string {
 const figures = (folder: string): BodyBlock[] => {
   const loaded = loadRecord(folder)
   assert.ok(loaded.ok)
-  return page(buildView(loaded.record, null), TOP).body.filter((b) => b.kind === 'figure')
+  return page(buildView(loaded.record, null, Object.fromEntries(loaded.payloads)), TOP).body.filter(
+    (b) => b.kind === 'figure',
+  )
 }
 
 describe('whitespace shown, through the loader', () => {
@@ -134,7 +136,7 @@ describe('whitespace shown, through the loader', () => {
   it('reads out the same glyphs, byte counts and marks', () => {
     const loaded = loadRecord(withFigures(ZERO_SHA))
     assert.ok(loaded.ok)
-    const text = renderText(buildView(loaded.record, null))
+    const text = renderText(buildView(loaded.record, null, Object.fromEntries(loaded.payloads)))
     assert.ok(
       text.includes(
         [

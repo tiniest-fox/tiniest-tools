@@ -2,6 +2,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
+  Braces,
   ChevronRight,
   CircleDashed,
   CornerDownRight,
@@ -44,6 +45,7 @@ export type IconName =
   | 'expand'
   | 'collapse'
   | 'locate'
+  | 'payload'
 
 const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   tradeoff: Scale,
@@ -65,6 +67,8 @@ const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   expand: Maximize2,
   collapse: Minimize2,
   locate: Locate,
+  // An icon, not `{ }` in text: two glyphs and a space can wrap apart in a narrow box.
+  payload: Braces,
 }
 
 export function Icon({ name, size = 14 }: { name: IconName; size?: number }) {

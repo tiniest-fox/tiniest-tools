@@ -1,21 +1,30 @@
 import type { FlowGraph } from './flow.ts'
-import { flowGraph, stepKey } from './flow.ts'
+import { flowGraph, stageBases, stepKey } from './flow.ts'
 import type { Problem } from './problems.ts'
 import { error } from './problems.ts'
 import { markdownOf, refsIn } from './refs.ts'
-import type { Claim, Flow, Walkdown } from './schema.ts'
-import type { Segment, Sources } from './source.ts'
-import { placeOf } from './source.ts'
+import type { Claim, Flow, Payload, Walkdown } from './schema.ts'
+import type { PayloadSources, Segment, Sources } from './source.ts'
+import { placeIn, placeOf } from './source.ts'
 import { everyClaim, isLeaf, parseHunkRef } from './walk.ts'
+
+/** A loaded record: the tree, where each part was written, and the payload files its flows name. */
+export interface Loaded {
+  readonly record: Walkdown
+  readonly sources: Sources
+  readonly payloads: ReadonlyMap<string, Payload>
+  readonly payloadSources: PayloadSources
+}
 
 /*
  * What the schema cannot say: ids are unique, every reference names a claim, and every flow
- * is drawable. Images are found
- * by the loader, which knows the file each one is relative to. Anything about the
+ * is drawable, with its lenses and payloads on its own steps. Images and payload files are
+ * found by the loader, which knows the file each one is relative to. Anything about the
  * commit — whether a hunk id resolves, what is uncovered — needs the repository and lives
  * in `coverage.ts`.
  */
-export function structural(root: Walkdown, sources: Sources): Problem[] {
+export function structural(loaded: Loaded): Problem[] {
+  const { record: root, sources } = loaded
   const located = everyClaim(root)
   const problems: Problem[] = []
 
@@ -32,7 +41,7 @@ export function structural(root: Walkdown, sources: Sources): Problem[] {
 
   for (const { claim, path: at } of located) {
     const place = (fields: readonly Segment[]) => placeOf(sources, at, fields)
-    problems.push(...flows(claim, place))
+    problems.push(...flows(claim, place, loaded))
     problems.push(...references(claim, ids, place))
     for (const [i, raw] of (claim.code ?? []).entries()) {
       const ref = parseHunkRef(raw)
@@ -71,7 +80,7 @@ function references(claim: Claim, ids: ReadonlyMap<string, string>, place: Place
 }
 
 /** At most one flow per claim, and each one a graph the page can draw. */
-function flows(claim: Claim, place: PlaceIn): Problem[] {
+function flows(claim: Claim, place: PlaceIn, loaded: Loaded): Problem[] {
   const out: Problem[] = []
   let first: number | null = null
   for (const [i, block] of (claim.body ?? []).entries()) {
@@ -87,12 +96,12 @@ function flows(claim: Claim, place: PlaceIn): Problem[] {
       continue
     }
     first = i
-    out.push(...flowProblems(claim, block, (fields) => place(['body', i, ...fields])))
+    out.push(...flowProblems(claim, block, (fields) => place(['body', i, ...fields]), loaded))
   }
   return out
 }
 
-function flowProblems(claim: Claim, flow: Flow, at: PlaceIn): Problem[] {
+function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Problem[] {
   const own = new Map((claim.claims ?? []).map((c) => [c.id, c]))
   const out: Problem[] = []
   const steps = new Set<string>()
@@ -150,6 +159,7 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn): Problem[] {
       held.add(id)
     }
   }
+  out.push(...lensProblems(flow, steps, at))
   // Reachability means something only once every step and hop end is real.
   if (out.length > 0) return out
   const graph = flowGraph(flow)
@@ -163,7 +173,89 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn): Problem[] {
       ),
     )
   }
-  return [...out, ...spanProblems(flow, graph, at)]
+  return [...out, ...spanProblems(flow, graph, at), ...payloadProblems(flow, graph, loaded)]
+}
+
+/**
+ * Lenses over the flow's own steps, each named once. A flow with lenses has no payload of
+ * its own: the whole flow is a lens only when none is written, and a payload follows the
+ * lens it belongs to.
+ */
+function lensProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  if (flow.lenses !== undefined && flow.payload !== undefined) {
+    out.push(
+      error(
+        at(['payload']),
+        'a flow with `lenses` has no payload of its own: give it to a lens, as that lens’s `payload`',
+      ),
+    )
+  }
+  const names = new Set<string>()
+  for (const [i, lens] of (flow.lenses ?? []).entries()) {
+    if (names.has(lens.name)) {
+      out.push(error(at(['lenses', i, 'name']), `"${lens.name}" is already a lens of this flow`))
+    }
+    names.add(lens.name)
+    const held = new Set<string>()
+    for (const [j, id] of lens.steps.entries()) {
+      if (!steps.has(id)) {
+        out.push(error(at(['lenses', i, 'steps', j]), `"${id}" is not a step of this flow`))
+      } else if (held.has(id)) {
+        out.push(error(at(['lenses', i, 'steps', j]), `"${id}" is already in this lens`))
+      }
+      held.add(id)
+    }
+  }
+  return out
+}
+
+/**
+ * Each payload's stages on its lens, in an order the flow can carry it: every stage's step
+ * is lit, and a hop from an earlier stage's step reaches it. Problems are placed in the
+ * payload file, at the stage.
+ */
+function payloadProblems(flow: Flow, graph: FlowGraph, loaded: Loaded): Problem[] {
+  const out: Problem[] = []
+  const all = flow.steps.map(stepKey)
+  const start = all[0]
+  const lenses =
+    flow.lenses ??
+    (flow.payload === undefined ? [] : [{ name: null, steps: all, payload: flow.payload }])
+  for (const lens of lenses) {
+    const file = lens.payload
+    const payload = file === undefined ? undefined : loaded.payloads.get(file)
+    const src = file === undefined ? undefined : loaded.payloadSources.get(file)
+    if (file === undefined || payload === undefined || src === undefined) continue
+    // A fan's start is lit under every lens: it is where the value comes from.
+    const lit = new Set([
+      ...lens.steps,
+      ...(graph.shape === 'fan' && start !== undefined ? [start] : []),
+    ])
+    const ids = payload.stages.map((st) => st.step)
+    const bases = stageBases(ids, graph, start)
+    for (const [k, id] of ids.entries()) {
+      const place = placeIn(file, src, ['stages', k, 'step'])
+      if (!all.includes(id)) {
+        out.push(error(place, `"${id}" is not a step of the flow that names this payload`))
+      } else if (!lit.has(id)) {
+        out.push(
+          error(
+            place,
+            `"${id}" is not in the lens "${lens.name ?? ''}", which carries this payload`,
+          ),
+        )
+      } else if (bases[k] === null) {
+        out.push(
+          error(
+            place,
+            `no hop from an earlier stage’s step reaches "${id}": a payload goes only where the flow’s hops take it`,
+          ),
+        )
+      }
+    }
+  }
+  return out
 }
 
 /**

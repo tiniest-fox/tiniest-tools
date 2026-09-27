@@ -238,6 +238,31 @@ const Span = z
 
 export type FlowSpan = z.infer<typeof Span>
 
+// A payload file is named as an image is: by path, relative to the claim file.
+const PAYLOAD_PATH =
+  'A payload file, by path relative to the claim file the flow is in: `payloads/crlf-edit.yaml`. Its fields are under [Payload file](#payload-file). `check` fails when it is missing and reads it with the record.'
+
+const Lens = z
+  .strictObject({
+    name: z
+      .string()
+      .describe(
+        'What the lens picks out, a few words: `CRLF edit`, `what broke`. Drawn on its button above the flow. No other lens of the flow may use it.',
+      ),
+    steps: z
+      .array(z.string())
+      .min(1)
+      .describe(
+        'The steps it lights, each named as a hop names one. They need not be a connected route: on a fan they are readers, and the start is always lit. A hop is lit when both of its ends are.',
+      ),
+    payload: z.string().optional().describe(`The data this lens carries. ${PAYLOAD_PATH}`),
+  })
+  .meta({
+    title: 'Lens',
+    description:
+      'A named subset of a flow that a reader picks from the buttons above it: its steps and the hops between them stay lit and the rest fade. `START` marks its first step in reading order and `END` each lit step with no lit hop out; a fan has no `START`. It may carry one payload.',
+  })
+
 const Flow = z
   .strictObject({
     type: z.literal('flow').describe(FIGURE_TYPE),
@@ -259,12 +284,102 @@ const Flow = z
       .describe(
         'Scopes over runs of steps, each drawn as a box around the steps it holds: a transaction, a lock, a request. A span that holds another is drawn around it; of two that hold the same steps, the one written first is drawn outside. A flow shaped as a fan that has spans is drawn as a map.',
       ),
+    lenses: z
+      .array(Lens)
+      .min(1)
+      .optional()
+      .describe(
+        'Named subsets of the flow a reader can pick, each drawn as a button above it; the first is picked when the page opens. Use them in place of a table that traces inputs through the flow. Leave them out and the whole flow is its one lens, with no buttons.',
+      ),
+    payload: z
+      .string()
+      .optional()
+      .describe(
+        `The data the whole flow carries, when it has no \`lenses\`: with lenses, each lens names its own. ${PAYLOAD_PATH}`,
+      ),
   })
   .meta({
     title: 'flow',
     description:
       'A value followed through some of this claim’s supporting claims, its steps, with hops between them. A flow with no fork, join or loop is drawn as a numbered rail. A flow whose first step has a hop to every other step, with no hop anywhere else and no hop labelled, is drawn as a fan: one value and everything that reads it, the start pinned beside its readers, which are unnumbered and in the order written; a `breaking` reader is one the value damages. Anything else, and a fan with `spans`, is drawn as a map beside the steps. A claim has at most one flow.',
   })
+
+/*
+ * A payload is data followed through a flow, in a YAML file of its own: real payloads run
+ * to tens of lines a step, which would bury the flow's fence. `data` is any JSON value.
+ */
+const PayloadInput = z
+  .strictObject({
+    value: z
+      .string()
+      .optional()
+      .describe(
+        'The value going in, as one short line of mono: `` `raw: "First\\r\\nThird"` ``. Backtick code is the only markdown drawn in it.',
+      ),
+    data: z
+      .json()
+      .optional()
+      .describe('The payload going in: any JSON value, written as YAML. Drawn pretty-printed.'),
+  })
+  .meta({
+    title: 'Payload input',
+    description: 'What enters the flow, drawn as `IN` beside `START`.',
+  })
+
+const PayloadStage = z
+  .strictObject({
+    step: z
+      .string()
+      .describe(
+        'The step this stage is the payload after, named as a hop names one. It is in the lens, and a hop from an earlier stage’s step reaches it. A step taken twice, round a loop, is two stages: each pass is its own.',
+      ),
+    does: z
+      .string()
+      .optional()
+      .describe(
+        `What the step does to the payload, or decides about it, in a sentence under the value. ${SHORT_MARKDOWN}`,
+      ),
+    value: z
+      .string()
+      .optional()
+      .describe(
+        'The value as it leaves the step, as one short line of mono. Backtick code is the only markdown drawn in it.',
+      ),
+    data: z
+      .json()
+      .optional()
+      .describe(
+        'The whole payload as it leaves the step: any JSON value, written as YAML. It is drawn diffed against the payload the step received. Leave it out when the step changes nothing.',
+      ),
+  })
+  .meta({
+    title: 'Payload stage',
+    description:
+      'The payload after one step. Stages are in the order the payload travels, and a stage’s place in that order is what the page goes by.',
+  })
+
+/** A payload file: its own YAML file beside a claim, named by a flow or a lens. */
+export const PayloadFile = z
+  .strictObject({
+    input: PayloadInput.optional().describe('What goes in.'),
+    stages: z
+      .array(PayloadStage)
+      .min(1)
+      .describe(
+        'The payload after each step it passes, in the order it passes them. It is diffed against the stage whose step hands it on: on a chain the stage before, on a fan the input.',
+      ),
+    outcome: z
+      .string()
+      .optional()
+      .describe(`What came of it, drawn as \`OUT\` after the last stage. ${SHORT_MARKDOWN}`),
+  })
+  .meta({
+    title: 'Payload file',
+    description:
+      'Example data followed through a flow: what goes in, the payload after each step, and what comes out. A YAML file of its own, not a claim file, beside the claim whose flow names it; a folder holding only payload files is not a claim. The page opens it in a side sheet from the `{ }` mark on each lit step, with each stage’s changes folded and the whole payload a click away.',
+  })
+
+export type Payload = z.infer<typeof PayloadFile>
 
 const FIGURE_LIST = [BeforeAfter, Shift, Excerpt, Table, Image, Flow] as const
 

@@ -1,5 +1,8 @@
+import type { ReactNode } from 'react'
 import type { FlowView, Step } from '../view/model.ts'
 import { LabelStep } from './label.tsx'
+import type { Lensing } from './lens.tsx'
+import { DIMMED, EndTag, FADED, InputMark, litIn, StepMark } from './lens.tsx'
 import { hoverOf, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { Chevron, ClaimRow, Shown, useLeaf } from './row.tsx'
@@ -15,6 +18,11 @@ import { Chevron, ClaimRow, Shown, useLeaf } from './row.tsx'
  * `@xl` is the fan's own width, not the window's: a drawer on a desk is a phone to it
  * when it is narrow enough. Under it the start gives way to a one-line bar pinned over
  * the readers, as Split's stop bar is, which opens or shows what the box would.
+ *
+ * A fan takes lenses as any flow does: a lens names readers, the start is lit under every
+ * one, and the readers it leaves out dim with their edges. There is no `START`, since the
+ * pinned start is already where everything leaves from; `END` sits at the stem's foot.
+ * The start's `{ }` mark opens the payload's input, and a lit reader's what it does.
  */
 
 /** Where an edge meets a box: level with the address line, as Rail's squares sit. */
@@ -48,16 +56,21 @@ function Reader({
   step,
   first,
   last,
+  lensing,
   current,
   onOpen,
 }: {
   step: Step
   first: boolean
   last: boolean
+  lensing: Lensing
   current: string | null
   onOpen: OpenPage
 }) {
-  const hot = step.row?.kind === 'breaking'
+  const lit = litIn(lensing, step.id)
+  const hot = lit && step.row?.kind === 'breaking'
+  // Under a lens written, a lit reader's edge is ink; with none, only a breaking one's shows.
+  const edge = hot ? 'bg-breaking' : lensing.named && lit ? 'bg-ink' : 'bg-rule-strong'
   // The stem runs from the first reader's edge to the last's, unbroken between, so the
   // pinned start's edge lands on it wherever the start is pinned.
   const stem =
@@ -74,14 +87,17 @@ function Reader({
     <div className="flex items-stretch" data-step={step.id}>
       <div className="relative w-5 shrink-0">
         <span className="absolute left-0 w-px bg-rule-strong" style={stem} />
-        <span
-          className={`absolute right-0 left-0 h-px ${hot ? 'bg-breaking' : 'bg-rule-strong'}`}
-          style={{ top: EDGE }}
-        />
+        <span className={`absolute right-0 left-0 h-px ${edge}`} style={{ top: EDGE }} />
       </div>
       <div className={`flex min-w-0 flex-1 ${last ? '' : 'pb-2'}`}>
-        <div className="flex min-w-0 flex-1 border border-rule">
+        <div
+          className="relative flex min-w-0 flex-1 border border-rule"
+          style={lit ? undefined : { opacity: FADED }}
+        >
           <StepBody step={step} current={current} onOpen={onOpen} />
+          <div className="absolute -top-2.5 right-8 z-10">
+            <StepMark lensing={lensing} id={step.id} />
+          </div>
         </div>
       </div>
     </div>
@@ -97,10 +113,12 @@ function Reader({
  */
 function Bar({
   start,
+  lensing,
   current,
   onOpen,
 }: {
   start: Step
+  lensing: Lensing
   current: string | null
   onOpen: OpenPage
 }) {
@@ -129,7 +147,7 @@ function Bar({
     <>
       <div
         data-fan-bar
-        className={`sticky top-0 z-10 -mx-4 border-b border-rule @xl:hidden ${ground}`}
+        className={`sticky top-0 z-10 -mx-4 flex items-center border-b border-rule @xl:hidden ${ground}`}
       >
         {opens === null && shows === null ? (
           <div className={inner}>{text}</div>
@@ -144,6 +162,11 @@ function Bar({
             {text}
             <Chevron leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
           </button>
+        )}
+        {lensing.lens.payload?.input != null && (
+          <span className="shrink-0 pr-4">
+            <InputMark lensing={lensing} />
+          </span>
         )}
       </div>
       {leaf.shown && shows !== null && (
@@ -162,24 +185,31 @@ export function Fan({
   flow,
   current,
   onOpen,
+  lensing,
+  sheet,
 }: {
   flow: FlowView
   current: string | null
   onOpen: OpenPage
+  lensing: Lensing
+  sheet: ReactNode
 }) {
   const start = flow.steps.at(0)
   if (start === undefined) return null
   const readers = flow.steps.slice(1)
   return (
-    <div className="@container">
-      <div data-fan>
-        <Bar start={start} current={current} onOpen={onOpen} />
+    <div className="relative @container">
+      <div data-fan style={{ opacity: lensing.at === null ? 1 : DIMMED }}>
+        <Bar start={start} lensing={lensing} current={current} onOpen={onOpen} />
         <div className="flex">
           <div className="hidden w-56 shrink-0 @xl:block">
             {/* The start's edge leaves level with the first reader's, so unscrolled the two
                 meet in one straight line; pinned, it lands on the stem further down. */}
             <div className="sticky top-4 flex items-start" data-step={start.id}>
-              <div className="flex min-w-0 flex-1 border border-rule">
+              <div className="relative flex min-w-0 flex-1 border border-rule">
+                <div className="absolute -top-2.5 right-2 z-10">
+                  <InputMark lensing={lensing} />
+                </div>
                 {start.row === null && start.label !== null ? (
                   <LabelStep
                     label={start.label}
@@ -201,13 +231,19 @@ export function Fan({
                 step={s}
                 first={i === 0}
                 last={i === readers.length - 1}
+                lensing={lensing}
                 current={current}
                 onOpen={onOpen}
               />
             ))}
+            {/* The fan's one END, at the foot of its stem. */}
+            <div className="mt-2 flex">
+              <EndTag word="END" />
+            </div>
           </div>
         </div>
       </div>
+      {sheet}
     </div>
   )
 }

@@ -37,8 +37,9 @@
 
   /*
    * Coral is the one brand colour. At 2.3:1 on white it is a fill or a mark — the brand
-   * square, the headline tab, the current hop, `here` — never text. Text that has to be
-   * coral uses `coral-text` (4.7:1). Links stay ink.
+   * square, the headline tab, the current hop, `here`, the open payload's mark and the
+   * hop its payload leaves by — never text. Text that has to be coral uses `coral-text`
+   * (4.7:1). Links stay ink.
    */
   --color-coral: #ff8a65;
   --color-coral-text: #ad5e45;
