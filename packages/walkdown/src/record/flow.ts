@@ -194,20 +194,26 @@ export function stageBases(
 }
 
 /**
- * The hops a payload's stages take, in stage order: from the step of the stage each takes
- * its payload from, or from the start for one the start hands it, as on a fan. The first
- * stage of a chain enters at its step and takes no hop, unless the start has a hop into it.
+ * The hop each stage of a payload arrives by, in stage order: from the step of the stage it
+ * takes its payload from. Only a fan's start hands the input on, so a fan's reader arrives
+ * by the hop from the start; on Rail and Split the input enters at the first stage's step,
+ * which arrives by no hop. Null for a stage that takes no hop, or one no hop reaches.
  */
 export function stageHops(
   steps: readonly string[],
   graph: Pick<FlowGraph, 'hops' | 'shape' | 'order'>,
   start: string | undefined,
-): { from: string; to: string }[] {
+): ({ from: string; to: string } | null)[] {
   const bases = stageBases(steps, graph, start)
-  return steps.flatMap((to, k) => {
+  return steps.map((to, k) => {
     const base = bases[k]
-    const from = base === 'in' ? start : typeof base === 'number' ? steps[base] : undefined
+    const from =
+      typeof base === 'number'
+        ? steps[base]
+        : base === 'in' && graph.shape === 'fan'
+          ? start
+          : undefined
     const taken = graph.hops.some((h) => h.from === from && h.to === to)
-    return from === undefined || !taken ? [] : [{ from, to }]
+    return from === undefined || !taken ? null : { from, to }
   })
 }

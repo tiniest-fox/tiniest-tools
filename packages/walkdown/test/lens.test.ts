@@ -325,6 +325,27 @@ describe('lenses and payloads in the view model', () => {
     assert.deepEqual([...(both?.hops ?? [])], ['s\nx', 'x\ne', 's\ne'])
   })
 
+  it('takes no hop in from the start for a lens past it: its payload enters at its first stage', () => {
+    const past = (lens: Record<string, unknown>) =>
+      written(
+        rejoining(ZERO_SHA, {
+          lenses: [{ name: 'from x', steps: ['x', 'e'], payload: 'payloads/p.yaml', ...lens }],
+        }),
+        { 'payloads/p.yaml': { stages: [{ step: 'x' }, { step: 'e' }] } },
+      )
+    const listed = past({ hops: [{ from: 'x', to: 'e' }] })
+    assert.deepEqual(errors(listed), [])
+    const carried = past({})
+    assert.deepEqual(errors(carried), [])
+    // `s` is faded, so no hop out of it is lit, listed or carried.
+    for (const folder of [listed, carried]) {
+      const lens = at(flowOf(folder).lenses, 0)
+      assert.deepEqual([...lens.hops], ['x\ne'])
+      assert.equal(lens.start, 'x')
+      assert.deepEqual(lens.ends, ['e'])
+    }
+  })
+
   it('lights every hop of the whole flow’s lens, whatever its payload takes', () => {
     const folder = written(rejoining(ZERO_SHA, { payload: 'payloads/p.yaml' }), {
       'payloads/p.yaml': { stages: [{ step: 's' }, { step: 'e' }] },

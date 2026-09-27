@@ -630,7 +630,7 @@ function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[
             payload.stages.map((st) => st.step),
             graph,
             start,
-          ))
+          ).flatMap((h) => h ?? []))
     const hops = new Set(
       graph.hops
         .filter((h) =>

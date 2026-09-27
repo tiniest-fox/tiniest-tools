@@ -1,5 +1,5 @@
 import type { FlowGraph } from './flow.ts'
-import { flowGraph, hopKey, stageBases, stepKey } from './flow.ts'
+import { flowGraph, hopKey, stageBases, stageHops, stepKey } from './flow.ts'
 import type { Problem } from './problems.ts'
 import { error } from './problems.ts'
 import { markdownOf, markdownOfPayload, refsIn } from './refs.ts'
@@ -299,19 +299,19 @@ function payloadProblems(flow: Flow, graph: FlowGraph, loaded: Loaded): Problem[
     ])
     const ids = payload.stages.map((st) => st.step)
     const bases = stageBases(ids, graph, start)
+    const arrivals = stageHops(ids, graph, start)
     const carries = `the lens "${lens.name ?? ''}", which carries this payload`
     const why = (id: string, k: number): string | null => {
       if (!all.includes(id)) return `"${id}" is not a step of the flow that names this payload`
       if (!lit.has(id)) return `"${id}" is not in ${carries}`
-      const base = bases[k]
-      if (base === null) {
+      if (bases[k] === null) {
         return `no hop from an earlier stage’s step reaches "${id}": a payload goes only where the flow’s hops take it`
       }
       // Its sheet draws the hop it came by, which a lens naming its hops has to light.
-      const from = base === 'in' ? start : typeof base === 'number' ? ids[base] : undefined
-      const taken = graph.hops.some((h) => h.from === from && h.to === id)
-      const listed = lens.hops?.some((h) => h.from === from && h.to === id) ?? true
-      return taken && !listed ? `"${from ?? ''}" → "${id}" is not a hop of ${carries}` : null
+      const hop = arrivals[k]
+      if (hop == null || lens.hops === undefined) return null
+      const listed = lens.hops.some((h) => h.from === hop.from && h.to === hop.to)
+      return listed ? null : `"${hop.from}" → "${id}" is not a hop of ${carries}`
     }
     for (const [k, id] of ids.entries()) {
       const problem = why(id, k)
