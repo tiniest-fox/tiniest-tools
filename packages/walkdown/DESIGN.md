@@ -168,7 +168,7 @@ page before. The words are in `GLOSSARY.md`. From the top:
    the claim's context, if it has one, a typed claim's kind, the serif title
    (`text-title`, `text-title-phone` on a phone) and the line in `text-sentence`. The line
    is markdown, lists included, wherever it is drawn: on the page, a row, or a step. On
-   the top page the header's rows follow the line (see below).
+   the top page the header's block follows the line (see below).
 2. The body, block by block in the order written: markdown and figures, `gap-6` apart.
    Each keeps to `max-w-measure` except a Split flow.
 3. The supporting claims that are not steps of the flow, as claim rows, typed and plain
@@ -193,19 +193,23 @@ orientation round.
 **The header** is the top page's fixed head, the same shape on every record, so a reader
 arriving from the pull request finds what the change is, where it was merged and why in
 one place, and the body under it is free for the one figure that tells the change
-(`src/page/header.tsx`). Squared and ruled like a drawing's title block, with no tint. It
-was drawn at build, not settled in a design round.
+(`src/page/header.tsx`). Squared and ruled like a drawing's title block, with no tint
+beyond `raised`. The strip was drawn at build; the block was settled in a design round.
 
 - **The strip** over the title, mono `text-tag` in muted on the address's `border-b`
   hairline: the address left; right, the change kind in ink inside a 1px `rule-strong`
   box, the PR as its number (`#5043`), and the commit's first seven characters, its full
   SHA in the tooltip. PR and commit are ink links with a `rule-strong` underline; the
   commit links only where the PR is on GitHub. A record with no change kind draws no box.
-- **The rows** under the line, `mt-6`, as a two-column list on `rule` hairlines across the
-  measure: a label column (`Why`, `Before`, `After` in muted `text-label`, 80px, 60px on a
-  phone), then the text. `Why` is in `text-sentence`; `Before` and `After` in
-  `text-small`, a sentence each, so they read as a summary and not as a `shift`, whose
-  sand stays that figure's alone.
+- **The block** under the line, `mt-6`, across the measure, settled in the header round
+  (`.atelier/2026-09/top-header/2026-09-28-final/why-leads.tsx`). Three boxes, each an
+  inward 1px `rule` hairline with its label (`Why`, `Before`, `After`) in muted
+  `text-label` over its text, 6px between. `Why` comes first, alone and full width, on
+  `ground` at `text-lead`, `px-4 py-4`: a reader arriving from the pull request wants the
+  reason first. Under it, 8px apart, `Before` and `After` side by side on `raised` at
+  `text-body`, `px-3 py-2.5`, a sentence each; they stack when the block is narrower than
+  `@xl` (576px), measured on the block, not the window. `raised` and not sand, which stays
+  a `shift`'s alone.
 
 **A claim row** is a button the full width of the measure on a hairline `border-t`: its
 context, then a typed claim's kind, its address, a semibold title, its line, its
@@ -497,7 +501,7 @@ Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final
 
 - **The mark.** Every occurrence of a term in the page's prose, not the first alone, takes
   a dotted underline in `rule-strong`, 4px under the text. Prose is titles, lines,
-  context, bodies, captions, `how`, table cells, the header's rows and a payload's `does`
+  context, bodies, captions, `how`, table cells, the header's boxes and a payload's `does`
   and outcome; an inline code span is marked when its whole text is a term. A fence's
   code, snippets, step code, map stations, hop labels, section headings, the outline, the
   trail and a link's words are never marked.

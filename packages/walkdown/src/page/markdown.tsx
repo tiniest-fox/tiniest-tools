@@ -172,9 +172,14 @@ const COMPONENTS: Components = {
   ),
 }
 
-const SIZE = { small: 'text-small', sentence: 'text-sentence', body: 'text-body' } as const
+const SIZE = {
+  small: 'text-small',
+  sentence: 'text-sentence',
+  body: 'text-body',
+  lead: 'text-lead',
+} as const
 
-/** `sentence` is a claim's line, under its title. */
+/** `sentence` is a claim's line, under its title; `lead` is the header's `Why`. */
 export function MarkdownView({ text, size }: { text: string; size: keyof typeof SIZE }) {
   const type = SIZE[size]
   return (

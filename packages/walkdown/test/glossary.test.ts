@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import path from 'node:path'
 import { after as afterAll, before, describe, it, mock } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -54,7 +55,7 @@ describe('the glossary, on the built page', { skip }, () => {
   it('marks every occurrence in prose, and none in code, stations or hop labels', async () => {
     await opened(url, DESK, async (tab) => {
       await tab.locator('[data-page="orkestra-ts-91"]').waitFor()
-      // The title, the header's rows and the rows' words are all prose.
+      // The title, the header's boxes and the rows' words are all prose.
       assert.equal(await tab.locator('h1 [data-term="0"]').innerText(), 'envelope')
       assert.ok((await tab.locator('[data-row="route"] [data-term]').count()) >= 2)
       // `TurnFinished` is marked as a whole code span, in the leaf shown in place.
@@ -119,6 +120,31 @@ describe('the glossary, on the built page', { skip }, () => {
       // A tap anywhere else puts it away.
       await tab.mouse.click(4, 800)
       await tab.locator('[data-term-card]').waitFor({ state: 'detached' })
+    })
+  })
+})
+
+describe('the header, on the built page', { skip }, () => {
+  it('marks a term in each of its boxes', async () => {
+    const { repo, commit } = fixtureRepo()
+    const folder = writeRecord(tmpDir('header-record'), {
+      ...minimalRecord(commit),
+      motivation: 'The widget was slow.',
+      before: 'Each widget was built twice.',
+      after: 'Each widget is built once.',
+    })
+    fs.writeFileSync(
+      path.join(folder, 'glossary.yaml'),
+      '- term: widget\n  definition: A thing the page draws.\n',
+    )
+    await opened(built(folder, repo), DESK, async (tab) => {
+      await tab.locator('[data-header]').waitFor()
+      const marked = await Promise.all(
+        ['why', 'before', 'after'].map((box) =>
+          tab.locator(`[data-header-box="${box}"] [data-term="0"]`).count(),
+        ),
+      )
+      assert.deepEqual(marked, [1, 1, 1])
     })
   })
 })
