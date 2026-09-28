@@ -5,8 +5,8 @@ import { MarkdownView } from './markdown.tsx'
  * The top page's header: the same shape on every record, so a reader arriving from the
  * pull request finds what it is, where it was merged and why in one place, and the body
  * under it is free for the one figure that tells the change. Squared and ruled like a
- * drawing's title block, with no tint: the sand of a `shift` belongs to that figure alone,
- * and the header's before and after are a sentence each, not a figure.
+ * drawing's title block, with no tint beyond `raised`: the sand of a `shift` belongs to that
+ * figure alone, and the header's before and after are a sentence each, not a figure.
  */
 
 // Links stay ink (DESIGN.md, Coral), marked by the same underline as a link in markdown.
@@ -45,40 +45,59 @@ export function HeaderStrip({ address, header }: { address: string; header: Head
   )
 }
 
-function HeaderRow({
+/**
+ * One box of the block, labelled in muted mono over its text. A hairline drawn inward, as
+ * an outline rather than a border, so a box's size is its text and padding alone and two
+ * boxes side by side line up whatever their edges.
+ */
+function HeaderBox({
   label,
   text,
   size,
+  className,
 }: {
   label: string
   text: string
-  size: 'sentence' | 'small'
+  size: 'lead' | 'body'
+  className: string
 }) {
   return (
-    <div data-header-row={label.toLowerCase()} className="contents">
-      <dt className="border-t border-rule pt-3 pb-2.5 font-mono text-label text-muted uppercase">
-        {label}
-      </dt>
-      <dd className="m-0 min-w-0 border-t border-rule pt-2.5 pb-2.5">
-        <MarkdownView text={text} size={size} />
-      </dd>
+    <div
+      data-header-box={label.toLowerCase()}
+      className={`flex min-w-0 flex-col gap-1.5 outline -outline-offset-1 outline-rule ${className}`}
+    >
+      <span className="font-mono text-label text-muted uppercase">{label}</span>
+      <MarkdownView text={text} size={size} />
     </div>
   )
 }
 
 /**
- * Under the title and line: why the change was made, then what was so before it and after
- * it, a sentence each and drawn small, so they read as a summary rather than as the figure.
+ * Under the title and line, as the header round settled it
+ * (`.atelier/2026-09/top-header/2026-09-28-final/why-leads.tsx`): why the change was made,
+ * alone and largest, because a reader arriving from the pull request wants the reason
+ * first; then what was so before it and after it, side by side on `raised`, a sentence each.
+ * The pair stacks by the block's own width, not the window's, since the outline takes a
+ * share of a desk. `raised` and not the sand of a `shift`, which stays that figure's alone.
  */
-export function HeaderRows({ header }: { header: Header }) {
+export function HeaderBlock({ header }: { header: Header }) {
   return (
-    <dl
-      data-header
-      className="m-0 mt-6 grid max-w-measure grid-cols-[3.75rem_1fr] border-b border-rule sm:grid-cols-[5rem_1fr]"
-    >
-      <HeaderRow label="Why" text={header.motivation} size="sentence" />
-      <HeaderRow label="Before" text={header.before} size="small" />
-      <HeaderRow label="After" text={header.after} size="small" />
-    </dl>
+    <div data-header className="@container mt-6 flex max-w-measure flex-col gap-2">
+      <HeaderBox label="Why" text={header.motivation} size="lead" className="bg-ground px-4 py-4" />
+      <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2">
+        <HeaderBox
+          label="Before"
+          text={header.before}
+          size="body"
+          className="bg-raised px-3 py-2.5"
+        />
+        <HeaderBox
+          label="After"
+          text={header.after}
+          size="body"
+          className="bg-raised px-3 py-2.5"
+        />
+      </div>
+    </div>
   )
 }

@@ -574,12 +574,12 @@ const recordFields = {
   motivation: z
     .string()
     .describe(
-      `Why the change was made, in a sentence or two: the problem a reader would not know from the code. Drawn first in the header, under the title. ${SHORT_MARKDOWN}`,
+      `Why the change was made, in a sentence or two: the problem a reader would not know from the code. Drawn first in the header, under the title, in a box of its own over \`before\` and \`after\`. ${SHORT_MARKDOWN}`,
     ),
   before: z
     .string()
     .describe(
-      `What was so before the change, in a sentence, drawn small in the header beside \`after\`. The top page's body carries the figure; this is the one-line version. ${SHORT_MARKDOWN}`,
+      `What was so before the change, in a sentence, drawn in the header in a box beside \`after\`, under the motivation. The top page's body carries the figure; this is the one-line version. ${SHORT_MARKDOWN}`,
     ),
   after: z.string().describe(`What is so after the change, in a sentence. ${SHORT_MARKDOWN}`),
   questions: z

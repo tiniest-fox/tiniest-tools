@@ -6,7 +6,7 @@ import { FilesPage, GlossaryPage } from './auto.tsx'
 import { Body } from './body.tsx'
 import { READING_LINE } from './flow.tsx'
 import { Files } from './evidence.tsx'
-import { HeaderRows, HeaderStrip } from './header.tsx'
+import { HeaderBlock, HeaderStrip } from './header.tsx'
 import { Icon } from './glyphs.tsx'
 import { MarkdownView, RefContext } from './markdown.tsx'
 import { Label, Rich } from './rich.tsx'
@@ -623,7 +623,7 @@ function ClaimView({
         lit={lit}
         arrival={route.arrival}
         onOpen={onOpen}
-        lead={top && view.header !== null ? <HeaderRows header={view.header} /> : undefined}
+        lead={top && view.header !== null ? <HeaderBlock header={view.header} /> : undefined}
       />
       {!top && <Neighbours page={page} onOpen={onOpen} />}
     </>
