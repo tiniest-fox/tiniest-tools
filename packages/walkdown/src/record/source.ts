@@ -36,6 +36,9 @@ export interface ClaimSource {
 /** Every claim's file, keyed by the path `everyClaim` gives the claim. */
 export type Sources = ReadonlyMap<string, ClaimSource>
 
+/** Every payload file a flow names, keyed by its path relative to the record folder. */
+export type PayloadSources = ReadonlyMap<string, YamlSource>
+
 /**
  * The line that holds `path` in a YAML text: a key's own line, or a list item's. A field
  * that is missing has no node, so the line of the map that should hold it stands in.

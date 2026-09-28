@@ -2,6 +2,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
+  Braces,
   ChevronRight,
   CircleDashed,
   CornerDownRight,
@@ -17,7 +18,6 @@ import {
   TriangleAlert,
   Undo2,
   Unplug,
-  X,
   type LucideIcon,
 } from 'lucide-react'
 import type { EvidenceKind } from '../view/model.ts'
@@ -35,8 +35,6 @@ export type IconName =
   | 'chevron'
   | 'prev'
   | 'next'
-  | 'close'
-  | 'home'
   | 'hop'
   | 'join'
   | 'loop'
@@ -44,6 +42,8 @@ export type IconName =
   | 'expand'
   | 'collapse'
   | 'locate'
+  | 'payload'
+  | 'home'
 
 const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   tradeoff: Scale,
@@ -56,8 +56,6 @@ const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   chevron: ChevronRight,
   prev: ArrowLeft,
   next: ArrowRight,
-  close: X,
-  home: House,
   hop: ArrowDown,
   join: Merge,
   loop: Undo2,
@@ -65,6 +63,10 @@ const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   expand: Maximize2,
   collapse: Minimize2,
   locate: Locate,
+  // An icon, not `{ }` in text: two glyphs and a space can wrap apart in a narrow box.
+  payload: Braces,
+  // The files page's root: the repository the tree hangs from.
+  home: House,
 }
 
 export function Icon({ name, size = 14 }: { name: IconName; size?: number }) {

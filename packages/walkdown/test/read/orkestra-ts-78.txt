@@ -1,5 +1,4 @@
 WALKDOWN  Open each step's prompt on its own instruction, not the trak's opening message
-commit 291b2ffe9919e661da2b06ae1240ef0555499e7d
 
 The questions this record promised to answer (never on the page):
   1. Why was this change made, and what went wrong in the run that prompted it?
@@ -11,9 +10,42 @@ The questions this record promised to answer (never on the page):
   7. Where would a bug in this change hide?
   8. What is left unfinished?
 
-════ TOP PAGE  orkestra-ts-78  [top]  level 0
+OUTLINE
+  orkestra-ts-78
+    change-1
+      plan
+      step
+        step.lead
+        step.notes
+      change-1.surfaces
+    change-2
+      created
+        created.message
+      intent
+        intent.heading
+        intent.lead
+        intent.reqs
+      names
+        names.composer
+        names.trak
+        names.system
+      change-2.surfaces
+    walkthrough
+      m.first
+      m.composer
+      m.later
+      m.words
+  ────
+  files · 10
+
+════ TOP PAGE  orkestra-ts-78  [orkestra-ts-78]  level 0
+BUG FIX · PR #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78> · commit 291b2ff (291b2ffe9919e661da2b06ae1240ef0555499e7d)
 Open each step's prompt on its own instruction, not the trak's opening message
 Two related but independent changes, shipped together because both answer one run: the reordering puts the step's job first, and the renamed heading makes the message read as where the work started rather than as the question on the table.
+
+Why     In quiet-emerald-capybara the trak opened on a question, and the ui-prototype step answered the question instead of doing its own job.
+Before  A step's prompt opened on the trak's opening message; its instruction sat about 1,900 words down.
+After   A step's prompt opens on `# This step` and its instruction; the opening message follows as where the work started.
 
 Shift
   before
@@ -22,27 +54,35 @@ Shift
     A step's prompt opens on `# This step` and its instruction. The opening message follows under `## How this work was asked for`, with the requirements filed since, and "It started as:" dates it.
 
 Claims · 4
-  · change-1  The step prompt opens on its own instruction — The instruction moves from about 1,900 words down to line 1 of a step's prompt, and the notes on how the turn came to run move with it.  (⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 9 plain claims)  → opens [drawer:change-1]
-  · change-2  The opening message and the requirements are one section, under one heading everywhere — The message and the requirements filed since sit in one section, `## How this work was asked for`, in the step prompt, the composer prompt and trak.md.  (⇄ 2 tradeoffs · ▲ 1 risk · ✕ 1 breaking · 12 plain claims)  → opens [drawer:change-2]
-  · walkthrough  One real trak, quiet-emerald-capybara, before and after — What it opened with, a timeline from its log, and three of its prompts rendered through the real prompt builder at #78's parent and at #78.  (≡ 1 measured · 3 plain claims)  → opens [drawer:walkthrough]
+  · change-1  The step prompt opens on its own instruction — The instruction moves from about 1,900 words down to line 1 of a step's prompt, and the notes on how the turn came to run move with it.  (⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 9 plain claims)  → opens [change-1]
+    preview: flow
+  · change-2  The opening message and the requirements are one section, under one heading everywhere — The message and the requirements filed since sit in one section, `## How this work was asked for`, in the step prompt, the composer prompt and trak.md.  (⇄ 2 tradeoffs · ▲ 1 risk · ✕ 1 breaking · 12 plain claims)  → opens [change-2]
+    preview: flow
+  · walkthrough  One real trak, quiet-emerald-capybara, before and after — What it opened with, a timeline from its log, and three of its prompts rendered through the real prompt builder at #78's parent and at #78.  (≡ 1 measured · 3 plain claims)  → opens [walkthrough]
+    preview: flow · table
   · i.client  The client is unchanged — Nothing in this change reaches the UI.  ⌄ shows in place
         It already draws the plan title as the headline and the message unlabelled beneath it.
 
-════ DRAWER  change-1  [drawer:change-1]  level 1 · opens from [top] · next → [drawer:change-2]
-↩ back to: Open each step's prompt on its own instruction, not the trak's opening message
+════ PAGE  change-1  [change-1]  level 1 · next → [change-2]
+trail: orkestra-ts-78 › change-1
 The step prompt opens on its own instruction
 The instruction moves from about 1,900 words down to line 1 of a step's prompt, and the notes on how the turn came to run move with it.
 
 Flow · 2 steps · a straight line, drawn as Rail
-  Step 1 of 2  plan  The instruction is written into the plan — The composer writes one instruction per step. Nothing here changed; this is where the sentence the rest of this change follows comes from.  (1 plain claim)  → opens [drawer:plan]
+  START → step 1
+  Step 1 of 2  plan  The instruction is written into the plan — The composer writes one instruction per step. Nothing here changed; this is where the sentence the rest of this change follows comes from.  (1 plain claim)  → opens [plan]
+    preview: excerpt
     → step 2  step
-  Step 2 of 2  step  The step prompt opens on the instruction — The instruction moves from the end of the prompt to its first line, and the notes about how the turn came to run move with it.  (⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 5 plain claims)  → opens [drawer:step]
+  Step 2 of 2  step  The step prompt opens on the instruction — The instruction moves from the end of the prompt to its first line, and the notes about how the turn came to run move with it.  (⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 5 plain claims)  → opens [step]
+    preview: before-after
+    → END
 
 Not in the flow · 1
-  · change-1.surfaces  Only the step prompt changes; the UI, the API and the files on disk do not — Every surface the change could reach, including the ones it leaves empty, with the element that makes each one.  → opens [drawer:change-1.surfaces]
+  · change-1.surfaces  Only the step prompt changes; the UI, the API and the files on disk do not — Every surface the change could reach, including the ones it leaves empty, with the element that makes each one.  → opens [change-1.surfaces]
+    preview: shift · table
 
-════ DRAWER  plan  [drawer:plan]  level 2 · opens from [drawer:change-1] · next → [drawer:step]
-↩ back to: The step prompt opens on its own instruction
+════ PAGE  plan  [plan]  level 2 · next → [step]
+trail: orkestra-ts-78 › change-1 › plan
 The instruction is written into the plan
 The composer writes one instruction per step. Nothing here changed; this is where the sentence the rest of this change follows comes from.
 
@@ -55,8 +95,8 @@ Excerpt · as written · quiet-emerald-capybara · log.jsonl line 27 · Composer
 Claims · 1
   · plan.entry  The composer's second plan gives the ui-prototype step its instruction — Two replans after the opening question, the plan held real work, and each step carried its own instruction.
 
-════ DRAWER  step  [drawer:step]  level 2 · opens from [drawer:change-1] · ← previous [drawer:plan] · next → [drawer:change-1.surfaces]
-↩ back to: The step prompt opens on its own instruction
+════ PAGE  step  [step]  level 2 · ← previous [plan] · next → [change-1.surfaces]
+trail: orkestra-ts-78 › change-1 › step
 The step prompt opens on the instruction
 The instruction moves from the end of the prompt to its first line, and the notes about how the turn came to run move with it.
 
@@ -103,13 +143,15 @@ Before and after
     [guidance, then the plan, then 2-think-through in full]
 
 Claims · 3
-  · step.lead  `# This step` and the instruction are the first thing in the prompt — `# The request` and the opening message used to lead. The old `## This step` block at the foot of the prompt is removed.  (⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 1 plain claim · 2 files)  → opens [drawer:step.lead]
-  · step.notes  The skip note and the held-wait note move up with the instruction — Each says how this turn came to run, which is the same kind of thing as the instruction, so each stays directly under it.  (1 plain claim · 2 files)  → opens [drawer:step.notes]
+  · step.lead  `# This step` and the instruction are the first thing in the prompt — `# The request` and the opening message used to lead. The old `## This step` block at the foot of the prompt is removed.  (⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 1 plain claim · 2 files)  → opens [step.lead]
+    preview: code
+  · step.notes  The skip note and the held-wait note move up with the instruction — Each says how this turn came to run, which is the same kind of thing as the instruction, so each stays directly under it.  (1 plain claim · 2 files)  → opens [step.notes]
+    preview: code · excerpt
   · i.words  "About 1,900 words down" is the pull request's figure; this trak's step 4 measured 1,501 — Both put the instruction far down the prompt; they measure different prompts.  ⌄ shows in place
         The 1,900 comes from the pull request and the comment in step.md, written for a typical prompt. Rendering quiet-emerald-capybara's own step 4 through the builder at the parent commit puts its instruction at word 1,501. Both are far down; neither is the other.
 
-════ DRAWER  step.lead  [drawer:step.lead]  level 3 · opens from [drawer:step] · next → [drawer:step.notes]
-↩ back to: The step prompt opens on the instruction
+════ PAGE  step.lead  [step.lead]  level 3 · next → [step.notes]
+trail: orkestra-ts-78 › change-1 › step › step.lead
 `# This step` and the instruction are the first thing in the prompt
 `# The request` and the opening message used to lead. The old `## This step` block at the foot of the prompt is removed.
 
@@ -146,8 +188,8 @@ Files · 2, folded
   src/workflow/domain/prompt.test.ts
     src/workflow/domain/prompt.test.ts#2:11-25
 
-════ DRAWER  step.notes  [drawer:step.notes]  level 3 · opens from [drawer:step] · ← previous [drawer:step.lead]
-↩ back to: The step prompt opens on the instruction
+════ PAGE  step.notes  [step.notes]  level 3 · ← previous [step.lead]
+trail: orkestra-ts-78 › change-1 › step › step.notes
 The skip note and the held-wait note move up with the instruction
 Each says how this turn came to run, which is the same kind of thing as the instruction, so each stays directly under it.
 
@@ -168,8 +210,8 @@ Files · 2, folded
     src/workflow/domain/prompt.test.ts#2:35-46
     src/workflow/domain/prompt.test.ts#7
 
-════ DRAWER  change-1.surfaces  [drawer:change-1.surfaces]  level 2 · opens from [drawer:change-1] · ← previous [drawer:step]
-↩ back to: The step prompt opens on its own instruction
+════ PAGE  change-1.surfaces  [change-1.surfaces]  level 2 · ← previous [step]
+trail: orkestra-ts-78 › change-1 › change-1.surfaces
 Only the step prompt changes; the UI, the API and the files on disk do not
 Every surface the change could reach, including the ones it leaves empty, with the element that makes each one.
 
@@ -188,36 +230,41 @@ Shift
   after
     `# This step` and the instruction are lines 1 and 3. The skip note and the held-wait note move up with them.
 
-════ DRAWER  change-2  [drawer:change-2]  level 1 · opens from [top] · ← previous [drawer:change-1] · next → [drawer:walkthrough]
-↩ back to: Open each step's prompt on its own instruction, not the trak's opening message
+════ PAGE  change-2  [change-2]  level 1 · ← previous [change-1] · next → [walkthrough]
+trail: orkestra-ts-78 › change-2
 The opening message and the requirements are one section, under one heading everywhere
 The message and the requirements filed since sit in one section, `## How this work was asked for`, in the step prompt, the composer prompt and trak.md.
 
 Flow · 4 steps · a straight line, drawn as Rail
-  Step 1 of 4  created  The opening message is set once, when the trak is created — Nothing here changed. This is the text the rest of this change puts under a new heading, and it can be a question rather than a job.  (1 plain claim)  → opens [drawer:created]
+  START → step 1
+  Step 1 of 4  created  The opening message is set once, when the trak is created — Nothing here changed. This is the text the rest of this change puts under a new heading, and it can be a question rather than a job.  (1 plain claim)  → opens [created]
     → step 2  intent
-  Step 2 of 4  intent  The opening message and the requirements become one section — Both prompts include `intent.md`. It now carries the message and the requirements under one heading, and dates the message when something was filed after it.  (⇄ 2 tradeoffs · 3 plain claims)  → opens [drawer:intent]
+  Step 2 of 4  intent  The opening message and the requirements become one section — Both prompts include `intent.md`. It now carries the message and the requirements under one heading, and dates the message when something was filed after it.  (⇄ 2 tradeoffs · 3 plain claims)  → opens [intent]
     → step 3  names
-  Step 3 of 4  names  The composer prompt and trak.md use the same heading — The composer reads the message under the same heading as a step, and the file on disk matches both.  (▲ 1 risk · 4 plain claims)  → opens [drawer:names]
+  Step 3 of 4  names  The composer prompt and trak.md use the same heading — The composer reads the message under the same heading as a step, and the file on disk matches both.  (▲ 1 risk · 4 plain claims)  → opens [names]
+    preview: table
     → step 4  names.break
   Step 4 of 4  ✕ BREAKING · names.break  Anything that reads `## The request` out of `trak.md` stops finding it — The heading is renamed with no alias, so a script or prompt matching the old one gets nothing back and says nothing.  ⌄ shows in place
         **Who sees it.** Anything outside Orkestra that parses `trak.md` by heading. Nothing inside does: `recordText` keeps its own copy.
 
         **What to do.** Match `## How this work was asked for`, or read the log rather than the file.
+    → END
 
 Not in the flow · 1
-  · change-2.surfaces  Three prompts and trak.md change; the UI, the API, config and MCP do not — Every surface the change could reach, including the ones it leaves empty, with the element that makes each one.  → opens [drawer:change-2.surfaces]
+  · change-2.surfaces  Three prompts and trak.md change; the UI, the API, config and MCP do not — Every surface the change could reach, including the ones it leaves empty, with the element that makes each one.  → opens [change-2.surfaces]
+    preview: shift · table
 
-════ DRAWER  created  [drawer:created]  level 2 · opens from [drawer:change-2] · next → [drawer:intent]
-↩ back to: The opening message and the requirements are one section, under one heading everywhere
+════ PAGE  created  [created]  level 2 · next → [intent]
+trail: orkestra-ts-78 › change-2 › created
 The opening message is set once, when the trak is created
 Nothing here changed. This is the text the rest of this change puts under a new heading, and it can be a question rather than a job.
 
 Claims · 1
-  · created.message  The trak opens on a question, and the plan later turns it into work — The step that read this first, four entries in, answered it instead of doing its own job.  → opens [drawer:created.message]
+  · created.message  The trak opens on a question, and the plan later turns it into work — The step that read this first, four entries in, answered it instead of doing its own job.  → opens [created.message]
+    preview: excerpt · excerpt · excerpt
 
-════ DRAWER  created.message  [drawer:created.message]  level 3 · opens from [drawer:created]
-↩ back to: The opening message is set once, when the trak is created
+════ PAGE  created.message  [created.message]  level 3
+trail: orkestra-ts-78 › change-2 › created › created.message
 The trak opens on a question, and the plan later turns it into work
 The step that read this first, four entries in, answered it instead of doing its own job.
 
@@ -239,18 +286,21 @@ Excerpt · as written · quiet-emerald-capybara · log.jsonl line 31 · HumanAct
   how: What the person had to type to move it on.
     right, let's design it
 
-════ DRAWER  intent  [drawer:intent]  level 2 · opens from [drawer:change-2] · ← previous [drawer:created] · next → [drawer:names]
-↩ back to: The opening message and the requirements are one section, under one heading everywhere
+════ PAGE  intent  [intent]  level 2 · ← previous [created] · next → [names]
+trail: orkestra-ts-78 › change-2 › intent
 The opening message and the requirements become one section
 Both prompts include `intent.md`. It now carries the message and the requirements under one heading, and dates the message when something was filed after it.
 
 Claims · 3
-  · intent.heading  One heading, `## How this work was asked for`, over both — `## The request` and `## Requirements` were two headings. A step could read the first and never reach the second.  (⇄ 1 tradeoff · 1 file)  → opens [drawer:intent.heading]
-  · intent.lead  "It started as:" renders only when a requirement was filed after the message — The existing `hasRequirements` flag guards the lead-in as well as the list, so no new view key was needed.  (3 files)  → opens [drawer:intent.lead]
-  · intent.reqs  The requirements are introduced in two lines, with no heading of their own — The nine-line explanation under `## Requirements` becomes one sentence. The word stays, in bold, because it is the channel a step files into.  (⇄ 1 tradeoff · 3 files)  → opens [drawer:intent.reqs]
+  · intent.heading  One heading, `## How this work was asked for`, over both — `## The request` and `## Requirements` were two headings. A step could read the first and never reach the second.  (⇄ 1 tradeoff · 1 file)  → opens [intent.heading]
+    preview: code · excerpt
+  · intent.lead  "It started as:" renders only when a requirement was filed after the message — The existing `hasRequirements` flag guards the lead-in as well as the list, so no new view key was needed.  (3 files)  → opens [intent.lead]
+    preview: code · excerpt
+  · intent.reqs  The requirements are introduced in two lines, with no heading of their own — The nine-line explanation under `## Requirements` becomes one sentence. The word stays, in bold, because it is the channel a step files into.  (⇄ 1 tradeoff · 3 files)  → opens [intent.reqs]
+    preview: code · excerpt · excerpt
 
-════ DRAWER  intent.heading  [drawer:intent.heading]  level 3 · opens from [drawer:intent] · next → [drawer:intent.lead]
-↩ back to: The opening message and the requirements become one section
+════ PAGE  intent.heading  [intent.heading]  level 3 · next → [intent.lead]
+trail: orkestra-ts-78 › change-2 › intent › intent.heading
 One heading, `## How this work was asked for`, over both
 `## The request` and `## Requirements` were two headings. A step could read the first and never reach the second.
 
@@ -284,8 +334,8 @@ Files · 1, folded
     src/prompts/templates/intent.md#1:1-18
     src/prompts/templates/intent.md#2:1-14
 
-════ DRAWER  intent.lead  [drawer:intent.lead]  level 3 · opens from [drawer:intent] · ← previous [drawer:intent.heading] · next → [drawer:intent.reqs]
-↩ back to: The opening message and the requirements become one section
+════ PAGE  intent.lead  [intent.lead]  level 3 · ← previous [intent.heading] · next → [intent.reqs]
+trail: orkestra-ts-78 › change-2 › intent › intent.lead
 "It started as:" renders only when a requirement was filed after the message
 The existing `hasRequirements` flag guards the lead-in as well as the list, so no new view key was needed.
 
@@ -307,8 +357,8 @@ Files · 3, folded
   src/workflow/domain/prompt.test.ts
     src/workflow/domain/prompt.test.ts#2:27-33
 
-════ DRAWER  intent.reqs  [drawer:intent.reqs]  level 3 · opens from [drawer:intent] · ← previous [drawer:intent.lead]
-↩ back to: The opening message and the requirements become one section
+════ PAGE  intent.reqs  [intent.reqs]  level 3 · ← previous [intent.lead]
+trail: orkestra-ts-78 › change-2 › intent › intent.reqs
 The requirements are introduced in two lines, with no heading of their own
 The nine-line explanation under `## Requirements` becomes one sentence. The word stays, in bold, because it is the channel a step files into.
 
@@ -349,8 +399,8 @@ Files · 3, folded
     test/e2e/intent.test.ts#2
     test/e2e/intent.test.ts#3
 
-════ DRAWER  names  [drawer:names]  level 2 · opens from [drawer:change-2] · ← previous [drawer:intent] · next → [drawer:change-2.surfaces]
-↩ back to: The opening message and the requirements are one section, under one heading everywhere
+════ PAGE  names  [names]  level 2 · ← previous [intent] · next → [change-2.surfaces]
+trail: orkestra-ts-78 › change-2 › names
 The composer prompt and trak.md use the same heading
 The composer reads the message under the same heading as a step, and the file on disk matches both.
 
@@ -365,12 +415,15 @@ Table
   The headings, and which one each is not.
 
 Claims · 3
-  · names.composer  The composer prompt loses its own `## Request` — It printed the message itself and then included `intent.md`. Now `intent.md` prints it.  (3 files)  → opens [drawer:names.composer]
-  · names.trak  `trak.md` renames `## The request` to match — The file keeps `## Requirements` as a heading of its own, because a person navigates it rather than reading it start to finish.  (▲ 1 risk · 1 plain claim · 2 files)  → opens [drawer:names.trak]
-  · names.system  The system prompt describes `trak.md` the new way — One sentence: `trak.md` "names the work and says how it was asked for".  (1 file)  → opens [drawer:names.system]
+  · names.composer  The composer prompt loses its own `## Request` — It printed the message itself and then included `intent.md`. Now `intent.md` prints it.  (3 files)  → opens [names.composer]
+    preview: code · excerpt
+  · names.trak  `trak.md` renames `## The request` to match — The file keeps `## Requirements` as a heading of its own, because a person navigates it rather than reading it start to finish.  (▲ 1 risk · 1 plain claim · 2 files)  → opens [names.trak]
+    preview: code · excerpt
+  · names.system  The system prompt describes `trak.md` the new way — One sentence: `trak.md` "names the work and says how it was asked for".  (1 file)  → opens [names.system]
+    preview: code · excerpt
 
-════ DRAWER  names.composer  [drawer:names.composer]  level 3 · opens from [drawer:names] · next → [drawer:names.trak]
-↩ back to: The composer prompt and trak.md use the same heading
+════ PAGE  names.composer  [names.composer]  level 3 · next → [names.trak]
+trail: orkestra-ts-78 › change-2 › names › names.composer
 The composer prompt loses its own `## Request`
 It printed the message itself and then included `intent.md`. Now `intent.md` prints it.
 
@@ -390,8 +443,8 @@ Files · 3, folded
   src/workflow/domain/prompt.test.ts
     src/workflow/domain/prompt.test.ts#2:48-55
 
-════ DRAWER  names.trak  [drawer:names.trak]  level 3 · opens from [drawer:names] · ← previous [drawer:names.composer] · next → [drawer:names.system]
-↩ back to: The composer prompt and trak.md use the same heading
+════ PAGE  names.trak  [names.trak]  level 3 · ← previous [names.composer] · next → [names.system]
+trail: orkestra-ts-78 › change-2 › names › names.trak
 `trak.md` renames `## The request` to match
 The file keeps `## Requirements` as a heading of its own, because a person navigates it rather than reading it start to finish.
 
@@ -428,8 +481,8 @@ Files · 2, folded
     src/workflow/domain/projection.test.ts#3
     src/workflow/domain/projection.test.ts#4
 
-════ DRAWER  names.system  [drawer:names.system]  level 3 · opens from [drawer:names] · ← previous [drawer:names.trak]
-↩ back to: The composer prompt and trak.md use the same heading
+════ PAGE  names.system  [names.system]  level 3 · ← previous [names.trak]
+trail: orkestra-ts-78 › change-2 › names › names.system
 The system prompt describes `trak.md` the new way
 One sentence: `trak.md` "names the work and says how it was asked for".
 
@@ -442,8 +495,8 @@ Files · 1, folded
   src/prompts/templates/system.md
     src/prompts/templates/system.md#1
 
-════ DRAWER  change-2.surfaces  [drawer:change-2.surfaces]  level 2 · opens from [drawer:change-2] · ← previous [drawer:names]
-↩ back to: The opening message and the requirements are one section, under one heading everywhere
+════ PAGE  change-2.surfaces  [change-2.surfaces]  level 2 · ← previous [names]
+trail: orkestra-ts-78 › change-2 › change-2.surfaces
 Three prompts and trak.md change; the UI, the API, config and MCP do not
 Every surface the change could reach, including the ones it leaves empty, with the element that makes each one.
 
@@ -465,8 +518,8 @@ Shift
   after
     All three say `## How this work was asked for`. In a prompt, "It started as:" dates the message and the requirements follow in the same section.
 
-════ DRAWER  walkthrough  [drawer:walkthrough]  level 1 · opens from [top] · ← previous [drawer:change-2]
-↩ back to: Open each step's prompt on its own instruction, not the trak's opening message
+════ PAGE  walkthrough  [walkthrough]  level 1 · ← previous [change-2]
+trail: orkestra-ts-78 › walkthrough
 One real trak, quiet-emerald-capybara, before and after
 What it opened with, a timeline from its log, and three of its prompts rendered through the real prompt builder at #78's parent and at #78.
 
@@ -485,16 +538,22 @@ Table
   The trak's log, 10:22 to 11:18. The three prompts rendered below are the first step, the composer's replan at line 27 and step 4.
 
 Flow · 4 steps · a straight line, drawn as Rail
-  Step 1 of 4  m.first  The first step, where the question is also the instruction — The trak was created with one conversational step whose instruction is the opening message itself. Before, the prompt opened on the message and ended on it again, 954 words later, as the instruction. After, the instruction leads and the message follows under its new heading, so the same sentence appears twice, a few lines apart.  → opens [drawer:m.first]
+  START → step 1
+  Step 1 of 4  m.first  The first step, where the question is also the instruction — The trak was created with one conversational step whose instruction is the opening message itself. Before, the prompt opened on the message and ended on it again, 954 words later, as the instruction. After, the instruction leads and the message follows under its new heading, so the same sentence appears twice, a few lines apart.  → opens [m.first]
+    preview: before-after · excerpt
     → step 2  m.composer
-  Step 2 of 4  m.composer  The composer replans, after 2-think-through filed two requirements — The composer's prompt kept the message at the same place, word 282, and only its heading changed. What change 2 does here is fold `## Request` and `## Requirements` into one section, and date the message with "It started as:". Change 1 does not touch the composer.  → opens [drawer:m.composer]
+  Step 2 of 4  m.composer  The composer replans, after 2-think-through filed two requirements — The composer's prompt kept the message at the same place, word 282, and only its heading changed. What change 2 does here is fold `## Request` and `## Requirements` into one section, and date the message with "It started as:". Change 1 does not touch the composer.  → opens [m.composer]
+    preview: before-after · excerpt
     → step 3  m.later
-  Step 3 of 4  m.later  A later step: the ui-prototype step, four entries in — This is the turn that went wrong. Its own instruction sat at word 1,501, after the guidance, the plan and the previous step's document; the question was the first thing in the prompt, under `# The request`. After #78 the instruction is the first thing, and the question follows it, dated by "It started as:".  → opens [drawer:m.later]
+  Step 3 of 4  m.later  A later step: the ui-prototype step, four entries in — This is the turn that went wrong. Its own instruction sat at word 1,501, after the guidance, the plan and the previous step's document; the question was the first thing in the prompt, under `# The request`. After #78 the instruction is the first thing, and the question follows it, dated by "It started as:".  → opens [m.later]
+    preview: before-after · excerpt · excerpt
     → step 4  m.words
-  Step 4 of 4  ≡ MEASURED · m.words  The instruction moved to word 1 in all three prompts — Each prompt rendered at the parent commit and at this one, counting the words before the step’s own instruction.  → opens [drawer:m.words]
+  Step 4 of 4  ≡ MEASURED · m.words  The instruction moved to word 1 in all three prompts — Each prompt rendered at the parent commit and at this one, counting the words before the step’s own instruction.  → opens [m.words]
+    preview: table
+    → END
 
-════ DRAWER  m.first  [drawer:m.first]  level 2 · opens from [drawer:walkthrough] · next → [drawer:m.composer]
-↩ back to: One real trak, quiet-emerald-capybara, before and after
+════ PAGE  m.first  [m.first]  level 2 · next → [m.composer]
+trail: orkestra-ts-78 › walkthrough › m.first
 The first step, where the question is also the instruction
 The trak was created with one conversational step whose instruction is the opening message itself. Before, the prompt opened on the message and ended on it again, 954 words later, as the instruction. After, the instruction leads and the message follows under its new heading, so the same sentence appears twice, a few lines apart.
 
@@ -712,8 +771,8 @@ Before and after
 Excerpt · as written · log.jsonl line 4 · what step 0 filed, under "What happened"
     **No.** The composer cannot pitch a new trak. It was designed and deliberately left unbuilt. […]
 
-════ DRAWER  m.composer  [drawer:m.composer]  level 2 · opens from [drawer:walkthrough] · ← previous [drawer:m.first] · next → [drawer:m.later]
-↩ back to: One real trak, quiet-emerald-capybara, before and after
+════ PAGE  m.composer  [m.composer]  level 2 · ← previous [m.first] · next → [m.later]
+trail: orkestra-ts-78 › walkthrough › m.composer
 The composer replans, after 2-think-through filed two requirements
 The composer's prompt kept the message at the same place, word 282, and only its heading changed. What change 2 does here is fold `## Request` and `## Requirements` into one section, and date the message with "It started as:". Change 1 does not touch the composer.
 
@@ -1538,8 +1597,8 @@ Before and after
 Excerpt · as written · log.jsonl line 27 · the plan it returned
     title: "Let the composer hand work off to a new trak" — six steps, the first a ui-prototype with its own instruction
 
-════ DRAWER  m.later  [drawer:m.later]  level 2 · opens from [drawer:walkthrough] · ← previous [drawer:m.composer] · next → [drawer:m.words]
-↩ back to: One real trak, quiet-emerald-capybara, before and after
+════ PAGE  m.later  [m.later]  level 2 · ← previous [m.composer] · next → [m.words]
+trail: orkestra-ts-78 › walkthrough › m.later
 A later step: the ui-prototype step, four entries in
 This is the turn that went wrong. Its own instruction sat at word 1,501, after the guidance, the plan and the previous step's document; the question was the first thing in the prompt, under `# The request`. After #78 the instruction is the first thing, and the question follows it, dated by "It started as:".
 
@@ -1963,8 +2022,8 @@ Excerpt · as written · log.jsonl line 30 · what step 4 said, with the prompt 
 Excerpt · as written · log.jsonl line 31 · what the person typed
     right, let's design it
 
-════ DRAWER  m.words  [drawer:m.words]  level 2 · opens from [drawer:walkthrough] · ← previous [drawer:m.later]
-↩ back to: One real trak, quiet-emerald-capybara, before and after
+════ PAGE  m.words  [m.words]  level 2 · ← previous [m.later]
+trail: orkestra-ts-78 › walkthrough › m.words
 ≡ MEASURED
 The instruction moved to word 1 in all three prompts
 Each prompt rendered at the parent commit and at this one, counting the words before the step’s own instruction.
@@ -1978,3 +2037,20 @@ Table
   | composer, after two requirements | 1,212 | 1 |
   | `4-ui-prototype` | 1,501 | 1 |
   Words before `# This step`, by `wc -w` over each rendered prompt. One trak, three prompts: a check, not a sample.
+
+════ FILES  [files]  10 files, only the files the record’s hunk ids name: pass --repo for every file the commit changed
+⌂
+├── src/
+│   ├── prompts/templates/
+│   │   ├── composer.md  → names.composer
+│   │   ├── intent.md  → intent.heading, intent.lead, intent.reqs
+│   │   ├── reconsult.md  → names.composer
+│   │   ├── step.md  → step.lead, step.notes
+│   │   └── system.md  → names.system
+│   └── workflow/domain/
+│       ├── projection.test.ts  → names.trak
+│       ├── projection.ts  → names.trak
+│       ├── prompt.test.ts  → step.lead, step.notes, intent.lead, intent.reqs, names.composer
+│       └── prompt.ts  → intent.lead
+└── test/e2e/
+    └── intent.test.ts  → intent.reqs

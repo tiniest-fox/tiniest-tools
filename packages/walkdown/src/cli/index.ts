@@ -1,3 +1,4 @@
+import { audit } from './audit.ts'
 import { build } from './build.ts'
 import { check } from './check.ts'
 import { hunks } from './hunks.ts'
@@ -14,12 +15,17 @@ const HELP = `
                                  is the record valid? with --repo, do its hunk ids resolve,
                                  and which hunks does nothing name (a warning)
   walkdown read <record> [--repo <dir>]
-                                 the record as text, screen by screen: the top page, then
-                                 each drawer that opens from it. With --repo, folded files
+                                 the record as text, screen by screen: the outline, the top
+                                 page, then each page under it. With --repo, folded files
                                  print their counts and numbered lines
   walkdown build <record> --repo <dir> --out <file.html>
                                  one self-contained page of the record, opened from disk
                                  with no network. Refuses a record check --repo refuses
+  walkdown audit <record> --repo <dir> --out <dir>
+                                 build the page into <dir>, open every page in a headless
+                                 browser, and report layout defects, with one PNG per
+                                 figure. Reports; exits 0 on a defect. Needs Chromium:
+                                 npx playwright install chromium
   walkdown reference [--json]    every field of the record format, from the schema
 
   walkdown init <dir>            write the authoring skill into <dir>, and keep it current
@@ -32,7 +38,7 @@ const HELP = `
 
 type Command = (argv: string[]) => void | Promise<void>
 
-const COMMANDS: Record<string, Command> = { hunks, check, read, build, reference, init }
+const COMMANDS: Record<string, Command> = { hunks, check, read, build, audit, reference, init }
 
 export async function run(argv: string[]): Promise<void> {
   const [name, ...rest] = argv

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ClaimKind } from '../record/schema.ts'
 import { codeSpans } from './source.ts'
+import { CodeTerm, Marked } from './terms.tsx'
 
 // Written out whole so Tailwind's scan finds each class.
 export const HUE: Readonly<Record<ClaimKind, string>> = {
@@ -36,7 +37,7 @@ const TINT: Readonly<Record<ClaimKind, { rest: string; hover: string; open: stri
 export const tintOf = (kind: ClaimKind | null): string => (kind === null ? '' : TINT[kind].rest)
 
 /**
- * What the clickable part of a row takes under the pointer and while its drawer is open:
+ * What the clickable part of a row takes under the pointer and while a link has it lit:
  * `raised` on a plain row, the kind's deeper tint on a typed one, since `raised` would
  * lighten a tint rather than mark it.
  */
@@ -48,17 +49,28 @@ export function hoverOf(kind: ClaimKind | null, current: boolean): string {
 /** Inline code in a title, a sentence or a markdown block: mono on the violet tint. */
 export const CODE = 'bg-code-tint px-1.25 py-px font-mono text-[0.84em] font-medium text-code-ink'
 
-/** Text with `code` in it: the code has to read as code at the start of a claim. */
-export function Rich({ text }: { text: string }) {
-  return codeSpans(text).map((span, i) =>
-    span.kind === 'code' ? (
+/**
+ * Text with `code` in it: the code has to read as code at the start of a claim. `marks`
+ * marks the glossary's terms, for a claim's title: a station, a heading or a trail is
+ * never marked, so the caller says.
+ */
+export function Rich({ text, marks = false }: { text: string; marks?: boolean }) {
+  return codeSpans(text).map((span, i) => {
+    if (span.kind === 'text')
+      return <span key={i}>{marks ? <Marked>{span.text}</Marked> : span.text}</span>
+    const code = (
       <code key={i} className={`${CODE} whitespace-nowrap`}>
         {span.text}
       </code>
+    )
+    return marks ? (
+      <CodeTerm key={i} text={span.text}>
+        {code}
+      </CodeTerm>
     ) : (
-      <span key={i}>{span.text}</span>
-    ),
-  )
+      code
+    )
+  })
 }
 
 /** A section's mono label: `CLAIMS · 2`, `FILES · 1`. */

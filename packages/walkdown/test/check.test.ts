@@ -65,6 +65,14 @@ describe('check', () => {
     }
   })
 
+  it('accepts a claim with a title and no line, the central claim included', () => {
+    const folder = withRecord((r) => {
+      delete r.line
+      r.claims.push({ id: 'bare', kind: 'risk', title: 'A title alone' })
+    })
+    assert.deepEqual(messages(folder), [])
+  })
+
   it('accepts the minimal record, and takes its root id from the folder however it is named', () => {
     const folder = withRecord(() => {})
     assert.deepEqual(messages(folder), [])
@@ -91,8 +99,8 @@ describe('check', () => {
       )
     })
     assert.deepEqual(messages(folder).toSorted(), [
-      'index.md:4  kind: not a field here',
-      'index.md:7  axes: not a field here',
+      'index.md:11  axes: not a field here',
+      'index.md:8  kind: not a field here',
       'one.md:12  hunks: not a field here',
       'one.md:14  edges: not a field here',
       'one.md:17  when: not a field here',
@@ -119,7 +127,7 @@ describe('check', () => {
 
   it('refuses a fence whose second word names no figure, and one that says its own `type`', () => {
     assert.deepEqual(messages(withBody('Words.\n\n```yaml tabel\ncolumns: [a]\nrows: []\n```\n')), [
-      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, table, image, flow; a fence of plain `yaml` is prose',
+      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, snippet, table, image, flow; a fence of plain `yaml` is prose',
     ])
     assert.deepEqual(
       messages(withBody('```yaml table\ntype: table\ncolumns: [a]\nrows: []\n```\n')),
@@ -208,17 +216,15 @@ describe('check', () => {
     assert.equal(image.src, 'one/shots/a.png')
   })
 
-  it('refuses the old notes, a claim with no line, a kind that is not one, and a typed central claim', () => {
+  it('refuses the old notes, a kind that is not one, and a typed central claim', () => {
     const folder = withRecord((r) => {
       r.notes = [{ id: 'd', kind: 'decision', on: [], title: 't', body: 'b' }]
-      delete at(r.claims, 0).line
       at(r.claims, 1).kind = 'decision'
       Object.assign(r, { kind: 'risk' })
     })
     assert.deepEqual(messages(folder).toSorted(), [
-      'index.md:4  kind: not a field here',
-      'index.md:7  notes: not a field here',
-      'one/index.md:2  line: Invalid input: expected string, received undefined',
+      'index.md:11  notes: not a field here',
+      'index.md:8  kind: not a field here',
       'two/index.md:2  kind: Invalid option: expected one of "tradeoff"|"open"|"risk"|"breaking"|"measured"',
     ])
   })
@@ -275,7 +281,7 @@ describe('check', () => {
     })
     assert.deepEqual(messages(dup), [
       'two/one.a.md:1  "one.a" is also the id of one/one.a.md',
-      'two/one.a.md:5  code[0]: "a.txt#2:5-3" slices backwards',
+      'two/one.a.md:5  code[0]: "a.txt#2:5-3" slices backwards at 5-3',
     ])
     const image = withRecord((r) => {
       at(r.claims, 0).body = [{ type: 'image', src: 'missing.png', alt: 'a picture' }]
@@ -296,6 +302,52 @@ describe('check', () => {
     const got = messages(rewrite(folder, 'one/one.a.md', '---\ntitle: x\nline: [y\n---\n'))
     assert.equal(got.length, 1)
     assert.match(at(got, 0), /^one\/one\.a\.md:\d+ {2}not YAML: /)
+  })
+})
+
+describe('check, on the header', () => {
+  it('refuses a record with no motivation or after, a PR that is not a link, and a kind that is not one', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          delete r.motivation
+          delete r.after
+          r.pr = '#5043'
+          r.change = 'bugfix'
+        }),
+      ),
+      [
+        'index.md:4  pr: a link, `https://github.com/owner/repo/pull/5043`',
+        'index.md:5  change: Invalid option: expected one of "fix"|"feature"|"refactor"',
+        'index.md:2  motivation: Invalid input: expected string, received undefined',
+        'index.md:2  after: Invalid input: expected string, received undefined',
+      ],
+    )
+  })
+
+  it('refuses a reference in the header that names no claim, at its field', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          r.motivation = 'Because of [claim one](#one).'
+          r.before = 'See [nothing](#gone).'
+        }),
+      ),
+      [
+        'index.md:6  before: "[nothing](#gone)" names no claim in this record: "gone" is not a claim\'s id',
+      ],
+    )
+  })
+
+  it('refuses the header’s fields in a supporting claim', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          Object.assign(at(r.claims, 0), { motivation: 'Why.' })
+        }),
+      ),
+      ["one/index.md:2  motivation: the record's own field: it goes in the root index.md"],
+    )
   })
 })
 
@@ -332,7 +384,7 @@ describe('check, on the folder', () => {
     const folder = withRecord(() => {})
     rewrite(folder, 'one.md', '---\ntitle: s\nline: s\n---\n')
     assert.deepEqual(messages(folder), [
-      'index.md:7  claims[0]: both one.md and one/ are here: a claim is a file or a folder, not both',
+      'index.md:11  claims[0]: both one.md and one/ are here: a claim is a file or a folder, not both',
     ])
   })
 
@@ -370,6 +422,141 @@ describe('check, on the folder', () => {
       'two/index.md:4  claims[1]: `index` is the name of a folder’s own file; no claim can be called that',
       'two/index.md:4  claims[2]: "../one" cannot be a file name: an id has no slash and does not start with a dot',
       'two/index.md:4  claims[3]: "two.a" is already listed, at claims[0]',
+    ])
+  })
+
+  it('refuses `glossary` and `files` as ids: they are the addresses of the page’s own pages', () => {
+    const folder = withRecord(() => {})
+    rewrite(
+      folder,
+      'two/index.md',
+      '---\ntitle: t\nline: t\nclaims: [two.a, glossary, files]\n---\n',
+    )
+    assert.deepEqual(messages(folder), [
+      "two/index.md:4  claims[1]: `#glossary` is the address of the page's own glossary page; no claim can be called that",
+      "two/index.md:4  claims[2]: `#files` is the address of the page's own files page; no claim can be called that",
+    ])
+  })
+})
+
+describe('check, on sections and context', () => {
+  it('accepts sections over rows and context on any claim, the central claim included', () => {
+    const folder = withRecord((r) => {
+      r.context = ['a sync', 'a check']
+      r.sections = [{ heading: 'Second', at: 1 }]
+      const one = at(r.claims, 0)
+      one.context = ['a sync']
+      one.sections = [{ heading: 'Risks', at: 1 }]
+    })
+    assert.deepEqual(messages(folder), [])
+    const loaded = loadRecord(folder)
+    assert.ok(loaded.ok)
+    assert.deepEqual(loaded.record.context, ['a sync', 'a check'])
+    assert.deepEqual(loaded.record.sections, [{ heading: 'Second', at: 1 }])
+    assert.deepEqual(at(loaded.record.claims, 0).sections, [{ heading: 'Risks', at: 1 }])
+  })
+
+  it('refuses a section with no row under it, at the marker, flow steps being no rows', () => {
+    const folder = withRecord((r) => {
+      r.sections = [
+        { heading: 'Empty', at: 0 },
+        { heading: 'Also first', at: 0 },
+        { heading: 'Last', at: 3 },
+      ]
+      r.claims.push({
+        ...flowing({ steps: ['a', 'b'] }),
+        sections: [
+          { heading: 'Steps', at: 0 },
+          { heading: 'Rest', at: 2 },
+        ],
+      })
+    })
+    assert.deepEqual(messages(folder), [
+      'index.md:11  claims[0]: section "Empty" heads no row: no claim is listed under it',
+      'index.md:16  claims[5]: section "Last" heads no row: no claim is listed under it',
+      'f/index.md:5  claims[0]: section "Steps" heads no row: the claims under it are drawn in the body, as flow steps or annotations, not as rows',
+    ])
+  })
+
+  it('refuses context that is not a list of words, and an empty section', () => {
+    const folder = withRecord(() => {})
+    rewrite(
+      folder,
+      'two/index.md',
+      '---\ncontext: a sync\ntitle: t\nline: t\nclaims: [two.a, section: ""]\n---\n',
+    )
+    const said = messages(folder)
+    assert.ok(
+      said.some((m) => m.startsWith('two/index.md:2  context: ')),
+      said.join('\n'),
+    )
+    assert.ok(
+      said.some((m) => m.startsWith('two/index.md:5  claims[1]')),
+      said.join('\n'),
+    )
+  })
+})
+
+const warnings = (folder: string): string[] =>
+  checkRecord(folder)
+    .problems.filter((p) => p.level === 'warning')
+    .map(formatProblem)
+
+describe('check, on the glossary', () => {
+  it('reads glossary.yaml into the record, and accepts terms the prose uses', () => {
+    const folder = withRecord((r) => {
+      r.line = 'A `manual_edit` flag, set on Source Sync.'
+    })
+    rewrite(
+      folder,
+      'glossary.yaml',
+      '- term: manual_edit\n  definition: A flag.\n- term: source sync\n  aliases: [re-sync]\n  definition: Reading a document again.\n',
+    )
+    assert.deepEqual(messages(folder), [])
+    assert.deepEqual(warnings(folder), [])
+    const loaded = loadRecord(folder)
+    assert.ok(loaded.ok)
+    assert.deepEqual(loaded.record.glossary, [
+      { term: 'manual_edit', definition: 'A flag.' },
+      { term: 'source sync', aliases: ['re-sync'], definition: 'Reading a document again.' },
+    ])
+  })
+
+  it('refuses a word two terms claim, at the second, in any case', () => {
+    const folder = withRecord((r) => {
+      r.line = 'The gate and the hold.'
+    })
+    rewrite(
+      folder,
+      'glossary.yaml',
+      '- term: gate\n  definition: One.\n- term: hold\n  aliases: [Gate]\n  definition: Two.\n',
+    )
+    assert.deepEqual(messages(folder), [
+      'glossary.yaml:4  [1].aliases[0]: "Gate" is already claimed by the term "gate"',
+    ])
+  })
+
+  it('warns about a term the prose never uses, a word inside a longer one being no use', () => {
+    const folder = withRecord((r) => {
+      r.line = 'The keys are sorted, and `the key` is code.'
+    })
+    rewrite(folder, 'glossary.yaml', '- term: key\n  definition: A key.\n')
+    assert.deepEqual(messages(folder), [])
+    assert.deepEqual(warnings(folder), [
+      'glossary.yaml:1  [0].term: "key" is never used in the record\'s prose: correct its words or aliases, or take it out',
+    ])
+  })
+
+  it('refuses a glossary that is not a list of terms, and a definition naming no claim', () => {
+    const folder = withRecord(() => {})
+    rewrite(folder, 'glossary.yaml', '- term: A change\n  meaning: x\n')
+    assert.ok(
+      messages(folder).some((m) => m.startsWith('glossary.yaml:2  [0].meaning: not a field here')),
+      messages(folder).join('\n'),
+    )
+    rewrite(folder, 'glossary.yaml', '- term: A change\n  definition: See [it](#nope).\n')
+    assert.deepEqual(messages(folder), [
+      'glossary.yaml:2  [0].definition: "[it](#nope)" names no claim in this record: "nope" is not a claim\'s id',
     ])
   })
 })
@@ -430,6 +617,110 @@ describe('check, on a flow', () => {
     )
   })
 
+  it('accepts label steps, one of which opens a claim that is not a leaf', () => {
+    const folder = withRecord((r) => {
+      const f = flowing({
+        steps: [{ label: 'v = 1', where: 'a.ts:1', claim: 'd' }, 'a', 'b', { label: 'done' }],
+      })
+      const d = f.claims?.[3]
+      if (d !== undefined) d.body = ['More than a leaf.', { type: 'flow', steps: ['e', 'g'] }]
+      if (d !== undefined) d.claims = ['e', 'g'].map((id) => ({ id, title: id, line: id }))
+      r.claims.push(f)
+    })
+    assert.deepEqual(messages(folder), [])
+  })
+
+  it('refuses a label used twice, and a label’s claim that is a step, a leaf or not here', () => {
+    assert.deepEqual(
+      withFlow({
+        steps: [
+          'a',
+          { label: 'a' },
+          'b',
+          { label: 'x', claim: 'b' },
+          { label: 'y', claim: 'c' },
+          { label: 'z', claim: 'nope' },
+        ],
+      }),
+      [
+        'f/index.md:16  steps[1]: "a" is already a step',
+        'f/index.md:19  steps[3].claim: "b" is already in this flow',
+        'f/index.md:21  steps[4].claim: "c" is a leaf, so it has no page to open',
+        'f/index.md:23  steps[5].claim: "nope" is not one of this claim\'s supporting claims',
+      ],
+    )
+  })
+
+  it('accepts spans that nest, share a first or last step, or sit apart', () => {
+    assert.deepEqual(
+      withFlow({
+        steps: ['a', 'b', 'c', 'd'],
+        spans: [
+          { name: 'outer', line: 'held', steps: ['a', 'b', 'c'] },
+          { name: 'inner', steps: ['b', 'c'] },
+          { name: 'last', steps: ['d'] },
+        ],
+      }),
+      [],
+    )
+  })
+
+  it('refuses a span step that is not a step, one named twice, and a name used twice', () => {
+    assert.deepEqual(
+      withFlow({
+        steps: ['a', 'b', 'c'],
+        spans: [
+          { name: 's', steps: ['a', 'd'] },
+          { name: 's', steps: ['b', 'b'] },
+        ],
+      }),
+      [
+        'f/index.md:22  spans[0].steps[1]: "d" is not a step of this flow',
+        'f/index.md:23  spans[1].name: "s" is already a span of this flow',
+        'f/index.md:26  spans[1].steps[1]: "b" is already in this span',
+      ],
+    )
+  })
+
+  it('refuses a span with a gap in reading order, or one holding one side of a fork', () => {
+    assert.deepEqual(
+      withFlow({ steps: ['a', 'b', 'c'], spans: [{ name: 's', steps: ['a', 'c'] }] }),
+      [
+        'f/index.md:20  spans[0].steps: "b" comes between the steps of the span "s" in reading order, so the span has to hold it too',
+      ],
+    )
+    assert.deepEqual(
+      withFlow({
+        steps: ['a', 'b', 'c', 'd'],
+        hops: [
+          { from: 'a', to: 'b', label: 'yes' },
+          { from: 'a', to: 'c', label: 'no' },
+          { from: 'b', to: 'd' },
+          { from: 'c', to: 'd' },
+        ],
+        spans: [{ name: 'yes', steps: ['a', 'b'] }],
+      }),
+      [
+        'f/index.md:32  spans[0].steps: "c" is drawn beside the steps of the span "yes" on the map, so the span has to hold it too',
+      ],
+    )
+  })
+
+  it('refuses spans that partly overlap', () => {
+    assert.deepEqual(
+      withFlow({
+        steps: ['a', 'b', 'c'],
+        spans: [
+          { name: 'one', steps: ['a', 'b'] },
+          { name: 'two', steps: ['b', 'c'] },
+        ],
+      }),
+      [
+        'f/index.md:23  spans[1]: the span "two" partly overlaps "one": one has to hold the other whole, or they share no step',
+      ],
+    )
+  })
+
   it('refuses two flows on one claim', () => {
     const folder = withRecord((r) => {
       const f = flowing({ steps: ['a', 'b'] })
@@ -439,5 +730,19 @@ describe('check, on a flow', () => {
     assert.deepEqual(messages(folder), [
       "f/index.md:19  a claim has at most one flow, and the one at line 13 is this one's",
     ])
+  })
+
+  it('accepts a reference to any claim, and refuses one naming no claim, where it is written', () => {
+    assert.deepEqual(
+      messages(
+        withBody(
+          'See [the other branch](#two.a) and [the top](#r).\n\nThen [nothing](#gone), but not `[code](#gone)`.\n\n```yaml table\ncolumns: [a]\nrows: [["[cell](#nope)"]]\n```\n',
+        ),
+      ),
+      [
+        'one/one.r.md:8  "[nothing](#gone)" names no claim in this record: "gone" is not a claim\'s id',
+        'one/one.r.md:12  rows[0][0]: "[cell](#nope)" names no claim in this record: "nope" is not a claim\'s id',
+      ],
+    )
   })
 })

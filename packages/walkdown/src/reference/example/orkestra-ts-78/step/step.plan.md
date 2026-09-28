@@ -1,7 +1,8 @@
 ---
 # A claim with no supporting claims is one file, named for its id.
 title: The instruction is written into the plan
-line: The composer writes one instruction per step; nothing here changed.
+# `(#step.lead)` names a claim anywhere in the record: a click opens it.
+line: The composer writes one instruction per step, which [the prompt now leads with](#step.lead); nothing here changed.
 ---
 
 ````yaml excerpt

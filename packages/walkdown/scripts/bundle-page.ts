@@ -7,7 +7,8 @@ import { PKG_ROOT } from '../src/lib/paths.ts'
 
 /*
  * Bundles the page into `dist/page/`: one script (React, react-dom and the page) and one
- * stylesheet with the three typefaces inlined. `walkdown build` inlines both into every
+ * stylesheet with the three typefaces inlined, and beside them the probe `walkdown audit`
+ * runs inside a built page. `walkdown build` inlines both into every
  * page it writes. This runs when the package is built and before the tests, never when a
  * page is built, so a walkdown install needs neither esbuild nor Tailwind.
  */
@@ -51,10 +52,10 @@ function fontFaces(): string {
   }).join('\n')
 }
 
-async function bundleScript(): Promise<void> {
+async function bundleScript(entry: string, out: string): Promise<void> {
   await build({
-    entryPoints: [path.join(PAGE, 'main.tsx')],
-    outfile: path.join(OUT, 'page.js'),
+    entryPoints: [entry],
+    outfile: path.join(OUT, out),
     bundle: true,
     minify: true,
     format: 'iife',
@@ -80,5 +81,7 @@ function bundleStyle(): void {
 
 fs.rmSync(OUT, { recursive: true, force: true })
 fs.mkdirSync(OUT, { recursive: true })
-await bundleScript()
+await bundleScript(path.join(PAGE, 'main.tsx'), 'page.js')
+// `walkdown audit` injects this into the page it opened; no built page carries it.
+await bundleScript(path.join(PKG_ROOT, 'src', 'audit', 'probe.ts'), 'audit.js')
 bundleStyle()

@@ -1,14 +1,15 @@
 # GLOSSARY.md
 
 The words walkdown uses, in the record format, the schema's descriptions, `read`'s text,
-the view model and the page. Use these and no others. "Surface", "stage", "element" and
-"item" are no longer walkdown's words.
+the view model and the page. Use these and no others. "Surface", "element" and "item" are
+no longer walkdown's words, and neither is "path" or "view" for a lens.
 
 ## The record
 
 | word | means |
 |---|---|
-| record | one folder: the central claim in its `index.md`, whose header adds `walkdown`, `commit` and `questions`. The folder's name is the central claim's id |
+| record | one folder: the central claim in its `index.md`, whose header adds `walkdown`, `commit`, `questions` and the fields the top page's header draws: `pr`, `change`, `motivation`, `before` and `after`. The folder's name is the central claim's id |
+| change kind | what the whole change is, when it is one of three: `fix`, `feature` or `refactor`, drawn as `bug fix`, `new functionality` or `refactor`. Not a claim's kind |
 | claim file | one claim on disk: a YAML header between `---` lines, then its body as markdown. `<id>.md` for a claim with no supporting claims, `<id>/index.md` for one with them |
 | claim | `id`, `kind`, `title`, `line`, `body`, `code` and `claims`. The only node in the record. Its id is its file or folder name |
 | central claim | the root claim, drawn as the top page |
@@ -16,30 +17,65 @@ the view model and the page. Use these and no others. "Surface", "stage", "eleme
 | kind | what a supporting claim is, when it is one of five: `tradeoff`, `open`, `risk`, `breaking` or `measured` |
 | plain claim | a claim with no kind |
 | typed claim | a claim with a kind |
-| leaf | a claim of a title, a line and at most one markdown block: no figure, no code, no supporting claims |
-| line | the one-sentence blurb under a title. Every claim has one |
+| leaf | a claim of a title, an optional line and at most one markdown block: no figure, no code, no supporting claims |
+| line | the one-sentence blurb under a title. Optional: a claim without one draws its title alone |
 | body | an ordered list of blocks: the markdown under a claim file's header |
 | block | a markdown chunk, or a figure |
-| figure | a block to look at: `before-after`, `shift`, `excerpt`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
+| figure | a block to look at: `before-after`, `shift`, `excerpt`, `snippet`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one |
-| step | a supporting claim a flow names. The first is the start |
+| step | a supporting claim a flow names, or a label step. The first is the start |
+| label step | a flow step that is words rather than a claim, set in mono: a value, or a point the flow passes. Unnumbered, with no address; it opens a claim's page only when it names one. Hops name it by its words |
+| span | a scope over a run of a flow's steps, such as a transaction: a name, an optional short line, and the steps it holds, whole ranks in reading order. Drawn as a box around them; one may sit inside another |
+| reference | a markdown link to `#` and a claim's id, `[words](#id)`, in any markdown of the record. It may name any claim; a click opens that claim's page, or for a leaf the page its row is on |
 | hop | an arrow from one step to another. Left out, the steps are joined in the order listed |
 | loop | a hop back to a step on the way from the start to its source |
+| lens | a named subset of a flow's steps a reader picks: its steps and hops stay lit, the rest fade. Its hops are those it lists, or those its payload's stages take, or with neither every hop with both ends in it. Need not be a connected route; on a fan it names readers, and the start is always lit. A flow with no `lenses` has one, the whole flow |
+| payload | example data followed through a flow: a YAML file beside the claim, named by a lens's `payload`, or the flow's when it has no lenses. At most one per lens |
+| stage | the payload after one step, in the order it passes them. A step taken twice round a loop is two stages, each a pass |
 | code | a claim's hunk ids (`path#n`), drawn as folded files |
 | hunk | a piece of the commit's diff |
+| slice | the part of a hunk an id keeps, over its printed lines: `path#n:12-30`, or ranges in order, `:4-6,9`. Lines left out between ranges are elided, drawn as `⋯` |
+| snippet | a figure of code from the commit, by hunk id: the code after the change, one block per id. Code is never pasted |
+| annotation | a supporting claim tied to a range of a snippet's lines, drawn as its row beside them. A snippet with annotations is an annotated snippet |
+| step code | the code a flow step runs, named in the flow's `code` by step: its `lines`, drawn whole under the step's row, and its key lines |
+| key lines | the one to three lines of a step's code that do the work, drawn in its station on a map |
+| glossary | the record's terms: `glossary.yaml` beside the root `index.md`, a list of entries, each a `term`, its `aliases` and a `definition`. Not this file |
+| term | a word the glossary defines. It matches its own words and its aliases, as whole words in any case, the longest first |
 
 ## The page
 
 | word | means |
 |---|---|
-| claim page | an opened claim: the top page, or a drawer |
+| claim page | an opened claim: the top page, or the page of a claim under it, drawn in place of the page before |
+| header | the top page's fixed head, the same shape on every record: a strip of the change kind, the PR and the commit over the title, then under the line why the change was made and what was so before and after it, a sentence each. Not a claim file's YAML header |
 | claim row | a claim drawn closed, which opens its claim page. A leaf's row shows its markdown in place instead, and a leaf has no page |
 | evidence | the icons and counts on a row: every claim beneath it by kind, then the files its code touches |
-| drawer | a claim page over another |
-| spine | a page shrunk to a 40px strip under a drawer |
-| address | a claim's `id`, printed small |
-| reading order | a flow's steps by rank, ties in the order written, then the supporting claims outside it in the order written. "Step n of N", prev and next, and `read` follow it |
+| preview | a row's page's figures drawn small, right of its text; the claim's code counts as one figure, `code` |
+| lead | the preview's first and largest thumbnail: the page's most telling figure by rank |
+| tile | a smaller thumbnail under the lead; from four figures, a `+n` tile counts the rest |
+| strip | the preview where a row is too narrow for the lead: every figure a small tile under the line |
+| thumbnail | a figure drawn small from its own numbers, with a few letters on its parts where they fit |
+| outline | the record's claim tree beside every page, holding only claims with a page of their own; the page being read is lit in it. On a phone, the `INDEX` menu |
+| trail | the line over a claim page's title: back through the reader's history, the claim's place in the tree, then prev and next through its siblings |
+| section | a heading over some of a page's rows, written `- section: <heading>` among a claim's `claims`; the top page's also label the outline |
+| context | where in the pipeline a claim runs, as a breadcrumb of words over its row and its page's title |
+| lit row | the row of a leaf a link landed on: a leaf has no page, so its address opens the page its row is on |
+| mark | a term's faint dotted underline, on every occurrence in the page's prose. Hover shows its card, a tap does on a phone |
+| card | a term's word, aliases and definition, over the page by a mark, with a link to its entry |
+| glossary page | the auto-page at `#glossary`: each term, its aliases, its definition and the claims that use it |
+| files page | the auto-page at `#files`: every file the commit changed as a drawn tree under a house, each file tagged with the claims that show it |
+| auto-page | a page the outline lists under the claim tree, after a rule, that no claim is: the glossary page and the files page |
+| address | a claim's `id`, printed small; on a built page, also what follows `#` in the page's URL |
+| reading order | a flow's steps by rank, ties in the order written, then the claims its snippets' annotations name, then the supporting claims outside both in the order written. "Step n of N", prev and next, and `read` follow it |
 | rank | a step's longest path from the start, over hops that are not loops |
 | Rail | how a flow with no fork, no join and no loop is drawn: numbered rows on a rule |
 | Split | how any other flow is drawn: a pinned map of stations beside the steps |
-| station | a step's box on Split's map |
+| Fan | how a flow is drawn whose start has a hop to every other step and no other hop, none labelled: the start pinned on the left, its readers as boxed claim rows off one stem |
+| reader | a step of a fan other than its start. Unnumbered, in the order written; a `breaking` reader is one the value damages |
+| station | a step's box on Split's map; 232px wide on a map with code, and as tall as its key lines need |
+| code block | a snippet's or a step's code drawn from one hunk id: the file and its `Ln–m` over the lines, and a `code \| diff` switch |
+| lens strip | the buttons over a flow with lenses, one per lens, the picked one ink-filled |
+| START, END | where a lens begins, at its first step in reading order, and where it ends, after each lit step no lit hop leaves. A fan has no START |
+| flow's bar | the flow's heading, its lens strip and, on a phone, Split's stop bar, pinned while the flow scrolls under it |
+| stage | the payload after one step, drawn under the step's row and before its code: only what changed, the rest folded |
+| pass | one run of a lens: the payload starts the next each time it comes round a loop's hop back. Pass 2 reads on under its band, each step a line back to its first pass and its stage |

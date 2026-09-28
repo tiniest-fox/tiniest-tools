@@ -5,7 +5,8 @@ record of the change, a folder of markdown files with one claim in each; `walkdo
 builds one self-contained page a person walks through. A record is a tree of claims: each
 says something, shows it with markdown and figures, names the code behind it, and opens
 onto the claims that support it. A flow follows a value through some of those claims, and
-is drawn as a numbered rail, or as a map beside the steps when it forks, joins or loops.
+is drawn as a numbered rail, as a map beside the steps when it forks, joins or loops, or
+as a fan when one value reaches many readers.
 A claim can carry a kind — a tradeoff, something left open, a risk, a breaking change or
 a measurement — and a claim small enough to read at a glance shows itself in place. The artifact is called a walkdown; `GLOSSARY.md` has the rest of the words.
 
@@ -18,8 +19,9 @@ commit's diff, and the tool takes the code from git.
 |---|---|
 | `walkdown hunks <commit> --repo <dir>` | the commit's hunks against its first parent, each with the id a record names |
 | `walkdown check <record> [--repo <dir>]` | validates the record and its flows; with a repository, resolves every hunk id and warns about hunks nothing names |
-| `walkdown read <record> [--repo <dir>]` | the record as text: the top page, then each drawer that opens from it, with each flow's steps in reading order |
+| `walkdown read <record> [--repo <dir>]` | the record as text: the outline, the top page, then each page under it, with each flow's steps in reading order, then the glossary and the changed files |
 | `walkdown build <record> --repo <dir> --out <file.html>` | one self-contained page of the record: script, stylesheet, typefaces, images, and the record with the hunks it names, opened from disk with no network. Refuses a record `check --repo` reports errors for |
+| `walkdown audit <record> --repo <dir> --out <dir>` | builds the page into `<dir>`, opens every claim page by its address in headless Chromium at desk width, and reports layout defects the page draws: a hop label or edge under a step box, a hop drawn through a fainter hop's label, stacked arrowheads, markdown shown as punctuation, an empty table header, a code line that wraps, text cut off with nothing to scroll to. One PNG per figure, and per flow one more under each other lens. Reports and exits 0 on a defect; needs `npx playwright install chromium` once |
 | `walkdown reference [--json]` | every field of the record format, generated from the schema. `FORMAT.md` is the same with an annotated example record folder, checked in to skim |
 | `walkdown init <dir>` | writes the authoring skill into `<dir>` and keeps it current on re-runs |
 
@@ -54,4 +56,4 @@ changes; a test fails until it has.
 
 `fixtures/orkestra-ts-78/` is the walkdown of orkestra-ts pull request #78, commit
 `291b2ffe`. `fixtures/orkestra-ts-91/` is invented: a flow that forks, joins
-and loops, with no code, built against this repository (`--repo .`). The tests read both.
+and loops, a fan, label steps and nested spans, with no code, built against this repository (`--repo .`). The tests read both.

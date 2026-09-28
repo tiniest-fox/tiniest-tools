@@ -8,12 +8,14 @@ description: Author a walkdown — an interactive record of a merged change that
 A walkdown is one record of one merged change, checked and built by the `walkdown`
 command. A record is a folder of markdown files, one claim in each: the folder's
 `index.md` is the central claim, drawn as the top page, and every other claim is a
-supporting claim under it, drawn as a row that opens a drawer. Code is never pasted into
+supporting claim under it, drawn as a row that opens its own page. Code is never pasted into
 it: the record names hunks by id, and the tool takes the code from git.
 
 Every field, every figure and an annotated example record folder are in
 `references/format.md`, beside this file. `walkdown reference` prints the same fields
-from the installed tool, so trust it where the two differ.
+from the installed tool, so trust it where the two differ. A proposed shape for each kind
+of change is beside it too: `references/fix.md`, `references/feature.md` and
+`references/refactor.md`.
 
 ## Why a walkdown exists
 
@@ -23,13 +25,28 @@ who may have been hands-off while it was done. One record serves both, and it te
 what someone who had been hands-on would know.
 
 - **Progressive disclosure.** A reader goes only as deep as they need. The top page and
-  the drawers that open from it carry everything important. Each level deeper adds
+  the pages that open from it carry everything important. Each level deeper adds
   specifics, and never teaches something critical that belonged higher up.
-- **Figures over prose.** Draw whatever can be drawn, in the simplest figure that carries
-  it: everything that needs conveying and nothing extra. A `shift` for what the change
+- **Figures over prose, and few of them.** Draw what prose would carry worse, in the
+  simplest figure that carries it: everything that needs conveying and nothing extra. A
+  `shift` for what the change
   moved, a `before-after` for one text as it was and as it is, an `excerpt` for source
-  text with its provenance, a `table` for things to compare, an `image` for a screenshot
-  or a drawing, a `flow` for a value followed through steps.
+  text with its provenance, a `snippet` for the code doing the work, by hunk id and with
+  claims beside its lines, a `table` for things to compare, an `image` for a screenshot
+  or a drawing, a `flow` for a value followed through steps, with each step's code.
+- **About three figures in a record.** The header on the top page does not count. A
+  record with many figures shows off the format rather than explaining the change: the
+  reader cannot tell which one matters. Lenses, payloads, spans and the rest stay unused
+  unless the explanation needs them. Past three, each figure has to earn its place.
+- **The telling figure goes on the top page.** One figure explains the change better
+  than any other, often a flow with `before` and `after` lenses. It goes in full in the
+  central claim's body, so it is on the first screen with nothing to click. The header
+  already carries the motivation and a sentence each of before and after, as a pull
+  request does, so the body is for what goes deeper.
+- **Lists as lists.** Where a paragraph lists things, such as the surfaces a change
+  touches or the cases a guard covers, write them as a bulleted list, one to a line. This
+  holds in any markdown: a body, a claim's `line`, a caption, a table cell. `check` does
+  not look for it, so catch it while you draft.
 - **Concrete examples, threaded into figures.** A traced API call, the value at each step
   of a flow, realistic rows in a table, the UI with realistic data. Gather real data when
   it is reasonable to get; a subagent can fetch it while you write. A synthetic example
@@ -72,16 +89,84 @@ central claim's `questions:`. The page never shows it; the crit reads it.
 
 Propose the tree of claims, with the same wait. One record covers one merged commit.
 
+Start from the reference for the change's kind: `references/fix.md`,
+`references/feature.md` or `references/refactor.md`, the same kind as the central claim's
+`change`. Each proposes a shape; bend it to the change. A change that is none of the three,
+or that one of them fits badly, takes its own shape from the agreed questions and leaves
+`change` out if it is none of them.
+
+First work out what the reader already knows of the area and what they do not: the
+grounding the rest of the shape is written against. It decides which claims need
+`context` and which words go in the glossary. It is yours to work out for each record,
+not a file to keep.
+
+Propose the shape as a markdown outline in chat, before writing any file: the telling
+figure and its type, the top page's sections, each claim's title with its kind, figure
+type and `context` where it has one, the hunks and line ranges each code form draws, and
+the terms the glossary will define. Add a mermaid sketch where a flow's steps and forks
+are easier to agree as a picture.
+
 - Each independent change in the commit is a top-level claim, and the central claim says
   why they shipped together.
 - A value followed through steps is a flow: its steps are its claim's own supporting
-  claims.
+  claims, or labels for a point no claim is about. One value read in many places is a
+  flow too, from a label such as `manual_edit = true` to each reader, and draws as a fan;
+  a reader it breaks is a `breaking` claim.
+- Inputs traced through a flow are lenses and payloads on the flow, not a table beside
+  it. A lens names the steps one case takes (`CRLF edit`, `what broke`) and the reader
+  picks it above the flow. Where a fork rejoins and the case took one side, give the lens
+  its `hops` too, or a payload, whose stages say which hops it took. A payload is the data that case carries, stage by stage, in a
+  YAML file beside the claim that the lens names; the page diffs each stage against the
+  one before it. Under a lens the page draws only that lens's steps, each with its stage
+  under its row, so a step one case never reaches belongs to another lens. Keep a stage
+  at every lit step the payload passes, a second pass round a loop included: the reader
+  scrolls on into it.
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a
   claim with that `kind`, placed in the tree where it applies.
 - Everything else is claims under claims.
+- A claim that leans on one elsewhere in the tree names it rather than retelling it: a
+  link to `#` and its id, `[the size guard](#guard.size)`, in any markdown, opens it.
 
 Titles state the answer, not the question: "The step prompt opens on its own
 instruction", not "What changed in step.md".
+
+Every row orients its reader. The reader knows the codebase at a high level and may know
+parts of it deeply, but assume they have only a passing familiarity with the area this
+change touches: they know it exists, not how it works or why it is built that way. A row's title and `line` say, at a glance, why it is worth
+opening (a side effect, something that breaks) and how it bears on the change, not only
+what the code does. "Offloaded text keeps its storage key" says what the code does; its
+row also has to say that without it, every save of a large document would still be marked
+as an edit. Write plain technical English, with no term the reader would have to look up
+unless the record says what it means.
+
+`line` may be left out where the title says all there is: an item in a list of cases, a
+file that is only renamed. A claim with a title alone, and no body, code or supporting
+claims, draws as one row that opens nothing and keeps its kind. A row that opens a page
+keeps its line, since that is where it says why it is worth opening.
+
+Never trade clarity for brevity. A few more words that say where something runs and why
+it exists cost the reader far less than a terse phrase they can only decode by already
+knowing the mechanism.
+
+Wherever the area is not obvious to someone new to it, give context: a claim's `context`
+names where its code runs in the pipeline, as a breadcrumb of a few short parts
+(`[document sync, checking whether content changed]`), not its direct caller. The page
+draws it over the row and over the claim's page. `check` does not look for it, so give it
+while you draft.
+
+A page with many rows can group them under headings: a `- section: <heading>` item in a
+claim's `claims` heads the rows listed after it. The top page's sections also label the
+outline a reader moves around the record by, so name them for what a reader looks for.
+A section heads rows only, never the body or a flow's steps.
+
+Words this area uses that a reader new to it would not know go in the record's glossary:
+`glossary.yaml` beside the root `index.md`, a list of terms, each with the `aliases` the
+prose also writes it as and a `definition` of a sentence or two. The page dots every
+occurrence of a term in its prose, shows the definition on hover, and lists each term on
+a glossary page with the claims that use it. Only the term and its aliases match, never a
+looser form, so list each inflection the prose uses (`envelope`, `envelopes`). `check`
+refuses a word two terms claim and warns about a term the prose never uses. Define the
+words of this change, not the codebase's everyday ones.
 
 Put a record at `walkdowns/YYYY-MM-DD/<id>/`, dated by the merge, unless the person or
 your other instructions say otherwise. The folder's name is the central claim's id, so
@@ -97,14 +182,19 @@ unnamed hunk is a part of the change the record does not account for.
 ### 5. Crit
 
 Hand the record to a subagent that did not write it. It reads the output of
-`walkdown read <record> --repo <dir>` — the record as text, page by page, each page
-headed with its level — and answers the agreed questions in two passes:
+`walkdown read <record> --repo <dir>` — the record as text: its outline, then page by
+page, each page headed with its level and its context printed as `where:`, then the
+glossary and the changed files — and answers the agreed questions in two passes:
 
-1. From the pages at levels 0 and 1 only: the top page and the drawers that open from it.
+1. From the pages at levels 0 and 1 only: the top page and the pages that open from it.
 2. From the whole record.
 
 A key question it can answer only in the second pass is buried: move what answers it
-higher up. Then fix whatever the crit got wrong or could not answer, and run `check`
+higher up. The crit also flags every row, at any level, that does not say why it is worth
+opening and how it bears on the change, that leans on a term the reader would have to look
+up and the glossary does not define, that reads only to someone who already knows the mechanism, or that lacks context where its area is not obvious to someone new to it. It flags a
+top-page section whose heading does not say what a reader would look for under it.
+Rewrite each row and heading it flags. Then fix whatever the crit got wrong or could not answer, and run `check`
 again.
 
 ### 6. The person's review

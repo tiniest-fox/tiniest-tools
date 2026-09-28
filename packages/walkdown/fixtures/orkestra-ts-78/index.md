@@ -13,6 +13,17 @@
 # `m.words` (measured, its figures made up) and `names.break` (breaking).
 walkdown: 1
 commit: 291b2ffe9919e661da2b06ae1240ef0555499e7d
+pr: https://github.com/tiniest-fox/orkestra-ts/pull/78
+change: fix
+motivation: >-
+  In quiet-emerald-capybara the trak opened on a question, and the ui-prototype step
+  answered the question instead of doing its own job.
+before: >-
+  A step's prompt opened on the trak's opening message; its instruction sat about 1,900
+  words down.
+after: >-
+  A step's prompt opens on `# This step` and its instruction; the opening message follows
+  as where the work started.
 title: Open each step's prompt on its own instruction, not the trak's opening message
 line: "Two related but independent changes, shipped together because both answer one run: the reordering puts the step's job first, and the renamed heading makes the message read as where the work started rather than as the question on the table."
 questions:

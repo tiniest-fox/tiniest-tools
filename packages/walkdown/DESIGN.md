@@ -97,7 +97,9 @@ Coral is walkdown's one brand colour. At 2.3:1 on white it is a fill or a mark, 
 text.
 
 - **May appear:** the brand square, the corner tab over the headline, the current hop,
-  the `here` marker.
+  the `here` marker, and, once the reader has scrolled into a lens's second pass, the
+  loop hop it came round by at 3px, the `pass 2` tag on the station being read, and the
+  pass on the phone stop bar's caption.
 - **Must not appear:** as text in `coral` (use `coral-text`, 4.7:1); on links, which stay
   ink; as the mark of something that opens, which is a chevron.
 
@@ -124,8 +126,8 @@ use `list` only in a row's evidence.
 
 - A hue colours only the icon (`text-tradeoff`) and the row's tint. Never text.
 - A kind's word stays ink.
-- A tint is 4% of the hue over the ground. Under the pointer, and while its drawer is
-  open, a typed row deepens to 7% rather than taking `raised`. `muted` was darkened to
+- A tint is 4% of the hue over the ground. Under the pointer, and while a link has it
+  lit, a typed row deepens to 7% rather than taking `raised`. `muted` was darkened to
   `#6e6e6e` so it clears 4.5:1 on the deepest of those, breaking's hover (4.6:1).
   `test/theme.test.ts` checks every kind at both. Tints recompute from the hue in dark
   through `color-mix`.
@@ -139,13 +141,11 @@ its Lucide icon; nothing else on the page draws an icon.
 
 | name | Lucide icon | where | size |
 |---|---|---|---|
-| the five claim kinds | see [Claim kinds](#claim-kinds) | a typed row's address, a row's evidence, a typed drawer's head, a spine | 14px, 13px on a spine |
-| `plain` | `list` | plain claims in a row's evidence and a spine's | 14px, 13px on a spine |
-| `page` | `file` | a claim's and a spine's file count | 13px |
-| `chevron` | `chevron-right` | what opens: right for a claim's drawer; turned down for a closed leaf and up for an open one | 14px |
-| `prev`, `next` | `arrow-left`, `arrow-right` | a drawer's header | 14px |
-| `close` | `x` | a drawer's header | 14px |
-| `home` | `house` | the top page's spine, in place of a level number | 14px |
+| the five claim kinds | see [Claim kinds](#claim-kinds) | a typed row's address, a row's evidence, over a typed claim page's title | 14px |
+| `plain` | `list` | plain claims in a row's evidence | 14px |
+| `page` | `file` | a claim's file count | 13px |
+| `chevron` | `chevron-right` | what opens: right for a claim's page; turned down for a closed leaf, an outline branch or the phone's `INDEX` shut, and up once open | 14px, 11px in the outline, 12px on `INDEX` |
+| `prev`, `next` | `arrow-left`, `arrow-right` | the trail's back, prev and next, and the prev and next cells at a page's foot | 12px |
 | `hop`, `join`, `loop` | `arrow-down`, `merge`, `undo-2` | where a Split step goes next: on, into a join, back | 11px |
 | `branch` | `corner-down-right` | the branch label a Split step is reached by | 11px |
 | `expand`, `collapse` | `maximize-2`, `minimize-2` | the map's corner, opening it out over the page | 14px |
@@ -154,62 +154,154 @@ its Lucide icon; nothing else on the page draws an icon.
 ## Addressable tags
 
 Every claim is tagged with its `id`, the one the author wrote (`step.lead`), quietly, in
-small mono (`text-tag`): on its row, on its step in a flow, over the top page's title and
-in a drawer's header. Positional tags (`C1.S2.a`) are gone: they moved when the record was reordered.
+small mono (`text-tag`): on its row, on its step in a flow, over the top page's title, at
+the end of a claim page's trail and in the outline. It is also the page's address:
+`#step.lead`. Positional tags (`C1.S2.a`) are gone: they moved when the record was reordered.
 
 ## The claim page
 
-Every opened claim is a claim page (`src/page/page.tsx`): the top page, or a drawer. The
-words are in `GLOSSARY.md`. From the top:
+Every opened claim is a claim page (`src/page/page.tsx`): the top page, or the page of a
+claim under it, drawn in the column beside the [outline](#the-outline) in place of the
+page before. The words are in `GLOSSARY.md`. From the top:
 
-1. The address, then the serif title (`text-title` on the top page, `text-title-phone` in
-   a drawer) and the line in `text-sentence`.
+1. On the top page the header's strip; on any other page its [trail](#the-outline). Then
+   the claim's context, if it has one, a typed claim's kind, the serif title
+   (`text-title`, `text-title-phone` on a phone) and the line in `text-sentence`. The line
+   is markdown, lists included, wherever it is drawn: on the page, a row, or a step. On
+   the top page the header's rows follow the line (see below).
 2. The body, block by block in the order written: markdown and figures, `gap-6` apart.
    Each keeps to `max-w-measure` except a Split flow.
-3. The supporting claims that are not steps of the flow, as claim rows under a mono label:
-   `CLAIMS · n`, or `NOT IN THE FLOW · n` when the body has a flow. Typed and plain rows
-   sit together in the order written.
-4. `FILES · n` (see [The drawer stack](#the-drawer-stack)).
-5. In a drawer, the prev and next cells.
+3. The supporting claims that are not steps of the flow, as claim rows, typed and plain
+   together in the order written. On a page with no sections they sit under a mono label,
+   `CLAIMS · n`, or `NOT IN THE FLOW · n` when the body has a flow. On a page with
+   sections each **section heading** is sans semibold `text-lead`, `mb-3`, with 48px
+   above it and no rule, and the rows it heads sit under it in their own ruled list; rows
+   before the first heading have none, and there is no label. Sections head rows only,
+   never the body or a flow. One column on every page: two columns were left for another
+   day. Settled in the orientation round.
+4. `FILES · n`, folded (`src/page/evidence.tsx`).
+5. Below the top page, the prev and next cells: the neighbours under the same parent, each
+   by its address and title.
 
-**A claim row** is a button the full width of the measure on a hairline `border-t`: a
-typed claim's kind, its address, a semibold title, its line, its evidence, and a chevron.
-Hover and the row whose drawer is open sit on `raised`, or a typed row's deeper tint.
+**Context** says where in the pipeline a claim runs, as a breadcrumb: mono in muted, `›`
+between the parts, the last part in ink. Over a row it is `text-tag` and runs the row's
+full width, over the text and the preview both, because it is often long; over a page's
+title it is `text-meta`, and on the top page it sits under the header's strip. It is a
+line of words, not a figure, and does not count against the figure budget. Settled in the
+orientation round.
+
+**The header** is the top page's fixed head, the same shape on every record, so a reader
+arriving from the pull request finds what the change is, where it was merged and why in
+one place, and the body under it is free for the one figure that tells the change
+(`src/page/header.tsx`). Squared and ruled like a drawing's title block, with no tint. It
+was drawn at build, not settled in a design round.
+
+- **The strip** over the title, mono `text-tag` in muted on the address's `border-b`
+  hairline: the address left; right, the change kind in ink inside a 1px `rule-strong`
+  box, the PR as its number (`#5043`), and the commit's first seven characters, its full
+  SHA in the tooltip. PR and commit are ink links with a `rule-strong` underline; the
+  commit links only where the PR is on GitHub. A record with no change kind draws no box.
+- **The rows** under the line, `mt-6`, as a two-column list on `rule` hairlines across the
+  measure: a label column (`Why`, `Before`, `After` in muted `text-label`, 80px, 60px on a
+  phone), then the text. `Why` is in `text-sentence`; `Before` and `After` in
+  `text-small`, a sentence each, so they read as a summary and not as a `shift`, whose
+  sand stays that figure's alone.
+
+**A claim row** is a button the full width of the measure on a hairline `border-t`: its
+context, then a typed claim's kind, its address, a semibold title, its line, its
+evidence, then its preview, then a chevron. Hover sits on `raised`, or a typed row's
+deeper tint. **The lit row** is the leaf a link landed on (a leaf has no page, so its
+address opens the page its row is on): it takes the hover's ground, and a 2px ink bar
+inside its left edge, and the page scrolls it to the middle of the window. It is one component (`ClaimRow`, `src/page/row.tsx`) wherever a
+claim is drawn: a page's rows, Rail's steps, a fan's readers and Split's column. Each place
+keeps its own frame around it; map stations are not rows. Settled in the claim-row round
+(`.atelier/2026-09/claim-row/2026-09-26-final/lead-and-strip.tsx`). The chevron is the
+only open affordance, in every place: right for a page, down for a leaf, none for a
+leaf with nothing to show.
+
+**The preview** is the page's figures drawn small, right of the text. The **lead** is
+144×92, the page's most telling figure by rank: flow, before-after, shift, code,
+excerpt, image, table. The rest follow in the order the page draws them, the claim's
+code last, as 70×46 **tiles** under the lead, 4px apart. Three figures in all; from four,
+a hairline `+n` tile in muted `text-tag` takes the second tile's place. A row whose page
+has no figure has no preview, and its text takes the width. The row is its own container:
+under `@md` (448px) the lead gives way to the **strip**, every figure a 44×30 tile under
+the line and before the evidence, as a 390px phone draws it, and so does a fan's reader or
+a narrow column. `read` prints the desk's preview, `preview: flow · table · +2`.
+
+**A thumbnail** (`src/page/thumb.tsx`) is a 1px `rule` box on `ground`, drawn from the
+figure's own numbers, as the thumbnails round settled it
+(`.atelier/2026-09/thumbnails/2026-09-26-final/lettered-v2.tsx`). A part carries up to six
+letters in 7px mono, ink or muted, wherever its box holds them, and none where it does not.
+
+- **Flow:** its real steps, hops, forks, loops and spans, compact and centred, ranks at
+  most 22px apart. Split takes its lanes and ranks from the map's layout; Rail is squares
+  on a rule; a fan is its start left of its readers. Boxes are 1px ink; a loop is dashed
+  `rule-strong`; a span is a 1px ink box; a breaking reader and the edge into it take the
+  breaking tint and hue. A step's letters are its address's last dotted part.
+- **Table:** columns as wide as their longest cell (60 characters at most), every cell a
+  `rule-strong` bar as long as its text, rows at most 6px, headings cut in muted uppercase.
+- **Before-after:** two hairline panes with each side's byte count over it when its
+  whitespace is shown, the real text, and a changed stretch in the side's hue. **Excerpt**
+  is one such pane on `raised`; **shift** two, After on the sand tint with no edge.
+  Too narrow to read, a line is a bar as long as it.
+- **Code:** a row per file, its letters, then one bar growing with the square root of its
+  changed lines, added then removed, in `added-bg` and `removed-bg` outlined in the hues
+  at 60%. A file's letters are its base name less the words every file of the claim
+  starts or ends with, cut to six; files that still collide take three letters of their
+  nearest differing directory (`sys/docume`), or their words' initials in one directory.
+- **Image:** the image itself, shrunk to fit.
+
+A thumbnail carries `data-thumb`, never `data-figure`, which `walkdown audit` shoots.
 
 **Evidence** counts every claim beneath the row, at any depth, by kind: one icon per kind
 in its hue, in the order of [Claim kinds](#claim-kinds) with plain last, and a number only
 when a kind appears more than once. The count of files the claim's own code touches comes
 last. The strip is named, "evidence", only in its tooltip.
 
-**A leaf** is a claim of a title, a line and at most one markdown block, with no figure,
-no code and no supporting claims. It is still a row, but it opens no drawer and has no
-page: its chevron points down, and a click shows its markdown under the row, in
+**A leaf** is a claim of a title, an optional line and at most one markdown block, with no figure,
+no code and no supporting claims. It is still a row, but it has no page: its chevron points down, and a click shows its markdown under the row, in
 `text-small`, inside the row's tint; the chevron then points up. Every leaf starts closed,
 whatever its kind. A leaf with no markdown has nothing to show: its row is text with no
-chevron. The rule follows the claim's shape, so a hunk added to a leaf makes it open a
-drawer. Prev and next in a drawer skip leaves.
+chevron. A claim with no line draws its title with nothing under it, so a claim of a title
+alone is a row of its address and title that opens nothing, on its kind's tint with its
+icon and word. The rule follows the claim's shape, so a hunk added to a leaf gives it a
+page. Prev and next skip leaves, and so does the outline.
 
 ## Flow
 
-A flow figure draws its steps as claim rows inside the flow, under `FLOW · n steps`,
-numbered in reading order: rank, then the order `steps` lists them. The view model works
+A flow figure draws its steps as claim rows inside the flow, under `FLOW · n steps`
+(`· n labels` after it when it has label steps), numbered in reading order: rank, then the
+order `steps` lists them. A **label step** is words, not a claim: mono `text-code` in ink,
+its where-from line under it in muted `text-where`, and no number, address, kind or
+evidence. It opens nothing unless it names a claim; then it is a button with the claim's
+id in muted `text-tag` under it and a chevron, and takes `raised` under the pointer as a
+plain row does. The view model works
 out the order, the ranks and the loops, so `read` prints the same numbers. Settled in the
 flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and built in
 `src/page/flow.tsx`, with the map's geometry in `src/page/map.ts`.
 
 **Rail** draws a flow with no fork, no join and no loop. Each step is a claim row, typed
 or leaf as any row is, beside a numbered square (`border-rule-strong`, `text-tag`) on one
-vertical `rule-strong` rule. It keeps to the measure.
+vertical `rule-strong` rule. A label step sits on the rule beside an 8px hollow square
+instead, with no number. It keeps to the measure.
 
 **Split** draws anything else, across `max-w-wide`:
 
-- **The map** is pinned (`sticky top-4`) in a 420px window as tall as the page or drawer
-  less 32px, `border-rule`. Stations are 168×64, 28px apart across and 30px down: lanes
-  across, ranks down, a step outside every fork centred over the lanes. A station holds
-  its number and address in `text-tag` and two lines of title in `text-meta`. Hops are
-  1px `rule-strong` with an arrowhead; the hops touching the step being read are 1.5px
-  ink. A loop is dashed and runs up the left edge outside the lanes. A branch label sits
-  on its hop in muted `text-tag` on the ground.
+- **The map** is pinned 16px under the flow's bar (see [Lenses and
+  payloads](#lenses-and-payloads)) in a 420px window as tall as the window, less
+  the bar and 32px, or as the map and its 24px buffer when that is shorter, `border-rule`; 540px
+  when its stations carry code (see [Code](#code)).
+  Stations are 168×64, 28px apart across and 30px down, and a rank is as tall as its
+  tallest station: lanes across, ranks down, a step
+  outside every fork, and outside every rank a hop skips, centred over the lanes. A
+  station holds its number and address in `text-tag` and two lines of title in
+  `text-meta`; a label step's station has no address, only its words in mono `text-tag`,
+  up to three lines. Hops are 1px `rule-strong` with an arrowhead, one where hops join; the
+  hops touching the step being read are 1.5px ink. A hop that skips a rank runs down a
+  lane clear of the steps it passes, or a channel right of them all, never behind a
+  station. A loop is dashed and runs up the left edge outside the lanes, its label left
+  of it. A branch label sits on its hop in muted `text-tag` on the ground.
 - **The step being read** is the last whose top has passed a line a third of the way down
   the window. Its station is ink-filled with ground text, not coral; its step in the
   column has a 2px ink rule down its left, and the other steps fade to 45%.
@@ -217,63 +309,234 @@ vertical `rule-strong` rule. It keeps to the measure.
   24px past its edge on every side (the left edge also makes room for the loops); an axis
   the map fits along does not pan and sits centred. **Locate** (bottom-right, shown only
   when the map does not fit) centres the step being read. **Expand** (top-right) opens the
-  map over the whole page, or the whole drawer under its header; a station click there
+  map over the whole window; a station click there
   closes it and scrolls.
-- **A step** in the column reads `Step n of N · address`, with a typed step's kind
-  before the address, the branch label it is reached by, then its title, line, evidence
-  and `Open ›`, then where it goes next: `to step n`, `back to step n` for a loop, with
-  the hop's label in ink. A typed step sits on its kind's tint whole. A leaf step reads
-  `Show ⌄` and `Hide ⌃` where others read `Open ›`, and its markdown opens under it in
-  the column. Stations and the stop bar carry no kind.
+- **A step** in the column is the claim row with no inset of its own, its address line
+  reading `Step n of N · kind · address` and then the branch label it is reached by,
+  then where it goes next: `to step n`, `back to step n` for a loop, with the hop's label
+  in ink, and a hop to a label step names the label. A label step in the column has no
+  `Step n of N` line, only the branch it is reached by, if any. A typed step sits on its
+  kind's tint whole. A leaf step's markdown opens under it in the column. Stations and
+  the stop bar carry no kind.
 - **On a phone** — the flow's own box under 640px, not the viewport — the map gives way to
-  a stop bar pinned over the column: a square per step, dashed for a step off the main
-  line, ink-filled for the one being read, and `n of N · address` under it.
+  a stop bar pinned over the column in the flow's bar: a square per step, dashed for a
+  step off the main line, ink-filled for the one being read, and `n of N · address` under
+  it.
 
-## The drawer stack
+**A span** is a scope some steps run inside, such as a transaction: a 1px solid `ink` box
+around the steps it holds, with no fill. Settled in the spans round
+(`.atelier/2026-09/flow-spans/2026-09-26-final/frame.tsx`) and built in
+`src/page/span.tsx`, with the map's boxes in `src/page/map.ts`. It holds a run of whole
+ranks, so a box never encloses a step it does not hold; `check` refuses a span with a gap,
+one holding one side of a fork, and two spans that partly overlap.
 
-Settled in the drawer round (`.atelier/2026-09/drawer-stack/2026-09-24-final/spines-v2.tsx`)
-and built in `src/page/page.tsx`. A claim opens a drawer from the right, and drawers stack.
+- **The tab** breaks the box's top edge 8px in, on `ground`: the name in ink mono
+  `text-tag`, then `· line` in muted. The line is cut with an ellipsis first, then the
+  name.
+- **Rail and Split's column.** The box encloses whole steps, Rail's squares included, and
+  Rail's one rule runs straight through it. A step where a span opens keeps 24px above it
+  for the tab; one where a span closes keeps 8px below it. Every step keeps one left edge
+  however many boxes hold it.
+- **Nesting.** A span may sit inside another, 8px in, with its own tab, and the two may
+  share a first or last step: tops 24px apart, bottoms 8px apart, inner above outer.
+- **The map.** An outline box behind the span's stations, 6px further out per level so
+  two lanes and their boxes fit the 420px window. Its tab shows the name only, cut short
+  before the hops into the span's first rank. Room opens between ranks: 18px above a rank
+  for each span that opens on it, 10px below one for each that closes; hops turn and put
+  their labels in the plain 30px between. Loops and skip channels run outside every box.
+- **The phone stop bar.** A box around the span's squares inside the bar, and a line
+  under the caption, `in transaction › Document#save`, naming the spans that hold the
+  step being read.
+- **A fan with spans** draws as Split; a fan draws no span.
 
-- **Spines.** Every level beneath the top drawer, the top page included, is a vertical
-  spine `w-spine` (40px) wide. From top to bottom it holds the level number (a `home` icon
-  for the top page), a typed claim's kind icon, then the address and title set
-  vertically, then the evidence of the row that opened it. Clicking a spine closes every drawer above it.
-- **Width.** `shown = min(depth, max(1, floor((viewport − 640) / 40)))` and
-  `drawer = viewport − shown × 40` (`src/page/stack.ts`). The oldest spines drop first. The
-  newest always stays, even if that puts the drawer under 640px, so a phone keeps one
-  spine beside the drawer. A dropped level shows nothing.
-- **Look.** Spines sit on `bg-spine`, and each older one is mixed a further 0.8% toward
-  black, up to 20%. Hover is `bg-spine-hover` and solid, never translucent. A hairline
-  sits between spines, but not between the newest spine and the drawer, because the
-  drawer's `border-rule-strong` edge and `shadow-drawer` already divide them. The back
-  spine's level number is ink and every other one is muted. Nothing else marks it.
-- **Header.** A row 48px high holding the address in `text-tag`, then `prev` and `next`
-  through the claims of the page it opens from, in reading order, a hairline, and `close`. `close` closes
-  only this drawer. On a phone the header keeps `close` only.
-- **Body.** A [claim page](#the-claim-page), then prev and next cells at the foot, each
-  showing the neighbour's address and title.
-- **The current row.** The row or Rail step whose drawer is open sits on `raised`, or on a
-  typed row's deeper tint.
-- **A typed drawer** shows its kind's icon and mono word over its title.
+**Fan** draws a flow whose start has a hop to every other step, with no other hop and no
+hop labelled: one value and everything that reads it. Settled in the fan round
+(`.atelier/2026-09/fan-out/2026-09-25-final/pinned-fan.tsx`) and built in
+`src/page/fan.tsx`. It keeps to the measure and has no `FLOW ·` label.
+
+- **The start** is boxed in a 224px column (`w-56`, `border-rule`), a label step as above
+  or the start's claim row, and pinned (`sticky top-4`) while the readers scroll past.
+  Its edge leaves level with the first reader's, 21px down, so the two form one line.
+- **The readers** are the other steps in the order written, unnumbered, with no count.
+  Each is the page's claim row, or a label, in its own 1px `rule` box, 8px apart, off
+  one 1px `rule-strong` stem that runs from the first reader's edge to the last's. An
+  edge meets a box 21px down, level with the address line.
+- **A damaged reader** is a `breaking` claim: its row takes the breaking tint and icon as
+  any typed row does, and the edge into it is drawn in the breaking hue. Every other
+  edge, and the edge into a risk or open reader, is `rule-strong`.
+- **On a phone** — the fan's own box under `@xl` (576px) — the start gives way to a
+  one-line bar pinned over the readers (`border-rule` under it): the value, or a claim
+  start's title, truncated, with no where-from. The bar does what the box does. A start
+  that opens a page (a label with a `claim`, or a claim row) makes the bar a button with
+  a right chevron that opens it. The bar sits on ground, or on a typed start's tint, and
+  under the pointer and while a link has it lit it takes `raised` on a plain start and
+  the kind's deeper tint on a typed one, as a claim row does. A leaf start's bar has a
+  down chevron and shows its markdown under the bar, where it scrolls with the readers
+  rather than pinning, and the chevron turns up. A label
+  that opens nothing, or a leaf with no markdown, is text with no chevron. The readers keep
+  their boxes and stem down the left.
+
+### Lenses and payloads
+
+Lenses settled in the flow-paths round
+(`.atelier/2026-09/flow-paths/2026-09-26-final/payload-panel-v3.tsx`, where they are still
+called paths), and how a lens is read in the lens-scroll round
+(`.atelier/2026-09/lens-scroll/2026-09-28-final/keep-scrolling-v3.tsx`). Built in
+`src/page/lens.tsx`, placed by each shape in `flow.tsx` and `fan.tsx`. Every shape takes
+them: Rail, Split and Fan, on a desk and on a phone. There is no side sheet and no `{ }`
+mark: a payload is read by scrolling the column.
+
+- **The flow's bar.** `FLOW · n steps` and the lens strip, and on a phone Split's stop
+  bar, in one bar pinned at the top of the window (`sticky top-0`, ground,
+  `border-rule` under it) while the flow scrolls under it. It pins when there is a lens
+  to pick or a stop bar to follow; otherwise the heading sits in place. Split's map pins
+  16px under it, and a fan's start under it.
+- **The lens strip.** A flow with `lenses` draws one bordered mono `text-tag` button per
+  lens (`border-rule-strong`), wrapping; the picked one is ink-filled with ground text.
+  The first is picked on open, and there is no whole-flow button. A flow with no lenses
+  draws no strip: the whole flow is its one lens. `FLOW · n steps` adds `· n lenses`.
+  Picking a lens brings the flow's top back under the bar, and only when the reader is
+  below it.
+- **What a lens shows.** The column — Rail's rows, Split's reading column, a fan's
+  readers — draws only the lens's steps; the rest are not drawn. A span's box holds the
+  lens's steps it holds, and a span holding none is not drawn in the column. On the map
+  and the stop bar every step stays, and those outside the lens fade to 30%. The lens's
+  steps and hops stay in ink: the hops it lists, or those its payload's stages take, or
+  with neither those with both ends in it. A hop label fades its words only: its ground
+  stays opaque, so a lit wire on the bar it sits on stops at it as it does with no lens,
+  rather than running through a faint label that would then read as naming it. On
+  Split's map the lens's hops are 1.5px ink in place of the hops touching the step being
+  read. A fan reader's edge is ink under a lens written, or the breaking hue on a breaking
+  one. A step's `to step n` line names only the lens's hops out of it.
+- **START and END.** Small bordered mono tags (`border-ink`, 10px, 20px tall). `START`
+  and the payload's input head the column, and `END`, when the lens ends, then `OUT` and
+  the outcome close it. A lens that ends only by a loop back has no `END`. On the map
+  `START` sits over the lens's first station with an arrowed 1.5px ink stub down into it,
+  and `END` is a tag breaking the foot of each station the lens ends at, 8px in from its
+  right, as a span's tab breaks a top edge; there is no stub under it, which would run
+  into the rank below. A fan has no `START`, since its pinned start is where everything
+  leaves from; its input sits over the fan, its one `END` at the foot of its stem, and its
+  outcome under the fan.
+- **A stage** sits under its step's row and before its code, in a `rule` box on `raised`:
+  `{ } payload · after step n` in muted mono `text-tag` (a label step or fan reader by its
+  address, the input `in`), the value the step lets go in one mono `text-meta` line, what
+  the step does in muted, then the data. The data is only what changed: pretty-printed
+  JSON in 12px mono in a `rule` box on ground, added and removed lines in the diff's
+  tints with `+` and `−`, two lines around each change and the rest folded into a
+  `raised` row, `⋯ n unchanged lines`. There is no switch to the whole payload. A step
+  that changed nothing draws one muted mono line, `payload unchanged by this step`, and
+  no JSON; a payload with nothing to diff against (the input, or one that changed shape)
+  is drawn whole. `OUT` and the outcome sit in a 2px ink box on `raised`.
+- **Passes.** A lens that loops is read by scrolling on. Pass 1 is every step of the lens,
+  unheaded. A pass is one run of the lens: the payload starts the next each time it comes
+  round a loop's hop back. Each later pass opens on an ink band, `↺ pass 2 · <loop hop
+  label>` in ground mono `text-tag`, and runs the lens's steps the payload reaches in it.
+  Each is one muted line, `Step n`, the claim's title (or the label) and `pass 1 ↑`,
+  which scrolls back to the step, then its stage there. No code is repeated. A loop's
+  `back to step n` line is shown only after the last pass. On the map, once the reader is
+  in pass 2, the loop hops the lens lights are coral at 3px, with the ink arrowhead a
+  1.5px hop has, and the station being read carries a coral `pass 2` tag on its top
+  edge; on a phone the stop bar's caption leads with `pass n`, coral past the first.
+
+## The outline
+
+Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final/claim-tree.tsx`)
+and built in `src/page/page.tsx`. A claim opens by replacing the page in the column beside
+the outline. There are no drawers and no spines.
+
+- **The outline** is the record's claim tree, holding only the claims with a page of
+  their own: leaves, drawn only on their parent's page, are left out. Its root is the
+  central claim, which never folds; under it the claims are in each page's reading order,
+  each labelled by its address alone in mono `text-tag`, indented 12px a level, with no
+  kind icons. It stands at desk width (`lg`, 1024px, and up) in a sticky column the
+  window's height, `w-outline` (256px: 240px and 8px each side), with a hairline `rule`
+  on its right, and scrolls on its own.
+- **The lit claim** is the page being read: a 2px ink bar at its left, `raised`, and a
+  semibold address. The claims above it are ink; the rest are muted. Only the lit claim's
+  branch is open. A chevron on the right, vertically centred, folds or unfolds a claim
+  with pages under it; opening another page folds the tree back to that page's branch.
+- **Section labels.** The top page's section headings sit among its claims, before the
+  first claim with a page that each heads: 10px mono, semibold, ink, uppercase, tracked
+  0.08em, with 24px above. A section whose rows are all leaves labels nothing.
+- **The trail** over a claim page's title, on a `rule` hairline, mono `text-tag` in muted:
+  a back arrow, then the claim's place in the tree, each ancestor a link up it and `›`
+  between, the claim's own address last in ink, then prev and next through its siblings.
+  Back is the browser's history, so it goes where the reader came from, not up the tree;
+  it is `rule-strong` and inert on the first page the reader opened. Prev and next are
+  inert past either end.
+- **On a phone,** below `lg`, the outline is a menu: `INDEX` in mono `text-tag`, ink,
+  with a chevron, at the right of the header strip on the top page and of the trail on
+  any other. It drops the same tree under it in a 256px box on a `rule-strong` edge with
+  `shadow-menu`. Choosing a claim closes it.
+- **Addresses.** Each page has one: `#` and its claim's id, and none for the top page.
+  Opening a page sets it, so the browser's back and forward move between pages, a reload
+  stays where it was, and a link can be shared. A leaf's id opens the page its row is on,
+  with the row lit; an id the record does not have opens the top page. Going back
+  restores where the reader had scrolled; a page opened fresh starts at its top.
 - **Markdown** is CommonMark with GFM via react-markdown, with raw HTML shown as text.
-- **Clicks only.** No keys, focus handling, scroll lock or URL.
+- **A reference** draws as a link does, ink on a `rule-strong` underline, and a click
+  opens its claim's page, or for a leaf the page its row is on, lit, as its address does.
+  Inside a row it opens its own claim, not the row's. No round has drawn it apart from a
+  link.
+- **Clicks only.** No keys beyond what a button gives, and no focus handling.
+- **Auto-pages.** Under the tree, after a `rule` hairline with 10px each side, the
+  outline lists `GLOSSARY n` and `FILES n` in mono `text-tag` uppercase, the count in
+  muted, each lit as a claim is while open. Their addresses are `#glossary` and `#files`,
+  which no claim may take. One the record has nothing for is left out. Neither has a
+  trail; on a phone a mono line, the record's id and the page's name, carries `INDEX`.
 
 | token | Tailwind | light | dark | use |
 |---|---|---|---|---|
-| spine | `bg-spine` | `#f9f9f9` | `#161617` | a spine's ground, shaded darker with age |
-| spine-hover | `bg-spine-hover` | `#ededed` | `#232324` | a spine under the pointer |
-| spacing-spine | `w-spine` | 40px | — | a spine's set width |
-| shadow-drawer | `shadow-drawer` | `-8px 0 32px` at 8% black | — | the top drawer's edge |
+| spacing-outline | `w-outline` | 256px | — | the outline's column, to its hairline |
+| shadow-menu | `shadow-menu` | `0 8px 32px` at 8% black | — | the phone's `INDEX` menu over the page |
+
+## Terms
+
+Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final/shared.tsx`,
+`claim-tree.tsx`) and built in `src/page/terms.tsx` and `src/page/auto.tsx`.
+
+- **The mark.** Every occurrence of a term in the page's prose, not the first alone, takes
+  a dotted underline in `rule-strong`, 4px under the text. Prose is titles, lines,
+  context, bodies, captions, `how`, table cells, the header's rows and a payload's `does`
+  and outcome; an inline code span is marked when its whole text is a term. A fence's
+  code, snippets, step code, map stations, hop labels, section headings, the outline, the
+  trail and a link's words are never marked.
+- **The card.** Hover shows it under the word, or over it when the word is low in the
+  window: 288px, `ground` on a `rule-strong` edge with `shadow-menu`, 12px in. The term
+  semibold, `also` and the aliases in mono `text-tag` muted, the definition in
+  `text-small`, then `GLOSSARY ›` in mono `text-tag` ink. It is fixed to the window, so a
+  table or a map's column cannot clip it, and it goes when the page scrolls. At desk a
+  click on the word goes to its entry; on a phone, where nothing hovers, a tap shows the
+  card and a tap elsewhere puts it away.
+- **The glossary page.** The serif title, a muted `text-sentence` line counting the terms,
+  then one entry per term between hairline rules: at `md` and up a 180px column of the
+  term, semibold, code-styled when it is an identifier, and `also` its aliases, beside the
+  definition in `text-sentence` and `used in` with each claim's id as an ink link on a
+  `rule-strong` underline. The entry a mark sent the reader to is `raised` with a 2px ink
+  bar. A definition's own words are not marked.
+- **The files page.** The serif title, a muted line, then every file the commit changed as
+  `tree` draws it, in mono `text-meta`: a small house at the root, drawn connectors in
+  `rule-strong` (borders, not box-drawing characters), 20px of indent a level, 12px above
+  each directory and 4px between files. A directory holding only one directory folds into
+  one line, `controllers/admin/`. Directories are muted, files ink and medium. A file's
+  claims sit right-aligned as boxed mono `text-tag` tags on a `rule-strong` edge, each
+  opening its claim; a file no claim shows has none. No line counts.
 
 ## Figures
 
 A body's figures (`src/page/body.tsx`), each drawn as the record holds it, with nothing
-highlighted. The claim's title and line do the pointing.
+highlighted but what `whitespace: shown` computes. The claim's title and line do the
+pointing.
 
 - **`before-after`** is two sides, each a mono `text-label` label and a `text-where`
   where-from line over a hairline `rule-strong` box of source (`src/page/figure.tsx`).
   Side by side from the `@xl` container width, stacked below it. Its `how` is a muted
   `text-small` line under it.
+  With `whitespace: shown` each label gains its byte count (`BEFORE · 12 B`), invisible
+  characters draw as glyphs in `text-muted` (`·` `→` `␍` `␊` `⍽`, `⟨U+200B⟩` for the rest),
+  and the characters one side has and the other lacks are tinted as diff lines are:
+  `removed-bg`/`removed` on Before, `added-bg`/`added` on After. The mark is computed, never
+  the author's, so the "nothing highlighted" rule holds for every other `before-after`.
 - **`shift`** (`src/page/shift.tsx`, from the shift round,
   `.atelier/2026-09/shift/2026-09-25-final/ground-and-raised.tsx`) is two cells 4px apart
   with no frame round the pair. Before sits on the ground inside a 1px `rule` hairline;
@@ -283,12 +546,63 @@ highlighted. The claim's title and line do the pointing.
   `text-muted` sits loose in the gap. Side by side at equal widths from the `@xl` container
   width, both as tall as the taller; stacked below it, with the arrow turned `arrow-down`.
 - **`excerpt`** is a hairline box: `AS WRITTEN` or `DERIVED` and its where-from line on a
-  header row, the text in mono on `raised`, and its `how` as a caption.
+  header row, the text in mono on `raised`, and its `how` as a caption. With `whitespace: shown`
+  its label gains the byte count and its invisible characters draw as glyphs, as
+  `before-after`'s do, with nothing marked.
 - **`table`** (`src/page/table.tsx`): mono uppercase headings on a `rule-strong` rule,
-  markdown cells in `text-small` on hairline rules, and an optional muted caption.
+  markdown cells in `text-small` on hairline rules, and an optional muted caption. A
+  markdown table in a body draws the same way, full width. A table whose headings are all
+  empty draws no heading row. Code in a heading keeps its own case.
+- **Captions,** and every `how` line, are markdown through `MarkdownView` in muted
+  `text-small`, lists included, as a table's cells are. A title draws backtick code only.
+- **Source wraps under itself.** A long line in a `before-after` or an `excerpt` wraps
+  with a hanging indent, two `ch` past the line's own indent, so a wrap never reads as a
+  new line. With `whitespace: shown` it wraps at the box's edge instead.
 - **`image`** is the picture on a hairline border with an optional muted caption. `build`
   embeds its file, so the page stays one file.
-- **`flow`** is drawn as Rail or Split (see [Flow](#flow)).
+- **`snippet`** is code from the commit (see [Code](#code)). With `annotations` its rows
+  sit beside it, so it takes `max-w-wide`, not the measure.
+- **`flow`** is drawn as Rail, Split or Fan (see [Flow](#flow)).
+
+## Code
+
+Settled in the code-forms round (`.atelier/2026-09/code-forms/2026-09-27-final/
+in-the-box.tsx`) and built in `src/page/code.tsx`. Code sits inside what it belongs to: a
+snippet in a body, a step's code under its row, and its key lines in its station. Every
+line comes from git by hunk id and slice; a record never holds code text.
+
+- **A code block** is a 1px `rule-strong` box on the ground. Its head, 32px on a `rule`
+  hairline, holds the directory in muted mono `text-tag` (dropped under the `@md` container
+  width), the base name in ink and the new file's `Ln–m` in muted; the `code | diff`
+  switch sits at the right, the showing word ink and underlined, `diff` followed by
+  `+n −m` in the diff's inks.
+- **Its lines** are `text-code` mono on 20px rows: the new file's number right-aligned in
+  muted, a 12px mark column, then the text, dedented by the indent every line shares.
+  `code`, the view it opens on, is the code after the change: removed lines left out,
+  added lines on `added-bg` with no other mark. `diff` shows every line, `+` and `−` in the
+  mark column, added and removed lines in the diff's tints and inks, a removed line with its
+  old number. Lines a slice leaves out are one `⋯` row in muted with no number. Lines never
+  wrap: the block scrolls across inside itself.
+- **An annotated snippet** is the code, 560px, then a 44px gutter, then the annotations'
+  claim rows. Each row has a muted `Ln–m` tag over it and sits level with its lines'
+  first line where it can; rows are measured and pushed down so none overlaps the one
+  above. A bracket on the code's right edge spans the row's lines and an elbow runs from
+  it to the row, both 1px `rule-strong`. Pointing at a row lights its lines on `raised`,
+  dims the others to 40% and draws its connector in 1.5px ink. Under 904px the rows stack
+  under the code, each on a 2px `rule` left edge with its tag, which a tap lights its lines
+  by (the edge turns ink); a tap on the row opens it.
+- **A step's code** draws in full under its claim row: on Rail inside the measure, 12px
+  in; in Split's column between the row and where it goes next; on a fan inside the
+  reader's box.
+- **A station with key lines.** A map where any step names key lines draws every station
+  232px wide, not 168, in a 540px window, not 420. A station with key lines grows down to
+  hold them: under its title, a `rule` hairline, then the lines in 11px mono on 15px rows,
+  no numbers, an added line on `added-bg`, `⋯` between runs. A long line wraps at spaces
+  and hangs 2ch under itself. On the station being read, which is ink, the lines are in the
+  ground's colour on a hairline of 25% ground, an added line on 15% ground. A station
+  without key lines keeps its 64px.
+- **On a phone** Split's stop bar carries the step being read's title and key lines under
+  it in an ink box, since there is no map to show them.
 
 ## Diff
 
@@ -309,19 +623,55 @@ folded hunks drawn as rows that open.
 
 ## Still to settle
 
+- **Code.** Split draws a step's lines twice, in the station and in the column; the
+  person picked it anyway, and reading the rewritten #5043 will show whether it grates.
+  An annotated snippet's rows drift below their lines as they stack (about 70px by the
+  third on #5043), and nobody decided whether that is acceptable. A hunk that is wholly new
+  is tinted top to bottom, so the tint says nothing there. Long lines scroll sideways in a
+  block with no hint that they do. A snippet on the top page, step code on a fan, the
+  phone's key-line box inside the stop bar, code in dark and `read`'s text for code were
+  built with no round drawing them.
+
 - **Each component's final form:** diff and hops. Each is dialled
   in by its own round before the renderer is built against it.
 - **Dark mode.** The dark tokens exist and clear 4.5:1, but nobody has looked at them.
-- **The drawer's open questions:** a marker for dropped levels, hover and focus beyond
-  the spine's hover, and motion.
+- **Terms and the files page, past what the orientation round drew.** Marks inside the
+  page's own markdown, tables, the header and payloads; the card over a word low in the
+  window; the files tree on a phone; and dark mode for all of it were built with the
+  existing tokens and not drawn in a round.
+- **The outline, past what the orientation round drew.** A tree more than one level deep
+  (#91's `route` is the only one), a long outline in the phone menu, dark mode, focus and
+  keys, and whether a section label should also head a nested page's children were built
+  with the existing tokens and not drawn in a round.
 - **Risk in counts,** checked for colour-blind readers when counts are dialled in.
 - **Typed claims, in dark.** The tints, the 7% hover and dark `breaking` (`#fb7185`) were
   drawn in light only.
 - **A Split step inside a tint.** Its 2px ink rule over the tint was drawn but not looked
   at closely. Stations and the phone stop bar carry no kind; no round compared marking
   them.
+- **A label step in Rail and Split.** Built from the fan round's label, with the Rail
+  square and the address-less station decided here; no round drew them.
+- **A fan's claim start.** A start that is a claim draws as its claim row in the pinned
+  box, and a label that opens a claim adds its id and a chevron; neither was drawn in a
+  round, nor whether the pinned start should show the claim's title.
+- **A fan in dark, a long value, and a fan on the top page.** The breaking edges and a
+  run of boxed breaking rows were drawn in light only; a long value wraps over three lines
+  in the 224px column and was left; only a fan in a drawer, before drawers were retired, was drawn.
+- **Spans.** Dark mode, a span inside the expanded map and on the top page, a long name
+  on the map, a risk row's tint meeting an inner box, and a stop bar that wraps with a box
+  across the break were not drawn in the spans round.
 - **A `shift` in dark.** The sand tint and Before's hairline were drawn in light only.
 - **A long `shift` panel,** or one holding a list, was never drawn. Only #78's one to
   three sentences were.
+- **Thumbnails in dark,** and the code bars' tints outlined in green and red, were drawn
+  in light only. Shift, excerpt and image thumbnails were built from their content with
+  no round, and the lead's `@md` breakpoint was chosen in the build; both want a look.
+- **Lenses and payloads.** The lens-scroll round drew only Split at 1280 and 390, on
+  #5043's two-pass loop. Rail and a fan under a lens, with their stages under the rows
+  and their input and outcome over and under the figure, were built with no round
+  drawing them. So were a flow with a payload and no lens strip, 768px, pass 3 and a
+  looped lens that also ends, a pinned map taller than a short window, and the phone's
+  key-line box under the stop bar, which the round left out and the page keeps. The
+  input still draws whole. The diff tints and the coral pass were drawn in light only.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

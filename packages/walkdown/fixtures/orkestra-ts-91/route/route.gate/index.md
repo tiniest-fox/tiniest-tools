@@ -12,11 +12,14 @@ claims:
 
 ```yaml flow
 steps:
+  - label: the filed document
   - gate.checks
   - gate.approve
   - gate.back
   - gate.close
 hops:
+  - from: the filed document
+    to: gate.checks
   - from: gate.checks
     to: gate.approve
     label: approve

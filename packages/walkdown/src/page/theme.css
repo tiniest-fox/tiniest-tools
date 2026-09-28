@@ -2,7 +2,7 @@
  * The page's tokens and base styles, settled in the visual-language round
  * (`.atelier/2026-09/visual-language/2026-09-24-final/hairline-sheet.tsx`) and extended by
  * the stage round (`.atelier/2026-09/stage-rows/2026-09-24-final/before-after.tsx`), the
- * drawer round, the flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and
+ * orientation round, the flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and
  * the typed-claims round (`.atelier/2026-09/typed-claims/2026-09-25-final/tinted-row.tsx`).
  * Tokens only: components style themselves with them, beside this file.
  *
@@ -37,8 +37,9 @@
 
   /*
    * Coral is the one brand colour. At 2.3:1 on white it is a fill or a mark — the brand
-   * square, the headline tab, the current hop, `here` — never text. Text that has to be
-   * coral uses `coral-text` (4.7:1). Links stay ink.
+   * square, the headline tab, the current hop, `here`, and past a lens's first pass the
+   * loop hop it came round by and the `pass 2` tag — never text. Text that has to be coral uses `coral-text`
+   * (4.7:1). Links stay ink.
    */
   --color-coral: #ff8a65;
   --color-coral-text: #ad5e45;
@@ -47,7 +48,7 @@
   /*
    * Claim kinds. These hues fail 4.5:1 as text on white, so they colour only the icon
    * and the row's tint; a kind's word stays ink. A typed row sits on 4% of its hue over
-   * the ground, and on 7% under the pointer or while its drawer is open, where a plain
+   * the ground, and on 7% under the pointer or while a link has it lit, where a plain
    * row takes `raised`. Breaking's rose is the only hue the kinds brought in.
    */
   --color-tradeoff: #8b5cf6;
@@ -151,17 +152,12 @@
   --container-wide: 1200px;
 
   /*
-   * The drawer stack, from the drawer round. A spine is a set 40px at every depth —
-   * `SPINE` in `stack.ts` does the arithmetic with the same number. Its ground is
-   * `raised`, and each older spine is mixed a further 0.8% toward black (the component
-   * does that; it is a step, not a colour). Hover is solid: a translucent one let the page
-   * show through, which read as the page and not as the level the spine stands for.
+   * The outline, from the orientation round: a 240px column of the claim tree with 8px
+   * each side of it, so 256px from the window's edge to its hairline.
    */
-  --spacing-spine: 40px;
-  --color-spine: #f9f9f9;
-  --color-spine-hover: #ededed;
-  /* The top drawer's edge over the spines and the page. */
-  --shadow-drawer: -8px 0 32px rgb(0 0 0 / 0.08);
+  --spacing-outline: 256px;
+  /* The phone's `INDEX` menu, dropped over the page. */
+  --shadow-menu: 0 8px 32px rgb(0 0 0 / 0.08);
 }
 
 /*
@@ -177,8 +173,6 @@
       --color-rule: #353536;
       --color-rule-strong: #6a6a6b;
       --color-raised: #161617;
-      --color-spine: #161617;
-      --color-spine-hover: #232324;
       /* Coral clears 4.5:1 on the dark ground, so its text shade is itself. */
       --color-coral-text: #ff8a65;
       --color-tradeoff: #a78bfa;

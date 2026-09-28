@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PKG_ROOT, TEMPLATES } from '../lib/paths.ts'
+import { GLOSSARY_FILE } from '../record/glossary.ts'
 import { loadRecord } from '../record/load.ts'
 import { fieldSections, LAYOUT } from './generate.ts'
 
@@ -51,6 +52,20 @@ export function guide(): string {
     files.push(...fenced('markdown', fs.readFileSync(path.join(EXAMPLE, file), 'utf8').trimEnd()))
     files.push('')
   }
+  // Then the payload files the flows name, which are YAML rather than claim files.
+  for (const file of loaded.ok ? loaded.payloadSources.keys() : []) {
+    files.push(`### \`${name}/${file}\``, '')
+    files.push(...fenced('yaml', fs.readFileSync(path.join(EXAMPLE, file), 'utf8').trimEnd()))
+    files.push('')
+  }
+  // Then the glossary, beside the root index.md.
+  if (fs.existsSync(path.join(EXAMPLE, GLOSSARY_FILE))) {
+    files.push(`### \`${name}/${GLOSSARY_FILE}\``, '')
+    files.push(
+      ...fenced('yaml', fs.readFileSync(path.join(EXAMPLE, GLOSSARY_FILE), 'utf8').trimEnd()),
+    )
+    files.push('')
+  }
   return [
     '# The walkdown record format',
     '',
@@ -62,6 +77,34 @@ export function guide(): string {
     'tables as below.',
     '',
     LAYOUT,
+    '',
+    'Aim for about three figures in a record, not counting the header. The one that tells',
+    'the change best goes in full in the central claim’s body, on the top page; any other',
+    'figure has to earn its place.',
+    '',
+    'Every row says, in its title and `line`, why it is worth opening and how it bears on',
+    'the change, not only what the code does. Write it in plain technical English for a',
+    'reader who knows the codebase at a high level, and may know parts of it deeply, but has',
+    'only a passing familiarity with this area. Wherever the area is not obvious, give',
+    '`context`: where the code runs in the pipeline (“during document sync, when checking',
+    'whether content changed”), not its direct caller. Never trade clarity for brevity: a',
+    'few more words that make a row understandable beat a terse phrase the reader can only',
+    'decode by already knowing the mechanism.',
+    '',
+    '`line` may be left out where the title says all there is: an item in a list of cases,',
+    'a file that is only renamed. A claim with a title alone, and no body, code or supporting',
+    'claims, draws as one row that opens nothing and keeps its kind. A row that opens a',
+    'page keeps its line, since that is where it says why it is worth opening.',
+    '',
+    'A page with many rows can group them: a `- section: <heading>` item in `claims`',
+    'heads the rows listed after it, up to the next section. The top page’s sections also',
+    'label the outline a reader moves around the record by.',
+    '',
+    'A word the reader would otherwise have to look up goes in `glossary.yaml`, beside the',
+    'root `index.md`: its term, the aliases the prose also writes it as, and a definition.',
+    'The page dots every occurrence in its prose and shows the definition on hover, and a',
+    'glossary page lists each term with the claims that use it. Define the words this area',
+    'uses that a reader new to it would not know, not the codebase’s everyday words.',
     '',
     '## Example',
     '',

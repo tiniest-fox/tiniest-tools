@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { PAYLOAD_ID, readPayload } from '../record/payload.ts'
+import { EMBED_ID, readEmbedded } from '../record/embed.ts'
 import { buildView } from '../view/model.ts'
 import { WalkdownPage } from './page.tsx'
 
@@ -10,15 +10,19 @@ import { WalkdownPage } from './page.tsx'
  */
 function mount(): void {
   const root = document.getElementById('walkdown')
-  const embedded = document.getElementById(PAYLOAD_ID)
-  if (root === null || embedded === null) throw new Error('walkdown: this page has no record')
-  const raw: unknown = JSON.parse(embedded.textContent)
-  const payload = readPayload(raw)
-  if (payload === null) {
+  const element = document.getElementById(EMBED_ID)
+  if (root === null || element === null) throw new Error('walkdown: this page has no record')
+  const raw: unknown = JSON.parse(element.textContent)
+  const embedded = readEmbedded(raw)
+  if (embedded === null) {
     root.textContent = 'walkdown: the record embedded in this page is not one this page reads.'
     return
   }
-  createRoot(root).render(<WalkdownPage view={buildView(payload.record, payload.hunks)} />)
+  createRoot(root).render(
+    <WalkdownPage
+      view={buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files)}
+    />,
+  )
 }
 
 mount()

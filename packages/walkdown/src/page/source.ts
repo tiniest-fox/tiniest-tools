@@ -77,3 +77,34 @@ function isJson(text: string): boolean {
     return false
   }
 }
+
+/** The tab stop the page's code boxes draw with: the browser's default `tab-size`. */
+const TAB = 8
+
+/**
+ * How far a wrapped line of source is indented, in `ch`: past the line's own indent, and
+ * two more. Wrapping to the box's edge would read the wrap as a new line, and a wrap that
+ * only reached the line's own indent would read as a sibling line under it.
+ */
+export function hangOf(line: string): number {
+  let col = 0
+  for (const c of line) {
+    if (c === ' ') col += 1
+    else if (c === '\t') col += TAB - (col % TAB)
+    else break
+  }
+  return col + 2
+}
+
+/** A node of a parsed markdown tree, as far as its text is concerned. */
+interface TextNode {
+  readonly type: string
+  readonly value?: string
+  readonly children?: readonly TextNode[]
+}
+
+/** The text under a node, with its markup dropped. */
+export function textOf(node: TextNode): string {
+  if (node.type === 'text') return node.value ?? ''
+  return (node.children ?? []).map(textOf).join('')
+}

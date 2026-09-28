@@ -1,33 +1,54 @@
 import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
-import { flowGraph } from '../record/flow.ts'
-import type { Claim, ClaimKind, Figure, Walkdown } from '../record/schema.ts'
-import { CLAIM_KINDS } from '../record/vocabulary.ts'
-import { flowOf, parseHunkRef } from '../record/walk.ts'
+import type { Payloads } from '../record/embed.ts'
+import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
+import { flowGraph, hopKey, stageBases, stageHops, stepKey } from '../record/flow.ts'
+import { proseOf, termsOf, usesOf } from '../record/glossary.ts'
+import type { Claim, ClaimKind, Figure, Flow, Snippet, Walkdown } from '../record/schema.ts'
+import { CHANGE_WORD, CLAIM_KINDS } from '../record/vocabulary.ts'
+import {
+  everyClaim,
+  flowOf,
+  hunkRefsOf,
+  isLeaf,
+  leafText,
+  parseHunkRef,
+  parseRange,
+} from '../record/walk.ts'
+import { fileLetters } from './letters.ts'
+import type { PayloadDiff } from './payload.ts'
+import { diffPayload } from './payload.ts'
+import type { ShownText } from './whitespace.ts'
+import { showPair, showText } from './whitespace.ts'
 
 /*
  * The view model: record → pages → rows. `read` prints it and the renderer draws it, so
  * what the crit reads is what a person clicks through. Nothing here knows what anything
  * looks like; it knows what opens from where, and in what order.
  *
- * One rule at every depth. A **claim page** — the top page, or a drawer — draws its
- * claim's heading, its body blocks in order, then the supporting claims that are not steps
- * of its flow as **rows**. A flow block draws its steps as rows inside the flow, where the
- * block sits. A row opens a drawer for its claim, which is a claim page one level down —
+ * One rule at every depth. A **claim page** — the top page, or the page of a claim under
+ * it — draws its claim's heading, its body blocks in order, then the supporting claims
+ * that are not steps of its flow as **rows**. A flow block draws its steps as rows inside
+ * the flow, where the block sits. A row opens its claim's page, one level down the tree —
  * unless the claim is a **leaf**: at most one markdown block, no figure, no code and no
  * supporting claims. A leaf's row shows its markdown in place, and a leaf has no page.
- * The rule follows the claim's shape, so a hunk added to a leaf makes it open a drawer.
+ * The rule follows the claim's shape, so a hunk added to a leaf gives it a page.
  *
- * A row and a drawer are addressed by the claim's `id`, which the author wrote, is unique
- * and survives reordering. A drawer is `drawer:<id>`.
+ * A row and a page are addressed by the claim's `id`, which the author wrote, is unique
+ * and survives reordering. A page's id is its claim's, the top page's included, and it is
+ * the address a built page puts after `#`, bar the top page's, which has none.
+ *
+ * The pages form the record's claim tree, less its leaves: a page's level is its depth in
+ * it, its trail the pages above it, and its prev and next its neighbours under the same
+ * parent. The outline draws that tree. None of it depends on how the reader got there.
  *
  * Reading order is a flow's steps by rank, then the rows outside it in the order written.
- * "Step n of N", prev and next in a drawer, and `read` all follow it. The flow's order,
+ * "Step n of N", prev and next on a page, the outline and `read` all follow it. The flow's order,
  * ranks and loops are worked out here so `read` prints what the page shows; where a
  * station sits on the map is the page's.
  */
 
-export type PageKind = 'top' | 'drawer'
+export type PageKind = 'top' | 'claim'
 
 export interface Link {
   readonly page: string
@@ -46,6 +67,8 @@ export interface KindCount {
 /** One line of a hunk, numbered in the column it belongs to: `-` has no new line, `+` no old. */
 export interface HunkLine {
   readonly kind: 'context' | 'added' | 'removed'
+  /** Where it is among the hunk's printed lines, from 1: what a slice and an annotation count. */
+  readonly at: number
   readonly old: number | null
   readonly new: number | null
   /** Without its ` `, `+` or `-` prefix. */
@@ -54,7 +77,8 @@ export interface HunkLine {
 
 /**
  * A hunk a record names, as far as it could be read: not at all without the commit's
- * hunks, a reason when the reference does not resolve, its lines when it does.
+ * hunks, a reason when the reference does not resolve, its lines when it does. A slice of
+ * several ranges is several runs, and the page draws `⋯` between them.
  */
 export type FoldedHunk =
   | { readonly state: 'unread'; readonly ref: string }
@@ -63,8 +87,38 @@ export type FoldedHunk =
       readonly state: 'read'
       readonly ref: string
       readonly header: string
-      readonly lines: readonly HunkLine[]
+      readonly runs: readonly (readonly HunkLine[])[]
     }
+
+/** Every line a hunk's runs keep, in order. */
+export const linesOf = (h: FoldedHunk): readonly HunkLine[] =>
+  h.state === 'read' ? h.runs.flat() : []
+
+/**
+ * `L60–63`: the new file's numbers over some lines, first to last, or the old file's,
+ * `was L12`, over lines the change removed. Null for none.
+ */
+export function lineTag(lines: readonly HunkLine[]): string | null {
+  const now = lines.flatMap((l) => l.new ?? [])
+  if (now.length > 0) return span(now)
+  const old = lines.flatMap((l) => l.old ?? [])
+  return old.length > 0 ? `was ${span(old)}` : null
+}
+
+function span(ns: readonly number[]): string {
+  const a = Math.min(...ns)
+  const b = Math.max(...ns)
+  return a === b ? `L${a}` : `L${a}–${b}`
+}
+
+/** How many lines a hunk's runs add and remove, which the `diff` switch counts. */
+export function countsOf(hunks: readonly FoldedHunk[]): { added: number; removed: number } {
+  const shown = hunks.flatMap(linesOf)
+  return {
+    added: shown.filter((l) => l.kind === 'added').length,
+    removed: shown.filter((l) => l.kind === 'removed').length,
+  }
+}
 
 /** A claim's code, gathered by file. */
 export interface FileChange {
@@ -80,36 +134,139 @@ export interface Row {
   readonly id: string
   /** Null for a plain claim. */
   readonly kind: ClaimKind | null
+  /** Where in the pipeline the claim runs, outside in; empty when the record says nothing. */
+  readonly context: readonly string[]
   readonly title: string
-  readonly line: string
+  /** Null for a claim whose title says all there is. */
+  readonly line: string | null
   /** Every claim beneath this one, in `CLAIM_KINDS` order and plain last. */
   readonly claims: readonly KindCount[]
   /** Distinct files the claim's code touches. */
   readonly files: number
-  /** The drawer this row opens. Null for a leaf, which shows its markdown in place. */
+  /** The page this row opens. Null for a leaf, which shows its markdown in place. */
   readonly opens: string | null
-  /** A leaf's markdown, shown under its row. Null when the row opens a drawer, or has none. */
+  /** A leaf's markdown, shown under its row. Null when the row opens a page, or has none. */
   readonly shows: string | null
+  /** The page's figures drawn small, the lead first (`previewOrder`). Empty for a leaf. */
+  readonly preview: readonly Preview[]
+}
+
+/** A file of a claim's code as a thumbnail draws it: its letters, and how much it changed. */
+export interface CodeBar {
+  readonly path: string
+  /** Unique among the claim's files (`letters.ts`). */
+  readonly letters: string
+  /** Undefined without the commit's hunks, as on `FileChange`. */
+  readonly counts: FileChange['counts']
+}
+
+/**
+ * One of a page's figures as its row's preview draws it. A claim's code, drawn after its
+ * body as `FILES`, is one figure, `code`, with a bar for each file.
+ */
+export type Preview =
+  | { readonly type: 'flow'; readonly flow: FlowView }
+  | { readonly type: 'code'; readonly files: readonly CodeBar[] }
+  | {
+      readonly type: 'figure'
+      readonly figure: Picture
+      readonly shown: readonly ShownText[] | null
+    }
+
+/** A figure the page draws as the record holds it: not a flow or a snippet, which are resolved. */
+export type Picture = Exclude<Figure, { type: 'flow' | 'snippet' }>
+
+/** What a preview is called: its figure's type, `flow` or `code`. */
+export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figure.type : p.type)
+
+/**
+ * Which figure leads a row's preview: the first in this order, whatever the body's order,
+ * because a flow says more at 144px than a table does. The claim-row round settled it.
+ */
+const LEAD_RANK: readonly string[] = [
+  'flow',
+  'before-after',
+  'shift',
+  'code',
+  'excerpt',
+  'image',
+  'table',
+]
+
+/** The most telling figure first, then the rest in the order the page draws them. */
+function previewOrder(figures: readonly Preview[]): Preview[] {
+  const rank = (p: Preview): number => LEAD_RANK.indexOf(previewName(p))
+  const lead = figures.reduce<Preview | undefined>(
+    (best, p) => (best === undefined || rank(p) < rank(best) ? p : best),
+    undefined,
+  )
+  return lead === undefined ? [] : [lead, ...figures.filter((p) => p !== lead)]
+}
+
+/** A preview holds three figures at most; from four, `+n` takes the third one's place. */
+const PREVIEW_ROOM = 3
+
+/**
+ * What a row's preview draws at desk width: the lead, up to two tiles under it, and how
+ * many figures a `+n` tile counts in place of the second. `read` prints the same.
+ */
+export function previewTiles(preview: readonly Preview[]): {
+  readonly lead: Preview | null
+  readonly tiles: readonly Preview[]
+  readonly more: number
+} {
+  const [lead = null, ...rest] = preview
+  const over = preview.length > PREVIEW_ROOM
+  const tiles = rest.slice(0, over ? PREVIEW_ROOM - 2 : PREVIEW_ROOM - 1)
+  return { lead, tiles, more: rest.length - tiles.length }
 }
 
 /** A hop out of a step, as the step lists it. */
 export interface StepHop {
+  /** The target's key: its claim's id, or a label step's words. */
   readonly to: string
-  /** The target's place in reading order. */
-  readonly n: number
+  /** The target's number in reading order. Null for a label step, which has none. */
+  readonly n: number | null
   readonly label: string | null
   readonly back: boolean
 }
 
-/** A step of a flow: its row, where it falls in reading order, and where it goes next. */
+/** A label step: words, not a claim, with the page it opens if it names a claim. */
+export interface StepLabel {
+  readonly text: string
+  readonly where: string | null
+  /** The supporting claim a click opens. Null when the label opens nothing. */
+  readonly claim: string | null
+  /** That claim's page. Null for a leaf, which has none. */
+  readonly opens: string | null
+}
+
+/** A step's code: all of it, drawn under its row, and the key lines its station draws. */
+export interface StepCode {
+  readonly lines: readonly FoldedHunk[]
+  /** Empty when none were named: the station then draws no code. */
+  readonly key: readonly FoldedHunk[]
+}
+
+/**
+ * A step of a flow: a claim's row or a label, where it falls in reading order, and where
+ * it goes next.
+ */
 export interface Step {
-  readonly row: Row
-  /** 1-based, in reading order: "Step n of N". */
-  readonly n: number
+  /** What hops name the step by: its claim's id, or its label's words. */
+  readonly id: string
+  /** Null for a label step. */
+  readonly row: Row | null
+  /** Null for a claim step. */
+  readonly label: StepLabel | null
+  /** 1-based among the claim steps, in reading order: "Step n of N". Null for a label. */
+  readonly n: number | null
   readonly rank: number
   /** The label on the one forward hop into this step, if it has exactly one. */
   readonly branch: string | null
   readonly next: readonly StepHop[]
+  /** Null for a step the flow gives no code. */
+  readonly code: StepCode | null
 }
 
 export interface FlowHop {
@@ -119,41 +276,193 @@ export interface FlowHop {
   readonly back: boolean
 }
 
-export interface FlowView {
-  /** In reading order. */
-  readonly steps: readonly Step[]
-  readonly hops: readonly FlowHop[]
-  /** No fork, no join and no loop: drawn as Rail. Anything else is drawn as Split. */
-  readonly straight: boolean
+/** A payload's input, drawn under `START` at the head of its lens's column. */
+export interface PayloadInput {
+  readonly value: string | null
+  readonly diff: PayloadDiff
+}
+
+/** The payload after one step: what the step did, the value it let go, and the data diffed. */
+export interface Stage {
+  /** The step's key. */
+  readonly step: string
+  /** The step's number, or null for a label step or a fan's reader, which go by address. */
+  readonly n: number | null
+  /** Which run of the lens it is in: 1, then 2 once the payload has come round a loop, and so on. */
+  readonly pass: number
+  readonly does: string | null
+  readonly value: string | null
+  /** The data against the payload the step received: the input's, or `from`'s. */
+  readonly diff: PayloadDiff
+  /** The stage the payload came from, by its index; `in` for the input. */
+  readonly from: number | 'in'
+}
+
+/** Example data followed through a lens, stage by stage. */
+export interface PayloadView {
+  /** The file, relative to the record folder. */
+  readonly file: string
+  /** Null when the file gives none: the column then opens on the first step's stage. */
+  readonly input: PayloadInput | null
+  readonly stages: readonly Stage[]
+  readonly outcome: string | null
 }
 
 /**
- * A body block as a page draws it. Markdown and the figures other than a flow are the
- * record's own, passed through; a flow is resolved into its steps.
+ * A lens: the steps a reader picks out of a flow, lit while the rest fade. A flow with no
+ * lenses written has one, the whole flow, with no name and no button.
+ */
+export interface LensView {
+  /** Null for the whole-flow lens of a flow with none written. */
+  readonly name: string | null
+  /** The lit steps' keys, in reading order. A fan's start is lit under every lens. */
+  readonly steps: readonly string[]
+  /**
+   * The hops lit: those the lens lists, or its payload's stages take, or with neither
+   * those with both ends in it. By `from\nto`, which is unique in a flow.
+   */
+  readonly hops: ReadonlySet<string>
+  /** Where `START` sits: the first lit step in reading order. Null on a fan, which has none. */
+  readonly start: string | null
+  /** The lit steps with no lit hop out, each followed by `END`. Empty on a fan, whose one END ends its stem. */
+  readonly ends: readonly string[]
+  readonly payload: PayloadView | null
+}
+
+/**
+ * Where a stage is, as its head under its row and `read` say it: `after step 2`, and
+ * `pass 2` round a loop. A label step or a fan's reader goes by its address.
+ */
+export function stageWhere(stage: Stage): string {
+  const at = stage.n === null ? stage.step : `step ${stage.n}`
+  return `after ${at}${stage.pass > 1 ? ` · pass ${stage.pass}` : ''}`
+}
+
+/** A step as one run of a lens's column shows it, with its payload's stage there, if any. */
+export interface PassStep {
+  readonly step: Step
+  readonly stage: Stage | null
+}
+
+/**
+ * One run of a lens's column. Pass 1 is every lit step in reading order. A payload that
+ * goes round a loop reaches steps again, and each later pass is a run of the lit steps it
+ * reaches that time, headed by the loop hop it came round by.
+ */
+export interface LensPass {
+  readonly pass: number
+  /** The label of the hop the pass came round by; null on pass 1 or an unlabelled hop. */
+  readonly via: string | null
+  readonly steps: readonly PassStep[]
+}
+
+/**
+ * A lens as its column reads it, pass by pass. Worked out here rather than in the page so
+ * `read` prints the same runs. A lens with no payload, or one that never loops, is one pass.
+ */
+export function lensPasses(flow: FlowView, lens: LensView): LensPass[] {
+  const lit = flow.steps.filter((s) => lens.steps.includes(s.id))
+  const stages = lens.payload?.stages ?? []
+  const passes = Math.max(1, ...stages.map((st) => st.pass))
+  const stageAt = (id: string, pass: number): Stage | null =>
+    stages.find((st) => st.step === id && st.pass === pass) ?? null
+  return Array.from({ length: passes }, (_, i): LensPass => {
+    const pass = i + 1
+    // The pass starts at its first stage, and the hop it came by is from the stage before.
+    const first = stages.find((st) => st.pass === pass)
+    const from = first === undefined || first.from === 'in' ? undefined : stages[first.from]
+    const hop = flow.hops.find((h) => h.from === from?.step && h.to === first?.step)
+    const run = lit.map((step) => ({ step, stage: stageAt(step.id, pass) }))
+    return {
+      pass,
+      via: pass === 1 ? null : (hop?.label ?? null),
+      steps: pass === 1 ? run : run.filter((s) => s.stage !== null),
+    }
+  })
+}
+
+export interface FlowView {
+  /** In reading order. A fan's are its start, then its readers in the order written. */
+  readonly steps: readonly Step[]
+  readonly hops: readonly FlowHop[]
+  /** Drawn as Rail, Split or Fan; `FlowShape` says which shape is which. */
+  readonly shape: FlowShape
+  /** How many steps are claims: the N of "Step n of N". */
+  readonly numbered: number
+  /** The boxes drawn around runs of steps, outermost first. */
+  readonly spans: readonly SpanRun[]
+  /**
+   * At least one: the lenses written, the first picked when the page opens, or the whole
+   * flow's. `named` says which.
+   */
+  readonly lenses: readonly LensView[]
+  /** Whether the lenses were written, so the page draws a button for each. */
+  readonly named: boolean
+}
+
+/** A snippet's annotation: the lines it is about, and the claim drawn beside them. */
+export interface Annotation {
+  /** The hunk's printed lines, as the record names them. */
+  readonly from: number
+  readonly to: number
+  /** `L91–92`, over those lines as the file numbers them. Null before the hunk is read. */
+  readonly tag: string | null
+  readonly row: Row
+}
+
+/**
+ * A body block as a page draws it. Markdown and most figures are the record's own, passed
+ * through; a flow is resolved into its steps, and a snippet into its code, read from the
+ * commit, and the rows of its annotations. A figure with `whitespace: shown` carries its texts as
+ * drawn, so the page and `read` mark the same characters.
  */
 export type BodyBlock =
   | { readonly kind: 'markdown'; readonly text: string }
-  | { readonly kind: 'figure'; readonly figure: Exclude<Figure, { type: 'flow' }> }
+  | {
+      readonly kind: 'snippet'
+      /** One block per hunk id, in the order written. */
+      readonly code: readonly FoldedHunk[]
+      readonly annotations: readonly Annotation[]
+    }
+  | {
+      readonly kind: 'figure'
+      readonly figure: Picture
+      /** An excerpt's one text, or a before-after's before then after. Null when not shown. */
+      readonly shown: readonly ShownText[] | null
+    }
   | { readonly kind: 'flow'; readonly flow: FlowView }
 
+/** A heading over some of a page's rows: drawn before the row `first`, and the rows after it. */
+export interface SectionView {
+  readonly heading: string
+  /** The id of the first row under it. */
+  readonly first: string
+}
+
 export interface Page {
+  /** The claim's id: what `#` names in the address bar, and what a reference opens. */
   readonly id: string
   /** The claim's id. */
   readonly address: string
   readonly kind: PageKind
   /** The claim's own kind, drawn over its title. Null for a plain claim. */
   readonly claimKind: ClaimKind | null
-  /** 0 on the top page and one more for each drawer opened over it. Unbounded. */
+  /** Where in the pipeline the claim runs, over its title; empty when the record says nothing. */
+  readonly context: readonly string[]
+  /** 0 on the top page and one more for each level down the claim tree. Unbounded. */
   readonly level: number
-  /** The page this one opens from, for the stack beneath a drawer. */
-  readonly parent: Link | null
-  /** The row that opens this page, as drawn where it opens from. Null on the top page. */
+  /** The pages above this one in the claim tree, the top page first. Empty on the top page. */
+  readonly trail: readonly Link[]
+  /** The row that opens this page, as drawn on its parent. Null on the top page. */
   readonly row: Row | null
   readonly title: string
-  readonly line: string
+  /** Null for a claim whose title says all there is. */
+  readonly line: string | null
   readonly body: readonly BodyBlock[]
-  /** The supporting claims that are not steps of the flow, in the order written. */
+  /** The supporting claims that are not steps of the flow or annotations, in the order written. */
   readonly rows: readonly Row[]
+  /** The headings among `rows`, in order. Rows before the first have none. */
+  readonly sections: readonly SectionView[]
   /** Whether the body has a flow, so `rows` are the ones outside it. */
   readonly flowed: boolean
   readonly files: readonly FileChange[]
@@ -162,35 +471,163 @@ export interface Page {
   readonly next: Link | null
 }
 
+/** The top page's header: what kind of change this is, where it was merged, and why. */
+export interface Header {
+  /** The change's kind in words, `bug fix`. Null when the record gives none. */
+  readonly change: string | null
+  /** The pull request, and what the header writes for it: `#5043`, or the link itself. */
+  readonly pr: { readonly url: string; readonly label: string }
+  /** The commit, cut to 7 characters, and a link to it where the pull request's host has one. */
+  readonly commit: { readonly sha: string; readonly short: string; readonly url: string | null }
+  readonly motivation: string
+  readonly before: string
+  readonly after: string
+}
+
+/**
+ * A page in the outline: the claim tree of the pages, leaves left out, in reading order.
+ * The top page's section headings sit among its children as labels.
+ */
+export interface OutlineNode {
+  readonly page: string
+  readonly title: string
+  /** The top page's section heading drawn before this child; null elsewhere, or none. */
+  readonly section: string | null
+  readonly children: readonly OutlineNode[]
+}
+
+/** A term of the record's glossary, as its page lists it. */
+export interface TermView {
+  readonly term: string
+  readonly aliases: readonly string[]
+  readonly definition: string
+  /** The claims whose prose uses it, in the record's order: a reference opens each. */
+  readonly usedIn: readonly Link[]
+}
+
+/** A file the commit changed, and the claims whose code shows it. */
+export interface ChangedFile {
+  readonly path: string
+  /** Claim ids, in the record's order; empty for a file no claim shows. */
+  readonly claims: readonly string[]
+}
+
+/** The files page: every file the commit changed, by path. */
+export interface FilesView {
+  /**
+   * Whether these are all the commit's files. Without the commit, as `read` without
+   * `--repo` is, they are only the files the record's hunk ids name.
+   */
+  readonly complete: boolean
+  readonly files: readonly ChangedFile[]
+}
+
+/** A directory of the files page's tree: `tree`'s shape, a lone directory folded into its parent. */
+export interface FileDir {
+  /** `src/`'s `src`, or `app/controllers` for a folded run; `.` for the root. */
+  readonly name: string
+  readonly dirs: readonly FileDir[]
+  readonly files: readonly { readonly name: string; readonly file: ChangedFile }[]
+}
+
+/**
+ * The files as a tree by directory, directories before files, each by name. A directory
+ * that holds one directory and nothing else is folded into it, `app/controllers/`, as
+ * `tree` folds it, so a deep path does not cost a line per level.
+ */
+export function fileTree(files: readonly ChangedFile[]): FileDir {
+  const root: OpenDir = { name: '.', dirs: [], files: [] }
+  for (const file of files) {
+    const parts = file.path.split('/')
+    let dir = root
+    for (const part of parts.slice(0, -1)) {
+      let next = dir.dirs.find((d) => d.name === part)
+      if (next === undefined) {
+        next = { name: part, dirs: [], files: [] }
+        dir.dirs.push(next)
+      }
+      dir = next
+    }
+    dir.files.push({ name: parts.at(-1) ?? file.path, file })
+  }
+  return foldDir(root, true)
+}
+
+interface OpenDir {
+  name: string
+  dirs: OpenDir[]
+  files: { name: string; file: ChangedFile }[]
+}
+
+const byName = (a: { name: string }, b: { name: string }): number => (a.name < b.name ? -1 : 1)
+
+function foldDir(d: OpenDir, top: boolean): FileDir {
+  const dirs = d.dirs.toSorted(byName).map((x) => foldDir(x, false))
+  const only = dirs[0]
+  if (!top && only !== undefined && dirs.length === 1 && d.files.length === 0) {
+    return { ...only, name: `${d.name}/${only.name}` }
+  }
+  return { name: d.name, dirs, files: d.files.toSorted(byName) }
+}
+
 export interface View {
   readonly title: string
   readonly commit: string
+  /** Null for a page built before records had a header: it still opens, without one. */
+  readonly header: Header | null
   readonly questions: readonly string[]
-  /** The top page first, then each page's drawers in its reading order, depth first. */
+  /** The top page first, then each page's children in its reading order, depth first. */
   readonly pages: readonly Page[]
+  /** The top page, and the tree of pages under it. */
+  readonly outline: OutlineNode
+  /**
+   * The page a reference to each claim opens (`record/refs.ts`): its own, or for a leaf,
+   * which has none, the page its row is on. A claim not here is one no reference opens.
+   */
+  readonly refs: ReadonlyMap<string, string>
+  /** The record's terms, in the order `glossary.yaml` lists them; empty without one. */
+  readonly glossary: readonly TermView[]
+  readonly files: FilesView
 }
-
-export const TOP = 'top'
-export const drawerId = (claim: string): string => `drawer:${claim}`
 
 /** What every page needs to reach: the hunks, and the output. */
 interface Build {
   /** `null` when no commit's hunks were given: files list their refs, unread. */
   readonly hunks: ReadonlyMap<string, Hunk> | null
+  /** The payload files the flows name, by path. */
+  readonly payloads: Payloads
   readonly pages: Page[]
+  /**
+   * Each claim's row and flow, worked out once: a row's preview draws its claim's flow,
+   * whose steps are rows with previews of their own, and the page draws the same flow.
+   */
+  readonly rows: WeakMap<Claim, Row>
+  readonly flows: WeakMap<Claim, FlowView | null>
 }
 
-/** The view of a checked record, with its hunk refs resolved against `hunks` when given. */
-export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View {
+/**
+ * The view of a checked record, with its hunk refs resolved against `hunks` when given,
+ * and its flows' payload files read from `payloads`. `changed` is every file the commit
+ * changed, for a caller whose `hunks` are only those the record names, as a built page's
+ * are; left out, the files are the ones `hunks` touch.
+ */
+export function buildView(
+  record: Walkdown,
+  hunks: readonly Hunk[] | null,
+  payloads: Payloads,
+  changed?: readonly string[],
+): View {
   const build: Build = {
     hunks: hunks === null ? null : indexHunks(hunks),
+    payloads,
     pages: [],
+    rows: new WeakMap(),
+    flows: new WeakMap(),
   }
   buildPage(build, record, {
-    id: TOP,
     kind: 'top',
     level: 0,
-    parent: null,
+    trail: [],
     row: null,
     prev: null,
     next: null,
@@ -198,26 +635,129 @@ export function buildView(record: Walkdown, hunks: readonly Hunk[] | null): View
   return {
     title: record.title,
     commit: record.commit,
+    header: headerOf(record),
     questions: record.questions ?? [],
     pages: build.pages,
+    outline: outlineOf(build.pages),
+    refs: refTargets(record),
+    glossary: glossaryOf(record, payloads),
+    files: filesView(record, changed ?? hunks?.map((h) => h.file)),
   }
+}
+
+/*
+ * The page reads records it did not check (`embed.ts`), so a record from before the
+ * glossary has none, and a term with no aliases may have lost the field.
+ */
+function glossaryOf(record: Walkdown, payloads: Payloads): TermView[] {
+  const entries = record.glossary ?? []
+  if (entries.length === 0) return []
+  const titles = new Map(everyClaim(record).map(({ claim }) => [claim.id, claim.title]))
+  const uses = usesOf(termsOf(entries), proseOf(record, payloads))
+  return entries.map((e, i) => ({
+    term: e.term,
+    aliases: e.aliases ?? [],
+    definition: e.definition,
+    usedIn: (uses[i] ?? []).map((id) => ({ page: id, title: titles.get(id) ?? id })),
+  }))
+}
+
+/** Every file changed, or those the record names when `changed` is not known. */
+function filesView(record: Walkdown, changed: readonly string[] | undefined): FilesView {
+  const claims = new Map<string, string[]>()
+  for (const { claim } of everyClaim(record)) {
+    for (const { raw } of hunkRefsOf(claim)) {
+      const file = parseHunkRef(raw).file
+      const list = claims.get(file) ?? []
+      if (!list.includes(claim.id)) list.push(claim.id)
+      claims.set(file, list)
+    }
+  }
+  const paths = new Set([...(changed ?? []), ...claims.keys()])
+  return {
+    complete: changed !== undefined,
+    files: [...paths].toSorted().map((path) => ({ path, claims: claims.get(path) ?? [] })),
+  }
+}
+
+const PR_NUMBER = /\/(?:pull|pulls|merge_requests)\/(\d+)(?:[/?#]|$)/
+const GITHUB_PR = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+/
+
+/*
+ * The page reads records it did not check (`embed.ts`), so one built before the header
+ * lacks its fields, whatever `Walkdown` says: typed as optional here so the check stays.
+ */
+type HeaderFields = Pick<Walkdown, 'commit' | 'change'> &
+  Partial<Pick<Walkdown, 'pr' | 'motivation' | 'before' | 'after'>>
+
+function headerOf(record: HeaderFields): Header | null {
+  const { pr, motivation, before, after } = record
+  if (pr === undefined || motivation === undefined || before === undefined || after === undefined)
+    return null
+  const number = PR_NUMBER.exec(pr)?.[1]
+  const repo = GITHUB_PR.exec(pr)?.[1]
+  return {
+    change: record.change === undefined ? null : CHANGE_WORD[record.change],
+    pr: { url: pr, label: number === undefined ? pr.replace(/^https?:\/\//, '') : `#${number}` },
+    commit: {
+      sha: record.commit,
+      short: record.commit.slice(0, 7),
+      url: repo === undefined ? null : `https://github.com/${repo}/commit/${record.commit}`,
+    },
+    motivation,
+    before,
+    after,
+  }
+}
+
+/** Each claim's id, and the page a reference to it opens. */
+function refTargets(record: Walkdown): Map<string, string> {
+  const out = new Map([[record.id, record.id]])
+  const visit = (claim: Claim, page: string): void => {
+    for (const child of claim.claims ?? []) {
+      const own = isLeaf(child) ? page : child.id
+      out.set(child.id, own)
+      visit(child, own)
+    }
+  }
+  visit(record, record.id)
+  return out
 }
 
 /**
- * A leaf's one markdown block, `null` for a leaf with none, or `undefined` for a claim
- * that is not a leaf.
+ * The pages as a tree, from each page's trail. The pages come parent first, each page's
+ * children in its reading order, so a child is appended to its parent in that order. A
+ * top-page section labels the first child under it; a section none of whose rows has a
+ * page labels nothing, since the outline would show a heading over nothing.
  */
-function leafText(claim: Claim): string | null | undefined {
-  const body = claim.body ?? []
-  if ((claim.claims ?? []).length > 0 || (claim.code ?? []).length > 0 || body.length > 1) {
-    return undefined
+function outlineOf(pages: readonly Page[]): OutlineNode {
+  const kids = new Map<string, Page[]>()
+  for (const p of pages) {
+    const parent = p.trail.at(-1)?.page
+    if (parent !== undefined) kids.set(parent, [...(kids.get(parent) ?? []), p])
   }
-  const only = body[0]
-  if (only === undefined) return null
-  return typeof only === 'string' ? only : undefined
+  const nodeOf = (p: Page, section: string | null): OutlineNode => ({
+    page: p.id,
+    title: p.title,
+    section,
+    children: (kids.get(p.id) ?? []).map((c) => nodeOf(c, null)),
+  })
+  const top = pages[0]
+  if (top === undefined) return { page: '', title: '', section: null, children: [] }
+  const headed = new Map<string, string>()
+  let heading: string | null = null
+  for (const r of top.rows) {
+    heading = top.sections.find((s) => s.first === r.id)?.heading ?? heading
+    if (r.opens !== null && heading !== null) {
+      headed.set(r.opens, heading)
+      heading = null
+    }
+  }
+  return {
+    ...nodeOf(top, null),
+    children: (kids.get(top.id) ?? []).map((c) => nodeOf(c, headed.get(c.id) ?? null)),
+  }
 }
-
-const isLeaf = (claim: Claim): boolean => leafText(claim) !== undefined
 
 /** Every claim beneath this one, counted by kind. */
 function kindCounts(claim: Claim): KindCount[] {
@@ -246,144 +786,397 @@ function numbered(hunk: Hunk, from: number, lines: readonly string[]): HunkLine[
     if (!skipped.startsWith('+')) old += 1
     if (!skipped.startsWith('-')) now += 1
   }
-  return lines.map((raw): HunkLine => {
+  return lines.map((raw, i): HunkLine => {
     const text = raw.slice(1)
-    if (raw.startsWith('+')) return { kind: 'added', old: null, new: now++, text }
-    if (raw.startsWith('-')) return { kind: 'removed', old: old++, new: null, text }
-    return { kind: 'context', old: old++, new: now++, text }
+    const at = from + i
+    if (raw.startsWith('+')) return { kind: 'added', at, old: null, new: now++, text }
+    if (raw.startsWith('-')) return { kind: 'removed', at, old: old++, new: null, text }
+    return { kind: 'context', at, old: old++, new: now++, text }
   })
 }
 
 function fold(b: Build, raw: string): FoldedHunk {
   if (b.hunks === null) return { state: 'unread', ref: raw }
   const ref = parseHunkRef(raw)
-  const found = resolveRef(b.hunks, ref.id, ref.slice)
+  const found = resolveRef(b.hunks, ref.id, ref.ranges)
   if (!found.ok) return { state: 'missing', ref: raw, reason: found.reason }
-  const { hunk, from, lines } = found.extract
-  return { state: 'read', ref: raw, header: hunk.header, lines: numbered(hunk, from, lines) }
+  const { hunk, runs } = found.extract
+  return {
+    state: 'read',
+    ref: raw,
+    header: hunk.header,
+    runs: runs.map((r) => numbered(hunk, r.from, r.lines)),
+  }
 }
 
-/** A claim's code, by file in the order first named. */
-function filesOf(b: Build, claim: Claim): FileChange[] {
+/** Hunk references, by file in the order first named. */
+function filesOf(b: Build, refs: readonly string[]): FileChange[] {
   const byPath = new Map<string, FoldedHunk[]>()
-  for (const raw of claim.code ?? []) {
+  for (const raw of refs) {
     const path = parseHunkRef(raw).file
     byPath.set(path, [...(byPath.get(path) ?? []), fold(b, raw)])
   }
-  return [...byPath].map(([path, hunks]) => {
-    const shown = hunks.flatMap((h) => (h.state === 'read' ? h.lines : []))
-    return {
-      path,
-      counts:
-        b.hunks === null
-          ? undefined
-          : {
-              added: shown.filter((l) => l.kind === 'added').length,
-              removed: shown.filter((l) => l.kind === 'removed').length,
-            },
-      hunks,
-    }
-  })
+  return [...byPath].map(([path, hunks]) => ({
+    path,
+    counts: b.hunks === null ? undefined : countsOf(hunks),
+    hunks,
+  }))
 }
 
-function rowOf(claim: Claim): Row {
+/** Files as a `code` preview draws them: a bar each, with its letters. */
+function codePreview(files: readonly FileChange[]): Preview[] {
+  if (files.length === 0) return []
+  const letters = fileLetters(files.map((f) => f.path))
+  return [
+    {
+      type: 'code',
+      files: files.map((f) => ({
+        path: f.path,
+        letters: letters.get(f.path) ?? '',
+        counts: f.counts,
+      })),
+    },
+  ]
+}
+
+/**
+ * A claim's figures and its code, drawn small, in the order its row's preview draws them.
+ * A snippet is code too, so it is drawn as the claim's code is: a bar for each file.
+ */
+function previewOf(b: Build, claim: Claim): Preview[] {
+  const figures = (claim.body ?? []).flatMap((block): Preview[] => {
+    if (typeof block === 'string') return []
+    if (block.type === 'snippet') return codePreview(filesOf(b, block.code))
+    if (block.type !== 'flow') return [{ type: 'figure', figure: block, shown: shownOf(block) }]
+    const flow = flowView(b, claim)
+    return flow === null ? [] : [{ type: 'flow', flow }]
+  })
+  return previewOrder([...figures, ...codePreview(filesOf(b, claim.code ?? []))])
+}
+
+function rowOf(b: Build, claim: Claim): Row {
+  const known = b.rows.get(claim)
+  if (known !== undefined) return known
   const shows = leafText(claim)
-  return {
+  const row: Row = {
     id: claim.id,
     kind: claim.kind ?? null,
+    context: claim.context ?? [],
     title: claim.title,
-    line: claim.line,
+    line: claim.line ?? null,
     claims: kindCounts(claim),
     files: new Set((claim.code ?? []).map((r) => parseHunkRef(r).file)).size,
-    opens: shows === undefined ? drawerId(claim.id) : null,
+    opens: shows === undefined ? claim.id : null,
     shows: shows ?? null,
+    // A leaf has no figure and no code, so nothing to preview.
+    preview: shows === undefined ? previewOf(b, claim) : [],
   }
+  b.rows.set(claim, row)
+  return row
 }
 
 /**
  * A claim's flow resolved against its supporting claims, or null without one. A step
- * that names no supporting claim is dropped: `check` refuses it, and the view is also
- * built from records nothing checked.
+ * that names no supporting claim is dropped, and so is a label's claim that is not one:
+ * `check` refuses both, and the view is also built from records nothing checked.
  */
-function flowView(claim: Claim): FlowView | null {
+function flowView(b: Build, claim: Claim): FlowView | null {
+  const known = b.flows.get(claim)
+  if (known !== undefined) return known
+  const flow = resolveFlow(b, claim)
+  b.flows.set(claim, flow)
+  return flow
+}
+
+function resolveFlow(b: Build, claim: Claim): FlowView | null {
   const found = flowOf(claim)
   if (found === null) return null
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  const known = [...new Set(found.flow.steps.filter((id) => byId.has(id)))]
+  const seen = new Set<string>()
+  const known = found.flow.steps.filter((step) => {
+    const key = stepKey(step)
+    const keep = (typeof step !== 'string' || byId.has(step)) && !seen.has(key)
+    seen.add(key)
+    return keep
+  })
+  const byKey = new Map(known.map((step) => [stepKey(step), step]))
   const graph = flowGraph({ ...found.flow, steps: known })
-  const n = new Map(graph.order.map((id, i) => [id, i + 1]))
+  const claims = graph.order.filter((id) => typeof byKey.get(id) === 'string')
+  const n = new Map(claims.map((id, i) => [id, i + 1]))
   const steps = graph.order.flatMap((id): Step[] => {
-    const c = byId.get(id)
-    if (c === undefined) return []
+    const step = byKey.get(id)
+    if (step === undefined) return []
+    const c = typeof step === 'string' ? byId.get(step) : undefined
+    const opens = typeof step === 'string' ? undefined : byId.get(step.claim ?? '')
     const into = graph.hops.filter((h) => h.to === id && !h.back)
+    const code = found.flow.code?.[id]
     return [
       {
-        row: rowOf(c),
-        n: n.get(id) ?? 0,
+        id,
+        row: c === undefined ? null : rowOf(b, c),
+        label:
+          typeof step === 'string'
+            ? null
+            : {
+                text: step.label,
+                where: step.where ?? null,
+                claim: opens?.id ?? null,
+                opens: opens === undefined || isLeaf(opens) ? null : opens.id,
+              },
+        n: n.get(id) ?? null,
         rank: graph.rank.get(id) ?? 0,
         branch: into.length === 1 ? (into[0]?.label ?? null) : null,
         next: graph.hops
           .filter((h) => h.from === id)
-          .map((h) => ({ to: h.to, n: n.get(h.to) ?? 0, label: h.label, back: h.back })),
+          .map((h) => ({ to: h.to, n: n.get(h.to) ?? null, label: h.label, back: h.back })),
+        code:
+          code === undefined
+            ? null
+            : {
+                lines: code.lines.map((r) => fold(b, r)),
+                key: (code.key ?? []).map((r) => fold(b, r)),
+              },
       },
     ]
   })
-  return { steps, hops: graph.hops, straight: graph.straight }
+  const lenses = lensViews(b, found.flow, graph, steps)
+  return {
+    steps,
+    hops: graph.hops,
+    shape: graph.shape,
+    numbered: claims.length,
+    spans: graph.spans,
+    lenses,
+    named: found.flow.lenses !== undefined,
+  }
 }
 
-/** Where a page sits: its id, what it is, how deep, and what it opens from. */
+/**
+ * The flow's lenses, or its one whole-flow lens. Steps a lens names that are not steps are
+ * dropped, for a record nothing checked.
+ */
+function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[]): LensView[] {
+  const order = steps.map((s) => s.id)
+  const start = order[0]
+  const fan = graph.shape === 'fan'
+  const written = flow.lenses ?? [
+    { name: null, steps: order, hops: undefined, payload: flow.payload },
+  ]
+  return written.map((lens): LensView => {
+    const named = new Set([...lens.steps, ...(fan && start !== undefined ? [start] : [])])
+    const lit = order.filter((id) => named.has(id))
+    const file = lens.payload
+    const payload = file === undefined ? undefined : b.payloads[file]
+    /*
+     * The hops it lists, or with none listed the hops its payload's stages take, or with
+     * neither every hop whose two ends it lights. Both ends lit is not enough where a fork
+     * rejoins: it lights the side the case never took. The whole flow's lens lights every
+     * hop, whatever its payload takes.
+     */
+    const taken =
+      lens.hops ??
+      (payload === undefined || flow.lenses === undefined
+        ? undefined
+        : stageHops(
+            payload.stages.map((st) => st.step),
+            graph,
+            start,
+          ).flatMap((h) => h ?? []))
+    const hops = new Set(
+      graph.hops
+        .filter((h) =>
+          taken === undefined
+            ? named.has(h.from) && named.has(h.to)
+            : taken.some((t) => t.from === h.from && t.to === h.to),
+        )
+        .map((h) => hopKey(h.from, h.to)),
+    )
+    const out = (id: string) =>
+      graph.hops.some((h) => h.from === id && hops.has(hopKey(h.from, h.to)))
+    return {
+      name: lens.name,
+      steps: lit,
+      hops,
+      start: fan ? null : (lit[0] ?? null),
+      ends: fan ? [] : lit.filter((id) => !out(id)),
+      payload:
+        file === undefined || payload === undefined
+          ? null
+          : payloadView(file, payload, graph, steps),
+    }
+  })
+}
+
+/** A payload file as its column draws it, each stage diffed against the one it came from. */
+function payloadView(
+  file: string,
+  payload: Payloads[string],
+  graph: FlowGraph,
+  steps: readonly Step[],
+): PayloadView {
+  const ids = payload.stages.map((st) => st.step)
+  const bases = stageBases(ids, graph, steps[0]?.id)
+  const input = payload.input?.data
+  // A stage that leaves `data` out changed nothing: it carries what it received.
+  const data: unknown[] = []
+  /*
+   * A pass is a run of the lens: it goes up by one each time the payload comes round a
+   * loop's hop back. Counting a step's own visits instead would put a step first reached
+   * after the loop in pass 1, and the column would show its stage before the loop's.
+   */
+  const passes: number[] = []
+  const stages = payload.stages.map((st, k): Stage => {
+    const from = bases[k] ?? 'in'
+    const before = from === 'in' ? input : data[from]
+    data.push(st.data === undefined ? before : st.data)
+    const back =
+      from !== 'in' && graph.hops.some((h) => h.back && h.from === ids[from] && h.to === st.step)
+    const pass = (from === 'in' ? 1 : (passes[from] ?? 1)) + (back ? 1 : 0)
+    passes.push(pass)
+    return {
+      step: st.step,
+      // A fan's readers are unnumbered on the page, so they go by address here too.
+      n: graph.shape === 'fan' ? null : (steps.find((s) => s.id === st.step)?.n ?? null),
+      pass,
+      does: st.does ?? null,
+      value: st.value ?? null,
+      diff: diffPayload(before, st.data),
+      from,
+    }
+  })
+  return {
+    file,
+    input:
+      payload.input === undefined
+        ? null
+        : { value: payload.input.value ?? null, diff: diffPayload(undefined, input) },
+    stages,
+    outcome: payload.outcome ?? null,
+  }
+}
+
+/** The claims a flow's steps and labels name, in reading order. */
+const claimsIn = (flow: FlowView | null): string[] =>
+  (flow?.steps ?? []).flatMap((s) => s.row?.id ?? s.label?.claim ?? [])
+
+/**
+ * The claims a snippet's annotations name, in the order written: drawn beside the code, so not
+ * again as rows. Annotations naming no supporting claim are dropped, for a record nothing checked.
+ */
+function annotatedIn(claim: Claim): string[] {
+  const own = new Set((claim.claims ?? []).map((c) => c.id))
+  return (claim.body ?? []).flatMap((block) =>
+    typeof block === 'string' || block.type !== 'snippet'
+      ? []
+      : (block.annotations ?? []).flatMap((n) => (own.has(n.claim) ? [n.claim] : [])),
+  )
+}
+
+function snippetBlock(b: Build, claim: Claim, snippet: Snippet): BodyBlock {
+  const code = snippet.code.map((r) => fold(b, r))
+  const lines = code.length === 1 ? linesOf(code[0] ?? { state: 'unread', ref: '' }) : []
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  const annotations = (snippet.annotations ?? []).flatMap((annotation): Annotation[] => {
+    const c = byId.get(annotation.claim)
+    const range = parseRange(String(annotation.lines))
+    if (c === undefined || range === null) return []
+    const over = lines.filter((l) => l.at >= range.from && l.at <= range.to)
+    return [{ ...range, tag: lineTag(over), row: rowOf(b, c) }]
+  })
+  return { kind: 'snippet', code, annotations }
+}
+
+function shownOf(figure: Picture): readonly ShownText[] | null {
+  if (figure.type === 'excerpt' && figure.whitespace === 'shown') return [showText(figure.text)]
+  if (figure.type === 'before-after' && figure.whitespace === 'shown') {
+    return showPair(figure.before.text, figure.after.text)
+  }
+  return null
+}
+
+const link = (c: Claim | undefined): Link | null =>
+  c === undefined ? null : { page: c.id, title: c.title }
+
+/** Where a page sits: what it is, how deep, and what is above it. */
 interface At {
-  readonly id: string
   readonly kind: PageKind
   readonly level: number
-  readonly parent: Link | null
+  readonly trail: readonly Link[]
   readonly row: Row | null
   readonly prev: Link | null
   readonly next: Link | null
 }
 
 function buildPage(b: Build, claim: Claim, at: At): void {
-  const flow = flowView(claim)
-  const inFlow = new Set(flow?.steps.map((s) => s.row.id))
-  const outside = (claim.claims ?? []).filter((c) => !inFlow.has(c.id))
-  const rows = outside.map((c) => rowOf(c))
+  const flow = flowView(b, claim)
+  const drawn = [...claimsIn(flow), ...annotatedIn(claim)]
+  const outside = (claim.claims ?? []).filter((c) => !drawn.includes(c.id))
+  const rows = outside.map((c) => rowOf(b, c))
   const body = (claim.body ?? []).map((block): BodyBlock => {
     if (typeof block === 'string') return { kind: 'markdown', text: block }
-    if (block.type !== 'flow') return { kind: 'figure', figure: block }
+    if (block.type === 'snippet') return snippetBlock(b, claim, block)
+    if (block.type !== 'flow') return { kind: 'figure', figure: block, shown: shownOf(block) }
     // A second flow is refused by `check`; unchecked, every flow block draws the first.
-    return { kind: 'flow', flow: flow ?? { steps: [], hops: [], straight: true } }
+    return {
+      kind: 'flow',
+      flow: flow ?? {
+        steps: [],
+        hops: [],
+        shape: 'rail',
+        numbered: 0,
+        spans: [],
+        lenses: [],
+        named: false,
+      },
+    }
   })
 
   b.pages.push({
     ...at,
+    id: claim.id,
     address: claim.id,
     claimKind: claim.kind ?? null,
+    context: claim.context ?? [],
     title: claim.title,
-    line: claim.line,
+    line: claim.line ?? null,
     body,
     rows,
+    sections: sectionsOf(claim, rows),
     flowed: flow !== null,
-    files: filesOf(b, claim),
+    files: filesOf(b, claim.code ?? []),
   })
 
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  const reading = [
-    ...(flow?.steps.flatMap((s) => byId.get(s.row.id) ?? []) ?? []),
-    ...outside,
-  ].filter((c) => !isLeaf(c))
-  const here: Link = { page: at.id, title: claim.title }
-  const link = (c: Claim | undefined): Link | null =>
-    c === undefined ? null : { page: drawerId(c.id), title: c.title }
-  const rowFor = new Map([...(flow?.steps.map((s) => s.row) ?? []), ...rows].map((r) => [r.id, r]))
+  // The flow's steps, then the annotations' claims, then the rows: the order the page draws them.
+  const reading = [...drawn.flatMap((id) => byId.get(id) ?? []), ...outside].filter(
+    (c) => !isLeaf(c),
+  )
+  const trail = [...at.trail, { page: claim.id, title: claim.title }]
   reading.forEach((child, i) =>
     buildPage(b, child, {
-      id: drawerId(child.id),
-      kind: 'drawer',
+      kind: 'claim',
       level: at.level + 1,
-      parent: here,
-      row: rowFor.get(child.id) ?? rowOf(child),
+      trail,
+      row: rowOf(b, child),
       prev: link(reading[i - 1]),
       next: link(reading[i + 1]),
     }),
   )
+}
+
+/**
+ * Each section marker as the heading over the first row it holds: a marker holds the claims
+ * listed from it to the next, and those drawn in the body are not rows. One holding no row
+ * is refused by `check`, and dropped here for a record nothing checked.
+ */
+function sectionsOf(claim: Claim, rows: readonly Row[]): SectionView[] {
+  const claims = claim.claims ?? []
+  const marks = claim.sections ?? []
+  const isRow = new Set(rows.map((r) => r.id))
+  return marks.flatMap((mark, k) => {
+    const first = claims
+      .slice(mark.at, marks[k + 1]?.at ?? claims.length)
+      .find((c) => isRow.has(c.id))
+    return first === undefined ? [] : [{ heading: mark.heading, first: first.id }]
+  })
 }

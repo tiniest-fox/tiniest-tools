@@ -6,17 +6,17 @@ import { build, buildPage } from '../src/cli/build.ts'
 import { hunksOf } from '../src/git/hunks.ts'
 import { readAssets } from '../src/html/page.ts'
 import { validate } from '../src/record/load.ts'
-import { PAYLOAD_FORMAT, PAYLOAD_ID, readPayload } from '../src/record/payload.ts'
+import { EMBED_FORMAT, EMBED_ID, readEmbedded } from '../src/record/embed.ts'
 import { UsageError } from '../src/lib/errors.ts'
 import { fixtureRepo, minimalRecord, tmpDir, writeRecord } from './support.ts'
 
 /** The JSON element's attributes and text, taken back out of a built page. */
 function embedded(html: string): { attrs: string; json: string } {
   const m = new RegExp(
-    `<script type="application/json" id="${PAYLOAD_ID}" ([^>]*)>(.*?)</script>`,
+    `<script type="application/json" id="${EMBED_ID}" ([^>]*)>(.*?)</script>`,
     's',
   ).exec(html)
-  if (m?.[1] === undefined || m[2] === undefined) throw new Error('no payload element')
+  if (m?.[1] === undefined || m[2] === undefined) throw new Error('no embedded element')
   return { attrs: m[1], json: m[2] }
 }
 
@@ -41,15 +41,15 @@ const quietly = <T>(f: () => T): T => {
 }
 
 describe('build', () => {
-  it('writes one page whose payload parses back to the checked record and the named hunks', () => {
+  it('writes one page whose embedded JSON parses back to the checked record and the named hunks', () => {
     const { repo, commit, file, out } = built()
     quietly(() => build([file, '--repo', repo, '--out', out]))
     const html = fs.readFileSync(out, 'utf8')
     const { attrs, json } = embedded(html)
-    assert.equal(attrs, `${PAYLOAD_FORMAT}="1"`)
+    assert.equal(attrs, `${EMBED_FORMAT}="1"`)
 
     const raw: unknown = JSON.parse(json)
-    const payload = readPayload(raw)
+    const payload = readEmbedded(raw)
     assert.ok(payload !== null)
     assert.deepEqual(validate(payload.record), payload.record)
     // `a.txt#1` whole and `a.txt#2` whole, though the record slices the second.
@@ -74,14 +74,14 @@ describe('build', () => {
     assert.doesNotMatch(html, /(src|href)=["']?https?:|url\(["']?https?:/)
   })
 
-  it('keeps `</script` in a record from ending the payload early', () => {
+  it('keeps `</script` in a record from ending the embedded JSON early', () => {
     const { repo, file, out } = built((r) => {
       r.title = 'Ends </script><!-- here'
     })
     quietly(() => build([file, '--repo', repo, '--out', out]))
     const html = fs.readFileSync(out, 'utf8')
     const raw: unknown = JSON.parse(embedded(html).json)
-    assert.equal(readPayload(raw)?.record.title, 'Ends </script><!-- here')
+    assert.equal(readEmbedded(raw)?.record.title, 'Ends </script><!-- here')
     assert.match(html, /<title>Ends &lt;\/script&gt;&lt;!-- here<\/title>/)
   })
 
@@ -98,7 +98,7 @@ describe('build', () => {
     fs.rmSync(dir, { recursive: true })
     assert.ok(!fs.existsSync(out))
     const raw: unknown = JSON.parse(embedded(fs.readFileSync(page, 'utf8')).json)
-    const block = readPayload(raw)?.record.claims[0]?.claims?.[0]?.body?.[0]
+    const block = readEmbedded(raw)?.record.claims[0]?.claims?.[0]?.body?.[0]
     assert.ok(typeof block === 'object' && block.type === 'image')
     assert.equal(block.src, `data:image/png;base64,${bytes.toString('base64')}`)
   })
@@ -132,13 +132,22 @@ describe('build', () => {
   })
 })
 
-describe('the payload reader', () => {
-  it('refuses what is not a payload of this format', () => {
+describe('the embedded reader', () => {
+  it('refuses what is not a record of this format', () => {
     const { commit } = fixtureRepo()
     const record = minimalRecord(commit)
-    assert.ok(readPayload({ record, hunks: [] }) !== null)
-    assert.equal(readPayload({ record: { ...record, walkdown: 2 }, hunks: [] }), null)
-    assert.equal(readPayload({ record, hunks: [{ id: 'a' }] }), null)
-    assert.equal(readPayload([]), null)
+    assert.ok(readEmbedded({ record, hunks: [] }) !== null)
+    assert.equal(readEmbedded({ record: { ...record, walkdown: 2 }, hunks: [] }), null)
+    assert.equal(readEmbedded({ record, hunks: [{ id: 'a' }] }), null)
+    assert.equal(readEmbedded([]), null)
+  })
+
+  it('reads a page built before payloads as having none, and refuses a payload with no stages', () => {
+    const { commit } = fixtureRepo()
+    const record = minimalRecord(commit)
+    assert.deepEqual(readEmbedded({ record, hunks: [] })?.payloads, {})
+    const payloads = { 'f/p.yaml': { stages: [{ step: 'a' }] } }
+    assert.deepEqual(readEmbedded({ record, hunks: [], payloads })?.payloads, payloads)
+    assert.equal(readEmbedded({ record, hunks: [], payloads: { 'f/p.yaml': {} } }), null)
   })
 })

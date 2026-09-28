@@ -1,5 +1,12 @@
 import { z } from 'zod'
-import { ClaimHeader, FIGURES, RecordHeader, Walkdown } from '../record/schema.ts'
+import {
+  ClaimHeader,
+  FIGURES,
+  GlossaryEntry,
+  PayloadFile,
+  RecordHeader,
+  Walkdown,
+} from '../record/schema.ts'
 
 /*
  * The component reference, generated from the schema's field descriptions so it cannot
@@ -47,6 +54,9 @@ export const LAYOUT = [
   'fence opened at the start of its line with `yaml` and a figure type, ```` ```yaml flow ````,',
   'is a figure, and its YAML holds the figure’s fields; everything else is markdown. A',
   'figure whose text holds a line of three backticks opens with four.',
+  '',
+  'Where a paragraph lists things, write them as a bulleted list, one to a line, in any',
+  'markdown: a body, a `line`, a caption, a table cell.',
 ].join('\n')
 
 /** A section per titled object, from the headers down, each headed at `level`. */
@@ -82,6 +92,8 @@ export function fieldSections(level: string): string {
     if (schema instanceof z.ZodObject) return enqueue(schema)
     // A body block is a string or one of the figures: one flat list, not a list in a list.
     if (schema instanceof z.ZodUnion) return `one of ${options(schema).map(typeOf).join(', ')}`
+    // A payload's `data`: `z.json()` is a lazy union of every JSON value.
+    if (schema instanceof z.ZodLazy) return 'any JSON value'
     // Every type the schema uses is named above; this is what a new one reads as until it is.
     return 'value'
   }
@@ -106,6 +118,10 @@ export function fieldSections(level: string): string {
   enqueue(RecordHeader)
   enqueue(ClaimHeader)
   for (const { type, schema } of FIGURES) enqueue(schema, type)
+  // Not in any header or fence: a flow names it by path, so it is listed after the figures.
+  enqueue(PayloadFile)
+  // Nor this: `glossary.yaml` is a list of them beside the root `index.md`.
+  enqueue(GlossaryEntry)
   const out: string[] = []
   // `sections` grows while it is walked: a section's rows enqueue the objects they name.
   for (let i = 0; i < sections.length; i++) {

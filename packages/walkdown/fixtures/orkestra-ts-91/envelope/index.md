@@ -5,3 +5,14 @@ claims:
   - envelope.read
   - envelope.none
 ---
+
+```yaml flow
+steps:
+  - label: the agent’s output
+    claim: envelope.read
+  - envelope.none
+hops:
+  - from: the agent’s output
+    to: envelope.none
+payload: payloads/none.yaml
+```

@@ -1,11 +1,46 @@
-import type { ClaimKind, Figure } from '../record/schema.ts'
-import type { BodyBlock, FileChange, FlowView, FoldedHunk, Page, Row, Step, View } from './model.ts'
+import { replaceRefs } from '../record/refs.ts'
+import { hopKey } from '../record/flow.ts'
+import type { ClaimKind } from '../record/schema.ts'
+import { parseHunkRef } from '../record/walk.ts'
+import type {
+  BodyBlock,
+  FileChange,
+  FileDir,
+  FilesView,
+  FlowView,
+  FoldedHunk,
+  Header,
+  HunkLine,
+  LensView,
+  OutlineNode,
+  Page,
+  Picture,
+  PayloadView,
+  Row,
+  Step,
+  TermView,
+  View,
+} from './model.ts'
+import {
+  countsOf,
+  fileTree,
+  lineTag,
+  linesOf,
+  previewName,
+  previewTiles,
+  lensPasses,
+  stageWhere,
+} from './model.ts'
+import type { PayloadDiff } from './payload.ts'
+import { foldedText, foldLines } from './payload.ts'
+import type { ShownText } from './whitespace.ts'
 
 /*
  * The view as text, page by page, for `walkdown read`. This is what the crit reads, so it
  * says what is on each page, in the order the page draws it, and what opens from where —
- * nothing about how it looks. A page's header names its level and the page it opens
- * from, so a reader can tell a row on the top page from one three drawers down.
+ * nothing about how it looks. The outline comes first, as the page keeps it beside every
+ * page, and each page's header names its level and its trail down the claim tree, so a
+ * reader can tell a row on the top page from one three levels down.
  */
 
 const GLYPH: Readonly<Record<ClaimKind, string>> = {
@@ -18,16 +53,35 @@ const GLYPH: Readonly<Record<ClaimKind, string>> = {
 
 const KIND_LABEL: Readonly<Record<Page['kind'], string>> = {
   top: 'TOP PAGE',
-  drawer: 'DRAWER',
+  claim: 'PAGE',
 }
 
+/**
+ * Markdown with each reference written as what a click on it does: its words, then the
+ * page it opens, `the size guard [→ guard.size]`. A reference naming no claim is
+ * its words alone, as the page draws it.
+ */
+type Refs = (markdown: string) => string
+
 export function renderText(view: View): string {
-  const out: string[] = [`WALKDOWN  ${view.title}`, `commit ${view.commit}`]
+  const md: Refs = (text) =>
+    replaceRefs(text, (ref) => {
+      const to = view.refs.get(ref.id)
+      return to === undefined ? ref.words : `${ref.words} [→ ${to}]`
+    })
+  // With a header the commit is in it, on the top page, as the page draws it.
+  const out: string[] = [`WALKDOWN  ${view.title}`]
+  if (view.header === null) out.push(`commit ${view.commit}`)
   if (view.questions.length > 0) {
     out.push('', 'The questions this record promised to answer (never on the page):')
     view.questions.forEach((q, i) => out.push(`  ${i + 1}. ${q}`))
   }
-  for (const page of view.pages) out.push('', ...renderPage(page))
+  out.push('', ...renderOutline(view))
+  for (const page of view.pages) {
+    out.push('', ...renderPage(page, md, page.kind === 'top' ? view.header : null))
+  }
+  if (view.glossary.length > 0) out.push('', ...renderGlossary(view.glossary, md))
+  if (view.files.files.length > 0) out.push('', ...renderChanged(view.files))
   return `${out.join('\n')}\n`
 }
 
@@ -39,8 +93,109 @@ const indent = (text: string, by = '    '): string[] =>
 const nested = (lines: readonly string[], by = '  '): string[] =>
   lines.map((l) => (l === '' ? '' : `${by}${l}`))
 
-function renderPage(p: Page): string[] {
-  const from = p.parent === null ? '' : ` · opens from [${p.parent.page}]`
+/**
+ * Markdown after a lead-in, as its source: a line, a caption or a `how` may hold a list, so
+ * its later lines hang under its first rather than back at the margin.
+ */
+function hung(lead: string, text: string): string[] {
+  const [first = '', ...rest] = text.trimEnd().split('\n')
+  return [`${lead}${first}`, ...rest.map((l) => (l === '' ? '' : `${' '.repeat(lead.length)}${l}`))]
+}
+
+/** The header's strip: the change's kind, the pull request and the commit, one line. */
+function headerStrip(h: Header): string {
+  return [
+    h.change === null ? null : h.change.toUpperCase(),
+    `PR ${h.pr.label} <${h.pr.url}>`,
+    `commit ${h.commit.short} (${h.commit.sha})`,
+  ]
+    .filter((x) => x !== null)
+    .join(' · ')
+}
+
+/** The header's three rows under the title and line, each label hanging its markdown. */
+function headerRows(h: Header, md: Refs): string[] {
+  return [
+    ...hung('Why     ', md(h.motivation)),
+    ...hung('Before  ', md(h.before)),
+    ...hung('After   ', md(h.after)),
+  ]
+}
+
+/**
+ * The outline the page keeps beside every page: the pages as the claim tree, by address,
+ * with the top page's section headings among its children, then after a rule the glossary
+ * and the files, each with its count, as the page lists them.
+ */
+function renderOutline(view: View): string[] {
+  const auto = [
+    view.glossary.length === 0 ? null : `glossary · ${count(view.glossary.length, 'term')}`,
+    view.files.files.length === 0 ? null : `files · ${view.files.files.length}`,
+  ].filter((x) => x !== null)
+  return [
+    'OUTLINE',
+    ...nested(outlineLines(view.outline, 0)),
+    ...(auto.length === 0 ? [] : nested(['────', ...auto])),
+  ]
+}
+
+/**
+ * The glossary page: each term with its aliases, its definition, and the claims whose prose
+ * uses it. The marks themselves are not printed: every occurrence would be one.
+ */
+function renderGlossary(terms: readonly TermView[], md: Refs): string[] {
+  const out = [`════ GLOSSARY  [glossary]  ${count(terms.length, 'term')}`]
+  for (const t of terms) {
+    out.push('', t.aliases.length === 0 ? t.term : `${t.term} · also ${t.aliases.join(', ')}`)
+    out.push(...indent(md(t.definition).trimEnd(), '  '))
+    out.push(
+      `  used in: ${t.usedIn.length === 0 ? 'nothing' : t.usedIn.map((l) => l.page).join(', ')}`,
+    )
+  }
+  return out
+}
+
+/**
+ * The files page: the changed files as `tree` draws them, each followed by the claims that
+ * show it, which its tags open. A file no claim shows has none.
+ */
+function renderChanged(files: FilesView): string[] {
+  const which = files.complete
+    ? 'every file the commit changed'
+    : 'only the files the record’s hunk ids name: pass --repo for every file the commit changed'
+  const out = [`════ FILES  [files]  ${count(files.files.length, 'file')}, ${which}`, '⌂']
+  const walk = (d: FileDir, lead: string): void => {
+    const kids = [
+      ...d.dirs.map((dir) => ({ dir, file: null })),
+      ...d.files.map((file) => ({ dir: null, file })),
+    ]
+    kids.forEach((k, i) => {
+      const last = i === kids.length - 1
+      const elbow = `${lead}${last ? '└── ' : '├── '}`
+      if (k.dir !== null) {
+        out.push(`${elbow}${k.dir.name}/`)
+        walk(k.dir, `${lead}${last ? '    ' : '│   '}`)
+      } else {
+        const claims = k.file.file.claims
+        out.push(`${elbow}${k.file.name}${claims.length === 0 ? '' : `  → ${claims.join(', ')}`}`)
+      }
+    })
+  }
+  walk(fileTree(files.files), '')
+  return out
+}
+
+const outlineLines = (n: OutlineNode, depth: number): string[] => [
+  ...(n.section === null ? [] : [`${'  '.repeat(depth)}── ${n.section}`]),
+  `${'  '.repeat(depth)}${n.page}`,
+  ...n.children.flatMap((c) => outlineLines(c, depth + 1)),
+]
+
+/** Where a claim runs, as the breadcrumb over its title or row: `where: a › b`. */
+const whereLine = (context: readonly string[]): string[] =>
+  context.length === 0 ? [] : [`where: ${context.join(' › ')}`]
+
+function renderPage(p: Page, md: Refs, header: Header | null): string[] {
   const nav = [
     p.prev === null ? null : `← previous [${p.prev.page}]`,
     p.next === null ? null : `next → [${p.next.page}]`,
@@ -48,15 +203,28 @@ function renderPage(p: Page): string[] {
     .filter((x) => x !== null)
     .join(' · ')
   const out: string[] = [
-    `════ ${KIND_LABEL[p.kind]}  ${p.address}  [${p.id}]  level ${p.level}${from}${nav === '' ? '' : ` · ${nav}`}`,
+    `════ ${KIND_LABEL[p.kind]}  ${p.address}  [${p.id}]  level ${p.level}${nav === '' ? '' : ` · ${nav}`}`,
   ]
-  if (p.parent !== null) out.push(`↩ back to: ${p.parent.title}`)
+  if (p.trail.length > 0) {
+    out.push(`trail: ${[...p.trail.map((l) => l.page), p.id].join(' › ')}`)
+  }
+  if (header !== null) out.push(headerStrip(header))
+  out.push(...whereLine(p.context))
   if (p.claimKind !== null) out.push(`${GLYPH[p.claimKind]} ${p.claimKind.toUpperCase()}`)
-  out.push(p.title, p.line)
-  for (const block of p.body) out.push('', ...renderBlock(block))
+  out.push(p.title, ...(p.line === null ? [] : [md(p.line).trimEnd()]))
+  if (header !== null) out.push('', ...headerRows(header, md))
+  for (const block of p.body) out.push('', ...renderBlock(block, md))
   if (p.rows.length > 0) {
     out.push('', `${p.flowed ? 'Not in the flow' : 'Claims'} · ${p.rows.length}`)
-    out.push(...p.rows.flatMap((r) => nested(rowLines(r, '· '))))
+    out.push(
+      ...p.rows.flatMap((r) => {
+        const section = p.sections.find((s) => s.first === r.id)
+        return [
+          ...(section === undefined ? [] : [`── ${section.heading}`]),
+          ...nested(rowLines(r, '· ', md)),
+        ]
+      }),
+    )
   }
   if (p.files.length > 0) out.push('', ...renderFiles(p.files))
   return out
@@ -64,10 +232,10 @@ function renderPage(p: Page): string[] {
 
 /**
  * A row as the page draws it: its kind, address, title and line, the evidence its icons
- * carry, and what a click does. A leaf's markdown follows it, indented, because the page
+ * carry, what a click does, and where it runs. A leaf's markdown follows it, indented, because the page
  * shows it in place under the row rather than on a page of its own.
  */
-function rowLines(r: Row, lead: string): string[] {
+function rowLines(r: Row, lead: string, md: Refs): string[] {
   const evidence = [
     ...r.claims.map((n) =>
       n.kind === 'plain'
@@ -81,43 +249,285 @@ function rowLines(r: Row, lead: string): string[] {
   const kind = r.kind === null ? '' : `${GLYPH[r.kind]} ${r.kind.toUpperCase()} · `
   const does =
     r.opens !== null ? `→ opens [${r.opens}]` : r.shows !== null ? '⌄ shows in place' : ''
-  const head = `${lead}${kind}${r.id}  ${r.title} — ${r.line}${evidence === '' ? '' : `  (${evidence})`}`
+  const tail = `${evidence === '' ? '' : `  (${evidence})`}${does === '' ? '' : `  ${does}`}`
+  // A line that is one line of text stays on the row's own; one holding a list hangs under it.
+  // A claim with no line is its title alone.
+  const line = r.line === null ? null : md(r.line).trimEnd()
+  const head =
+    line === null
+      ? [`${lead}${kind}${r.id}  ${r.title}${tail}`]
+      : line.includes('\n')
+        ? [`${lead}${kind}${r.id}  ${r.title}${tail}`, ...hung('  — ', line)]
+        : [`${lead}${kind}${r.id}  ${r.title} — ${line}${tail}`]
+  // Where it runs follows the row's first line, as its preview does: over it, as the page
+  // draws it, it would read as the foot of the row before.
   return [
-    does === '' ? head : `${head}  ${does}`,
-    ...(r.shows === null ? [] : indent(r.shows.trimEnd(), '      ')),
+    ...head.slice(0, 1),
+    ...whereLine(r.context).map((l) => `  ${l}`),
+    ...head.slice(1),
+    ...previewLine(r),
+    ...(r.shows === null ? [] : indent(md(r.shows).trimEnd(), '      ')),
   ]
 }
 
-function renderBlock(b: BodyBlock): string[] {
-  if (b.kind === 'markdown') return [b.text.trim()]
-  if (b.kind === 'flow') return renderFlow(b.flow)
-  return renderFigure(b.figure)
+/**
+ * The figures a row's preview draws at desk width, lead first: `preview: flow · table · +2`.
+ * A phone draws every one as a tile, but `read` prints the desk's, `+n` and all.
+ */
+function previewLine(r: Row): string[] {
+  const { lead, tiles, more } = previewTiles(r.preview)
+  if (lead === null) return []
+  const names = [lead, ...tiles].map(previewName)
+  return [`  preview: ${[...names, ...(more > 0 ? [`+${more}`] : [])].join(' · ')}`]
+}
+
+function renderBlock(b: BodyBlock, md: Refs): string[] {
+  if (b.kind === 'markdown') return [md(b.text).trim()]
+  if (b.kind === 'flow') return renderFlow(b.flow, md)
+  if (b.kind === 'snippet') return renderSnippet(b, md)
+  return renderFigure(b.figure, b.shown, md)
 }
 
 /**
  * A flow's steps in reading order, each with its number, the branch it is reached by and
- * where it goes next. Rail or Split is said once, at the top, because the page draws one
- * or the other from the same steps.
+ * where it goes next. Rail, Split or Fan is said once, at the top, because the page draws
+ * one of them from the same steps. A fan is its start, then its readers, unnumbered as
+ * the page draws them; its hops all leave the start, so they are not listed. A fan with
+ * spans is drawn as Split, so a fan here has none.
  */
-function renderFlow(f: FlowView): string[] {
+function renderFlow(f: FlowView, md: Refs): string[] {
+  const labels = f.steps.length - f.numbered
+  const n = f.lenses.length
+  const lenses = f.named ? ` · ${n} ${n === 1 ? 'lens' : 'lenses'}` : ''
+  // With no lenses written, the whole flow's one lens has its START and ENDs among the steps.
+  const whole = f.named ? null : (f.lenses[0] ?? null)
+  if (f.shape === 'fan') {
+    const [start, ...readers] = f.steps
+    return [
+      `Flow · a fan from one step to ${count(readers.length, 'reader')}${lenses}, drawn as Fan`,
+      ...nested([
+        ...lensLines(f),
+        ...(start === undefined ? [] : stepLines(start, 'From  ', '', md)),
+        ...readers.flatMap((s) => stepLines(s, '· ', 'Label  ', md)),
+        ...(whole === null ? [] : ['END at the foot of the stem']),
+      ]),
+      ...payloadLines(f, md),
+    ]
+  }
+  const shape = f.shape === 'rail' ? 'a straight line, drawn as Rail' : 'branching, drawn as Split'
+  const spans = f.spans.length > 0 ? ` · ${count(f.spans.length, 'span')}` : ''
   const out = [
-    `Flow · ${count(f.steps.length, 'step')} · ${f.straight ? 'a straight line, drawn as Rail' : 'branching, drawn as Split'}`,
+    `Flow · ${count(f.numbered, 'step')}${labels > 0 ? ` · ${count(labels, 'label')}` : ''}${spans}${lenses} · ${shape}`,
+    ...nested(lensLines(f)),
   ]
-  const idOf = new Map(f.steps.map((s) => [s.n, s.row.id]))
-  for (const s of f.steps) out.push(...nested(renderStep(s, f.steps.length, idOf)))
+  const first = whole?.start ?? null
+  if (first !== null) out.push(`  START → ${stepRef(f, first)}`)
+  /*
+   * A span is drawn as a box around its steps, so here it opens with `┌`, closes with `└`,
+   * and every line inside it carries a `│`: a step three boxes in reads three bars in.
+   */
+  let depth = 0
+  const bars = (): string => '│ '.repeat(depth)
+  for (const s of f.steps) {
+    for (const sp of f.spans.filter((x) => x.steps[0] === s.id)) {
+      out.push(`  ${bars()}┌ span ${sp.name}${sp.line === null ? '' : ` · ${sp.line}`}`)
+      depth += 1
+    }
+    const ends = whole?.ends.includes(s.id) === true ? ['  → END'] : []
+    for (const l of [...renderStep(s, f.numbered, md), ...ends]) {
+      out.push(l === '' ? `  ${bars()}`.trimEnd() : `  ${bars()}${l}`)
+    }
+    for (const sp of f.spans.filter((x) => x.steps.at(-1) === s.id).toReversed()) {
+      depth -= 1
+      out.push(`  ${bars()}└ end of ${sp.name}`)
+    }
+  }
+  return [...out, ...payloadLines(f, md)]
+}
+
+/** A step as a lens names it: `step 2`, or a label's or a fan reader's address. */
+function stepRef(f: FlowView, id: string): string {
+  const n = f.shape === 'fan' ? null : (f.steps.find((s) => s.id === id)?.n ?? null)
+  return n === null ? id : `step ${n}`
+}
+
+/**
+ * One line per lens written, as its button: the steps and hops it lights, where START and
+ * END sit, and whether it carries a payload. The first is the one the page opens on.
+ */
+function lensLines(f: FlowView): string[] {
+  if (!f.named) return []
+  const fan = f.shape === 'fan'
+  return f.lenses.map((l, i) => {
+    const lit = fan ? l.steps.slice(l.steps[0] === f.steps[0]?.id ? 1 : 0) : l.steps
+    const short = (id: string) => stepRef(f, id).replace(/^step /, '')
+    const names = lit.map(short)
+    // A fan's lit hops are its lit readers', so only another shape lists them.
+    const hops = f.hops
+      .filter((h) => l.hops.has(hopKey(h.from, h.to)))
+      .map((h) => `${short(h.from)} → ${short(h.to)}`)
+    const parts = [
+      `Lens ${l.name ?? ''}${i === 0 ? ' (picked on open)' : ''}`,
+      `${fan ? 'readers' : 'steps'} ${names.join(', ')}`,
+      ...(fan || hops.length === 0 ? [] : [`hops ${hops.join(', ')}`]),
+      ...(l.start === null ? [] : [`START ${stepRef(f, l.start)}`]),
+      ...(fan
+        ? ['END at the foot of the stem']
+        : // A lens that ends only by a loop back has no END.
+          l.ends.length === 0
+          ? []
+          : [`END ${l.ends.map((id) => stepRef(f, id)).join(', ')}`]),
+      ...(l.payload === null ? [] : ['payload']),
+    ]
+    return parts.join(' · ')
+  })
+}
+
+/**
+ * Each lens's payload, after the steps, as the lens's column reads it: `START` and the
+ * input, each step the lens shows with its stage under it, a `pass 2` band round a loop
+ * with a line back to each step and its stage there, then `END` and the outcome.
+ */
+function payloadLines(f: FlowView, md: Refs): string[] {
+  return f.lenses.flatMap((l) =>
+    l.payload === null ? [] : ['', ...renderPayload(f, l, l.payload, md)],
+  )
+}
+
+function renderPayload(f: FlowView, l: LensView, p: PayloadView, md: Refs): string[] {
+  const runs = lensPasses(f, l)
+  const passes = runs.length > 1 ? ` · ${runs.length} passes` : ''
+  const out = [`Payload · ${l.name === null ? 'whole flow' : `lens ${l.name}`}${passes}`]
+  if (l.start !== null) out.push('  START')
+  if (p.input !== null) {
+    out.push(`  payload · in${p.input.value === null ? '' : ` · ${p.input.value}`}`)
+    out.push(...diffText(p.input.diff))
+  }
+  const fan = f.shape === 'fan'
+  for (const run of runs) {
+    if (run.pass > 1) out.push(`  ↺ pass ${run.pass}${run.via === null ? '' : ` · ${run.via}`}`)
+    for (const { step, stage } of run.steps) {
+      const at =
+        step.n === null || fan ? `· ${step.label?.text ?? step.id}` : `Step ${step.n}  ${step.id}`
+      out.push(`  ${at}${run.pass > 1 ? ' · pass 1 ↑' : ''}`)
+      if (stage === null) continue
+      out.push(
+        `    payload · ${stageWhere(stage)}${stage.value === null ? '' : ` · ${stage.value}`}`,
+      )
+      if (stage.does !== null) out.push(...hung('      does: ', md(stage.does)))
+      out.push(...diffText(stage.diff))
+    }
+  }
+  if (l.ends.length > 0) out.push('  END')
+  if (p.outcome !== null) out.push(...hung('  OUT · ', md(p.outcome)))
   return out
 }
 
-function renderStep(s: Step, of: number, idOf: ReadonlyMap<number, string>): string[] {
-  const out = rowLines(
-    s.row,
-    `Step ${s.n} of ${of}${s.branch === null ? '' : `  via ${s.branch}`}  `,
+/**
+ * A stage's data as the page draws it: only what changed, `+` and `-` on the lines the
+ * step added and removed with two lines of context, the rest folded. Text has no tints, so
+ * the marks carry it. A step that changed nothing says so, and a payload with nothing to
+ * diff against is printed whole.
+ */
+function diffText(d: PayloadDiff): string[] {
+  if (d.kind === 'none') return []
+  if (d.kind === 'unchanged') return ['      payload unchanged by this step']
+  if (d.kind === 'whole') return d.lines.map((l) => `        ${l.text}`)
+  return foldLines(d.lines).map((l) =>
+    'skipped' in l
+      ? `      ${foldedText(l)}`
+      : `      ${l.mark === 'add' ? '+' : l.mark === 'del' ? '-' : ' '} ${l.text}`,
   )
+}
+
+/** A label step: its words, where they are from, and the page it opens, if any. */
+function labelLine(s: Step, lead: string): string[] {
+  const l = s.label
+  if (l === null) return []
+  const where = l.where === null ? '' : ` · ${l.where}`
+  return [`${lead}${l.text}${where}${l.opens === null ? '' : `  → opens [${l.opens}]`}`]
+}
+
+/** A fan's start or reader: its row, or its label, then its code. */
+const stepLines = (s: Step, lead: string, tag: string, md: Refs): string[] => [
+  ...(s.row === null ? labelLine(s, `${lead}${tag}`) : rowLines(s.row, lead, md)),
+  ...nested(stepCode(s)),
+]
+
+/**
+ * A step's code, each block whole as Rail and the reading column draw it. The key lines a
+ * map's station draws are marked `▸`.
+ */
+function stepCode(s: Step): string[] {
+  if (s.code === null) return []
+  const key = new Set(
+    s.code.key.flatMap((h) => linesOf(h).map((l) => `${parseHunkRef(h.ref).id}\n${l.at}`)),
+  )
+  const said = key.size > 0 ? ', the station’s key lines marked ▸' : ''
+  return [
+    `code${said}`,
+    ...s.code.lines.flatMap((h) =>
+      nested(codeBlock(h, (l) => key.has(`${parseHunkRef(h.ref).id}\n${l.at}`))),
+    ),
+  ]
+}
+
+/**
+ * A code block as the page opens it, on `code`: its file and the new file's lines, the
+ * removed ones left out, `+` where the page tints an added line and `⋯` between runs. The
+ * `diff` a click away is counted in the head, as the switch counts it.
+ */
+function codeBlock(h: FoldedHunk, marked: (l: HunkLine) => boolean = () => false): string[] {
+  if (h.state === 'unread') return [`Code · ${h.ref}`]
+  if (h.state === 'missing') return [`Code · ${h.ref}  (${h.reason})`]
+  const shown = h.runs.map((r) => r.filter((l) => l.kind !== 'removed')).filter((r) => r.length > 0)
+  const width = Math.max(1, ...shown.flat().map((l) => String(l.new ?? 0).length))
+  const gutter = shown.flat().some(marked)
+  const n = countsOf([h])
+  const tag = lineTag(linesOf(h))
+  const out = [
+    `Code · ${parseHunkRef(h.ref).file}${tag === null ? '' : ` ${tag}`} · diff +${n.added} −${n.removed}`,
+  ]
+  const mark = (l: HunkLine) => (gutter ? (marked(l) ? '▸ ' : '  ') : '')
+  for (const [i, run] of shown.entries()) {
+    if (i > 0) out.push(`  ${' '.repeat(width + (gutter ? 2 : 0))}   ⋯`)
+    for (const l of run) {
+      const sign = l.kind === 'added' ? '+' : ' '
+      out.push(`  ${mark(l)}${String(l.new ?? '').padStart(width)} ${sign} ${l.text}`.trimEnd())
+    }
+  }
+  return out
+}
+
+/**
+ * A snippet: each block as it opens, and with annotations, each annotation's claim as its row, led by
+ * the lines it is about. The page draws them beside the code, level with those lines.
+ */
+function renderSnippet(b: Extract<BodyBlock, { kind: 'snippet' }>, md: Refs): string[] {
+  const head =
+    b.annotations.length === 0
+      ? 'Snippet'
+      : `Snippet · annotated, ${count(b.annotations.length, 'annotation')} beside the code`
+  return [
+    head,
+    ...nested(b.code.flatMap((h) => codeBlock(h))),
+    ...b.annotations.flatMap((n) =>
+      nested(rowLines(n.row, `${n.tag ?? `lines ${n.from}–${n.to}`}  `, md)),
+    ),
+  ]
+}
+
+function renderStep(s: Step, of: number, md: Refs): string[] {
+  const via = s.branch === null ? '' : `  via ${s.branch}`
+  const out =
+    s.row === null
+      ? labelLine(s, `Label${via}  `)
+      : rowLines(s.row, `Step ${s.n} of ${of}${via}  `, md)
+  out.push(...nested(stepCode(s)))
   for (const h of s.next) {
     const label = h.label === null ? '' : `  (${h.label})`
-    out.push(
-      `  ${h.back ? `↺ back to step ${h.n}` : `→ step ${h.n}`}  ${idOf.get(h.n) ?? h.to}${label}`,
-    )
+    const to = h.n === null ? 'label' : `step ${h.n}`
+    out.push(`  ${h.back ? `↺ back to ${to}` : `→ ${to}`}  ${h.to}${label}`)
   }
   return out
 }
@@ -139,22 +549,48 @@ function renderHunk(h: FoldedHunk): string[] {
   if (h.state === 'missing') return [`${h.ref}  (${h.reason})`]
   const width = Math.max(
     1,
-    ...h.lines.flatMap((l) => [l.old ?? 0, l.new ?? 0]).map((n) => String(n).length),
+    ...linesOf(h)
+      .flatMap((l) => [l.old ?? 0, l.new ?? 0])
+      .map((n) => String(n).length),
   )
   const col = (n: number | null): string => (n === null ? '' : String(n)).padStart(width)
   const mark = { context: ' ', added: '+', removed: '-' } as const
   return [
     `${h.ref}  ${h.header}`,
-    ...h.lines.map((l) => `  ${col(l.old)} ${col(l.new)}  ${mark[l.kind]}${l.text}`.trimEnd()),
+    ...h.runs.flatMap((run, i) => [
+      ...(i > 0 ? [`  ${' '.repeat(2 * width + 1)}  ⋯`] : []),
+      ...run.map((l) => `  ${col(l.old)} ${col(l.new)}  ${mark[l.kind]}${l.text}`.trimEnd()),
+    ]),
   ]
 }
 
+/**
+ * A text with `whitespace: shown`, line by line, glyphs and all. The page marks what
+ * differs with a tint; text has none, so a marked stretch is set in `⟦ ⟧`.
+ */
+function shownLines(t: ShownText): string[] {
+  return t.lines.map((runs) => {
+    let out = ''
+    runs.forEach((r, i) => {
+      if (r.changed && runs[i - 1]?.changed !== true) out += '⟦'
+      out += r.text
+      if (r.changed && runs[i + 1]?.changed !== true) out += '⟧'
+    })
+    return `    ${out}`
+  })
+}
+
+const SHOWN = 'whitespace shown'
+
 /** A figure as the page draws it: each side's label and where-from line, then the text whole. */
-function renderFigure(f: Exclude<Figure, { type: 'flow' }>): string[] {
+function renderFigure(f: Picture, shown: readonly ShownText[] | null, md: Refs): string[] {
   if (f.type === 'excerpt') {
-    const out = [`Excerpt · ${f.src === 'derived' ? 'derived' : 'as written'} · ${f.where}`]
-    if (f.how !== undefined) out.push(`  how: ${f.how}`)
-    return [...out, ...indent(f.text.trimEnd())]
+    const text = shown?.[0]
+    const out = [
+      `Excerpt · ${f.src === 'derived' ? 'derived' : 'as written'} · ${f.where}${text === undefined ? '' : ` · ${SHOWN} · ${text.bytes} B`}`,
+    ]
+    if (f.how !== undefined) out.push(...hung('  how: ', md(f.how)))
+    return [...out, ...(text === undefined ? indent(f.text.trimEnd()) : shownLines(text))]
   }
   if (f.type === 'table') {
     return [
@@ -162,19 +598,31 @@ function renderFigure(f: Exclude<Figure, { type: 'flow' }>): string[] {
       ...nested([
         `| ${f.columns.join(' | ')} |`,
         `|${f.columns.map(() => '---').join('|')}|`,
-        ...f.rows.map((r) => `| ${r.join(' | ')} |`),
+        // A cell's own line breaks would end its row, so they are written as GFM writes them.
+        ...f.rows.map(
+          (r) => `| ${r.map((c) => md(c).trimEnd().replaceAll('\n', '<br>')).join(' | ')} |`,
+        ),
       ]),
-      ...(f.caption === undefined ? [] : [`  ${f.caption}`]),
+      ...(f.caption === undefined ? [] : hung('  ', md(f.caption))),
     ]
   }
   if (f.type === 'before-after') {
-    const out = ['Before and after']
-    if (f.how !== undefined) out.push(`  how: ${f.how}`)
-    for (const [name, side] of [
-      ['before', f.before],
-      ['after', f.after],
-    ] as const)
-      out.push(`  ${name} · ${side.where}`, ...indent(side.text.trimEnd()))
+    const out = [
+      shown === null ? 'Before and after' : `Before and after · ${SHOWN}, what differs in ⟦ ⟧`,
+    ]
+    if (f.how !== undefined) out.push(...hung('  how: ', md(f.how)))
+    for (const [i, name, side] of [
+      [0, 'before', f.before],
+      [1, 'after', f.after],
+    ] as const) {
+      const text = shown?.[i]
+      out.push(
+        text === undefined
+          ? `  ${name} · ${side.where}`
+          : `  ${name} · ${side.where} · ${text.bytes} B`,
+        ...(text === undefined ? indent(side.text.trimEnd()) : shownLines(text)),
+      )
+    }
     return out
   }
   if (f.type === 'shift') {
@@ -182,12 +630,15 @@ function renderFigure(f: Exclude<Figure, { type: 'flow' }>): string[] {
     return [
       'Shift',
       '  before',
-      ...indent(f.before.trimEnd()),
+      ...indent(md(f.before).trimEnd()),
       '  after',
-      ...indent(f.after.trimEnd()),
+      ...indent(md(f.after).trimEnd()),
     ]
   }
   // A built page carries the image itself as a data URL; `read` names it by its alt.
   const src = f.src.startsWith('data:') ? 'embedded' : f.src
-  return [`Image · ${f.alt} (${src})`, ...(f.caption === undefined ? [] : [`  ${f.caption}`])]
+  return [
+    `Image · ${f.alt} (${src})`,
+    ...(f.caption === undefined ? [] : hung('  ', md(f.caption))),
+  ]
 }

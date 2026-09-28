@@ -1,4 +1,5 @@
 ---
+context: [a step finishing a turn, choosing where the step goes next]
 title: "The envelope routes the step: to the gate, to a person, or to a hold"
 line: Three ways out of a turn, and two of them come back. Questions return to the same step as a new turn; a hold that is skipped joins the gate with the artifact.
 claims:
@@ -11,6 +12,7 @@ claims:
   - route.decide
   - route.gate
   - route.next
+  - section: On every hop
   - route.log
   - route.view
 ---
@@ -55,4 +57,17 @@ hops:
     label: skip
   - from: route.gate
     to: route.next
+spans:
+  - name: the envelope
+    line: checked, then routed
+    steps: [route.parse, route.artifact, route.questions, route.stuck, route.answer, route.decide]
+  - name: a person
+    line: waits on an answer or a decision
+    steps: [route.answer, route.decide]
+lenses:
+  - name: asks, then files
+    steps: [route.turn, route.parse, route.questions, route.answer, route.artifact, route.gate, route.next]
+    payload: payloads/asks.yaml
+  - name: stuck, then skipped
+    steps: [route.turn, route.parse, route.stuck, route.decide, route.gate, route.next]
 ```

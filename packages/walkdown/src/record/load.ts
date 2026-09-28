@@ -3,19 +3,38 @@ import path from 'node:path'
 import YAML, { LineCounter } from 'yaml'
 import type { z } from 'zod'
 import { splitBody } from './fences.ts'
+import { GLOSSARY_FILE } from './glossary.ts'
 import type { Place, Problem } from './problems.ts'
 import { error } from './problems.ts'
-import type { Block, Claim, ClaimHeader, RecordHeader } from './schema.ts'
+import type {
+  Block,
+  Claim,
+  ClaimHeader,
+  Figure,
+  GlossaryEntry,
+  Payload,
+  RecordHeader,
+  Section,
+} from './schema.ts'
 import {
   ClaimHeader as ClaimHeaderSchema,
   FIGURE_TYPES,
   Figure as FigureSchema,
+  GlossaryFile,
+  PayloadFile,
   RECORD_ONLY,
   RecordHeader as RecordHeaderSchema,
   Walkdown as Schema,
 } from './schema.ts'
 import type { Walkdown } from './schema.ts'
-import type { BlockSource, ClaimSource, Segment, Sources, YamlSource } from './source.ts'
+import type {
+  BlockSource,
+  ClaimSource,
+  PayloadSources,
+  Segment,
+  Sources,
+  YamlSource,
+} from './source.ts'
 import { placeIn } from './source.ts'
 
 /*
@@ -24,11 +43,22 @@ import { placeIn } from './source.ts'
  * is a folder `<id>/` holding its own `index.md`, whose header lists them, beside it. Each
  * file is a YAML header between `---` lines and a markdown body, in which a fence opened
  * with `yaml <type>` is a figure. The loader assembles the same tree the page draws, and a
- * map of where each part was written, so every problem names a file and a line.
+ * map of where each part was written, so every problem names a file and a line. A flow
+ * may name payload files, YAML beside its claim file, which are read here too, and the
+ * record's terms are `glossary.yaml` beside the root `index.md`.
  */
 
 export type Loaded =
-  | { ok: true; record: Walkdown; sources: Sources }
+  | {
+      ok: true
+      record: Walkdown
+      sources: Sources
+      /** Each payload file a flow names, by its path relative to the record folder. */
+      payloads: ReadonlyMap<string, Payload>
+      payloadSources: PayloadSources
+      /** `glossary.yaml` as parsed, for placing a problem in it; null for a record without one. */
+      glossarySource: YamlSource | null
+    }
   | { ok: false; problems: Problem[] }
 
 /** The record folder on disk, read, assembled and validated. */
@@ -50,7 +80,14 @@ export function loadRecord(folder: string): Loaded {
   const record = loader.root()
   return record === null || loader.problems.length > 0
     ? { ok: false, problems: loader.problems }
-    : { ok: true, record, sources: loader.sources }
+    : {
+        ok: true,
+        record,
+        sources: loader.sources,
+        payloads: loader.payloads,
+        payloadSources: loader.payloadSources,
+        glossarySource: loader.glossarySource,
+      }
 }
 
 /** A value already in memory — the JSON a page embeds — checked against the assembled record. */
@@ -76,6 +113,11 @@ const HINTS: Readonly<Record<string, string>> = {
 class Loader {
   readonly problems: Problem[] = []
   readonly sources = new Map<string, ClaimSource>()
+  readonly payloads = new Map<string, Payload>()
+  readonly payloadSources = new Map<string, YamlSource>()
+  glossarySource: YamlSource | null = null
+  /** Payload files already read, so two lenses naming one file report its problems once. */
+  private readonly payloadsRead = new Set<string>()
   private readonly dir: string
 
   constructor(dir: string) {
@@ -93,7 +135,9 @@ class Loader {
     const parsed = RecordHeaderSchema.safeParse(file.raw)
     this.sources.set('', { file: file.rel, header: file.header, blocks: file.blocks })
     // The claims below are read even when this header is wrong, so one run names them all.
-    const claims = this.children(this.dir, parsed.data?.claims ?? idsIn(file.raw), file, '')
+    const listed = parsed.data?.claims ?? idsIn(file.raw)
+    const claims = this.children(this.dir, listed, file, '')
+    const glossary = this.glossary()
     if (!parsed.success) {
       this.issues(parsed.error, file.rel, file.header, true)
       return null
@@ -102,14 +146,37 @@ class Loader {
     return {
       walkdown: h.walkdown,
       commit: h.commit,
+      pr: h.pr,
+      ...(h.change === undefined ? {} : { change: h.change }),
+      motivation: h.motivation,
+      before: h.before,
+      after: h.after,
       ...(h.questions === undefined ? {} : { questions: h.questions }),
       id: path.basename(this.dir),
+      ...(h.context === undefined ? {} : { context: h.context }),
       title: h.title,
       line: h.line,
       ...(file.body.length === 0 ? {} : { body: file.body }),
       ...(h.code === undefined ? {} : { code: h.code }),
+      ...sectionsIn(listed),
+      ...(glossary === null ? {} : { glossary }),
       claims,
     }
+  }
+
+  /** `glossary.yaml`, parsed and checked, or null when there is none or it is wrong. */
+  private glossary(): GlossaryEntry[] | null {
+    const file = path.join(this.dir, GLOSSARY_FILE)
+    if (!isFile(file)) return null
+    const yaml = this.yaml(fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n'), 0, GLOSSARY_FILE)
+    if (yaml === null) return null
+    this.glossarySource = yaml.src
+    const parsed = GlossaryFile.safeParse(yaml.raw)
+    if (!parsed.success) {
+      this.issues(parsed.error, GLOSSARY_FILE, yaml.src, null)
+      return null
+    }
+    return parsed.data
   }
 
   /** A supporting claim: `<id>.md`, or `<id>/index.md` with its own claims beside it. */
@@ -137,7 +204,7 @@ class Loader {
         return null
       }
     } else {
-      if (h.claims === undefined || h.claims.length === 0) {
+      if (h.claims === undefined || !h.claims.some((c) => typeof c === 'string')) {
         this.problems.push(
           error(
             { file: read.rel, line: 1, path: '' },
@@ -150,24 +217,37 @@ class Loader {
     return {
       id,
       ...(h.kind === undefined ? {} : { kind: h.kind }),
+      ...(h.context === undefined ? {} : { context: h.context }),
       title: h.title,
       line: h.line,
       ...(read.body.length === 0 ? {} : { body: read.body }),
       ...(h.code === undefined ? {} : { code: h.code }),
-      ...(folder === null ? {} : { claims }),
+      ...(folder === null ? {} : { ...sectionsIn(ids), claims }),
     }
   }
 
-  /** The claims an `index.md` lists, in order, and every claim file beside it listed. */
-  private children(folder: string, ids: readonly string[], owner: ClaimFile, at: string): Claim[] {
+  /**
+   * The claims an `index.md` lists, in order, and every claim file beside it listed. A
+   * section marker is not a claim, so a claim's key in the source map (`claims[n].`) counts
+   * claims alone, as the assembled tree does, while its place in the header counts both.
+   */
+  private children(folder: string, list: readonly Listed[], owner: ClaimFile, at: string): Claim[] {
     const out: Claim[] = []
     const listed = new Map<string, number>()
-    for (const [i, id] of ids.entries()) {
+    let n = -1
+    for (const [i, item] of list.entries()) {
+      if (typeof item !== 'string') continue
+      const id = item
+      n += 1
       const place = placeIn(owner.rel, owner.header, ['claims', i])
       const fail = (message: string): void => void this.problems.push(error(place, message))
       const seen = listed.get(id)
       if (id === 'index') {
         fail('`index` is the name of a folder’s own file; no claim can be called that')
+        continue
+      }
+      if (RESERVED.has(id)) {
+        fail(`\`#${id}\` is the address of the page's own ${id} page; no claim can be called that`)
         continue
       }
       if (id === '' || id.startsWith('.') || /[/\\]/.test(id)) {
@@ -184,10 +264,10 @@ class Loader {
       if (isFile(file) && isDir(sub)) {
         fail(`both ${id}.md and ${id}/ are here: a claim is a file or a folder, not both`)
       } else if (isFile(file)) {
-        const claim = this.claim(id, file, null, `${at}claims[${i}].`)
+        const claim = this.claim(id, file, null, `${at}claims[${n}].`)
         if (claim !== null) out.push(claim)
       } else if (isDir(sub) && isFile(path.join(sub, 'index.md'))) {
-        const claim = this.claim(id, path.join(sub, 'index.md'), sub, `${at}claims[${i}].`)
+        const claim = this.claim(id, path.join(sub, 'index.md'), sub, `${at}claims[${n}].`)
         if (claim !== null) out.push(claim)
       } else if (isDir(sub)) {
         fail(`${id}/ has no index.md: a folder's index.md is its claim`)
@@ -286,11 +366,73 @@ class Loader {
         }
         figure = { ...figure, src: this.rel(image) }
       }
+      if (figure.type === 'flow') {
+        const flow = this.payloadsOf(figure, file, rel, yaml.src)
+        if (flow === null) continue
+        figure = flow
+      }
       body.push(figure)
       blocks.push({ line: part.line, yaml: yaml.src })
     }
     // A figure that failed is left out; the problem it left fails the record.
     return { rel, header: header.src, raw: header.raw, body, blocks }
+  }
+
+  /**
+   * A flow with each payload it names read, and the path rewritten relative to the record
+   * folder as an image's `src` is, since two claims may name files by the same relative
+   * path. Null when a file is missing; a file that is there but wrong fails the record
+   * with its own problems, at its own lines.
+   */
+  private payloadsOf(
+    flow: Extract<Figure, { type: 'flow' }>,
+    file: string,
+    rel: string,
+    src: YamlSource,
+  ): Extract<Figure, { type: 'flow' }> | null {
+    const missing: string[] = []
+    const resolve = (named: string, at: readonly Segment[]): string => {
+      const found = path.resolve(path.dirname(file), named)
+      if (!isFile(found)) {
+        this.problems.push(
+          error(placeIn(rel, src, at), `no file at ${named} (relative to this file)`),
+        )
+        missing.push(named)
+        return named
+      }
+      const key = this.rel(found)
+      if (!this.payloadsRead.has(key)) {
+        this.payloadsRead.add(key)
+        this.payload(found, key)
+      }
+      return key
+    }
+    const lenses = flow.lenses?.map((lens, i) =>
+      lens.payload === undefined
+        ? lens
+        : { ...lens, payload: resolve(lens.payload, ['lenses', i, 'payload']) },
+    )
+    const payload = flow.payload === undefined ? undefined : resolve(flow.payload, ['payload'])
+    if (missing.length > 0) return null
+    return {
+      ...flow,
+      ...(lenses === undefined ? {} : { lenses }),
+      ...(payload === undefined ? {} : { payload }),
+    }
+  }
+
+  /** A payload file, parsed and checked against its schema, its problems at its own lines. */
+  private payload(file: string, rel: string): void {
+    const text = fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n')
+    const yaml = this.yaml(text, 0, rel)
+    if (yaml === null) return
+    this.payloadSources.set(rel, yaml.src)
+    const parsed = PayloadFile.safeParse(yaml.raw)
+    if (!parsed.success) {
+      this.issues(parsed.error, rel, yaml.src, null)
+      return
+    }
+    this.payloads.set(rel, parsed.data)
   }
 
   /** A YAML text at `offset` lines into its file, or null with the parse error named. */
@@ -344,10 +486,30 @@ class Loader {
   }
 }
 
+/** An item of a header's `claims`: a claim's id, or a section marker. */
+type Listed = string | { readonly section: string }
+
+/**
+ * The page ids the built page gives its own pages, which a claim's id would collide with
+ * in the address bar: `#glossary` has to mean one page.
+ */
+const RESERVED: ReadonlySet<string> = new Set(['glossary', 'files'])
+
 /** The ids a header lists, read without its schema, when the rest of it is wrong. */
 const idsIn = (raw: unknown): string[] => {
   const claims = isObject(raw) ? raw['claims'] : undefined
   return Array.isArray(claims) ? claims.filter((c): c is string => typeof c === 'string') : []
+}
+
+/** Each section marker in a header's list, with how many claims were listed before it. */
+function sectionsIn(list: readonly Listed[]): { sections?: Section[] } {
+  const sections: Section[] = []
+  let at = 0
+  for (const item of list) {
+    if (typeof item === 'string') at += 1
+    else sections.push({ heading: item.section, at })
+  }
+  return sections.length === 0 ? {} : { sections }
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>

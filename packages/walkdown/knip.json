@@ -5,7 +5,8 @@
     "test/**/*.test.ts",
     "src/page/theme.css",
     "src/page/bundle.css",
-    "src/page/main.tsx"
+    "src/page/main.tsx",
+    "src/audit/probe.ts"
   ],
   "project": [
     "bin/**/*.ts",

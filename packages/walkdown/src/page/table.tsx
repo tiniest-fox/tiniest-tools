@@ -1,4 +1,5 @@
-import { MarkdownView } from './markdown.tsx'
+import { MarkdownView, TABLE, TD, TH, TR } from './markdown.tsx'
+import { Rich } from './rich.tsx'
 
 /**
  * A table figure: mono headings, cells in markdown, on hairline rules.
@@ -15,24 +16,24 @@ export function TableView({
   return (
     <figure className="m-0">
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-small">
-          <thead>
-            <tr>
-              {columns.map((c, i) => (
-                <th
-                  key={i}
-                  className="border-b border-rule-strong px-2 py-1.5 text-left align-bottom font-mono text-label font-medium text-muted uppercase"
-                >
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
+        <table className={TABLE}>
+          {/* Headings left blank mean a table with none: drawn, they would be an empty strip. */}
+          {columns.some((c) => c.trim() !== '') && (
+            <thead>
+              <tr>
+                {columns.map((c, i) => (
+                  <th key={i} className={TH}>
+                    <Rich text={c} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+          )}
           <tbody>
             {rows.map((row, r) => (
-              <tr key={r} className="border-b border-rule">
+              <tr key={r} className={TR}>
                 {row.map((cell, i) => (
-                  <td key={i} className="px-2 py-1.5 align-top">
+                  <td key={i} className={TD}>
                     <MarkdownView text={cell} size="small" />
                   </td>
                 ))}
@@ -42,7 +43,9 @@ export function TableView({
         </table>
       </div>
       {caption !== null && (
-        <figcaption className="mt-1.5 text-small text-muted">{caption}</figcaption>
+        <figcaption className="mt-1.5 text-muted">
+          <MarkdownView text={caption} size="small" />
+        </figcaption>
       )}
     </figure>
   )

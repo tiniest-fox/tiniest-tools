@@ -32,7 +32,8 @@
     "types": ["node"]
   },
   // `templates/` is absent: it is copied as text into a host repo. `fixtures/` is YAML.
-  // The page's components are JSX for a browser, checked by `tsconfig.page.json`.
+  // The page's components are JSX for a browser, checked by `tsconfig.page.json`, and so is
+  // the audit's probe, which runs inside a built page.
   "include": ["bin", "scripts", "src", "test"],
-  "exclude": ["src/page/**/*.tsx"]
+  "exclude": ["src/page/**/*.tsx", "src/audit/probe.ts"]
 }
