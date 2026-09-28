@@ -80,21 +80,28 @@ describe('references and the outline, on the built page', { skip }, () => {
       log.mock.restore()
     }
     const tab = await browser.newPage({ viewport: DESK })
+    // Three pages are too few for the outline to stand, so at desk it is the INDEX menu.
+    const index = tab.locator('[data-index] > button')
     const outline = async (): Promise<string[]> => {
+      await index.click()
       const rows = tab.locator('[data-outline]')
       const ids = await Promise.all(
         Array.from({ length: await rows.count() }, (_, i) =>
           rows.nth(i).getAttribute('data-outline'),
         ),
       )
+      await index.click()
       return ids.map((id) => id ?? '')
     }
     try {
       await tab.goto(pathToFileURL(html).href)
       await tab.locator('[data-page="r"]').waitFor()
       // Leaves are left out of the outline, and only the lit claim's branch is open.
+      assert.equal(await tab.locator('[data-outline-root]').count(), 0)
       assert.deepEqual(await outline(), ['r', 'one', 'two'])
+      await index.click()
       assert.equal(await tab.locator('[data-outline-section]').innerText(), 'THE SECOND')
+      await index.click()
       assert.equal(await tab.locator('[data-page="r"] [data-section]').innerText(), 'The second')
       // The reference sits in the row of `one`, whose own click would open `one`.
       await tab.locator('[data-row="one"] a[data-ref="two.a"]').click()
@@ -104,7 +111,9 @@ describe('references and the outline, on the built page', { skip }, () => {
       // The trail is the claim's place in the tree, not the way the reader came.
       assert.match(await tab.locator('[data-trail]').innerText(), /r\s*›\s*two\s*›\s*two\.a/)
       assert.deepEqual(await outline(), ['r', 'one', 'two', 'two.a'])
+      await index.click()
       assert.equal(await tab.locator('[data-outline="two.a"] [aria-current="page"]').count(), 1)
+      await index.click()
       // Back is the reader's history: to the top page, where they were.
       await tab.getByRole('button', { name: 'Back', exact: true }).click()
       await tab.locator('[data-page="r"]').waitFor()
@@ -260,5 +269,67 @@ describe('a leaf opened by its address, wherever the page draws it', { skip }, (
       await lit(tab, 'route.stuck')
       assert.match(await pressed.innerText(), /stuck, then skipped/)
     })
+  })
+})
+
+describe('an annotated snippet, on the built page', { skip }, () => {
+  it('pins its code while its annotations scroll past, lighting the lines of the one being read', async () => {
+    if (browser === null) throw new Error('unreachable: the test is skipped')
+    const { repo, commit } = fixtureRepo()
+    // Rows long enough that the annotations run well past the code.
+    const long = (id: string) => ({ ...leaf(id), line: `Why ${id}. ${'And more. '.repeat(90)}` })
+    const folder = writeRecord(tmpDir('annotated-record'), {
+      ...minimalRecord(commit),
+      body: [
+        {
+          type: 'snippet',
+          code: ['a.txt#1'],
+          annotations: [
+            { lines: '2-3', claim: 'n1' },
+            { lines: '7-8', claim: 'n2' },
+          ],
+        },
+        'After the snippet.\n\n'.repeat(60),
+      ],
+      claims: [long('n1'), long('n2'), ...minimalRecord(commit).claims],
+    })
+    const html = path.join(tmpDir('annotated-page'), 'page.html')
+    const log = mock.method(console, 'log', () => undefined)
+    try {
+      buildPage({ record: folder, repo, out: html })
+    } finally {
+      log.mock.restore()
+    }
+    const tab = await browser.newPage({ viewport: DESK })
+    const topOf = async (where: string): Promise<number> =>
+      (await tab.locator(where).boundingBox())?.y ?? Number.NaN
+    const litLines = async (): Promise<(string | null)[]> => {
+      const lines = tab.locator('[data-pinned] [data-line].bg-raised')
+      return Promise.all(
+        Array.from({ length: await lines.count() }, (_, i) =>
+          lines.nth(i).getAttribute('data-line'),
+        ),
+      )
+    }
+    const readTo = async (id: string) => {
+      const by = (await topOf(`[data-annotation="${id}"]`)) - DESK.height * 0.25
+      await tab.evaluate(`window.scrollBy(0, ${by})`)
+      await tab.locator(`[data-annotation="${id}"][data-read]`).waitFor()
+    }
+    try {
+      await tab.goto(pathToFileURL(html).href)
+      await tab.locator('[data-annotated]').waitFor()
+      // Before the reader reaches it, nothing is being read and no line is dimmed.
+      await tab.evaluate('window.scrollTo(0, 0)')
+      assert.equal(await tab.locator('[data-annotation][data-read]').count(), 0)
+      await readTo('n1')
+      assert.deepEqual(await litLines(), ['2', '3'])
+      await readTo('n2')
+      // The code has stayed pinned 16px from the window's top while the rows moved on.
+      assert.equal(Math.round(await topOf('[data-pinned]')), 16)
+      assert.deepEqual(await litLines(), ['7', '8'])
+    } finally {
+      await tab.close()
+    }
   })
 })

@@ -1,9 +1,9 @@
 import type { RefObject } from 'react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { parseHunkRef } from '../record/walk.ts'
 import type { FoldedHunk, HunkLine, Annotation, StepCode } from '../view/model.ts'
 import { countsOf, lineTag, linesOf } from '../view/model.ts'
-import { indentOf, STATION_CODE, stationRows } from './map.ts'
+import { indentOf, READING_LINE, STATION_CODE, stationRows } from './map.ts'
 import type { OpenPage } from './row.tsx'
 import { ClaimRow } from './row.tsx'
 
@@ -15,8 +15,8 @@ import { ClaimRow } from './row.tsx'
  * switch in its head shows the change. It never wraps: it scrolls across in its own box.
  *
  * The same block draws a snippet in a body, a flow step's code under its row, and the code
- * of an annotated snippet, whose annotations are claim rows beside the lines they explain. A map's
- * station draws only its step's key lines, smaller, wrapped under themselves (`StationLines`).
+ * of an annotated snippet, pinned while its annotations, claim rows beside it, scroll past
+ * and light the lines they explain. A map's station draws only its step's key lines, smaller, wrapped under themselves (`StationLines`).
  */
 
 type CodeView = 'code' | 'diff'
@@ -72,7 +72,35 @@ const DIM = 0.4
  * number. In `code` an added line is tinted and marked nothing else; in `diff` every line
  * is marked as a diff marks it, and a removed line shows its old number.
  */
-function CodeLines({ hunk, view, lit }: { hunk: FoldedHunk; view: CodeView; lit: Lit | null }) {
+function CodeLines({
+  hunk,
+  view,
+  lit,
+  room,
+}: {
+  hunk: FoldedHunk
+  view: CodeView
+  lit: Lit | null
+  room: number | undefined
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const from = lit?.from ?? null
+  const to = lit?.to ?? null
+  // Centres the lit lines in a block that scrolls, as the map glides to its station.
+  useEffect(() => {
+    const el = box.current
+    if (el === null || room === undefined || from === null || to === null) return
+    if (el.scrollHeight <= el.clientHeight) return
+    const shown = [...el.querySelectorAll<HTMLElement>('[data-line]')].filter((l) => {
+      const at = Number(l.getAttribute('data-line'))
+      return at >= from && at <= to
+    })
+    const first = shown.at(0)
+    const last = shown.at(-1)
+    if (first === undefined || last === undefined) return
+    const mid = (first.offsetTop + last.offsetTop + last.offsetHeight) / 2
+    el.scrollTo({ top: mid - el.clientHeight / 2, behavior: 'smooth' })
+  }, [from, to, room, view])
   const runs = shownRuns(hunk, view)
   // Dedented over every line, not the view's, so switching views does not shift the text.
   const cut = indentOf(linesOf(hunk))
@@ -80,7 +108,11 @@ function CodeLines({ hunk, view, lit }: { hunk: FoldedHunk; view: CodeView; lit:
   const num = { width: `calc(${digits}ch + 0.75rem)` }
   const on = (l: HunkLine) => lit !== null && l.at >= lit.from && l.at <= lit.to
   return (
-    <div className="overflow-x-auto font-mono text-code">
+    <div
+      ref={box}
+      className={`relative font-mono text-code ${room === undefined ? 'overflow-x-auto' : 'overflow-auto'}`}
+      style={room === undefined ? undefined : { maxHeight: room }}
+    >
       <div className="w-max min-w-full py-1">
         {runs.map((run, k) => (
           <div key={k}>
@@ -170,11 +202,17 @@ export function CodeBlock({
   hunk,
   lit = null,
   view: fixed,
+  room,
 }: {
   hunk: FoldedHunk
   lit?: Lit | null
-  /** An annotated snippet keeps its view itself, since its annotations are placed by it. */
+  /** An annotated snippet keeps its view itself, since its annotations light it. */
   view?: { readonly view: CodeView; readonly set: (v: CodeView) => void }
+  /**
+   * The most its lines may take, for a block pinned in the window; past it they scroll
+   * inside the block and follow the lit lines. Left out, the block is as tall as its code.
+   */
+  room?: number
 }) {
   const [own, setOwn] = useState<CodeView>('code')
   const view = fixed?.view ?? own
@@ -197,7 +235,7 @@ export function CodeBlock({
         )}
       </div>
       {hunk.state === 'read' ? (
-        <CodeLines hunk={hunk} view={view} lit={lit} />
+        <CodeLines hunk={hunk} view={view} lit={lit} room={room} />
       ) : (
         <div className="bg-raised px-3 py-1 font-mono text-meta text-muted">
           {hunk.ref}
@@ -263,32 +301,15 @@ export function StationLines({ code, reading }: { code: StepCode | null; reading
   )
 }
 
-/** A block's head and its top border, and the room above its first line and each line's height. */
-const HEAD = 34
-const CODE_TOP = 4
-const LINE = 20
-/** The code's width beside its annotations, and the gutter the connectors run in. */
+/** The code's width beside its annotations, and the gutter between them. */
 const CODE_W = 560
 const GUTTER = 44
 /** Narrower than this, the annotations stack under the code. */
 const SIDE_BY_SIDE = CODE_W + GUTTER + 300
-/** An annotation's range tag over its row, and the row's padding and address line over its title. */
-const TAG_H = 18
-const TITLE_AT = TAG_H + 12 + 17
-
-/** Where each shown line sits in a block, by its place in the hunk, and the block's height. */
-function lineYs(hunk: FoldedHunk, view: CodeView): { ys: Map<number, number>; h: number } {
-  const ys = new Map<number, number>()
-  let y = HEAD + CODE_TOP
-  shownRuns(hunk, view).forEach((run, k) => {
-    if (k > 0) y += LINE
-    for (const l of run) {
-      ys.set(l.at, y)
-      y += LINE
-    }
-  })
-  return { ys, h: y + CODE_TOP }
-}
+/** The code's pin from the window's top, and the room it leaves under it. */
+const PIN = 16
+/** A block's head and its borders, over and under its lines. */
+const HEAD = 34
 
 function RangeTag({ annotation, on }: { annotation: Annotation; on: boolean }) {
   return (
@@ -298,11 +319,59 @@ function RangeTag({ annotation, on }: { annotation: Annotation; on: boolean }) {
   )
 }
 
+/** The window's height, kept current. */
+function useWindowHeight(): number {
+  const [h, setH] = useState(() => window.innerHeight)
+  useEffect(() => {
+    const on = () => setH(window.innerHeight)
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  return h
+}
+
 /**
- * The code on the left and each annotation's row on the right, level with its lines where it
- * can be: rows are taller than the lines they explain, so each is measured and pushed down
- * past the one above it, and a bracket on the code's edge with an elbow to the row keeps a
- * pushed row tied to its lines. Pointing at a row lights its lines and dims the rest.
+ * Which annotation is being read: the last whose top has passed the reading line, as a
+ * flow's column picks its step. None before the first has passed it, so code the reader has
+ * not reached is not dimmed, and none once the snippet's foot has, so code scrolled past
+ * is left as it was drawn.
+ */
+function useAnnotationRead(box: RefObject<HTMLElement | null>): number | null {
+  const [at, setAt] = useState<number | null>(null)
+  useEffect(() => {
+    const on = () => {
+      const el = box.current
+      if (el === null) return
+      const line = window.innerHeight * READING_LINE
+      let best: number | null = null
+      if (el.getBoundingClientRect().bottom > line) {
+        el.querySelectorAll('[data-annotation]').forEach((n, i) => {
+          if (n.getBoundingClientRect().top <= line) best = i
+        })
+      }
+      setAt(best)
+    }
+    on()
+    document.addEventListener('scroll', on, true)
+    window.addEventListener('resize', on)
+    return () => {
+      document.removeEventListener('scroll', on, true)
+      window.removeEventListener('resize', on)
+    }
+  }, [box])
+  return at
+}
+
+/**
+ * The code pinned on the left, as a branching flow's map is, and the annotations' rows in a
+ * column beside it that scrolls past. The annotation being read lights its lines and dims
+ * the rest, and code taller than the window scrolls inside its block to keep those lines in
+ * view. Pointing at a row lights its lines instead, while the pointer is on it.
+ *
+ * The rows used to sit level with their lines, pushed down past the one above, with an
+ * elbow from each to its lines. They drifted further below their lines at each row, and
+ * code longer than the window scrolled away from the rows explaining its foot; pinning the
+ * code and lighting the lines ties each row to its lines at any length.
  */
 function SideBySide({
   hunk,
@@ -316,61 +385,28 @@ function SideBySide({
   onOpen: OpenPage
 }) {
   const [view, setView] = useState<CodeView>('code')
-  const [lit, setLit] = useState<number | null>(null)
-  const boxes = useRef<(HTMLDivElement | null)[]>([])
-  const [hs, setHs] = useState<readonly number[]>(() => annotations.map(() => 72))
-  useLayoutEffect(() => {
-    const now = annotations.map((_, i) => boxes.current[i]?.offsetHeight ?? 72)
-    if (now.some((h, i) => h !== hs[i])) setHs(now)
-  })
-  const { ys, h: codeH } = lineYs(hunk, view)
-  let floor = 0
-  const placed = annotations.map((n, i) => {
-    const on = [...ys.entries()].filter(([at]) => at >= n.from && at <= n.to).map(([, y]) => y)
-    const a = on.length === 0 ? null : Math.min(...on)
-    const b = on.length === 0 ? null : Math.max(...on) + LINE
-    const top = Math.max(floor, (a ?? floor) - TITLE_AT)
-    floor = top + (hs[i] ?? 72) + 8
-    return { a, b, top }
-  })
-  const height = Math.max(codeH + 2, floor)
+  const [pointed, setPointed] = useState<number | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const read = useAnnotationRead(box)
+  const lit = pointed ?? read
   const litNote = lit === null ? null : (annotations[lit] ?? null)
+  const room = useWindowHeight() - 2 * PIN - HEAD
   return (
-    <div data-annotated className="relative flex items-start" style={{ height }}>
-      <div className="shrink-0" style={{ width: CODE_W }}>
-        <CodeBlock hunk={hunk} lit={litNote} view={{ view, set: setView }} />
+    <div ref={box} data-annotated className="flex items-start">
+      <div data-pinned className="sticky shrink-0 self-start" style={{ top: PIN, width: CODE_W }}>
+        <CodeBlock hunk={hunk} lit={litNote} view={{ view, set: setView }} room={room} />
       </div>
-      <svg className="shrink-0 overflow-visible" width={GUTTER} height={height} aria-hidden="true">
-        {placed.map((p, i) => {
-          if (p.a === null || p.b === null) return null
-          const mid = (p.a + p.b) / 2
-          const to = p.top + TITLE_AT + 10
-          return (
-            <path
-              key={i}
-              data-connector
-              d={`M1,${p.a + 3} H6 V${p.b - 3} H1 M6,${mid} H${GUTTER / 2} V${to} H${GUTTER - 4}`}
-              fill="none"
-              className={lit === i ? 'stroke-ink' : 'stroke-rule-strong'}
-              strokeWidth={lit === i ? 1.5 : 1}
-            />
-          )
-        })}
-      </svg>
-      <div className="relative min-w-0 flex-1 self-stretch">
+      <div className="flex min-w-0 flex-1 flex-col gap-2" style={{ paddingLeft: GUTTER }}>
         {annotations.map((n, i) => (
           <div
             key={n.row.id}
-            ref={(el) => {
-              boxes.current[i] = el
-            }}
             data-annotation={n.row.id}
-            onMouseEnter={() => setLit(i)}
-            onMouseLeave={() => setLit(null)}
-            className="absolute right-0 left-0 flex flex-col"
-            style={{ top: placed[i]?.top ?? 0 }}
+            data-read={read === i ? '' : undefined}
+            onMouseEnter={() => setPointed(i)}
+            onMouseLeave={() => setPointed(null)}
+            className={`flex flex-col border-l-2 ${lit === i ? 'border-ink' : 'border-rule'}`}
           >
-            <div className="pl-3">
+            <div className="pt-1 pl-3">
               <RangeTag annotation={n} on={lit === i} />
             </div>
             <div className="flex">

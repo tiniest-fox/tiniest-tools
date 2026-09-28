@@ -458,22 +458,29 @@ the outline. There are no drawers and no spines.
   kind icons. It stands at desk width (`lg`, 1024px, and up) in a sticky column the
   window's height, `w-outline` (256px: 240px and 8px each side), with a hairline `rule`
   on its right, and scrolls on its own.
+- **A short record stands no outline.** With ten claim pages or fewer under the top page
+  (`FEW_PAGES`, `src/view/model.ts`), the top page's rows already list them, so there is
+  no column: the page starts at the window's edge, padded `sm:px-10`, and `INDEX` stays in
+  the header strip or trail at desk width as on a phone. #4864's eight pages under three
+  sections draw none; #78's nineteen, three levels deep, do. `read` prints `OUTLINE (in
+  the INDEX menu only)` over such a tree.
 - **The lit claim** is the page being read: a 2px ink bar at its left, `raised`, and a
   semibold address. The claims above it are ink; the rest are muted. Only the lit claim's
   branch is open. A chevron on the right, vertically centred, folds or unfolds a claim
   with pages under it; opening another page folds the tree back to that page's branch.
 - **Section labels.** The top page's section headings sit among its claims, before the
   first claim with a page that each heads: 10px mono, semibold, ink, uppercase, tracked
-  0.08em, with 24px above. A section whose rows are all leaves labels nothing.
+  0.08em, with 24px above. A long label wraps, balanced, on 1.4 line-height, 8px short of
+  the column's edge; it is never cut. A section whose rows are all leaves labels nothing.
 - **The trail** over a claim page's title, on a `rule` hairline, mono `text-tag` in muted:
   a back arrow, then the claim's place in the tree, each ancestor a link up it and `›`
   between, the claim's own address last in ink, then prev and next through its siblings.
   Back is the browser's history, so it goes where the reader came from, not up the tree;
   it is `rule-strong` and inert on the first page the reader opened. Prev and next are
   inert past either end.
-- **On a phone,** below `lg`, the outline is a menu: `INDEX` in mono `text-tag`, ink,
-  with a chevron, at the right of the header strip on the top page and of the trail on
-  any other. It drops the same tree under it in a 256px box on a `rule-strong` edge with
+- **On a phone,** below `lg`, and at desk for a short record, the outline is a menu:
+  `INDEX` in mono `text-tag`, ink, with a chevron, at the right of the header strip on the
+  top page and of the trail on any other. It drops the same tree under it in a 256px box on a `rule-strong` edge with
   `shadow-menu`. Choosing a claim closes it.
 - **Addresses.** Each page has one: `#` and its claim's id, and none for the top page.
   Opening a page sets it, so the browser's back and forward move between pages, a reload
@@ -490,12 +497,13 @@ the outline. There are no drawers and no spines.
   outline lists `GLOSSARY n` and `FILES n` in mono `text-tag` uppercase, the count in
   muted, each lit as a claim is while open. Their addresses are `#glossary` and `#files`,
   which no claim may take. One the record has nothing for is left out. Neither has a
-  trail; on a phone a mono line, the record's id and the page's name, carries `INDEX`.
+  trail; where no outline stands a mono line, the record's id and the page's name,
+  carries `INDEX`.
 
 | token | Tailwind | light | dark | use |
 |---|---|---|---|---|
 | spacing-outline | `w-outline` | 256px | — | the outline's column, to its hairline |
-| shadow-menu | `shadow-menu` | `0 8px 32px` at 8% black | — | the phone's `INDEX` menu over the page |
+| shadow-menu | `shadow-menu` | `0 8px 32px` at 8% black | — | the `INDEX` menu over the page |
 
 ## Terms
 
@@ -617,14 +625,17 @@ line comes from git by hunk id and slice; a record never holds code text.
   mark column, added and removed lines in the diff's tints and inks, a removed line with its
   old number. Lines a slice leaves out are one `⋯` row in muted with no number. Lines never
   wrap: the block scrolls across inside itself.
-- **An annotated snippet** is the code, 560px, then a 44px gutter, then the annotations'
-  claim rows. Each row has a muted `Ln–m` tag over it and sits level with its lines'
-  first line where it can; rows are measured and pushed down so none overlaps the one
-  above. A bracket on the code's right edge spans the row's lines and an elbow runs from
-  it to the row, both 1px `rule-strong`. Pointing at a row lights its lines on `raised`,
-  dims the others to 40% and draws its connector in 1.5px ink. Under 904px the rows stack
-  under the code, each on a 2px `rule` left edge with its tag, which a tap lights its lines
-  by (the edge turns ink); a tap on the row opens it.
+- **An annotated snippet** behaves as Split's map does: the code, 560px, is pinned
+  (`sticky`, 16px from the window's top) while the annotations' claim rows, in a column
+  44px to its right, 8px apart, scroll past it. Each row sits on a 2px `rule` left edge
+  under a muted `Ln–m` tag. The row being read, the last whose top has passed the reading
+  line a third of the way down, lights its lines on `raised` and dims the others to 40%;
+  its edge turns ink and its tag ink. Nothing is read before the first row reaches the
+  line or once the snippet's foot has passed it. Code taller than the window less 32px
+  scrolls inside its block, under its head, and glides to centre the lit lines. Pointing
+  at a row lights its lines in place of the one being read. There are no connectors. Under
+  904px the rows stack under the code, which is not pinned, each with its tag, which a tap
+  lights its lines by (the edge turns ink); a tap on the row opens it.
 - **A step's code** draws in full under its claim row: on Rail inside the measure, 12px
   in; in Split's column between the row and where it goes next; on a fan inside the
   reader's box.
@@ -659,8 +670,8 @@ folded hunks drawn as rows that open.
 
 - **Code.** Split draws a step's lines twice, in the station and in the column; the
   person picked it anyway, and reading the rewritten #5043 will show whether it grates.
-  An annotated snippet's rows drift below their lines as they stack (about 70px by the
-  third on #5043), and nobody decided whether that is acceptable. A hunk that is wholly new
+  A pinned annotated snippet was built from Split's map with no round drawing it, and a
+  phone's stacked one is not pinned. A hunk that is wholly new
   is tinted top to bottom, so the tint says nothing there. Long lines scroll sideways in a
   block with no hint that they do. A snippet on the top page, step code on a fan, the
   phone's key-line box inside the stop bar, code in dark and `read`'s text for code were

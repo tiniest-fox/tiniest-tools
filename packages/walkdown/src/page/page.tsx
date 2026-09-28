@@ -4,11 +4,11 @@ import { termsOf } from '../record/glossary.ts'
 import type { Link, OutlineNode, Page, Row, View } from '../view/model.ts'
 import { FilesPage, GlossaryPage } from './auto.tsx'
 import { Body } from './body.tsx'
-import { READING_LINE } from './flow.tsx'
 import { Files } from './evidence.tsx'
 import { HeaderBlock, HeaderStrip } from './header.tsx'
 import { Icon } from './glyphs.tsx'
 import { MarkdownView, RefContext } from './markdown.tsx'
+import { READING_LINE } from './map.ts'
 import { Label, Rich } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { Chevron, ClaimRow, Crumb, KindWord } from './row.tsx'
@@ -25,7 +25,9 @@ import { MarkContext } from './terms.tsx'
  * page sets it, so the browser's back is the way back, a reload stays where it was and a
  * link can be shared. A leaf has no page, so its id opens the page its row is on, with
  * the row lit. `#glossary` and `#files` are the two pages the outline lists under the tree.
- * On a phone the outline is a menu, `INDEX`, at the right of the header strip or the trail.
+ * On a phone the outline is a menu, `INDEX`, at the right of the header strip or the trail,
+ * and so it is at desk width for a record with too few pages to need it standing
+ * (`outlineStands`, `view/model.ts`).
  */
 
 /** A page's address after `#`, decoded: the empty string for the top page. */
@@ -428,8 +430,8 @@ function Outline({
       {n.section !== null && (
         <div
           data-outline-section
-          className="mt-6 mb-1 truncate font-mono text-[10px] font-semibold tracking-[0.08em] text-ink uppercase"
-          style={{ paddingLeft: 10 + depth * 12 }}
+          className="mt-6 mb-1 font-mono text-[10px] leading-[1.4] font-semibold tracking-[0.08em] text-balance break-words text-ink uppercase"
+          style={{ paddingLeft: 10 + depth * 12, paddingRight: 8 }}
         >
           <Rich text={n.section} />
         </div>
@@ -506,12 +508,18 @@ function AutoLinks({
 
 /**
  * On a phone the outline is a menu: `INDEX` at the right of the header strip or the
- * trail, and the tree dropped under it. Hidden at desk width, where the outline stands.
+ * trail, and the tree dropped under it. Hidden at desk width where the outline stands.
  */
-function PhoneMenu({ children }: { children: (close: () => void) => ReactNode }) {
+function IndexMenu({
+  stands,
+  children,
+}: {
+  stands: boolean
+  children: (close: () => void) => ReactNode
+}) {
   const [open, setOpen] = useState(false)
   return (
-    <div data-index className="relative shrink-0 lg:hidden">
+    <div data-index className={`relative shrink-0 ${stands ? 'lg:hidden' : ''}`}>
       <button
         type="button"
         aria-haspopup="true"
@@ -631,12 +639,24 @@ function ClaimView({
 }
 
 /**
- * Over an auto-page on a phone, where there is no outline beside it: the record it belongs
- * to and the page's name, with the `INDEX` menu. At desk the outline stands in for it.
+ * Over an auto-page wherever there is no outline beside it: the record it belongs to and
+ * the page's name, with the `INDEX` menu. Where the outline stands, it stands in for it.
  */
-function AutoHead({ root, auto, menu }: { root: string; auto: Auto; menu: ReactNode }) {
+function AutoHead({
+  root,
+  auto,
+  menu,
+  stands,
+}: {
+  root: string
+  auto: Auto
+  menu: ReactNode
+  stands: boolean
+}) {
   return (
-    <div className="mb-6 flex max-w-measure items-center border-b border-rule pb-2 font-mono text-tag text-muted lg:hidden">
+    <div
+      className={`mb-6 flex max-w-measure items-center border-b border-rule pb-2 font-mono text-tag text-muted ${stands ? 'lg:hidden' : ''}`}
+    >
       <span className="min-w-0 flex-1 truncate">
         {root} · {auto}
       </span>
@@ -709,20 +729,25 @@ export function WalkdownPage({ view }: { view: View }) {
       }
     />
   )
-  const menu = <PhoneMenu>{(close) => outline(close)}</PhoneMenu>
+  const stands = view.outlineStands
+  const menu = <IndexMenu stands={stands}>{(close) => outline(close)}</IndexMenu>
 
   return (
     <RefContext value={{ refs: view.refs, onOpen: onRef }}>
       <MarkContext value={view.glossary.length === 0 ? null : marking}>
         <div className="flex min-h-screen bg-ground text-ink antialiased">
-          <aside
-            data-outline-root
-            aria-label="Outline"
-            className="sticky top-0 hidden h-screen w-outline shrink-0 self-start overflow-y-auto border-r border-rule px-2 pt-5 pb-6 lg:block"
+          {stands && (
+            <aside
+              data-outline-root
+              aria-label="Outline"
+              className="sticky top-0 hidden h-screen w-outline shrink-0 self-start overflow-y-auto border-r border-rule px-2 pt-5 pb-6 lg:block"
+            >
+              {outline()}
+            </aside>
+          )}
+          <main
+            className={`min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-10 ${stands ? 'lg:pr-8 lg:pl-4' : ''}`}
           >
-            {outline()}
-          </aside>
-          <main className="min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-10 lg:pr-8 lg:pl-4">
             {/* Keyed by page, so leaves, lenses and folds start closed on every page opened. */}
             <div key={auto ?? page.id} data-page={auto ?? page.id} className="max-w-wide">
               {auto === null ? (
@@ -736,7 +761,7 @@ export function WalkdownPage({ view }: { view: View }) {
                 />
               ) : (
                 <>
-                  <AutoHead root={view.outline.page} auto={auto} menu={menu} />
+                  <AutoHead root={view.outline.page} auto={auto} menu={menu} stands={stands} />
                   {auto === 'glossary' ? (
                     <GlossaryPage terms={view.glossary} focus={entry} onOpen={onRef} />
                   ) : (

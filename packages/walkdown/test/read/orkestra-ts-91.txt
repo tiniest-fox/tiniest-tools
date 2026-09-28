@@ -1,6 +1,6 @@
 WALKDOWN  A turn’s envelope decides where the step goes next
 
-OUTLINE
+OUTLINE  (in the INDEX menu only)
   orkestra-ts-91
     envelope
       envelope.read

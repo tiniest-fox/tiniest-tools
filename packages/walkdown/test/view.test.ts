@@ -8,7 +8,7 @@ import { readEmbedded } from '../src/record/embed.ts'
 import { termsOf } from '../src/record/glossary.ts'
 import { loadRecord } from '../src/record/load.ts'
 import type { BodyBlock, FlowView, OutlineNode, View } from '../src/view/model.ts'
-import { buildView, fileTree } from '../src/view/model.ts'
+import { buildView, FEW_PAGES, fileTree } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseClaim } from './support.ts'
 import {
@@ -563,6 +563,14 @@ describe('the outline, sections and context', () => {
     ])
     const pages = new Set(invented().pages.map((p) => p.id))
     assert.deepEqual(new Set(outlinePages(invented().outline)), pages)
+  })
+
+  it('stands the outline beside the page only past a few pages', () => {
+    // #91 has eight pages under its top page, #78 nineteen.
+    assert.equal(invented().pages.length - 1 <= FEW_PAGES, true)
+    assert.equal(invented().outlineStands, false)
+    assert.equal(view78().pages.length - 1 > FEW_PAGES, true)
+    assert.equal(view78().outlineStands, true)
   })
 
   it('heads a page’s rows by its sections, and carries where each claim runs', () => {

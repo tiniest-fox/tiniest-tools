@@ -125,7 +125,8 @@ function headerRows(h: Header, md: Refs): string[] {
 /**
  * The outline the page keeps beside every page: the pages as the claim tree, by address,
  * with the top page's section headings among its children, then after a rule the glossary
- * and the files, each with its count, as the page lists them.
+ * and the files, each with its count, as the page lists them. A record with few pages keeps
+ * it in the `INDEX` menu alone, and says so.
  */
 function renderOutline(view: View): string[] {
   const auto = [
@@ -133,7 +134,7 @@ function renderOutline(view: View): string[] {
     view.files.files.length === 0 ? null : `files · ${view.files.files.length}`,
   ].filter((x) => x !== null)
   return [
-    'OUTLINE',
+    view.outlineStands ? 'OUTLINE' : 'OUTLINE  (in the INDEX menu only)',
     ...nested(outlineLines(view.outline, 0)),
     ...(auto.length === 0 ? [] : nested(['────', ...auto])),
   ]

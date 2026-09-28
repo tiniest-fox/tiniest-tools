@@ -64,6 +64,9 @@ describe('the glossary, on the built page', { skip }, () => {
         await tab.locator('[data-shown] [data-term="3"] > code').innerText(),
         'TurnFinished',
       )
+      // Eight pages are too few for the outline to stand, so it is the INDEX menu at desk too.
+      assert.equal(await tab.locator('[data-outline-root]').count(), 0)
+      await tab.locator('[data-index] > button').click()
       // The outline lists both auto-pages after the tree.
       assert.equal(await tab.locator('[data-outline-auto="glossary"]').innerText(), 'GLOSSARY 4')
       assert.equal(await tab.locator('[data-outline-auto="files"]').count(), 1)
@@ -71,7 +74,8 @@ describe('the glossary, on the built page', { skip }, () => {
       await tab.evaluate('location.hash = "route"')
       await tab.locator('[data-page="route"] [data-map]').waitFor()
       assert.ok((await tab.locator('[data-page="route"] [data-term]').count()) > 0)
-      const unmarked = ['[data-station]', '[data-hop-label]', 'pre', '[data-outline-root]']
+      await tab.locator('[data-index] > button').click()
+      const unmarked = ['[data-station]', '[data-hop-label]', 'pre', '[data-index]']
       const counts = await Promise.all(
         unmarked.map((where) => tab.locator(`${where} [data-term]`).count()),
       )
@@ -90,6 +94,7 @@ describe('the glossary, on the built page', { skip }, () => {
       await tab.locator('[data-page="glossary"]').waitFor()
       assert.equal(hash(tab), '#glossary')
       assert.equal(await tab.locator('[data-entry="0"][aria-current="true"]').count(), 1)
+      await tab.locator('[data-index] > button').click()
       assert.equal(
         await tab.locator('[data-outline-auto="glossary"][aria-current="page"]').count(),
         1,
@@ -105,6 +110,7 @@ describe('the glossary, on the built page', { skip }, () => {
       await tab.locator('[data-page="readers"]').waitFor()
       assert.equal(hash(tab), '#readers.hold')
       // Reached from the outline, the glossary lights no entry.
+      await tab.locator('[data-index] > button').click()
       await tab.locator('[data-outline-auto="glossary"]').click()
       await tab.locator('[data-page="glossary"]').waitFor()
       assert.equal(await tab.locator('[data-entry][aria-current]').count(), 0)
@@ -166,7 +172,9 @@ describe('the files page, on the built page', { skip }, () => {
       assert.deepEqual(new Set(paths), changed)
       assert.equal(paths.length, changed.size)
       assert.equal(await tab.locator('[data-file="gone.txt"] [data-file-claim]').count(), 0)
+      await tab.locator('[data-index] > button').click()
       assert.equal(await tab.locator('[data-outline-auto="files"]').innerText(), 'FILES 4')
+      await tab.locator('[data-index] > button').click()
       await tab.locator('[data-file="a.txt"] [data-file-claim="two.a"]').click()
       await tab.locator('[data-page="two.a"]').waitFor()
       assert.equal(hash(tab), '#two.a')

@@ -38,7 +38,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | snippet | a figure of code from the commit, by hunk id: the code after the change, one block per id. Code is never pasted |
 | gallery | a figure of screenshots in named groups, each shot a label over its picture. A click opens a shot full screen, where the arrows page through every shot |
 | shot | one screenshot in a gallery: a label, a file, an alt and a caption drawn only full screen |
-| annotation | a supporting claim tied to a range of a snippet's lines, drawn as its row beside them. A snippet with annotations is an annotated snippet |
+| annotation | a supporting claim tied to a range of a snippet's lines, drawn as its row beside the pinned code, lighting them while it is read. A snippet with annotations is an annotated snippet |
 | step code | the code a flow step runs, named in the flow's `code` by step: its `lines`, drawn whole under the step's row, and its key lines |
 | key lines | the one to three lines of a step's code that do the work, drawn in its station on a map |
 | glossary | the record's terms: `glossary.yaml` beside the root `index.md`, a list of entries, each a `term`, its `aliases` and a `definition`. Not this file |

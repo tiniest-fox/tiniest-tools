@@ -155,16 +155,18 @@
   --container-measure: 760px;
   /*
    * How wide a claim page runs, from the flow round. Prose, rows and every figure keep to
-   * the measure; only Split's pinned map and its steps, side by side, take the rest.
+   * the measure; only Split's pinned map and its steps, and an annotated snippet's pinned
+   * code and its rows, side by side, take the rest.
    */
   --container-wide: 1200px;
 
   /*
    * The outline, from the orientation round: a 240px column of the claim tree with 8px
-   * each side of it, so 256px from the window's edge to its hairline.
+   * each side of it, so 256px from the window's edge to its hairline. A record with ten
+   * claim pages or fewer under its top page has no column: its tree is the `INDEX` menu.
    */
   --spacing-outline: 256px;
-  /* The phone's `INDEX` menu, dropped over the page. */
+  /* The `INDEX` menu, dropped over the page on a phone, or at desk where no outline stands. */
   --shadow-menu: 0 8px 32px rgb(0 0 0 / 0.08);
 }
 

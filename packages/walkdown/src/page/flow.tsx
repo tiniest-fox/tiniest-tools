@@ -23,7 +23,7 @@ import {
   useHeight,
 } from './lens.tsx'
 import type { MapLayout, Offset, Station } from './map.ts'
-import { hasStationCode, layoutMap, panBounds, pinnedHeight } from './map.ts'
+import { hasStationCode, layoutMap, panBounds, pinnedHeight, READING_LINE } from './map.ts'
 import { Label, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { ClaimRow } from './row.tsx'
@@ -303,9 +303,6 @@ function RailStepBody({
     </div>
   )
 }
-
-/** How far down the window the reading line sits. */
-export const READING_LINE = 0.33
 
 /** The entry being read in Split's column: its step, and which pass of the lens. */
 interface Reading {

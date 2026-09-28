@@ -532,3 +532,9 @@ export function panBounds(
 export function pinnedHeight(map: MapLayout, room: number): number {
   return Math.min(room, map.h + 2 * PAN_BUFFER)
 }
+
+/**
+ * How far down the window the reading line sits: the step whose top has passed it is the
+ * one a map follows, and the annotation an annotated snippet's code follows.
+ */
+export const READING_LINE = 0.33

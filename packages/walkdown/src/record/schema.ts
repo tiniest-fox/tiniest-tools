@@ -234,7 +234,7 @@ const Annotation = z
     claim: z
       .string()
       .describe(
-        'One of this claim’s supporting claims, drawn as its row beside the lines, as a flow draws its steps: it is not drawn again under the rows, and it may not also be a flow step or another annotation’s claim.',
+        'One of this claim’s supporting claims, drawn as its row beside the code, which stays pinned as the rows scroll past and lights these lines while the row is read, as a flow’s map follows its steps: it is not drawn again under the rows, and it may not also be a flow step or another annotation’s claim.',
       ),
   })
   .meta({
@@ -262,7 +262,7 @@ const Snippet = z
   .meta({
     title: 'snippet',
     description:
-      'Code from the commit, drawn as it is after the change: removed lines left out, added lines on a green tint, the file’s line numbers beside them, and a `code | diff` switch in the head that shows the change. The text comes from git, never from the record. With `annotations` it is an annotated snippet: the code on the left and a claim beside each range it explains.',
+      'Code from the commit, drawn as it is after the change: removed lines left out, added lines on a green tint, the file’s line numbers beside them, and a `code | diff` switch in the head that shows the change. The text comes from git, never from the record. With `annotations` it is an annotated snippet: the code pinned on the left, and beside it a claim for each range it explains, which lights that range as the reader reaches it.',
   })
 
 const StepCode = z
