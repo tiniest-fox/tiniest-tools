@@ -62,6 +62,12 @@ const keep = (entry: Entry): void => window.history.replaceState({ walkdown: ent
 interface Route {
   readonly hash: string
   readonly entry: Entry
+  /**
+   * How many times the reader has arrived anywhere, this load: a flow re-picks its lens for
+   * a lit leaf on each arrival, and two arrivals can name the same address, so the address
+   * alone cannot say one happened.
+   */
+  readonly arrival: number
 }
 
 /**
@@ -74,6 +80,7 @@ function useRoute(): { route: Route; go: (hash: string) => void } {
   const [route, setRoute] = useState<Route>(() => ({
     hash: readHash(),
     entry: entryOf(window.history.state),
+    arrival: 0,
   }))
   const pending = useRef<number | null>(null)
   useEffect(() => {
@@ -83,7 +90,7 @@ function useRoute(): { route: Route; go: (hash: string) => void } {
       pending.current = null
       const entry = depth === null ? entryOf(window.history.state) : { depth, scroll: null }
       if (depth !== null) keep(entry)
-      setRoute({ hash: readHash(), entry })
+      setRoute((r) => ({ hash: readHash(), entry, arrival: r.arrival + 1 }))
     }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
@@ -92,7 +99,7 @@ function useRoute(): { route: Route; go: (hash: string) => void } {
     keep({ ...route.entry, scroll: window.scrollY })
     // The same address moves nothing and fires nothing, so it is drawn again from its top.
     if (hash === readHash()) {
-      setRoute({ hash, entry: { ...route.entry, scroll: null } })
+      setRoute({ hash, entry: { ...route.entry, scroll: null }, arrival: route.arrival + 1 })
       return
     }
     pending.current = route.entry.depth + 1
@@ -174,11 +181,13 @@ function Rows({ page, lit, onOpen }: { page: Page; lit: string | null; onOpen: O
 function ClaimPage({
   page,
   lit,
+  arrival,
   onOpen,
   lead,
 }: {
   page: Page
   lit: string | null
+  arrival: number
   onOpen: OpenPage
   lead?: ReactNode
 }) {
@@ -190,7 +199,7 @@ function ClaimPage({
         </div>
       )}
       {lead}
-      <Body body={page.body} current={lit} onOpen={onOpen} />
+      <Body body={page.body} current={lit} arrival={arrival} onOpen={onOpen} />
       <Rows page={page} lit={lit} onOpen={onOpen} />
       <div className="max-w-measure">
         <Files files={page.files} />
@@ -562,6 +571,7 @@ export function WalkdownPage({ view }: { view: View }) {
             <ClaimPage
               page={page}
               lit={lit}
+              arrival={route.arrival}
               onOpen={onOpen}
               lead={top && view.header !== null ? <HeaderRows header={view.header} /> : undefined}
             />

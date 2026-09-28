@@ -102,16 +102,19 @@ function FigureBlock({ figure, shown }: { figure: Picture; shown: readonly Shown
 }
 
 /**
- * `current` is the claim a link landed on, a leaf drawn on this page, so its step or row is lit.
+ * `current` is the claim a link landed on, a leaf drawn on this page, so its step or row is lit;
+ * `arrival` counts the reader's arrivals, so a flow can show it again each time (`FlowBlock`).
  * `data-figure` names each figure for `walkdown audit`, which screenshots one per figure.
  */
 export function Body({
   body,
   current,
+  arrival,
   onOpen,
 }: {
   body: readonly BodyBlock[]
   current: string | null
+  arrival: number
   onOpen: OpenPage
 }) {
   if (body.length === 0) return null
@@ -126,7 +129,7 @@ export function Body({
               // Split's map and steps take the page's width; Rail and a fan keep the measure.
               className={b.flow.shape === 'split' ? '' : 'max-w-measure'}
             >
-              <FlowBlock flow={b.flow} current={current} onOpen={onOpen} />
+              <FlowBlock flow={b.flow} current={current} arrival={arrival} onOpen={onOpen} />
             </div>
           )
         }

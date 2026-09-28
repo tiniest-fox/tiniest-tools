@@ -74,10 +74,12 @@ function backToTop(el: HTMLElement | null): void {
 export function FlowBlock({
   flow,
   current,
+  arrival,
   onOpen,
 }: {
   flow: FlowView
   current: string | null
+  arrival: number
   onOpen: OpenPage
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -86,12 +88,21 @@ export function FlowBlock({
   /*
    * The first lens, unless a link landed on one of this flow's steps: then the first lens
    * that draws it, since a step outside the picked lens is not drawn and the link would
-   * land on nothing. Only on open: after that the reader picks.
+   * land on nothing. On every arrival, not only on open, since a link from this same page
+   * keeps the flow mounted: the reader's own pick stands unless it hides the step. Set
+   * while rendering rather than in an effect, so the row is there when the page scrolls
+   * to it after this render.
    */
-  const [picked, setPicked] = useState(() => {
-    const holds = current === null ? -1 : flow.lenses.findIndex((l) => l.steps.includes(current))
-    return Math.max(0, holds)
-  })
+  const holding = (id: string | null): number =>
+    id === null ? -1 : flow.lenses.findIndex((l) => l.steps.includes(id))
+  const [picked, setPicked] = useState(() => Math.max(0, holding(current)))
+  const [arrived, setArrived] = useState(arrival)
+  if (arrived !== arrival) {
+    setArrived(arrival)
+    const holds = holding(current)
+    const hidden = current !== null && flow.lenses.at(picked)?.steps.includes(current) === false
+    if (holds >= 0 && hidden) setPicked(holds)
+  }
   const lensing: Lensing = { lens: flow.lenses.at(picked) ?? wholeFlow(flow), named: flow.named }
   const phone = w > 0 && w < PHONE
   const labels = flow.steps.length - flow.numbered
