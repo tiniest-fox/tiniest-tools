@@ -363,10 +363,52 @@ function useAnnotationRead(box: RefObject<HTMLElement | null>): number | null {
 }
 
 /**
+ * The row the reader is pointing at, which lights its lines over the reading line's. A
+ * wheel or trackpad scroll carries rows under a pointer that rests over the column, and
+ * the browser fires `mouseenter`, and in Chrome a `pointermove`, as each passes, so taking
+ * those as pointing would light the row under the pointer in place of the row being read.
+ * A move counts only when the pointer's place in the window differs from the last move
+ * anywhere on the page (none seen yet counts as no move), and a scroll of the window
+ * clears it. Only the window's: the code block scrolling itself to the pointed
+ * row's lines must not clear the pointing that moved it.
+ */
+function usePointed(): {
+  pointed: number | null
+  point: (i: number, x: number, y: number) => void
+  leave: () => void
+} {
+  const [pointed, setPointed] = useState<number | null>(null)
+  // Kept by the window, which hears a move after the row has, so a row reads the one before.
+  const at = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    const scrolled = () => setPointed(null)
+    const moved = (e: PointerEvent) => {
+      at.current = { x: e.clientX, y: e.clientY }
+    }
+    window.addEventListener('scroll', scrolled)
+    window.addEventListener('pointermove', moved)
+    return () => {
+      window.removeEventListener('scroll', scrolled)
+      window.removeEventListener('pointermove', moved)
+    }
+  }, [])
+  return {
+    pointed,
+    point: (i, x, y) => {
+      const was = at.current
+      if (was === null || (was.x === x && was.y === y)) return
+      setPointed(i)
+    },
+    leave: () => setPointed(null),
+  }
+}
+
+/**
  * The code pinned on the left, as a branching flow's map is, and the annotations' rows in a
  * column beside it that scrolls past. The annotation being read lights its lines and dims
  * the rest, and code taller than the window scrolls inside its block to keep those lines in
- * view. Pointing at a row lights its lines instead, while the pointer is on it.
+ * view. Moving the pointer onto a row lights its lines instead, until the pointer leaves
+ * it or the page scrolls (`usePointed`).
  *
  * The rows used to sit level with their lines, pushed down past the one above, with an
  * elbow from each to its lines. They drifted further below their lines at each row, and
@@ -385,9 +427,9 @@ function SideBySide({
   onOpen: OpenPage
 }) {
   const [view, setView] = useState<CodeView>('code')
-  const [pointed, setPointed] = useState<number | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const read = useAnnotationRead(box)
+  const { pointed, point, leave } = usePointed()
   const lit = pointed ?? read
   const litNote = lit === null ? null : (annotations[lit] ?? null)
   const room = useWindowHeight() - 2 * PIN - HEAD
@@ -402,8 +444,8 @@ function SideBySide({
             key={n.row.id}
             data-annotation={n.row.id}
             data-read={read === i ? '' : undefined}
-            onMouseEnter={() => setPointed(i)}
-            onMouseLeave={() => setPointed(null)}
+            onPointerMove={(e) => point(i, e.clientX, e.clientY)}
+            onPointerLeave={leave}
             className={`flex flex-col border-l-2 ${lit === i ? 'border-ink' : 'border-rule'}`}
           >
             <div className="pt-1 pl-3">

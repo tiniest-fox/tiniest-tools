@@ -632,8 +632,10 @@ line comes from git by hunk id and slice; a record never holds code text.
   line a third of the way down, lights its lines on `raised` and dims the others to 40%;
   its edge turns ink and its tag ink. Nothing is read before the first row reaches the
   line or once the snippet's foot has passed it. Code taller than the window less 32px
-  scrolls inside its block, under its head, and glides to centre the lit lines. Pointing
-  at a row lights its lines in place of the one being read. There are no connectors. Under
+  scrolls inside its block, under its head, and glides to centre the lit lines. Moving
+  the pointer onto a row lights its lines in place of the one being read, until it leaves
+  the row or the page scrolls; a pointer resting while rows scroll under it lights
+  nothing. There are no connectors. Under
   904px the rows stack under the code, which is not pinned, each with its tag, which a tap
   lights its lines by (the edge turns ink); a tap on the row opens it.
 - **A step's code** draws in full under its claim row: on Rail inside the measure, 12px
