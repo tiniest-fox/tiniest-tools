@@ -14,5 +14,5 @@ stages:
     data: { turn: 2, envelope: null, answers: [list only], status: running }
   - step: route.parse # the same step round the loop: a second pass, a stage of its own
     does: reads the new envelope
-    # No `data`: this step changes nothing, and the sheet says so.
+    # No `data`: this step changes nothing, and the page says so.
 outcome: the step asks once, then runs again with the answer

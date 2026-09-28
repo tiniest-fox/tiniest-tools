@@ -35,31 +35,34 @@ Flow · 1 step · 1 label · a straight line, drawn as Rail
   Step 1 of 1  envelope.none  An output with no envelope is refused, not filed empty — Before, a turn that forgot its envelope filed an artifact with no sections, and the next step read nothing.
     → END
 
-Payload · whole flow · in → the agent’s output → 1 → out
-  IN · 3 paragraphs, no fence
-      {
-        "output": [
-          "Read the plan.",
-          "Wrote the migration.",
-          "Ran the tests."
-        ],
-        "fences": 0
-      }
-  after the agent’s output · `envelope: null`
-    does: the last fenced block is looked for, and there is none
-    +2 −1
-    ⋯ 4 unchanged lines
-          "Ran the tests."
-        ],
-    -   "fences": 0
-    +   "fences": 0,
-    +   "envelope": null
-      }
-  after step 1 · `refused`
-    does: refuses the turn rather than filing it empty
-      {
-        "refused": "the output has no envelope"
-      }
+Payload · whole flow
+  START
+  payload · in · 3 paragraphs, no fence
+        {
+          "output": [
+            "Read the plan.",
+            "Wrote the migration.",
+            "Ran the tests."
+          ],
+          "fences": 0
+        }
+  · the agent’s output
+    payload · after the agent’s output · `envelope: null`
+      does: the last fenced block is looked for, and there is none
+      ⋯ 4 unchanged lines
+            "Ran the tests."
+          ],
+      -   "fences": 0
+      +   "fences": 0,
+      +   "envelope": null
+        }
+  Step 1  envelope.none
+    payload · after step 1 · `refused`
+      does: refuses the turn rather than filing it empty
+        {
+          "refused": "the output has no envelope"
+        }
+  END
   OUT · the agent is told, and the step is not filed
 
 ════ DRAWER  envelope.read  [drawer:envelope.read]  level 2 · opens from [drawer:envelope]
@@ -117,123 +120,131 @@ Flow · 9 steps · 2 spans · 2 lenses · branching, drawn as Split
     → step 9  route.next
   Step 9 of 9  route.next  The next step in the plan starts — Or, after the last step, the trak finishes.
 
-Payload · lens asks, then files · in → 1 → 2 → 4 → 6 → 1 → 2 → 3 → 8 → 9 → out
-  IN · `step: plan`, first turn
-      {
-        "step": "plan",
-        "turn": 1,
-        "session": null,
-        "envelope": null,
-        "answers": [],
-        "document": null,
-        "status": "running"
-      }
-  after step 1 · `session: s-41`
-    does: opens a session for the step and runs the agent
-    +1 −1
-    ⋯ 1 unchanged line
-        "step": "plan",
-        "turn": 1,
-    -   "session": null,
-    +   "session": "s-41",
-        "envelope": null,
-        "answers": [],
-    ⋯ 3 unchanged lines
-  after step 2 · `type: questions`, 2 questions
-    does: reads the last fenced block as the envelope and checks it
-    +7 −1
-    ⋯ 2 unchanged lines
-        "turn": 1,
-        "session": "s-41",
-    -   "envelope": null,
-    +   "envelope": {
-    +     "type": "questions",
-    +     "questions": [
-    +       "Which subcommands take the flag?",
-    +       "Keep the old name?"
-    +     ]
-    +   },
-        "answers": [],
-        "document": null,
-    ⋯ 2 unchanged lines
-  after step 4 · `status: waiting`
-    does: stops the step in front of a person
-    +1 −1
-    ⋯ 11 unchanged lines
-        "answers": [],
-        "document": null,
-    -   "status": "running"
-    +   "status": "waiting"
-      }
-  after step 6 · `turn: 2`, 2 answers
-    does: records the answers and queues the next turn in the same session
-    +7 −10
-      {
-        "step": "plan",
-    -   "turn": 1,
-    +   "turn": 2,
-        "session": "s-41",
-    -   "envelope": {
-    -     "type": "questions",
-    -     "questions": [
-    -       "Which subcommands take the flag?",
-    -       "Keep the old name?"
-    -     ]
-    -   },
-    -   "answers": [],
-    +   "envelope": null,
-    +   "answers": [
-    +     "list only",
-    +     "no"
-    +   ],
-        "document": null,
-    -   "status": "waiting"
-    +   "status": "running"
-      }
-  after step 1 · pass 2 · `session: s-41`, resumed
-    does: resumes the same session with the answers
-    payload unchanged by this step
-  after step 2 · pass 2 · `type: artifact`
-    does: reads the new envelope
-    +8 −1
-    ⋯ 2 unchanged lines
-        "turn": 2,
-        "session": "s-41",
-    -   "envelope": null,
-    +   "envelope": {
-    +     "type": "artifact",
-    +     "sections": [
-    +       "Summary",
-    +       "Changes",
-    +       "Verification"
-    +     ]
-    +   },
-        "answers": [
-          "list only",
-    ⋯ 5 unchanged lines
-  after step 3 · `document: plan.md`
-    does: files the sections as the step's document
-    +2 −2
-    ⋯ 14 unchanged lines
-          "no"
-        ],
-    -   "document": null,
-    -   "status": "running"
-    +   "document": "plan.md",
-    +   "status": "filed"
-      }
-  after step 8 · `status: closed`
-    does: `auto`: closes it
-    +1 −1
-    ⋯ 15 unchanged lines
-        ],
-        "document": "plan.md",
-    -   "status": "filed"
-    +   "status": "closed"
-      }
-  after step 9 · `step: build`
-    does: starts the next step in the plan
-    payload unchanged by this step
+Payload · lens asks, then files · 2 passes
+  START
+  payload · in · `step: plan`, first turn
+        {
+          "step": "plan",
+          "turn": 1,
+          "session": null,
+          "envelope": null,
+          "answers": [],
+          "document": null,
+          "status": "running"
+        }
+  Step 1  route.turn
+    payload · after step 1 · `session: s-41`
+      does: opens a session for the step and runs the agent
+      ⋯ 1 unchanged line
+          "step": "plan",
+          "turn": 1,
+      -   "session": null,
+      +   "session": "s-41",
+          "envelope": null,
+          "answers": [],
+      ⋯ 3 unchanged lines
+  Step 2  route.parse
+    payload · after step 2 · `type: questions`, 2 questions
+      does: reads the last fenced block as the envelope and checks it
+      ⋯ 2 unchanged lines
+          "turn": 1,
+          "session": "s-41",
+      -   "envelope": null,
+      +   "envelope": {
+      +     "type": "questions",
+      +     "questions": [
+      +       "Which subcommands take the flag?",
+      +       "Keep the old name?"
+      +     ]
+      +   },
+          "answers": [],
+          "document": null,
+      ⋯ 2 unchanged lines
+  Step 3  route.artifact
+  Step 4  route.questions
+    payload · after step 4 · `status: waiting`
+      does: stops the step in front of a person
+      ⋯ 11 unchanged lines
+          "answers": [],
+          "document": null,
+      -   "status": "running"
+      +   "status": "waiting"
+        }
+  Step 6  route.answer
+    payload · after step 6 · `turn: 2`, 2 answers
+      does: records the answers and queues the next turn in the same session
+        {
+          "step": "plan",
+      -   "turn": 1,
+      +   "turn": 2,
+          "session": "s-41",
+      -   "envelope": {
+      -     "type": "questions",
+      -     "questions": [
+      -       "Which subcommands take the flag?",
+      -       "Keep the old name?"
+      -     ]
+      -   },
+      -   "answers": [],
+      +   "envelope": null,
+      +   "answers": [
+      +     "list only",
+      +     "no"
+      +   ],
+          "document": null,
+      -   "status": "waiting"
+      +   "status": "running"
+        }
+  Step 8  route.gate
+  Step 9  route.next
+  ↺ pass 2 · next turn
+  Step 1  route.turn · pass 1 ↑
+    payload · after step 1 · pass 2 · `session: s-41`, resumed
+      does: resumes the same session with the answers
+      payload unchanged by this step
+  Step 2  route.parse · pass 1 ↑
+    payload · after step 2 · pass 2 · `type: artifact`
+      does: reads the new envelope
+      ⋯ 2 unchanged lines
+          "turn": 2,
+          "session": "s-41",
+      -   "envelope": null,
+      +   "envelope": {
+      +     "type": "artifact",
+      +     "sections": [
+      +       "Summary",
+      +       "Changes",
+      +       "Verification"
+      +     ]
+      +   },
+          "answers": [
+            "list only",
+      ⋯ 5 unchanged lines
+  Step 3  route.artifact · pass 1 ↑
+    payload · after step 3 · pass 2 · `document: plan.md`
+      does: files the sections as the step's document
+      ⋯ 14 unchanged lines
+            "no"
+          ],
+      -   "document": null,
+      -   "status": "running"
+      +   "document": "plan.md",
+      +   "status": "filed"
+        }
+  Step 8  route.gate · pass 1 ↑
+    payload · after step 8 · pass 2 · `status: closed`
+      does: `auto`: closes it
+      ⋯ 15 unchanged lines
+          ],
+          "document": "plan.md",
+      -   "status": "filed"
+      +   "status": "closed"
+        }
+  Step 9  route.next · pass 1 ↑
+    payload · after step 9 · pass 2 · `step: build`
+      does: starts the next step in the plan
+      payload unchanged by this step
+  END
   OUT · the plan is filed after two turns, and `build` starts
 
 Not in the flow · 2
@@ -323,38 +334,41 @@ Flow · a fan from one step to 4 readers · 2 lenses, drawn as Fan
   · ✕ BREAKING · readers.notify  The notifier no longer pages anyone — It matched on `'blocked'`, the old name, so a stuck step now waits silently.
   · readers.log  The log writes the type as it is — Nothing compares it.
 
-Payload · lens every reader · in → readers.hold → readers.view → readers.notify → readers.log → out
-  IN · `type: 'stuck'`
-      {
-        "type": "stuck",
-        "tried": "ran the migration twice",
-        "happened": "the lock was held",
-        "diagnosis": "another trak holds it"
-      }
-  after readers.hold · `hold: true`
-    does: holds the trak, as it did before
-    +2 −1
-    ⋯ 2 unchanged lines
-        "tried": "ran the migration twice",
-        "happened": "the lock was held",
-    -   "diagnosis": "another trak holds it"
-    +   "diagnosis": "another trak holds it",
-    +   "hold": true
-      }
-  after readers.view · four fields drawn
-    does: draws the stuck account
-    payload unchanged by this step
-  after readers.notify · `paged: []`
-    does: matches on `'blocked'`, so it pages nobody
-    +2 −1
-    ⋯ 2 unchanged lines
-        "tried": "ran the migration twice",
-        "happened": "the lock was held",
-    -   "diagnosis": "another trak holds it"
-    +   "diagnosis": "another trak holds it",
-    +   "paged": []
-      }
-  after readers.log · `StepStuck` logged
-    does: writes the type as it is
-    payload unchanged by this step
+Payload · lens every reader
+  payload · in · `type: 'stuck'`
+        {
+          "type": "stuck",
+          "tried": "ran the migration twice",
+          "happened": "the lock was held",
+          "diagnosis": "another trak holds it"
+        }
+  · envelope.type = 'stuck'
+  · readers.hold
+    payload · after readers.hold · `hold: true`
+      does: holds the trak, as it did before
+      ⋯ 2 unchanged lines
+          "tried": "ran the migration twice",
+          "happened": "the lock was held",
+      -   "diagnosis": "another trak holds it"
+      +   "diagnosis": "another trak holds it",
+      +   "hold": true
+        }
+  · readers.view
+    payload · after readers.view · four fields drawn
+      does: draws the stuck account
+      payload unchanged by this step
+  · readers.notify
+    payload · after readers.notify · `paged: []`
+      does: matches on `'blocked'`, so it pages nobody
+      ⋯ 2 unchanged lines
+          "tried": "ran the migration twice",
+          "happened": "the lock was held",
+      -   "diagnosis": "another trak holds it"
+      +   "diagnosis": "another trak holds it",
+      +   "paged": []
+        }
+  · readers.log
+    payload · after readers.log · `StepStuck` logged
+      does: writes the type as it is
+      payload unchanged by this step
   OUT · the trak is held, and nobody is told

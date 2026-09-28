@@ -23,7 +23,7 @@ import {
   linesOf,
   previewName,
   previewTiles,
-  stageTag,
+  lensPasses,
   stageWhere,
 } from './model.ts'
 import type { PayloadDiff } from './payload.ts'
@@ -283,53 +283,61 @@ function lensLines(f: FlowView): string[] {
   })
 }
 
-/** Each lens's payload, after the steps, as the sheet's default Changes view shows it. */
+/**
+ * Each lens's payload, after the steps, as the lens's column reads it: `START` and the
+ * input, each step the lens shows with its stage under it, a `pass 2` band round a loop
+ * with a line back to each step and its stage there, then `END` and the outcome.
+ */
 function payloadLines(f: FlowView, md: Refs): string[] {
   return f.lenses.flatMap((l) =>
-    l.payload === null ? [] : ['', ...renderPayload(l, l.payload, md)],
+    l.payload === null ? [] : ['', ...renderPayload(f, l, l.payload, md)],
   )
 }
 
-function renderPayload(l: LensView, p: PayloadView, md: Refs): string[] {
-  const route = [
-    ...(p.input === null ? [] : ['in']),
-    ...p.stages.map(stageTag),
-    ...(p.outcome === null ? [] : ['out']),
-  ]
-  const out = [
-    `Payload · ${l.name === null ? 'whole flow' : `lens ${l.name}`} · ${route.join(' → ')}`,
-  ]
+function renderPayload(f: FlowView, l: LensView, p: PayloadView, md: Refs): string[] {
+  const runs = lensPasses(f, l)
+  const passes = runs.length > 1 ? ` · ${runs.length} passes` : ''
+  const out = [`Payload · ${l.name === null ? 'whole flow' : `lens ${l.name}`}${passes}`]
+  if (l.start !== null) out.push('  START')
   if (p.input !== null) {
-    out.push(
-      `  IN${p.input.value === null ? '' : ` · ${p.input.value}`}`,
-      ...diffText(p.input.diff),
-    )
+    out.push(`  payload · in${p.input.value === null ? '' : ` · ${p.input.value}`}`)
+    out.push(...diffText(p.input.diff))
   }
-  for (const st of p.stages) {
-    out.push(`  ${stageWhere(st)}${st.value === null ? '' : ` · ${st.value}`}`)
-    if (st.does !== null) out.push(...hung('    does: ', md(st.does)))
-    out.push(...diffText(st.diff))
+  const fan = f.shape === 'fan'
+  for (const run of runs) {
+    if (run.pass > 1) out.push(`  ↺ pass ${run.pass}${run.via === null ? '' : ` · ${run.via}`}`)
+    for (const { step, stage } of run.steps) {
+      const at =
+        step.n === null || fan ? `· ${step.label?.text ?? step.id}` : `Step ${step.n}  ${step.id}`
+      out.push(`  ${at}${run.pass > 1 ? ' · pass 1 ↑' : ''}`)
+      if (stage === null) continue
+      out.push(
+        `    payload · ${stageWhere(stage)}${stage.value === null ? '' : ` · ${stage.value}`}`,
+      )
+      if (stage.does !== null) out.push(...hung('      does: ', md(stage.does)))
+      out.push(...diffText(stage.diff))
+    }
   }
+  if (l.ends.length > 0) out.push('  END')
   if (p.outcome !== null) out.push(...hung('  OUT · ', md(p.outcome)))
   return out
 }
 
 /**
- * A stage's data as the Changes view shows it: `+` and `-` on the lines the step added and
- * removed, two lines of context, the rest folded. Text has no tints, so the marks carry it.
+ * A stage's data as the page draws it: only what changed, `+` and `-` on the lines the
+ * step added and removed with two lines of context, the rest folded. Text has no tints, so
+ * the marks carry it. A step that changed nothing says so, and a payload with nothing to
+ * diff against is printed whole.
  */
 function diffText(d: PayloadDiff): string[] {
   if (d.kind === 'none') return []
-  if (d.kind === 'unchanged') return ['    payload unchanged by this step']
-  if (d.kind === 'whole') return d.lines.map((l) => `      ${l.text}`)
-  return [
-    `    +${d.added} −${d.removed}`,
-    ...foldLines(d.lines).map((l) =>
-      'skipped' in l
-        ? `    ${foldedText(l)}`
-        : `    ${l.mark === 'add' ? '+' : l.mark === 'del' ? '-' : ' '} ${l.text}`,
-    ),
-  ]
+  if (d.kind === 'unchanged') return ['      payload unchanged by this step']
+  if (d.kind === 'whole') return d.lines.map((l) => `        ${l.text}`)
+  return foldLines(d.lines).map((l) =>
+    'skipped' in l
+      ? `      ${foldedText(l)}`
+      : `      ${l.mark === 'add' ? '+' : l.mark === 'del' ? '-' : ' '} ${l.text}`,
+  )
 }
 
 /** A label step: its words, where they are from, and the page it opens, if any. */

@@ -66,5 +66,6 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | code block | a snippet's or a step's code drawn from one hunk id: the file and its `Ln–m` over the lines, and a `code \| diff` switch |
 | lens strip | the buttons over a flow with lenses, one per lens, the picked one ink-filled |
 | START, END | where a lens begins, at its first step in reading order, and where it ends, after each lit step no lit hop leaves. A fan has no START |
-| mark | the `{ }` on each step a payload passes, which opens that stage in the sheet |
-| sheet | where a payload opens: over the right half of the flow, or up from the foot on a phone. Changes folds what the stage left alone; Whole payload shows all of it |
+| flow's bar | the flow's heading, its lens strip and, on a phone, Split's stop bar, pinned while the flow scrolls under it |
+| stage | the payload after one step, drawn under the step's row and before its code: only what changed, the rest folded |
+| pass | one run of a lens: the payload starts the next each time it comes round a loop's hop back. Pass 2 reads on under its band, each step a line back to its first pass and its stage |

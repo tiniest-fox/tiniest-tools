@@ -340,7 +340,7 @@ const Lens = z
   .meta({
     title: 'Lens',
     description:
-      'A named subset of a flow that a reader picks from the buttons above it: its steps and hops stay lit and the rest fade. `START` marks its first step in reading order and `END` each lit step with no lit hop out; a fan has no `START`. It may carry one payload.',
+      'A named subset of a flow that a reader picks from the buttons above it: its steps and hops stay lit on the map and the rest fade, and the column draws only its steps. `START` marks its first step in reading order and `END` each lit step with no lit hop out; a fan has no `START`. It may carry one payload.',
   })
 
 const Flow = z
@@ -417,7 +417,7 @@ const PayloadStage = z
     step: z
       .string()
       .describe(
-        'The step this stage is the payload after, named as a hop names one. It is in the lens, and a hop from an earlier stage’s step reaches it. A step taken twice, round a loop, is two stages: each pass is its own.',
+        'The step this stage is the payload after, named as a hop names one. It is in the lens, and a hop from an earlier stage’s step reaches it. A step taken twice, round a loop, is two stages: each pass is its own. Keep a stage at every lit step the payload passes, including a second pass that repeats the first.',
       ),
     does: z
       .string()
@@ -462,7 +462,7 @@ export const PayloadFile = z
   .meta({
     title: 'Payload file',
     description:
-      'Example data followed through a flow: what goes in, the payload after each step, and what comes out. A YAML file of its own, not a claim file, beside the claim whose flow names it; a folder holding only payload files is not a claim. The page opens it in a side sheet from the `{ }` mark on each lit step, with each stage’s changes folded and the whole payload a click away.',
+      'Example data followed through a flow: what goes in, the payload after each step, and what comes out. A YAML file of its own, not a claim file, beside the claim whose flow names it; a folder holding only payload files is not a claim. The page reads it in the lens’s column: the input under `START`, each stage under its step’s row and before its code, with only what changed drawn and the rest folded, and the outcome after `END`. Round a loop, the column reads on under a `pass 2` band.',
   })
 
 export type Payload = z.infer<typeof PayloadFile>

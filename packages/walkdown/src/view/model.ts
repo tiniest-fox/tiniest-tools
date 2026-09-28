@@ -259,7 +259,7 @@ export interface FlowHop {
   readonly back: boolean
 }
 
-/** A payload's input, drawn as `IN` beside `START`. */
+/** A payload's input, drawn under `START` at the head of its lens's column. */
 export interface PayloadInput {
   readonly value: string | null
   readonly diff: PayloadDiff
@@ -271,7 +271,7 @@ export interface Stage {
   readonly step: string
   /** The step's number, or null for a label step or a fan's reader, which go by address. */
   readonly n: number | null
-  /** 1 the first time the payload reaches this step, 2 round a loop, and so on. */
+  /** Which run of the lens it is in: 1, then 2 once the payload has come round a loop, and so on. */
   readonly pass: number
   readonly does: string | null
   readonly value: string | null
@@ -285,7 +285,7 @@ export interface Stage {
 export interface PayloadView {
   /** The file, relative to the record folder. */
   readonly file: string
-  /** Null when the file gives none: the sheet then opens on the first stage. */
+  /** Null when the file gives none: the column then opens on the first step's stage. */
   readonly input: PayloadInput | null
   readonly stages: readonly Stage[]
   readonly outcome: string | null
@@ -313,16 +313,56 @@ export interface LensView {
 }
 
 /**
- * Where a stage is, as the sheet's header and `read` say it: `after step 2`, and `pass 2`
- * round a loop. A label step or a fan's reader goes by its address.
+ * Where a stage is, as its head under its row and `read` say it: `after step 2`, and
+ * `pass 2` round a loop. A label step or a fan's reader goes by its address.
  */
 export function stageWhere(stage: Stage): string {
   const at = stage.n === null ? stage.step : `step ${stage.n}`
   return `after ${at}${stage.pass > 1 ? ` · pass ${stage.pass}` : ''}`
 }
 
-/** A stage in the route strip, `in → 1 → 2 → out`: its number, or its address. */
-export const stageTag = (stage: Stage): string => (stage.n === null ? stage.step : String(stage.n))
+/** A step as one run of a lens's column shows it, with its payload's stage there, if any. */
+export interface PassStep {
+  readonly step: Step
+  readonly stage: Stage | null
+}
+
+/**
+ * One run of a lens's column. Pass 1 is every lit step in reading order. A payload that
+ * goes round a loop reaches steps again, and each later pass is a run of the lit steps it
+ * reaches that time, headed by the loop hop it came round by.
+ */
+export interface LensPass {
+  readonly pass: number
+  /** The label of the hop the pass came round by; null on pass 1 or an unlabelled hop. */
+  readonly via: string | null
+  readonly steps: readonly PassStep[]
+}
+
+/**
+ * A lens as its column reads it, pass by pass. Worked out here rather than in the page so
+ * `read` prints the same runs. A lens with no payload, or one that never loops, is one pass.
+ */
+export function lensPasses(flow: FlowView, lens: LensView): LensPass[] {
+  const lit = flow.steps.filter((s) => lens.steps.includes(s.id))
+  const stages = lens.payload?.stages ?? []
+  const passes = Math.max(1, ...stages.map((st) => st.pass))
+  const stageAt = (id: string, pass: number): Stage | null =>
+    stages.find((st) => st.step === id && st.pass === pass) ?? null
+  return Array.from({ length: passes }, (_, i): LensPass => {
+    const pass = i + 1
+    // The pass starts at its first stage, and the hop it came by is from the stage before.
+    const first = stages.find((st) => st.pass === pass)
+    const from = first === undefined || first.from === 'in' ? undefined : stages[first.from]
+    const hop = flow.hops.find((h) => h.from === from?.step && h.to === first?.step)
+    const run = lit.map((step) => ({ step, stage: stageAt(step.id, pass) }))
+    return {
+      pass,
+      via: pass === 1 ? null : (hop?.label ?? null),
+      steps: pass === 1 ? run : run.filter((s) => s.stage !== null),
+    }
+  })
+}
 
 export interface FlowView {
   /** In reading order. A fan's are its start, then its readers in the order written. */
@@ -773,7 +813,7 @@ function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[
   })
 }
 
-/** A payload file as its sheet draws it, each stage diffed against the one it came from. */
+/** A payload file as its column draws it, each stage diffed against the one it came from. */
 function payloadView(
   file: string,
   payload: Payloads[string],
@@ -785,15 +825,25 @@ function payloadView(
   const input = payload.input?.data
   // A stage that leaves `data` out changed nothing: it carries what it received.
   const data: unknown[] = []
+  /*
+   * A pass is a run of the lens: it goes up by one each time the payload comes round a
+   * loop's hop back. Counting a step's own visits instead would put a step first reached
+   * after the loop in pass 1, and the column would show its stage before the loop's.
+   */
+  const passes: number[] = []
   const stages = payload.stages.map((st, k): Stage => {
     const from = bases[k] ?? 'in'
     const before = from === 'in' ? input : data[from]
     data.push(st.data === undefined ? before : st.data)
+    const back =
+      from !== 'in' && graph.hops.some((h) => h.back && h.from === ids[from] && h.to === st.step)
+    const pass = (from === 'in' ? 1 : (passes[from] ?? 1)) + (back ? 1 : 0)
+    passes.push(pass)
     return {
       step: st.step,
       // A fan's readers are unnumbered on the page, so they go by address here too.
       n: graph.shape === 'fan' ? null : (steps.find((s) => s.id === st.step)?.n ?? null),
-      pass: ids.slice(0, k + 1).filter((id) => id === st.step).length,
+      pass,
       does: st.does ?? null,
       value: st.value ?? null,
       diff: diffPayload(before, st.data),

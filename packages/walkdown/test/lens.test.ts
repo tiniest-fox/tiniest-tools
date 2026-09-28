@@ -431,7 +431,7 @@ describe('lenses and payloads in the view model', () => {
 })
 
 describe('lenses and payloads in read', () => {
-  it('prints each lens, START and END, and each stage folded as the Changes view folds it', () => {
+  it('prints each lens, START and END, and its payload as the lens’s column reads it', () => {
     const flow = flowOf(lensed())
     const checked = checkRecord(lensed())
     assert.ok(checked.ok)
@@ -447,22 +447,21 @@ describe('lenses and payloads in read', () => {
       text.includes('  Lens straight out · steps 1, 3 · hops 1 → 3 · START step 1 · END step 3'),
       text,
     )
-    assert.ok(text.includes('Payload · lens round the loop · in → 1 → 2 → 4 → 1 → out'), text)
-    assert.ok(text.includes('  after step 1 · pass 2'), text)
-    assert.ok(text.includes('    payload unchanged by this step'), text)
+    // The lens's column: START and the input, each step with its stage, pass 2, then OUT.
+    assert.ok(text.includes('Payload · lens round the loop · 2 passes\n  START\n'), text)
+    assert.ok(text.includes('  ↺ pass 2 · again\n  Step 1  a · pass 1 ↑\n'), text)
+    assert.ok(text.includes('    payload · after step 1 · pass 2'), text)
+    assert.ok(text.includes('      payload unchanged by this step'), text)
+    assert.ok(text.includes('  OUT · two passes'), text)
     // The lines `read` prints for a stage are the view model's own fold of its diff.
     const stage = at(payloadOf(flow).stages, 1)
     assert.ok(stage.diff.kind === 'changed')
     const folded = foldLines(stage.diff.lines).map((l) =>
       'skipped' in l
-        ? `    ${foldedText(l)}`
-        : `    ${l.mark === 'add' ? '+' : l.mark === 'del' ? '-' : ' '} ${l.text}`,
+        ? `      ${foldedText(l)}`
+        : `      ${l.mark === 'add' ? '+' : l.mark === 'del' ? '-' : ' '} ${l.text}`,
     )
-    const block = [
-      `  after step 2`,
-      `    +${stage.diff.added} −${stage.diff.removed}`,
-      ...folded,
-    ].join('\n')
+    const block = [`  Step 2  b`, `    payload · after step 2`, ...folded].join('\n')
     assert.ok(text.includes(block), `${block}\n---\n${text}`)
   })
 
@@ -517,7 +516,7 @@ function builtLensed(): string {
 
 describe('lenses and payloads on the page', () => {
   it(
-    'fades the steps outside the picked lens, and opens a stage’s sheet from its mark',
+    'draws only the picked lens’s steps, each stage under its row, and pass 2 under its band',
     { skip },
     async () => {
       if (browser === null) throw new Error('unreachable: the test is skipped')
@@ -533,19 +532,30 @@ describe('lenses and payloads on the page', () => {
           )
         assert.equal(await opacity('a'), 1)
         assert.ok((await opacity('d')) < 0.5)
-        // One mark per step the payload passes, and one for the input beside START.
-        assert.equal(await tab.locator('[data-map] [data-payload-mark]').count(), 4)
-        await tab.getByRole('button', { name: 'Payload after step 2', exact: true }).click()
-        const sheet = tab.locator('[data-payload-sheet]')
-        await sheet.waitFor()
-        assert.match(await sheet.locator('header').innerText(), /payload · after step 2/)
-        await sheet.getByRole('button', { name: 'Next stage' }).click()
-        assert.match(await sheet.locator('header').innerText(), /after step 4/)
-        assert.match(await sheet.innerText(), /payload unchanged by this step/)
-        await sheet.getByRole('button', { name: 'Next stage' }).click()
-        assert.match(await sheet.locator('header').innerText(), /after step 1 · pass 2/)
+        const column = async () =>
+          tab.evaluate(
+            `[...document.querySelectorAll('article[data-step]')].map((e) => e.dataset.step).join(' ')`,
+          )
+        assert.equal(await column(), 'a b c')
+        // Every stage under its step, the input under START, and nothing opens a sheet.
+        assert.equal(await tab.locator('[data-stage]').count(), 5)
+        assert.equal(await tab.locator('[data-payload-mark], [data-payload-sheet]').count(), 0)
+        assert.match(
+          await tab.locator('article[data-step="c"]').innerText(),
+          /payload unchanged by this step/,
+        )
+        const band = tab.locator('[data-pass-head="2"]')
+        assert.match(await band.innerText(), /pass 2\s*· again/)
+        assert.equal(await tab.locator('[data-back-ref="a"]').count(), 1)
+        assert.match(await tab.locator('[data-outcome]').innerText(), /two passes/)
+        // Read into pass 2, the map tags the station being read with its pass.
+        await tab.evaluate(
+          `window.scrollBy({ top: document.querySelector('[data-pass-head="2"]').getBoundingClientRect().top - innerHeight * 0.33 + 120 })`,
+        )
+        await tab.locator('[data-map] [data-pass-tag="2"]').waitFor()
         await tab.getByRole('button', { name: 'straight out' }).click()
-        assert.equal(await tab.locator('[data-payload-sheet]').count(), 0)
+        assert.equal(await column(), 'a d')
+        assert.equal(await tab.locator('[data-stage], [data-pass-head]').count(), 0)
         assert.ok((await opacity('b')) < 0.5)
         assert.equal(await opacity('d'), 1)
       } finally {

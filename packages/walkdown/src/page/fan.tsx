@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
-import type { FlowView, Step } from '../view/model.ts'
+import { useRef } from 'react'
+import type { FlowView, Stage, Step } from '../view/model.ts'
+import { lensPasses } from '../view/model.ts'
 import { StepCodeBlocks } from './code.tsx'
 import { LabelStep } from './label.tsx'
 import type { Lensing } from './lens.tsx'
-import { DIMMED, EndTag, FADED, InputMark, litIn, StepMark } from './lens.tsx'
+import { EndTag, FlowBar, LensFoot, LensHead, shownSteps, StageBlock, useHeight } from './lens.tsx'
 import { hoverOf, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { Chevron, ClaimRow, Shown, useLeaf } from './row.tsx'
@@ -21,21 +23,24 @@ import { Chevron, ClaimRow, Shown, useLeaf } from './row.tsx'
  * the readers, as Split's stop bar is, which opens or shows what the box would.
  *
  * A fan takes lenses as any flow does: a lens names readers, the start is lit under every
- * one, and the readers it leaves out dim with their edges. There is no `START`, since the
- * pinned start is already where everything leaves from; `END` sits at the stem's foot.
- * The start's `{ }` mark opens the payload's input, and a lit reader's what it does.
+ * one, and the readers it leaves out are not drawn. There is no `START`, since the pinned
+ * start is already where everything leaves from; `END` sits at the stem's foot. A
+ * payload's input sits over the fan, each lit reader's stage under its row in its box, and
+ * the outcome under the fan.
  */
 
 /** Where an edge meets a box: level with the address line, as Rail's squares sit. */
 const EDGE = '21px'
 
-/** The start or a reader: its claim row, or its label, then its code. */
+/** The start or a reader: its claim row, or its label, then its payload's stage and its code. */
 function StepBody({
   step,
+  stage,
   current,
   onOpen,
 }: {
   step: Step
+  stage: Stage | null
   current: string | null
   onOpen: OpenPage
 }) {
@@ -50,19 +55,27 @@ function StepBody({
     ) : step.label === null ? null : (
       <LabelStep label={step.label} current={current} onOpen={onOpen} className="px-3 py-3" />
     )
-  if (step.code === null) return body
+  if (step.code === null && stage === null) return body
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex">{body}</div>
-      <div className="px-3 pb-3">
-        <StepCodeBlocks code={step.code} />
-      </div>
+      {stage !== null && (
+        <div className="px-3 pb-3">
+          <StageBlock stage={stage} />
+        </div>
+      )}
+      {step.code !== null && (
+        <div className="px-3 pb-3">
+          <StepCodeBlocks code={step.code} />
+        </div>
+      )}
     </div>
   )
 }
 
 function Reader({
   step,
+  stage,
   first,
   last,
   lensing,
@@ -70,16 +83,17 @@ function Reader({
   onOpen,
 }: {
   step: Step
+  stage: Stage | null
   first: boolean
   last: boolean
   lensing: Lensing
   current: string | null
   onOpen: OpenPage
 }) {
-  const lit = litIn(lensing, step.id)
-  const hot = lit && step.row?.kind === 'breaking'
-  // Under a lens written, a lit reader's edge is ink; with none, only a breaking one's shows.
-  const edge = hot ? 'bg-breaking' : lensing.named && lit ? 'bg-ink' : 'bg-rule-strong'
+  // Every reader drawn is lit: the ones a lens leaves out are not drawn.
+  const hot = step.row?.kind === 'breaking'
+  // Under a lens written, a reader's edge is ink; with none, only a breaking one's shows.
+  const edge = hot ? 'bg-breaking' : lensing.named ? 'bg-ink' : 'bg-rule-strong'
   // The stem runs from the first reader's edge to the last's, unbroken between, so the
   // pinned start's edge lands on it wherever the start is pinned.
   const stem =
@@ -99,14 +113,8 @@ function Reader({
         <span className={`absolute right-0 left-0 h-px ${edge}`} style={{ top: EDGE }} />
       </div>
       <div className={`flex min-w-0 flex-1 ${last ? '' : 'pb-2'}`}>
-        <div
-          className="relative flex min-w-0 flex-1 border border-rule"
-          style={lit ? undefined : { opacity: FADED }}
-        >
-          <StepBody step={step} current={current} onOpen={onOpen} />
-          <div className="absolute -top-2.5 right-8 z-10">
-            <StepMark lensing={lensing} id={step.id} />
-          </div>
+        <div className="relative flex min-w-0 flex-1 border border-rule">
+          <StepBody step={step} stage={stage} current={current} onOpen={onOpen} />
         </div>
       </div>
     </div>
@@ -122,12 +130,13 @@ function Reader({
  */
 function Bar({
   start,
-  lensing,
+  pin,
   current,
   onOpen,
 }: {
   start: Step
-  lensing: Lensing
+  /** How far down it pins: under the lens strip's bar, when that is pinned. */
+  pin: number
   current: string | null
   onOpen: OpenPage
 }) {
@@ -156,7 +165,8 @@ function Bar({
     <>
       <div
         data-fan-bar
-        className={`sticky top-0 z-10 -mx-4 flex items-center border-b border-rule @xl:hidden ${ground}`}
+        style={{ top: pin }}
+        className={`sticky z-10 -mx-4 flex items-center border-b border-rule @xl:hidden ${ground}`}
       >
         {opens === null && shows === null ? (
           <div className={inner}>{text}</div>
@@ -171,11 +181,6 @@ function Bar({
             {text}
             <Chevron leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
           </button>
-        )}
-        {lensing.lens.payload?.input != null && (
-          <span className="shrink-0 pr-4">
-            <InputMark lensing={lensing} />
-          </span>
         )}
       </div>
       {leaf.shown && shows !== null && (
@@ -195,64 +200,85 @@ export function Fan({
   current,
   onOpen,
   lensing,
-  sheet,
+  head,
 }: {
   flow: FlowView
   current: string | null
   onOpen: OpenPage
   lensing: Lensing
-  sheet: ReactNode
+  head: ReactNode
 }) {
+  const bar = useRef<HTMLDivElement>(null)
+  const height = useHeight(bar)
   const start = flow.steps.at(0)
   if (start === undefined) return null
-  const readers = flow.steps.slice(1)
+  const readers = shownSteps(flow, lensing).slice(1)
+  const run = lensPasses(flow, lensing.lens).at(0)
+  const stage = (id: string) => run?.steps.find((x) => x.step.id === id)?.stage ?? null
+  // With no lens written the strip is empty, and a fan has no heading, so there is no bar.
+  const pin = flow.named ? height : 0
   return (
     <div className="relative @container">
-      <div data-fan style={{ opacity: lensing.at === null ? 1 : DIMMED }}>
-        <Bar start={start} lensing={lensing} current={current} onOpen={onOpen} />
-        <div className="flex">
-          <div className="hidden w-56 shrink-0 @xl:block">
-            {/* The start's edge leaves level with the first reader's, so unscrolled the two
-                meet in one straight line; pinned, it lands on the stem further down. */}
-            <div className="sticky top-4 flex items-start" data-step={start.id}>
-              <div className="relative flex min-w-0 flex-1 border border-rule">
-                <div className="absolute -top-2.5 right-2 z-10">
-                  <InputMark lensing={lensing} />
+      {flow.named && (
+        <FlowBar bar={bar} pinned>
+          {head}
+        </FlowBar>
+      )}
+      <div data-fan className="flex flex-col gap-3">
+        <LensHead lens={lensing.lens} start={false} />
+        <div>
+          <Bar start={start} pin={pin} current={current} onOpen={onOpen} />
+          <div className="flex">
+            <div className="hidden w-56 shrink-0 @xl:block">
+              {/* The start's edge leaves level with the first reader's, so unscrolled the two
+                  meet in one straight line; pinned, it lands on the stem further down. */}
+              <div
+                className="sticky flex items-start"
+                style={{ top: pin + 16 }}
+                data-step={start.id}
+              >
+                <div className="relative flex min-w-0 flex-1 border border-rule">
+                  {start.row === null && start.label !== null ? (
+                    <LabelStep
+                      label={start.label}
+                      current={current}
+                      onOpen={onOpen}
+                      className="px-3 py-2.5"
+                    />
+                  ) : (
+                    <StepBody
+                      step={start}
+                      stage={stage(start.id)}
+                      current={current}
+                      onOpen={onOpen}
+                    />
+                  )}
                 </div>
-                {start.row === null && start.label !== null ? (
-                  <LabelStep
-                    label={start.label}
-                    current={current}
-                    onOpen={onOpen}
-                    className="px-3 py-2.5"
-                  />
-                ) : (
-                  <StepBody step={start} current={current} onOpen={onOpen} />
-                )}
+                <span className="mt-[21px] h-px w-5 shrink-0 bg-rule-strong" />
               </div>
-              <span className="mt-[21px] h-px w-5 shrink-0 bg-rule-strong" />
             </div>
-          </div>
-          <div className="min-w-0 flex-1 pt-2 @xl:pt-0">
-            {readers.map((s, i) => (
-              <Reader
-                key={s.id}
-                step={s}
-                first={i === 0}
-                last={i === readers.length - 1}
-                lensing={lensing}
-                current={current}
-                onOpen={onOpen}
-              />
-            ))}
-            {/* The fan's one END, at the foot of its stem. */}
-            <div className="mt-2 flex">
-              <EndTag word="END" />
+            <div className="min-w-0 flex-1 pt-2 @xl:pt-0">
+              {readers.map((s, i) => (
+                <Reader
+                  key={s.id}
+                  step={s}
+                  stage={stage(s.id)}
+                  first={i === 0}
+                  last={i === readers.length - 1}
+                  lensing={lensing}
+                  current={current}
+                  onOpen={onOpen}
+                />
+              ))}
+              {/* The fan's one END, at the foot of its stem. */}
+              <div className="mt-2 flex">
+                <EndTag word="END" />
+              </div>
             </div>
           </div>
         </div>
+        <LensFoot lens={lensing.lens} end={false} />
       </div>
-      {sheet}
     </div>
   )
 }

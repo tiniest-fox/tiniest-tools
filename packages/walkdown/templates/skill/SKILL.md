@@ -111,7 +111,10 @@ are easier to agree as a picture.
   picks it above the flow. Where a fork rejoins and the case took one side, give the lens
   its `hops` too, or a payload, whose stages say which hops it took. A payload is the data that case carries, stage by stage, in a
   YAML file beside the claim that the lens names; the page diffs each stage against the
-  one before it.
+  one before it. Under a lens the page draws only that lens's steps, each with its stage
+  under its row, so a step one case never reaches belongs to another lens. Keep a stage
+  at every lit step the payload passes, a second pass round a loop included: the reader
+  scrolls on into it.
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a
   claim with that `kind`, placed in the tree where it applies.
 - Everything else is claims under claims.

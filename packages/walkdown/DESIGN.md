@@ -97,8 +97,9 @@ Coral is walkdown's one brand colour. At 2.3:1 on white it is a fill or a mark, 
 text.
 
 - **May appear:** the brand square, the corner tab over the headline, the current hop,
-  the `here` marker, the `{ }` mark of the payload stage open in its sheet, and the hop
-  (or `START`'s stub) that stage's payload leaves by, at 3px.
+  the `here` marker, and, once the reader has scrolled into a lens's second pass, the
+  loop hop it came round by at 3px, the `pass 2` tag on the station being read, and the
+  pass on the phone stop bar's caption.
 - **Must not appear:** as text in `coral` (use `coral-text`, 4.7:1); on links, which stay
   ink; as the mark of something that opens, which is a chevron.
 
@@ -270,8 +271,9 @@ instead, with no number. It keeps to the measure.
 
 **Split** draws anything else, across `max-w-wide`:
 
-- **The map** is pinned (`sticky top-4`) in a 420px window as tall as the page or drawer
-  less 32px, or as the map and its 24px buffer when that is shorter, `border-rule`; 540px
+- **The map** is pinned 16px under the flow's bar (see [Lenses and
+  payloads](#lenses-and-payloads)) in a 420px window as tall as the page or drawer, less
+  the bar and 32px, or as the map and its 24px buffer when that is shorter, `border-rule`; 540px
   when its stations carry code (see [Code](#code)).
   Stations are 168×64, 28px apart across and 30px down, and a rank is as tall as its
   tallest station: lanes across, ranks down, a step
@@ -300,8 +302,9 @@ instead, with no number. It keeps to the measure.
   kind's tint whole. A leaf step's markdown opens under it in the column. Stations and
   the stop bar carry no kind.
 - **On a phone** — the flow's own box under 640px, not the viewport — the map gives way to
-  a stop bar pinned over the column: a square per step, dashed for a step off the main
-  line, ink-filled for the one being read, and `n of N · address` under it.
+  a stop bar pinned over the column in the flow's bar: a square per step, dashed for a
+  step off the main line, ink-filled for the one being read, and `n of N · address` under
+  it.
 
 **A span** is a scope some steps run inside, such as a transaction: a 1px solid `ink` box
 around the steps it holds, with no fill. Settled in the spans round
@@ -358,60 +361,65 @@ hop labelled: one value and everything that reads it. Settled in the fan round
 
 ### Lenses and payloads
 
-Settled in the flow-paths round
-(`.atelier/2026-09/flow-paths/2026-09-26-final/payload-panel-v3.tsx`, where lenses are
-still called paths) and built in `src/page/lens.tsx`, placed by each shape in `flow.tsx`
-and `fan.tsx`. Every shape takes them: Rail, Split and Fan, on a desk and on a phone.
+Lenses settled in the flow-paths round
+(`.atelier/2026-09/flow-paths/2026-09-26-final/payload-panel-v3.tsx`, where they are still
+called paths), and how a lens is read in the lens-scroll round
+(`.atelier/2026-09/lens-scroll/2026-09-28-final/keep-scrolling-v3.tsx`). Built in
+`src/page/lens.tsx`, placed by each shape in `flow.tsx` and `fan.tsx`. Every shape takes
+them: Rail, Split and Fan, on a desk and on a phone. There is no side sheet and no `{ }`
+mark: a payload is read by scrolling the column.
 
+- **The flow's bar.** `FLOW · n steps` and the lens strip, and on a phone Split's stop
+  bar, in one bar pinned at the top of the page or drawer (`sticky top-0`, ground,
+  `border-rule` under it) while the flow scrolls under it. It pins when there is a lens
+  to pick or a stop bar to follow; otherwise the heading sits in place. Split's map pins
+  16px under it, and a fan's start under it.
 - **The lens strip.** A flow with `lenses` draws one bordered mono `text-tag` button per
-  lens above it (`border-rule-strong`), wrapping; the picked one is ink-filled with
-  ground text. The first is picked on open, and there is no whole-flow button. A flow
-  with no lenses draws no strip: the whole flow is its one lens. `FLOW · n steps` adds
-  `· n lenses`.
-- **Fading.** Under a lens written, its steps and its hops stay in ink: the hops it lists,
-  or those its payload's stages take, or with neither those with both ends in it. Every
-  other station, hop, hop label, Rail row, column step, stop-bar square and fan reader
-  fades to 30%. A hop label fades its words only: its ground stays opaque, so a lit wire
-  on the bar it sits on stops at it as it does with no lens, rather than running through
-  a faint label that would then read as naming it. On Split's map the lens's hops are 1.5px ink in place of the
-  hops touching the step being read. A lit fan reader's edge is ink, or the breaking hue
-  on a breaking one.
-- **START and END.** Small bordered mono tags (`border-ink`, 10px, 20px tall) on every
-  flow but a fan. `START` sits over the lens's first step in reading order, on the map
-  with an arrowed 1.5px ink stub down into its station; `END` under each lit step with no
-  lit hop out, on the map at the foot of a 12px stub. On Rail, and in Split's column on a
-  phone, each is a row of its own before or after its step. A lens that ends only by a
-  loop back has no `END`. A fan has no `START`, since its pinned start is where
-  everything leaves from, and one `END` at the foot of its stem.
-- **The `{ }` mark** (Lucide `Braces` in a 24×20 `border-ink` box, never wrapping) sits
-  on each step the lens's payload passes: off the top-right corner of its station on the
-  map, under its number in Rail's gutter, off the top-right of a fan reader's box, and
-  under the row in Split's column on a phone. The input's mark sits beside `START`, or on
-  the fan's start box and phone bar. The open stage's mark is coral, and so is the hop
-  its payload leaves by, at 3px, lit whether or not it touches the step being read, drawn
-  once, with an ink arrowhead the size of a 1.5px hop's.
-- **The sheet** opens over the right half of the flow, level with the map and as tall
-  as it on Split, up to 760px beside Rail or a fan, pinned (`sticky top-4`) while the
-  steps scroll under it; the steps under it dim to 45%, the map does not. It has
-  `border-rule-strong` and the drawer's shadow. A short Rail or fan grows to the sheet's
-  height while it is open, so nothing below is covered. Top to bottom:
-  - a 44px header: `payload · after step n` (`· pass 2` round a loop; a label step or fan
-    reader by its address, the input `in`), prev, next and close;
-  - the route strip, `in → 1 → 2 → 4 → out`, each a bordered mono button, the open stage
-    ink-filled;
-  - the value the step lets go, one mono `text-meta` line, and what the step does under
-    it in muted;
-  - a Changes / Whole payload switch (ink border, the picked half ink-filled) and the
-    counts `+n −n`; a step that changed nothing says `payload unchanged by this step` in
-    a `raised` badge, and a payload with nothing to diff against (the input, or a payload
-    that changed shape) is drawn whole with its line count;
-  - the payload, pretty-printed JSON in 12px mono in a `rule` box, added and removed
-    lines in the diff's tints with `+` and `−`. Changes keeps two lines around each change
-    and folds the rest into a `raised` row, `⋯ n unchanged lines`;
-  - two cells naming the stages either side; after the last, the next cell is `OUT` and
-    the outcome, in a 2px ink box on `raised`.
-- **On a phone** — the flow's own box under 640px — the sheet rises from the foot of the
-  drawer or window over 72% of its height, `border-t` ink.
+  lens (`border-rule-strong`), wrapping; the picked one is ink-filled with ground text.
+  The first is picked on open, and there is no whole-flow button. A flow with no lenses
+  draws no strip: the whole flow is its one lens. `FLOW · n steps` adds `· n lenses`.
+  Picking a lens brings the flow's top back under the bar, and only when the reader is
+  below it.
+- **What a lens shows.** The column — Rail's rows, Split's reading column, a fan's
+  readers — draws only the lens's steps; the rest are not drawn. A span's box holds the
+  lens's steps it holds, and a span holding none is not drawn in the column. On the map
+  and the stop bar every step stays, and those outside the lens fade to 30%. The lens's
+  steps and hops stay in ink: the hops it lists, or those its payload's stages take, or
+  with neither those with both ends in it. A hop label fades its words only: its ground
+  stays opaque, so a lit wire on the bar it sits on stops at it as it does with no lens,
+  rather than running through a faint label that would then read as naming it. On
+  Split's map the lens's hops are 1.5px ink in place of the hops touching the step being
+  read. A fan reader's edge is ink under a lens written, or the breaking hue on a breaking
+  one. A step's `to step n` line names only the lens's hops out of it.
+- **START and END.** Small bordered mono tags (`border-ink`, 10px, 20px tall). `START`
+  and the payload's input head the column, and `END`, when the lens ends, then `OUT` and
+  the outcome close it. A lens that ends only by a loop back has no `END`. On the map
+  `START` sits over the lens's first station with an arrowed 1.5px ink stub down into it,
+  and `END` is a tag breaking the foot of each station the lens ends at, 8px in from its
+  right, as a span's tab breaks a top edge; there is no stub under it, which would run
+  into the rank below. A fan has no `START`, since its pinned start is where everything
+  leaves from; its input sits over the fan, its one `END` at the foot of its stem, and its
+  outcome under the fan.
+- **A stage** sits under its step's row and before its code, in a `rule` box on `raised`:
+  `{ } payload · after step n` in muted mono `text-tag` (a label step or fan reader by its
+  address, the input `in`), the value the step lets go in one mono `text-meta` line, what
+  the step does in muted, then the data. The data is only what changed: pretty-printed
+  JSON in 12px mono in a `rule` box on ground, added and removed lines in the diff's
+  tints with `+` and `−`, two lines around each change and the rest folded into a
+  `raised` row, `⋯ n unchanged lines`. There is no switch to the whole payload. A step
+  that changed nothing draws one muted mono line, `payload unchanged by this step`, and
+  no JSON; a payload with nothing to diff against (the input, or one that changed shape)
+  is drawn whole. `OUT` and the outcome sit in a 2px ink box on `raised`.
+- **Passes.** A lens that loops is read by scrolling on. Pass 1 is every step of the lens,
+  unheaded. A pass is one run of the lens: the payload starts the next each time it comes
+  round a loop's hop back. Each later pass opens on an ink band, `↺ pass 2 · <loop hop
+  label>` in ground mono `text-tag`, and runs the lens's steps the payload reaches in it.
+  Each is one muted line, `Step n`, the claim's title (or the label) and `pass 1 ↑`,
+  which scrolls back to the step, then its stage there. No code is repeated. A loop's
+  `back to step n` line is shown only after the last pass. On the map, once the reader is
+  in pass 2, the loop hops the lens lights are coral at 3px, with the ink arrowhead a
+  1.5px hop has, and the station being read carries a coral `pass 2` tag on its top
+  edge; on a phone the stop bar's caption leads with `pass n`, coral past the first.
 
 ## The drawer stack
 
@@ -596,11 +604,12 @@ folded hunks drawn as rows that open.
 - **Thumbnails in dark,** and the code bars' tints outlined in green and red, were drawn
   in light only. Shift, excerpt and image thumbnails were built from their content with
   no round, and the lead's `@md` breakpoint was chosen in the build; both want a look.
-- **Lenses and payloads.** The sheet between a 390px phone and a 1240px drawer, a
-  flow with a payload and no lens strip, and lenses with no payload were built with no
-  round drawing them. So were `START` and `END` on a flow with no lenses, the Rail and
-  phone-column rows they sit in, and the steps a lens leaves out on a phone, which fade
-  here where the round hid them. The diff tints, the coral mark and the dimming were
-  drawn in light only.
+- **Lenses and payloads.** The lens-scroll round drew only Split at 1280 and 390, on
+  #5043's two-pass loop. Rail and a fan under a lens, with their stages under the rows
+  and their input and outcome over and under the figure, were built with no round
+  drawing them. So were a flow with a payload and no lens strip, 768px, pass 3 and a
+  looped lens that also ends, a pinned map taller than a short window, and the phone's
+  key-line box under the stop bar, which the round left out and the page keeps. The
+  input still draws whole. The diff tints and the coral pass were drawn in light only.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

@@ -1,7 +1,7 @@
 /*
- * A payload as its sheet draws it: each stage's data pretty-printed and diffed, line by
- * line, against the payload the stage received, and the fold the sheet's default Changes
- * view shows. Worked out here rather than in the page so `read` prints the same lines.
+ * A payload as its lens's column draws it: each stage's data pretty-printed and diffed,
+ * line by line, against the payload the stage received, and the fold that keeps only what
+ * changed. Worked out here rather than in the page so `read` prints the same lines.
  */
 
 /** One line of a payload's pretty-printed JSON, and whether the stage added or removed it. */
@@ -11,7 +11,7 @@ export interface JsonLine {
 }
 
 /**
- * What a stage's sheet shows of its data. `none`: no data on either side. `unchanged`: the
+ * What a stage shows of its data. `none`: no data on either side. `unchanged`: the
  * step changed nothing. `whole`: nothing to diff against, the input or a payload that
  * changed shape, so it is shown plain. `changed`: the lines, marked.
  */
@@ -93,7 +93,7 @@ function diffLines(b: readonly string[], a: readonly string[]): JsonLine[] {
   return out
 }
 
-/** A run of unchanged lines the Changes view folds away, by how many there are. */
+/** A run of unchanged lines the fold hides, by how many there are. */
 export interface Folded {
   readonly skipped: number
 }
@@ -102,11 +102,11 @@ export interface Folded {
 export const foldedText = (f: Folded): string =>
   `⋯ ${f.skipped} unchanged line${f.skipped === 1 ? '' : 's'}`
 
-/** How many unchanged lines the Changes view keeps either side of a change. */
+/** How many unchanged lines the fold keeps either side of a change. */
 const CONTEXT = 2
 
 /**
- * The lines the Changes view shows: each change with two lines either side, and every
+ * The lines a stage shows: each change with two lines either side, and every
  * longer run of unchanged lines folded into its count, `⋯ n unchanged lines`.
  */
 export function foldLines(lines: readonly JsonLine[]): (JsonLine | Folded)[] {

@@ -269,7 +269,7 @@ stages:
     data: { turn: 2, envelope: null, answers: [list only], status: running }
   - step: route.parse # the same step round the loop: a second pass, a stage of its own
     does: reads the new envelope
-    # No `data`: this step changes nothing, and the sheet says so.
+    # No `data`: this step changes nothing, and the page says so.
 outcome: the step asks once, then runs again with the answer
 ```
 
@@ -398,7 +398,7 @@ Written as a fence: ```` ```yaml flow ````.
 
 ### Payload file
 
-Example data followed through a flow: what goes in, the payload after each step, and what comes out. A YAML file of its own, not a claim file, beside the claim whose flow names it; a folder holding only payload files is not a claim. The page opens it in a side sheet from the `{ }` mark on each lit step, with each stage’s changes folded and the whole payload a click away.
+Example data followed through a flow: what goes in, the payload after each step, and what comes out. A YAML file of its own, not a claim file, beside the claim whose flow names it; a folder holding only payload files is not a claim. The page reads it in the lens’s column: the input under `START`, each stage under its step’s row and before its code, with only what changed drawn and the rest folded, and the outcome after `END`. Round a loop, the column reads on under a `pass 2` band.
 
 | field | type | description |
 |---|---|---|
@@ -456,7 +456,7 @@ A scope some steps of a flow run inside, such as a database transaction: drawn a
 
 ### Lens
 
-A named subset of a flow that a reader picks from the buttons above it: its steps and hops stay lit and the rest fade. `START` marks its first step in reading order and `END` each lit step with no lit hop out; a fan has no `START`. It may carry one payload.
+A named subset of a flow that a reader picks from the buttons above it: its steps and hops stay lit on the map and the rest fade, and the column draws only its steps. `START` marks its first step in reading order and `END` each lit step with no lit hop out; a fan has no `START`. It may carry one payload.
 
 | field | type | description |
 |---|---|---|
@@ -489,7 +489,7 @@ The payload after one step. Stages are in the order the payload travels, and a s
 
 | field | type | description |
 |---|---|---|
-| `step` | text | The step this stage is the payload after, named as a hop names one. It is in the lens, and a hop from an earlier stage’s step reaches it. A step taken twice, round a loop, is two stages: each pass is its own. |
+| `step` | text | The step this stage is the payload after, named as a hop names one. It is in the lens, and a hop from an earlier stage’s step reaches it. A step taken twice, round a loop, is two stages: each pass is its own. Keep a stage at every lit step the payload passes, including a second pass that repeats the first. |
 | `does` | text *(optional)* | What the step does to the payload, or decides about it, in a sentence under the value. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `value` | text *(optional)* | The value as it leaves the step, as one short line of mono. Backtick code is the only markdown drawn in it. |
 | `data` | any JSON value *(optional)* | The whole payload as it leaves the step: any JSON value, written as YAML. It is drawn diffed against the payload the step received. Leave it out when the step changes nothing. |

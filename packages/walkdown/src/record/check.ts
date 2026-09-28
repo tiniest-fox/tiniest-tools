@@ -416,7 +416,8 @@ function payloadProblems(flow: Flow, graph: FlowGraph, loaded: Loaded): Problem[
       if (bases[k] === null) {
         return `no hop from an earlier stage’s step reaches "${id}": a payload goes only where the flow’s hops take it`
       }
-      // Its sheet draws the hop it came by, which a lens naming its hops has to light.
+      // The stage is read as reached by the hop it came by, which a lens naming its hops
+      // has to light: a stage the map shows no way into reads as a jump.
       const hop = arrivals[k]
       if (hop == null || lens.hops === undefined) return null
       const listed = lens.hops.some((h) => h.from === hop.from && h.to === hop.to)

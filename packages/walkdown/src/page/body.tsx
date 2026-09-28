@@ -123,13 +123,8 @@ export function Body({
             <div
               key={i}
               data-figure="flow"
-              // A payload's sheet covers the right half of the flow, so a flow that has one
-              // takes the page's width, as Split's map and steps do.
-              className={
-                b.flow.shape === 'split' || b.flow.lenses.some((l) => l.payload !== null)
-                  ? ''
-                  : 'max-w-measure'
-              }
+              // Split's map and steps take the page's width; Rail and a fan keep the measure.
+              className={b.flow.shape === 'split' ? '' : 'max-w-measure'}
             >
               <FlowBlock flow={b.flow} current={current} onOpen={onOpen} />
             </div>

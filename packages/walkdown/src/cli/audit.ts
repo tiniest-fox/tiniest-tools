@@ -14,7 +14,7 @@ function printReport(record: string, out: string, report: AuditReport): void {
   const n = report.defects.length
   const figures = report.shots.filter((s) => s.state === null).length
   const states = report.shots.length - figures
-  const more = states === 0 ? '' : ` (${states} more shots under other lenses and sheets)`
+  const more = states === 0 ? '' : ` (${states} more shots under other lenses)`
   console.log(
     `\n${record}: ${report.pages} pages, ${figures} figures${more}, ${n === 0 ? 'no defects' : `${n} defect${n === 1 ? '' : 's'}`}`,
   )

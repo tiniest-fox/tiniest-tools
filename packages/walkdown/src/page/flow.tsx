@@ -1,21 +1,26 @@
 import type { ReactNode, RefObject } from 'react'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import type { FlowView, LensView, Step } from '../view/model.ts'
+import type { FlowView, LensPass, LensView, Stage, Step, StepHop } from '../view/model.ts'
+import { lensPasses } from '../view/model.ts'
 import { hopKey } from '../record/flow.ts'
+import type { SpanRun } from '../record/flow.ts'
 import { Fan } from './fan.tsx'
 import { Icon } from './glyphs.tsx'
 import { LabelStep } from './label.tsx'
-import type { Lensing, SheetAt } from './lens.tsx'
+import type { Lensing } from './lens.tsx'
 import {
-  DIMMED,
+  BackRef,
   EndTag,
   FADED,
-  hotHop,
-  InputMark,
+  FlowBar,
+  LensFoot,
+  LensHead,
   LensPicker,
   litIn,
-  PayloadSheet,
-  StepMark,
+  PassBand,
+  shownSteps,
+  StageBlock,
+  useHeight,
 } from './lens.tsx'
 import type { MapLayout, Offset, Station } from './map.ts'
 import { hasStationCode, layoutMap, panBounds, pinnedHeight } from './map.ts'
@@ -38,10 +43,10 @@ import { StationLines, StepCodeBlocks, useWidth } from './code.tsx'
  * the map, the reading column and the stop bar (`span.tsx`). The order, the numbers and
  * which hops are loops come from the view model, so `read` prints the same ones.
  *
- * Every shape takes the lens strip over it, the fading, `START` and `END`, and the `{ }`
- * marks that open a payload's sheet (`lens.tsx`). The sheet covers the right half of the
- * flow, pinned as the map is, and the steps under it dim; on a phone it rises from the
- * foot of the screen.
+ * Every shape reads a lens as the lens-scroll round settled it (`lens.tsx`): the lens
+ * strip pinned over the flow, the steps it leaves out absent from the column and faded on
+ * the map, and its payload read by scrolling, each stage under its step's row. A payload
+ * that goes round a loop reads on under a `pass 2` band, and the map says which pass.
  */
 
 const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`
@@ -56,6 +61,19 @@ const wholeFlow = (flow: FlowView): LensView => ({
   payload: null,
 })
 
+/**
+ * Brings the flow's top back to the top of whatever scrolls it, and only when the reader
+ * is below it: a lens switched with the flow's top in view moves nothing.
+ */
+function backToTop(el: HTMLElement | null): void {
+  if (el === null) return
+  const root = el.closest('[data-scroll-root]')
+  const by = el.getBoundingClientRect().top - (root?.getBoundingClientRect().top ?? 0)
+  if (by >= 0) return
+  if (root === null) window.scrollBy({ top: by })
+  else root.scrollBy({ top: by })
+}
+
 export function FlowBlock({
   flow,
   current,
@@ -69,51 +87,14 @@ export function FlowBlock({
   const w = useWidth(box)
   const bounds = useBounds(box)
   const [picked, setPicked] = useState(0)
-  const [at, setAt] = useState<SheetAt | null>(null)
-  const lensing: Lensing = {
-    lens: flow.lenses.at(picked) ?? wholeFlow(flow),
-    named: flow.named,
-    at,
-    open: setAt,
-  }
+  const lensing: Lensing = { lens: flow.lenses.at(picked) ?? wholeFlow(flow), named: flow.named }
   const phone = w > 0 && w < PHONE
   const labels = flow.steps.length - flow.numbered
   const lenses = flow.named
     ? ` · ${flow.lenses.length} ${flow.lenses.length === 1 ? 'lens' : 'lenses'}`
     : ''
-  const sheet = (top: number, height: number) => (
-    <SheetFrame lensing={lensing} phone={phone} bounds={bounds} top={top} height={height} />
-  )
-  const shape =
-    flow.shape === 'fan' ? (
-      <Fan
-        flow={flow}
-        current={current}
-        onOpen={onOpen}
-        lensing={lensing}
-        sheet={sheet(0, room(bounds))}
-      />
-    ) : flow.shape === 'rail' ? (
-      <Rail
-        flow={flow}
-        current={current}
-        onOpen={onOpen}
-        lensing={lensing}
-        sheet={sheet(0, room(bounds))}
-      />
-    ) : (
-      <Split
-        flow={flow}
-        current={current}
-        onOpen={onOpen}
-        lensing={lensing}
-        sheet={sheet}
-        phone={phone}
-        bounds={bounds}
-      />
-    )
-  return (
-    <section ref={box} data-flow={flow.shape}>
+  const head = (
+    <>
       {/* A fan has no heading: its pinned start says what it is. */}
       {flow.shape !== 'fan' && (
         <Label>
@@ -126,90 +107,46 @@ export function FlowBlock({
         flow={flow}
         picked={picked}
         onPick={(i) => {
+          backToTop(box.current)
           setPicked(i)
-          setAt(null)
         }}
       />
-      {/* A sheet taller than a short Rail or fan would cover what follows it. */}
-      <div
-        style={
-          lensing.at !== null && !phone && flow.shape !== 'split'
-            ? { minHeight: room(bounds) }
-            : undefined
-        }
-      >
-        {w === 0 ? null : shape}
-      </div>
+    </>
+  )
+  const shape =
+    flow.shape === 'fan' ? (
+      <Fan flow={flow} current={current} onOpen={onOpen} lensing={lensing} head={head} />
+    ) : flow.shape === 'rail' ? (
+      <Rail flow={flow} current={current} onOpen={onOpen} lensing={lensing} head={head} />
+    ) : (
+      <Split
+        // Keyed by lens, so the reading line starts over at the new lens's first step.
+        key={picked}
+        flow={flow}
+        current={current}
+        onOpen={onOpen}
+        lensing={lensing}
+        head={head}
+        phone={phone}
+        bounds={bounds}
+      />
+    )
+  return (
+    <section ref={box} data-flow={flow.shape}>
+      {w === 0 ? null : shape}
     </section>
   )
 }
 
-/** How tall a sheet beside Rail or a fan stands: the room it has, up to the round's 760px. */
-const room = (bounds: Bounds): number => Math.max(320, Math.min(760, bounds.h - 32))
+/** The spans that hold a step of the column, cut to the steps shown. */
+const shownSpans = (spans: readonly SpanRun[], steps: readonly Step[]): SpanRun[] =>
+  spans
+    .map((sp) => ({ ...sp, steps: sp.steps.filter((id) => steps.some((s) => s.id === id)) }))
+    .filter((sp) => sp.steps.length > 0)
 
-/**
- * Where the sheet goes: over the right half of the flow, from `top`, pinned `height` tall
- * as the map is while the steps scroll under it; on a phone, up from the foot of the
- * drawer or the window, over most of it.
- */
-function SheetFrame({
-  lensing,
-  phone,
-  bounds,
-  top,
-  height,
-}: {
-  lensing: Lensing
-  phone: boolean
-  bounds: Bounds
-  top: number
-  height: number
-}) {
-  const payload = lensing.lens.payload
-  const at = lensing.at
-  if (payload === null || at === null) return null
-  const sheet = (
-    <PayloadSheet
-      payload={payload}
-      at={at}
-      onGo={lensing.open}
-      onClose={() => lensing.open(null)}
-      phone={phone}
-    />
-  )
-  if (phone) {
-    return (
-      <div
-        className="fixed bottom-0 z-30"
-        style={{ left: bounds.l, width: bounds.w, height: Math.round(bounds.h * 0.72) }}
-      >
-        {sheet}
-      </div>
-    )
-  }
-  return (
-    <div className="absolute right-0 bottom-0 z-20" style={{ top, left: '50%' }}>
-      <div className="sticky top-4" style={{ height }}>
-        {sheet}
-      </div>
-    </div>
-  )
-}
-
-/** A lens's `START` row, before its first step on Rail and in the phone's column. */
-function StartRow({ lensing, id }: { lensing: Lensing; id: string }) {
-  if (lensing.lens.start !== id) return null
-  return (
-    <div data-lens-start className="relative z-10 flex items-center gap-2 py-1">
-      <EndTag word="START" />
-      <InputMark lensing={lensing} />
-    </div>
-  )
-}
-
-/** A lens's `END` row, after each step it ends at. */
-function EndRow({ lensing, id }: { lensing: Lensing; id: string }) {
-  if (!lensing.lens.ends.includes(id)) return null
+/** A lens's `END` row, after a step it ends at before the last one shown. */
+function EndRow({ lens, id }: { lens: LensView; id: string }) {
+  if (!lens.ends.includes(id)) return null
   return (
     <div className="relative z-10 flex py-1">
       <EndTag word="END" />
@@ -221,98 +158,102 @@ function EndRow({ lensing, id }: { lensing: Lensing; id: string }) {
 const BOX_TOP = 24
 const BOX_FOOT = 8
 
+/** The stage the payload has at a step on its first pass, if any. */
+const firstStage = (run: LensPass | undefined, id: string): Stage | null =>
+  run?.steps.find((s) => s.step.id === id)?.stage ?? null
+
 /**
- * A straight flow: every step in full on a numbered rail. A label step sits on the rail
- * with a small square and no number, and opens nothing unless it names a claim. The rail's
- * one rule runs from the first square to the last, straight through any span's boxes.
+ * A straight flow: the steps the lens shows in full on a numbered rail. A label step sits
+ * on the rail with a small square and no number, and opens nothing unless it names a
+ * claim. The rail's one rule runs from the first square to the last, straight through any
+ * span's boxes. `START` and the input head it, and `END` and the outcome close it.
  */
 function Rail({
   flow,
   current,
   onOpen,
   lensing,
-  sheet,
+  head,
 }: {
   flow: FlowView
   current: string | null
   onOpen: OpenPage
   lensing: Lensing
-  sheet: ReactNode
+  head: ReactNode
 }) {
-  const first = flow.steps[0]?.id
-  const last = flow.steps.at(-1)?.id
-  const opens = flow.spans.filter((sp) => sp.steps[0] === first).length
-  const closes = flow.spans.filter((sp) => sp.steps.at(-1) === last).length
+  const bar = useRef<HTMLDivElement>(null)
+  const lens = lensing.lens
+  const steps = shownSteps(flow, lensing)
+  const spans = shownSpans(flow.spans, steps)
+  const run = lensPasses(flow, lens).at(0)
+  const first = steps[0]?.id
+  const last = steps.at(-1)?.id
+  const opens = spans.filter((sp) => sp.steps[0] === first).length
+  const closes = spans.filter((sp) => sp.steps.at(-1) === last).length
   const pad = stepInset(flow.spans, 0)
-  // START and END are rows of their own, over the first square and under the last, and
-  // the rule runs between the squares.
-  const starts = lensing.lens.start === first ? START_ROW : 0
-  const ends = last !== undefined && lensing.lens.ends.includes(last) ? START_ROW : 0
   return (
     <div className="relative">
-      <div
-        className="relative flex max-w-measure flex-col"
-        style={{ opacity: lensing.at === null ? 1 : DIMMED }}
-      >
-        <div
-          className="absolute border-l border-rule-strong"
-          style={{
-            left: pad + 16,
-            top: 12 + starts + BOX_TOP * opens,
-            bottom: 12 + ends + BOX_FOOT * closes,
-          }}
-        />
-        {nest(
-          flow.steps,
-          flow.spans,
-          (sp, inner) => (
-            <SpanBox key={sp.name} span={sp}>
-              {inner}
-            </SpanBox>
-          ),
-          (s, held) => (
-            <Fragment key={s.id}>
-              <div style={stepPad(flow.spans, held)}>
-                <StartRow lensing={lensing} id={s.id} />
-              </div>
-              <div
-                className="relative flex"
-                style={{ ...stepPad(flow.spans, held), opacity: litIn(lensing, s.id) ? 1 : FADED }}
-              >
-                {/* A payload's mark hangs under the step's number, in the rail's own gutter. */}
-                <div className="flex w-8 shrink-0 flex-col items-center gap-1.5 pt-3">
-                  {s.n === null ? (
-                    <span className="mt-2 h-2 w-2 border border-rule-strong bg-ground" />
-                  ) : (
-                    <span className="flex h-6 min-w-6 items-center justify-center border border-rule-strong bg-ground px-1 font-mono text-tag">
-                      {s.n}
-                    </span>
-                  )}
-                  <span className="relative z-10">
-                    <StepMark lensing={lensing} id={s.id} />
-                  </span>
+      <FlowBar bar={bar} pinned={flow.named}>
+        {head}
+      </FlowBar>
+      <div className="flex max-w-measure flex-col gap-3">
+        <LensHead lens={lens} start={lens.start !== null} />
+        <div className="relative flex flex-col">
+          <div
+            className="absolute border-l border-rule-strong"
+            style={{ left: pad + 16, top: 12 + BOX_TOP * opens, bottom: 12 + BOX_FOOT * closes }}
+          />
+          {nest(
+            steps,
+            spans,
+            (sp, inner) => (
+              <SpanBox key={sp.name} span={sp}>
+                {inner}
+              </SpanBox>
+            ),
+            (s, held) => (
+              <Fragment key={s.id}>
+                <div className="relative flex" style={stepPad(flow.spans, held)}>
+                  <div className="flex w-8 shrink-0 flex-col items-center pt-3">
+                    {s.n === null ? (
+                      <span className="mt-2 h-2 w-2 border border-rule-strong bg-ground" />
+                    ) : (
+                      <span className="flex h-6 min-w-6 items-center justify-center border border-rule-strong bg-ground px-1 font-mono text-tag">
+                        {s.n}
+                      </span>
+                    )}
+                  </div>
+                  <RailStepBody
+                    step={s}
+                    stage={firstStage(run, s.id)}
+                    current={current}
+                    onOpen={onOpen}
+                  />
                 </div>
-                <RailStepBody step={s} current={current} onOpen={onOpen} />
-              </div>
-              <div style={stepPad(flow.spans, held)}>
-                <EndRow lensing={lensing} id={s.id} />
-              </div>
-            </Fragment>
-          ),
-        )}
+                {s.id !== last && (
+                  <div style={stepPad(flow.spans, held)}>
+                    <EndRow lens={lens} id={s.id} />
+                  </div>
+                )}
+              </Fragment>
+            ),
+          )}
+        </div>
+        <LensFoot lens={lens} end={last !== undefined && lens.ends.includes(last)} />
       </div>
-      {sheet}
     </div>
   )
 }
 
-/** A rail step's row or label, then its code in full under the claim's line. */
+/** A rail step's row or label, then its payload's stage, then its code in full. */
 function RailStepBody({
   step: s,
+  stage,
   current,
   onOpen,
 }: {
   step: Step
+  stage: Stage | null
   current: string | null
   onOpen: OpenPage
 }) {
@@ -337,6 +278,11 @@ function RailStepBody({
           )
         )}
       </div>
+      {stage !== null && (
+        <div className="pb-3 pl-3">
+          <StageBlock stage={stage} />
+        </div>
+      )}
       {/* Its code in full, under the claim's line, inside the measure. */}
       {s.code !== null && (
         <div className="pb-3 pl-3">
@@ -347,32 +293,38 @@ function RailStepBody({
   )
 }
 
-/** The height of a `START` or `END` row, which the rule runs past. */
-const START_ROW = 28
-
 /** How far down the window the reading line sits. */
 const READING_LINE = 0.33
 
+/** The entry being read in Split's column: its step, and which pass of the lens. */
+interface Reading {
+  readonly id: string
+  readonly pass: number
+}
+
 /**
- * Which step is being read: the last one whose top has passed a line a third of the way
- * down. Scroll is listened for on the document in the capture phase, so the same hook
- * follows the window on the top page and a drawer's own scroll container inside a drawer.
+ * Which entry is being read: the last whose top has passed a line a third of the way
+ * down. Every entry carries `data-reading` and `data-pass`, so a step read again round a
+ * loop is told from its first pass. Scroll is listened for on the document in the capture
+ * phase, so the same hook follows the window on the top page and a drawer's own scroll
+ * container inside a drawer.
  */
-function useReading(ids: readonly string[], column: RefObject<HTMLElement | null>): string | null {
-  const [at, setAt] = useState<string | null>(ids[0] ?? null)
-  const key = ids.join('\n')
+function useReading(first: string | null, column: RefObject<HTMLElement | null>): Reading | null {
+  const [at, setAt] = useState<Reading | null>(first === null ? null : { id: first, pass: 1 })
   useEffect(() => {
-    const list = key.split('\n')
     const on = () => {
       const el = column.current
       if (el === null) return
       const line = window.innerHeight * READING_LINE
-      let best = list[0] ?? null
-      for (const id of list) {
-        const step = el.querySelector(`[data-step="${CSS.escape(id)}"]`)
-        if (step !== null && step.getBoundingClientRect().top <= line) best = id
+      let best: Element | undefined
+      for (const entry of el.querySelectorAll('[data-reading]')) {
+        if (best === undefined || entry.getBoundingClientRect().top <= line) best = entry
       }
-      setAt(best)
+      const id = best?.getAttribute('data-reading') ?? null
+      const pass = Number(best?.getAttribute('data-pass') ?? 1)
+      setAt((was) =>
+        id === null ? null : was?.id === id && was.pass === pass ? was : { id, pass },
+      )
     }
     on()
     document.addEventListener('scroll', on, true)
@@ -381,7 +333,7 @@ function useReading(ids: readonly string[], column: RefObject<HTMLElement | null
       document.removeEventListener('scroll', on, true)
       window.removeEventListener('resize', on)
     }
-  }, [key, column])
+  }, [column])
   return at
 }
 
@@ -417,10 +369,10 @@ function useBounds(ref: RefObject<HTMLElement | null>): Bounds {
 }
 
 /**
- * Scrolls a step to just above the reading line, so it becomes the step being read.
- * Scrolling it to the top instead would let a short step's successor pass the line too,
- * and the map would light the wrong station. The scroll root is the drawer's own scroll
- * container inside a drawer, and the window on the top page.
+ * Scrolls a step's first pass to just above the reading line, so it becomes the step
+ * being read. Scrolling it to the top instead would let a short step's successor pass the
+ * line too, and the map would light the wrong station. The scroll root is the drawer's own
+ * scroll container inside a drawer, and the window on the top page.
  */
 function scrollTo(column: HTMLElement | null, id: string): void {
   const step = column?.querySelector(`[data-step="${CSS.escape(id)}"]`)
@@ -436,23 +388,32 @@ const ANCHOR = { middle: '-translate-x-1/2', end: '-translate-x-full' } as const
 
 /**
  * The hops, as an SVG under the stations. The ones touching the step being read are ink.
- * `data-hop` and `data-hop-label` are what `walkdown audit` finds them by.
+ * Once the reader is past the first pass, the lens's loop hops are coral at 3px: the
+ * payload has come round them. `data-hop` and `data-hop-label` are what `walkdown audit`
+ * finds them by.
  */
-function Wires({ map, lit, lensing }: { map: MapLayout; lit: string | null; lensing: Lensing }) {
+function Wires({
+  map,
+  lit,
+  pass,
+  lensing,
+}: {
+  map: MapLayout
+  lit: string | null
+  pass: number
+  lensing: Lensing
+}) {
   const id = useId()
-  const hot = hotHop(lensing)
   // Under a lens written, its hops are ink and the rest fade; with none, the hops touching
   // the step being read are ink.
   const inLens = (w: MapLayout['wires'][number]) => lensing.lens.hops.has(hopKey(w.from, w.to))
   const all = map.wires.map((w, i) => {
-    const coral = hot !== null && hot !== 'in' && hot.from === w.from && hot.to === w.to
-    // The hop the open stage leaves by is lit whatever is being read: the whole-flow lens
-    // lights only the hops touching the step being read, and the stage need not be it.
+    const coral = pass > 1 && w.back && inLens(w)
     return {
       w,
       i,
       on: coral || (lensing.named ? inLens(w) : w.from === lit || w.to === lit),
-      faded: lensing.named && !inLens(w) && !coral,
+      faded: lensing.named && !inLens(w),
       hot: coral,
     }
   })
@@ -589,7 +550,7 @@ function MapButton({
 function FlowMap({
   flow,
   map,
-  lit,
+  reading,
   lensing,
   vw,
   vh,
@@ -599,7 +560,7 @@ function FlowMap({
 }: {
   flow: FlowView
   map: MapLayout
-  lit: string | null
+  reading: Reading | null
   lensing: Lensing
   vw: number
   vh: number
@@ -607,6 +568,8 @@ function FlowMap({
   onGo: (id: string) => void
   onToggle: () => void
 }) {
+  const lit = reading?.id ?? null
+  const pass = reading?.pass ?? 1
   const { fitsX, fitsY, bound } = panBounds(withEnds(map), vw, vh)
   const fits = fitsX && fitsY
   const centreOn = (id: string | null): Offset => {
@@ -653,8 +616,7 @@ function FlowMap({
         className={`absolute top-0 left-0 ${drag === null ? 'transition-transform duration-300 ease-out' : ''}`}
       >
         <Frames map={map} />
-        <Wires map={map} lit={lit} lensing={lensing} />
-        <Ends map={map} lensing={lensing} />
+        <Wires map={map} lit={lit} pass={pass} lensing={lensing} />
         {map.stations.map((s) => (
           <StationBox
             key={s.id}
@@ -666,7 +628,8 @@ function FlowMap({
             onGo={onGo}
           />
         ))}
-        <StationMarks map={map} lensing={lensing} />
+        <Ends map={map} lens={lensing.lens} />
+        <PassTag map={map} reading={reading} />
       </div>
       <MapButton
         label={open ? 'Close the map' : 'Open the map out'}
@@ -688,80 +651,67 @@ function FlowMap({
 
 /**
  * Room the map keeps over its first rank for `START` and the stub down from it, and under
- * its last for the stub down to `END`.
+ * its last for the half of `END` that hangs below a station's foot.
  */
-const ENDS = { top: 42, bottom: 34, tag: 20, stub: 12 } as const
+const ENDS = { top: 42, bottom: 12, tag: 20 } as const
 
 /** The map with that room, for the pan and the pinned height. */
 const withEnds = (map: MapLayout): MapLayout => ({ ...map, h: map.h + ENDS.top + ENDS.bottom })
 
 /**
- * The lens's `START` over its first station, with a stub down into it and the input's mark
- * beside it, and `END` on a stub under each station it ends at. The stub the open input
- * leaves by is coral, as a hop out of an open stage is.
+ * The lens's `START` over its first station, with a stub down into it, and `END` as a tag
+ * breaking the foot of each station it ends at, at its right, as a span's tab breaks a
+ * top edge. A stub down to `END` would run into the rank below, where another lens's next
+ * station sits.
  */
-function Ends({ map, lensing }: { map: MapLayout; lensing: Lensing }) {
+function Ends({ map, lens }: { map: MapLayout; lens: LensView }) {
   const id = useId()
-  const start = map.stations.find((s) => s.id === lensing.lens.start)
-  const ends = map.stations.filter((s) => lensing.lens.ends.includes(s.id))
-  const hot = hotHop(lensing) === 'in'
+  const start = map.stations.find((s) => s.id === lens.start)
+  const ends = map.stations.filter((s) => lens.ends.includes(s.id))
   return (
     <>
-      <svg
-        className="pointer-events-none absolute top-0 left-0 overflow-visible"
-        width={1}
-        height={1}
-        aria-hidden="true"
-      >
-        <defs>
-          <marker
-            id={id}
-            viewBox="0 0 8 8"
-            refX="7"
-            refY="4"
-            markerWidth="7"
-            markerHeight="7"
-            orient="auto-start-reverse"
-          >
-            <path d="M0,0 L8,4 L0,8 z" className="fill-ink" />
-          </marker>
-        </defs>
-        {start !== undefined && (
+      {start !== undefined && (
+        <svg
+          className="pointer-events-none absolute top-0 left-0 overflow-visible"
+          width={1}
+          height={1}
+          aria-hidden="true"
+        >
+          <defs>
+            <marker
+              id={id}
+              viewBox="0 0 8 8"
+              refX="7"
+              refY="4"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M0,0 L8,4 L0,8 z" className="fill-ink" />
+            </marker>
+          </defs>
           <path
             d={`M${start.x + start.w / 2},${start.y - ENDS.top + ENDS.tag} V${start.y - 1}`}
             fill="none"
-            className={hot ? 'stroke-coral' : 'stroke-ink'}
-            strokeWidth={hot ? 3 : 1.5}
-            markerEnd={`url(#${id})`}
-          />
-        )}
-        {ends.map((s) => (
-          <path
-            key={s.id}
-            d={`M${s.x + s.w / 2},${s.y + s.h} V${s.y + s.h + ENDS.stub}`}
-            fill="none"
             className="stroke-ink"
             strokeWidth={1.5}
+            markerEnd={`url(#${id})`}
           />
-        ))}
-      </svg>
+        </svg>
+      )}
       {start !== undefined && (
-        // START is centred on its stub; the input's mark hangs beside it.
         <div
-          className="absolute z-10 flex -translate-x-1/2"
+          className="pointer-events-none absolute z-10 -translate-x-1/2"
           style={{ left: start.x + start.w / 2, top: start.y - ENDS.top }}
         >
           <EndTag word="START" />
-          <span className="absolute top-0 left-full ml-1">
-            <InputMark lensing={lensing} />
-          </span>
         </div>
       )}
       {ends.map((s) => (
         <div
           key={s.id}
-          className="absolute z-10 -translate-x-1/2"
-          style={{ left: s.x + s.w / 2, top: s.y + s.h + ENDS.stub }}
+          className="pointer-events-none absolute z-10 -translate-x-full"
+          style={{ left: s.x + s.w - 8, top: s.y + s.h - 10 }}
         >
           <EndTag word="END" />
         </div>
@@ -770,17 +720,20 @@ function Ends({ map, lensing }: { map: MapLayout; lensing: Lensing }) {
   )
 }
 
-/** Each lit station's `{ }` mark, hung off its top-right corner. */
-function StationMarks({ map, lensing }: { map: MapLayout; lensing: Lensing }) {
-  return map.stations.map((s) => (
+/** Past the first pass, a coral `pass n` tag on the top edge of the station being read. */
+function PassTag({ map, reading }: { map: MapLayout; reading: Reading | null }) {
+  if (reading === null || reading.pass < 2) return null
+  const s = map.stations.find((x) => x.id === reading.id)
+  if (s === undefined) return null
+  return (
     <div
-      key={s.id}
-      className="absolute z-10 -translate-y-1/2"
-      style={{ left: s.x + s.w - 22, top: s.y }}
+      data-pass-tag={reading.pass}
+      className="pointer-events-none absolute z-10 -translate-x-full -translate-y-1/2 border border-coral bg-coral px-1 font-mono text-[10px] leading-4 text-on-coral"
+      style={{ left: s.x + s.w - 6, top: s.y }}
     >
-      <StepMark lensing={lensing} id={s.id} />
+      pass {reading.pass}
     </div>
-  ))
+  )
 }
 
 /**
@@ -842,42 +795,40 @@ function StationBox({
   )
 }
 
+/** The rule down an entry's left: ink on the one being read, and the others fade. */
+const entryClass = (reading: boolean): string =>
+  `border-l-2 py-1 pl-4 ${reading ? 'border-ink' : 'border-transparent opacity-45'}`
+
 /**
  * A step in Split's reading column: the claim row, its address line led by "Step n of N"
- * and ending in the branch it is reached by, then where it goes next. The step being read
- * has an ink rule down its left, and the others fade. A typed step sits on its kind's tint
- * whole. A label step has no number, so its branch sits alone over its words.
+ * and ending in the branch it is reached by, then its payload's stage, its code, and where
+ * it goes next. The step being read has an ink rule down its left, and the others fade. A
+ * typed step sits on its kind's tint whole. A label step has no number, so its branch sits
+ * alone over its words.
  */
 function StepView({
   step,
   of,
-  joins,
+  stage,
+  onward,
   reading,
-  lensing,
-  phone,
   current,
   onOpen,
-  onGo,
 }: {
   step: Step
   of: number
-  joins: ReadonlySet<string>
+  stage: Stage | null
+  onward: ReactNode
   reading: boolean
-  lensing: Lensing
-  phone: boolean
   current: string | null
   onOpen: OpenPage
-  onGo: (id: string) => void
 }) {
   const r = step.row
-  // A step outside the lens fades further than one that is only not being read.
-  const off = !litIn(lensing, step.id)
   return (
     <article
       data-step={step.id}
       data-kind={r?.kind ?? 'plain'}
-      style={off ? { opacity: FADED } : undefined}
-      className={`border-l-2 py-1 pl-4 ${tintOf(r?.kind ?? null)} ${reading ? 'border-ink' : `border-transparent ${off ? '' : 'opacity-45'}`}`}
+      className={`${entryClass(reading)} ${tintOf(r?.kind ?? null)}`}
     >
       {r !== null ? (
         <div className="flex">
@@ -902,18 +853,17 @@ function StepView({
           </>
         )
       )}
+      {stage !== null && (
+        <div className="mt-2">
+          <StageBlock stage={stage} />
+        </div>
+      )}
       {step.code !== null && (
         <div className="mt-2">
           <StepCodeBlocks code={step.code} />
         </div>
       )}
-      {/* On a phone there is no map to hang the payload's mark on, so it sits in the step. */}
-      {phone && (
-        <div className="mt-2 flex">
-          <StepMark lensing={lensing} id={step.id} />
-        </div>
-      )}
-      <Onward step={step} joins={joins} onGo={onGo} />
+      {onward}
     </article>
   )
 }
@@ -923,18 +873,18 @@ function StepView({
  * marked as one, and a loop says "back to".
  */
 function Onward({
-  step,
+  hops,
   joins,
   onGo,
 }: {
-  step: Step
+  hops: readonly StepHop[]
   joins: ReadonlySet<string>
   onGo: (id: string) => void
 }) {
-  if (step.next.length === 0) return null
+  if (hops.length === 0) return null
   return (
     <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-tag text-muted">
-      {step.next.map((h) => (
+      {hops.map((h) => (
         <button
           key={h.to}
           type="button"
@@ -953,27 +903,32 @@ function Onward({
 }
 
 /**
- * On a phone the map gives way to a bar of step numbers pinned over the column. A span is
- * a box around its squares, and a line under the caption names the spans holding the step
- * being read, outermost first.
+ * On a phone the map gives way to a bar of step numbers, pinned over the column in the
+ * flow's bar. A span is a box around its squares, and a line under the caption names the
+ * spans holding the step being read, outermost first. Round a loop the caption leads with
+ * the pass, coral past the first.
  */
 function StopBar({
   flow,
   lanes,
-  lit,
+  reading,
+  passes,
   lensing,
   onGo,
 }: {
   flow: FlowView
   lanes: ReadonlyMap<string, number>
-  lit: string | null
+  reading: Reading | null
+  passes: number
   lensing: Lensing
   onGo: (id: string) => void
 }) {
+  const lit = reading?.id ?? null
+  const pass = reading?.pass ?? 1
   const at = flow.steps.find((s) => s.id === lit)
   const within = flow.spans.filter((sp) => lit !== null && sp.steps.includes(lit))
   return (
-    <div data-stop-bar className="sticky top-0 z-10 -mx-4 border-b border-rule bg-ground px-4 py-2">
+    <div data-stop-bar className="mt-2">
       <div className="flex flex-wrap items-center gap-1">
         {nest(
           flow.steps,
@@ -1002,8 +957,18 @@ function StopBar({
         )}
       </div>
       {at !== undefined && (
-        <div className="mt-1.5 truncate font-mono text-tag text-muted">
-          {at.n === null ? at.id : `${at.n} of ${flow.numbered} · ${at.id}`}
+        <div className="mt-1.5 flex gap-2 truncate font-mono text-tag text-muted">
+          {passes > 1 && (
+            <span
+              data-pass-tag={pass}
+              className={pass > 1 ? 'bg-coral px-1 text-on-coral' : 'text-ink'}
+            >
+              pass {pass}
+            </span>
+          )}
+          <span className="truncate">
+            {at.n === null ? at.id : `${at.n} of ${flow.numbered} · ${at.id}`}
+          </span>
         </div>
       )}
       {within.length > 0 && (
@@ -1013,7 +978,7 @@ function StopBar({
       )}
       {/* No map on a phone, so the key lines of the step being read sit under the bar. */}
       {at !== undefined && (at.code?.key.length ?? 0) > 0 && (
-        <div data-stop-code className="-mx-4 mt-2 -mb-2 bg-ink px-4 py-2 text-ground">
+        <div data-stop-code className="-mx-4 mt-2 -mb-3 bg-ink px-4 py-2 text-ground">
           <div className="truncate text-meta font-medium">
             {at.row === null ? (at.label?.text ?? at.id) : <Rich text={at.row.title} />}
           </div>
@@ -1032,71 +997,139 @@ const MAP_WIDTH = { plain: 420, code: 540 } as const
 /** Under this width the flow's own box is a phone: no map, the stop bar instead. */
 const PHONE = 640
 
-/** Split's reading column: the stop bar on a phone, then every step in its boxes. */
+/**
+ * Split's reading column under a lens. `START` and the input head it. Pass 1 is every
+ * step the lens shows, each span's run in its box. Round a loop, each later pass opens on
+ * its band and runs the steps the payload reaches again, each a line back to its first
+ * pass and its stage there, with no code repeated. `END` and the outcome close it.
+ */
 function Column({
   flow,
   column,
-  lanes,
-  lit,
+  runs,
+  reading,
   lensing,
-  phone,
   current,
   onOpen,
   onGo,
 }: {
   flow: FlowView
   column: RefObject<HTMLDivElement | null>
-  lanes: ReadonlyMap<string, number>
-  lit: string | null
+  runs: readonly LensPass[]
+  reading: Reading | null
   lensing: Lensing
-  phone: boolean
   current: string | null
   onOpen: OpenPage
   onGo: (id: string) => void
 }) {
+  const lens = lensing.lens
   const into = (id: string) => flow.hops.filter((h) => h.to === id && !h.back).length
   const joins = new Set(flow.steps.map((s) => s.id).filter((id) => into(id) > 1))
+  const last = runs.length
+  const isReading = (id: string, pass: number) => reading?.id === id && reading.pass === pass
+  // The lens's hops out of a step. A loop's hop back is shown only after the last pass:
+  // before it, the next pass's band says where the reader goes.
+  const onward = (s: Step, pass: number) => (
+    <Onward
+      hops={s.next.filter(
+        (h) => (!lensing.named || lens.hops.has(hopKey(s.id, h.to))) && (pass === last || !h.back),
+      )}
+      joins={joins}
+      onGo={onGo}
+    />
+  )
   return (
     <div ref={column} className="flex min-w-0 flex-1 flex-col gap-8 pb-[30vh]">
-      {phone && <StopBar flow={flow} lanes={lanes} lit={lit} lensing={lensing} onGo={onGo} />}
-      {nest(
-        flow.steps,
-        flow.spans,
-        (sp, inner) => (
-          <SpanBox key={sp.name} span={sp} gap="gap-8">
-            {inner}
-          </SpanBox>
-        ),
-        (s, held) => (
-          <div key={s.id} style={stepPad(flow.spans, held)}>
-            {/* The map carries START and END; on a phone the column does. */}
-            {phone && <StartRow lensing={lensing} id={s.id} />}
-            <StepView
-              step={s}
-              of={flow.numbered}
-              joins={joins}
-              reading={s.id === lit}
-              lensing={lensing}
-              phone={phone}
-              current={current}
-              onOpen={onOpen}
-              onGo={onGo}
-            />
-            {phone && <EndRow lensing={lensing} id={s.id} />}
-          </div>
-        ),
-      )}
+      <LensHead lens={lens} start={lens.start !== null} />
+      {runs.map((run) => {
+        const steps = run.steps.map((x) => x.step)
+        const stage = (id: string) => run.steps.find((x) => x.step.id === id)?.stage ?? null
+        const pass = run.pass
+        return (
+          <Fragment key={pass}>
+            {pass > 1 && <PassBand pass={pass} via={run.via} />}
+            {nest(
+              steps,
+              shownSpans(flow.spans, steps),
+              (sp, inner) => (
+                <SpanBox key={sp.name} span={sp} gap="gap-8">
+                  {inner}
+                </SpanBox>
+              ),
+              (s, held) => (
+                <div
+                  key={s.id}
+                  data-reading={s.id}
+                  data-pass={pass}
+                  style={stepPad(flow.spans, held)}
+                >
+                  {pass === 1 ? (
+                    <StepView
+                      step={s}
+                      of={flow.numbered}
+                      stage={stage(s.id)}
+                      onward={onward(s, pass)}
+                      reading={isReading(s.id, pass)}
+                      current={current}
+                      onOpen={onOpen}
+                    />
+                  ) : (
+                    <Again
+                      step={s}
+                      stage={stage(s.id)}
+                      onward={onward(s, pass)}
+                      reading={isReading(s.id, pass)}
+                      onGo={onGo}
+                    />
+                  )}
+                </div>
+              ),
+            )}
+          </Fragment>
+        )
+      })}
+      <LensFoot lens={lens} end={lens.ends.length > 0} />
     </div>
   )
 }
 
-/** A branching flow: the map pinned beside the steps, or the stop bar over them on a phone. */
+/** A step in a later pass: the line back to its first pass, its stage, and where it goes. */
+function Again({
+  step,
+  stage,
+  onward,
+  reading,
+  onGo,
+}: {
+  step: Step
+  stage: Stage | null
+  onward: ReactNode
+  reading: boolean
+  onGo: (id: string) => void
+}) {
+  return (
+    <div className={entryClass(reading)}>
+      <BackRef step={step} onGo={onGo} />
+      {stage !== null && (
+        <div className="mt-1">
+          <StageBlock stage={stage} />
+        </div>
+      )}
+      {onward}
+    </div>
+  )
+}
+
+/**
+ * A branching flow: the map pinned beside the steps, under the flow's bar, or the stop bar
+ * pinned in the bar over them on a phone.
+ */
 function Split({
   flow,
   current,
   onOpen,
   lensing,
-  sheet,
+  head,
   phone,
   bounds,
 }: {
@@ -1104,65 +1137,76 @@ function Split({
   current: string | null
   onOpen: OpenPage
   lensing: Lensing
-  sheet: (top: number, height: number) => ReactNode
+  head: ReactNode
   phone: boolean
   bounds: Bounds
 }) {
   const column = useRef<HTMLDivElement>(null)
-  const lit = useReading(
-    flow.steps.map((s) => s.id),
-    column,
-  )
+  const bar = useRef<HTMLDivElement>(null)
+  const runs = lensPasses(flow, lensing.lens)
+  const reading = useReading(runs[0]?.steps[0]?.step.id ?? null, column)
+  const pinned = flow.named || phone
+  const height = useHeight(bar)
+  const pin = pinned ? height : 0
   const [expanded, setExpanded] = useState(false)
   const map = layoutMap(flow)
-  const vh = pinnedHeight(withEnds(map), bounds.h - 32)
+  const vh = pinnedHeight(withEnds(map), bounds.h - pin - 32)
   const onGo = (id: string) => scrollTo(column.current, id)
   const steps = (
     <Column
       flow={flow}
       column={column}
-      lanes={new Map(map.stations.map((s) => [s.id, s.lane]))}
-      lit={lit}
+      runs={runs}
+      reading={reading}
       lensing={lensing}
-      phone={phone}
       current={current}
       onOpen={onOpen}
       onGo={onGo}
     />
   )
-  // The explanation under an open sheet dims; the map beside it does not.
-  const dim = { opacity: lensing.at === null ? 1 : DIMMED }
   return (
-    <div className="relative border-t border-rule-strong pt-5">
-      {phone ? (
-        <div style={dim}>{steps}</div>
-      ) : (
-        <div className="flex items-start gap-8">
-          <aside className="sticky top-4 shrink-0 self-start">
-            <FlowMap
-              flow={flow}
-              map={map}
-              lit={lit}
-              lensing={lensing}
-              vw={hasStationCode(flow) ? MAP_WIDTH.code : MAP_WIDTH.plain}
-              vh={vh}
-              open={false}
-              onGo={onGo}
-              onToggle={() => setExpanded(true)}
-            />
-          </aside>
-          <div className="max-w-measure min-w-0 flex-1" style={dim}>
-            {steps}
+    <div className="relative">
+      <FlowBar bar={bar} pinned={pinned}>
+        {head}
+        {phone && (
+          <StopBar
+            flow={flow}
+            lanes={new Map(map.stations.map((s) => [s.id, s.lane]))}
+            reading={reading}
+            passes={runs.length}
+            lensing={lensing}
+            onGo={onGo}
+          />
+        )}
+      </FlowBar>
+      {/* A pinned bar draws its own rule under it. */}
+      <div className={pinned ? '' : 'border-t border-rule-strong pt-5'}>
+        {phone ? (
+          <div>{steps}</div>
+        ) : (
+          <div className="flex items-start gap-8">
+            <aside className="sticky shrink-0 self-start" style={{ top: pin + 16 }}>
+              <FlowMap
+                flow={flow}
+                map={map}
+                reading={reading}
+                lensing={lensing}
+                vw={hasStationCode(flow) ? MAP_WIDTH.code : MAP_WIDTH.plain}
+                vh={vh}
+                open={false}
+                onGo={onGo}
+                onToggle={() => setExpanded(true)}
+              />
+            </aside>
+            <div className="max-w-measure min-w-0 flex-1">{steps}</div>
           </div>
-        </div>
-      )}
-      {/* Level with the map, and as tall: the column scrolls under it. */}
-      {sheet(20, vh)}
+        )}
+      </div>
       {expanded && !phone && (
         <Expanded
           flow={flow}
           map={map}
-          lit={lit}
+          reading={reading}
           lensing={lensing}
           bounds={bounds}
           onGo={(id) => {
@@ -1180,7 +1224,7 @@ function Split({
 function Expanded({
   flow,
   map,
-  lit,
+  reading,
   lensing,
   bounds,
   onGo,
@@ -1188,13 +1232,13 @@ function Expanded({
 }: {
   flow: FlowView
   map: MapLayout
-  lit: string | null
+  reading: Reading | null
   lensing: Lensing
   bounds: Bounds
   onGo: (id: string) => void
   onClose: () => void
 }) {
-  const at = flow.steps.find((s) => s.id === lit)
+  const at = flow.steps.find((s) => s.id === reading?.id)
   return (
     <div
       data-map-expanded
@@ -1211,7 +1255,7 @@ function Expanded({
         <FlowMap
           flow={flow}
           map={map}
-          lit={lit}
+          reading={reading}
           lensing={lensing}
           vw={bounds.w - 32}
           vh={bounds.h - 44 - 32}
