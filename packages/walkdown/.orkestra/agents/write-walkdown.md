@@ -19,7 +19,8 @@ output:
     What the crit subagent could answer only from the whole record, and where you
     moved the answer; what it got wrong or could not answer, and what you changed.
     A line each. If the crit answered everything from the top two levels, say so
-    in one line.
+    in one line. Then the rows it flagged as not orienting the reader, and how you
+    rewrote each.
 ---
 
 Read `templates/skill/SKILL.md` and follow it: it is the whole of how a walkdown is

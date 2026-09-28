@@ -121,6 +121,23 @@ are easier to agree as a picture.
 Titles state the answer, not the question: "The step prompt opens on its own
 instruction", not "What changed in step.md".
 
+Every row orients its reader. The reader knows the codebase at a high level and may know
+parts of it deeply, but assume they have only a passing familiarity with the area this
+change touches: they know it exists, not how it works or why it is built that way. A row's title and `line` say, at a glance, why it is worth
+opening (a side effect, something that breaks) and how it bears on the change, not only
+what the code does. "Offloaded text keeps its storage key" says what the code does; its
+row also has to say that without it, every save of a large document would still be marked
+as an edit. Write plain technical English, with no term the reader would have to look up
+unless the record says what it means.
+
+Never trade clarity for brevity. A few more words that say where something runs and why
+it exists cost the reader far less than a terse phrase they can only decode by already
+knowing the mechanism.
+
+Wherever the area is not obvious to someone new to it, give context: where the code runs
+in the pipeline ("during document sync, when checking whether content changed"), not its
+direct caller. `check` does not look for it, so give it while you draft.
+
 Put a record at `walkdowns/YYYY-MM-DD/<id>/`, dated by the merge, unless the person or
 your other instructions say otherwise. The folder's name is the central claim's id, so
 the date stays out of it.
@@ -142,7 +159,9 @@ headed with its level — and answers the agreed questions in two passes:
 2. From the whole record.
 
 A key question it can answer only in the second pass is buried: move what answers it
-higher up. Then fix whatever the crit got wrong or could not answer, and run `check`
+higher up. The crit also flags every row, at any level, that does not say why it is worth
+opening and how it bears on the change, that leans on a term the reader would have to look
+up, that reads only to someone who already knows the mechanism, or that lacks context where its area is not obvious. Rewrite each row it flags. Then fix whatever the crit got wrong or could not answer, and run `check`
 again.
 
 ### 6. The person's review
