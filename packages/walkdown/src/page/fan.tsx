@@ -46,12 +46,7 @@ function StepBody({
 }) {
   const body =
     step.row !== null ? (
-      <ClaimRow
-        row={step.row}
-        current={step.row.opens !== null && step.row.opens === current}
-        onOpen={onOpen}
-        rule={false}
-      />
+      <ClaimRow row={step.row} current={step.row.id === current} onOpen={onOpen} rule={false} />
     ) : step.label === null ? null : (
       <LabelStep label={step.label} current={current} onOpen={onOpen} className="px-3 py-3" />
     )

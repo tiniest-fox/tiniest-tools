@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { Link, OutlineNode, Page, Row, View } from '../view/model.ts'
 import { Body } from './body.tsx'
+import { READING_LINE } from './flow.tsx'
 import { Files } from './evidence.tsx'
 import { HeaderRows, HeaderStrip } from './header.tsx'
 import { Icon } from './glyphs.tsx'
@@ -446,27 +447,30 @@ function PhoneMenu({ children }: { children: (close: () => void) => ReactNode })
   )
 }
 
-/** The page for a view: the outline, and the page its address names. */
-export function WalkdownPage({ view }: { view: View }) {
-  const pages = useMemo(() => new Map(view.pages.map((p) => [p.id, p])), [view])
-  const { route, go } = useRoute()
-  const place = placeOf(view, pages, route.hash)
-
-  /*
-   * After the page is drawn: back where the reader was on an entry they had left, on the
-   * lit row for a leaf, and at the top for a page opened fresh. Before it, the old page's
-   * scroll would be kept on the new one. Done again once the fonts are in and a frame has
-   * passed, because a figure that measures its own width (a snippet, a map) grows after
-   * its first paint and moves every row below it.
-   */
-  const lit = place?.lit ?? null
+/**
+ * After the page is drawn: back where the reader was on an entry they had left, on the
+ * lit row for a leaf, and at the top for a page opened fresh. Before it, the old page's
+ * scroll would be kept on the new one. Done again once the fonts are in and a frame has
+ * passed, because a figure that measures its own width (a snippet, a map) grows after
+ * its first paint and moves every row below it.
+ */
+function useScrollOnArrival(route: Route, lit: string | null): void {
   useEffect(() => {
     const scroll = () => {
       if (route.entry.scroll !== null) window.scrollTo(0, route.entry.scroll)
       else if (lit !== null) {
-        document
-          .querySelector(`[data-row="${CSS.escape(lit)}"]`)
-          ?.scrollIntoView({ block: 'center' })
+        /*
+         * Just above the reading line, as a click on a map station puts its step: centred,
+         * a step in Split's column would sit below the line, and the step above it would be
+         * the one read, with the lit row faded under it. Its entry, not the row, since a
+         * step's stage and code sit in the same entry.
+         */
+        const row = document.querySelector(`[data-row="${CSS.escape(lit)}"]`)
+        const entry = row?.closest('[data-reading]') ?? row
+        if (entry !== null) {
+          const by = entry.getBoundingClientRect().top - (window.innerHeight * READING_LINE - 8)
+          window.scrollBy({ top: by })
+        }
       } else window.scrollTo(0, 0)
     }
     scroll()
@@ -480,6 +484,16 @@ export function WalkdownPage({ view }: { view: View }) {
       live = false
     }
   }, [route, lit])
+}
+
+/** The page for a view: the outline, and the page its address names. */
+export function WalkdownPage({ view }: { view: View }) {
+  const pages = useMemo(() => new Map(view.pages.map((p) => [p.id, p])), [view])
+  const { route, go } = useRoute()
+  const place = placeOf(view, pages, route.hash)
+
+  const lit = place?.lit ?? null
+  useScrollOnArrival(route, lit)
 
   if (place === null) return null
   const { page } = place

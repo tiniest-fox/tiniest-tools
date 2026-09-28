@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { after as afterAll, describe, it, mock } from 'node:test'
 import { pathToFileURL } from 'node:url'
+import type { Page as Tab } from 'playwright'
 import { DESK } from '../src/audit/audit.ts'
 import { launch } from '../src/audit/launch.ts'
 import { buildPage } from '../src/cli/build.ts'
 import { claimOf, refsIn, replaceRefs } from '../src/record/refs.ts'
-import { fixtureRepo, minimalRecord, tmpDir, writeRecord } from './support.ts'
+import { PKG_ROOT } from '../src/lib/paths.ts'
+import { FIXTURE_INVENTED, fixtureRepo, minimalRecord, tmpDir, writeRecord } from './support.ts'
 
 describe('references', () => {
   it('finds a link to `#` and an id, with code in its words, and no other link', () => {
@@ -128,5 +130,89 @@ describe('references and the outline, on the built page', { skip }, () => {
     } finally {
       await tab.close()
     }
+  })
+})
+
+/** The row of `id`, lit, and inside the window once the page has settled. */
+async function lit(tab: Tab, id: string) {
+  const row = tab.locator(`[data-row="${id}"] > button[aria-current="true"]`)
+  await row.waitFor()
+  await tab.waitForTimeout(300)
+  const box = await row.boundingBox()
+  assert.ok(box !== null && box.y >= 0 && box.y + box.height <= DESK.height, `${id} is off screen`)
+}
+
+const leaf = (id: string) => ({
+  id,
+  title: `Leaf ${id}`,
+  line: `Why ${id}.`,
+  body: [`Says ${id}.`],
+})
+
+describe('a leaf opened by its address, wherever the page draws it', { skip }, () => {
+  /** Builds `record` from `repo` and opens it at `#<hash>`, handing the tab to `f`. */
+  async function at(
+    built: { record: string; repo: string },
+    hash: string,
+    f: (tab: Tab) => Promise<void>,
+  ) {
+    if (browser === null) throw new Error('unreachable: the test is skipped')
+    const html = path.join(tmpDir('leaf-page'), 'page.html')
+    const log = mock.method(console, 'log', () => undefined)
+    try {
+      buildPage({ ...built, out: html })
+    } finally {
+      log.mock.restore()
+    }
+    const tab = await browser.newPage({ viewport: DESK })
+    try {
+      await tab.goto(`${pathToFileURL(html).href}#${hash}`)
+      await f(tab)
+    } finally {
+      await tab.close()
+    }
+  }
+
+  function record(): { record: string; repo: string } {
+    const { repo, commit } = fixtureRepo()
+    const folder = writeRecord(tmpDir('leaf-record'), {
+      ...minimalRecord(commit),
+      body: [{ type: 'snippet', code: ['a.txt#1'], annotations: [{ lines: '1-2', claim: 'n' }] }],
+      claims: [
+        leaf('n'),
+        {
+          id: 'f',
+          title: 'A flow',
+          line: 'Two steps.',
+          body: [{ type: 'flow', steps: ['s1', 's2'] }],
+          claims: [leaf('s1'), leaf('s2')],
+        },
+      ],
+    })
+    return { record: folder, repo }
+  }
+
+  it('lights a leaf drawn as a flow step on its parent’s page', async () => {
+    await at(record(), 's2', async (tab) => {
+      await tab.locator('[data-page="f"]').waitFor()
+      await lit(tab, 's2')
+      assert.equal(await tab.locator('[data-row="s1"] > button[aria-current="true"]').count(), 0)
+    })
+  })
+
+  it('lights a leaf drawn as a snippet’s annotation', async () => {
+    await at(record(), 'n', async (tab) => {
+      await tab.locator('[data-page="r"]').waitFor()
+      await lit(tab, 'n')
+    })
+  })
+
+  it('opens #91’s route on the lens that draws route.stuck, and lights it', async () => {
+    await at({ record: FIXTURE_INVENTED, repo: PKG_ROOT }, 'route.stuck', async (tab) => {
+      await tab.locator('[data-page="route"]').waitFor()
+      await lit(tab, 'route.stuck')
+      const picked = tab.locator('[data-lenses] > button[aria-pressed="true"]')
+      assert.match(await picked.innerText(), /stuck, then skipped/)
+    })
   })
 })

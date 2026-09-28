@@ -374,12 +374,7 @@ function SideBySide({
               <RangeTag annotation={n} on={lit === i} />
             </div>
             <div className="flex">
-              <ClaimRow
-                row={n.row}
-                current={n.row.opens !== null && n.row.opens === current}
-                onOpen={onOpen}
-                rule={false}
-              />
+              <ClaimRow row={n.row} current={n.row.id === current} onOpen={onOpen} rule={false} />
             </div>
           </div>
         ))}
@@ -424,12 +419,7 @@ function Stacked({
               <RangeTag annotation={n} on={lit === i} />
             </button>
             <div className="flex">
-              <ClaimRow
-                row={n.row}
-                current={n.row.opens !== null && n.row.opens === current}
-                onOpen={onOpen}
-                rule={false}
-              />
+              <ClaimRow row={n.row} current={n.row.id === current} onOpen={onOpen} rule={false} />
             </div>
           </div>
         ))}

@@ -83,7 +83,15 @@ export function FlowBlock({
   const box = useRef<HTMLDivElement>(null)
   const w = useWidth(box)
   const bounds = useBounds()
-  const [picked, setPicked] = useState(0)
+  /*
+   * The first lens, unless a link landed on one of this flow's steps: then the first lens
+   * that draws it, since a step outside the picked lens is not drawn and the link would
+   * land on nothing. Only on open: after that the reader picks.
+   */
+  const [picked, setPicked] = useState(() => {
+    const holds = current === null ? -1 : flow.lenses.findIndex((l) => l.steps.includes(current))
+    return Math.max(0, holds)
+  })
   const lensing: Lensing = { lens: flow.lenses.at(picked) ?? wholeFlow(flow), named: flow.named }
   const phone = w > 0 && w < PHONE
   const labels = flow.steps.length - flow.numbered
@@ -258,12 +266,7 @@ function RailStepBody({
     <div data-step={s.id} className="flex min-w-0 flex-1 flex-col">
       <div className="flex min-w-0">
         {s.row !== null ? (
-          <ClaimRow
-            row={s.row}
-            current={s.row.opens !== null && s.row.opens === current}
-            onOpen={onOpen}
-            rule={false}
-          />
+          <ClaimRow row={s.row} current={s.row.id === current} onOpen={onOpen} rule={false} />
         ) : (
           s.label !== null && (
             <LabelStep
@@ -291,7 +294,7 @@ function RailStepBody({
 }
 
 /** How far down the window the reading line sits. */
-const READING_LINE = 0.33
+export const READING_LINE = 0.33
 
 /** The entry being read in Split's column: its step, and which pass of the lens. */
 interface Reading {
@@ -816,7 +819,7 @@ function StepView({
         <div className="flex">
           <ClaimRow
             row={r}
-            current={r.opens !== null && r.opens === current}
+            current={r.id === current}
             onOpen={onOpen}
             rule={false}
             step={{ n: step.n, of, branch: step.branch }}
