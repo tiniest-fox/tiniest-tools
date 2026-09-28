@@ -133,6 +133,11 @@ row also has to say that without it, every save of a large document would still 
 as an edit. Write plain technical English, with no term the reader would have to look up
 unless the record says what it means.
 
+`line` may be left out where the title says all there is: an item in a list of cases, a
+file that is only renamed. A claim with a title alone, and no body, code or supporting
+claims, draws as one row that opens nothing and keeps its kind. A row that opens a drawer
+keeps its line, since that is where it says why it is worth opening.
+
 Never trade clarity for brevity. A few more words that say where something runs and why
 it exists cost the reader far less than a terse phrase they can only decode by already
 knowing the mechanism.

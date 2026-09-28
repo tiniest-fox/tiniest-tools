@@ -127,7 +127,7 @@ function renderPage(p: Page, md: Refs, header: Header | null): string[] {
   if (p.parent !== null) out.push(`↩ back to: ${p.parent.title}`)
   if (p.claimKind !== null) out.push(`${GLYPH[p.claimKind]} ${p.claimKind.toUpperCase()}`)
   if (header !== null) out.push(headerStrip(header))
-  out.push(p.title, md(p.line).trimEnd())
+  out.push(p.title, ...(p.line === null ? [] : [md(p.line).trimEnd()]))
   if (header !== null) out.push('', ...headerRows(header, md))
   for (const block of p.body) out.push('', ...renderBlock(block, md))
   if (p.rows.length > 0) {
@@ -159,10 +159,14 @@ function rowLines(r: Row, lead: string, md: Refs): string[] {
     r.opens !== null ? `→ opens [${r.opens}]` : r.shows !== null ? '⌄ shows in place' : ''
   const tail = `${evidence === '' ? '' : `  (${evidence})`}${does === '' ? '' : `  ${does}`}`
   // A line that is one line of text stays on the row's own; one holding a list hangs under it.
-  const line = md(r.line).trimEnd()
-  const head = line.includes('\n')
-    ? [`${lead}${kind}${r.id}  ${r.title}${tail}`, ...hung('  — ', line)]
-    : [`${lead}${kind}${r.id}  ${r.title} — ${line}${tail}`]
+  // A claim with no line is its title alone.
+  const line = r.line === null ? null : md(r.line).trimEnd()
+  const head =
+    line === null
+      ? [`${lead}${kind}${r.id}  ${r.title}${tail}`]
+      : line.includes('\n')
+        ? [`${lead}${kind}${r.id}  ${r.title}${tail}`, ...hung('  — ', line)]
+        : [`${lead}${kind}${r.id}  ${r.title} — ${line}${tail}`]
   return [
     ...head,
     ...previewLine(r),

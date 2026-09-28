@@ -59,9 +59,11 @@ function ClaimPage({
 }) {
   return (
     <>
-      <div className="mt-2 max-w-measure">
-        <MarkdownView text={page.line} size="sentence" />
-      </div>
+      {page.line !== null && (
+        <div className="mt-2 max-w-measure">
+          <MarkdownView text={page.line} size="sentence" />
+        </div>
+      )}
       {lead}
       <Body body={page.body} current={current} onOpen={onOpen} />
       {page.rows.length > 0 && (

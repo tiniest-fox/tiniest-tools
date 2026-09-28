@@ -65,6 +65,14 @@ describe('check', () => {
     }
   })
 
+  it('accepts a claim with a title and no line, the central claim included', () => {
+    const folder = withRecord((r) => {
+      delete r.line
+      r.claims.push({ id: 'bare', kind: 'risk', title: 'A title alone' })
+    })
+    assert.deepEqual(messages(folder), [])
+  })
+
   it('accepts the minimal record, and takes its root id from the folder however it is named', () => {
     const folder = withRecord(() => {})
     assert.deepEqual(messages(folder), [])
@@ -208,17 +216,15 @@ describe('check', () => {
     assert.equal(image.src, 'one/shots/a.png')
   })
 
-  it('refuses the old notes, a claim with no line, a kind that is not one, and a typed central claim', () => {
+  it('refuses the old notes, a kind that is not one, and a typed central claim', () => {
     const folder = withRecord((r) => {
       r.notes = [{ id: 'd', kind: 'decision', on: [], title: 't', body: 'b' }]
-      delete at(r.claims, 0).line
       at(r.claims, 1).kind = 'decision'
       Object.assign(r, { kind: 'risk' })
     })
     assert.deepEqual(messages(folder).toSorted(), [
       'index.md:11  notes: not a field here',
       'index.md:8  kind: not a field here',
-      'one/index.md:2  line: Invalid input: expected string, received undefined',
       'two/index.md:2  kind: Invalid option: expected one of "tradeoff"|"open"|"risk"|"breaking"|"measured"',
     ])
   })

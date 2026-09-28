@@ -33,6 +33,11 @@ whether content changed”), not its direct caller. Never trade clarity for brev
 few more words that make a row understandable beat a terse phrase the reader can only
 decode by already knowing the mechanism.
 
+`line` may be left out where the title says all there is: an item in a list of cases,
+a file that is only renamed. A claim with a title alone, and no body, code or supporting
+claims, draws as one row that opens nothing and keeps its kind. A row that opens a
+drawer keeps its line, since that is where it says why it is worth opening.
+
 ## Example
 
 ```
@@ -292,7 +297,7 @@ A walkdown: one record of one change, as a folder. Its `index.md` is the central
 | `after` | text | What is so after the change, in a sentence. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `questions` | list of text *(optional)* | The questions this record promises to answer, agreed with the person. The page never shows them; the crit reads them. |
 | `title` | text | States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”. Backtick code is the only markdown drawn in it. |
-| `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
+| `line` | text *(optional)* | One sentence under the title: a closed row shows its title and this line and nothing more. Leave it out only where the title says all there is, as for an item in a list of claims; a claim with a title alone, and no body, code or supporting claims, draws as its title on one row that opens nothing and keeps its kind. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `code` | list of text *(optional)* | The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks nothing names: not a claim’s `code`, a snippet or a flow step’s code. |
 | `claims` | list of text | The supporting claims, by id, in the order they are drawn as rows. Each names a `<id>.md` or a `<id>/` folder beside this `index.md`, and every claim file beside it is listed here. Only an `index.md` lists claims. |
 
@@ -304,7 +309,7 @@ A statement with what supports it: its body, its code, and the claims under it. 
 |---|---|---|
 | `kind` | `tradeoff`, `open`, `risk`, `breaking` or `measured` *(optional)* | Leave it out for a plain claim. Give one when the claim is one of these, and its row is marked with the kind’s icon, word and tint. `tradeoff`: what was chosen, what was set aside, and what it costs. `open`: something left unfinished or unknown, and what would settle it. `risk`: where a bug would hide, what nothing tests or what is taken on trust, and how you would notice. `breaking`: behaviour that others relying on this will see change, and what they should do about it. `measured`: a check that was actually run — a timing, a sample of real records, a count — and what it found. Only `measured` says something was confirmed. |
 | `title` | text | States the answer; the question is implied. “The step prompt opens on the instruction”, not “What changed in step.md”. Backtick code is the only markdown drawn in it. |
-| `line` | text | One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
+| `line` | text *(optional)* | One sentence under the title: a closed row shows its title and this line and nothing more. Leave it out only where the title says all there is, as for an item in a list of claims; a claim with a title alone, and no body, code or supporting claims, draws as its title on one row that opens nothing and keeps its kind. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `code` | list of text *(optional)* | The hunks this claim accounts for, folded by file at the foot of its page. `check` warns about hunks nothing names: not a claim’s `code`, a snippet or a flow step’s code. |
 | `claims` | list of text *(optional)* | The supporting claims, by id, in the order they are drawn as rows. Each names a `<id>.md` or a `<id>/` folder beside this `index.md`, and every claim file beside it is listed here. Only an `index.md` lists claims. |
 

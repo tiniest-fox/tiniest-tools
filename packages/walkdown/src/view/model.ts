@@ -121,7 +121,8 @@ export interface Row {
   /** Null for a plain claim. */
   readonly kind: ClaimKind | null
   readonly title: string
-  readonly line: string
+  /** Null for a claim whose title says all there is. */
+  readonly line: string | null
   /** Every claim beneath this one, in `CLAIM_KINDS` order and plain last. */
   readonly claims: readonly KindCount[]
   /** Distinct files the claim's code touches. */
@@ -429,7 +430,8 @@ export interface Page {
   /** The row that opens this page, as drawn where it opens from. Null on the top page. */
   readonly row: Row | null
   readonly title: string
-  readonly line: string
+  /** Null for a claim whose title says all there is. */
+  readonly line: string | null
   readonly body: readonly BodyBlock[]
   /** The supporting claims that are not steps of the flow or annotations, in the order written. */
   readonly rows: readonly Row[]
@@ -669,7 +671,7 @@ function rowOf(b: Build, claim: Claim): Row {
     id: claim.id,
     kind: claim.kind ?? null,
     title: claim.title,
-    line: claim.line,
+    line: claim.line ?? null,
     claims: kindCounts(claim),
     files: new Set((claim.code ?? []).map((r) => parseHunkRef(r).file)).size,
     opens: shows === undefined ? drawerId(claim.id) : null,
@@ -940,7 +942,7 @@ function buildPage(b: Build, claim: Claim, at: At): void {
     address: claim.id,
     claimKind: claim.kind ?? null,
     title: claim.title,
-    line: claim.line,
+    line: claim.line ?? null,
     body,
     rows,
     flowed: flow !== null,

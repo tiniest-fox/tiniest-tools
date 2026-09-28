@@ -88,7 +88,8 @@ export function replaceRefs(text: string, to: (ref: Ref) => string): string {
  * each figure field drawn as markdown. A title is left out, since it draws code only.
  */
 export function markdownOf(claim: Claim): { fields: Segment[]; text: string }[] {
-  const out: { fields: Segment[]; text: string }[] = [{ fields: ['line'], text: claim.line }]
+  const out: { fields: Segment[]; text: string }[] =
+    claim.line === undefined ? [] : [{ fields: ['line'], text: claim.line }]
   for (const [i, block] of (claim.body ?? []).entries()) {
     const at = (...rest: Segment[]) => ['body', i, ...rest]
     if (typeof block === 'string') {

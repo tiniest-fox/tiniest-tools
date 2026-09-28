@@ -499,8 +499,9 @@ const claimFields = {
     ),
   line: z
     .string()
+    .optional()
     .describe(
-      `One sentence under the title, which every claim has: a closed row shows its title and this line and nothing more. ${SHORT_MARKDOWN}`,
+      `One sentence under the title: a closed row shows its title and this line and nothing more. Leave it out only where the title says all there is, as for an item in a list of claims; a claim with a title alone, and no body, code or supporting claims, draws as its title on one row that opens nothing and keeps its kind. ${SHORT_MARKDOWN}`,
     ),
   code: z
     .array(HunkRef)
@@ -617,7 +618,7 @@ export interface Claim {
   readonly id: string
   readonly kind?: ClaimKind | undefined
   readonly title: string
-  readonly line: string
+  readonly line?: string | undefined
   readonly body?: Block[] | undefined
   readonly code?: string[] | undefined
   readonly claims?: Claim[] | undefined

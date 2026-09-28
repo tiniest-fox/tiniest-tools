@@ -17,7 +17,8 @@ import { Thumb } from './thumb.tsx'
  *
  * A row that opens a drawer is a button with a right chevron. A leaf's row is a button
  * whose chevron points down, and a click shows its markdown under it; it starts closed.
- * A leaf with no markdown has nothing to show, so its row is text with no chevron.
+ * A leaf with no markdown has nothing to show, so its row is text with no chevron. A claim
+ * with no line draws its title alone, so a title-only claim is a row of one title.
  */
 
 /** Opens a page by its id: a row's drawer, over the page the row is drawn on. */
@@ -169,9 +170,11 @@ function RowText({ row, step }: { row: Row; step: StepAt | null }) {
       <div className="leading-[1.4] font-semibold">
         <Rich text={row.title} />
       </div>
-      <div className="mt-1">
-        <MarkdownView text={row.line} size="sentence" />
-      </div>
+      {row.line !== null && (
+        <div className="mt-1">
+          <MarkdownView text={row.line} size="sentence" />
+        </div>
+      )}
       <PhoneStrip row={row} />
       <Evidence row={row} />
     </div>

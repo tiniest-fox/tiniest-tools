@@ -243,12 +243,14 @@ in its hue, in the order of [Claim kinds](#claim-kinds) with plain last, and a n
 when a kind appears more than once. The count of files the claim's own code touches comes
 last. The strip is named, "evidence", only in its tooltip.
 
-**A leaf** is a claim of a title, a line and at most one markdown block, with no figure,
+**A leaf** is a claim of a title, an optional line and at most one markdown block, with no figure,
 no code and no supporting claims. It is still a row, but it opens no drawer and has no
 page: its chevron points down, and a click shows its markdown under the row, in
 `text-small`, inside the row's tint; the chevron then points up. Every leaf starts closed,
 whatever its kind. A leaf with no markdown has nothing to show: its row is text with no
-chevron. The rule follows the claim's shape, so a hunk added to a leaf makes it open a
+chevron. A claim with no line draws its title with nothing under it, so a claim of a title
+alone is a row of its address and title that opens nothing, on its kind's tint with its
+icon and word. The rule follows the claim's shape, so a hunk added to a leaf makes it open a
 drawer. Prev and next in a drawer skip leaves.
 
 ## Flow

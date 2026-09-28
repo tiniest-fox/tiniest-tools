@@ -17,8 +17,8 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | kind | what a supporting claim is, when it is one of five: `tradeoff`, `open`, `risk`, `breaking` or `measured` |
 | plain claim | a claim with no kind |
 | typed claim | a claim with a kind |
-| leaf | a claim of a title, a line and at most one markdown block: no figure, no code, no supporting claims |
-| line | the one-sentence blurb under a title. Every claim has one |
+| leaf | a claim of a title, an optional line and at most one markdown block: no figure, no code, no supporting claims |
+| line | the one-sentence blurb under a title. Optional: a claim without one draws its title alone |
 | body | an ordered list of blocks: the markdown under a claim file's header |
 | block | a markdown chunk, or a figure |
 | figure | a block to look at: `before-after`, `shift`, `excerpt`, `snippet`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |

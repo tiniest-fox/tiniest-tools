@@ -82,6 +82,11 @@ export function guide(): string {
     'few more words that make a row understandable beat a terse phrase the reader can only',
     'decode by already knowing the mechanism.',
     '',
+    '`line` may be left out where the title says all there is: an item in a list of cases,',
+    'a file that is only renamed. A claim with a title alone, and no body, code or supporting',
+    'claims, draws as one row that opens nothing and keeps its kind. A row that opens a',
+    'drawer keeps its line, since that is where it says why it is worth opening.',
+    '',
     '## Example',
     '',
     ...fenced(

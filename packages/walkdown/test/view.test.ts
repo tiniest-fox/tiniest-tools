@@ -242,6 +242,24 @@ describe('the view model', () => {
     assert.deepEqual([inert?.opens, inert?.shows], [null, null])
   })
 
+  it('draws a claim with no line as its title alone: a typed row that opens nothing', () => {
+    const view = viewOf(
+      writeRecord(tmpDir('bare'), {
+        ...minimalRecord(ZERO_SHA),
+        claims: [
+          { id: 'bare', kind: 'risk', title: 'A title alone' },
+          { id: 'said', title: 'Said more', body: ['Shown in place.'] },
+        ],
+      }),
+    )
+    const [bare, said] = page(view, 'top').rows
+    assert.deepEqual([bare?.line, bare?.kind, bare?.opens, bare?.shows], [null, 'risk', null, null])
+    assert.deepEqual([said?.line, said?.shows], [null, 'Shown in place.'])
+    const text = renderText(view)
+    assert.ok(text.includes('\n  · ▲ RISK · bare  A title alone\n'), text)
+    assert.ok(text.includes('\n  · said  Said more  ⌄ shows in place\n'), text)
+  })
+
   it('opens a drawer for every claim below the central one that is not a leaf, at any depth', () => {
     const loaded = loadRecord(
       writeRecord(tmpDir('deep'), { ...minimalRecord(ZERO_SHA), claims: [chain(7)] }),
