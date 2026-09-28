@@ -123,11 +123,15 @@ const quoted = (s: string): string => `"${s.replaceAll('\\', '\\\\').replaceAll(
  * Shows every leaf's markdown in place: a leaf's row opens nothing, but what it shows is
  * drawn. Each click opens one leaf, so the first shut one is always the next; `left` stops
  * a leaf that will not open from holding the walk forever.
+ *
+ * The click lands in the row's top-left padding, not at its centre as Playwright's does:
+ * the centre may be a glossary term, whose hover card holds the click up and whose own
+ * click opens the glossary page rather than the leaf. Every row pads its top.
  */
-async function showLeaves(tab: Tab, root: string, left = 500): Promise<void> {
+export async function showLeaves(tab: Tab, root: string, left = 500): Promise<void> {
   const shut = tab.locator(root).locator('button[aria-expanded="false"]').first()
   if (left === 0 || (await shut.count()) === 0) return
-  await shut.click()
+  await shut.click({ position: { x: 2, y: 2 } })
   await showLeaves(tab, root, left - 1)
 }
 
