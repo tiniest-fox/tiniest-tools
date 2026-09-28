@@ -9,7 +9,7 @@ import { buildPage } from '../src/cli/build.ts'
 import { checkRecord } from '../src/cli/check.ts'
 import { formatProblem } from '../src/record/problems.ts'
 import type { FlowView, PayloadView } from '../src/view/model.ts'
-import { buildView, TOP } from '../src/view/model.ts'
+import { buildView } from '../src/view/model.ts'
 import { foldedText, foldLines } from '../src/view/payload.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseRecord } from './support.ts'
@@ -19,6 +19,7 @@ import {
   fixtureRepo,
   minimalRecord,
   page,
+  topPage,
   tmpDir,
   writeRecord,
   ZERO_SHA,
@@ -139,7 +140,7 @@ function flowOf(folder: string): FlowView {
   const checked = checkRecord(folder)
   assert.ok(checked.ok, JSON.stringify(checked.problems))
   const view = buildView(checked.record, null, Object.fromEntries(checked.payloads))
-  const block = page(view, TOP).body.find((b) => b.kind === 'flow')
+  const block = topPage(view).body.find((b) => b.kind === 'flow')
   assert.ok(block?.kind === 'flow')
   return block.flow
 }
@@ -416,7 +417,7 @@ describe('lenses and payloads in the view model', () => {
     const checked = checkRecord(folder)
     assert.ok(checked.ok)
     const view = buildView(checked.record, null, Object.fromEntries(checked.payloads))
-    const block = page(view, 'drawer:readers').body.find((b) => b.kind === 'flow')
+    const block = page(view, 'readers').body.find((b) => b.kind === 'flow')
     assert.ok(block?.kind === 'flow')
     const fan = block.flow
     assert.equal(fan.shape, 'fan')

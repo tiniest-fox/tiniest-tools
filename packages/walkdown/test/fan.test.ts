@@ -85,30 +85,29 @@ describe('a fan’s start at phone width', { skip }, () => {
       const bar = tab.locator('[data-fan-bar] button')
       assert.match(await bar.innerText(), /v = 1/)
       await bar.click()
-      await tab.locator('[data-drawer="drawer:s"]').waitFor()
+      await tab.locator('[data-page="s"]').waitFor()
     })
   })
 
-  it('opens the drawer of a claim start', async () => {
+  it('opens the page of a claim start', async () => {
     const html = fanPage('s', opened)
     await onPhone(html, async (tab) => {
       await tab.locator('[data-fan-bar] button').click()
-      await tab.locator('[data-drawer="drawer:s"]').waitFor()
+      await tab.locator('[data-page="s"]').waitFor()
     })
   })
 
-  it('keeps a breaking start on its tint, and marks it deeper while its drawer is open', async () => {
-    const html = fanPage('s', { ...opened, kind: 'breaking' })
+  it('keeps a breaking start on its tint, and marks it deeper when a link lands on it', async () => {
+    const leaf = { id: 's', kind: 'breaking', title: 'The start', line: 'A leaf.', body: ['Says.'] }
+    const html = fanPage('s', leaf)
     await onPhone(html, async (tab) => {
-      const bar = tab.locator('[data-fan-bar]')
-      const button = bar.locator('button')
       const tint = await ground(tab, '[data-fan-bar]')
       // The tint is the breaking hue mixed into ground, so it is not ground's white.
       assert.notEqual(tint, 'rgb(255, 255, 255)')
       assert.equal(await ground(tab, '[data-fan-bar] button'), 'rgba(0, 0, 0, 0)')
-      await button.click()
-      await tab.locator('[data-drawer="drawer:s"]').waitFor()
-      assert.equal(await button.getAttribute('aria-current'), 'true')
+      // A leaf has no page: its address opens the page it is on, with it lit.
+      await tab.evaluate('location.hash = "s"')
+      await tab.locator('[data-fan-bar] button[aria-current="true"]').waitFor()
       const open = await ground(tab, '[data-fan-bar] button')
       assert.notEqual(open, 'rgba(0, 0, 0, 0)')
       assert.notEqual(open, tint)

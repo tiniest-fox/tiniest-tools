@@ -24,7 +24,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | figure | a block to look at: `before-after`, `shift`, `excerpt`, `snippet`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one |
 | step | a supporting claim a flow names, or a label step. The first is the start |
-| label step | a flow step that is words rather than a claim, set in mono: a value, or a point the flow passes. Unnumbered, with no address; it opens a claim's drawer only when it names one. Hops name it by its words |
+| label step | a flow step that is words rather than a claim, set in mono: a value, or a point the flow passes. Unnumbered, with no address; it opens a claim's page only when it names one. Hops name it by its words |
 | span | a scope over a run of a flow's steps, such as a transaction: a name, an optional short line, and the steps it holds, whole ranks in reading order. Drawn as a box around them; one may sit inside another |
 | reference | a markdown link to `#` and a claim's id, `[words](#id)`, in any markdown of the record. It may name any claim; a click opens that claim's page, or for a leaf the page its row is on |
 | hop | an arrow from one step to another. Left out, the steps are joined in the order listed |
@@ -44,18 +44,21 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 
 | word | means |
 |---|---|
-| claim page | an opened claim: the top page, or a drawer |
+| claim page | an opened claim: the top page, or the page of a claim under it, drawn in place of the page before |
 | header | the top page's fixed head, the same shape on every record: a strip of the change kind, the PR and the commit over the title, then under the line why the change was made and what was so before and after it, a sentence each. Not a claim file's YAML header |
 | claim row | a claim drawn closed, which opens its claim page. A leaf's row shows its markdown in place instead, and a leaf has no page |
 | evidence | the icons and counts on a row: every claim beneath it by kind, then the files its code touches |
-| preview | a row's drawer's figures drawn small, right of its text; the claim's code counts as one figure, `code` |
-| lead | the preview's first and largest thumbnail: the drawer's most telling figure by rank |
+| preview | a row's page's figures drawn small, right of its text; the claim's code counts as one figure, `code` |
+| lead | the preview's first and largest thumbnail: the page's most telling figure by rank |
 | tile | a smaller thumbnail under the lead; from four figures, a `+n` tile counts the rest |
 | strip | the preview where a row is too narrow for the lead: every figure a small tile under the line |
 | thumbnail | a figure drawn small from its own numbers, with a few letters on its parts where they fit |
-| drawer | a claim page over another |
-| spine | a page shrunk to a 40px strip under a drawer |
-| address | a claim's `id`, printed small |
+| outline | the record's claim tree beside every page, holding only claims with a page of their own; the page being read is lit in it. On a phone, the `INDEX` menu |
+| trail | the line over a claim page's title: back through the reader's history, the claim's place in the tree, then prev and next through its siblings |
+| section | a heading over some of a page's rows, written `- section: <heading>` among a claim's `claims`; the top page's also label the outline |
+| context | where in the pipeline a claim runs, as a breadcrumb of words over its row and its page's title |
+| lit row | the row of a leaf a link landed on: a leaf has no page, so its address opens the page its row is on |
+| address | a claim's `id`, printed small; on a built page, also what follows `#` in the page's URL |
 | reading order | a flow's steps by rank, ties in the order written, then the claims its snippets' annotations name, then the supporting claims outside both in the order written. "Step n of N", prev and next, and `read` follow it |
 | rank | a step's longest path from the start, over hops that are not loops |
 | Rail | how a flow with no fork, no join and no loop is drawn: numbered rows on a rule |

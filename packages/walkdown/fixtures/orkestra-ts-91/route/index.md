@@ -1,4 +1,5 @@
 ---
+context: [a step finishing a turn, choosing where the step goes next]
 title: "The envelope routes the step: to the gate, to a person, or to a hold"
 line: Three ways out of a turn, and two of them come back. Questions return to the same step as a new turn; a hold that is skipped joins the gate with the artifact.
 claims:
@@ -11,6 +12,7 @@ claims:
   - route.decide
   - route.gate
   - route.next
+  - section: On every hop
   - route.log
   - route.view
 ---

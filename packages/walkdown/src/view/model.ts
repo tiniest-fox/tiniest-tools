@@ -17,24 +17,29 @@ import { showPair, showText } from './whitespace.ts'
  * what the crit reads is what a person clicks through. Nothing here knows what anything
  * looks like; it knows what opens from where, and in what order.
  *
- * One rule at every depth. A **claim page** — the top page, or a drawer — draws its
- * claim's heading, its body blocks in order, then the supporting claims that are not steps
- * of its flow as **rows**. A flow block draws its steps as rows inside the flow, where the
- * block sits. A row opens a drawer for its claim, which is a claim page one level down —
+ * One rule at every depth. A **claim page** — the top page, or the page of a claim under
+ * it — draws its claim's heading, its body blocks in order, then the supporting claims
+ * that are not steps of its flow as **rows**. A flow block draws its steps as rows inside
+ * the flow, where the block sits. A row opens its claim's page, one level down the tree —
  * unless the claim is a **leaf**: at most one markdown block, no figure, no code and no
  * supporting claims. A leaf's row shows its markdown in place, and a leaf has no page.
- * The rule follows the claim's shape, so a hunk added to a leaf makes it open a drawer.
+ * The rule follows the claim's shape, so a hunk added to a leaf gives it a page.
  *
- * A row and a drawer are addressed by the claim's `id`, which the author wrote, is unique
- * and survives reordering. A drawer is `drawer:<id>`.
+ * A row and a page are addressed by the claim's `id`, which the author wrote, is unique
+ * and survives reordering. A page's id is its claim's, the top page's included, and it is
+ * the address a built page puts after `#`, bar the top page's, which has none.
+ *
+ * The pages form the record's claim tree, less its leaves: a page's level is its depth in
+ * it, its trail the pages above it, and its prev and next its neighbours under the same
+ * parent. The outline draws that tree. None of it depends on how the reader got there.
  *
  * Reading order is a flow's steps by rank, then the rows outside it in the order written.
- * "Step n of N", prev and next in a drawer, and `read` all follow it. The flow's order,
+ * "Step n of N", prev and next on a page, the outline and `read` all follow it. The flow's order,
  * ranks and loops are worked out here so `read` prints what the page shows; where a
  * station sits on the map is the page's.
  */
 
-export type PageKind = 'top' | 'drawer'
+export type PageKind = 'top' | 'claim'
 
 export interface Link {
   readonly page: string
@@ -120,6 +125,8 @@ export interface Row {
   readonly id: string
   /** Null for a plain claim. */
   readonly kind: ClaimKind | null
+  /** Where in the pipeline the claim runs, outside in; empty when the record says nothing. */
+  readonly context: readonly string[]
   readonly title: string
   /** Null for a claim whose title says all there is. */
   readonly line: string | null
@@ -127,11 +134,11 @@ export interface Row {
   readonly claims: readonly KindCount[]
   /** Distinct files the claim's code touches. */
   readonly files: number
-  /** The drawer this row opens. Null for a leaf, which shows its markdown in place. */
+  /** The page this row opens. Null for a leaf, which shows its markdown in place. */
   readonly opens: string | null
-  /** A leaf's markdown, shown under its row. Null when the row opens a drawer, or has none. */
+  /** A leaf's markdown, shown under its row. Null when the row opens a page, or has none. */
   readonly shows: string | null
-  /** The drawer's figures drawn small, the lead first (`previewOrder`). Empty for a leaf. */
+  /** The page's figures drawn small, the lead first (`previewOrder`). Empty for a leaf. */
   readonly preview: readonly Preview[]
 }
 
@@ -145,7 +152,7 @@ export interface CodeBar {
 }
 
 /**
- * One of a drawer's figures as its row's preview draws it. A claim's code, drawn after its
+ * One of a page's figures as its row's preview draws it. A claim's code, drawn after its
  * body as `FILES`, is one figure, `code`, with a bar for each file.
  */
 export type Preview =
@@ -177,7 +184,7 @@ const LEAD_RANK: readonly string[] = [
   'table',
 ]
 
-/** The most telling figure first, then the rest in the order the drawer draws them. */
+/** The most telling figure first, then the rest in the order the page draws them. */
 function previewOrder(figures: readonly Preview[]): Preview[] {
   const rank = (p: Preview): number => LEAD_RANK.indexOf(previewName(p))
   const lead = figures.reduce<Preview | undefined>(
@@ -221,7 +228,7 @@ export interface StepLabel {
   readonly where: string | null
   /** The supporting claim a click opens. Null when the label opens nothing. */
   readonly claim: string | null
-  /** That claim's drawer. */
+  /** That claim's page. Null for a leaf, which has none. */
   readonly opens: string | null
 }
 
@@ -416,18 +423,28 @@ export type BodyBlock =
     }
   | { readonly kind: 'flow'; readonly flow: FlowView }
 
+/** A heading over some of a page's rows: drawn before the row `first`, and the rows after it. */
+export interface SectionView {
+  readonly heading: string
+  /** The id of the first row under it. */
+  readonly first: string
+}
+
 export interface Page {
+  /** The claim's id: what `#` names in the address bar, and what a reference opens. */
   readonly id: string
   /** The claim's id. */
   readonly address: string
   readonly kind: PageKind
   /** The claim's own kind, drawn over its title. Null for a plain claim. */
   readonly claimKind: ClaimKind | null
-  /** 0 on the top page and one more for each drawer opened over it. Unbounded. */
+  /** Where in the pipeline the claim runs, over its title; empty when the record says nothing. */
+  readonly context: readonly string[]
+  /** 0 on the top page and one more for each level down the claim tree. Unbounded. */
   readonly level: number
-  /** The page this one opens from, for the stack beneath a drawer. */
-  readonly parent: Link | null
-  /** The row that opens this page, as drawn where it opens from. Null on the top page. */
+  /** The pages above this one in the claim tree, the top page first. Empty on the top page. */
+  readonly trail: readonly Link[]
+  /** The row that opens this page, as drawn on its parent. Null on the top page. */
   readonly row: Row | null
   readonly title: string
   /** Null for a claim whose title says all there is. */
@@ -435,6 +452,8 @@ export interface Page {
   readonly body: readonly BodyBlock[]
   /** The supporting claims that are not steps of the flow or annotations, in the order written. */
   readonly rows: readonly Row[]
+  /** The headings among `rows`, in order. Rows before the first have none. */
+  readonly sections: readonly SectionView[]
   /** Whether the body has a flow, so `rows` are the ones outside it. */
   readonly flowed: boolean
   readonly files: readonly FileChange[]
@@ -456,23 +475,34 @@ export interface Header {
   readonly after: string
 }
 
+/**
+ * A page in the outline: the claim tree of the pages, leaves left out, in reading order.
+ * The top page's section headings sit among its children as labels.
+ */
+export interface OutlineNode {
+  readonly page: string
+  readonly title: string
+  /** The top page's section heading drawn before this child; null elsewhere, or none. */
+  readonly section: string | null
+  readonly children: readonly OutlineNode[]
+}
+
 export interface View {
   readonly title: string
   readonly commit: string
   /** Null for a page built before records had a header: it still opens, without one. */
   readonly header: Header | null
   readonly questions: readonly string[]
-  /** The top page first, then each page's drawers in its reading order, depth first. */
+  /** The top page first, then each page's children in its reading order, depth first. */
   readonly pages: readonly Page[]
+  /** The top page, and the tree of pages under it. */
+  readonly outline: OutlineNode
   /**
    * The page a reference to each claim opens (`record/refs.ts`): its own, or for a leaf,
    * which has none, the page its row is on. A claim not here is one no reference opens.
    */
   readonly refs: ReadonlyMap<string, string>
 }
-
-export const TOP = 'top'
-export const drawerId = (claim: string): string => `drawer:${claim}`
 
 /** What every page needs to reach: the hunks, and the output. */
 interface Build {
@@ -506,10 +536,9 @@ export function buildView(
     flows: new WeakMap(),
   }
   buildPage(build, record, {
-    id: TOP,
     kind: 'top',
     level: 0,
-    parent: null,
+    trail: [],
     row: null,
     prev: null,
     next: null,
@@ -520,6 +549,7 @@ export function buildView(
     header: headerOf(record),
     questions: record.questions ?? [],
     pages: build.pages,
+    outline: outlineOf(build.pages),
     refs: refTargets(record),
   }
 }
@@ -556,16 +586,51 @@ function headerOf(record: HeaderFields): Header | null {
 
 /** Each claim's id, and the page a reference to it opens. */
 function refTargets(record: Walkdown): Map<string, string> {
-  const out = new Map([[record.id, TOP]])
+  const out = new Map([[record.id, record.id]])
   const visit = (claim: Claim, page: string): void => {
     for (const child of claim.claims ?? []) {
-      const own = isLeaf(child) ? page : drawerId(child.id)
+      const own = isLeaf(child) ? page : child.id
       out.set(child.id, own)
       visit(child, own)
     }
   }
-  visit(record, TOP)
+  visit(record, record.id)
   return out
+}
+
+/**
+ * The pages as a tree, from each page's trail. The pages come parent first, each page's
+ * children in its reading order, so a child is appended to its parent in that order. A
+ * top-page section labels the first child under it; a section none of whose rows has a
+ * page labels nothing, since the outline would show a heading over nothing.
+ */
+function outlineOf(pages: readonly Page[]): OutlineNode {
+  const kids = new Map<string, Page[]>()
+  for (const p of pages) {
+    const parent = p.trail.at(-1)?.page
+    if (parent !== undefined) kids.set(parent, [...(kids.get(parent) ?? []), p])
+  }
+  const nodeOf = (p: Page, section: string | null): OutlineNode => ({
+    page: p.id,
+    title: p.title,
+    section,
+    children: (kids.get(p.id) ?? []).map((c) => nodeOf(c, null)),
+  })
+  const top = pages[0]
+  if (top === undefined) return { page: '', title: '', section: null, children: [] }
+  const headed = new Map<string, string>()
+  let heading: string | null = null
+  for (const r of top.rows) {
+    heading = top.sections.find((s) => s.first === r.id)?.heading ?? heading
+    if (r.opens !== null && heading !== null) {
+      headed.set(r.opens, heading)
+      heading = null
+    }
+  }
+  return {
+    ...nodeOf(top, null),
+    children: (kids.get(top.id) ?? []).map((c) => nodeOf(c, headed.get(c.id) ?? null)),
+  }
 }
 
 /** Every claim beneath this one, counted by kind. */
@@ -670,11 +735,12 @@ function rowOf(b: Build, claim: Claim): Row {
   const row: Row = {
     id: claim.id,
     kind: claim.kind ?? null,
+    context: claim.context ?? [],
     title: claim.title,
     line: claim.line ?? null,
     claims: kindCounts(claim),
     files: new Set((claim.code ?? []).map((r) => parseHunkRef(r).file)).size,
-    opens: shows === undefined ? drawerId(claim.id) : null,
+    opens: shows === undefined ? claim.id : null,
     shows: shows ?? null,
     // A leaf has no figure and no code, so nothing to preview.
     preview: shows === undefined ? previewOf(b, claim) : [],
@@ -729,7 +795,7 @@ function resolveFlow(b: Build, claim: Claim): FlowView | null {
                 text: step.label,
                 where: step.where ?? null,
                 claim: opens?.id ?? null,
-                opens: opens === undefined || isLeaf(opens) ? null : drawerId(opens.id),
+                opens: opens === undefined || isLeaf(opens) ? null : opens.id,
               },
         n: n.get(id) ?? null,
         rank: graph.rank.get(id) ?? 0,
@@ -902,12 +968,14 @@ function shownOf(figure: Picture): readonly ShownText[] | null {
   return null
 }
 
-/** Where a page sits: its id, what it is, how deep, and what it opens from. */
+const link = (c: Claim | undefined): Link | null =>
+  c === undefined ? null : { page: c.id, title: c.title }
+
+/** Where a page sits: what it is, how deep, and what is above it. */
 interface At {
-  readonly id: string
   readonly kind: PageKind
   readonly level: number
-  readonly parent: Link | null
+  readonly trail: readonly Link[]
   readonly row: Row | null
   readonly prev: Link | null
   readonly next: Link | null
@@ -939,12 +1007,15 @@ function buildPage(b: Build, claim: Claim, at: At): void {
 
   b.pages.push({
     ...at,
+    id: claim.id,
     address: claim.id,
     claimKind: claim.kind ?? null,
+    context: claim.context ?? [],
     title: claim.title,
     line: claim.line ?? null,
     body,
     rows,
+    sections: sectionsOf(claim, rows),
     flowed: flow !== null,
     files: filesOf(b, claim.code ?? []),
   })
@@ -954,18 +1025,32 @@ function buildPage(b: Build, claim: Claim, at: At): void {
   const reading = [...drawn.flatMap((id) => byId.get(id) ?? []), ...outside].filter(
     (c) => !isLeaf(c),
   )
-  const here: Link = { page: at.id, title: claim.title }
-  const link = (c: Claim | undefined): Link | null =>
-    c === undefined ? null : { page: drawerId(c.id), title: c.title }
+  const trail = [...at.trail, { page: claim.id, title: claim.title }]
   reading.forEach((child, i) =>
     buildPage(b, child, {
-      id: drawerId(child.id),
-      kind: 'drawer',
+      kind: 'claim',
       level: at.level + 1,
-      parent: here,
+      trail,
       row: rowOf(b, child),
       prev: link(reading[i - 1]),
       next: link(reading[i + 1]),
     }),
   )
+}
+
+/**
+ * Each section marker as the heading over the first row it holds: a marker holds the claims
+ * listed from it to the next, and those drawn in the body are not rows. One holding no row
+ * is refused by `check`, and dropped here for a record nothing checked.
+ */
+function sectionsOf(claim: Claim, rows: readonly Row[]): SectionView[] {
+  const claims = claim.claims ?? []
+  const marks = claim.sections ?? []
+  const isRow = new Set(rows.map((r) => r.id))
+  return marks.flatMap((mark, k) => {
+    const first = claims
+      .slice(mark.at, marks[k + 1]?.at ?? claims.length)
+      .find((c) => isRow.has(c.id))
+    return first === undefined ? [] : [{ heading: mark.heading, first: first.id }]
+  })
 }

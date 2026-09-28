@@ -26,9 +26,8 @@ declare global {
 }
 
 /**
- * A figure as a screenshot takes it: the part of it inside the window it scrolls in, and
- * how tall it is whole. A drawer is fixed to the viewport, so what is past its foot is the
- * page beneath it, not more of the figure.
+ * A figure as a screenshot takes it: the part of it inside the window, and how tall it is
+ * whole, so a figure taller than the window can be shot on one stretched to hold it.
  */
 interface FigureBox {
   readonly x: number
@@ -40,9 +39,8 @@ interface FigureBox {
 
 function figureBox(figure: Element): FigureBox | null {
   const r = figure.getBoundingClientRect()
-  const scroller = figure.closest('[data-scroll-root]')?.getBoundingClientRect()
-  const top = Math.max(r.top, scroller?.top ?? 0)
-  const bottom = Math.min(r.bottom, scroller?.bottom ?? window.innerHeight)
+  const top = Math.max(r.top, 0)
+  const bottom = Math.min(r.bottom, window.innerHeight)
   if (bottom <= top || r.width === 0) return null
   return { x: r.left, y: top, width: r.width, height: bottom - top, whole: r.height }
 }

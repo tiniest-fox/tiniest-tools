@@ -31,13 +31,14 @@ export const TH =
 export const TD = 'px-2 py-1.5 align-top'
 
 /**
- * What a reference needs to open its claim: the page each claim's reference opens
- * (`View.refs`), and the page's own open. Given once, at the page's root, because markdown
- * is drawn at every depth and in every figure, and none of them should have to pass it on.
+ * What a reference needs to open its claim: the claims a reference can open (`View.refs`),
+ * and the page's own open, which takes the claim's id and goes to its address. Given once,
+ * at the page's root, because markdown is drawn at every depth and in every figure, and
+ * none of them should have to pass it on.
  */
 export interface RefOpener {
   readonly refs: ReadonlyMap<string, string>
-  readonly onOpen: (page: string) => void
+  readonly onOpen: (claim: string) => void
 }
 
 export const RefContext = createContext<RefOpener | null>(null)
@@ -46,9 +47,10 @@ const LINK = 'underline decoration-rule-strong underline-offset-2'
 
 /**
  * A link: to a claim when its target is `#` and an id (`record/refs.ts`), elsewhere when
- * not. A reference opens its claim's page and nothing else: no URL, and not the row it
- * may sit in, whose click would open the row's own drawer over it. One naming no claim is
- * its words, since `check` refuses it and there is nothing for it to open.
+ * not. A reference's target is already the claim's address on a built page, but the click
+ * goes through the page so its back knows a page was opened; and it stops there, so the
+ * row it may sit in does not open its own page too. One naming no claim is its words,
+ * since `check` refuses it and there is nothing for it to open.
  */
 function Anchor({ href, children }: { href: string | undefined; children: ReactNode }) {
   const opener = use(RefContext)
@@ -60,8 +62,7 @@ function Anchor({ href, children }: { href: string | undefined; children: ReactN
       </a>
     )
   }
-  const page = opener?.refs.get(id)
-  if (opener === null || page === undefined) return <span>{children}</span>
+  if (opener === null || !opener.refs.has(id)) return <span>{children}</span>
   return (
     <a
       href={href}
@@ -69,7 +70,7 @@ function Anchor({ href, children }: { href: string | undefined; children: ReactN
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()
-        opener.onOpen(page)
+        opener.onOpen(id)
       }}
       className={`${LINK} cursor-pointer`}
     >

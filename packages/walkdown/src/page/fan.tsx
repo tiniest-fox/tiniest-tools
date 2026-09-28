@@ -18,8 +18,8 @@ import { Chevron, ClaimRow, Shown, useLeaf } from './row.tsx'
  * and in the order written. A `breaking` reader is one the value damages, and the edge
  * into it takes the breaking hue; every other edge is `rule-strong`.
  *
- * `@xl` is the fan's own width, not the window's: a drawer on a desk is a phone to it
- * when it is narrow enough. Under it the start gives way to a one-line bar pinned over
+ * `@xl` is the fan's own width, not the window's: a narrow column on a desk is a phone to
+ * it. Under it the start gives way to a one-line bar pinned over
  * the readers, as Split's stop bar is, which opens or shows what the box would.
  *
  * A fan takes lenses as any flow does: a lens names readers, the start is lit under every
@@ -123,7 +123,7 @@ function Reader({
 
 /**
  * The start on a phone: its words or its title on one line, truncated, doing what the
- * pinned box does at desk width. A start that opens a drawer is a button with the pinned
+ * pinned box does at desk width. A start that opens a page is a button with the pinned
  * round's chevron; a leaf's shows its markdown under the bar, which scrolls with the
  * readers rather than pinning a block of text over them. The bar carries no `data-row`
  * or `data-opens`: at desk width it is hidden, and `walkdown audit` clicks the box.
@@ -155,7 +155,7 @@ function Bar({
       </span>
     )
   const kind = row?.kind ?? null
-  const on = opens !== null && opens === current
+  const on = (row?.id ?? start.label?.claim ?? null) === current && current !== null
   // As `ClaimRow` is split: the outer element owns the ground (a typed start's tint, or
   // ground), the button only the hover and open tint. On one element, the stylesheet's
   // order would pick between `bg-ground` and the deeper tint, and ground wins.

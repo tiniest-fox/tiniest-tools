@@ -22,8 +22,8 @@ import { ClaimRow } from './row.tsx'
 type CodeView = 'code' | 'diff'
 
 /**
- * The width an element actually gets: a drawer, not the window, decides whether a flow or
- * an annotated snippet is drawn for a phone.
+ * The width an element actually gets: the column beside the outline, not the window,
+ * decides whether a flow or an annotated snippet is drawn for a phone.
  */
 export function useWidth(ref: RefObject<HTMLElement | null>): number {
   const [w, setW] = useState(0)

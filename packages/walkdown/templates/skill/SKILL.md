@@ -8,7 +8,7 @@ description: Author a walkdown — an interactive record of a merged change that
 A walkdown is one record of one merged change, checked and built by the `walkdown`
 command. A record is a folder of markdown files, one claim in each: the folder's
 `index.md` is the central claim, drawn as the top page, and every other claim is a
-supporting claim under it, drawn as a row that opens a drawer. Code is never pasted into
+supporting claim under it, drawn as a row that opens its own page. Code is never pasted into
 it: the record names hunks by id, and the tool takes the code from git.
 
 Every field, every figure and an annotated example record folder are in
@@ -25,7 +25,7 @@ who may have been hands-off while it was done. One record serves both, and it te
 what someone who had been hands-on would know.
 
 - **Progressive disclosure.** A reader goes only as deep as they need. The top page and
-  the drawers that open from it carry everything important. Each level deeper adds
+  the pages that open from it carry everything important. Each level deeper adds
   specifics, and never teaches something critical that belonged higher up.
 - **Figures over prose, and few of them.** Draw what prose would carry worse, in the
   simplest figure that carries it: everything that needs conveying and nothing extra. A
@@ -135,16 +135,23 @@ unless the record says what it means.
 
 `line` may be left out where the title says all there is: an item in a list of cases, a
 file that is only renamed. A claim with a title alone, and no body, code or supporting
-claims, draws as one row that opens nothing and keeps its kind. A row that opens a drawer
+claims, draws as one row that opens nothing and keeps its kind. A row that opens a page
 keeps its line, since that is where it says why it is worth opening.
 
 Never trade clarity for brevity. A few more words that say where something runs and why
 it exists cost the reader far less than a terse phrase they can only decode by already
 knowing the mechanism.
 
-Wherever the area is not obvious to someone new to it, give context: where the code runs
-in the pipeline ("during document sync, when checking whether content changed"), not its
-direct caller. `check` does not look for it, so give it while you draft.
+Wherever the area is not obvious to someone new to it, give context: a claim's `context`
+names where its code runs in the pipeline, as a breadcrumb of a few short parts
+(`[document sync, checking whether content changed]`), not its direct caller. The page
+draws it over the row and over the claim's page. `check` does not look for it, so give it
+while you draft.
+
+A page with many rows can group them under headings: a `- section: <heading>` item in a
+claim's `claims` heads the rows listed after it. The top page's sections also label the
+outline a reader moves around the record by, so name them for what a reader looks for.
+A section heads rows only, never the body or a flow's steps.
 
 Put a record at `walkdowns/YYYY-MM-DD/<id>/`, dated by the merge, unless the person or
 your other instructions say otherwise. The folder's name is the central claim's id, so
@@ -163,7 +170,7 @@ Hand the record to a subagent that did not write it. It reads the output of
 `walkdown read <record> --repo <dir>` — the record as text, page by page, each page
 headed with its level — and answers the agreed questions in two passes:
 
-1. From the pages at levels 0 and 1 only: the top page and the drawers that open from it.
+1. From the pages at levels 0 and 1 only: the top page and the pages that open from it.
 2. From the whole record.
 
 A key question it can answer only in the second pass is buried: move what answers it

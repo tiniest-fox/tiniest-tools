@@ -36,7 +36,7 @@ const TINT: Readonly<Record<ClaimKind, { rest: string; hover: string; open: stri
 export const tintOf = (kind: ClaimKind | null): string => (kind === null ? '' : TINT[kind].rest)
 
 /**
- * What the clickable part of a row takes under the pointer and while its drawer is open:
+ * What the clickable part of a row takes under the pointer and while a link has it lit:
  * `raised` on a plain row, the kind's deeper tint on a typed one, since `raised` would
  * lighten a tint rather than mark it.
  */

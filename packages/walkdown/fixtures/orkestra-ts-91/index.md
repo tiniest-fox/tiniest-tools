@@ -4,6 +4,9 @@
 # built, read and looked at, and since extended with a fan (`readers`), label steps
 # (`envelope`, `route.gate`) and two nested spans (`route`). None of it describes real code.
 #
+# The top page's rows are split by a section, and three claims say where they run
+# (`context`), so the outline's section labels and the breadcrumbs have a record to be seen in.
+#
 # `commit` is a real commit of this repository (walkdown's first) only so that
 # `check --repo .` and `build --repo .` resolve it. The record names no code, so every hunk
 # of that commit is reported uncovered, as a warning.
@@ -14,11 +17,13 @@ pr: https://example.invalid/walkdown/pull/91
 motivation: A flow that forks, joins and loops needs a record to be seen in.
 before: No record had a flow with a fork, a join or a loop.
 after: This one has all three, and a fan, label steps and nested spans.
+context: [a step finishing a turn]
 title: A turn’s envelope decides where the step goes next
 line: "Invented, in #78’s voice, so a flow that forks, joins and loops can be seen. None of it is a real change."
 claims:
   - envelope
   - route
+  - section: What stays and what breaks
   - stored
   - readers
 ---

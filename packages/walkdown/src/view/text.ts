@@ -10,6 +10,7 @@ import type {
   Header,
   HunkLine,
   LensView,
+  OutlineNode,
   Page,
   Picture,
   PayloadView,
@@ -33,8 +34,9 @@ import type { ShownText } from './whitespace.ts'
 /*
  * The view as text, page by page, for `walkdown read`. This is what the crit reads, so it
  * says what is on each page, in the order the page draws it, and what opens from where —
- * nothing about how it looks. A page's header names its level and the page it opens
- * from, so a reader can tell a row on the top page from one three drawers down.
+ * nothing about how it looks. The outline comes first, as the page keeps it beside every
+ * page, and each page's header names its level and its trail down the claim tree, so a
+ * reader can tell a row on the top page from one three levels down.
  */
 
 const GLYPH: Readonly<Record<ClaimKind, string>> = {
@@ -47,12 +49,12 @@ const GLYPH: Readonly<Record<ClaimKind, string>> = {
 
 const KIND_LABEL: Readonly<Record<Page['kind'], string>> = {
   top: 'TOP PAGE',
-  drawer: 'DRAWER',
+  claim: 'PAGE',
 }
 
 /**
  * Markdown with each reference written as what a click on it does: its words, then the
- * page it opens, `the size guard [→ drawer:guard.size]`. A reference naming no claim is
+ * page it opens, `the size guard [→ guard.size]`. A reference naming no claim is
  * its words alone, as the page draws it.
  */
 type Refs = (markdown: string) => string
@@ -70,6 +72,7 @@ export function renderText(view: View): string {
     out.push('', 'The questions this record promised to answer (never on the page):')
     view.questions.forEach((q, i) => out.push(`  ${i + 1}. ${q}`))
   }
+  out.push('', ...renderOutline(view.outline))
   for (const page of view.pages) {
     out.push('', ...renderPage(page, md, page.kind === 'top' ? view.header : null))
   }
@@ -113,8 +116,25 @@ function headerRows(h: Header, md: Refs): string[] {
   ]
 }
 
+/**
+ * The outline the page keeps beside every page: the pages as the claim tree, by address,
+ * with the top page's section headings among its children.
+ */
+function renderOutline(root: OutlineNode): string[] {
+  return ['OUTLINE', ...nested(outlineLines(root, 0))]
+}
+
+const outlineLines = (n: OutlineNode, depth: number): string[] => [
+  ...(n.section === null ? [] : [`${'  '.repeat(depth)}── ${n.section}`]),
+  `${'  '.repeat(depth)}${n.page}`,
+  ...n.children.flatMap((c) => outlineLines(c, depth + 1)),
+]
+
+/** Where a claim runs, as the breadcrumb over its title or row: `where: a › b`. */
+const whereLine = (context: readonly string[]): string[] =>
+  context.length === 0 ? [] : [`where: ${context.join(' › ')}`]
+
 function renderPage(p: Page, md: Refs, header: Header | null): string[] {
-  const from = p.parent === null ? '' : ` · opens from [${p.parent.page}]`
   const nav = [
     p.prev === null ? null : `← previous [${p.prev.page}]`,
     p.next === null ? null : `next → [${p.next.page}]`,
@@ -122,17 +142,28 @@ function renderPage(p: Page, md: Refs, header: Header | null): string[] {
     .filter((x) => x !== null)
     .join(' · ')
   const out: string[] = [
-    `════ ${KIND_LABEL[p.kind]}  ${p.address}  [${p.id}]  level ${p.level}${from}${nav === '' ? '' : ` · ${nav}`}`,
+    `════ ${KIND_LABEL[p.kind]}  ${p.address}  [${p.id}]  level ${p.level}${nav === '' ? '' : ` · ${nav}`}`,
   ]
-  if (p.parent !== null) out.push(`↩ back to: ${p.parent.title}`)
-  if (p.claimKind !== null) out.push(`${GLYPH[p.claimKind]} ${p.claimKind.toUpperCase()}`)
+  if (p.trail.length > 0) {
+    out.push(`trail: ${[...p.trail.map((l) => l.page), p.id].join(' › ')}`)
+  }
   if (header !== null) out.push(headerStrip(header))
+  out.push(...whereLine(p.context))
+  if (p.claimKind !== null) out.push(`${GLYPH[p.claimKind]} ${p.claimKind.toUpperCase()}`)
   out.push(p.title, ...(p.line === null ? [] : [md(p.line).trimEnd()]))
   if (header !== null) out.push('', ...headerRows(header, md))
   for (const block of p.body) out.push('', ...renderBlock(block, md))
   if (p.rows.length > 0) {
     out.push('', `${p.flowed ? 'Not in the flow' : 'Claims'} · ${p.rows.length}`)
-    out.push(...p.rows.flatMap((r) => nested(rowLines(r, '· ', md))))
+    out.push(
+      ...p.rows.flatMap((r) => {
+        const section = p.sections.find((s) => s.first === r.id)
+        return [
+          ...(section === undefined ? [] : [`── ${section.heading}`]),
+          ...nested(rowLines(r, '· ', md)),
+        ]
+      }),
+    )
   }
   if (p.files.length > 0) out.push('', ...renderFiles(p.files))
   return out
@@ -140,7 +171,7 @@ function renderPage(p: Page, md: Refs, header: Header | null): string[] {
 
 /**
  * A row as the page draws it: its kind, address, title and line, the evidence its icons
- * carry, and what a click does. A leaf's markdown follows it, indented, because the page
+ * carry, what a click does, and where it runs. A leaf's markdown follows it, indented, because the page
  * shows it in place under the row rather than on a page of its own.
  */
 function rowLines(r: Row, lead: string, md: Refs): string[] {
@@ -167,8 +198,12 @@ function rowLines(r: Row, lead: string, md: Refs): string[] {
       : line.includes('\n')
         ? [`${lead}${kind}${r.id}  ${r.title}${tail}`, ...hung('  — ', line)]
         : [`${lead}${kind}${r.id}  ${r.title} — ${line}${tail}`]
+  // Where it runs follows the row's first line, as its preview does: over it, as the page
+  // draws it, it would read as the foot of the row before.
   return [
-    ...head,
+    ...head.slice(0, 1),
+    ...whereLine(r.context).map((l) => `  ${l}`),
+    ...head.slice(1),
     ...previewLine(r),
     ...(r.shows === null ? [] : indent(md(r.shows).trimEnd(), '      ')),
   ]

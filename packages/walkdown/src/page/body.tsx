@@ -102,7 +102,7 @@ function FigureBlock({ figure, shown }: { figure: Picture; shown: readonly Shown
 }
 
 /**
- * `current` is the page open over this one, so the step or row that opened it is marked.
+ * `current` is the claim a link landed on, a leaf drawn on this page, so its step or row is lit.
  * `data-figure` names each figure for `walkdown audit`, which screenshots one per figure.
  */
 export function Body({

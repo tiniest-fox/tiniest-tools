@@ -126,8 +126,8 @@ use `list` only in a row's evidence.
 
 - A hue colours only the icon (`text-tradeoff`) and the row's tint. Never text.
 - A kind's word stays ink.
-- A tint is 4% of the hue over the ground. Under the pointer, and while its drawer is
-  open, a typed row deepens to 7% rather than taking `raised`. `muted` was darkened to
+- A tint is 4% of the hue over the ground. Under the pointer, and while a link has it
+  lit, a typed row deepens to 7% rather than taking `raised`. `muted` was darkened to
   `#6e6e6e` so it clears 4.5:1 on the deepest of those, breaking's hover (4.6:1).
   `test/theme.test.ts` checks every kind at both. Tints recompute from the hue in dark
   through `color-mix`.
@@ -141,13 +141,11 @@ its Lucide icon; nothing else on the page draws an icon.
 
 | name | Lucide icon | where | size |
 |---|---|---|---|
-| the five claim kinds | see [Claim kinds](#claim-kinds) | a typed row's address, a row's evidence, a typed drawer's head, a spine | 14px, 13px on a spine |
-| `plain` | `list` | plain claims in a row's evidence and a spine's | 14px, 13px on a spine |
-| `page` | `file` | a claim's and a spine's file count | 13px |
-| `chevron` | `chevron-right` | what opens: right for a claim's drawer; turned down for a closed leaf and up for an open one | 14px |
-| `prev`, `next` | `arrow-left`, `arrow-right` | a drawer's header | 14px |
-| `close` | `x` | a drawer's header | 14px |
-| `home` | `house` | the top page's spine, in place of its place in the route | 14px |
+| the five claim kinds | see [Claim kinds](#claim-kinds) | a typed row's address, a row's evidence, over a typed claim page's title | 14px |
+| `plain` | `list` | plain claims in a row's evidence | 14px |
+| `page` | `file` | a claim's file count | 13px |
+| `chevron` | `chevron-right` | what opens: right for a claim's page; turned down for a closed leaf, an outline branch or the phone's `INDEX` shut, and up once open | 14px, 11px in the outline, 12px on `INDEX` |
+| `prev`, `next` | `arrow-left`, `arrow-right` | the trail's back, prev and next, and the prev and next cells at a page's foot | 12px |
 | `hop`, `join`, `loop` | `arrow-down`, `merge`, `undo-2` | where a Split step goes next: on, into a join, back | 11px |
 | `branch` | `corner-down-right` | the branch label a Split step is reached by | 11px |
 | `expand`, `collapse` | `maximize-2`, `minimize-2` | the map's corner, opening it out over the page | 14px |
@@ -156,25 +154,41 @@ its Lucide icon; nothing else on the page draws an icon.
 ## Addressable tags
 
 Every claim is tagged with its `id`, the one the author wrote (`step.lead`), quietly, in
-small mono (`text-tag`): on its row, on its step in a flow, over the top page's title and
-in a drawer's header. Positional tags (`C1.S2.a`) are gone: they moved when the record was reordered.
+small mono (`text-tag`): on its row, on its step in a flow, over the top page's title, at
+the end of a claim page's trail and in the outline. It is also the page's address:
+`#step.lead`. Positional tags (`C1.S2.a`) are gone: they moved when the record was reordered.
 
 ## The claim page
 
-Every opened claim is a claim page (`src/page/page.tsx`): the top page, or a drawer. The
-words are in `GLOSSARY.md`. From the top:
+Every opened claim is a claim page (`src/page/page.tsx`): the top page, or the page of a
+claim under it, drawn in the column beside the [outline](#the-outline) in place of the
+page before. The words are in `GLOSSARY.md`. From the top:
 
-1. The address, then the serif title (`text-title` on the top page, `text-title-phone` in
-   a drawer) and the line in `text-sentence`. The line is markdown, lists included, wherever
-   it is drawn: on the page, a row, or a step. On the top page the address shares its strip
-   with the header's, and the header's rows follow the line (see below).
+1. On the top page the header's strip; on any other page its [trail](#the-outline). Then
+   the claim's context, if it has one, a typed claim's kind, the serif title
+   (`text-title`, `text-title-phone` on a phone) and the line in `text-sentence`. The line
+   is markdown, lists included, wherever it is drawn: on the page, a row, or a step. On
+   the top page the header's rows follow the line (see below).
 2. The body, block by block in the order written: markdown and figures, `gap-6` apart.
    Each keeps to `max-w-measure` except a Split flow.
-3. The supporting claims that are not steps of the flow, as claim rows under a mono label:
-   `CLAIMS · n`, or `NOT IN THE FLOW · n` when the body has a flow. Typed and plain rows
-   sit together in the order written.
-4. `FILES · n` (see [The drawer stack](#the-drawer-stack)).
-5. In a drawer, the prev and next cells.
+3. The supporting claims that are not steps of the flow, as claim rows, typed and plain
+   together in the order written. On a page with no sections they sit under a mono label,
+   `CLAIMS · n`, or `NOT IN THE FLOW · n` when the body has a flow. On a page with
+   sections each **section heading** is sans semibold `text-lead`, `mb-3`, with 48px
+   above it and no rule, and the rows it heads sit under it in their own ruled list; rows
+   before the first heading have none, and there is no label. Sections head rows only,
+   never the body or a flow. One column on every page: two columns were left for another
+   day. Settled in the orientation round.
+4. `FILES · n`, folded (`src/page/evidence.tsx`).
+5. Below the top page, the prev and next cells: the neighbours under the same parent, each
+   by its address and title.
+
+**Context** says where in the pipeline a claim runs, as a breadcrumb: mono in muted, `›`
+between the parts, the last part in ink. Over a row it is `text-tag` and runs the row's
+full width, over the text and the preview both, because it is often long; over a page's
+title it is `text-meta`, and on the top page it sits under the header's strip. It is a
+line of words, not a figure, and does not count against the figure budget. Settled in the
+orientation round.
 
 **The header** is the top page's fixed head, the same shape on every record, so a reader
 arriving from the pull request finds what the change is, where it was merged and why in
@@ -193,25 +207,27 @@ was drawn at build, not settled in a design round.
   `text-small`, a sentence each, so they read as a summary and not as a `shift`, whose
   sand stays that figure's alone.
 
-**A claim row** is a button the full width of the measure on a hairline `border-t`: a
-typed claim's kind, its address, a semibold title, its line, its evidence, then its
-preview, then a chevron. Hover and the row whose drawer is open sit on `raised`, or a
-typed row's deeper tint. It is one component (`ClaimRow`, `src/page/row.tsx`) wherever a
+**A claim row** is a button the full width of the measure on a hairline `border-t`: its
+context, then a typed claim's kind, its address, a semibold title, its line, its
+evidence, then its preview, then a chevron. Hover sits on `raised`, or a typed row's
+deeper tint. **The lit row** is the leaf a link landed on (a leaf has no page, so its
+address opens the page its row is on): it takes the hover's ground, and a 2px ink bar
+inside its left edge, and the page scrolls it to the middle of the window. It is one component (`ClaimRow`, `src/page/row.tsx`) wherever a
 claim is drawn: a page's rows, Rail's steps, a fan's readers and Split's column. Each place
 keeps its own frame around it; map stations are not rows. Settled in the claim-row round
 (`.atelier/2026-09/claim-row/2026-09-26-final/lead-and-strip.tsx`). The chevron is the
-only open affordance, in every place: right for a drawer, down for a leaf, none for a
+only open affordance, in every place: right for a page, down for a leaf, none for a
 leaf with nothing to show.
 
-**The preview** is the drawer's figures drawn small, right of the text. The **lead** is
-144×92, the drawer's most telling figure by rank: flow, before-after, shift, code,
-excerpt, image, table. The rest follow in the order the drawer draws them, the claim's
+**The preview** is the page's figures drawn small, right of the text. The **lead** is
+144×92, the page's most telling figure by rank: flow, before-after, shift, code,
+excerpt, image, table. The rest follow in the order the page draws them, the claim's
 code last, as 70×46 **tiles** under the lead, 4px apart. Three figures in all; from four,
-a hairline `+n` tile in muted `text-tag` takes the second tile's place. A row whose drawer
+a hairline `+n` tile in muted `text-tag` takes the second tile's place. A row whose page
 has no figure has no preview, and its text takes the width. The row is its own container:
 under `@md` (448px) the lead gives way to the **strip**, every figure a 44×30 tile under
 the line and before the evidence, as a 390px phone draws it, and so does a fan's reader or
-a narrow drawer. `read` prints the desk's preview, `preview: flow · table · +2`.
+a narrow column. `read` prints the desk's preview, `preview: flow · table · +2`.
 
 **A thumbnail** (`src/page/thumb.tsx`) is a 1px `rule` box on `ground`, drawn from the
 figure's own numbers, as the thumbnails round settled it
@@ -231,7 +247,7 @@ letters in 7px mono, ink or muted, wherever its box holds them, and none where i
   Too narrow to read, a line is a bar as long as it.
 - **Code:** a row per file, its letters, then one bar growing with the square root of its
   changed lines, added then removed, in `added-bg` and `removed-bg` outlined in the hues
-  at 60%. A file's letters are its base name less the words every file in the drawer
+  at 60%. A file's letters are its base name less the words every file of the claim
   starts or ends with, cut to six; files that still collide take three letters of their
   nearest differing directory (`sys/docume`), or their words' initials in one directory.
 - **Image:** the image itself, shrunk to fit.
@@ -244,14 +260,13 @@ when a kind appears more than once. The count of files the claim's own code touc
 last. The strip is named, "evidence", only in its tooltip.
 
 **A leaf** is a claim of a title, an optional line and at most one markdown block, with no figure,
-no code and no supporting claims. It is still a row, but it opens no drawer and has no
-page: its chevron points down, and a click shows its markdown under the row, in
+no code and no supporting claims. It is still a row, but it has no page: its chevron points down, and a click shows its markdown under the row, in
 `text-small`, inside the row's tint; the chevron then points up. Every leaf starts closed,
 whatever its kind. A leaf with no markdown has nothing to show: its row is text with no
 chevron. A claim with no line draws its title with nothing under it, so a claim of a title
 alone is a row of its address and title that opens nothing, on its kind's tint with its
-icon and word. The rule follows the claim's shape, so a hunk added to a leaf makes it open a
-drawer. Prev and next in a drawer skip leaves.
+icon and word. The rule follows the claim's shape, so a hunk added to a leaf gives it a
+page. Prev and next skip leaves, and so does the outline.
 
 ## Flow
 
@@ -274,7 +289,7 @@ instead, with no number. It keeps to the measure.
 **Split** draws anything else, across `max-w-wide`:
 
 - **The map** is pinned 16px under the flow's bar (see [Lenses and
-  payloads](#lenses-and-payloads)) in a 420px window as tall as the page or drawer, less
+  payloads](#lenses-and-payloads)) in a 420px window as tall as the window, less
   the bar and 32px, or as the map and its 24px buffer when that is shorter, `border-rule`; 540px
   when its stations carry code (see [Code](#code)).
   Stations are 168×64, 28px apart across and 30px down, and a rank is as tall as its
@@ -294,7 +309,7 @@ instead, with no number. It keeps to the measure.
   24px past its edge on every side (the left edge also makes room for the loops); an axis
   the map fits along does not pan and sits centred. **Locate** (bottom-right, shown only
   when the map does not fit) centres the step being read. **Expand** (top-right) opens the
-  map over the whole page, or the whole drawer under its header; a station click there
+  map over the whole window; a station click there
   closes it and scrolls.
 - **A step** in the column is the claim row with no inset of its own, its address line
   reading `Step n of N · kind · address` and then the branch label it is reached by,
@@ -352,9 +367,9 @@ hop labelled: one value and everything that reads it. Settled in the fan round
 - **On a phone** — the fan's own box under `@xl` (576px) — the start gives way to a
   one-line bar pinned over the readers (`border-rule` under it): the value, or a claim
   start's title, truncated, with no where-from. The bar does what the box does. A start
-  that opens a drawer (a label with a `claim`, or a claim row) makes the bar a button with
+  that opens a page (a label with a `claim`, or a claim row) makes the bar a button with
   a right chevron that opens it. The bar sits on ground, or on a typed start's tint, and
-  under the pointer and while that drawer is open it takes `raised` on a plain start and
+  under the pointer and while a link has it lit it takes `raised` on a plain start and
   the kind's deeper tint on a typed one, as a claim row does. A leaf start's bar has a
   down chevron and shows its markdown under the bar, where it scrolls with the readers
   rather than pinning, and the chevron turns up. A label
@@ -372,7 +387,7 @@ them: Rail, Split and Fan, on a desk and on a phone. There is no side sheet and 
 mark: a payload is read by scrolling the column.
 
 - **The flow's bar.** `FLOW · n steps` and the lens strip, and on a phone Split's stop
-  bar, in one bar pinned at the top of the page or drawer (`sticky top-0`, ground,
+  bar, in one bar pinned at the top of the window (`sticky top-0`, ground,
   `border-rule` under it) while the flow scrolls under it. It pins when there is a lens
   to pick or a stop bar to follow; otherwise the heading sits in place. Split's map pins
   16px under it, and a fan's start under it.
@@ -423,50 +438,52 @@ mark: a payload is read by scrolling the column.
   1.5px hop has, and the station being read carries a coral `pass 2` tag on its top
   edge; on a phone the stop bar's caption leads with `pass n`, coral past the first.
 
-## The drawer stack
+## The outline
 
-Settled in the drawer round (`.atelier/2026-09/drawer-stack/2026-09-24-final/spines-v2.tsx`)
-and built in `src/page/page.tsx`. A claim opens a drawer from the right, and drawers stack.
+Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final/claim-tree.tsx`)
+and built in `src/page/page.tsx`. A claim opens by replacing the page in the column beside
+the outline. There are no drawers and no spines.
 
-- **The stack is the route.** It holds the pages in the order the reader opened them, not
-  the claim's place in the tree (`src/page/stack.ts`). Opening a claim, from a row, a step
-  or a reference, pushes its drawer, and a claim already in the stack is pushed again.
-  `prev` and `next` replace the top drawer rather than stacking. A page that loads on a
-  drawer starts with that drawer's parents beneath it, since no route has been walked yet.
-
-- **Spines.** Every level beneath the top drawer, the top page included, is a vertical
-  spine `w-spine` (40px) wide. From top to bottom it holds its place in the route (a `home`
-  icon for the top page), a typed claim's kind icon, then the address and title set
-  vertically, then the evidence of the row that opened it. Clicking a spine closes every drawer above it.
-- **Width.** `shown = min(depth, max(1, floor((viewport − 640) / 40)))` and
-  `drawer = viewport − shown × 40` (`src/page/stack.ts`). The oldest spines drop first. The
-  newest always stays, even if that puts the drawer under 640px, so a phone keeps one
-  spine beside the drawer. A dropped level shows nothing.
-- **Look.** Spines sit on `bg-spine`, and each older one is mixed a further 0.8% toward
-  black, up to 20%. Hover is `bg-spine-hover` and solid, never translucent. A hairline
-  sits between spines, but not between the newest spine and the drawer, because the
-  drawer's `border-rule-strong` edge and `shadow-drawer` already divide them. The back
-  spine's number is ink and every other one is muted. Nothing else marks it.
-- **Header.** A row 48px high holding the address in `text-tag`, then `prev` and `next`
-  through the claims of the page its claim sits on, in reading order, a hairline, and `close`. `close`
-  closes only this drawer, back to the page opened before it. On a phone the header keeps `close` only.
-- **Body.** A [claim page](#the-claim-page), then prev and next cells at the foot, each
-  showing the neighbour's address and title.
-- **The current row.** The row or Rail step whose drawer is open sits on `raised`, or on a
-  typed row's deeper tint.
-- **A typed drawer** shows its kind's icon and mono word over its title.
+- **The outline** is the record's claim tree, holding only the claims with a page of
+  their own: leaves, drawn only on their parent's page, are left out. Its root is the
+  central claim, which never folds; under it the claims are in each page's reading order,
+  each labelled by its address alone in mono `text-tag`, indented 12px a level, with no
+  kind icons. It stands at desk width (`lg`, 1024px, and up) in a sticky column the
+  window's height, `w-outline` (256px: 240px and 8px each side), with a hairline `rule`
+  on its right, and scrolls on its own.
+- **The lit claim** is the page being read: a 2px ink bar at its left, `raised`, and a
+  semibold address. The claims above it are ink; the rest are muted. Only the lit claim's
+  branch is open. A chevron on the right, vertically centred, folds or unfolds a claim
+  with pages under it; opening another page folds the tree back to that page's branch.
+- **Section labels.** The top page's section headings sit among its claims, before the
+  first claim with a page that each heads: 10px mono, semibold, ink, uppercase, tracked
+  0.08em, with 24px above. A section whose rows are all leaves labels nothing.
+- **The trail** over a claim page's title, on a `rule` hairline, mono `text-tag` in muted:
+  a back arrow, then the claim's place in the tree, each ancestor a link up it and `›`
+  between, the claim's own address last in ink, then prev and next through its siblings.
+  Back is the browser's history, so it goes where the reader came from, not up the tree;
+  it is `rule-strong` and inert on the first page the reader opened. Prev and next are
+  inert past either end.
+- **On a phone,** below `lg`, the outline is a menu: `INDEX` in mono `text-tag`, ink,
+  with a chevron, at the right of the header strip on the top page and of the trail on
+  any other. It drops the same tree under it in a 256px box on a `rule-strong` edge with
+  `shadow-menu`. Choosing a claim closes it.
+- **Addresses.** Each page has one: `#` and its claim's id, and none for the top page.
+  Opening a page sets it, so the browser's back and forward move between pages, a reload
+  stays where it was, and a link can be shared. A leaf's id opens the page its row is on,
+  with the row lit; an id the record does not have opens the top page. Going back
+  restores where the reader had scrolled; a page opened fresh starts at its top.
 - **Markdown** is CommonMark with GFM via react-markdown, with raw HTML shown as text.
 - **A reference** draws as a link does, ink on a `rule-strong` underline, and a click
-  opens its claim's drawer, or a leaf's page, as a row does. Inside a row it opens its own
-  claim, not the row's. No round has drawn it apart from a link.
-- **Clicks only.** No keys, focus handling, scroll lock or URL.
+  opens its claim's page, or for a leaf the page its row is on, lit, as its address does.
+  Inside a row it opens its own claim, not the row's. No round has drawn it apart from a
+  link.
+- **Clicks only.** No keys beyond what a button gives, and no focus handling.
 
 | token | Tailwind | light | dark | use |
 |---|---|---|---|---|
-| spine | `bg-spine` | `#f9f9f9` | `#161617` | a spine's ground, shaded darker with age |
-| spine-hover | `bg-spine-hover` | `#ededed` | `#232324` | a spine under the pointer |
-| spacing-spine | `w-spine` | 40px | — | a spine's set width |
-| shadow-drawer | `shadow-drawer` | `-8px 0 32px` at 8% black | — | the top drawer's edge |
+| spacing-outline | `w-outline` | 256px | — | the outline's column, to its hairline |
+| shadow-menu | `shadow-menu` | `0 8px 32px` at 8% black | — | the phone's `INDEX` menu over the page |
 
 ## Figures
 
@@ -581,8 +598,10 @@ folded hunks drawn as rows that open.
 - **Each component's final form:** diff and hops. Each is dialled
   in by its own round before the renderer is built against it.
 - **Dark mode.** The dark tokens exist and clear 4.5:1, but nobody has looked at them.
-- **The drawer's open questions:** a marker for dropped levels, hover and focus beyond
-  the spine's hover, and motion.
+- **The outline, past what the orientation round drew.** A tree more than one level deep
+  (#91's `route` is the only one), a long outline in the phone menu, dark mode, focus and
+  keys, and whether a section label should also head a nested page's children were built
+  with the existing tokens and not drawn in a round.
 - **Risk in counts,** checked for colour-blind readers when counts are dialled in.
 - **Typed claims, in dark.** The tints, the 7% hover and dark `breaking` (`#fb7185`) were
   drawn in light only.
@@ -596,7 +615,7 @@ folded hunks drawn as rows that open.
   round, nor whether the pinned start should show the claim's title.
 - **A fan in dark, a long value, and a fan on the top page.** The breaking edges and a
   run of boxed breaking rows were drawn in light only; a long value wraps over three lines
-  in the 224px column and was left; only a fan in a drawer was drawn.
+  in the 224px column and was left; only a fan in a drawer, before drawers were retired, was drawn.
 - **Spans.** Dark mode, a span inside the expanded map and on the top page, a long name
   on the map, a risk row's tint meeting an inner box, and a stop bar that wraps with a box
   across the break were not drawn in the spans round.

@@ -7,7 +7,7 @@ import { Chevron } from './row.tsx'
  * A label step: words rather than a claim, set in mono as the fan round drew a fan's
  * start (`.atelier/2026-09/fan-out/2026-09-25-final/pinned-fan.tsx`), with the line it is
  * from under it. It has no number, no address and no evidence. One that names a claim
- * is a button that opens that claim's drawer, with the claim's id and a chevron.
+ * is a button that opens that claim's page, with the claim's id and a chevron.
  */
 
 /** The label's words, where they are from, and the claim it opens. */
@@ -33,8 +33,7 @@ function LabelText({ label }: { label: StepLabel }) {
 }
 
 /**
- * A label, in whatever box `className` gives it. `data-opens` is what `walkdown audit`
- * clicks to open the label's claim, which has no row of its own.
+ * A label, in whatever box `className` gives it, lit when a link has landed on its claim.
  */
 export function LabelStep({
   label,
@@ -60,9 +59,9 @@ export function LabelStep({
       type="button"
       data-label
       data-opens={opens}
-      aria-current={opens === current ? 'true' : undefined}
+      aria-current={label.claim === current ? 'true' : undefined}
       onClick={() => onOpen(opens)}
-      className={`flex w-full min-w-0 cursor-pointer text-left ${hoverOf(null, opens === current)} ${className}`}
+      className={`flex w-full min-w-0 cursor-pointer text-left ${hoverOf(null, label.claim === current)} ${className}`}
     >
       <LabelText label={label} />
     </button>

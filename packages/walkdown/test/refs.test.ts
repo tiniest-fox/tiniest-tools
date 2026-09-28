@@ -48,8 +48,8 @@ afterAll(async () => {
   await browser?.close()
 })
 
-describe('references, on the built page', { skip }, () => {
-  it('opens the claim a reference names, not the row it sits in, and a leaf’s page for a leaf, over the route the reader took', async () => {
+describe('references and the outline, on the built page', { skip }, () => {
+  it('opens a claim in place of the page, by its address, with the tree and the way back beside it', async () => {
     if (browser === null) throw new Error('unreachable: the test is skipped')
     const { repo, commit } = fixtureRepo()
     const record = minimalRecord(commit)
@@ -57,10 +57,12 @@ describe('references, on the built page', { skip }, () => {
     if (one === undefined || two === undefined) throw new Error('the minimal record has two claims')
     const folder = writeRecord(tmpDir('refs-page'), {
       ...record,
+      sections: [{ heading: 'The second', at: 1 }],
       claims: [
         { ...one, line: 'Leans on [step b](#two.a).' },
         {
           ...two,
+          context: ['after the first', 'the second'],
           body: ['See [the risk](#one.r).'],
           claims: [
             { id: 'two.a', title: 'Step b', line: 'Under [two](#two).', code: ['a.txt#2:1-3'] },
@@ -76,31 +78,53 @@ describe('references, on the built page', { skip }, () => {
       log.mock.restore()
     }
     const tab = await browser.newPage({ viewport: DESK })
+    const outline = async (): Promise<string[]> => {
+      const rows = tab.locator('[data-outline]')
+      const ids = await Promise.all(
+        Array.from({ length: await rows.count() }, (_, i) =>
+          rows.nth(i).getAttribute('data-outline'),
+        ),
+      )
+      return ids.map((id) => id ?? '')
+    }
     try {
       await tab.goto(pathToFileURL(html).href)
-      // The reference sits in the row of `one`, whose own click would open `drawer:one`.
+      await tab.locator('[data-page="r"]').waitFor()
+      // Leaves are left out of the outline, and only the lit claim's branch is open.
+      assert.deepEqual(await outline(), ['r', 'one', 'two'])
+      assert.equal(await tab.locator('[data-outline-section]').innerText(), 'THE SECOND')
+      assert.equal(await tab.locator('[data-page="r"] [data-section]').innerText(), 'The second')
+      // The reference sits in the row of `one`, whose own click would open `one`.
       await tab.locator('[data-row="one"] a[data-ref="two.a"]').click()
-      await tab.locator('[data-drawer="drawer:two.a"]').waitFor()
-      assert.equal(await tab.locator('[data-drawer="drawer:one"]').count(), 0)
-      assert.equal(new URL(tab.url()).hash, '')
-      // The stack is the route, not the tree: `two`, the page `two.a` sits on, never opened.
-      assert.equal(await tab.locator('[data-spine]').count(), 1)
-      await tab.locator('[data-spine="0"]').click()
-      await tab.locator('[data-row="two"] > button').click()
-      // `one.r` is a leaf, so its reference opens `one`, the page its row is on.
-      await tab.locator('[data-drawer="drawer:two"] a[data-ref="one.r"]').click()
-      await tab.locator('[data-drawer="drawer:one"]').waitFor()
-      // `one` sits over `two`, where the reader came from.
-      assert.equal(await tab.locator('[data-spine="1"]').getAttribute('title'), 'two — Claim two')
-      // A claim already in the route is pushed again, not closed back to.
-      await tab.locator('[data-drawer="drawer:one"] a[data-ref="two.a"]').click()
-      await tab.locator('[data-drawer="drawer:two.a"] a[data-ref="two"]').click()
-      await tab.locator('[data-drawer="drawer:two"]').waitFor()
-      assert.equal(await tab.locator('[data-spine]').count(), 4)
-      assert.equal(await tab.locator('[data-spine="1"]').getAttribute('title'), 'two — Claim two')
-      // Its close goes back along the route, to `two.a`.
-      await tab.getByRole('button', { name: 'Close this drawer' }).click()
-      await tab.locator('[data-drawer="drawer:two.a"]').waitFor()
+      await tab.locator('[data-page="two.a"]').waitFor()
+      assert.equal(await tab.locator('[data-page="r"]').count(), 0)
+      assert.equal(new URL(tab.url()).hash, '#two.a')
+      // The trail is the claim's place in the tree, not the way the reader came.
+      assert.match(await tab.locator('[data-trail]').innerText(), /r\s*›\s*two\s*›\s*two\.a/)
+      assert.deepEqual(await outline(), ['r', 'one', 'two', 'two.a'])
+      assert.equal(await tab.locator('[data-outline="two.a"] [aria-current="page"]').count(), 1)
+      // Back is the reader's history: to the top page, where they were.
+      await tab.getByRole('button', { name: 'Back', exact: true }).click()
+      await tab.locator('[data-page="r"]').waitFor()
+      await tab.goForward()
+      await tab.locator('[data-page="two.a"]').waitFor()
+      // Up the trail to `two`, whose breadcrumb sits over its title.
+      await tab.locator('[data-trail] button', { hasText: /^two$/ }).click()
+      await tab.locator('[data-page="two"]').waitFor()
+      assert.equal(
+        await tab.locator('[data-page="two"] [data-context]').innerText(),
+        'after the first\n›\nthe second',
+      )
+      // `one.r` is a leaf, so its reference opens `one`, the page its row is on, with it lit.
+      await tab.locator('[data-page="two"] a[data-ref="one.r"]').click()
+      await tab.locator('[data-page="one"]').waitFor()
+      assert.equal(new URL(tab.url()).hash, '#one.r')
+      await tab.locator('[data-row="one.r"] > button[aria-current="true"]').waitFor()
+      // A reload stays where it was.
+      await tab.reload()
+      await tab
+        .locator('[data-page="one"] [data-row="one.r"] > button[aria-current="true"]')
+        .waitFor()
     } finally {
       await tab.close()
     }

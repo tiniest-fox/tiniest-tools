@@ -526,7 +526,7 @@ export function panBounds(
 
 /**
  * The height of the map's pinned window: the map and its buffer when that is shorter
- * than the room it has. A short map in a window the drawer's height would sit centred
+ * than the room it has. A short map in a window the page's height would sit centred
  * in empty space, far from the steps it maps.
  */
 export function pinnedHeight(map: MapLayout, room: number): number {

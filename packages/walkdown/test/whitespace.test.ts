@@ -10,11 +10,11 @@ import { checkRecord } from '../src/cli/check.ts'
 import { loadRecord } from '../src/record/load.ts'
 import { formatProblem } from '../src/record/problems.ts'
 import type { BodyBlock } from '../src/view/model.ts'
-import { buildView, TOP } from '../src/view/model.ts'
+import { buildView } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { Run } from '../src/view/whitespace.ts'
 import { showPair, showText } from '../src/view/whitespace.ts'
-import { fixtureRepo, minimalRecord, page, tmpDir, writeRecord, ZERO_SHA } from './support.ts'
+import { fixtureRepo, minimalRecord, tmpDir, topPage, writeRecord, ZERO_SHA } from './support.ts'
 
 /** A line of runs as `read` would print it, a changed stretch in `⟦ ⟧`. */
 const drawn = (runs: readonly Run[]): string =>
@@ -92,7 +92,7 @@ function withFigures(commit: string): string {
 const figures = (folder: string): BodyBlock[] => {
   const loaded = loadRecord(folder)
   assert.ok(loaded.ok)
-  return page(buildView(loaded.record, null, Object.fromEntries(loaded.payloads)), TOP).body.filter(
+  return topPage(buildView(loaded.record, null, Object.fromEntries(loaded.payloads))).body.filter(
     (b) => b.kind === 'figure',
   )
 }

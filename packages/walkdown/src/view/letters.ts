@@ -34,9 +34,9 @@ function shared(names: readonly (readonly string[])[], back: boolean): number {
 }
 
 /**
- * Letters for each file a drawer's code touches, keyed by path and unique among them.
+ * Letters for each file a claim's code touches, keyed by path and unique among them.
  *
- * A file is its base name without extension, less the words every file in the drawer
+ * A file is its base name without extension, less the words every file of the claim
  * starts or ends with (`document_spec`, `document_content_spec` share `_spec`), cut to
  * six. A name those words would empty keeps them all: `document` beside
  * `document_content` stays `docume`, rather than a blank. One file shares everything with
@@ -86,7 +86,7 @@ export function fileLetters(paths: readonly string[]): Map<string, string> {
       out.set(f.path, where === undefined ? letters : `${where.slice(0, 3)}/${letters}`)
     }
   }
-  // Whatever still collides is numbered, in the order the drawer names the files.
+  // Whatever still collides is numbered, in the order the claim names the files.
   const seen = new Map<string, number>()
   for (const f of files) {
     const l = out.get(f.path) ?? ''

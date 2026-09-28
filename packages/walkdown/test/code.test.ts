@@ -52,13 +52,13 @@ function viewWith(claim: LooseClaim): View {
 }
 
 const snippetOn = (view: View): Extract<BodyBlock, { kind: 'snippet' }> => {
-  const b = page(view, 'drawer:c').body.find((x) => x.kind === 'snippet')
+  const b = page(view, 'c').body.find((x) => x.kind === 'snippet')
   assert.ok(b?.kind === 'snippet')
   return b
 }
 
 const flowOn = (view: View): FlowView => {
-  const b = page(view, 'drawer:c').body.find((x) => x.kind === 'flow')
+  const b = page(view, 'c').body.find((x) => x.kind === 'flow')
   assert.ok(b?.kind === 'flow')
   return b.flow
 }
@@ -207,7 +207,7 @@ describe('the view, on code', () => {
         ['y', 'L2–3'],
       ],
     )
-    const c = page(view, 'drawer:c')
+    const c = page(view, 'c')
     assert.deepEqual(
       c.rows.map((r) => r.id),
       ['x'],
@@ -221,8 +221,8 @@ describe('the view, on code', () => {
     // Code makes each a claim with a page of its own, not a leaf.
     for (const c of claim.claims ?? []) c.code = ['a.txt#2']
     const view = viewWith(claim)
-    assert.equal(page(view, 'drawer:z').next?.page, 'drawer:x')
-    assert.equal(page(view, 'drawer:x').prev?.page, 'drawer:z')
+    assert.equal(page(view, 'z').next?.page, 'x')
+    assert.equal(page(view, 'x').prev?.page, 'z')
   })
 
   it('gives a step its code and key lines, and leaves a step with none null', () => {

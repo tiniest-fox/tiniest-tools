@@ -9,7 +9,7 @@ import { MarkdownView } from './markdown.tsx'
  *
  * Side by side from the `@xl` container width with the arrow in the gap, stacked below it
  * with the arrow turned down. A container query, as `before-after`, because the same
- * figure sits full width on a page and narrower in a drawer. Both cells stretch to the
+ * figure sits full width on a page and narrower beside an annotated snippet or in a column. Both cells stretch to the
  * taller one, and `basis-0` keeps them equal widths whatever each holds.
  *
  * The edge is an outline drawn inward rather than a border, so Before's text starts at

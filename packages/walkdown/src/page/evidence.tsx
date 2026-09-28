@@ -7,7 +7,7 @@ import { Label } from './rich.tsx'
 /*
  * What a claim page carries after its body and rows: `FILES · n`, folded. It is the
  * popout round's (`.atelier/2026-09/popout/2026-09-24-final/`), which the drawer round
- * kept.
+ * kept and every claim page since.
  */
 
 const ROW: Readonly<Record<HunkLine['kind'], string>> = {

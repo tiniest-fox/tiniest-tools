@@ -7,7 +7,6 @@ import {
   CircleDashed,
   CornerDownRight,
   File,
-  House,
   List,
   Locate,
   Maximize2,
@@ -18,7 +17,6 @@ import {
   TriangleAlert,
   Undo2,
   Unplug,
-  X,
   type LucideIcon,
 } from 'lucide-react'
 import type { EvidenceKind } from '../view/model.ts'
@@ -36,8 +34,6 @@ export type IconName =
   | 'chevron'
   | 'prev'
   | 'next'
-  | 'close'
-  | 'home'
   | 'hop'
   | 'join'
   | 'loop'
@@ -58,8 +54,6 @@ const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   chevron: ChevronRight,
   prev: ArrowLeft,
   next: ArrowRight,
-  close: X,
-  home: House,
   hop: ArrowDown,
   join: Merge,
   loop: Undo2,

@@ -1,5 +1,6 @@
 ---
 # A claim with supporting claims is a folder, and its index.md lists them.
+context: [starting a step, composing its prompt] # optional: where in the pipeline it runs
 title: The step prompt opens on its own instruction
 line: The instruction moves from about 1,900 words down to line 1.
 claims: [step.plan, step.lead] # step.plan.md and step.lead/, beside this file

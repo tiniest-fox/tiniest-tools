@@ -36,6 +36,7 @@ const HEADER_ORDER = [
   'before',
   'after',
   'kind',
+  'context',
   'title',
   'line',
   'questions',
@@ -43,17 +44,24 @@ const HEADER_ORDER = [
 ]
 
 function writeClaim(folder: string, claim: LooseClaim, comment = ''): void {
-  const { body, claims } = claim
+  const { body, claims, sections = [] } = claim
   const rank = (key: string): number => {
     const i = HEADER_ORDER.indexOf(key)
     return i < 0 ? HEADER_ORDER.length : i
   }
   const header: Record<string, unknown> = Object.fromEntries(
     Object.entries(claim)
-      .filter(([key]) => !['id', 'body', 'claims'].includes(key))
+      .filter(([key]) => !['id', 'body', 'claims', 'sections'].includes(key))
       .toSorted(([a], [b]) => rank(a) - rank(b)),
   )
-  if (claims !== undefined) header['claims'] = claims.map((c) => c.id)
+  if (claims !== undefined) {
+    // Each section marker goes before the claim listed at its `at`, as the loader counts.
+    const markers = (i: number): unknown[] =>
+      sections.filter((s) => s.at === i).map((s) => ({ section: s.heading }))
+    header['claims'] = claims
+      .flatMap((c, i) => markers(i).concat(c.id))
+      .concat(markers(claims.length))
+  }
   const text = `---\n${comment}${YAML.stringify(header, { lineWidth: 0 })}---\n${(body ?? []).map(block).join('')}`
   const file = claims === undefined ? `${folder}.md` : path.join(folder, 'index.md')
   fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -133,10 +141,13 @@ export function fixtureRepo(): { repo: string; commit: string } {
 export interface LooseClaim {
   id: string
   kind?: string
+  context?: string[]
   title: string
   line?: string
   body?: unknown[]
   code?: string[]
+  /** Section markers among `claims`, each before the claim at its `at`. */
+  sections?: { heading: string; at: number }[]
   claims?: LooseClaim[]
 }
 
@@ -193,6 +204,9 @@ export function at<T>(list: readonly T[], index: number): T {
   if (found === undefined) throw new Error(`nothing at index ${index}`)
   return found
 }
+
+/** The top page, whose id is the central claim's. */
+export const topPage = (view: View): Page => page(view, view.outline.page)
 
 export function page(view: View, id: string): Page {
   const found = view.pages.find((p) => p.id === id)

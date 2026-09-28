@@ -15,14 +15,14 @@ const HELP = `
                                  is the record valid? with --repo, do its hunk ids resolve,
                                  and which hunks does nothing name (a warning)
   walkdown read <record> [--repo <dir>]
-                                 the record as text, screen by screen: the top page, then
-                                 each drawer that opens from it. With --repo, folded files
+                                 the record as text, screen by screen: the outline, the top
+                                 page, then each page under it. With --repo, folded files
                                  print their counts and numbered lines
   walkdown build <record> --repo <dir> --out <file.html>
                                  one self-contained page of the record, opened from disk
                                  with no network. Refuses a record check --repo refuses
   walkdown audit <record> --repo <dir> --out <dir>
-                                 build the page into <dir>, open every drawer in a headless
+                                 build the page into <dir>, open every page in a headless
                                  browser, and report layout defects, with one PNG per
                                  figure. Reports; exits 0 on a defect. Needs Chromium:
                                  npx playwright install chromium

@@ -1,59 +1,183 @@
 import type { ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
-import type { Link, Page, Row, View } from '../view/model.ts'
-import { TOP } from '../view/model.ts'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import type { Link, OutlineNode, Page, Row, View } from '../view/model.ts'
 import { Body } from './body.tsx'
 import { Files } from './evidence.tsx'
 import { HeaderRows, HeaderStrip } from './header.tsx'
 import { Icon } from './glyphs.tsx'
 import { MarkdownView, RefContext } from './markdown.tsx'
-import { HUE, Label, Rich } from './rich.tsx'
+import { Label, Rich } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
-import { ClaimRow, KindWord } from './row.tsx'
-import { backTo, chain, layout, push, swap } from './stack.ts'
+import { Chevron, ClaimRow, Crumb, KindWord } from './row.tsx'
 
 /*
- * The page: the top page, and the drawers opened over it, as the drawer round settled
- * them (`.atelier/2026-09/drawer-stack/2026-09-24-final/spines-v2.tsx`). Each is a claim
- * page: heading, body, rows, files. A row opens a drawer from the right, and
- * drawers stack. Every level beneath the top drawer is a
- * spine, and a click on one closes everything above it. Clicks only: no keys, no focus
- * handling, no scroll lock, no URL.
+ * The page, as the orientation round settled it
+ * (`.atelier/2026-09/orientation/2026-09-28-final/claim-tree.tsx`): a persistent outline
+ * of the record's claim tree on the left, and the claim page being read beside it. A
+ * claim opens by replacing that page. There are no drawers.
  *
- * The stack is the reader's route (`stack.ts`): the pages in the order they were opened,
- * not the top drawer's parents. A spine is a place in that route, so its number is how
- * far along the route it is, not how deep its claim sits in the tree.
+ * Each page has an address: `#` and its claim's id, and none for the top page. Opening a
+ * page sets it, so the browser's back is the way back, a reload stays where it was and a
+ * link can be shared. A leaf has no page, so its id opens the page its row is on, with
+ * the row lit. On a phone the outline is a menu, `INDEX`, at the right of the header strip
+ * or the trail.
  */
 
-// The one custom property a component sets: how far a spine is shaded toward black.
-declare module 'react' {
-  interface CSSProperties {
-    '--spine-age'?: string
+/** A page's address after `#`, decoded: the empty string for the top page. */
+function readHash(): string {
+  const raw = window.location.hash.slice(1)
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
   }
 }
 
-function useViewport(): number {
-  const [width, setWidth] = useState(() => window.innerWidth)
+/**
+ * What the page keeps in each history entry: how many pages were opened before it here,
+ * which is whether the trail's back has anywhere to go, and where the reader had scrolled
+ * when they left it, which going back restores. The browser's own restoration cannot: it
+ * restores before the page it scrolled has been drawn again.
+ */
+interface Entry {
+  readonly depth: number
+  readonly scroll: number | null
+}
+
+function entryOf(state: unknown): Entry {
+  const saved: unknown =
+    typeof state === 'object' && state !== null ? Reflect.get(state, 'walkdown') : undefined
+  if (typeof saved !== 'object' || saved === null) return { depth: 0, scroll: null }
+  const depth: unknown = Reflect.get(saved, 'depth')
+  const scroll: unknown = Reflect.get(saved, 'scroll')
+  return {
+    depth: typeof depth === 'number' ? depth : 0,
+    scroll: typeof scroll === 'number' ? scroll : null,
+  }
+}
+
+const keep = (entry: Entry): void => window.history.replaceState({ walkdown: entry }, '')
+
+interface Route {
+  readonly hash: string
+  readonly entry: Entry
+}
+
+/**
+ * The address, followed. Opening a page sets `location.hash` rather than calling
+ * `pushState`, because a built page is often opened from a file, where Chrome refuses a
+ * `pushState` that names a URL; `replaceState` with none is allowed anywhere, and stamps
+ * the new entry once the hash has moved.
+ */
+function useRoute(): { route: Route; go: (hash: string) => void } {
+  const [route, setRoute] = useState<Route>(() => ({
+    hash: readHash(),
+    entry: entryOf(window.history.state),
+  }))
+  const pending = useRef<number | null>(null)
   useEffect(() => {
-    const on = () => setWidth(window.innerWidth)
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
+    window.history.scrollRestoration = 'manual'
+    const on = () => {
+      const depth = pending.current
+      pending.current = null
+      const entry = depth === null ? entryOf(window.history.state) : { depth, scroll: null }
+      if (depth !== null) keep(entry)
+      setRoute({ hash: readHash(), entry })
+    }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
   }, [])
-  return width
+  const go = (hash: string) => {
+    keep({ ...route.entry, scroll: window.scrollY })
+    // The same address moves nothing and fires nothing, so it is drawn again from its top.
+    if (hash === readHash()) {
+      setRoute({ hash, entry: { ...route.entry, scroll: null } })
+      return
+    }
+    pending.current = route.entry.depth + 1
+    window.location.hash = hash
+  }
+  return { route, go }
+}
+
+/** The page an address draws, and the row it lights: a leaf's, whose page is its parent's. */
+function placeOf(view: View, pages: ReadonlyMap<string, Page>, hash: string): Place | null {
+  const top = view.pages.at(0)
+  if (top === undefined) return null
+  const target = hash === '' ? top.id : view.refs.get(hash)
+  const page = target === undefined ? undefined : pages.get(target)
+  // An address naming nothing in this record opens the top page rather than nothing.
+  if (page === undefined) return { page: top, lit: null }
+  return { page, lit: target === hash ? null : hash }
+}
+
+interface Place {
+  readonly page: Page
+  /** The leaf a link landed on, lit on its parent's page. */
+  readonly lit: string | null
+}
+
+/**
+ * A page's rows, in its order, each run under the section heading that heads it. Rows
+ * before the first heading are drawn with none.
+ */
+function groups(page: Page): { heading: string | null; rows: Row[] }[] {
+  const out: { heading: string | null; rows: Row[] }[] = []
+  for (const r of page.rows) {
+    const section = page.sections.find((s) => s.first === r.id)
+    const last = out.at(-1)
+    if (section !== undefined || last === undefined) {
+      out.push({ heading: section?.heading ?? null, rows: [r] })
+    } else {
+      last.rows.push(r)
+    }
+  }
+  return out
+}
+
+/**
+ * The rows not in the flow, under their section headings: sans semibold `text-lead`, set
+ * apart by room rather than a rule. A page with no sections keeps its mono label.
+ */
+function Rows({ page, lit, onOpen }: { page: Page; lit: string | null; onOpen: OpenPage }) {
+  if (page.rows.length === 0) return null
+  return (
+    <section data-rows className="mt-8 max-w-measure">
+      {page.sections.length === 0 && (
+        <Label>
+          {page.flowed ? 'Not in the flow' : 'Claims'} · {page.rows.length}
+        </Label>
+      )}
+      {groups(page).map((g, i) => (
+        <div key={i} className={g.heading === null ? '' : 'mt-12 first:mt-4'}>
+          {g.heading !== null && (
+            <h3 data-section className="mb-3 text-lead font-semibold">
+              <Rich text={g.heading} />
+            </h3>
+          )}
+          <div className="border-b border-rule">
+            {g.rows.map((r) => (
+              <ClaimRow key={r.id} row={r} current={r.id === lit} onOpen={onOpen} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  )
 }
 
 /**
  * A claim page under its title: its line, what follows the line (the top page's header),
- * its body, the rows not in its flow, then its files. `current` is the page open over this one.
+ * its body, the rows not in its flow, then its files. `lit` is the leaf a link landed on.
  */
 function ClaimPage({
   page,
-  current,
+  lit,
   onOpen,
   lead,
 }: {
   page: Page
-  current: string | null
+  lit: string | null
   onOpen: OpenPage
   lead?: ReactNode
 }) {
@@ -65,24 +189,8 @@ function ClaimPage({
         </div>
       )}
       {lead}
-      <Body body={page.body} current={current} onOpen={onOpen} />
-      {page.rows.length > 0 && (
-        <section data-rows className="mt-8 max-w-measure">
-          <Label>
-            {page.flowed ? 'Not in the flow' : 'Claims'} · {page.rows.length}
-          </Label>
-          <div className="border-b border-rule">
-            {page.rows.map((r) => (
-              <ClaimRow
-                key={r.id}
-                row={r}
-                current={r.opens !== null && r.opens === current}
-                onOpen={onOpen}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+      <Body body={page.body} current={lit} onOpen={onOpen} />
+      <Rows page={page} lit={lit} onOpen={onOpen} />
       <div className="max-w-measure">
         <Files files={page.files} />
       </div>
@@ -108,7 +216,7 @@ function NavButton({
       title={target === null ? label : `${label}: ${target.title}`}
       disabled={target === null}
       onClick={() => target !== null && onOpen(target.page)}
-      className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center text-ink hover:bg-raised disabled:cursor-default disabled:text-rule-strong disabled:hover:bg-transparent"
+      className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center text-ink hover:bg-raised disabled:cursor-default disabled:text-rule-strong disabled:hover:bg-transparent"
     >
       {children}
     </button>
@@ -118,16 +226,8 @@ function NavButton({
 // Next sits in the right-hand column even when there is no previous.
 const SIDE = { prev: 'text-left', next: 'col-start-2 items-end text-right' } as const
 
-/** The prev and next cells at a drawer's foot: the neighbouring claims, by address and title. */
-function Neighbours({
-  page,
-  address,
-  onOpen,
-}: {
-  page: Page
-  address: (id: string) => string
-  onOpen: OpenPage
-}) {
+/** The prev and next cells at a page's foot: its neighbours under the same parent. */
+function Neighbours({ page, onOpen }: { page: Page; onOpen: OpenPage }) {
   if (page.prev === null && page.next === null) return null
   const cell = (to: Link | null, dir: 'prev' | 'next') =>
     to === null ? (
@@ -141,7 +241,7 @@ function Neighbours({
       >
         <span className="flex items-center gap-1 font-mono text-tag text-muted">
           {dir === 'prev' && <Icon name="prev" size={12} />}
-          {address(to.page)}
+          {to.page}
           {dir === 'next' && <Icon name="next" size={12} />}
         </span>
         <span className="text-small leading-[1.4] font-medium">
@@ -157,228 +257,303 @@ function Neighbours({
   )
 }
 
-/** The evidence of the row that opened a page, stood on end at its spine's foot. */
-function SpineEvidence({ row }: { row: Row | null }) {
-  if (row === null || (row.claims.length === 0 && row.files === 0)) return null
+/**
+ * The trail over a claim page's title: back through the reader's history, the claim's
+ * place in the tree, each part a link up it, then prev and next through its siblings.
+ * Back is the browser's, so it goes where the reader came from, not up the tree.
+ */
+function Trail({
+  page,
+  canBack,
+  onOpen,
+  menu,
+}: {
+  page: Page
+  canBack: boolean
+  onOpen: OpenPage
+  menu: ReactNode
+}) {
   return (
-    <span className="flex shrink-0 flex-col items-center gap-2 font-mono text-meta text-muted">
-      {row.claims.map((n) => (
-        <span key={n.kind} className="flex flex-col items-center gap-0.5">
-          <span className={n.kind === 'plain' ? '' : HUE[n.kind]}>
-            <Icon name={n.kind} size={13} />
-          </span>
-          {n.count > 1 && <span>{n.count}</span>}
-        </span>
-      ))}
-      {row.files > 0 && (
-        <span className="flex flex-col items-center gap-0.5">
-          <Icon name="page" size={12} />
-          <span>{row.files}</span>
-        </span>
-      )}
-    </span>
+    <nav
+      data-trail
+      aria-label="Where this claim sits"
+      className="mb-6 flex max-w-measure items-center gap-2 border-b border-rule pb-2 font-mono text-tag text-muted"
+    >
+      <button
+        type="button"
+        aria-label="Back"
+        title="Back"
+        disabled={!canBack}
+        onClick={() => window.history.back()}
+        className="-ml-1 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center text-ink hover:bg-raised disabled:cursor-default disabled:text-rule-strong disabled:hover:bg-transparent"
+      >
+        <Icon name="prev" size={12} />
+      </button>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+        {page.trail.map((l) => (
+          <Fragment key={l.page}>
+            <button
+              type="button"
+              title={l.title}
+              onClick={() => onOpen(l.page)}
+              className="cursor-pointer hover:text-ink"
+            >
+              {l.page}
+            </button>
+            <span aria-hidden>›</span>
+          </Fragment>
+        ))}
+        <span className="text-ink">{page.address}</span>
+      </span>
+      <span className="flex shrink-0 items-center">
+        <NavButton label="Previous claim" target={page.prev} onOpen={onOpen}>
+          <Icon name="prev" size={12} />
+        </NavButton>
+        <NavButton label="Next claim" target={page.next} onOpen={onOpen}>
+          <Icon name="next" size={12} />
+        </NavButton>
+      </span>
+      {menu}
+    </nav>
   )
 }
 
 /**
- * One level beneath the top drawer: its number (a house for the top page), its kind's
- * icon, its address and title set vertically, and the evidence of the row that opened it. Older spines are
- * a faint shade darker, so the pile reads as depth. The newest has no hairline: the
- * drawer's own edge divides them, and a second line would double it.
+ * One claim in the outline: its address, and on the right a chevron that folds what is
+ * under it. The claim being read has an ink bar, `raised` and a semibold address; the
+ * claims above it are ink, the rest muted.
  */
-function Spine({
-  page,
-  level,
-  age,
-  back,
-  onClose,
-}: {
-  page: Page
-  level: number
-  age: number
-  back: boolean
-  onClose: () => void
-}) {
-  const shade = `${Math.min(age * 0.8, 20)}%`
-  return (
-    <button
-      type="button"
-      data-spine={level}
-      aria-label={`Back to ${page.title}`}
-      title={`${page.address} — ${page.title}`}
-      onClick={onClose}
-      style={{ '--spine-age': shade }}
-      className={`flex h-full w-spine shrink-0 cursor-pointer flex-col items-center gap-3 bg-[color-mix(in_srgb,var(--color-spine),black_var(--spine-age))] py-4 hover:bg-spine-hover ${back ? '' : 'border-r border-rule'}`}
-    >
-      <span className={`font-mono text-tag ${back ? 'text-ink' : 'text-muted'}`}>
-        {level === 0 ? <Icon name="home" /> : level}
-      </span>
-      {page.claimKind !== null && (
-        <span className={HUE[page.claimKind]}>
-          <Icon name={page.claimKind} size={13} />
-        </span>
-      )}
-      <span className="flex min-h-0 flex-1 items-start gap-2 overflow-hidden [writing-mode:vertical-rl]">
-        <span className="shrink-0 font-mono text-tag text-muted">{page.address}</span>
-        <span className="truncate text-small font-medium text-ink">
-          <Rich text={page.title} />
-        </span>
-      </span>
-      <SpineEvidence row={page.row} />
-    </button>
-  )
-}
-
-/** The top drawer: a header with its address, prev/next and close, then its claim page. */
-function Drawer({
-  page,
-  width,
-  phone,
-  level,
-  address,
+function OutlineRow({
+  node,
+  depth,
+  on,
+  above,
+  open,
+  folds,
   onOpen,
-  onStep,
-  onClose,
+  onToggle,
 }: {
-  page: Page
-  width: number
-  phone: boolean
-  level: number
-  address: (id: string) => string
+  node: OutlineNode
+  depth: number
+  on: boolean
+  above: boolean
+  open: boolean
+  folds: boolean
   onOpen: OpenPage
-  onStep: OpenPage
-  onClose: () => void
+  onToggle: () => void
 }) {
   return (
-    <aside
-      data-drawer={page.id}
-      style={{ width }}
-      className="fixed inset-y-0 right-0 flex flex-col border-l border-rule-strong bg-ground shadow-drawer"
+    <div
+      data-outline={node.page}
+      className={`flex items-center border-l-2 pr-0.5 ${on ? 'border-ink bg-raised' : 'border-transparent hover:bg-raised'}`}
+      style={{ paddingLeft: 8 + depth * 12 }}
     >
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-rule px-4 sm:px-8">
-        <span className="font-mono text-tag text-muted">{page.address}</span>
-        <div className="ml-auto flex items-center">
-          {/* On a phone the foot's cells are prev and next; the header keeps close only. */}
-          {!phone && (
-            <>
-              <NavButton label="Previous claim" target={page.prev} onOpen={onStep}>
-                <Icon name="prev" />
-              </NavButton>
-              <NavButton label="Next claim" target={page.next} onOpen={onStep}>
-                <Icon name="next" />
-              </NavButton>
-              <span className="mx-1 h-5 w-px bg-rule" />
-            </>
-          )}
-          <button
-            type="button"
-            aria-label="Close this drawer"
-            title="Close this drawer"
-            onClick={onClose}
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center text-ink hover:bg-raised"
-          >
-            <Icon name="close" />
-          </button>
-        </div>
-      </header>
-      {/*
-       * Keyed by page and place, so prev and next start the new drawer at its top, and so
-       * does a claim pushed straight over itself.
-       */}
-      <div key={`${level}:${page.id}`} data-scroll-root className="flex-1 overflow-y-auto">
-        <div className="px-4 pt-6 pb-10 sm:px-8">
-          <div className="max-w-wide">
-            {page.claimKind !== null && (
-              <div className="mb-2">
-                <KindWord kind={page.claimKind} />
-              </div>
-            )}
-            <h2 className="max-w-measure font-serif text-title-phone font-medium">
-              <Rich text={page.title} />
-            </h2>
-            {/* The top drawer has nothing open over it, so no row in it is current. */}
-            <ClaimPage page={page} current={null} onOpen={onOpen} />
-            <Neighbours page={page} address={address} onOpen={onStep} />
-          </div>
-        </div>
-      </div>
-    </aside>
+      <button
+        type="button"
+        title={node.title}
+        aria-current={on ? 'page' : undefined}
+        onClick={() => onOpen(node.page)}
+        className={`min-w-0 flex-1 cursor-pointer truncate py-1 text-left font-mono text-tag leading-[1.5] ${on || above ? 'text-ink' : 'text-muted'} ${on ? 'font-semibold' : ''}`}
+      >
+        {node.page}
+      </button>
+      <button
+        type="button"
+        aria-label={open ? `Fold ${node.page}` : `Unfold ${node.page}`}
+        onClick={onToggle}
+        className={`flex size-5 shrink-0 cursor-pointer items-center justify-center text-muted hover:text-ink ${folds ? '' : 'invisible'}`}
+      >
+        <Chevron leaf={open ? 'open' : 'shut'} size={11} />
+      </button>
+    </div>
   )
 }
 
-/** `start` is the page open when the page loads: the top page unless it says otherwise. */
-export function WalkdownPage({ view, start = TOP }: { view: View; start?: string }) {
-  const pages = useMemo(() => new Map(view.pages.map((p) => [p.id, p])), [view])
-  const [route, setRoute] = useState(() => {
-    const loaded = chain(pages, start).map((p) => p.id)
-    return loaded.length > 0 ? loaded : [TOP]
-  })
-  const vw = useViewport()
+/**
+ * The record's claim tree, holding only the claims with a page of their own. The central
+ * claim is the root and never folds. Only the lit claim's branch is open until the reader
+ * folds or unfolds one, and moving to another page folds the tree back to its branch.
+ */
+function Outline({
+  root,
+  path,
+  onOpen,
+}: {
+  root: OutlineNode
+  path: readonly string[]
+  onOpen: OpenPage
+}) {
+  const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set())
+  const here = path.join('\n')
+  useEffect(() => setFlipped(new Set()), [here])
+  const isOpen = (n: OutlineNode): boolean =>
+    n.page === root.page || path.includes(n.page) !== flipped.has(n.page)
+  const toggle = (id: string) => {
+    const next = new Set(flipped)
+    if (!next.delete(id)) next.add(id)
+    setFlipped(next)
+  }
+  const walk = (n: OutlineNode, depth: number): ReactNode => (
+    <Fragment key={n.page}>
+      {n.section !== null && (
+        <div
+          data-outline-section
+          className="mt-6 mb-1 truncate font-mono text-[10px] font-semibold tracking-[0.08em] text-ink uppercase"
+          style={{ paddingLeft: 10 + depth * 12 }}
+        >
+          <Rich text={n.section} />
+        </div>
+      )}
+      <OutlineRow
+        node={n}
+        depth={depth}
+        on={path.at(-1) === n.page}
+        above={path.includes(n.page)}
+        open={isOpen(n)}
+        folds={n.page !== root.page && n.children.length > 0}
+        onOpen={onOpen}
+        onToggle={() => toggle(n.page)}
+      />
+      {isOpen(n) && n.children.map((c) => walk(c, depth + 1))}
+    </Fragment>
+  )
+  return <div className="flex flex-col">{walk(root, 0)}</div>
+}
 
-  const stack = route.flatMap((id) => pages.get(id) ?? [])
-  const top = stack.at(0)
-  const depth = stack.length - 1
-  const last = stack.at(-1)
-  if (top === undefined || last === undefined) return null
-  const { shown, drawer } = layout(vw, depth)
-  const address = (id: string): string => pages.get(id)?.address ?? ''
-  // An id the view has no page for opens nothing, rather than a spine that draws nothing.
+/**
+ * On a phone the outline is a menu: `INDEX` at the right of the header strip or the
+ * trail, and the tree dropped under it. Hidden at desk width, where the outline stands.
+ */
+function PhoneMenu({ children }: { children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div data-index className="relative shrink-0 lg:hidden">
+      <button
+        type="button"
+        aria-haspopup="true"
+        onClick={() => setOpen(!open)}
+        className="flex cursor-pointer items-center gap-1 pl-2 font-mono text-tag text-ink uppercase"
+      >
+        Index
+        <Chevron leaf={open ? 'open' : 'shut'} size={12} />
+      </button>
+      {open && (
+        <div className="absolute top-full right-0 z-30 mt-1 w-64 border border-rule-strong bg-ground py-2 shadow-menu">
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The page for a view: the outline, and the page its address names. */
+export function WalkdownPage({ view }: { view: View }) {
+  const pages = useMemo(() => new Map(view.pages.map((p) => [p.id, p])), [view])
+  const { route, go } = useRoute()
+  const place = placeOf(view, pages, route.hash)
+
+  /*
+   * After the page is drawn: back where the reader was on an entry they had left, on the
+   * lit row for a leaf, and at the top for a page opened fresh. Before it, the old page's
+   * scroll would be kept on the new one. Done again once the fonts are in and a frame has
+   * passed, because a figure that measures its own width (a snippet, a map) grows after
+   * its first paint and moves every row below it.
+   */
+  const lit = place?.lit ?? null
+  useEffect(() => {
+    const scroll = () => {
+      if (route.entry.scroll !== null) window.scrollTo(0, route.entry.scroll)
+      else if (lit !== null) {
+        document
+          .querySelector(`[data-row="${CSS.escape(lit)}"]`)
+          ?.scrollIntoView({ block: 'center' })
+      } else window.scrollTo(0, 0)
+    }
+    scroll()
+    let live = true
+    void document.fonts.ready.then(() =>
+      requestAnimationFrame(() => {
+        if (live) scroll()
+      }),
+    )
+    return () => {
+      live = false
+    }
+  }, [route, lit])
+
+  if (place === null) return null
+  const { page } = place
+  const top = page.kind === 'top'
+  // An id the view has no page for opens nothing.
   const onOpen: OpenPage = (id) => {
-    if (pages.has(id)) setRoute((r) => push(r, id))
+    if (pages.has(id)) go(pages.get(id)?.kind === 'top' ? '' : id)
   }
-  const onStep: OpenPage = (id) => {
-    if (pages.has(id)) setRoute((r) => swap(r, id))
-  }
-  const closeTo = (level: number) => setRoute((r) => backTo(r, level))
-  const opener = { refs: view.refs, onOpen }
+  // A reference opens any claim, a leaf's being the page its row is on, lit.
+  const onRef = (id: string) => go(id === view.outline.page ? '' : id)
+  const path = [...page.trail.map((l) => l.page), page.id]
+  const outline = (close?: () => void) => (
+    <Outline
+      root={view.outline}
+      path={path}
+      onOpen={(id) => {
+        close?.()
+        onOpen(id)
+      }}
+    />
+  )
+  const menu = <PhoneMenu>{(close) => outline(close)}</PhoneMenu>
 
   return (
-    <RefContext value={opener}>
-      <div className="relative min-h-screen bg-ground text-ink antialiased">
-        <main className="px-4 py-6 sm:px-10 sm:py-10">
-          <div className="max-w-wide">
-            <HeaderStrip address={top.address} header={view.header} />
-            <h1 className="mt-5 max-w-measure font-serif text-title-phone font-medium sm:text-title">
-              <Rich text={top.title} />
-            </h1>
+    <RefContext value={{ refs: view.refs, onOpen: onRef }}>
+      <div className="flex min-h-screen bg-ground text-ink antialiased">
+        <aside
+          data-outline-root
+          aria-label="Outline"
+          className="sticky top-0 hidden h-screen w-outline shrink-0 self-start overflow-y-auto border-r border-rule px-2 pt-5 pb-6 lg:block"
+        >
+          {outline()}
+        </aside>
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-10 lg:pr-8 lg:pl-4">
+          {/* Keyed by page, so leaves, lenses and folds start closed on every page opened. */}
+          <div key={page.id} data-page={page.id} className="max-w-wide">
+            {top ? (
+              <>
+                <div className="flex max-w-measure items-start">
+                  <div className="min-w-0 flex-1">
+                    <HeaderStrip address={page.address} header={view.header} />
+                  </div>
+                  {menu}
+                </div>
+                <div className="mt-5">
+                  <Crumb context={page.context} size="page" className="mb-2" />
+                  <h1 className="max-w-measure font-serif text-title-phone font-medium sm:text-title">
+                    <Rich text={page.title} />
+                  </h1>
+                </div>
+              </>
+            ) : (
+              <>
+                <Trail page={page} canBack={route.entry.depth > 0} onOpen={onOpen} menu={menu} />
+                <Crumb context={page.context} size="page" className="mb-2" />
+                {page.claimKind !== null && (
+                  <div className="mb-2">
+                    <KindWord kind={page.claimKind} />
+                  </div>
+                )}
+                <h2 className="max-w-measure font-serif text-title-phone font-medium sm:text-title">
+                  <Rich text={page.title} />
+                </h2>
+              </>
+            )}
             <ClaimPage
-              page={top}
-              current={stack.at(1)?.id ?? null}
+              page={page}
+              lit={lit}
               onOpen={onOpen}
-              lead={view.header === null ? undefined : <HeaderRows header={view.header} />}
+              lead={top && view.header !== null ? <HeaderRows header={view.header} /> : undefined}
             />
+            {!top && <Neighbours page={page} onOpen={onOpen} />}
           </div>
         </main>
-        {depth > 0 && (
-          <>
-            <nav aria-label="Open drawers" className="fixed inset-y-0 left-0 flex bg-ground">
-              {stack.slice(depth - shown, depth).map((p, i) => {
-                const level = depth - shown + i
-                return (
-                  <Spine
-                    // A page can be in the route twice; its place in it is unique.
-                    key={level}
-                    page={p}
-                    level={level}
-                    age={depth - 1 - level}
-                    back={level === depth - 1}
-                    onClose={() => closeTo(level)}
-                  />
-                )
-              })}
-            </nav>
-            <Drawer
-              page={last}
-              width={drawer}
-              phone={vw < 640}
-              level={depth}
-              address={address}
-              onOpen={onOpen}
-              onStep={onStep}
-              onClose={() => closeTo(depth - 1)}
-            />
-          </>
-        )}
       </div>
     </RefContext>
   )

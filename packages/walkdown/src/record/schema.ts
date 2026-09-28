@@ -492,6 +492,13 @@ const Kind = z
   )
 
 const claimFields = {
+  context: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe(
+      'Where in the pipeline this claim’s code runs, as a breadcrumb of a few short parts from the outside in: `[nightly source sync, choosing which documents to re-read]`. Name the stage of the work, not the function that calls it. Drawn over the row’s address and over the page’s title, joined by `›` with the last part in ink. Give it wherever the area is not obvious to a reader who knows the codebase but not this part of it.',
+    ),
   title: z
     .string()
     .describe(
@@ -553,10 +560,23 @@ const recordFields = {
 /** The fields only the root `index.md` may hold. */
 export const RECORD_ONLY: readonly string[] = Object.keys(recordFields)
 
+const SectionMarker = z
+  .strictObject({
+    section: z
+      .string()
+      .min(1)
+      .describe('The heading, a few words. Backtick code is the only markdown drawn in it.'),
+  })
+  .meta({
+    title: 'Section',
+    description:
+      'A heading over the rows listed after it, up to the next section: written `- section: What breaks` among the ids. It heads rows only, never the body or a flow’s steps, so `check` refuses one with no row under it. Rows listed before the first section have no heading.',
+  })
+
 const ChildIds = z
-  .array(z.string())
+  .array(z.union([z.string(), SectionMarker]))
   .describe(
-    'The supporting claims, by id, in the order they are drawn as rows. Each names a `<id>.md` or a `<id>/` folder beside this `index.md`, and every claim file beside it is listed here. Only an `index.md` lists claims.',
+    'The supporting claims, by id, in the order they are drawn as rows, with an optional `- section: <heading>` item heading the rows after it. Each id names a `<id>.md` or a `<id>/` folder beside this `index.md`, and every claim file beside it is listed here. Only an `index.md` lists claims.',
   )
 
 /*
@@ -598,7 +618,28 @@ export type RecordHeader = z.infer<typeof RecordHeader>
  * page and the payload read. Its fields share their descriptions with the headers above.
  */
 
+const Section = z
+  .strictObject({
+    heading: SectionMarker.shape.section,
+    at: z
+      .int()
+      .nonnegative()
+      .describe(
+        'Where the marker was written: how many of the claims were listed before it. It heads the rows among the claims from there to the next section.',
+      ),
+  })
+  .meta({
+    title: 'Section',
+    description: 'A section marker as the loader assembles it.',
+  })
+
+export type Section = z.infer<typeof Section>
+
 const assembled = {
+  sections: z
+    .array(Section)
+    .optional()
+    .describe('The section markers among the claims, in the order written.'),
   id: z
     .string()
     .describe(
@@ -617,10 +658,12 @@ const assembled = {
 export interface Claim {
   readonly id: string
   readonly kind?: ClaimKind | undefined
+  readonly context?: string[] | undefined
   readonly title: string
   readonly line?: string | undefined
   readonly body?: Block[] | undefined
   readonly code?: string[] | undefined
+  readonly sections?: Section[] | undefined
   readonly claims?: Claim[] | undefined
 }
 
@@ -628,10 +671,12 @@ export const Claim: z.ZodType<Claim> = z
   .strictObject({
     id: assembled.id,
     kind: Kind,
+    context: claimFields.context,
     title: claimFields.title,
     line: claimFields.line,
     body: assembled.body,
     code: claimFields.code,
+    sections: assembled.sections,
     get claims() {
       return z
         .array(Claim)
@@ -654,6 +699,7 @@ export const Walkdown = z
     id: assembled.id,
     ...claimFields,
     body: assembled.body,
+    sections: assembled.sections,
     get claims() {
       return z
         .array(Claim)

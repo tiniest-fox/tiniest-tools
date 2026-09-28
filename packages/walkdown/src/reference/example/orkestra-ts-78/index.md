@@ -19,7 +19,10 @@ line: >- # one sentence under the title
   read as where the work started.
 questions: # for the crit; the page never shows them
   - What does a step's prompt open on now, and where did its instruction sit before?
-claims: [step, route] # supporting claims, drawn as rows: step/ and route/ beside this file
+claims: # supporting claims, drawn as rows: step/ and route/ beside this file
+  - step
+  - section: After the turn # optional: a heading over the rows listed after it
+  - route
 ---
 
 ```yaml shift

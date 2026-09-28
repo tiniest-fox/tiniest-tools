@@ -1,23 +1,21 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Locator, Page as Tab } from 'playwright'
+import type { Page as Tab } from 'playwright'
 import { PAGE_ASSETS } from '../html/page.ts'
 import type { Page, View } from '../view/model.ts'
-import { TOP } from '../view/model.ts'
 import type { DefectKind, Found } from './defects.ts'
 import { readFound } from './defects.ts'
 import { launch } from './launch.ts'
 
 /*
  * `walkdown audit`: a built page opened headless at desk width, every claim page in it
- * visited — the top page, then each drawer in the view model's order — and on each one the
- * leaves shown, the probe run and every figure screenshotted.
+ * visited — the top page, then each page under it in the view model's order — and on each
+ * one the leaves shown, the probe run and every figure screenshotted.
  *
- * The walk follows the view model's page tree and clicks the page's own rows, rather than
- * crawling the DOM: the tree says what opens from where, and a crawl would have to guess
- * which buttons are rows. The pages come parent first, depth first, so the next page's
- * parent is always on the stack of drawers the last one left open.
+ * The walk takes its pages from the view model and opens each by its address, rather than
+ * crawling the DOM: every page has one, so nothing is clicked to reach it, and a crawl
+ * would have to guess which buttons are rows.
  */
 
 /** Desk width, as the page is designed at. A phone pass is not asked for. */
@@ -63,12 +61,11 @@ export function readProbe(file: string = PROBE): string {
   return fs.readFileSync(file, 'utf8')
 }
 
-/** A CSS attribute value, quoted. */
-const quoted = (s: string): string => `"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`
-
-/** The element a claim page is drawn in: `main` for the top page, its drawer otherwise. */
-export const containerOf = (id: string): string =>
-  id === TOP ? 'main' : `[data-drawer=${quoted(id)}]`
+/**
+ * The element every claim page is drawn in. A page replaces the one before it in `main`,
+ * and the outline beside it holds no figure.
+ */
+export const PAGE_ROOT = 'main'
 
 /**
  * `f` over `items` one at a time, in order. A browser walk is sequential by nature, since
@@ -109,62 +106,18 @@ async function settle(tab: Tab): Promise<void> {
 }
 
 /**
- * Picks each lens in turn until `way` is drawn. A flow's column leaves out the steps the
- * picked lens does not light, so a step only another lens holds is reached by picking it.
+ * Opens a page by its address, as a reader following a link does: the top page has none,
+ * and every other page is `#` and its claim's id. The page it draws says which it is by
+ * `data-page`, so the walk waits for that rather than for time.
  */
-async function pickUntil(lenses: Locator, way: Locator, j = 0): Promise<void> {
-  if ((await way.count()) > 0 || j >= (await lenses.count())) return
-  await lenses.nth(j).dispatchEvent('click')
-  await pickUntil(lenses, way, j + 1)
+async function open(tab: Tab, page: Page): Promise<void> {
+  const hash = page.kind === 'top' ? '' : `#${encodeURIComponent(page.id)}`
+  await tab.evaluate(`location.hash = ${JSON.stringify(hash)}`)
+  await tab.locator(`${PAGE_ROOT} [data-page=${quoted(page.id)}]`).waitFor()
 }
 
-/**
- * Opens a page this tab already shows the parent of, by clicking its row there, or the
- * label step that opens it, which is the only way in to a claim a label names.
- */
-async function clickInto(tab: Tab, parent: string, page: Page): Promise<void> {
-  const claim = quoted(page.address)
-  const root = tab.locator(containerOf(parent))
-  const way = root
-    .locator(
-      `:is(:is([data-row=${claim}], article[data-step=${claim}]) > button, button[data-opens=${quoted(page.id)}])`,
-    )
-    .first()
-  await pickUntil(root.locator('[data-lenses] > button'), way)
-  await way.click()
-  await tab.locator(containerOf(page.id)).waitFor()
-}
-
-/**
- * Opens `page` from wherever the last one left the stack: back down to its parent by the
- * parent's spine, then its row. A spine the layout dropped means starting from the top.
- */
-async function open(tab: Tab, pages: ReadonlyMap<string, Page>, stack: string[], page: Page) {
-  const parent = page.parent?.page ?? TOP
-  const level = stack.indexOf(parent)
-  const spine = tab.locator(`[data-spine="${level}"]`)
-  if (level >= 0 && level < stack.length - 1 && (await spine.count()) > 0) {
-    await spine.click()
-    stack.splice(level + 1)
-  } else if (level < 0 || level < stack.length - 1) {
-    await tab.reload()
-    stack.splice(1)
-    await inTurn(chainOf(pages, parent).slice(1), async (up) => {
-      await clickInto(tab, stack.at(-1) ?? TOP, up)
-      stack.push(up.id)
-    })
-  }
-  await clickInto(tab, parent, page)
-  stack.push(page.id)
-}
-
-function chainOf(pages: ReadonlyMap<string, Page>, id: string): Page[] {
-  const out: Page[] = []
-  for (let at = pages.get(id); at !== undefined; at = pages.get(at.parent?.page ?? '')) {
-    out.unshift(at)
-  }
-  return out
-}
+/** A CSS attribute value, quoted. */
+const quoted = (s: string): string => `"${s.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`
 
 /**
  * Shows every leaf's markdown in place: a leaf's row opens nothing, but what it shows is
@@ -245,11 +198,9 @@ export async function auditPage(html: string, view: View, out: string): Promise<
     // Before the page's own script, on every load: a reload starts the walk over.
     await tab.addInitScript({ content: script })
     await tab.goto(pathToFileURL(html).href)
-    const pages = new Map(view.pages.map((p) => [p.id, p]))
-    const stack = [TOP]
     const each = await inTurn(view.pages, async (page, n) => {
-      if (page.id !== TOP) await open(tab, pages, stack, page)
-      const root = containerOf(page.id)
+      await open(tab, page)
+      const root = PAGE_ROOT
       await showLeaves(tab, root)
       await settle(tab)
       const found = await probe(tab, root)

@@ -6,7 +6,7 @@ import { hunksOf } from '../src/git/hunks.ts'
 import { PKG_ROOT } from '../src/lib/paths.ts'
 import { readEmbedded } from '../src/record/embed.ts'
 import { loadRecord } from '../src/record/load.ts'
-import type { BodyBlock, FlowView, View } from '../src/view/model.ts'
+import type { BodyBlock, FlowView, OutlineNode, View } from '../src/view/model.ts'
 import { buildView } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseClaim } from './support.ts'
@@ -17,6 +17,7 @@ import {
   fixtureRepo,
   minimalRecord,
   page,
+  topPage,
   tmpDir,
   writeRecord,
   ZERO_SHA,
@@ -100,7 +101,7 @@ describe('the view model', () => {
     assert.ok(renderText(view).includes(`\ncommit ${ZERO_SHA}\n`))
   })
 
-  it('draws #78’s top page as the headline shift, three rows that open drawers and a leaf', () => {
+  it('draws #78’s top page as the headline shift, three rows that open pages and a leaf', () => {
     const top = at(view78().pages, 0)
     assert.equal(top.kind, 'top')
     assert.equal(top.address, 'orkestra-ts-78')
@@ -114,7 +115,7 @@ describe('the view model', () => {
     assert.equal(top.flowed, false)
     assert.deepEqual(
       top.rows.map((r) => r.opens),
-      ['drawer:change-1', 'drawer:change-2', 'drawer:walkthrough', null],
+      ['change-1', 'change-2', 'walkthrough', null],
     )
     assert.equal(at(top.rows, 3).id, 'i.client')
   })
@@ -126,7 +127,7 @@ describe('the view model', () => {
       ['change-2', ['created', 'intent', 'names', 'names.break'], ['change-2.surfaces']],
       ['walkthrough', ['m.first', 'm.composer', 'm.later', 'm.words'], []],
     ] as const) {
-      const flow = flowOn(view, `drawer:${id}`)
+      const flow = flowOn(view, id)
       assert.equal(flow.shape, 'rail', id)
       assert.deepEqual(
         flow.steps.map((s) => [s.id, s.n]),
@@ -134,17 +135,13 @@ describe('the view model', () => {
         id,
       )
       assert.deepEqual(
-        page(view, `drawer:${id}`).rows.map((r) => r.id),
+        page(view, id).rows.map((r) => r.id),
         outside,
         id,
       )
-      assert.equal(page(view, `drawer:${id}`).flowed, true)
+      assert.equal(page(view, id).flowed, true)
     }
-    assert.deepEqual(page(view, 'drawer:walkthrough').body.map(kindOf), [
-      'markdown',
-      'table',
-      'flow',
-    ])
+    assert.deepEqual(page(view, 'walkthrough').body.map(kindOf), ['markdown', 'table', 'flow'])
   })
 
   it('keeps every block of #78 that has a page: four markdown, five tables, sixteen excerpts, four before-afters, three shifts, three flows', () => {
@@ -165,20 +162,23 @@ describe('the view model', () => {
 
   it('opens the surfaces claim on its exposes table and the change’s headline', () => {
     for (const id of ['change-1.surfaces', 'change-2.surfaces']) {
-      const body = page(view78(), `drawer:${id}`).body
+      const body = page(view78(), id).body
       assert.deepEqual(body.map(kindOf), ['table', 'shift'], id)
     }
-    const names = at(page(view78(), 'drawer:names').body, 0)
+    const names = at(page(view78(), 'names').body, 0)
     assert.ok(names.kind === 'figure' && names.figure.type === 'table')
     assert.equal(names.figure.caption, 'The headings, and which one each is not.')
   })
 
-  it('links a drawer to the page it opens from, and carries the row that opens it', () => {
-    const step = page(view78(), 'drawer:step')
-    assert.equal(step.kind, 'drawer')
+  it('puts a page under its parent in the claim tree, and carries the row that opens it', () => {
+    const step = page(view78(), 'step')
+    assert.equal(step.kind, 'claim')
     assert.equal(step.level, 2)
-    assert.equal(step.parent?.page, 'drawer:change-1')
-    assert.equal(page(view78(), 'drawer:change-1').parent?.title, TITLE_78)
+    assert.deepEqual(
+      step.trail.map((l) => l.page),
+      ['orkestra-ts-78', 'change-1'],
+    )
+    assert.equal(page(view78(), 'change-1').trail.at(-1)?.title, TITLE_78)
     assert.deepEqual(step.row?.claims, [
       { kind: 'tradeoff', count: 1 },
       { kind: 'open', count: 1 },
@@ -198,15 +198,15 @@ describe('the view model', () => {
 
   it('walks prev and next through the flow’s steps, then the rows outside it', () => {
     const view = view78()
-    assert.equal(page(view, 'drawer:plan').prev, null)
-    assert.equal(page(view, 'drawer:step').next?.page, 'drawer:change-1.surfaces')
-    assert.equal(page(view, 'drawer:change-1.surfaces').prev?.page, 'drawer:step')
-    assert.equal(page(view, 'drawer:m.later').next?.page, 'drawer:m.words')
-    assert.equal(page(view, 'drawer:m.words').next, null)
+    assert.equal(page(view, 'plan').prev, null)
+    assert.equal(page(view, 'step').next?.page, 'change-1.surfaces')
+    assert.equal(page(view, 'change-1.surfaces').prev?.page, 'step')
+    assert.equal(page(view, 'm.later').next?.page, 'm.words')
+    assert.equal(page(view, 'm.words').next, null)
   })
 
   it('draws a typed claim as a row among its siblings, in the order written', () => {
-    const lead = page(view78(), 'drawer:step.lead')
+    const lead = page(view78(), 'step.lead')
     assert.deepEqual(
       lead.rows.map((r) => [r.id, r.kind]),
       [
@@ -216,29 +216,29 @@ describe('the view model', () => {
         ['w.shape', 'risk'],
       ],
     )
-    const measured = page(view78(), 'drawer:m.words')
+    const measured = page(view78(), 'm.words')
     assert.equal(measured.claimKind, 'measured')
     assert.equal(measured.row?.kind, 'measured')
   })
 
   it('shows a leaf’s markdown in place, and gives a leaf no page', () => {
     const view = view78()
-    const leaf = at(page(view, 'drawer:step.lead').rows, 0)
+    const leaf = at(page(view, 'step.lead').rows, 0)
     assert.equal(leaf.opens, null)
     assert.ok(
       leaf.shows?.startsWith('Move the instruction to line 1') === true,
       leaf.shows ?? 'null',
     )
-    assert.ok(!view.pages.some((p) => p.id === 'drawer:d.order'))
-    // One hunk or one supporting claim is enough to make a claim open a drawer.
-    const opens = page(view, 'drawer:step').rows.map((r) => [r.id, r.opens])
+    assert.ok(!view.pages.some((p) => p.id === 'd.order'))
+    // One hunk or one supporting claim is enough to give a claim a page.
+    const opens = page(view, 'step').rows.map((r) => [r.id, r.opens])
     assert.deepEqual(opens, [
-      ['step.lead', 'drawer:step.lead'],
-      ['step.notes', 'drawer:step.notes'],
+      ['step.lead', 'step.lead'],
+      ['step.notes', 'step.notes'],
       ['i.words', null],
     ])
     // A leaf of a title and a line has nothing to show.
-    const inert = page(invented(), 'drawer:route.decide').rows.find((r) => r.id === 'd.skip')
+    const inert = page(invented(), 'route.decide').rows.find((r) => r.id === 'd.skip')
     assert.deepEqual([inert?.opens, inert?.shows], [null, null])
   })
 
@@ -252,7 +252,7 @@ describe('the view model', () => {
         ],
       }),
     )
-    const [bare, said] = page(view, 'top').rows
+    const [bare, said] = topPage(view).rows
     assert.deepEqual([bare?.line, bare?.kind, bare?.opens, bare?.shows], [null, 'risk', null, null])
     assert.deepEqual([said?.line, said?.shows], [null, 'Shown in place.'])
     const text = renderText(view)
@@ -260,25 +260,25 @@ describe('the view model', () => {
     assert.ok(text.includes('\n  · said  Said more  ⌄ shows in place\n'), text)
   })
 
-  it('opens a drawer for every claim below the central one that is not a leaf, at any depth', () => {
+  it('gives a page to every claim below the central one that is not a leaf, at any depth', () => {
     const loaded = loadRecord(
       writeRecord(tmpDir('deep'), { ...minimalRecord(ZERO_SHA), claims: [chain(7)] }),
     )
     assert.ok(loaded.ok)
     const view = buildView(loaded.record, null, Object.fromEntries(loaded.payloads))
     assert.deepEqual(
-      view.pages.map((p) => [p.id, p.level, p.parent?.page ?? null]),
+      view.pages.map((p) => [p.id, p.level, p.trail.at(-1)?.page ?? null]),
       [
-        ['top', 0, null],
-        ['drawer:l1', 1, 'top'],
-        ['drawer:l2', 2, 'drawer:l1'],
-        ['drawer:l3', 3, 'drawer:l2'],
-        ['drawer:l4', 4, 'drawer:l3'],
-        ['drawer:l5', 5, 'drawer:l4'],
-        ['drawer:l6', 6, 'drawer:l5'],
+        ['r', 0, null],
+        ['l1', 1, 'r'],
+        ['l2', 2, 'l1'],
+        ['l3', 3, 'l2'],
+        ['l4', 4, 'l3'],
+        ['l5', 5, 'l4'],
+        ['l6', 6, 'l5'],
       ],
     )
-    assert.equal(at(page(view, 'drawer:l6').rows, 0).opens, null)
+    assert.equal(at(page(view, 'l6').rows, 0).opens, null)
   })
 
   it('folds code by file with counts over the lines shown, numbered per column', () => {
@@ -298,7 +298,7 @@ describe('the view model', () => {
       hunksOf(repo, commit).hunks,
       Object.fromEntries(loaded.payloads),
     )
-    const x = page(view, 'drawer:x')
+    const x = page(view, 'x')
     assert.deepEqual(
       x.files.map((f) => [f.path, f.counts]),
       [
@@ -318,7 +318,7 @@ describe('the view model', () => {
         ['added', null, 31],
       ],
     )
-    const whole = at(page(view, 'drawer:y').files, 0).hunks[0]
+    const whole = at(page(view, 'y').files, 0).hunks[0]
     assert.ok(whole?.state === 'read')
     assert.deepEqual(
       whole.runs.flat().map((l) => [l.old, l.new]),
@@ -334,7 +334,7 @@ describe('the view model', () => {
       ],
     )
     const bare = buildView(loaded.record, null, Object.fromEntries(loaded.payloads))
-    assert.deepEqual(page(bare, 'drawer:x').files.at(0), {
+    assert.deepEqual(page(bare, 'x').files.at(0), {
       path: 'a.txt',
       counts: undefined,
       hunks: [
@@ -347,7 +347,7 @@ describe('the view model', () => {
 
 describe('the view model, on a branching flow', () => {
   it('puts steps in reading order by rank, ties in the order written, and numbers them', () => {
-    const flow = flowOn(invented(), 'drawer:route')
+    const flow = flowOn(invented(), 'route')
     assert.equal(flow.shape, 'split')
     assert.deepEqual(
       flow.steps.map((s) => [s.n, s.id, s.rank]),
@@ -366,7 +366,7 @@ describe('the view model, on a branching flow', () => {
   })
 
   it('marks the hop back to an earlier step as a loop, and labels each branch', () => {
-    const flow = flowOn(invented(), 'drawer:route')
+    const flow = flowOn(invented(), 'route')
     assert.deepEqual(
       flow.hops.filter((h) => h.back).map((h) => [h.from, h.to, h.label]),
       [['route.answer', 'route.turn', 'next turn']],
@@ -392,7 +392,7 @@ describe('the view model, on a branching flow', () => {
 
   it('draws a fork that joins again as Split, with the claim outside it after', () => {
     const view = invented()
-    const gate = flowOn(view, 'drawer:route.gate')
+    const gate = flowOn(view, 'route.gate')
     assert.equal(gate.shape, 'split')
     assert.deepEqual(
       gate.steps.map((s) => [s.id, s.n]),
@@ -406,17 +406,17 @@ describe('the view model, on a branching flow', () => {
     )
     assert.equal(gate.numbered, 4)
     assert.deepEqual(
-      page(view, 'drawer:route.gate').rows.map((r) => r.id),
+      page(view, 'route.gate').rows.map((r) => r.id),
       ['gate.audit', 'dr.gate'],
     )
   })
 
   it('walks prev and next in reading order, past the loop and the leaves, then through the rows outside', () => {
     const view = invented()
-    assert.equal(page(view, 'drawer:route.answer').prev?.page, 'drawer:route.turn')
-    assert.equal(page(view, 'drawer:route.answer').next?.page, 'drawer:route.decide')
-    assert.equal(page(view, 'drawer:route.gate').next?.page, 'drawer:route.log')
-    assert.equal(page(view, 'drawer:route.log').next, null)
+    assert.equal(page(view, 'route.answer').prev?.page, 'route.turn')
+    assert.equal(page(view, 'route.answer').next?.page, 'route.decide')
+    assert.equal(page(view, 'route.gate').next?.page, 'route.log')
+    assert.equal(page(view, 'route.log').next, null)
   })
 })
 
@@ -429,7 +429,7 @@ const out = (to: string, label?: string) => ({
 
 describe('the view model, on a fan and label steps', () => {
   it('draws a start with a hop to every other step as a fan, readers in the order written', () => {
-    const fan = flowOn(invented(), 'drawer:readers')
+    const fan = flowOn(invented(), 'readers')
     assert.equal(fan.shape, 'fan')
     assert.deepEqual(
       fan.steps.map((s) => s.id),
@@ -458,7 +458,7 @@ describe('the view model, on a fan and label steps', () => {
           },
         ],
       })
-      return flowOn(viewOf(folder), 'drawer:f').shape
+      return flowOn(viewOf(folder), 'f').shape
     }
     assert.equal(shape([out('a'), out('b')]), 'fan')
     assert.equal(shape([out('a', 'yes'), out('b')]), 'split')
@@ -468,26 +468,26 @@ describe('the view model, on a fan and label steps', () => {
 
   it('puts a label’s claim in the flow, in reading order, and opens it from the label', () => {
     const view = invented()
-    const flow = flowOn(view, 'drawer:envelope')
+    const flow = flowOn(view, 'envelope')
     assert.equal(flow.shape, 'rail')
     assert.deepEqual(flow.steps[0]?.label, {
       text: 'the agent’s output',
       where: null,
       claim: 'envelope.read',
-      opens: 'drawer:envelope.read',
+      opens: 'envelope.read',
     })
     assert.deepEqual(
       flow.steps.map((s) => s.n),
       [null, 1],
     )
-    assert.deepEqual(page(view, 'drawer:envelope').rows, [])
-    assert.equal(page(view, 'drawer:envelope.read').row?.id, 'envelope.read')
+    assert.deepEqual(page(view, 'envelope').rows, [])
+    assert.equal(page(view, 'envelope.read').row?.id, 'envelope.read')
   })
 })
 
 describe('the view model, on spans', () => {
   it('gives each span its steps in reading order and its depth, outermost first', () => {
-    const flow = flowOn(invented(), 'drawer:route')
+    const flow = flowOn(invented(), 'route')
     assert.deepEqual(
       flow.spans.map((sp) => [sp.name, sp.line, sp.depth, sp.steps.length]),
       [
@@ -521,7 +521,7 @@ describe('the view model, on spans', () => {
         },
       ],
     })
-    const flow = flowOn(viewOf(folder), 'drawer:f')
+    const flow = flowOn(viewOf(folder), 'f')
     assert.equal(flow.shape, 'split')
     assert.deepEqual(
       flow.spans.map((sp) => [sp.name, sp.depth, sp.steps]),
@@ -533,12 +533,80 @@ describe('the view model, on spans', () => {
   })
 })
 
+/** An outline as lines, `depth:page`, with a section as `depth:— heading` before its node. */
+const outlineLines = (n: OutlineNode, depth = 0): string[] => [
+  ...(n.section === null ? [] : [`${depth}:— ${n.section}`]),
+  `${depth}:${n.page}`,
+  ...n.children.flatMap((c) => outlineLines(c, depth + 1)),
+]
+
+const outlinePages = (n: OutlineNode): string[] => [n.page, ...n.children.flatMap(outlinePages)]
+
+describe('the outline, sections and context', () => {
+  it('builds the outline from the pages alone, leaves out, the top page’s sections among them', () => {
+    assert.deepEqual(outlineLines(invented().outline), [
+      '0:orkestra-ts-91',
+      '1:envelope',
+      '2:envelope.read',
+      '1:route',
+      '2:route.turn',
+      '2:route.answer',
+      '2:route.decide',
+      '2:route.gate',
+      '2:route.log',
+      // `stored`, the first row under it, is a leaf; the heading labels the next with a page.
+      '1:— What stays and what breaks',
+      '1:readers',
+    ])
+    const pages = new Set(invented().pages.map((p) => p.id))
+    assert.deepEqual(new Set(outlinePages(invented().outline)), pages)
+  })
+
+  it('heads a page’s rows by its sections, and carries where each claim runs', () => {
+    const view = invented()
+    assert.deepEqual(topPage(view).sections, [
+      { heading: 'What stays and what breaks', first: 'stored' },
+    ])
+    const route = page(view, 'route')
+    assert.deepEqual(route.sections, [{ heading: 'On every hop', first: 'route.log' }])
+    assert.deepEqual(route.context, [
+      'a step finishing a turn',
+      'choosing where the step goes next',
+    ])
+    assert.deepEqual(at(topPage(view).rows, 1).context, route.context)
+    assert.deepEqual(topPage(view).context, ['a step finishing a turn'])
+    assert.deepEqual(page(view, 'envelope').context, [])
+  })
+
+  it('heads the first row of a section, past the flow steps listed under it', () => {
+    const folder = writeRecord(tmpDir('sections'), {
+      ...minimalRecord(ZERO_SHA),
+      claims: [
+        {
+          id: 'f',
+          title: 'A flow',
+          line: 'Steps.',
+          body: [{ type: 'flow', steps: ['a', 'b'] }],
+          sections: [{ heading: 'Outside', at: 1 }],
+          claims: ['a', 'b', 'c'].map((id) => ({ id, title: id, line: id })),
+        },
+      ],
+    })
+    const f = page(viewOf(folder), 'f')
+    assert.deepEqual(
+      f.rows.map((r) => r.id),
+      ['c'],
+    )
+    assert.deepEqual(f.sections, [{ heading: 'Outside', first: 'c' }])
+  })
+})
+
 describe('read', () => {
   it('prints the header on the top page: the strip over the title, the rows under its line', () => {
     const text = renderText(view78())
     assert.ok(
       text.includes(
-        `════ TOP PAGE  orkestra-ts-78  [top]  level 0\nBUG FIX · PR #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78> · commit 291b2ff (291b2ffe9919e661da2b06ae1240ef0555499e7d)\n${TITLE_78}\n`,
+        `════ TOP PAGE  orkestra-ts-78  [orkestra-ts-78]  level 0\nBUG FIX · PR #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78> · commit 291b2ff (291b2ffe9919e661da2b06ae1240ef0555499e7d)\n${TITLE_78}\n`,
       ),
       text,
     )
@@ -566,13 +634,13 @@ describe('read', () => {
     )
   })
 
-  it('prints every page with its level, what it opens from and its neighbours', () => {
+  it('prints every page with its level, its neighbours and its trail down the claim tree', () => {
     const text = renderText(view78())
     const headers = text.split('\n').filter((l) => l.startsWith('════'))
-    assert.equal(at(headers, 0), '════ TOP PAGE  orkestra-ts-78  [top]  level 0')
+    assert.equal(at(headers, 0), '════ TOP PAGE  orkestra-ts-78  [orkestra-ts-78]  level 0')
     assert.ok(
-      headers.includes(
-        '════ DRAWER  intent  [drawer:intent]  level 2 · opens from [drawer:change-2] · ← previous [drawer:created] · next → [drawer:names]',
+      text.includes(
+        '════ PAGE  intent  [intent]  level 2 · ← previous [created] · next → [names]\ntrail: orkestra-ts-78 › change-2 › intent\n',
       ),
     )
     assert.equal(headers.length, 24)
@@ -583,7 +651,7 @@ describe('read', () => {
 
   it('prints the top page’s markdown, then its rows, with a leaf’s markdown under its row', () => {
     const text = renderText(view78())
-    const top = text.slice(0, text.indexOf('════ DRAWER'))
+    const top = text.slice(0, text.indexOf('════ PAGE'))
     assert.ok(top.includes("Shift\n  before\n    A step's prompt opened on `# The request`"), top)
     assert.ok(!text.includes('**Before.**') && !text.includes('**After.**'))
     assert.ok(top.includes('Claims · 4\n  · change-1  The step prompt opens'), top)
@@ -604,7 +672,7 @@ describe('read', () => {
       text,
     )
     assert.ok(
-      text.includes('(⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 5 plain claims)  → opens [drawer:step]'),
+      text.includes('(⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 5 plain claims)  → opens [step]'),
     )
     assert.ok(text.includes('Not in the flow · 1\n  · change-1.surfaces  '))
     assert.ok(
@@ -630,7 +698,7 @@ describe('read', () => {
     assert.ok(text.includes('  · ✕ BREAKING · readers.notify  The notifier'))
     assert.ok(
       text.includes(
-        'Flow · 1 step · 1 label · a straight line, drawn as Rail\n  START → the agent’s output\n  Label  the agent’s output  → opens [drawer:envelope.read]\n    → step 1  envelope.none\n',
+        'Flow · 1 step · 1 label · a straight line, drawn as Rail\n  START → the agent’s output\n  Label  the agent’s output  → opens [envelope.read]\n    → step 1  envelope.none\n',
       ),
     )
     assert.ok(text.includes('  Label  the filed document\n    → step 1  gate.checks\n'))
@@ -642,7 +710,7 @@ describe('read', () => {
     assert.ok(text.includes('  │ Step 4 of 9  via questions  route.questions  Questions stop'))
     assert.ok(text.includes('  │ │   ↺ back to step 1  route.turn  (next turn)\n'))
     assert.ok(text.includes('  │ │   → step 8  route.gate  (skip)\n'))
-    assert.ok(text.includes('Not in the flow · 2\n  · route.log  '))
+    assert.ok(text.includes('Not in the flow · 2\n── On every hop\n  · route.log  '))
   })
 
   it('prints a typed claim’s kind on its row and over its page', () => {
@@ -653,7 +721,12 @@ describe('read', () => {
       ),
     )
     assert.ok(text.includes('  Step 4 of 4  ✕ BREAKING · names.break  Anything that reads'))
-    assert.ok(text.includes('[drawer:m.later]\n↩ back to: One real trak'), text)
+    assert.ok(
+      text.includes(
+        '[m.later]  level 2 · ← previous [m.composer] · next → [m.words]\ntrail: orkestra-ts-78 › walkthrough › m.later\n',
+      ),
+      text,
+    )
     assert.ok(text.includes('\n≡ MEASURED\nThe instruction moved to word 1 in all three prompts\n'))
   })
 
@@ -690,9 +763,7 @@ describe('read', () => {
     assert.ok(text.includes('  how: From:\n\n       - a run\n'), text)
     assert.ok(text.includes('  · l.a  A  ⌄ shows in place\n    — First:\n\n      - one\n'), text)
     // The row keeps its evidence and its click on its own line, above the line it hangs.
-    assert.ok(
-      text.includes('  · l  Lists  (1 plain claim)  → opens [drawer:l]\n    — Two readers:\n'),
-    )
+    assert.ok(text.includes('  · l  Lists  (1 plain claim)  → opens [l]\n    — Two readers:\n'))
   })
 
   it('prints a reference as its words and the page a click on it opens', () => {
@@ -715,14 +786,14 @@ describe('read', () => {
       ],
     })
     const text = renderText(viewOf(folder))
-    assert.ok(text.includes('\nStarts at the first claim [→ drawer:one].\n'), text)
+    assert.ok(text.includes('\nStarts at the first claim [→ one].\n'), text)
     // A leaf has no page, so a reference to it opens the page its row is on.
-    assert.ok(text.includes('Beside the risk [→ drawer:one] and the top [→ top].'), text)
+    assert.ok(text.includes('Beside the risk [→ one] and the top [→ r].'), text)
     assert.ok(
-      text.includes('Across to step b [→ drawer:two.a], not `[code](#two)`; gone opens nothing.'),
+      text.includes('Across to step b [→ two.a], not `[code](#two)`; gone opens nothing.'),
       text,
     )
-    assert.ok(text.includes('  | two [→ drawer:two] |'), text)
+    assert.ok(text.includes('  | two [→ two] |'), text)
   })
 
   it('prints folded files by id without a repository, and their counts and numbered lines with one', () => {

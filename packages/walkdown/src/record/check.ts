@@ -57,6 +57,7 @@ export function structural(loaded: Loaded): Problem[] {
       if (problem !== null) problems.push(error(place(fields), problem))
     }
     problems.push(...snippets(claim, place))
+    problems.push(...sections(claim, place))
   }
 
   problems.push(...deadRefs(markdownOfHeader(root), ids, (fields) => placeOf(sources, '', fields)))
@@ -178,6 +179,36 @@ function snippets(claim: Claim, place: PlaceIn): Problem[] {
     }
   }
   return out
+}
+
+/**
+ * A section heads the rows listed after it, up to the next section, so one with no row
+ * among them would be a heading over nothing: a flow's steps and a snippet's annotations
+ * are drawn in the body, not as rows. Placed at the marker in the header, whose place
+ * counts the markers before it as well as the claims.
+ */
+function sections(claim: Claim, place: PlaceIn): Problem[] {
+  const drawn = new Set([...flowClaims(claim), ...annotatedClaims(claim)])
+  const claims = claim.claims ?? []
+  const marks = claim.sections ?? []
+  return marks.flatMap((mark, k) => {
+    const under = claims.slice(mark.at, marks[k + 1]?.at ?? claims.length)
+    if (under.some((c) => !drawn.has(c.id))) return []
+    const why =
+      under.length === 0
+        ? 'no claim is listed under it'
+        : 'the claims under it are drawn in the body, as flow steps or annotations, not as rows'
+    return [error(place(['claims', mark.at + k]), `section "${mark.heading}" heads no row: ${why}`)]
+  })
+}
+
+/** The claims a claim's snippets annotate, drawn beside the code rather than as rows. */
+function annotatedClaims(claim: Claim): string[] {
+  return (claim.body ?? []).flatMap((block) =>
+    typeof block === 'string' || block.type !== 'snippet'
+      ? []
+      : (block.annotations ?? []).map((n) => n.claim),
+  )
 }
 
 /**

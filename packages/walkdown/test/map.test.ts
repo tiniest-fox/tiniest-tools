@@ -52,6 +52,7 @@ function invented(
       row: {
         id,
         kind: null,
+        context: [],
         title: id,
         line: '',
         claims: [],
@@ -71,7 +72,7 @@ function invented(
 
 describe('Split’s map', () => {
   it('fans a fork out across lanes and keeps the steps outside it on the centred main line', () => {
-    const map = layoutMap(flowOf('drawer:route'))
+    const map = layoutMap(flowOf('route'))
     const at = new Map(map.stations.map((s) => [s.id, s]))
     assert.deepEqual(
       ['route.artifact', 'route.questions', 'route.stuck'].map((id) => at.get(id)?.lane),
@@ -85,14 +86,14 @@ describe('Split’s map', () => {
   })
 
   it('draws a label step as a station with no number, titled by its words', () => {
-    const map = layoutMap(flowOf('drawer:route.gate'))
+    const map = layoutMap(flowOf('route.gate'))
     const label = map.stations.find((s) => s.id === 'the filed document')
     assert.deepEqual([label?.n, label?.title, label?.rank], [null, 'the filed document', 0])
     assert.equal(map.stations.find((s) => s.id === 'gate.checks')?.n, 1)
   })
 
   it('runs the loop up the left edge, dashed, and makes room for it and its label', () => {
-    const map = layoutMap(flowOf('drawer:route'))
+    const map = layoutMap(flowOf('route'))
     const loops = map.wires.filter((w) => w.back)
     assert.deepEqual(
       loops.map((w) => [w.from, w.to, w.label]),
@@ -185,7 +186,7 @@ describe('Split’s map', () => {
   })
 
   it('draws one arrowhead where hops join', () => {
-    const map = layoutMap(flowOf('drawer:route.gate'))
+    const map = layoutMap(flowOf('route.gate'))
     const into = map.wires.filter((w) => w.to === 'gate.close')
     assert.equal(into.length, 2)
     assert.equal(new Set(into.map((w) => w.end)).size, 1)
@@ -277,7 +278,7 @@ describe('Split’s map', () => {
   })
 
   it('leaves a map with no spans as it was', () => {
-    const map = layoutMap(flowOf('drawer:route.gate'))
+    const map = layoutMap(flowOf('route.gate'))
     assert.deepEqual(map.frames, [])
     assert.equal(map.stations.find((s) => s.id === 'the filed document')?.y, 0)
     const ranks = Math.max(...map.stations.map((s) => s.rank)) + 1
@@ -285,13 +286,13 @@ describe('Split’s map', () => {
   })
 
   it('shrinks the pinned window to a short map', () => {
-    const gate = layoutMap(flowOf('drawer:route.gate'))
+    const gate = layoutMap(flowOf('route.gate'))
     assert.equal(pinnedHeight(gate, 900), gate.h + 2 * PAN_BUFFER)
     assert.equal(pinnedHeight(gate, 100), 100)
   })
 
   it('stops a drag 24px past the map’s edge, and centres an axis the map fits along', () => {
-    const map = layoutMap(flowOf('drawer:route'))
+    const map = layoutMap(flowOf('route'))
     const { fitsX, fitsY, bound } = panBounds(map, 420, 400)
     assert.equal(fitsX, false)
     assert.equal(fitsY, false)
@@ -302,7 +303,7 @@ describe('Split’s map', () => {
       x: 420 - map.w - PAN_BUFFER,
       y: 400 - map.h - PAN_BUFFER,
     })
-    const gate = layoutMap(flowOf('drawer:route.gate'))
+    const gate = layoutMap(flowOf('route.gate'))
     const roomy = panBounds(gate, 800, 800)
     assert.ok(roomy.fitsX && roomy.fitsY)
     assert.deepEqual(roomy.bound({ x: 0, y: 0 }), roomy.bound({ x: 300, y: -300 }))

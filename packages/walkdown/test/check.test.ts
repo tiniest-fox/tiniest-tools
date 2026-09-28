@@ -424,6 +424,77 @@ describe('check, on the folder', () => {
       'two/index.md:4  claims[3]: "two.a" is already listed, at claims[0]',
     ])
   })
+
+  it('refuses `glossary` and `files` as ids: they are the addresses of the page’s own pages', () => {
+    const folder = withRecord(() => {})
+    rewrite(
+      folder,
+      'two/index.md',
+      '---\ntitle: t\nline: t\nclaims: [two.a, glossary, files]\n---\n',
+    )
+    assert.deepEqual(messages(folder), [
+      "two/index.md:4  claims[1]: `#glossary` is the address of the page's own glossary page; no claim can be called that",
+      "two/index.md:4  claims[2]: `#files` is the address of the page's own files page; no claim can be called that",
+    ])
+  })
+})
+
+describe('check, on sections and context', () => {
+  it('accepts sections over rows and context on any claim, the central claim included', () => {
+    const folder = withRecord((r) => {
+      r.context = ['a sync', 'a check']
+      r.sections = [{ heading: 'Second', at: 1 }]
+      const one = at(r.claims, 0)
+      one.context = ['a sync']
+      one.sections = [{ heading: 'Risks', at: 1 }]
+    })
+    assert.deepEqual(messages(folder), [])
+    const loaded = loadRecord(folder)
+    assert.ok(loaded.ok)
+    assert.deepEqual(loaded.record.context, ['a sync', 'a check'])
+    assert.deepEqual(loaded.record.sections, [{ heading: 'Second', at: 1 }])
+    assert.deepEqual(at(loaded.record.claims, 0).sections, [{ heading: 'Risks', at: 1 }])
+  })
+
+  it('refuses a section with no row under it, at the marker, flow steps being no rows', () => {
+    const folder = withRecord((r) => {
+      r.sections = [
+        { heading: 'Empty', at: 0 },
+        { heading: 'Also first', at: 0 },
+        { heading: 'Last', at: 3 },
+      ]
+      r.claims.push({
+        ...flowing({ steps: ['a', 'b'] }),
+        sections: [
+          { heading: 'Steps', at: 0 },
+          { heading: 'Rest', at: 2 },
+        ],
+      })
+    })
+    assert.deepEqual(messages(folder), [
+      'index.md:11  claims[0]: section "Empty" heads no row: no claim is listed under it',
+      'index.md:16  claims[5]: section "Last" heads no row: no claim is listed under it',
+      'f/index.md:5  claims[0]: section "Steps" heads no row: the claims under it are drawn in the body, as flow steps or annotations, not as rows',
+    ])
+  })
+
+  it('refuses context that is not a list of words, and an empty section', () => {
+    const folder = withRecord(() => {})
+    rewrite(
+      folder,
+      'two/index.md',
+      '---\ncontext: a sync\ntitle: t\nline: t\nclaims: [two.a, section: ""]\n---\n',
+    )
+    const said = messages(folder)
+    assert.ok(
+      said.some((m) => m.startsWith('two/index.md:2  context: ')),
+      said.join('\n'),
+    )
+    assert.ok(
+      said.some((m) => m.startsWith('two/index.md:5  claims[1]')),
+      said.join('\n'),
+    )
+  })
 })
 
 describe('check, on a flow', () => {

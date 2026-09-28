@@ -1,7 +1,21 @@
 WALKDOWN  A turn’s envelope decides where the step goes next
 
-════ TOP PAGE  orkestra-ts-91  [top]  level 0
+OUTLINE
+  orkestra-ts-91
+    envelope
+      envelope.read
+    route
+      route.turn
+      route.answer
+      route.decide
+      route.gate
+      route.log
+    ── What stays and what breaks
+    readers
+
+════ TOP PAGE  orkestra-ts-91  [orkestra-ts-91]  level 0
 PR #91 <https://example.invalid/walkdown/pull/91> · commit dc0b8af (dc0b8af35c4771062449799d6d3c5460ef807606)
+where: a step finishing a turn
 A turn’s envelope decides where the step goes next
 Invented, in #78’s voice, so a flow that forks, joins and loops can be seen. None of it is a real change.
 
@@ -14,23 +28,25 @@ after it ends forks three ways, two of the ways come back, and the finishing gat
 and joins again.
 
 Claims · 4
-  · envelope  Every turn ends in one of three envelopes — The agent’s last fenced block is read as the envelope, and nothing else in the output is.  (⇄ 1 tradeoff · 2 plain claims)  → opens [drawer:envelope]
+  · envelope  Every turn ends in one of three envelopes — The agent’s last fenced block is read as the envelope, and nothing else in the output is.  (⇄ 1 tradeoff · 2 plain claims)  → opens [envelope]
     preview: flow
-  · route  The envelope routes the step: to the gate, to a person, or to a hold — Three ways out of a turn, and two of them come back. Questions return to the same step as a new turn; a hold that is skipped joins the gate with the artifact.  (⇄ 2 tradeoffs · ○ 1 open · ▲ 1 risk · ✕ 1 breaking · 17 plain claims)  → opens [drawer:route]
+  · route  The envelope routes the step: to the gate, to a person, or to a hold — Three ways out of a turn, and two of them come back. Questions return to the same step as a new turn; a hold that is skipped joins the gate with the artifact.  (⇄ 2 tradeoffs · ○ 1 open · ▲ 1 risk · ✕ 1 breaking · 17 plain claims)  → opens [route]
+    where: a step finishing a turn › choosing where the step goes next
     preview: flow
+── What stays and what breaks
   · stored  Nothing about the log’s shape changes — The three envelopes were already events; only what happens after them moved.  ⌄ shows in place
         `TurnFinished` still carries the envelope as written. `projection.ts` reads it exactly as before.
-  · readers  Four things read a `stuck` envelope, and one of them breaks — The hold, the view, the notifier and the log each look at the envelope’s type; only the notifier compared it to the old name.  (▲ 1 risk · ✕ 1 breaking · 2 plain claims)  → opens [drawer:readers]
+  · readers  Four things read a `stuck` envelope, and one of them breaks — The hold, the view, the notifier and the log each look at the envelope’s type; only the notifier compared it to the old name.  (▲ 1 risk · ✕ 1 breaking · 2 plain claims)  → opens [readers]
     preview: flow
 
-════ DRAWER  envelope  [drawer:envelope]  level 1 · opens from [top] · next → [drawer:route]
-↩ back to: A turn’s envelope decides where the step goes next
+════ PAGE  envelope  [envelope]  level 1 · next → [route]
+trail: orkestra-ts-91 › envelope
 Every turn ends in one of three envelopes
 The agent’s last fenced block is read as the envelope, and nothing else in the output is.
 
 Flow · 1 step · 1 label · a straight line, drawn as Rail
   START → the agent’s output
-  Label  the agent’s output  → opens [drawer:envelope.read]
+  Label  the agent’s output  → opens [envelope.read]
     → step 1  envelope.none
   Step 1 of 1  envelope.none  An output with no envelope is refused, not filed empty — Before, a turn that forgot its envelope filed an artifact with no sections, and the next step read nothing.
     → END
@@ -65,8 +81,8 @@ Payload · whole flow
   END
   OUT · the agent is told, and the step is not filed
 
-════ DRAWER  envelope.read  [drawer:envelope.read]  level 2 · opens from [drawer:envelope]
-↩ back to: Every turn ends in one of three envelopes
+════ PAGE  envelope.read  [envelope.read]  level 2
+trail: orkestra-ts-91 › envelope › envelope.read
 Only the last `json` fence is read
 A fence quoted earlier in the output, in a code sample or an error, is never taken for the envelope.
 
@@ -79,8 +95,9 @@ Claims · 1
 
         **Gives up.** An envelope followed by a stray fence is missed.
 
-════ DRAWER  route  [drawer:route]  level 1 · opens from [top] · ← previous [drawer:envelope] · next → [drawer:readers]
-↩ back to: A turn’s envelope decides where the step goes next
+════ PAGE  route  [route]  level 1 · ← previous [envelope] · next → [readers]
+trail: orkestra-ts-91 › route
+where: a step finishing a turn › choosing where the step goes next
 The envelope routes the step: to the gate, to a person, or to a hold
 Three ways out of a turn, and two of them come back. Questions return to the same step as a new turn; a hold that is skipped joins the gate with the artifact.
 
@@ -90,7 +107,7 @@ Two claims sit outside the flow because they happen on every hop, not at one.
 Flow · 9 steps · 2 spans · 2 lenses · branching, drawn as Split
   Lens asks, then files (picked on open) · steps 1, 2, 3, 4, 6, 8, 9 · hops 1 → 2, 2 → 3, 2 → 4, 4 → 6, 6 → 1, 3 → 8, 8 → 9 · START step 1 · END step 9 · payload
   Lens stuck, then skipped · steps 1, 2, 5, 7, 8, 9 · hops 1 → 2, 2 → 5, 5 → 7, 7 → 8, 8 → 9 · START step 1 · END step 9
-  Step 1 of 9  route.turn  The step runs a turn — One session per step. A turn that follows answers resumes it, so the agent keeps what it read before it asked.  (1 plain claim)  → opens [drawer:route.turn]
+  Step 1 of 9  route.turn  The step runs a turn — One session per step. A turn that follows answers resumes it, so the agent keeps what it read before it asked.  (1 plain claim)  → opens [route.turn]
     → step 2  route.parse
   ┌ span the envelope · checked, then routed
   │ Step 2 of 9  route.parse  The envelope is checked against the step’s contract — Every required section present, every question with options, every `stuck` with its four fields. A failed check is a refusal the agent sees, not a crash.
@@ -109,13 +126,13 @@ Flow · 9 steps · 2 spans · 2 lenses · branching, drawn as Split
   │       **Costs.** A stuck step waits until somebody reads it, overnight if nobody is watching.
   │   → step 7  route.decide
   │ ┌ span a person · waits on an answer or a decision
-  │ │ Step 6 of 9  ✕ BREAKING · route.answer  The answers go back to the same session as the next turn — A client that started a fresh turn on every answer now resumes one instead.  (▲ 1 risk)  → opens [drawer:route.answer]
+  │ │ Step 6 of 9  ✕ BREAKING · route.answer  The answers go back to the same session as the next turn — A client that started a fresh turn on every answer now resumes one instead.  (▲ 1 risk)  → opens [route.answer]
   │ │   ↺ back to step 1  route.turn  (next turn)
-  │ │ Step 7 of 9  route.decide  A person reads the stuck account and decides: retry, skip or abandon — Retry and abandon are not drawn here; skip files the step with no document and joins the gate.  (⇄ 1 tradeoff · ○ 1 open)  → opens [drawer:route.decide]
+  │ │ Step 7 of 9  route.decide  A person reads the stuck account and decides: retry, skip or abandon — Retry and abandon are not drawn here; skip files the step with no document and joins the gate.  (⇄ 1 tradeoff · ○ 1 open)  → opens [route.decide]
   │ │   → step 8  route.gate  (skip)
   │ └ end of a person
   └ end of the envelope
-  Step 8 of 9  route.gate  The finishing gate decides whether the step closes — `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.  (6 plain claims)  → opens [drawer:route.gate]
+  Step 8 of 9  route.gate  The finishing gate decides whether the step closes — `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.  (6 plain claims)  → opens [route.gate]
     preview: flow
     → step 9  route.next
   Step 9 of 9  route.next  The next step in the plan starts — Or, after the last step, the trak finishes.
@@ -248,19 +265,21 @@ Payload · lens asks, then files · 2 passes
   OUT · the plan is filed after two turns, and `build` starts
 
 Not in the flow · 2
-  · route.log  Every route taken is written to the log as `StepRouted` — Which envelope, which way it went, and the turn it came from. Not a step: it happens on every hop.  (1 plain claim)  → opens [drawer:route.log]
+── On every hop
+  · route.log  Every route taken is written to the log as `StepRouted` — Which envelope, which way it went, and the turn it came from. Not a step: it happens on every hop.  (1 plain claim)  → opens [route.log]
+    where: a step finishing a turn › writing the log
   · route.view  The trak view shows which way each step went — Each step names the envelope it ended on and where that sent it.
 
-════ DRAWER  route.turn  [drawer:route.turn]  level 2 · opens from [drawer:route] · next → [drawer:route.answer]
-↩ back to: The envelope routes the step: to the gate, to a person, or to a hold
+════ PAGE  route.turn  [route.turn]  level 2 · next → [route.answer]
+trail: orkestra-ts-91 › route › route.turn
 The step runs a turn
 One session per step. A turn that follows answers resumes it, so the agent keeps what it read before it asked.
 
 Claims · 1
   · i.session  Sessions are per step, not per trak — Already true before this change.
 
-════ DRAWER  route.answer  [drawer:route.answer]  level 2 · opens from [drawer:route] · ← previous [drawer:route.turn] · next → [drawer:route.decide]
-↩ back to: The envelope routes the step: to the gate, to a person, or to a hold
+════ PAGE  route.answer  [route.answer]  level 2 · ← previous [route.turn] · next → [route.decide]
+trail: orkestra-ts-91 › route › route.answer
 ✕ BREAKING
 The answers go back to the same session as the next turn
 A client that started a fresh turn on every answer now resumes one instead.
@@ -273,8 +292,8 @@ Claims · 1
 
         Not covered by any test.
 
-════ DRAWER  route.decide  [drawer:route.decide]  level 2 · opens from [drawer:route] · ← previous [drawer:route.answer] · next → [drawer:route.gate]
-↩ back to: The envelope routes the step: to the gate, to a person, or to a hold
+════ PAGE  route.decide  [route.decide]  level 2 · ← previous [route.answer] · next → [route.gate]
+trail: orkestra-ts-91 › route › route.decide
 A person reads the stuck account and decides: retry, skip or abandon
 Retry and abandon are not drawn here; skip files the step with no document and joins the gate.
 
@@ -285,8 +304,8 @@ Claims · 2
         **Settled by.** The first stuck step someone retries.
   · ⇄ TRADEOFF · d.skip  A skipped step joins the gate like any other — So `auto` can close it and `manual` still stops on it.
 
-════ DRAWER  route.gate  [drawer:route.gate]  level 2 · opens from [drawer:route] · ← previous [drawer:route.decide] · next → [drawer:route.log]
-↩ back to: The envelope routes the step: to the gate, to a person, or to a hold
+════ PAGE  route.gate  [route.gate]  level 2 · ← previous [route.decide] · next → [route.log]
+trail: orkestra-ts-91 › route › route.gate
 The finishing gate decides whether the step closes
 `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.
 
@@ -311,16 +330,17 @@ Not in the flow · 2
 
         **Shipped.** Checks after, over what was filed.
 
-════ DRAWER  route.log  [drawer:route.log]  level 2 · opens from [drawer:route] · ← previous [drawer:route.gate]
-↩ back to: The envelope routes the step: to the gate, to a person, or to a hold
+════ PAGE  route.log  [route.log]  level 2 · ← previous [route.gate]
+trail: orkestra-ts-91 › route › route.log
+where: a step finishing a turn › writing the log
 Every route taken is written to the log as `StepRouted`
 Which envelope, which way it went, and the turn it came from. Not a step: it happens on every hop.
 
 Claims · 1
   · i.log  `StepRouted` is new — Older traks have no route events; the view infers the way from the envelope.
 
-════ DRAWER  readers  [drawer:readers]  level 1 · opens from [top] · ← previous [drawer:route]
-↩ back to: A turn’s envelope decides where the step goes next
+════ PAGE  readers  [readers]  level 1 · ← previous [route]
+trail: orkestra-ts-91 › readers
 Four things read a `stuck` envelope, and one of them breaks
 The hold, the view, the notifier and the log each look at the envelope’s type; only the notifier compared it to the old name.
 

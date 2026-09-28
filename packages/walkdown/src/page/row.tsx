@@ -11,18 +11,50 @@ import { Thumb } from './thumb.tsx'
  * The claim row: one component wherever a claim is drawn, on a page, as a Rail step, as a
  * fan's reader and in Split's reading column, as the claim-row round settled it
  * (`.atelier/2026-09/claim-row/2026-09-26-final/lead-and-strip.tsx`). Each place keeps its
- * own frame; the row inside it is the same. A quiet address, a semibold title, its line
- * and its evidence, then the drawer's figures drawn small, then a chevron. A typed row
- * sits on its kind's tint, with the kind's icon and word before its address.
+ * own frame; the row inside it is the same. Where the claim runs, over the full width, then
+ * a quiet address, a semibold title, its line and its evidence, then the page's figures
+ * drawn small, then a chevron. A typed row sits on its kind's tint, with the kind's icon
+ * and word before its address.
  *
- * A row that opens a drawer is a button with a right chevron. A leaf's row is a button
+ * A row that opens a page is a button with a right chevron. A leaf's row is a button
  * whose chevron points down, and a click shows its markdown under it; it starts closed.
  * A leaf with no markdown has nothing to show, so its row is text with no chevron. A claim
  * with no line draws its title alone, so a title-only claim is a row of one title.
  */
 
-/** Opens a page by its id: a row's drawer, over the page the row is drawn on. */
+/** Opens a page by its id, in place of the page the click was on. */
 export type OpenPage = (page: string) => void
+
+/**
+ * Where a claim runs, as the orientation round drew it: mono in muted, `›` between the
+ * parts, the last in ink. `text-tag` over a row's address, `text-meta` over a page's title.
+ * Nothing when the record gives none.
+ */
+export function Crumb({
+  context,
+  size,
+  className = '',
+}: {
+  context: readonly string[]
+  size: 'row' | 'page'
+  className?: string
+}) {
+  if (context.length === 0) return null
+  const type = size === 'row' ? 'text-tag' : 'text-meta'
+  return (
+    <div
+      data-context
+      className={`flex max-w-measure flex-wrap items-baseline gap-x-1.5 font-mono text-muted ${type} ${className}`}
+    >
+      {context.map((part, i) => (
+        <span key={i} className="inline-flex items-baseline gap-1.5">
+          {i > 0 && <span aria-hidden>›</span>}
+          <span className={i === context.length - 1 ? 'text-ink' : ''}>{part}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
 
 const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`
 
@@ -117,7 +149,7 @@ const TILE = { w: (LEAD.w - GAP) / 2, h: 46 } as const
 const PHONE_TILE = { w: 44, h: 30 } as const
 
 /**
- * The drawer's figures at desk width: the lead, then up to two tiles under it, the second
+ * The page's figures at desk width: the lead, then up to two tiles under it, the second
  * a hairline `+n` from four figures up. Hidden where the row is too narrow for it.
  */
 function Preview({ row }: { row: Row }) {
@@ -181,7 +213,7 @@ function RowText({ row, step }: { row: Row; step: StepAt | null }) {
   )
 }
 
-/** Right for a row that opens a drawer; down for a leaf that is closed, up once it is open. */
+/** Right for a row that opens a page; down for a leaf that is closed, up once it is open. */
 export function Chevron({ leaf, size }: { leaf: 'shut' | 'open' | null; size?: number }) {
   const turn = leaf === 'shut' ? 'rotate-90' : leaf === 'open' ? '-rotate-90' : ''
   return (
@@ -211,13 +243,14 @@ export function useLeaf(): { shown: boolean; toggle: () => void } {
 }
 
 /**
- * A row is a button: the whole row opens its drawer or shows its markdown, and Enter and
- * Space come with the element. The row whose drawer is open takes the ground hover does:
- * `raised` on a plain row, the deeper tint on a typed one. No coral, no bar.
+ * A row is a button: the whole row opens its page or shows its markdown, and Enter and
+ * Space come with the element. The row a link landed on (`current`: a leaf, whose id opens
+ * the page its row is on) takes the ground hover does, `raised` on a plain row and the
+ * deeper tint on a typed one, and an ink bar at its left edge. No coral.
  *
  * The row is its own container, so the lead gives way to phone tiles wherever the row is
- * narrow, a fan's reader in a drawer as much as a page on a phone: under `@md` (448px) the
- * lead would leave the title too little of the row.
+ * narrow, a fan's reader in a narrow column as much as a page on a phone: under `@md`
+ * (448px) the lead would leave the title too little of the row.
  */
 export function ClaimRow({
   row,
@@ -238,6 +271,8 @@ export function ClaimRow({
   const opens = row.opens
   const inert = opens === null && row.shows === null
   const pad = step === null ? 'py-3 pr-2 pl-3' : 'py-1 pr-2'
+  // On the element that owns the ground, or the ground would paint over it.
+  const bar = current ? 'shadow-[inset_2px_0_0_var(--color-ink)]' : ''
   return (
     <div
       data-row={row.id}
@@ -245,7 +280,8 @@ export function ClaimRow({
       className={`@container min-w-0 flex-1 ${rule ? 'border-t border-rule' : ''} ${tintOf(row.kind)}`}
     >
       {inert ? (
-        <div className={pad}>
+        <div className={`${pad} ${bar} ${current ? 'bg-raised' : ''}`}>
+          <Crumb context={row.context} size="row" className="mb-1" />
           <RowText row={row} step={step} />
         </div>
       ) : (
@@ -254,12 +290,16 @@ export function ClaimRow({
           aria-current={current ? 'true' : undefined}
           aria-expanded={opens === null ? leaf.shown : undefined}
           onClick={() => (opens === null ? leaf.toggle() : onOpen(opens))}
-          className={`flex w-full cursor-pointer items-start gap-3 text-left ${pad} ${hoverOf(row.kind, current)}`}
+          className={`block w-full cursor-pointer text-left ${pad} ${bar} ${hoverOf(row.kind, current)}`}
         >
-          <RowText row={row} step={step} />
-          <Preview row={row} />
-          <span className="pt-0.75">
-            <Chevron leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
+          {/* Over the text and the preview both: it is often long. */}
+          <Crumb context={row.context} size="row" className="mb-1" />
+          <span className="flex items-start gap-3">
+            <RowText row={row} step={step} />
+            <Preview row={row} />
+            <span className="pt-0.75">
+              <Chevron leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
+            </span>
           </span>
         </button>
       )}

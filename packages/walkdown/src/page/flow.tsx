@@ -62,16 +62,13 @@ const wholeFlow = (flow: FlowView): LensView => ({
 })
 
 /**
- * Brings the flow's top back to the top of whatever scrolls it, and only when the reader
- * is below it: a lens switched with the flow's top in view moves nothing.
+ * Brings the flow's top back to the top of the window, and only when the reader is below
+ * it: a lens switched with the flow's top in view moves nothing.
  */
 function backToTop(el: HTMLElement | null): void {
   if (el === null) return
-  const root = el.closest('[data-scroll-root]')
-  const by = el.getBoundingClientRect().top - (root?.getBoundingClientRect().top ?? 0)
-  if (by >= 0) return
-  if (root === null) window.scrollBy({ top: by })
-  else root.scrollBy({ top: by })
+  const by = el.getBoundingClientRect().top
+  if (by < 0) window.scrollBy({ top: by })
 }
 
 export function FlowBlock({
@@ -85,7 +82,7 @@ export function FlowBlock({
 }) {
   const box = useRef<HTMLDivElement>(null)
   const w = useWidth(box)
-  const bounds = useBounds(box)
+  const bounds = useBounds()
   const [picked, setPicked] = useState(0)
   const lensing: Lensing = { lens: flow.lenses.at(picked) ?? wholeFlow(flow), named: flow.named }
   const phone = w > 0 && w < PHONE
@@ -306,8 +303,7 @@ interface Reading {
  * Which entry is being read: the last whose top has passed a line a third of the way
  * down. Every entry carries `data-reading` and `data-pass`, so a step read again round a
  * loop is told from its first pass. Scroll is listened for on the document in the capture
- * phase, so the same hook follows the window on the top page and a drawer's own scroll
- * container inside a drawer.
+ * phase, so a box scrolled inside the page moves the line as the window does.
  */
 function useReading(first: string | null, column: RefObject<HTMLElement | null>): Reading | null {
   const [at, setAt] = useState<Reading | null>(first === null ? null : { id: first, pass: 1 })
@@ -344,43 +340,29 @@ interface Bounds {
   readonly h: number
 }
 
-/** A drawer's header, which the expanded map stops under. */
-const DRAWER_HEAD = 48
-
 const whole = (): Bounds => ({ l: 0, t: 0, w: window.innerWidth, h: window.innerHeight })
 
-/** The box the map may fill: the drawer it sits in, under its header, or the window. */
-function useBounds(ref: RefObject<HTMLElement | null>): Bounds {
+/** The box the map may fill, pinned or opened out: the window, kept current. */
+function useBounds(): Bounds {
   const [box, setBox] = useState(whole)
   useEffect(() => {
-    const on = () => {
-      const r = ref.current?.closest('[data-drawer]')?.getBoundingClientRect()
-      setBox(
-        r === undefined
-          ? whole()
-          : { l: r.left, t: r.top + DRAWER_HEAD, w: r.width, h: r.height - DRAWER_HEAD },
-      )
-    }
-    on()
+    const on = () => setBox(whole())
     window.addEventListener('resize', on)
     return () => window.removeEventListener('resize', on)
-  }, [ref])
+  }, [])
   return box
 }
 
 /**
  * Scrolls a step's first pass to just above the reading line, so it becomes the step
  * being read. Scrolling it to the top instead would let a short step's successor pass the
- * line too, and the map would light the wrong station. The scroll root is the drawer's own
- * scroll container inside a drawer, and the window on the top page.
+ * line too, and the map would light the wrong station.
  */
 function scrollTo(column: HTMLElement | null, id: string): void {
   const step = column?.querySelector(`[data-step="${CSS.escape(id)}"]`)
   if (step === null || step === undefined) return
   const by = step.getBoundingClientRect().top - (window.innerHeight * READING_LINE - 8)
-  const root = step.closest('[data-scroll-root]')
-  if (root === null) window.scrollBy({ top: by, behavior: 'smooth' })
-  else root.scrollBy({ top: by, behavior: 'smooth' })
+  window.scrollBy({ top: by, behavior: 'smooth' })
 }
 
 /** A label is centred on its point, or ends at it. */
@@ -1220,7 +1202,7 @@ function Split({
   )
 }
 
-/** The map opened out over the whole page, or the whole drawer under its header. */
+/** The map opened out over the whole window. */
 function Expanded({
   flow,
   map,
