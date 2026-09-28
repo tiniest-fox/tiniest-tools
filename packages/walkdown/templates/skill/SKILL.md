@@ -95,9 +95,15 @@ Start from the reference for the change's kind: `references/fix.md`,
 or that one of them fits badly, takes its own shape from the agreed questions and leaves
 `change` out if it is none of them.
 
+First work out what the reader already knows of the area and what they do not: the
+grounding the rest of the shape is written against. It decides which claims need
+`context` and which words go in the glossary. It is yours to work out for each record,
+not a file to keep.
+
 Propose the shape as a markdown outline in chat, before writing any file: the telling
-figure and its type, each claim's title with its kind and figure type, and the hunks and
-line ranges each code form draws. Add a mermaid sketch where a flow's steps and forks
+figure and its type, the top page's sections, each claim's title with its kind, figure
+type and `context` where it has one, the hunks and line ranges each code form draws, and
+the terms the glossary will define. Add a mermaid sketch where a flow's steps and forks
 are easier to agree as a picture.
 
 - Each independent change in the commit is a top-level claim, and the central claim says
@@ -176,8 +182,9 @@ unnamed hunk is a part of the change the record does not account for.
 ### 5. Crit
 
 Hand the record to a subagent that did not write it. It reads the output of
-`walkdown read <record> --repo <dir>` — the record as text, page by page, each page
-headed with its level — and answers the agreed questions in two passes:
+`walkdown read <record> --repo <dir>` — the record as text: its outline, then page by
+page, each page headed with its level and its context printed as `where:`, then the
+glossary and the changed files — and answers the agreed questions in two passes:
 
 1. From the pages at levels 0 and 1 only: the top page and the pages that open from it.
 2. From the whole record.
@@ -185,7 +192,9 @@ headed with its level — and answers the agreed questions in two passes:
 A key question it can answer only in the second pass is buried: move what answers it
 higher up. The crit also flags every row, at any level, that does not say why it is worth
 opening and how it bears on the change, that leans on a term the reader would have to look
-up and the glossary does not define, that reads only to someone who already knows the mechanism, or that lacks context where its area is not obvious. Rewrite each row it flags. Then fix whatever the crit got wrong or could not answer, and run `check`
+up and the glossary does not define, that reads only to someone who already knows the mechanism, or that lacks context where its area is not obvious to someone new to it. It flags a
+top-page section whose heading does not say what a reader would look for under it.
+Rewrite each row and heading it flags. Then fix whatever the crit got wrong or could not answer, and run `check`
 again.
 
 ### 6. The person's review
