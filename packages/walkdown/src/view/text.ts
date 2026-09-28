@@ -635,10 +635,32 @@ function renderFigure(f: Picture, shown: readonly ShownText[] | null, md: Refs):
       ...indent(md(f.after).trimEnd()),
     ]
   }
-  // A built page carries the image itself as a data URL; `read` names it by its alt.
-  const src = f.src.startsWith('data:') ? 'embedded' : f.src
+  if (f.type === 'gallery') return renderGallery(f, md)
   return [
-    `Image · ${f.alt} (${src})`,
+    `Image · ${f.alt} (${srcOf(f.src)})`,
     ...(f.caption === undefined ? [] : hung('  ', md(f.caption))),
+  ]
+}
+
+// A built page carries a picture itself as a data URL; `read` names it by its alt.
+const srcOf = (src: string): string => (src.startsWith('data:') ? 'embedded' : src)
+
+/**
+ * A gallery's groups as the page draws them, each heading with its count and caption, then
+ * its shots by label and alt. A shot's caption is drawn only once the shot is opened full
+ * screen, so it is printed after `opened:`.
+ */
+function renderGallery(f: Extract<Picture, { type: 'gallery' }>, md: Refs): string[] {
+  const shots = f.groups.reduce((n, g) => n + g.shots.length, 0)
+  return [
+    `Gallery · ${count(f.groups.length, 'group')} · ${count(shots, 'shot')}`,
+    ...f.groups.flatMap((g) => [
+      `  ${g.name} · ${count(g.shots.length, 'shot')}`,
+      ...(g.caption === undefined ? [] : hung('    ', md(g.caption))),
+      ...g.shots.flatMap((s) => [
+        `    ${s.label} · ${s.alt} (${srcOf(s.src)})`,
+        ...(s.caption === undefined ? [] : hung('      opened: ', md(s.caption))),
+      ]),
+    ]),
   ]
 }

@@ -51,6 +51,8 @@ Tailwind's defaults because the round did not settle them. Dark follows the syst
 | code-ink | `text-code-ink` | `#6443af` | `#c0acfa` | text of that inline code; 6.1:1 on its tint |
 | sand | — | `#d97706` | the same | the hue of a `shift`'s After panel; never text, never anywhere else |
 | shift-tint | `bg-shift-tint` | 6% `sand` over ground | the same | a `shift`'s After panel; muted clears 4.8:1 on it |
+| sheet | `bg-sheet` | `#0a0a0b` | the same | a gallery's full-screen view, in light and dark alike |
+| on-sheet | `text-on-sheet` | `#fafafa` | the same | text and marks on the sheet; quieter text is it at 60–80% |
 
 The claim-kind hues and tints are under [Claim kinds](#claim-kinds).
 
@@ -225,7 +227,7 @@ leaf with nothing to show.
 
 **The preview** is the page's figures drawn small, right of the text. The **lead** is
 144×92, the page's most telling figure by rank: flow, before-after, shift, code,
-excerpt, image, table. The rest follow in the order the page draws them, the claim's
+excerpt, gallery, image, table. The rest follow in the order the page draws them, the claim's
 code last, as 70×46 **tiles** under the lead, 4px apart. Three figures in all; from four,
 a hairline `+n` tile in muted `text-tag` takes the second tile's place. A row whose page
 has no figure has no preview, and its text takes the width. The row is its own container:
@@ -254,7 +256,8 @@ letters in 7px mono, ink or muted, wherever its box holds them, and none where i
   at 60%. A file's letters are its base name less the words every file of the claim
   starts or ends with, cut to six; files that still collide take three letters of their
   nearest differing directory (`sys/docume`), or their words' initials in one directory.
-- **Image:** the image itself, shrunk to fit.
+- **Image:** the image itself, shrunk to fit. **Gallery:** its first shot, drawn as an
+  image is.
 
 A thumbnail carries `data-thumb`, never `data-figure`, which `walkdown audit` shoots.
 
@@ -564,6 +567,33 @@ pointing.
   new line. With `whitespace: shown` it wraps at the box's edge instead.
 - **`image`** is the picture on a hairline border with an optional muted caption. `build`
   embeds its file, so the page stays one file.
+- **`gallery`** (`src/page/gallery.tsx`, from the gallery round,
+  `.atelier/2026-09/gallery/2026-09-28-final/named-groups.tsx`) is the author's named
+  groups, 24px apart, inside the measure. A group's heading is its name in mono
+  `text-label` capitals in ink, its count (`3 shots`) right in muted `text-tag`, and its
+  optional caption under them in muted `text-small` markdown, all over a `rule-strong`
+  hairline. Its shots sit `gap-4`, three across from the `@xl` container width and one
+  across below it. A shot is its label in muted mono `text-label` capitals over the
+  picture on a 1px `rule` border; it has no caption on the page. The picture is a button
+  with `cursor-zoom-in`, and a 24px ground square on a `rule` hairline in its top-right
+  corner holds a 14px `maximize-2` in muted, ink on hover. `build` embeds every shot.
+- **A gallery's full-screen view** (`sheet-pager-zoom.tsx` in the same round) is one shot
+  on `sheet`, whatever the scheme, with everything on it in `on-sheet`. Its bar, `px-4
+  py-2.5`, holds the group and label (`SCROLLING · HOME · 1440`) in mono `text-label`
+  capitals at 75% and `n / m` within the shot's group in `text-tag` at 60%; at its right a
+  `fit | 1:1` switch, two mono `text-tag` segments in a hairline at 30%, the chosen one
+  filled `on-sheet` with `sheet` text; then a Lucide `x` at 18px. The picture sits between
+  the bar and the caption: fitted with `object-contain` at `fit`; at `1:1` one file pixel
+  per screen pixel (its width over the screen's density), scrolling inside its area. It
+  opens at `fit`; a click on the picture flips the zoom, and the zoom stays as set from
+  shot to shot. 40px square arrows with a 25% hairline and a 16px Lucide arrow sit either
+  side of it; ← and → do the same. They step through every shot in the order written,
+  running on across groups, and fade to 25% at the first and last. Under the picture, the
+  shot's caption in `text-small` markdown at 80%, centred in the measure, inline code on
+  15% of `on-sheet`. At the foot a strip of the current group's shots, 80px wide (64px on
+  a phone), the current one with a 2px outline and the others at 50%; a click goes to
+  that shot. On a phone the arrows move to the foot, either side of the strip. Esc, the X
+  or a click on the backdrop closes it, and the focus goes back to the shot.
 - **`snippet`** is code from the commit (see [Code](#code)). With `annotations` its rows
   sit beside it, so it takes `max-w-wide`, not the measure.
 - **`flow`** is drawn as Rail, Split or Fan (see [Flow](#flow)).
@@ -677,5 +707,9 @@ folded hunks drawn as rows that open.
   looped lens that also ends, a pinned map taller than a short window, and the phone's
   key-line box under the stop bar, which the round left out and the page keeps. The
   input still draws whole. The diff tints and the coral pass were drawn in light only.
+- **A gallery, past what its round drew.** A group of one shot or of more than three,
+  the strip swapping to the next group as paging runs across, dark mode and the real
+  typefaces were built with no round drawing them. `walkdown audit` shoots the gallery as
+  the page opens it and never opens the full-screen view.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

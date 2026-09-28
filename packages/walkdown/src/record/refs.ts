@@ -110,6 +110,15 @@ export function markdownOf(claim: Claim): { fields: Segment[]; text: string }[] 
       if (block.caption !== undefined) out.push({ fields: at('caption'), text: block.caption })
     } else if (block.type === 'image') {
       if (block.caption !== undefined) out.push({ fields: at('caption'), text: block.caption })
+    } else if (block.type === 'gallery') {
+      block.groups.forEach((group, g) => {
+        if (group.caption !== undefined)
+          out.push({ fields: at('groups', g, 'caption'), text: group.caption })
+        group.shots.forEach((shot, s) => {
+          if (shot.caption !== undefined)
+            out.push({ fields: at('groups', g, 'shots', s, 'caption'), text: shot.caption })
+        })
+      })
     }
   }
   return out

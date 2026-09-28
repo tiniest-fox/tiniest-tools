@@ -50,6 +50,9 @@ describe('reference', () => {
       'before-after',
       'shift',
       'image',
+      'gallery',
+      'Shot group',
+      'Shot',
       'flow',
       'Hop',
       'Side',
@@ -82,7 +85,7 @@ describe('reference', () => {
       text,
       /\| `claims` \| list of one of text, \[Section\]\(#section\) \| The supporting claims, by id/,
     )
-    for (const type of ['before-after', 'shift', 'excerpt', 'table', 'image', 'flow'])
+    for (const type of ['before-after', 'shift', 'excerpt', 'table', 'image', 'gallery', 'flow'])
       assert.ok(text.includes(`Written as a fence: \`\`\`\` \`\`\`yaml ${type} \`\`\`\`.`), type)
   })
 

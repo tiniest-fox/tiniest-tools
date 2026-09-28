@@ -85,6 +85,14 @@
   --color-sand: #d97706;
   --color-shift-tint: color-mix(in srgb, var(--color-sand) 6%, var(--color-ground));
 
+  /*
+   * A gallery's full-screen view, from the gallery round: one shot on a near-black sheet
+   * with its bar, caption and strip in near-white, in light and dark alike, since a
+   * screenshot reads best on the dark. Its quieter text is these at 60–80% opacity.
+   */
+  --color-sheet: #0a0a0b;
+  --color-on-sheet: #fafafa;
+
   /* Diff lines: the text and the tint behind it. */
   --color-added: #116329;
   --color-added-bg: #e9f7ec;

@@ -157,7 +157,71 @@ const Image = z
   .meta({
     title: 'image',
     description:
-      'A drawing no other figure can express: a screenshot, or an SVG you drew. Embedded HTML is not a figure.',
+      'A drawing no other figure can express: a screenshot, or an SVG you drew. Embedded HTML is not a figure. For several screenshots of one change, use `gallery`.',
+  })
+
+const Shot = z
+  .strictObject({
+    label: z
+      .string()
+      .min(1)
+      .describe(
+        'What tells this shot from the others in its group, in a few words: `businesses · 1440`, `empty`. Drawn over the picture in mono capitals.',
+      ),
+    src: z
+      .string()
+      .describe(
+        'A PNG, JPEG, GIF, WebP or SVG file, by path relative to the claim file the figure is in. `check` fails when it is missing, and `build` embeds it in the page.',
+      ),
+    alt: z.string().describe('The sentence you would have written without the picture.'),
+    caption: z
+      .string()
+      .optional()
+      .describe(
+        `What to look at in this shot, drawn under it when it is opened full screen; the gallery itself shows no per-shot caption. ${SHORT_MARKDOWN}`,
+      ),
+  })
+  .meta({
+    title: 'Shot',
+    description: 'One screenshot in a gallery group: its label, its file and its alt.',
+  })
+
+const ShotGroup = z
+  .strictObject({
+    name: z
+      .string()
+      .min(1)
+      .describe(
+        'What the group’s shots have in common, in a few words: `Scrolling`, `At 390px`. Drawn as the group’s heading in mono capitals, with its count of shots.',
+      ),
+    caption: z
+      .string()
+      .optional()
+      .describe(`One line under the group’s heading. ${SHORT_MARKDOWN}`),
+    shots: z
+      .array(Shot)
+      .min(1)
+      .describe('The group’s shots in order: three across on a wide page, one across on a phone.'),
+  })
+  .meta({
+    title: 'Shot group',
+    description: 'A named set of shots in a gallery.',
+  })
+
+const Gallery = z
+  .strictObject({
+    type: z.literal('gallery').describe(FIGURE_TYPE),
+    groups: z
+      .array(ShotGroup)
+      .min(1)
+      .describe(
+        'The groups, in order, each under its own heading. Group by what the shots show together — a state, a width — so the heading says it once. A single group is fine.',
+      ),
+  })
+  .meta({
+    title: 'gallery',
+    description:
+      'A set of screenshots of one change, in named groups: widths, states, before and after. A click on a shot opens it full screen, where the arrow keys step through every shot of the gallery in the order written and the picture can be seen at one file pixel per screen pixel. For one picture, use `image`.',
   })
 
 const Annotation = z
@@ -500,7 +564,7 @@ export type GlossaryEntry = z.infer<typeof GlossaryEntry>
 /** `glossary.yaml`: the record's terms, in the order the glossary page lists them. */
 export const GlossaryFile = z.array(GlossaryEntry)
 
-const FIGURE_LIST = [BeforeAfter, Shift, Excerpt, Snippet, Table, Image, Flow] as const
+const FIGURE_LIST = [BeforeAfter, Shift, Excerpt, Snippet, Table, Image, Gallery, Flow] as const
 
 export const Figure = z
   .discriminatedUnion('type', FIGURE_LIST)
@@ -682,7 +746,7 @@ const assembled = {
     .array(Block)
     .optional()
     .describe(
-      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `shift`, `excerpt`, `snippet`, `table`, `image`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page.',
+      'What the claim says and shows, in order: strings of markdown and figures (`before-after`, `shift`, `excerpt`, `snippet`, `table`, `image`, `gallery`, `flow`). Drawn on the claim’s page under its title. A claim whose body is at most one markdown string, with no code and no supporting claims, is a leaf: its row shows that markdown in place instead of opening a page.',
     ),
 }
 

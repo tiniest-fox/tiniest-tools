@@ -172,6 +172,9 @@ describe('theme', () => {
       const shift = tint(get(p, 'sand'), ground, 0.06)
       pairs.push(['ink on shift-tint', get(p, 'ink'), shift])
       pairs.push(['muted on shift-tint', get(p, 'muted'), shift])
+      // A gallery's full-screen view: its caption is the sheet's ink at 80%.
+      const faded = tint(get(p, 'on-sheet'), get(p, 'sheet'), 0.8)
+      pairs.push(['on-sheet at 80% on sheet', faded, get(p, 'sheet')])
       for (const [name, fg, bg] of pairs)
         assert.ok(contrast(fg, bg) >= 4.5, `${scheme}: ${name} is ${contrast(fg, bg).toFixed(2)}:1`)
     }

@@ -32,7 +32,7 @@ there, so a checkout runs `pnpm bundle` before its first `build`.
 | `src/audit/` | `walkdown audit`: Playwright loaded on demand (`launch.ts`), the walk that opens every claim page of a built page by its address and shoots each figure (`audit.ts`), and the probe that measures defects inside the page (`probe.ts`, bundled, checked by `tsconfig.page.json`; never shipped in a built page) | `html/`, `view/`, `lib/` |
 | `src/lib/` | argv, errors, package paths | nothing |
 | `templates/skill/` | what `walkdown init` writes | copied as text |
-| `fixtures/` | records the tests read: #78, and one invented to show a branching flow | — |
+| `fixtures/` | records the tests read: #78, one invented to show a branching flow, and one invented around #4864's screenshots to show a gallery | — |
 
 **A command imports the library, never the reverse.** Lint enforces it.
 

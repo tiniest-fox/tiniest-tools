@@ -14,6 +14,7 @@ import type { LooseClaim } from './support.ts'
 import {
   at,
   FIXTURE_78,
+  FIXTURE_GALLERY,
   FIXTURE_INVENTED,
   fixtureRepo,
   minimalRecord,
@@ -57,9 +58,10 @@ function chain(depth: number, n = 1): LooseClaim {
 
 describe('the fixtures', () => {
   // Captured from each fixture's single YAML file before it became a folder; #78's three
-  // bold Before./After. pairs have since moved into `shift` figures.
+  // bold Before./After. pairs have since moved into `shift` figures. The gallery fixture
+  // was written as a folder.
   it('read the same as a folder as they did as one YAML file', () => {
-    for (const folder of [FIXTURE_78, FIXTURE_INVENTED]) {
+    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY]) {
       const golden = path.join(PKG_ROOT, 'test', 'read', `${path.basename(folder)}.txt`)
       assert.equal(renderText(viewOf(folder)), fs.readFileSync(golden, 'utf8'), folder)
     }

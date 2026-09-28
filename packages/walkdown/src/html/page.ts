@@ -57,16 +57,25 @@ const MIME: Readonly<Record<string, string>> = {
 }
 
 /**
- * The record with every image figure's file read into its `src` as a data URL, so the
- * page is still one file after the record's folder is gone. `check` has already found
- * each file; `dir` is the record folder, which the loader made every `src` relative to.
+ * The record with the file of every image and gallery shot read into its `src` as a data
+ * URL, so the page is still one file after the record's folder is gone. `check` has
+ * already found each file; `dir` is the record folder, which the loader made every `src` relative to.
  */
 export function embedImages(record: Walkdown, dir: string): Walkdown {
-  const block = (b: Block): Block => {
-    if (typeof b === 'string' || b.type !== 'image') return b
-    const file = path.resolve(dir, b.src)
+  const embed = (src: string): string => {
+    const file = path.resolve(dir, src)
     const mime = MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
-    return { ...b, src: `data:${mime};base64,${fs.readFileSync(file).toString('base64')}` }
+    return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`
+  }
+  const block = (b: Block): Block => {
+    if (typeof b === 'string') return b
+    if (b.type === 'image') return { ...b, src: embed(b.src) }
+    if (b.type !== 'gallery') return b
+    const groups = b.groups.map((g) => ({
+      ...g,
+      shots: g.shots.map((s) => ({ ...s, src: embed(s.src) })),
+    }))
+    return { ...b, groups }
   }
   const claim = <C extends Claim>(c: C): C => ({
     ...c,

@@ -4,6 +4,7 @@ import type { ShownText } from '../view/whitespace.ts'
 import { SnippetView } from './code.tsx'
 import { bytesLabel, FigureView, hang, ShownRuns } from './figure.tsx'
 import { FlowBlock } from './flow.tsx'
+import { GalleryView } from './gallery.tsx'
 import { MarkdownView } from './markdown.tsx'
 import type { OpenPage } from './row.tsx'
 import { ShiftView } from './shift.tsx'
@@ -34,6 +35,7 @@ function FigureBlock({ figure, shown }: { figure: Picture; shown: readonly Shown
       </figure>
     )
   }
+  if (figure.type === 'gallery') return <GalleryView groups={figure.groups} />
   if (figure.type === 'shift') return <ShiftView before={figure.before} after={figure.after} />
   if (figure.type === 'before-after') {
     return (

@@ -189,6 +189,7 @@ const LEAD_RANK: readonly string[] = [
   'shift',
   'code',
   'excerpt',
+  'gallery',
   'image',
   'table',
 ]

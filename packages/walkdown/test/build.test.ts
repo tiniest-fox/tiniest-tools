@@ -103,6 +103,39 @@ describe('build', () => {
     assert.equal(block.src, `data:image/png;base64,${bytes.toString('base64')}`)
   })
 
+  it('embeds every shot of a gallery, so the page still shows them after the record’s folder is gone', () => {
+    const { repo, file, dir } = built((r) => {
+      const one = r.claims[0]
+      if (one === undefined) return
+      one.body = [
+        {
+          type: 'gallery',
+          groups: [
+            { name: 'Wide', shots: [{ label: 'a', src: 'shots/a.png', alt: 'A' }] },
+            { name: 'Narrow', shots: [{ label: 'b', src: 'shots/b.webp', alt: 'B' }] },
+          ],
+        },
+      ]
+    })
+    const bytes = { a: Buffer.from([0x89, 0x50, 1]), b: Buffer.from([0x52, 0x49, 2]) }
+    fs.mkdirSync(path.join(file, 'one', 'shots'))
+    fs.writeFileSync(path.join(file, 'one', 'shots', 'a.png'), bytes.a)
+    fs.writeFileSync(path.join(file, 'one', 'shots', 'b.webp'), bytes.b)
+    const page = path.join(tmpDir('elsewhere'), 'page.html')
+    quietly(() => build([file, '--repo', repo, '--out', page]))
+    fs.rmSync(dir, { recursive: true })
+    const raw: unknown = JSON.parse(embedded(fs.readFileSync(page, 'utf8')).json)
+    const block = readEmbedded(raw)?.record.claims[0]?.body?.[0]
+    assert.ok(typeof block === 'object' && block.type === 'gallery')
+    assert.deepEqual(
+      block.groups.flatMap((g) => g.shots.map((s) => s.src)),
+      [
+        `data:image/png;base64,${bytes.a.toString('base64')}`,
+        `data:image/webp;base64,${bytes.b.toString('base64')}`,
+      ],
+    )
+  })
+
   it('names the usage when a flag is missing, and writes nothing', () => {
     const { repo, file, out } = built()
     assert.throws(() => build([file, '--repo', repo]), UsageError)

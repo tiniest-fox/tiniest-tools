@@ -59,6 +59,8 @@ orkestra-ts-78/route/route.artifact.md
 orkestra-ts-78/route/route.parse.md
 orkestra-ts-78/route/route.questions.md
 orkestra-ts-78/step/index.md
+orkestra-ts-78/step/shots/narrow.svg
+orkestra-ts-78/step/shots/wide.svg
 orkestra-ts-78/step/step.lead/card.svg
 orkestra-ts-78/step/step.lead/d.order.md
 orkestra-ts-78/step/step.lead/index.md
@@ -157,6 +159,20 @@ text: |-
   { "agent": "ui-prototype", "instruction": "Prototype the pitch card…" }
   ```
 ````
+
+```yaml gallery
+groups: # named groups, each drawn under its heading, three shots across
+  - name: The card
+    caption: The instruction leads at either width.
+    shots:
+      - label: desk · 1440 # what tells this shot from the others
+        src: shots/wide.svg # relative to this file
+        alt: The pitch card at desk width, with the step's instruction on its first line.
+      - label: phone · 390
+        src: shots/narrow.svg
+        alt: The same card at phone width, the instruction still first.
+        caption: Drawn only when the shot is opened full screen.
+```
 `````
 
 ### `orkestra-ts-78/step/step.lead/index.md`
@@ -407,7 +423,7 @@ Written as a fence: ```` ```yaml table ````.
 
 ### image
 
-A drawing no other figure can express: a screenshot, or an SVG you drew. Embedded HTML is not a figure.
+A drawing no other figure can express: a screenshot, or an SVG you drew. Embedded HTML is not a figure. For several screenshots of one change, use `gallery`.
 
 Written as a fence: ```` ```yaml image ````.
 
@@ -416,6 +432,16 @@ Written as a fence: ```` ```yaml image ````.
 | `src` | text | A PNG, JPEG, GIF, WebP or SVG file, by path relative to the claim file the figure is in. `check` fails when it is missing, and `build` embeds it in the page. |
 | `alt` | text | The sentence you would have written without the picture. |
 | `caption` | text *(optional)* | One line under the image. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
+
+### gallery
+
+A set of screenshots of one change, in named groups: widths, states, before and after. A click on a shot opens it full screen, where the arrow keys step through every shot of the gallery in the order written and the picture can be seen at one file pixel per screen pixel. For one picture, use `image`.
+
+Written as a fence: ```` ```yaml gallery ````.
+
+| field | type | description |
+|---|---|---|
+| `groups` | list of [Shot group](#shot-group) | The groups, in order, each under its own heading. Group by what the shots show together — a state, a width — so the heading says it once. A single group is fine. |
 
 ### flow
 
@@ -477,6 +503,16 @@ A supporting claim tied to a range of a snippet’s lines.
 |---|---|---|
 | `lines` | one of number, text | The lines it is about, as `walkdown hunks` numbers the hunk’s printed lines: `30-31`, or one line, `30`. They are inside the snippet’s slice. The page tags the row with the file’s own line numbers, `L91–92`, and lights these lines when the row is pointed at. |
 | `claim` | text | One of this claim’s supporting claims, drawn as its row beside the lines, as a flow draws its steps: it is not drawn again under the rows, and it may not also be a flow step or another annotation’s claim. |
+
+### Shot group
+
+A named set of shots in a gallery.
+
+| field | type | description |
+|---|---|---|
+| `name` | text | What the group’s shots have in common, in a few words: `Scrolling`, `At 390px`. Drawn as the group’s heading in mono capitals, with its count of shots. |
+| `caption` | text *(optional)* | One line under the group’s heading. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
+| `shots` | list of [Shot](#shot) | The group’s shots in order: three across on a wide page, one across on a phone. |
 
 ### Label step
 
@@ -547,6 +583,17 @@ The payload after one step. Stages are in the order the payload travels, and a s
 | `does` | text *(optional)* | What the step does to the payload, or decides about it, in a sentence under the value. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 | `value` | text *(optional)* | The value as it leaves the step, as one short line of mono. Backtick code is the only markdown drawn in it. |
 | `data` | any JSON value *(optional)* | The whole payload as it leaves the step: any JSON value, written as YAML. It is drawn diffed against the payload the step received. Leave it out when the step changes nothing. |
+
+### Shot
+
+One screenshot in a gallery group: its label, its file and its alt.
+
+| field | type | description |
+|---|---|---|
+| `label` | text | What tells this shot from the others in its group, in a few words: `businesses · 1440`, `empty`. Drawn over the picture in mono capitals. |
+| `src` | text | A PNG, JPEG, GIF, WebP or SVG file, by path relative to the claim file the figure is in. `check` fails when it is missing, and `build` embeds it in the page. |
+| `alt` | text | The sentence you would have written without the picture. |
+| `caption` | text *(optional)* | What to look at in this shot, drawn under it when it is opened full screen; the gallery itself shows no per-shot caption. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 
 ### Lens hop
 

@@ -366,6 +366,11 @@ class Loader {
         }
         figure = { ...figure, src: this.rel(image) }
       }
+      if (figure.type === 'gallery') {
+        const gallery = this.shotsOf(figure, file, rel, yaml.src)
+        if (gallery === null) continue
+        figure = gallery
+      }
       if (figure.type === 'flow') {
         const flow = this.payloadsOf(figure, file, rel, yaml.src)
         if (flow === null) continue
@@ -376,6 +381,36 @@ class Loader {
     }
     // A figure that failed is left out; the problem it left fails the record.
     return { rel, header: header.src, raw: header.raw, body, blocks }
+  }
+
+  /**
+   * A gallery with every shot's `src` rewritten relative to the record folder, as an
+   * image's is. Null when a file is missing, each missing one placed at its own shot's
+   * `src` line rather than at the fence.
+   */
+  private shotsOf(
+    gallery: Extract<Figure, { type: 'gallery' }>,
+    file: string,
+    rel: string,
+    src: YamlSource,
+  ): Extract<Figure, { type: 'gallery' }> | null {
+    const missing: string[] = []
+    const groups = gallery.groups.map((group, g) => ({
+      ...group,
+      shots: group.shots.map((shot, s) => {
+        const found = path.resolve(path.dirname(file), shot.src)
+        if (fs.existsSync(found)) return { ...shot, src: this.rel(found) }
+        this.problems.push(
+          error(
+            placeIn(rel, src, ['groups', g, 'shots', s, 'src']),
+            `no file at ${shot.src} (relative to this file)`,
+          ),
+        )
+        missing.push(shot.src)
+        return shot
+      }),
+    }))
+    return missing.length > 0 ? null : { ...gallery, groups }
   }
 
   /**

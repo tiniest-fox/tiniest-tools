@@ -21,7 +21,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | line | the one-sentence blurb under a title. Optional: a claim without one draws its title alone |
 | body | an ordered list of blocks: the markdown under a claim file's header |
 | block | a markdown chunk, or a figure |
-| figure | a block to look at: `before-after`, `shift`, `excerpt`, `snippet`, `table`, `image` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
+| figure | a block to look at: `before-after`, `shift`, `excerpt`, `snippet`, `table`, `image`, `gallery` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one |
 | step | a supporting claim a flow names, or a label step. The first is the start |
 | label step | a flow step that is words rather than a claim, set in mono: a value, or a point the flow passes. Unnumbered, with no address; it opens a claim's page only when it names one. Hops name it by its words |
@@ -36,6 +36,8 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | hunk | a piece of the commit's diff |
 | slice | the part of a hunk an id keeps, over its printed lines: `path#n:12-30`, or ranges in order, `:4-6,9`. Lines left out between ranges are elided, drawn as `⋯` |
 | snippet | a figure of code from the commit, by hunk id: the code after the change, one block per id. Code is never pasted |
+| gallery | a figure of screenshots in named groups, each shot a label over its picture. A click opens a shot full screen, where the arrows page through every shot |
+| shot | one screenshot in a gallery: a label, a file, an alt and a caption drawn only full screen |
 | annotation | a supporting claim tied to a range of a snippet's lines, drawn as its row beside them. A snippet with annotations is an annotated snippet |
 | step code | the code a flow step runs, named in the flow's `code` by step: its `lines`, drawn whole under the step's row, and its key lines |
 | key lines | the one to three lines of a step's code that do the work, drawn in its station on a map |
