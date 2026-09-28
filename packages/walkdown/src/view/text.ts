@@ -5,6 +5,8 @@ import { parseHunkRef } from '../record/walk.ts'
 import type {
   BodyBlock,
   FileChange,
+  FileDir,
+  FilesView,
   FlowView,
   FoldedHunk,
   Header,
@@ -16,10 +18,12 @@ import type {
   PayloadView,
   Row,
   Step,
+  TermView,
   View,
 } from './model.ts'
 import {
   countsOf,
+  fileTree,
   lineTag,
   linesOf,
   previewName,
@@ -72,10 +76,12 @@ export function renderText(view: View): string {
     out.push('', 'The questions this record promised to answer (never on the page):')
     view.questions.forEach((q, i) => out.push(`  ${i + 1}. ${q}`))
   }
-  out.push('', ...renderOutline(view.outline))
+  out.push('', ...renderOutline(view))
   for (const page of view.pages) {
     out.push('', ...renderPage(page, md, page.kind === 'top' ? view.header : null))
   }
+  if (view.glossary.length > 0) out.push('', ...renderGlossary(view.glossary, md))
+  if (view.files.files.length > 0) out.push('', ...renderChanged(view.files))
   return `${out.join('\n')}\n`
 }
 
@@ -118,10 +124,65 @@ function headerRows(h: Header, md: Refs): string[] {
 
 /**
  * The outline the page keeps beside every page: the pages as the claim tree, by address,
- * with the top page's section headings among its children.
+ * with the top page's section headings among its children, then after a rule the glossary
+ * and the files, each with its count, as the page lists them.
  */
-function renderOutline(root: OutlineNode): string[] {
-  return ['OUTLINE', ...nested(outlineLines(root, 0))]
+function renderOutline(view: View): string[] {
+  const auto = [
+    view.glossary.length === 0 ? null : `glossary · ${count(view.glossary.length, 'term')}`,
+    view.files.files.length === 0 ? null : `files · ${view.files.files.length}`,
+  ].filter((x) => x !== null)
+  return [
+    'OUTLINE',
+    ...nested(outlineLines(view.outline, 0)),
+    ...(auto.length === 0 ? [] : nested(['────', ...auto])),
+  ]
+}
+
+/**
+ * The glossary page: each term with its aliases, its definition, and the claims whose prose
+ * uses it. The marks themselves are not printed: every occurrence would be one.
+ */
+function renderGlossary(terms: readonly TermView[], md: Refs): string[] {
+  const out = [`════ GLOSSARY  [glossary]  ${count(terms.length, 'term')}`]
+  for (const t of terms) {
+    out.push('', t.aliases.length === 0 ? t.term : `${t.term} · also ${t.aliases.join(', ')}`)
+    out.push(...indent(md(t.definition).trimEnd(), '  '))
+    out.push(
+      `  used in: ${t.usedIn.length === 0 ? 'nothing' : t.usedIn.map((l) => l.page).join(', ')}`,
+    )
+  }
+  return out
+}
+
+/**
+ * The files page: the changed files as `tree` draws them, each followed by the claims that
+ * show it, which its tags open. A file no claim shows has none.
+ */
+function renderChanged(files: FilesView): string[] {
+  const which = files.complete
+    ? 'every file the commit changed'
+    : 'only the files the record’s hunk ids name: pass --repo for every file the commit changed'
+  const out = [`════ FILES  [files]  ${count(files.files.length, 'file')}, ${which}`, '⌂']
+  const walk = (d: FileDir, lead: string): void => {
+    const kids = [
+      ...d.dirs.map((dir) => ({ dir, file: null })),
+      ...d.files.map((file) => ({ dir: null, file })),
+    ]
+    kids.forEach((k, i) => {
+      const last = i === kids.length - 1
+      const elbow = `${lead}${last ? '└── ' : '├── '}`
+      if (k.dir !== null) {
+        out.push(`${elbow}${k.dir.name}/`)
+        walk(k.dir, `${lead}${last ? '    ' : '│   '}`)
+      } else {
+        const claims = k.file.file.claims
+        out.push(`${elbow}${k.file.name}${claims.length === 0 ? '' : `  → ${claims.join(', ')}`}`)
+      }
+    })
+  }
+  walk(fileTree(files.files), '')
+  return out
 }
 
 const outlineLines = (n: OutlineNode, depth: number): string[] => [

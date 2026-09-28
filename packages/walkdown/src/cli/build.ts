@@ -41,6 +41,7 @@ export function buildPage({ record, repo, out, assets = PAGE_ASSETS }: BuildOpti
     record: embedImages(checked.record, path.resolve(record)),
     hunks: namedHunks(checked.record, commit.hunks),
     payloads: Object.fromEntries(checked.payloads),
+    files: [...new Set(commit.hunks.map((h) => h.file))],
   }
   const html = renderPage(embedded, bundle)
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true })

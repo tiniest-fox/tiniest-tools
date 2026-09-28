@@ -36,13 +36,17 @@ export function claimOf(href: string): string | null {
 }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
-const SPAN = /(?<!`)(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g
+/** An inline code span, its backticks and all. */
+export const CODE_SPAN = /(?<!`)(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g
 const LINK = /\[([^\]\n]*)\]\((#[^)\s]*)\)/g
 
 // Blanked to spaces, not removed, so every offset still points into the text as written.
-const blank = (s: string): string => s.replaceAll(/[^\n]/g, ' ')
+export const blank = (s: string): string => s.replaceAll(/[^\n]/g, ' ')
 
-function withoutCode(text: string): string {
+const withoutCode = (text: string): string => withoutFences(text).replaceAll(CODE_SPAN, blank)
+
+/** Markdown with every fenced block's lines blanked, its code spans left as written. */
+export function withoutFences(text: string): string {
   let open: string | null = null
   const lines = text.split('\n').map((line) => {
     const marker = FENCE.exec(line)?.[1]
@@ -56,7 +60,7 @@ function withoutCode(text: string): string {
     }
     return blank(line)
   })
-  return lines.join('\n').replaceAll(SPAN, blank)
+  return lines.join('\n')
 }
 
 /** Every reference in a piece of markdown, in order. */

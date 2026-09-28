@@ -467,6 +467,39 @@ export const PayloadFile = z
 
 export type Payload = z.infer<typeof PayloadFile>
 
+export const GlossaryEntry = z
+  .strictObject({
+    term: z
+      .string()
+      .min(1)
+      .describe(
+        'The word or phrase, as the record writes it: `manual_edit`, `source sync`. It is matched wherever the page draws prose, as a whole word and in any case. Code-styled on the glossary page when it looks like an identifier.',
+      ),
+    aliases: z
+      .array(z.string().min(1))
+      .min(1)
+      .optional()
+      .describe(
+        'Other ways the record writes the same thing, each matched as the term is: `[manually edited, manual edit]`. Only these are matched, never a looser form, so list each inflection the prose uses. A word may belong to one entry only.',
+      ),
+    definition: z
+      .string()
+      .min(1)
+      .describe(
+        `What the term means here, in a sentence or two, for a reader who knows the codebase but not this area. Shown in the card over a marked word and on the glossary page. ${SHORT_MARKDOWN}`,
+      ),
+  })
+  .meta({
+    title: 'Glossary term',
+    description:
+      'One word the record defines. `glossary.yaml`, beside the root `index.md`, is a YAML list of these; leave the file out for a record with no terms. The page marks every occurrence of a term or an alias in its prose with a dotted underline: titles, lines, context, bodies, captions, `how`, table cells, the header and a payload’s `does`, and an inline code span whose whole text is a term. Code, map stations and hop labels are never marked. Hover shows the definition, a tap does on a phone, and the glossary page lists every term with the claims that use it. `check` refuses a word two entries claim and warns about a term the record never uses.',
+  })
+
+export type GlossaryEntry = z.infer<typeof GlossaryEntry>
+
+/** `glossary.yaml`: the record's terms, in the order the glossary page lists them. */
+export const GlossaryFile = z.array(GlossaryEntry)
+
 const FIGURE_LIST = [BeforeAfter, Shift, Excerpt, Snippet, Table, Image, Flow] as const
 
 export const Figure = z
@@ -700,6 +733,10 @@ export const Walkdown = z
     ...claimFields,
     body: assembled.body,
     sections: assembled.sections,
+    glossary: z
+      .array(GlossaryEntry)
+      .optional()
+      .describe('The terms `glossary.yaml` defines, in the order written.'),
     get claims() {
       return z
         .array(Claim)

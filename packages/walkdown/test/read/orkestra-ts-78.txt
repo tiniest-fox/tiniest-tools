@@ -35,6 +35,8 @@ OUTLINE
       m.composer
       m.later
       m.words
+  ────
+  files · 10
 
 ════ TOP PAGE  orkestra-ts-78  [orkestra-ts-78]  level 0
 BUG FIX · PR #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78> · commit 291b2ff (291b2ffe9919e661da2b06ae1240ef0555499e7d)
@@ -2035,3 +2037,20 @@ Table
   | composer, after two requirements | 1,212 | 1 |
   | `4-ui-prototype` | 1,501 | 1 |
   Words before `# This step`, by `wc -w` over each rendered prompt. One trak, three prompts: a check, not a sample.
+
+════ FILES  [files]  10 files, only the files the record’s hunk ids name: pass --repo for every file the commit changed
+⌂
+├── src/
+│   ├── prompts/templates/
+│   │   ├── composer.md  → names.composer
+│   │   ├── intent.md  → intent.heading, intent.lead, intent.reqs
+│   │   ├── reconsult.md  → names.composer
+│   │   ├── step.md  → step.lead, step.notes
+│   │   └── system.md  → names.system
+│   └── workflow/domain/
+│       ├── projection.test.ts  → names.trak
+│       ├── projection.ts  → names.trak
+│       ├── prompt.test.ts  → step.lead, step.notes, intent.lead, intent.reqs, names.composer
+│       └── prompt.ts  → intent.lead
+└── test/e2e/
+    └── intent.test.ts  → intent.reqs

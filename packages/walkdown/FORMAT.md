@@ -42,9 +42,16 @@ A page with many rows can group them: a `- section: <heading>` item in `claims`
 heads the rows listed after it, up to the next section. The top page’s sections also
 label the outline a reader moves around the record by.
 
+A word the reader would otherwise have to look up goes in `glossary.yaml`, beside the
+root `index.md`: its term, the aliases the prose also writes it as, and a definition.
+The page dots every occurrence in its prose and shows the definition on hover, and a
+glossary page lists each term with the claims that use it. Define the words this area
+uses that a reader new to it would not know, not the codebase’s everyday words.
+
 ## Example
 
 ```
+orkestra-ts-78/glossary.yaml
 orkestra-ts-78/index.md
 orkestra-ts-78/route/index.md
 orkestra-ts-78/route/payloads/asks.yaml
@@ -286,6 +293,20 @@ stages:
 outcome: the step asks once, then runs again with the answer
 ```
 
+### `orkestra-ts-78/glossary.yaml`
+
+```yaml
+# Optional: the words this record defines, as a list beside the root index.md. The page
+# dots every occurrence of a term in its prose; hover shows the definition, and the
+# glossary page lists each term with the claims that use it.
+- term: trak # matched as a whole word, in any case
+  aliases: [traks] # optional: the other ways the prose writes it; nothing looser matches
+  definition: >- # a sentence or two, for a reader who knows the codebase but not this area
+    One piece of work in orkestra, from the message that opened it to its last step.
+- term: opening message
+  definition: What the person wrote when they opened the trak, before any step ran.
+```
+
 ## Fields
 
 Every field, from the schema. A field marked *(optional)* may be left out.
@@ -420,6 +441,16 @@ Example data followed through a flow: what goes in, the payload after each step,
 | `input` | [Payload input](#payload-input) *(optional)* | What goes in. |
 | `stages` | list of [Payload stage](#payload-stage) | The payload after each step it passes, in the order it passes them. It is diffed against the stage whose step hands it on: on a chain the stage before, on a fan the input. |
 | `outcome` | text *(optional)* | What came of it, drawn as `OUT` after the last stage. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
+
+### Glossary term
+
+One word the record defines. `glossary.yaml`, beside the root `index.md`, is a YAML list of these; leave the file out for a record with no terms. The page marks every occurrence of a term or an alias in its prose with a dotted underline: titles, lines, context, bodies, captions, `how`, table cells, the header and a payload’s `does`, and an inline code span whose whole text is a term. Code, map stations and hop labels are never marked. Hover shows the definition, a tap does on a phone, and the glossary page lists every term with the claims that use it. `check` refuses a word two entries claim and warns about a term the record never uses.
+
+| field | type | description |
+|---|---|---|
+| `term` | text | The word or phrase, as the record writes it: `manual_edit`, `source sync`. It is matched wherever the page draws prose, as a whole word and in any case. Code-styled on the glossary page when it looks like an identifier. |
+| `aliases` | list of text *(optional)* | Other ways the record writes the same thing, each matched as the term is: `[manually edited, manual edit]`. Only these are matched, never a looser form, so list each inflection the prose uses. A word may belong to one entry only. |
+| `definition` | text | What the term means here, in a sentence or two, for a reader who knows the codebase but not this area. Shown in the card over a marked word and on the glossary page. Markdown, lists included. A list needs a `\|` block scalar, because `>-` folds line breaks into spaces. A link to `#` and a claim’s id is a reference, `[the size guard](#guard.size)`: it may name any claim in the record, and a click opens that claim. |
 
 ### Section
 

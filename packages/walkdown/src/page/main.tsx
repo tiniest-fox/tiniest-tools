@@ -19,7 +19,9 @@ function mount(): void {
     return
   }
   createRoot(root).render(
-    <WalkdownPage view={buildView(embedded.record, embedded.hunks, embedded.payloads)} />,
+    <WalkdownPage
+      view={buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files)}
+    />,
   )
 }
 

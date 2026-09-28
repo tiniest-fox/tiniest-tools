@@ -1,5 +1,12 @@
 import { z } from 'zod'
-import { ClaimHeader, FIGURES, PayloadFile, RecordHeader, Walkdown } from '../record/schema.ts'
+import {
+  ClaimHeader,
+  FIGURES,
+  GlossaryEntry,
+  PayloadFile,
+  RecordHeader,
+  Walkdown,
+} from '../record/schema.ts'
 
 /*
  * The component reference, generated from the schema's field descriptions so it cannot
@@ -113,6 +120,8 @@ export function fieldSections(level: string): string {
   for (const { type, schema } of FIGURES) enqueue(schema, type)
   // Not in any header or fence: a flow names it by path, so it is listed after the figures.
   enqueue(PayloadFile)
+  // Nor this: `glossary.yaml` is a list of them beside the root `index.md`.
+  enqueue(GlossaryEntry)
   const out: string[] = []
   // `sections` grows while it is walked: a section's rows enqueue the objects they name.
   for (let i = 0; i < sections.length; i++) {

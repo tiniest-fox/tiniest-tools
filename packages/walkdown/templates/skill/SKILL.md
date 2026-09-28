@@ -153,6 +153,15 @@ claim's `claims` heads the rows listed after it. The top page's sections also la
 outline a reader moves around the record by, so name them for what a reader looks for.
 A section heads rows only, never the body or a flow's steps.
 
+Words this area uses that a reader new to it would not know go in the record's glossary:
+`glossary.yaml` beside the root `index.md`, a list of terms, each with the `aliases` the
+prose also writes it as and a `definition` of a sentence or two. The page dots every
+occurrence of a term in its prose, shows the definition on hover, and lists each term on
+a glossary page with the claims that use it. Only the term and its aliases match, never a
+looser form, so list each inflection the prose uses (`envelope`, `envelopes`). `check`
+refuses a word two terms claim and warns about a term the prose never uses. Define the
+words of this change, not the codebase's everyday ones.
+
 Put a record at `walkdowns/YYYY-MM-DD/<id>/`, dated by the merge, unless the person or
 your other instructions say otherwise. The folder's name is the central claim's id, so
 the date stays out of it.
@@ -176,7 +185,7 @@ headed with its level — and answers the agreed questions in two passes:
 A key question it can answer only in the second pass is buried: move what answers it
 higher up. The crit also flags every row, at any level, that does not say why it is worth
 opening and how it bears on the change, that leans on a term the reader would have to look
-up, that reads only to someone who already knows the mechanism, or that lacks context where its area is not obvious. Rewrite each row it flags. Then fix whatever the crit got wrong or could not answer, and run `check`
+up and the glossary does not define, that reads only to someone who already knows the mechanism, or that lacks context where its area is not obvious. Rewrite each row it flags. Then fix whatever the crit got wrong or could not answer, and run `check`
 again.
 
 ### 6. The person's review

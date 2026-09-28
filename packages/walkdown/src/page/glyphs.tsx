@@ -7,6 +7,7 @@ import {
   CircleDashed,
   CornerDownRight,
   File,
+  House,
   List,
   Locate,
   Maximize2,
@@ -42,6 +43,7 @@ export type IconName =
   | 'collapse'
   | 'locate'
   | 'payload'
+  | 'home'
 
 const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   tradeoff: Scale,
@@ -63,6 +65,8 @@ const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   locate: Locate,
   // An icon, not `{ }` in text: two glyphs and a space can wrap apart in a narrow box.
   payload: Braces,
+  // The files page's root: the repository the tree hangs from.
+  home: House,
 }
 
 export function Icon({ name, size = 14 }: { name: IconName; size?: number }) {

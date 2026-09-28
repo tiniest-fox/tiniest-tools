@@ -5,9 +5,10 @@ import { describe, it } from 'node:test'
 import { hunksOf } from '../src/git/hunks.ts'
 import { PKG_ROOT } from '../src/lib/paths.ts'
 import { readEmbedded } from '../src/record/embed.ts'
+import { termsOf } from '../src/record/glossary.ts'
 import { loadRecord } from '../src/record/load.ts'
 import type { BodyBlock, FlowView, OutlineNode, View } from '../src/view/model.ts'
-import { buildView } from '../src/view/model.ts'
+import { buildView, fileTree } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseClaim } from './support.ts'
 import {
@@ -643,7 +644,12 @@ describe('read', () => {
         '════ PAGE  intent  [intent]  level 2 · ← previous [created] · next → [names]\ntrail: orkestra-ts-78 › change-2 › intent\n',
       ),
     )
-    assert.equal(headers.length, 24)
+    // 24 claim pages, then the files page: #78 has no glossary.
+    assert.equal(headers.length, 25)
+    assert.equal(
+      headers.at(-1),
+      '════ FILES  [files]  10 files, only the files the record’s hunk ids name: pass --repo for every file the commit changed',
+    )
     assert.ok(text.includes('The questions this record promised to answer'))
     for (const gone of ['Stage ', 'What it exposes', 'Figure\n'])
       assert.ok(!text.includes(gone), gone)
@@ -815,6 +821,117 @@ describe('read', () => {
     assert.match(
       withCode,
       /^ {4}a\.txt#2:1-3 {2}@@ -28,7 \+28,7 @@.*\n {6}28 28 {2} a line 28\n {6}29 29 {2} a line 29\n {6}30 30 {2} a line 30\n/m,
+    )
+  })
+})
+
+describe('the glossary and the files', () => {
+  it('matches a term in any case, as a whole word, the longest first, and a code span only whole', () => {
+    const terms = termsOf([
+      { term: 'key' },
+      { term: 'storage key', aliases: ['raw_key'] },
+      { term: 'source sync' },
+    ])
+    const found = (text: string) =>
+      terms.find(text).map((h) => [text.slice(h.index, h.index + h.length), h.entry])
+    assert.deepEqual(found('A Storage Key, a key, keys and a monkey.'), [
+      ['Storage Key', 1],
+      ['key', 0],
+    ])
+    assert.deepEqual(found('On source\nsync, raw_key.'), [
+      ['source\nsync', 2],
+      ['raw_key', 1],
+    ])
+    assert.equal(terms.whole('raw_key'), 1)
+    assert.equal(terms.whole('raw_key = nil'), null)
+  })
+
+  it('lists each term with the claims whose prose uses it, never in code or a link’s words', () => {
+    const loaded = loadRecord(FIXTURE_INVENTED)
+    assert.ok(loaded.ok)
+    const view = buildView(loaded.record, null, Object.fromEntries(loaded.payloads))
+    const term = (word: string) => view.glossary.find((t) => t.term === word)
+    // `TurnFinished` is a code span whose whole text is the term; the one claim holding it.
+    assert.deepEqual(
+      term('TurnFinished')?.usedIn.map((l) => l.page),
+      ['stored'],
+    )
+    assert.deepEqual(term('hold')?.usedIn, [
+      {
+        page: 'route',
+        title: 'The envelope routes the step: to the gate, to a person, or to a hold',
+      },
+      { page: 'readers', title: 'Four things read a `stuck` envelope, and one of them breaks' },
+      { page: 'readers.hold', title: 'The hold stops the trak' },
+    ])
+    assert.deepEqual(term('finishing gate')?.aliases, ['gate'])
+  })
+
+  it('lists every file the commit changed, a file no claim shows untagged, folded as `tree` folds it', () => {
+    const { repo, commit } = fixtureRepo()
+    const loaded = loadRecord(writeRecord(tmpDir('files'), minimalRecord(commit)))
+    assert.ok(loaded.ok)
+    const hunks = hunksOf(repo, commit).hunks
+    const all = buildView(loaded.record, hunks, {}).files
+    assert.equal(all.complete, true)
+    assert.deepEqual(all.files, [
+      { path: 'a.txt', claims: ['one.a', 'two.a'] },
+      { path: 'gone.txt', claims: [] },
+      { path: 'new.txt', claims: [] },
+      { path: 'src/b.txt', claims: [] },
+    ])
+    // A built page's hunks are only the named ones; the files it embeds are all of them.
+    const named = buildView(
+      loaded.record,
+      hunks.filter((h) => h.file === 'a.txt'),
+      {},
+      ['a.txt', 'src/b.txt'],
+    ).files
+    assert.deepEqual(
+      named.files.map((f) => f.path),
+      ['a.txt', 'src/b.txt'],
+    )
+    const bare = buildView(loaded.record, null, {}).files
+    assert.equal(bare.complete, false)
+    assert.deepEqual(
+      bare.files.map((f) => f.path),
+      ['a.txt'],
+    )
+    const tree = fileTree([
+      { path: 'app/controllers/admin/a.rb', claims: [] },
+      { path: 'app/models/b.rb', claims: [] },
+      { path: 'c.md', claims: [] },
+    ])
+    assert.deepEqual(
+      tree.dirs.map((d) => [d.name, d.dirs.map((x) => x.name)]),
+      [['app', ['controllers/admin', 'models']]],
+    )
+    assert.deepEqual(
+      tree.files.map((f) => f.name),
+      ['c.md'],
+    )
+  })
+
+  it('prints the glossary and the files last, and lists both in the outline', () => {
+    const { repo, commit } = fixtureRepo()
+    const loaded = loadRecord(writeRecord(tmpDir('files'), minimalRecord(commit)))
+    assert.ok(loaded.ok)
+    const text = renderText(buildView(loaded.record, hunksOf(repo, commit).hunks, {}))
+    assert.ok(text.includes('    two\n      two.a\n  ────\n  files · 4\n'), text)
+    assert.ok(
+      text.endsWith(
+        [
+          '════ FILES  [files]  4 files, every file the commit changed',
+          '⌂',
+          '├── src/',
+          '│   └── b.txt',
+          '├── a.txt  → one.a, two.a',
+          '├── gone.txt',
+          '└── new.txt',
+          '',
+        ].join('\n'),
+      ),
+      text,
     )
   })
 })

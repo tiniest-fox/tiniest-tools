@@ -3,13 +3,24 @@ import path from 'node:path'
 import YAML, { LineCounter } from 'yaml'
 import type { z } from 'zod'
 import { splitBody } from './fences.ts'
+import { GLOSSARY_FILE } from './glossary.ts'
 import type { Place, Problem } from './problems.ts'
 import { error } from './problems.ts'
-import type { Block, Claim, ClaimHeader, Figure, Payload, RecordHeader, Section } from './schema.ts'
+import type {
+  Block,
+  Claim,
+  ClaimHeader,
+  Figure,
+  GlossaryEntry,
+  Payload,
+  RecordHeader,
+  Section,
+} from './schema.ts'
 import {
   ClaimHeader as ClaimHeaderSchema,
   FIGURE_TYPES,
   Figure as FigureSchema,
+  GlossaryFile,
   PayloadFile,
   RECORD_ONLY,
   RecordHeader as RecordHeaderSchema,
@@ -33,7 +44,8 @@ import { placeIn } from './source.ts'
  * file is a YAML header between `---` lines and a markdown body, in which a fence opened
  * with `yaml <type>` is a figure. The loader assembles the same tree the page draws, and a
  * map of where each part was written, so every problem names a file and a line. A flow
- * may name payload files, YAML beside its claim file, which are read here too.
+ * may name payload files, YAML beside its claim file, which are read here too, and the
+ * record's terms are `glossary.yaml` beside the root `index.md`.
  */
 
 export type Loaded =
@@ -44,6 +56,8 @@ export type Loaded =
       /** Each payload file a flow names, by its path relative to the record folder. */
       payloads: ReadonlyMap<string, Payload>
       payloadSources: PayloadSources
+      /** `glossary.yaml` as parsed, for placing a problem in it; null for a record without one. */
+      glossarySource: YamlSource | null
     }
   | { ok: false; problems: Problem[] }
 
@@ -72,6 +86,7 @@ export function loadRecord(folder: string): Loaded {
         sources: loader.sources,
         payloads: loader.payloads,
         payloadSources: loader.payloadSources,
+        glossarySource: loader.glossarySource,
       }
 }
 
@@ -100,6 +115,7 @@ class Loader {
   readonly sources = new Map<string, ClaimSource>()
   readonly payloads = new Map<string, Payload>()
   readonly payloadSources = new Map<string, YamlSource>()
+  glossarySource: YamlSource | null = null
   /** Payload files already read, so two lenses naming one file report its problems once. */
   private readonly payloadsRead = new Set<string>()
   private readonly dir: string
@@ -121,6 +137,7 @@ class Loader {
     // The claims below are read even when this header is wrong, so one run names them all.
     const listed = parsed.data?.claims ?? idsIn(file.raw)
     const claims = this.children(this.dir, listed, file, '')
+    const glossary = this.glossary()
     if (!parsed.success) {
       this.issues(parsed.error, file.rel, file.header, true)
       return null
@@ -142,8 +159,24 @@ class Loader {
       ...(file.body.length === 0 ? {} : { body: file.body }),
       ...(h.code === undefined ? {} : { code: h.code }),
       ...sectionsIn(listed),
+      ...(glossary === null ? {} : { glossary }),
       claims,
     }
+  }
+
+  /** `glossary.yaml`, parsed and checked, or null when there is none or it is wrong. */
+  private glossary(): GlossaryEntry[] | null {
+    const file = path.join(this.dir, GLOSSARY_FILE)
+    if (!isFile(file)) return null
+    const yaml = this.yaml(fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n'), 0, GLOSSARY_FILE)
+    if (yaml === null) return null
+    this.glossarySource = yaml.src
+    const parsed = GlossaryFile.safeParse(yaml.raw)
+    if (!parsed.success) {
+      this.issues(parsed.error, GLOSSARY_FILE, yaml.src, null)
+      return null
+    }
+    return parsed.data
   }
 
   /** A supporting claim: `<id>.md`, or `<id>/index.md` with its own claims beside it. */

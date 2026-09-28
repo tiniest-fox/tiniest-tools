@@ -5,6 +5,7 @@ import { previewTiles } from '../view/model.ts'
 import { Icon } from './glyphs.tsx'
 import { MarkdownView } from './markdown.tsx'
 import { HUE, hoverOf, Rich, tintOf } from './rich.tsx'
+import { Marked } from './terms.tsx'
 import { Thumb } from './thumb.tsx'
 
 /*
@@ -49,7 +50,9 @@ export function Crumb({
       {context.map((part, i) => (
         <span key={i} className="inline-flex items-baseline gap-1.5">
           {i > 0 && <span aria-hidden>›</span>}
-          <span className={i === context.length - 1 ? 'text-ink' : ''}>{part}</span>
+          <span className={i === context.length - 1 ? 'text-ink' : ''}>
+            <Marked>{part}</Marked>
+          </span>
         </span>
       ))}
     </div>
@@ -200,7 +203,7 @@ function RowText({ row, step }: { row: Row; step: StepAt | null }) {
     <div className="min-w-0 flex-1">
       <Address row={row} step={step} />
       <div className="leading-[1.4] font-semibold">
-        <Rich text={row.title} />
+        <Rich text={row.title} marks />
       </div>
       {row.line !== null && (
         <div className="mt-1">

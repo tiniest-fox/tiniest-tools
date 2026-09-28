@@ -24,6 +24,11 @@ export interface Embedded {
   readonly record: Walkdown
   readonly hunks: readonly Hunk[]
   readonly payloads: Payloads
+  /**
+   * Every file the commit changed, for the files page: `hunks` holds only those the record
+   * names. Undefined in a page built before the files page, which lists the named ones.
+   */
+  readonly files?: readonly string[]
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -54,8 +59,10 @@ const isPayloads = (v: unknown): v is Payloads => isObject(v) && Object.values(v
  */
 export function readEmbedded(raw: unknown): Embedded | null {
   if (!isObject(raw)) return null
-  const { record, hunks, payloads = {} } = raw
+  const { record, hunks, payloads = {}, files } = raw
   if (!isRecord(record) || !Array.isArray(hunks) || !hunks.every(isHunk)) return null
   if (!isPayloads(payloads)) return null
-  return { record, hunks, payloads }
+  if (files === undefined) return { record, hunks, payloads }
+  if (!Array.isArray(files) || !files.every((f) => typeof f === 'string')) return null
+  return { record, hunks, payloads, files }
 }

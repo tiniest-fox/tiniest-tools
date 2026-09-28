@@ -39,6 +39,8 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | annotation | a supporting claim tied to a range of a snippet's lines, drawn as its row beside them. A snippet with annotations is an annotated snippet |
 | step code | the code a flow step runs, named in the flow's `code` by step: its `lines`, drawn whole under the step's row, and its key lines |
 | key lines | the one to three lines of a step's code that do the work, drawn in its station on a map |
+| glossary | the record's terms: `glossary.yaml` beside the root `index.md`, a list of entries, each a `term`, its `aliases` and a `definition`. Not this file |
+| term | a word the glossary defines. It matches its own words and its aliases, as whole words in any case, the longest first |
 
 ## The page
 
@@ -58,6 +60,11 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | section | a heading over some of a page's rows, written `- section: <heading>` among a claim's `claims`; the top page's also label the outline |
 | context | where in the pipeline a claim runs, as a breadcrumb of words over its row and its page's title |
 | lit row | the row of a leaf a link landed on: a leaf has no page, so its address opens the page its row is on |
+| mark | a term's faint dotted underline, on every occurrence in the page's prose. Hover shows its card, a tap does on a phone |
+| card | a term's word, aliases and definition, over the page by a mark, with a link to its entry |
+| glossary page | the auto-page at `#glossary`: each term, its aliases, its definition and the claims that use it |
+| files page | the auto-page at `#files`: every file the commit changed as a drawn tree under a house, each file tagged with the claims that show it |
+| auto-page | a page the outline lists under the claim tree, after a rule, that no claim is: the glossary page and the files page |
 | address | a claim's `id`, printed small; on a built page, also what follows `#` in the page's URL |
 | reading order | a flow's steps by rank, ties in the order written, then the claims its snippets' annotations name, then the supporting claims outside both in the order written. "Step n of N", prev and next, and `read` follow it |
 | rank | a step's longest path from the start, over hops that are not loops |

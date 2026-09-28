@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { termsOf } from '../record/glossary.ts'
 import type { Link, OutlineNode, Page, Row, View } from '../view/model.ts'
+import { FilesPage, GlossaryPage } from './auto.tsx'
 import { Body } from './body.tsx'
 import { READING_LINE } from './flow.tsx'
 import { Files } from './evidence.tsx'
@@ -10,6 +12,8 @@ import { MarkdownView, RefContext } from './markdown.tsx'
 import { Label, Rich } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { Chevron, ClaimRow, Crumb, KindWord } from './row.tsx'
+import type { Marking } from './terms.tsx'
+import { MarkContext } from './terms.tsx'
 
 /*
  * The page, as the orientation round settled it
@@ -20,8 +24,8 @@ import { Chevron, ClaimRow, Crumb, KindWord } from './row.tsx'
  * Each page has an address: `#` and its claim's id, and none for the top page. Opening a
  * page sets it, so the browser's back is the way back, a reload stays where it was and a
  * link can be shared. A leaf has no page, so its id opens the page its row is on, with
- * the row lit. On a phone the outline is a menu, `INDEX`, at the right of the header strip
- * or the trail.
+ * the row lit. `#glossary` and `#files` are the two pages the outline lists under the tree.
+ * On a phone the outline is a menu, `INDEX`, at the right of the header strip or the trail.
  */
 
 /** A page's address after `#`, decoded: the empty string for the top page. */
@@ -108,18 +112,31 @@ function useRoute(): { route: Route; go: (hash: string) => void } {
   return { route, go }
 }
 
-/** The page an address draws, and the row it lights: a leaf's, whose page is its parent's. */
+/** The auto-pages' addresses, which no claim may take (`record/load.ts`). */
+type Auto = 'glossary' | 'files'
+
+/**
+ * The page an address draws, and the row it lights: a leaf's, whose page is its parent's.
+ * An auto-page a record has nothing for, a glossary with no terms, opens the top page.
+ */
 function placeOf(view: View, pages: ReadonlyMap<string, Page>, hash: string): Place | null {
   const top = view.pages.at(0)
   if (top === undefined) return null
+  if (hash === 'glossary' && view.glossary.length > 0)
+    return { auto: 'glossary', page: top, lit: null }
+  if (hash === 'files' && view.files.files.length > 0)
+    return { auto: 'files', page: top, lit: null }
   const target = hash === '' ? top.id : view.refs.get(hash)
   const page = target === undefined ? undefined : pages.get(target)
   // An address naming nothing in this record opens the top page rather than nothing.
-  if (page === undefined) return { page: top, lit: null }
-  return { page, lit: target === hash ? null : hash }
+  if (page === undefined) return { auto: null, page: top, lit: null }
+  return { auto: null, page, lit: target === hash ? null : hash }
 }
 
 interface Place {
+  /** The auto-page drawn, or null for a claim page. */
+  readonly auto: Auto | null
+  /** The claim page drawn; the top page's claim under an auto-page, for the outline. */
   readonly page: Page
   /** The leaf a link landed on, lit on its parent's page. */
   readonly lit: string | null
@@ -388,10 +405,13 @@ function Outline({
   root,
   path,
   onOpen,
+  auto,
 }: {
   root: OutlineNode
   path: readonly string[]
   onOpen: OpenPage
+  /** The glossary and files entries under the tree. */
+  auto: ReactNode
 }) {
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set())
   const here = path.join('\n')
@@ -427,7 +447,61 @@ function Outline({
       {isOpen(n) && n.children.map((c) => walk(c, depth + 1))}
     </Fragment>
   )
-  return <div className="flex flex-col">{walk(root, 0)}</div>
+  return (
+    <div className="flex flex-col">
+      {walk(root, 0)}
+      {auto}
+    </div>
+  )
+}
+
+/** An auto-page's entry under the tree: its name and count, lit as a claim is while open. */
+function AutoLink({
+  auto,
+  on,
+  count,
+  onOpen,
+}: {
+  auto: Auto
+  on: boolean
+  count: number
+  onOpen: (auto: Auto) => void
+}) {
+  return (
+    <button
+      type="button"
+      data-outline-auto={auto}
+      aria-current={on ? 'page' : undefined}
+      onClick={() => onOpen(auto)}
+      className={`block w-full cursor-pointer border-l-2 py-1 pl-2.5 text-left font-mono text-tag uppercase ${on ? 'border-ink bg-raised font-semibold text-ink' : 'border-transparent text-muted hover:bg-raised hover:text-ink'}`}
+    >
+      {auto} <span className="font-normal text-muted">{count}</span>
+    </button>
+  )
+}
+
+/** The glossary and files entries, after a rule; neither when the record has nothing for it. */
+function AutoLinks({
+  view,
+  on,
+  onOpen,
+}: {
+  view: View
+  on: Auto | null
+  onOpen: (auto: Auto) => void
+}) {
+  const glossary = view.glossary.length
+  const files = view.files.files.length
+  if (glossary === 0 && files === 0) return null
+  return (
+    <>
+      <div className="my-2.5 border-t border-rule" />
+      {glossary > 0 && (
+        <AutoLink auto="glossary" on={on === 'glossary'} count={glossary} onOpen={onOpen} />
+      )}
+      {files > 0 && <AutoLink auto="files" on={on === 'files'} count={files} onOpen={onOpen} />}
+    </>
+  )
 }
 
 /**
@@ -457,24 +531,25 @@ function PhoneMenu({ children }: { children: (close: () => void) => ReactNode })
 }
 
 /**
- * After the page is drawn: back where the reader was on an entry they had left, on the
- * lit row for a leaf, and at the top for a page opened fresh. Before it, the old page's
+ * After the page is drawn: back where the reader was on an entry they had left, on
+ * `target` (a leaf's lit row, a glossary entry a mark sent the reader to), and at the top
+ * for a page opened fresh. Before it, the old page's
  * scroll would be kept on the new one. Done again once the fonts are in and a frame has
  * passed, because a figure that measures its own width (a snippet, a map) grows after
  * its first paint and moves every row below it.
  */
-function useScrollOnArrival(route: Route, lit: string | null): void {
+function useScrollOnArrival(route: Route, target: string | null): void {
   useEffect(() => {
     const scroll = () => {
       if (route.entry.scroll !== null) window.scrollTo(0, route.entry.scroll)
-      else if (lit !== null) {
+      else if (target !== null) {
         /*
          * Just above the reading line, as a click on a map station puts its step: centred,
          * a step in Split's column would sit below the line, and the step above it would be
          * the one read, with the lit row faded under it. Its entry, not the row, since a
          * step's stage and code sit in the same entry.
          */
-        const row = document.querySelector(`[data-row="${CSS.escape(lit)}"]`)
+        const row = document.querySelector(target)
         const entry = row?.closest('[data-reading]') ?? row
         if (entry !== null) {
           const by = entry.getBoundingClientRect().top - (window.innerHeight * READING_LINE - 8)
@@ -492,93 +567,187 @@ function useScrollOnArrival(route: Route, lit: string | null): void {
     return () => {
       live = false
     }
-  }, [route, lit])
+  }, [route, target])
+}
+
+/** A claim page: its head (the header strip, or the trail), title, body, rows and neighbours. */
+function ClaimView({
+  view,
+  page,
+  lit,
+  route,
+  menu,
+  onOpen,
+}: {
+  view: View
+  page: Page
+  lit: string | null
+  route: Route
+  menu: ReactNode
+  onOpen: OpenPage
+}) {
+  const top = page.kind === 'top'
+  return (
+    <>
+      {top ? (
+        <>
+          <div className="flex max-w-measure items-start">
+            <div className="min-w-0 flex-1">
+              <HeaderStrip address={page.address} header={view.header} />
+            </div>
+            {menu}
+          </div>
+          <div className="mt-5">
+            <Crumb context={page.context} size="page" className="mb-2" />
+            <h1 className="max-w-measure font-serif text-title-phone font-medium sm:text-title">
+              <Rich text={page.title} marks />
+            </h1>
+          </div>
+        </>
+      ) : (
+        <>
+          <Trail page={page} canBack={route.entry.depth > 0} onOpen={onOpen} menu={menu} />
+          <Crumb context={page.context} size="page" className="mb-2" />
+          {page.claimKind !== null && (
+            <div className="mb-2">
+              <KindWord kind={page.claimKind} />
+            </div>
+          )}
+          <h2 className="max-w-measure font-serif text-title-phone font-medium sm:text-title">
+            <Rich text={page.title} marks />
+          </h2>
+        </>
+      )}
+      <ClaimPage
+        page={page}
+        lit={lit}
+        arrival={route.arrival}
+        onOpen={onOpen}
+        lead={top && view.header !== null ? <HeaderRows header={view.header} /> : undefined}
+      />
+      {!top && <Neighbours page={page} onOpen={onOpen} />}
+    </>
+  )
+}
+
+/**
+ * Over an auto-page on a phone, where there is no outline beside it: the record it belongs
+ * to and the page's name, with the `INDEX` menu. At desk the outline stands in for it.
+ */
+function AutoHead({ root, auto, menu }: { root: string; auto: Auto; menu: ReactNode }) {
+  return (
+    <div className="mb-6 flex max-w-measure items-center border-b border-rule pb-2 font-mono text-tag text-muted lg:hidden">
+      <span className="min-w-0 flex-1 truncate">
+        {root} · {auto}
+      </span>
+      {menu}
+    </div>
+  )
+}
+
+/** The glossary entry a mark sent the reader to, for the arrival it sent them on. */
+interface Focus {
+  readonly entry: number
+  readonly arrival: number
 }
 
 /** The page for a view: the outline, and the page its address names. */
 export function WalkdownPage({ view }: { view: View }) {
   const pages = useMemo(() => new Map(view.pages.map((p) => [p.id, p])), [view])
+  const terms = useMemo(() => termsOf(view.glossary), [view])
   const { route, go } = useRoute()
+  const [focus, setFocus] = useState<Focus | null>(null)
   const place = placeOf(view, pages, route.hash)
 
   const lit = place?.lit ?? null
-  useScrollOnArrival(route, lit)
+  // Lit only on the arrival the mark caused: back, or the outline, opens the page unlit.
+  const entry = focus !== null && focus.arrival === route.arrival ? focus.entry : null
+  useScrollOnArrival(
+    route,
+    lit !== null
+      ? `[data-row="${CSS.escape(lit)}"]`
+      : place?.auto === 'glossary' && entry !== null
+        ? `[data-entry="${entry}"]`
+        : null,
+  )
 
   if (place === null) return null
-  const { page } = place
-  const top = page.kind === 'top'
+  const { page, auto } = place
   // An id the view has no page for opens nothing.
   const onOpen: OpenPage = (id) => {
     if (pages.has(id)) go(pages.get(id)?.kind === 'top' ? '' : id)
   }
   // A reference opens any claim, a leaf's being the page its row is on, lit.
   const onRef = (id: string) => go(id === view.outline.page ? '' : id)
-  const path = [...page.trail.map((l) => l.page), page.id]
+  const marking: Marking = {
+    terms,
+    glossary: view.glossary,
+    onTerm: (i) => {
+      // `go` counts one arrival, whether or not the reader is on the glossary already.
+      setFocus({ entry: i, arrival: route.arrival + 1 })
+      go('glossary')
+    },
+    definition: (text) => <MarkdownView text={text} size="small" />,
+  }
   const outline = (close?: () => void) => (
     <Outline
       root={view.outline}
-      path={path}
+      path={auto === null ? [...page.trail.map((l) => l.page), page.id] : []}
       onOpen={(id) => {
         close?.()
         onOpen(id)
       }}
+      auto={
+        <AutoLinks
+          view={view}
+          on={auto}
+          onOpen={(a) => {
+            close?.()
+            go(a)
+          }}
+        />
+      }
     />
   )
   const menu = <PhoneMenu>{(close) => outline(close)}</PhoneMenu>
 
   return (
     <RefContext value={{ refs: view.refs, onOpen: onRef }}>
-      <div className="flex min-h-screen bg-ground text-ink antialiased">
-        <aside
-          data-outline-root
-          aria-label="Outline"
-          className="sticky top-0 hidden h-screen w-outline shrink-0 self-start overflow-y-auto border-r border-rule px-2 pt-5 pb-6 lg:block"
-        >
-          {outline()}
-        </aside>
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-10 lg:pr-8 lg:pl-4">
-          {/* Keyed by page, so leaves, lenses and folds start closed on every page opened. */}
-          <div key={page.id} data-page={page.id} className="max-w-wide">
-            {top ? (
-              <>
-                <div className="flex max-w-measure items-start">
-                  <div className="min-w-0 flex-1">
-                    <HeaderStrip address={page.address} header={view.header} />
-                  </div>
-                  {menu}
-                </div>
-                <div className="mt-5">
-                  <Crumb context={page.context} size="page" className="mb-2" />
-                  <h1 className="max-w-measure font-serif text-title-phone font-medium sm:text-title">
-                    <Rich text={page.title} />
-                  </h1>
-                </div>
-              </>
-            ) : (
-              <>
-                <Trail page={page} canBack={route.entry.depth > 0} onOpen={onOpen} menu={menu} />
-                <Crumb context={page.context} size="page" className="mb-2" />
-                {page.claimKind !== null && (
-                  <div className="mb-2">
-                    <KindWord kind={page.claimKind} />
-                  </div>
-                )}
-                <h2 className="max-w-measure font-serif text-title-phone font-medium sm:text-title">
-                  <Rich text={page.title} />
-                </h2>
-              </>
-            )}
-            <ClaimPage
-              page={page}
-              lit={lit}
-              arrival={route.arrival}
-              onOpen={onOpen}
-              lead={top && view.header !== null ? <HeaderRows header={view.header} /> : undefined}
-            />
-            {!top && <Neighbours page={page} onOpen={onOpen} />}
-          </div>
-        </main>
-      </div>
+      <MarkContext value={view.glossary.length === 0 ? null : marking}>
+        <div className="flex min-h-screen bg-ground text-ink antialiased">
+          <aside
+            data-outline-root
+            aria-label="Outline"
+            className="sticky top-0 hidden h-screen w-outline shrink-0 self-start overflow-y-auto border-r border-rule px-2 pt-5 pb-6 lg:block"
+          >
+            {outline()}
+          </aside>
+          <main className="min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-10 lg:pr-8 lg:pl-4">
+            {/* Keyed by page, so leaves, lenses and folds start closed on every page opened. */}
+            <div key={auto ?? page.id} data-page={auto ?? page.id} className="max-w-wide">
+              {auto === null ? (
+                <ClaimView
+                  view={view}
+                  page={page}
+                  lit={lit}
+                  route={route}
+                  menu={menu}
+                  onOpen={onOpen}
+                />
+              ) : (
+                <>
+                  <AutoHead root={view.outline.page} auto={auto} menu={menu} />
+                  {auto === 'glossary' ? (
+                    <GlossaryPage terms={view.glossary} focus={entry} onOpen={onRef} />
+                  ) : (
+                    <FilesPage files={view.files} onOpen={onRef} />
+                  )}
+                </>
+              )}
+            </div>
+          </main>
+        </div>
+      </MarkContext>
     </RefContext>
   )
 }

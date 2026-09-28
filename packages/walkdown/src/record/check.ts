@@ -1,10 +1,11 @@
 import type { FlowGraph } from './flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from './flow.ts'
+import { GLOSSARY_FILE, proseOf, termsOf, usesOf, wordsOf } from './glossary.ts'
 import type { Problem } from './problems.ts'
-import { error } from './problems.ts'
+import { error, warning } from './problems.ts'
 import { markdownOf, markdownOfHeader, markdownOfPayload, refsIn } from './refs.ts'
 import type { Claim, Flow, Payload, Walkdown } from './schema.ts'
-import type { PayloadSources, Segment, Sources } from './source.ts'
+import type { PayloadSources, Segment, Sources, YamlSource } from './source.ts'
 import { placeIn, placeOf } from './source.ts'
 import type { HunkRef } from './walk.ts'
 import {
@@ -23,6 +24,8 @@ export interface Loaded {
   readonly sources: Sources
   readonly payloads: ReadonlyMap<string, Payload>
   readonly payloadSources: PayloadSources
+  /** `glossary.yaml` as parsed; null for a record without one. */
+  readonly glossarySource: YamlSource | null
 }
 
 /*
@@ -71,6 +74,52 @@ export function structural(loaded: Loaded): Problem[] {
     )
   }
 
+  problems.push(...glossary(loaded, ids))
+
+  return problems
+}
+
+/**
+ * A word may belong to one term, or a mark would not know which card to show, and a term
+ * nothing uses is either misspelt or not needed. Both are placed in `glossary.yaml`.
+ */
+function glossary(loaded: Loaded, ids: ReadonlyMap<string, string>): Problem[] {
+  const entries = loaded.record.glossary ?? []
+  const src = loaded.glossarySource
+  if (src === null || entries.length === 0) return []
+  const place = (fields: readonly Segment[]) => placeIn(GLOSSARY_FILE, src, fields)
+  const problems: Problem[] = []
+  const owner = new Map<string, number>()
+  for (const [i, entry] of entries.entries()) {
+    for (const [k, word] of wordsOf(entry).entries()) {
+      const key = word.toLowerCase().replace(/\s+/g, ' ').trim()
+      const other = owner.get(key)
+      const at = k === 0 ? [i, 'term'] : [i, 'aliases', k - 1]
+      if (other === undefined) owner.set(key, i)
+      else if (other !== i) {
+        const first = entries[other]?.term ?? ''
+        problems.push(error(place(at), `"${word}" is already claimed by the term "${first}"`))
+      }
+    }
+  }
+  const terms = termsOf(entries)
+  const uses = usesOf(terms, proseOf(loaded.record, Object.fromEntries(loaded.payloads)))
+  for (const [i, entry] of entries.entries()) {
+    if ((uses[i] ?? []).length > 0) continue
+    problems.push(
+      warning(
+        place([i, 'term']),
+        `"${entry.term}" is never used in the record's prose: correct its words or aliases, or take it out`,
+      ),
+    )
+  }
+  problems.push(
+    ...deadRefs(
+      entries.map((e, i) => ({ fields: [i, 'definition'], text: e.definition })),
+      ids,
+      place,
+    ),
+  )
   return problems
 }
 

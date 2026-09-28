@@ -48,7 +48,7 @@ export async function audit(argv: string[]): Promise<void> {
   const embedded = buildPage({ record, repo, out: html })
   const report = await auditPage(
     html,
-    buildView(embedded.record, embedded.hunks, embedded.payloads),
+    buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files),
     path.resolve(out),
   )
   printReport(record, out, report)

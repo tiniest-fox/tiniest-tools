@@ -3,9 +3,18 @@ import { indexHunks, resolveRef } from '../git/resolve.ts'
 import type { Payloads } from '../record/embed.ts'
 import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from '../record/flow.ts'
+import { proseOf, termsOf, usesOf } from '../record/glossary.ts'
 import type { Claim, ClaimKind, Figure, Flow, Snippet, Walkdown } from '../record/schema.ts'
 import { CHANGE_WORD, CLAIM_KINDS } from '../record/vocabulary.ts'
-import { flowOf, isLeaf, leafText, parseHunkRef, parseRange } from '../record/walk.ts'
+import {
+  everyClaim,
+  flowOf,
+  hunkRefsOf,
+  isLeaf,
+  leafText,
+  parseHunkRef,
+  parseRange,
+} from '../record/walk.ts'
 import { fileLetters } from './letters.ts'
 import type { PayloadDiff } from './payload.ts'
 import { diffPayload } from './payload.ts'
@@ -487,6 +496,80 @@ export interface OutlineNode {
   readonly children: readonly OutlineNode[]
 }
 
+/** A term of the record's glossary, as its page lists it. */
+export interface TermView {
+  readonly term: string
+  readonly aliases: readonly string[]
+  readonly definition: string
+  /** The claims whose prose uses it, in the record's order: a reference opens each. */
+  readonly usedIn: readonly Link[]
+}
+
+/** A file the commit changed, and the claims whose code shows it. */
+export interface ChangedFile {
+  readonly path: string
+  /** Claim ids, in the record's order; empty for a file no claim shows. */
+  readonly claims: readonly string[]
+}
+
+/** The files page: every file the commit changed, by path. */
+export interface FilesView {
+  /**
+   * Whether these are all the commit's files. Without the commit, as `read` without
+   * `--repo` is, they are only the files the record's hunk ids name.
+   */
+  readonly complete: boolean
+  readonly files: readonly ChangedFile[]
+}
+
+/** A directory of the files page's tree: `tree`'s shape, a lone directory folded into its parent. */
+export interface FileDir {
+  /** `src/`'s `src`, or `app/controllers` for a folded run; `.` for the root. */
+  readonly name: string
+  readonly dirs: readonly FileDir[]
+  readonly files: readonly { readonly name: string; readonly file: ChangedFile }[]
+}
+
+/**
+ * The files as a tree by directory, directories before files, each by name. A directory
+ * that holds one directory and nothing else is folded into it, `app/controllers/`, as
+ * `tree` folds it, so a deep path does not cost a line per level.
+ */
+export function fileTree(files: readonly ChangedFile[]): FileDir {
+  const root: OpenDir = { name: '.', dirs: [], files: [] }
+  for (const file of files) {
+    const parts = file.path.split('/')
+    let dir = root
+    for (const part of parts.slice(0, -1)) {
+      let next = dir.dirs.find((d) => d.name === part)
+      if (next === undefined) {
+        next = { name: part, dirs: [], files: [] }
+        dir.dirs.push(next)
+      }
+      dir = next
+    }
+    dir.files.push({ name: parts.at(-1) ?? file.path, file })
+  }
+  return foldDir(root, true)
+}
+
+interface OpenDir {
+  name: string
+  dirs: OpenDir[]
+  files: { name: string; file: ChangedFile }[]
+}
+
+const byName = (a: { name: string }, b: { name: string }): number => (a.name < b.name ? -1 : 1)
+
+function foldDir(d: OpenDir, top: boolean): FileDir {
+  const dirs = d.dirs.toSorted(byName).map((x) => foldDir(x, false))
+  const only = dirs[0]
+  if (!top && only !== undefined && dirs.length === 1 && d.files.length === 0) {
+    return { ...only, name: `${d.name}/${only.name}` }
+  }
+  return { name: d.name, dirs, files: d.files.toSorted(byName) }
+}
+
 export interface View {
   readonly title: string
   readonly commit: string
@@ -502,6 +585,9 @@ export interface View {
    * which has none, the page its row is on. A claim not here is one no reference opens.
    */
   readonly refs: ReadonlyMap<string, string>
+  /** The record's terms, in the order `glossary.yaml` lists them; empty without one. */
+  readonly glossary: readonly TermView[]
+  readonly files: FilesView
 }
 
 /** What every page needs to reach: the hunks, and the output. */
@@ -521,12 +607,15 @@ interface Build {
 
 /**
  * The view of a checked record, with its hunk refs resolved against `hunks` when given,
- * and its flows' payload files read from `payloads`.
+ * and its flows' payload files read from `payloads`. `changed` is every file the commit
+ * changed, for a caller whose `hunks` are only those the record names, as a built page's
+ * are; left out, the files are the ones `hunks` touch.
  */
 export function buildView(
   record: Walkdown,
   hunks: readonly Hunk[] | null,
   payloads: Payloads,
+  changed?: readonly string[],
 ): View {
   const build: Build = {
     hunks: hunks === null ? null : indexHunks(hunks),
@@ -551,6 +640,43 @@ export function buildView(
     pages: build.pages,
     outline: outlineOf(build.pages),
     refs: refTargets(record),
+    glossary: glossaryOf(record, payloads),
+    files: filesView(record, changed ?? hunks?.map((h) => h.file)),
+  }
+}
+
+/*
+ * The page reads records it did not check (`embed.ts`), so a record from before the
+ * glossary has none, and a term with no aliases may have lost the field.
+ */
+function glossaryOf(record: Walkdown, payloads: Payloads): TermView[] {
+  const entries = record.glossary ?? []
+  if (entries.length === 0) return []
+  const titles = new Map(everyClaim(record).map(({ claim }) => [claim.id, claim.title]))
+  const uses = usesOf(termsOf(entries), proseOf(record, payloads))
+  return entries.map((e, i) => ({
+    term: e.term,
+    aliases: e.aliases ?? [],
+    definition: e.definition,
+    usedIn: (uses[i] ?? []).map((id) => ({ page: id, title: titles.get(id) ?? id })),
+  }))
+}
+
+/** Every file changed, or those the record names when `changed` is not known. */
+function filesView(record: Walkdown, changed: readonly string[] | undefined): FilesView {
+  const claims = new Map<string, string[]>()
+  for (const { claim } of everyClaim(record)) {
+    for (const { raw } of hunkRefsOf(claim)) {
+      const file = parseHunkRef(raw).file
+      const list = claims.get(file) ?? []
+      if (!list.includes(claim.id)) list.push(claim.id)
+      claims.set(file, list)
+    }
+  }
+  const paths = new Set([...(changed ?? []), ...claims.keys()])
+  return {
+    complete: changed !== undefined,
+    files: [...paths].toSorted().map((path) => ({ path, claims: claims.get(path) ?? [] })),
   }
 }
 

@@ -479,11 +479,48 @@ the outline. There are no drawers and no spines.
   Inside a row it opens its own claim, not the row's. No round has drawn it apart from a
   link.
 - **Clicks only.** No keys beyond what a button gives, and no focus handling.
+- **Auto-pages.** Under the tree, after a `rule` hairline with 10px each side, the
+  outline lists `GLOSSARY n` and `FILES n` in mono `text-tag` uppercase, the count in
+  muted, each lit as a claim is while open. Their addresses are `#glossary` and `#files`,
+  which no claim may take. One the record has nothing for is left out. Neither has a
+  trail; on a phone a mono line, the record's id and the page's name, carries `INDEX`.
 
 | token | Tailwind | light | dark | use |
 |---|---|---|---|---|
 | spacing-outline | `w-outline` | 256px | — | the outline's column, to its hairline |
 | shadow-menu | `shadow-menu` | `0 8px 32px` at 8% black | — | the phone's `INDEX` menu over the page |
+
+## Terms
+
+Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final/shared.tsx`,
+`claim-tree.tsx`) and built in `src/page/terms.tsx` and `src/page/auto.tsx`.
+
+- **The mark.** Every occurrence of a term in the page's prose, not the first alone, takes
+  a dotted underline in `rule-strong`, 4px under the text. Prose is titles, lines,
+  context, bodies, captions, `how`, table cells, the header's rows and a payload's `does`
+  and outcome; an inline code span is marked when its whole text is a term. A fence's
+  code, snippets, step code, map stations, hop labels, section headings, the outline, the
+  trail and a link's words are never marked.
+- **The card.** Hover shows it under the word, or over it when the word is low in the
+  window: 288px, `ground` on a `rule-strong` edge with `shadow-menu`, 12px in. The term
+  semibold, `also` and the aliases in mono `text-tag` muted, the definition in
+  `text-small`, then `GLOSSARY ›` in mono `text-tag` ink. It is fixed to the window, so a
+  table or a map's column cannot clip it, and it goes when the page scrolls. At desk a
+  click on the word goes to its entry; on a phone, where nothing hovers, a tap shows the
+  card and a tap elsewhere puts it away.
+- **The glossary page.** The serif title, a muted `text-sentence` line counting the terms,
+  then one entry per term between hairline rules: at `md` and up a 180px column of the
+  term, semibold, code-styled when it is an identifier, and `also` its aliases, beside the
+  definition in `text-sentence` and `used in` with each claim's id as an ink link on a
+  `rule-strong` underline. The entry a mark sent the reader to is `raised` with a 2px ink
+  bar. A definition's own words are not marked.
+- **The files page.** The serif title, a muted line, then every file the commit changed as
+  `tree` draws it, in mono `text-meta`: a small house at the root, drawn connectors in
+  `rule-strong` (borders, not box-drawing characters), 20px of indent a level, 12px above
+  each directory and 4px between files. A directory holding only one directory folds into
+  one line, `controllers/admin/`. Directories are muted, files ink and medium. A file's
+  claims sit right-aligned as boxed mono `text-tag` tags on a `rule-strong` edge, each
+  opening its claim; a file no claim shows has none. No line counts.
 
 ## Figures
 
@@ -598,6 +635,10 @@ folded hunks drawn as rows that open.
 - **Each component's final form:** diff and hops. Each is dialled
   in by its own round before the renderer is built against it.
 - **Dark mode.** The dark tokens exist and clear 4.5:1, but nobody has looked at them.
+- **Terms and the files page, past what the orientation round drew.** Marks inside the
+  page's own markdown, tables, the header and payloads; the card over a word low in the
+  window; the files tree on a phone; and dark mode for all of it were built with the
+  existing tokens and not drawn in a round.
 - **The outline, past what the orientation round drew.** A tree more than one level deep
   (#91's `route` is the only one), a long outline in the phone menu, dark mode, focus and
   keys, and whether a section label should also head a nested page's children were built

@@ -497,6 +497,70 @@ describe('check, on sections and context', () => {
   })
 })
 
+const warnings = (folder: string): string[] =>
+  checkRecord(folder)
+    .problems.filter((p) => p.level === 'warning')
+    .map(formatProblem)
+
+describe('check, on the glossary', () => {
+  it('reads glossary.yaml into the record, and accepts terms the prose uses', () => {
+    const folder = withRecord((r) => {
+      r.line = 'A `manual_edit` flag, set on Source Sync.'
+    })
+    rewrite(
+      folder,
+      'glossary.yaml',
+      '- term: manual_edit\n  definition: A flag.\n- term: source sync\n  aliases: [re-sync]\n  definition: Reading a document again.\n',
+    )
+    assert.deepEqual(messages(folder), [])
+    assert.deepEqual(warnings(folder), [])
+    const loaded = loadRecord(folder)
+    assert.ok(loaded.ok)
+    assert.deepEqual(loaded.record.glossary, [
+      { term: 'manual_edit', definition: 'A flag.' },
+      { term: 'source sync', aliases: ['re-sync'], definition: 'Reading a document again.' },
+    ])
+  })
+
+  it('refuses a word two terms claim, at the second, in any case', () => {
+    const folder = withRecord((r) => {
+      r.line = 'The gate and the hold.'
+    })
+    rewrite(
+      folder,
+      'glossary.yaml',
+      '- term: gate\n  definition: One.\n- term: hold\n  aliases: [Gate]\n  definition: Two.\n',
+    )
+    assert.deepEqual(messages(folder), [
+      'glossary.yaml:4  [1].aliases[0]: "Gate" is already claimed by the term "gate"',
+    ])
+  })
+
+  it('warns about a term the prose never uses, a word inside a longer one being no use', () => {
+    const folder = withRecord((r) => {
+      r.line = 'The keys are sorted, and `the key` is code.'
+    })
+    rewrite(folder, 'glossary.yaml', '- term: key\n  definition: A key.\n')
+    assert.deepEqual(messages(folder), [])
+    assert.deepEqual(warnings(folder), [
+      'glossary.yaml:1  [0].term: "key" is never used in the record\'s prose: correct its words or aliases, or take it out',
+    ])
+  })
+
+  it('refuses a glossary that is not a list of terms, and a definition naming no claim', () => {
+    const folder = withRecord(() => {})
+    rewrite(folder, 'glossary.yaml', '- term: A change\n  meaning: x\n')
+    assert.ok(
+      messages(folder).some((m) => m.startsWith('glossary.yaml:2  [0].meaning: not a field here')),
+      messages(folder).join('\n'),
+    )
+    rewrite(folder, 'glossary.yaml', '- term: A change\n  definition: See [it](#nope).\n')
+    assert.deepEqual(messages(folder), [
+      'glossary.yaml:2  [0].definition: "[it](#nope)" names no claim in this record: "nope" is not a claim\'s id',
+    ])
+  })
+})
+
 describe('check, on a flow', () => {
   it('accepts a flow with no hops, a fork, a join and a loop', () => {
     assert.deepEqual(withFlow({ steps: ['a', 'b', 'c'] }), [])
