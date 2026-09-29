@@ -1,0 +1,289 @@
+/*
+ * The header region: the primary rail of cells, the tab rails under it, and the
+ * wrapper that stacks them. Imported by Header.tsx, so anything that renders the
+ * header gets these — including a design round importing it live.
+ */
+
+/* Nothing of its own: the primary rail and the tab rail each carry their own
+   border and background, and this only stacks them.
+
+   `min-width: 0` is load-bearing. As a grid item this defaults to `min-width:
+   auto`, so the column cannot shrink below the min-content width of what is
+   inside — and the tab rail's is the sum of every tab. The rail was a grid item
+   itself until the header grew a second strip, and its own `overflow-x: auto`
+   zeroed that minimum for free; wrapping it put a plain block in between and the
+   whole app started scrolling sideways. No `overflow` here: the primary rail's
+   dropdowns hang out of the header and clipping is what would eat them. */
+.at-headers {
+  position: relative;
+  z-index: var(--z-header);
+  min-width: 0;
+}
+
+/* ---------- header ---------- */
+
+.at-header {
+  position: relative;
+  z-index: var(--z-header); /* owns the stacking context its dropdowns hang out of */
+  display: flex;
+  align-items: stretch;
+  height: var(--header-h);
+  border-bottom: var(--rule) solid var(--line);
+  background: var(--panel);
+}
+
+.at-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: 0 var(--space-20);
+  border: 0;
+  border-right: var(--rule) solid var(--line);
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* Whichever cell is last before the sizing group takes the slack — the summary on
+   the grid, Study in focus. It is never a cell of its own: the slack is the last
+   cell being wider, so the rule immediately before Viewport is one the row already
+   owned rather than one a spacer had to borrow. See `PrimaryRail`. */
+.at-cell[data-grow] {
+  flex: 1;
+  overflow: hidden;
+}
+
+button.at-cell:hover {
+  background: var(--sunk);
+}
+
+.at-cell[data-on] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+button.at-cell[data-on]:hover {
+  background: var(--accent);
+}
+
+.at-cell[data-inert] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.at-cell__label {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.at-cell[data-on] .at-cell__label {
+  color: color-mix(in srgb, var(--accent-ink) 72%, transparent);
+}
+
+.at-cell__value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  /*
+   * Pinned, or the icons drift with the face. A centred flex row centres the
+   * glyph against the *line box* of the text beside it, and that box is whatever
+   * the loaded face declares for `normal` — which varies enough between faces to
+   * move a 13px icon two and a half pixels. The em square is the one height every
+   * face agrees on.
+   */
+  line-height: 1;
+  color: var(--ink);
+}
+
+/* The set name is marked up as <b> because it *is* the emphasised thing in the
+   header. The plum fill behind it still carries the selection; this is the face
+   agreeing with it at one step up rather than at the browser's bold, which is
+   where it landed when nothing was said. The wordmark is also a <b> inside this
+   cell and is mono; it takes its 600 back further down the file, where an
+   equal-specificity rule wins on order. */
+.at-cell__value b {
+  font-weight: var(--weight-face-strong);
+}
+
+/* Direct children only, so a glyph nested inside a cell's value can set its own
+   size. No cell nests one today — the wordmark did, and is now the spine — but the
+   restraint is the difference between "cell glyphs are 12px" and "every glyph
+   anywhere under a cell is 12px", and only the first is true. The cell glyphs are
+   line drawings and read fine at --glyph; the mark is a filled shape with wells cut
+   out of it, and at 12px the wells close up and it goes to a blob. */
+.at-cell__value > .at-glyph {
+  width: var(--glyph);
+  height: var(--glyph);
+}
+
+/* A rule translating labelled cell values down by --value-drop was here. It was
+   correcting Rockwell's cap band, not the header — see the note where the token
+   was defined in chrome.css. The cells sit on the line without it. */
+
+.at-cell[data-on] .at-cell__value {
+  color: var(--accent-ink);
+}
+
+/*
+ * Reserve room for the longest value a cycling cell can hold. Without this,
+ * Light → Dark and Fit → 100% re-measure the text and shove the whole row.
+ * In `ch` rather than px so it tracks the type rather than fighting it.
+ */
+.at-cell__measure {
+  display: inline-block;
+  min-width: var(--cell-measure);
+  /* And a ceiling, for the one value the tool did not choose the length of — see
+     --cell-max. Harmless on the cells that cycle between words this tool wrote:
+     none of them comes near it, so nothing here is ever cut. */
+  max-width: var(--cell-max);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.at-cell__slot {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.at-cell__slot[data-grow] {
+  flex: 1;
+  overflow: hidden;
+}
+
+/* The `.at-menu*` rules were here and are now `./menu.css`, imported by
+   `Dropdown.tsx` itself. They were only ever in this file because the header was
+   the only thing opening a menu; the spine's checkout is the second, and it came
+   out unpositioned because it pulls in no header CSS. A component owns its
+   styles. */
+
+/* `.at-brand` was here — the wordmark cell, a mark beside ATELIER in mono caps.
+   The cell is gone: the mark is now the top of the spine and the word is not drawn
+   anywhere, because it was 123px of the strip naming the application you are
+   already looking at. See `notes/2026-08/the-spine.md`. Its companion rule in
+   chrome.css (`font-size-adjust: none`, which the word needed and the mark does
+   not) went with it. */
+
+.at-summary {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+
+/* ---------- tab rails ---------- */
+
+.at-tabs {
+  display: flex;
+  align-items: stretch;
+  border-bottom: var(--rule) solid var(--line);
+  background: var(--panel);
+  overflow-x: auto;
+}
+
+.at-tabs__label {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-20);
+  border-right: var(--rule) solid var(--line);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.at-tabs__fill {
+  flex: 1;
+  min-width: var(--space-20);
+}
+
+.at-tab {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding: var(--space-10) var(--space-20);
+  border: 0;
+  border-right: var(--rule) solid var(--line);
+  border-top: 2px solid transparent;
+  background: none;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.at-tab:hover {
+  background: var(--sunk);
+}
+
+.at-tab b {
+  font-weight: 400;
+}
+
+.at-tab[data-on] {
+  border-top-color: var(--accent);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.at-tab[data-on] b {
+  font-weight: var(--weight-face-strong);
+}
+
+/*
+ * A tab whose label is a term rather than a name — today only `final`, the round
+ * `atelier pick` writes.
+ *
+ * The same setting `.at-btn--word` takes, and for the same reason: a word you
+ * read as a word wants the mono face and the tracking, where `v3` is an
+ * identifier and wants neither. Uppercased in CSS rather than in the string, so
+ * the round is still called `final` everywhere it is a value — in the ref, in
+ * the id, and in anything copied out of the rail.
+ */
+.at-tab[data-keyword] b {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+}
+
+/*
+ * The tab, not the label, is what moves down onto its neighbours' baseline.
+ *
+ * `.at-tabs` is `align-items: stretch`, so tabs are not baseline-aligned to each
+ * other — a tab's baseline is its top padding plus its own line box, and the
+ * smaller keyword face gives a shorter box and a baseline 3px high, measured from
+ * glyph ink at 4x.
+ *
+ * Padding rather than an offset on the label, and that distinction is the whole
+ * rule. `.at-tab` is `align-items: baseline`, so the trailing count is aligned
+ * against the label and follows it; shifting only the label with `position:
+ * relative` left the count behind at the old baseline, floating above the word
+ * like a footnote marker. Padding moves the tab's contents together, which is
+ * what "this tab sits too high" actually means.
+ */
+.at-tab[data-keyword] {
+  padding-top: calc(var(--space-10) + 3px);
+}
+
+.at-tab__secondary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-faint);
+}
+
+.at-tab__trailing {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}

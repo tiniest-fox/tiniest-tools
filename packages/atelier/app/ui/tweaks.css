@@ -1,0 +1,572 @@
+/*
+ * The tweaks panel: its head, its panes and its foot. Imported by Tweaks.tsx.
+ *
+ * It is a tab in the shared panel rather than a card of its own — `Panel.tsx` owns
+ * the box and this owns what is in it, exactly as `notes.css` says of the other tab.
+ */
+
+/*
+ * The column everything below is a flex item of.
+ *
+ * **This rule went missing and the panel stopped scrolling.** When the box moved to
+ * `.at-panel` the old `.at-tweaks` rule was deleted with it, but the div is still
+ * rendered — so it fell back to `display: block`, and in a block container every
+ * `flex: 1 1 0%` and `min-height: 0` below is inert. Nothing then hands
+ * `.at-tweaks__knobs` a bounded height, so it sizes to its content, the head/panes/
+ * foot stack sums past the card, and a long manifest walks out of the bottom with
+ * the Save row below the fold. The designated scroller never overflows, which is
+ * exactly why it never scrolls.
+ *
+ * `.at-notes` is the same four declarations and kept them, which is the whole
+ * reason the other tab was unaffected. The two tabs are peers; anything true of one
+ * box here is true of both.
+ */
+.at-tweaks {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+/* ---------- the card's head ---------- */
+
+.at-tweaks__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-12) 11px;
+  border-bottom: var(--rule) solid var(--line);
+}
+
+.at-tweaks__ident {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.at-tweaks__ident b {
+  font-size: 17px;
+  font-weight: var(--weight-face-strong);
+  letter-spacing: -0.005em;
+}
+
+.at-tweaks__ident small {
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * On the buttons' line, not the head's middle. The head is two lines tall, so
+ * centring against it drops the badge half a line below the icons beside it;
+ * instead it takes the buttons' own box height and centres inside that.
+ */
+.at-tweaks__badge {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(13px + var(--space-4) * 2);
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  color: var(--accent);
+}
+
+.at-tweaks__edge,
+.at-tweaks__close {
+  display: flex;
+  padding: var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+}
+
+.at-tweaks__edge:hover,
+.at-tweaks__close:hover {
+  color: var(--ink);
+}
+
+/* The edge the card is on is the darker of the two, so the pair says where you
+   are as well as where you could go. Not "selected" — pressing it still does
+   something, which is why it is ink rather than the accent. */
+.at-tweaks__edge[data-here] {
+  color: var(--ink-dim);
+}
+
+/* Both marks draw a panel against the right; the left button is the same pair
+   mirrored, so each button is a picture of the state it would put you in. */
+.at-tweaks__edge[data-edge='left'] .at-glyph {
+  transform: scaleX(-1);
+}
+
+/* Pulled back out by its own padding, so the ink lines up with the margin every
+   other row sits on rather than the button box doing. */
+.at-tweaks__close {
+  margin-right: calc(var(--space-4) * -1);
+}
+
+/* ---------- the panes ---------- */
+
+.at-tweaks__panes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * Shut, a pane is its heading and nothing else. Open, it takes everything the
+ * shut ones leave and the slack lives inside it — so the scopes below are always
+ * against the footer rather than floating wherever the open section happened to
+ * end, and the list of scopes reads as a table of contents that never moves.
+ */
+.at-tweaks__pane {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+}
+
+.at-tweaks__pane[data-open] {
+  flex: 1 1 auto;
+}
+
+.at-tweaks__pane + .at-tweaks__pane {
+  border-top: var(--rule) solid var(--line);
+}
+
+.at-tweaks__pane[data-open] .at-tweaks__paneHead {
+  border-bottom: var(--rule) solid var(--line);
+}
+
+.at-tweaks__paneHead {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  flex: none;
+}
+
+/*
+ * Every heading takes the wash, so the ground says nothing about which one is
+ * open and the label carries it alone: the accent at full strength for the
+ * section you are in, faded ink for the rest. Nothing moves and no second colour
+ * arrives — the row you are in simply reads darker than its neighbours.
+ */
+.at-tweaks__paneName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-8) var(--space-12);
+  border: 0;
+  /* Through a pair of properties rather than set outright, so a pane that wants
+     another ground — `view`, below — changes the properties and leaves this one
+     rule and its hover as the only two that paint the band. Set as a plain
+     `background` on a more specific selector it would outrank `:hover` and the
+     band would not answer the pointer. */
+  background: var(--pane-ground, var(--wash));
+  text-align: left;
+}
+
+.at-tweaks__paneName:hover {
+  background: var(--pane-ground-hover, color-mix(in srgb, var(--accent) 14%, transparent));
+}
+
+.at-tweaks__scope {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--ink-faint) 55%, var(--wash));
+  white-space: nowrap;
+}
+
+.at-tweaks__caret {
+  display: flex;
+  color: color-mix(in srgb, var(--ink-faint) 55%, var(--wash));
+  transform: rotate(-90deg);
+  transition: transform var(--tempo);
+}
+
+.at-tweaks__pane[data-open] .at-tweaks__scope,
+.at-tweaks__pane[data-open] .at-tweaks__caret {
+  color: var(--accent);
+}
+
+.at-tweaks__caret[data-open] {
+  transform: none;
+}
+
+/*
+ * `view` — the root's state knobs, hoisted into a pane of their own and drawn
+ * so it does not pass as a scope. Every other heading names a thing you can
+ * point at on screen; this one names a kind, and it says so by dropping the
+ * wash the scopes share for a plain sunk band, with its label in flat faint
+ * ink rather than the mixed tone the washed headings take. Neutral in dark too
+ * — the sunk token is grey where the wash stays faintly accent — so the
+ * distinction survives the scheme it was not chosen in. Settled in
+ * `.atelier/2026-07/tweaks-panel/2026-09-18-final`.
+ */
+.at-tweaks__pane[data-view] {
+  --pane-ground: var(--sunk);
+  /* Under the pointer it deepens its own grey rather than taking the scopes'
+     accent tint: a band that turns plum on hover has just claimed to be a scope
+     for as long as the pointer is on it. Ink into sunk so it darkens in light
+     and lightens in dark, which is what "deeper" means on each ground. */
+  --pane-ground-hover: color-mix(in srgb, var(--ink) 6%, var(--sunk));
+}
+
+.at-tweaks__pane[data-view] .at-tweaks__scope,
+.at-tweaks__pane[data-view] .at-tweaks__caret {
+  color: var(--ink-faint);
+}
+
+.at-tweaks__pane[data-view][data-open] .at-tweaks__scope,
+.at-tweaks__pane[data-view][data-open] .at-tweaks__caret {
+  color: var(--ink);
+}
+
+/* On the wash, a sunk chip would be a third ground in one row: the count keeps
+   the tint and drops the fill. */
+.at-tweaks__count {
+  margin-left: auto;
+  padding: 0 5px;
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  color: color-mix(in srgb, var(--ink-faint) 70%, var(--wash));
+}
+
+.at-tweaks__count[data-moved] {
+  color: var(--accent);
+}
+
+/*
+ * The open section's knobs. The space between rows is the container's `gap`
+ * rather than a margin on the row, so there is one number for it and no
+ * last-child rule to get wrong; `.at-field` carries no margin of its own.
+ */
+.at-tweaks__knobs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-12);
+}
+
+/*
+ * The 16px between knobs is 8 above and 8 below each row rather than a gap on
+ * the container, because a hairline has to land in the middle of it. Edge to
+ * edge: out past the pane's padding, with the padding put back on the row so the
+ * knobs stay in line with the heading above them.
+ */
+.at-tweaks__knobs > .at-field {
+  position: relative;
+  flex: none;
+  margin-inline: calc(var(--space-12) * -1);
+  padding: var(--space-8) var(--space-12);
+}
+
+/*
+ * The knob's name hangs in a gutter beside its control rather than sitting over
+ * it, so a column of knobs reads as a list of names with a column of controls
+ * against it. What it costs is width: at 316px the colour tokens lose their hex
+ * to an ellipsis, and a four-word knob name wraps to three lines against a
+ * one-line control. Both were seen and accepted — see
+ * .atelier/2026-07/tweaks-panel/v2/saved/column.json.
+ */
+.at-tweaks__knobs > .at-field {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: var(--space-10);
+  align-items: start;
+}
+
+.at-tweaks__knobs > .at-field > .at-field__head {
+  align-items: flex-start;
+  gap: var(--space-6);
+  margin: 0;
+  padding-top: 5px;
+}
+
+/* The toggle keeps its own row: the switch is the control, and the label is all
+   it needs beside it — a gutter would put the two at opposite ends of nothing. */
+.at-tweaks__knobs > .at-field[data-kind='toggle'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.at-tweaks__knobs > .at-field[data-kind='toggle'] > .at-field__head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+}
+
+/*
+ * A state knob inside a scope: a dot before its name, in the accent. It stays in
+ * its scope so the section still holds all of that part's knobs, and the dot is
+ * what it has instead of the `view` heading. Inside `view` itself the heading
+ * has already said it, so the row there carries nothing — saying it twice is
+ * what makes a group look anxious. On the row's own attribute, never a wrapper:
+ * every rule in this block is `.at-tweaks__knobs > .at-field`, and an element in
+ * between would drop the label gutter, the hairline and the toggle's exception.
+ */
+.at-tweaks__knobs > .at-field[data-state] .at-field__label::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  vertical-align: 0.1em;
+}
+
+.at-tweaks__pane[data-view] .at-tweaks__knobs > .at-field[data-state] .at-field__label::before {
+  content: none;
+}
+
+/* Lighter than the rule between sections: those are the card's structure and
+   have to survive being scanned past, while this only separates rows inside one
+   of them. At the same weight the panel reads as one flat list of twenty things
+   rather than a handful of groups. */
+.at-tweaks__knobs > .at-field + .at-field {
+  border-top: var(--rule) solid color-mix(in srgb, var(--line) 55%, var(--panel));
+}
+
+.at-tweaks__empty {
+  padding: var(--space-16) var(--space-12);
+  font-family: var(--reading);
+  font-size: var(--text-sm);
+  line-height: var(--leading-reading);
+  color: var(--ink-faint);
+}
+
+/* ---------- knobs a `when` is holding back ---------- */
+
+/*
+ * The foot of the section, not the gap the knobs came out of. Inline, a
+ * stand-in is nearly as tall as the row it replaced, so it buys none of the
+ * height that removing the knob was for — and it interrupts a run of working
+ * controls to talk about one that is absent. Collected at the bottom it is a
+ * footnote, which is what it is. Settled in `.atelier/2026-08/panel-inert/v1`,
+ * saved as `where: foot`.
+ *
+ * No rule above it: the list is already set apart by being small, faint and
+ * differently laid out, and the panel spends its hairlines on separating knobs
+ * from each other.
+ */
+.at-tweaks__withheld {
+  flex: none;
+  margin-inline: calc(var(--space-12) * -1);
+  padding: var(--space-10) var(--space-12) var(--space-8);
+  color: var(--ink-faint);
+}
+
+/* The relation is not spelled out — two columns under this heading carry it
+   without a verb, and a verb is a line the card has nowhere to put. */
+.at-tweaks__withheldHead {
+  font-size: var(--text-2xs);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+}
+
+.at-tweaks__waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-6) 0 0;
+}
+
+.at-tweaks__waitingRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-8);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+}
+
+.at-tweaks__waitingRow dt,
+.at-tweaks__waitingRow dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The right column is the answer, so it is the one carrying ink. */
+.at-tweaks__waitingRow dd {
+  color: var(--ink-dim);
+}
+
+/* ---------- the foot ---------- */
+
+.at-tweaks__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border-top: var(--rule) solid var(--line);
+}
+
+.at-tweaks__acts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.at-tweaks__verbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-left: auto;
+}
+
+.at-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.at-status {
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  line-height: var(--leading);
+  color: var(--ink-faint);
+  word-break: break-all;
+}
+
+.at-status[data-tone='error'] {
+  color: var(--danger);
+}
+
+/*
+ * Baseline, not centre: the mark beside the label is a word-sized thing and
+ * wants the label's line. The one control that lives up here — the switch — is
+ * an object rather than a word, and centres itself instead.
+ */
+.at-field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-bottom: var(--space-4);
+}
+
+/*
+ * Small, uppercase and tracked, in the chrome's own small-label face — the same
+ * treatment the header cells and the scope headings use. It is a caption for the
+ * knob under it, and at the panel's reading size it competed with the value it
+ * was labelling. Ink-dim rather than the headings' ink-faint, because a label
+ * you have to read outranks a heading you only have to notice.
+ */
+.at-field__label {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  line-height: var(--leading-tight);
+}
+
+/*
+ * The mark after a knob's name — `{}` where its options come from a fixture file.
+ *
+ * Quieter than the name and not uppercased: it is a literal, and `{}` has no case to
+ * take. Weight comes off too, so a column of names still reads as the names.
+ */
+.at-field__mark {
+  margin-left: var(--space-4);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-faint);
+}
+
+/*
+ * The mark, and the words it offers.
+ *
+ * A circled question mark rather than a bare one: at this size a lone glyph
+ * beside a tracked capital label reads as punctuation belonging to the label.
+ * Lifted a pixel, because a 13px object against a 9px cap-height sits low when
+ * their boxes agree. It sits *in* the label rather than next to it, so it wraps
+ * with the words instead of taking a line of its own in the label gutter — and a
+ * toggle's switch is then still the only other thing on the row.
+ */
+.at-field__ask {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 5px;
+}
+
+.at-field__ask button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+  color: var(--panel);
+  font-family: var(--mono);
+  font-size: 9px;
+  /* Stated rather than inherited from the label, so the mark does not change
+     weight if the label ever does. */
+  font-weight: 600;
+  line-height: 1;
+  transform: translateY(-1px);
+  cursor: help;
+}
+
+.at-field__ask button:hover,
+.at-field__ask button[aria-expanded='true'] {
+  background: var(--accent);
+}
+
+/*
+ * Hung off the row rather than the card, so it opens where it was asked for.
+ * The row is the positioned box — see `.at-tweaks__knobs > .at-field`.
+ *
+ * It lives inside the label, which is uppercase, tracked and semibold, so every
+ * one of those is turned off here rather than left to inherit — a sentence set
+ * in a label's clothes is the one thing this element must never be. It is also a
+ * step larger than the hint it replaced: the words are transient now, read once
+ * while pointing at something, which is the opposite of the case for setting
+ * them small.
+ */
+.at-field__note {
+  /* Placed in Field.tsx: fixed, so the scrolling pane cannot clip it. */
+  position: fixed;
+  z-index: var(--z-menu);
+  /*
+   * The card, less the same inset on both sides. Cut from `--tweaks-w` rather
+   * than measured, because that token *is* the card's width — and because the
+   * width has to be settled before the layout effect measures the height, or the
+   * decision about flipping above the mark is made against the wrong box.
+   */
+  width: calc(var(--tweaks-w) - var(--space-8) * 2);
+  padding: var(--space-8) var(--space-10);
+  border: var(--rule) solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-menu);
+  font-family: var(--reading);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-face);
+  line-height: var(--leading-reading);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-dim);
+}

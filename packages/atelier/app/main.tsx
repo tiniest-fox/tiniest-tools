@@ -1,0 +1,1734 @@
+// First, deliberately: the base sheet's cross-cutting rules qualify selectors the
+// component sheets define, and at equal specificity the later rule wins.
+// `surface.css` ahead of it because chrome.css reads `--design-surface`.
+import './surface.css'
+import './chrome.css'
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { catalogue, studies } from 'virtual:atelier-manifest'
+import {
+  controlAt,
+  defaults,
+  describe,
+  frameOf,
+  widgetFrameOf,
+  minWidthOf,
+  reconcile,
+  specimensOf,
+  writeValue,
+  type Controls,
+  type Meta,
+  type SpecimenDeclarations as SpecimenMap,
+  type Values,
+} from './lib/controls'
+import { resolveRound, resolveDesign, SETTLED } from './lib/refs'
+import {
+  decodeValues,
+  loadPass,
+  loadPrefs,
+  loadValues,
+  storePass,
+  storePrefs,
+  storeValues,
+} from './lib/state'
+import { parseMessage } from './lib/messages'
+import { useElementSize } from './lib/useElementSize'
+import { exported } from './lib/exported'
+import type { ExportTarget } from './lib/exporting'
+import { fetchWorktrees, openHref, type Worktree } from './lib/worktrees'
+import { CATALOGUE } from './lib/frameUrl'
+import { entryMarks, entryValues, hasWrapper } from './lib/catalogue'
+import {
+  CatalogueBlocked,
+  CatalogueBroken,
+  CatalogueDir,
+  CatalogueIndex,
+  trailTo,
+} from './ui/Catalogue'
+import { Trail } from './ui/header/Trail'
+import { Grid } from './ui/Grid'
+import { Reader } from './ui/Reader'
+import { Header, type Screen } from './ui/header/Header'
+import { StudiesIndex } from './ui/Index'
+import { ProofIndex } from './ui/Proof'
+import { TabRail } from './ui/header/TabRail'
+import { Toasts, useToast } from './ui/Toast'
+import { Tweaks } from './ui/Tweaks'
+import { Panel, type Mode, type Side } from './ui/Panel'
+import { Specimens, type SheetCell } from './ui/Specimens'
+import { DesignFrame } from './ui/DesignFrame'
+import { Notes } from './ui/Notes'
+import { Spine } from './ui/Spine'
+import { pinLine, type Anchor, type Pinned, type PinRead } from './lib/pin'
+import { fetchNotes, markAddressed, type Note } from './lib/notes'
+import { isRecord } from './lib/json'
+
+/** .at-stage padding (28px) plus the surface border (1px), both sides. */
+const STAGE_INSET = 58
+
+/** "1 note" or "3 notes" — what a toast says about how much just moved. */
+const tally = (n: number): string => (n === 1 ? '1 note' : `${n} notes`)
+const GRID_COLUMNS = 2
+
+const VIEWPORTS = [
+  { label: 'Phone', width: 390, icon: 'phone' },
+  { label: 'Tablet', width: 768, icon: 'tablet' },
+  { label: 'Laptop', width: 1280, icon: 'laptop' },
+  { label: 'Full', width: 0, icon: 'full' },
+] as const
+const ZOOMS = [
+  { label: 'Fit', value: 0, icon: 'fit' },
+  { label: '50%', value: 0.5, icon: 'zoom' },
+  { label: '75%', value: 0.75, icon: 'zoom' },
+  { label: '100%', value: 1, icon: 'zoom' },
+] as const
+
+/**
+ * Read once, at mount. The URL is where a session starts; every change after
+ * that is written by the app itself through `history.replaceState`, so
+ * re-reading it per render would only ever return what the app just wrote — and
+ * a fresh `seed` object each time, which is enough to re-run an effect forever.
+ */
+function useUrlState() {
+  return useState(() => {
+    const params = new URLSearchParams(location.search)
+    const seed = params.get('s')
+    /*
+     * Both refs are resolved to full ids here and nowhere else, which is what
+     * keeps the rest of this file able to assume it is holding one. Three places
+     * downstream compare against a full id — the round chain below, the focus
+     * lookup, and the guard deciding whether `?s=` belongs to the design being
+     * loaded — and the last of those is fifty lines away from the other two and
+     * reads as unrelated. Resolving at the edge is what stops a loose `?d=` from
+     * focusing the right design and silently dropping its knob values.
+     */
+    const round = resolveRound(params.get('p'), studies)
+    return {
+      /*
+       * Absent → not the catalogue at all. Present and empty → its index. Present with
+       * an id → that entry. Three states in one parameter, which is what keeps the
+       * catalogue addressable without a second flag saying which screen you are on.
+       */
+      cat: params.get('cat'),
+      // A round id contains its study's, so one parameter locates both.
+      round,
+      design: resolveDesign(params.get('d'), studies, round),
+      seed: seed === null ? null : decodeValues(seed),
+    }
+  })[0]
+}
+
+/** Every round in the library, by id, with the study it belongs to. */
+const rounds = new Map(
+  studies.flatMap((p) => p.rounds.map((v) => [v.id, { study: p, round: v }] as const)),
+)
+
+/**
+ * The proof directory's round, or null when there is nothing in it.
+ *
+ * Module level, beside `rounds`, because it is derived from an import and can
+ * therefore never change within a render — and because two things need it as a
+ * constant: the spine's count, and the navigation onto its screen.
+ *
+ * `.atelier/proof/` is shaped as a study with one round so that nothing downstream
+ * has to learn a fourth structure — `src/lib/paths.ts` argues that — which is why
+ * this is a `.find` on a flag rather than a field of its own. The disguise is only
+ * the reader's to see through, and these two lines are where this file sees through
+ * it.
+ */
+const proofRound = studies.find((p) => p.proof)?.rounds.at(-1) ?? null
+const proofDesigns = proofRound?.designs ?? []
+
+/** Every study that is one — the collection, without the proof wearing its shape. */
+const realStudies = studies.filter((p) => !p.proof)
+
+/** A round by id, tolerating the id being absent — which is the usual case here. */
+function roundOf(id: string | null | undefined) {
+  if (id === null || id === undefined) return null
+  return rounds.get(id) ?? null
+}
+
+/** The round a design belongs to — `?d=` names a design, not the round holding it. */
+function roundHolding(designId: string | null) {
+  if (designId === null) return null
+  const found = [...rounds.values()].find((r) => r.round.designs.some((v) => v.id === designId))
+  return found ?? null
+}
+
+/**
+ * The widgets one design puts on the sheet: one per specimen, or one for itself.
+ *
+ * **Empty for a page**, and that is the branch focus turns on. A page is sized
+ * by the viewport and belongs on the stage, where viewport and zoom mean
+ * something; everything else is drawn at the width it declared, and whether
+ * there is one of it or four is not a difference the screen has to know about.
+ *
+ * `controls` travels on each cell because the sheet hands every frame the same
+ * `Values` object — one design is one manifest, so it holds every specimen's
+ * knobs at once — and copying one widget's handoff out of that means knowing
+ * which of them were ever this one's. See `forCell`.
+ */
+function cellsOf(
+  design: { id: string; name: string },
+  meta: Meta | undefined,
+  specimens: SpecimenMap | undefined,
+  controls: Controls | undefined,
+): SheetCell[] {
+  const about = describe(design.name, meta)
+  const cells = specimensOf(meta, specimens)
+  const designId = design.id
+  const owned = controls ?? {}
+
+  if (!cells) {
+    const frame = widgetFrameOf(meta)
+    if (frame === null) return []
+    return [
+      {
+        designId,
+        controls: owned,
+        specimen: null,
+        name: about.name,
+        claim: about.claim,
+        why: about.why,
+        frame,
+        drop: [],
+      },
+    ]
+  }
+
+  return cells.map((cell) => ({
+    designId,
+    controls: owned,
+    specimen: cell.key,
+    name: cell.name,
+    claim: cell.claim,
+    why: cell.why,
+    frame: cell.frame,
+    drop: cell.drop,
+  }))
+}
+
+// Over the 100-line limit the rest of this directory holds to, and left that way
+// deliberately: this is the viewer's whole state machine — which round, which
+// design, which viewport, and the URL that has to agree with all three — and
+// every split so far has meant handing four setters to a child that then does
+// nothing else with them. Splitting it is worth doing when a piece of it becomes
+// separable, not to satisfy a line count. Nothing else here is exempt.
+// oxlint-disable-next-line eslint/max-lines-per-function
+function App() {
+  const url = useUrlState()
+  const seeded = useRef(false)
+  const say = useToast()
+
+  // Which study a bare visit would land in if you opened one. Not where the tool
+  // starts — that is the index — only the round that is already selected when a
+  // study is opened without naming one.
+  const mostRecent = useMemo(() => studies.toSorted((a, b) => b.created - a.created)[0] ?? null, [])
+
+  const initialRound =
+    roundOf(url.round) ??
+    roundHolding(url.design) ??
+    // The newest round of it: a study you return to, you return to the front of.
+    roundOf(mostRecent?.rounds.at(-1)?.id)
+
+  const [roundId, setRoundId] = useState<string | null>(initialRound?.round.id ?? null)
+  const [focusId, setFocusId] = useState<string | null>(url.design)
+  /*
+   * Where in the catalogue you are — null for "not in it at all".
+   *
+   * State rather than a read of `url`, which is frozen at mount: `useUrlState` is a seed
+   * and every other screen is state below it. Held as one value for the same reason the
+   * parameter is one — index, directory and entry are depths of the same place — and it
+   * is the only screen here with real history entries under it, because it is the only
+   * one you navigate *into* repeatedly rather than switch between.
+   */
+  const [cat, setCat] = useState<string | null>(url.cat)
+  /**
+   * Glyphs the panel sets beside knob names, for the entry it is showing.
+   *
+   * Not keyed by card like `controlsMap` is: marks are derived from the entry rather than
+   * edited, so there is nothing to preserve across a switch, and the load effect below
+   * replaces them wholesale whenever the entry changes.
+   */
+  const [marks, setMarks] = useState<Record<string, string>>({})
+  /**
+   * The catalogue entry that threw, if the one on screen did.
+   *
+   * Only knowable by rendering — which is why it is state fed by the frame rather than a
+   * field on the entry like `blockedBy`. Cleared whenever the entry changes, so an old
+   * failure never explains a new component.
+   */
+  const [catBroke, setCatBroke] = useState<{ message: string; stack?: string } | null>(null)
+  /*
+   * The library is the front door. A bare URL is the index, and you get anywhere
+   * else by asking for it — which is also what makes the address honest: there is
+   * no `up=1` saying "not in the thing the rest of the query names".
+   *
+   * `roundId` is still seeded from the newest study above, so opening one costs
+   * no lookup; it is simply not written to the URL until you are in it.
+   *
+   * **An export has no front door**, and starts inside the round instead. It
+   * builds a single round, so the library it would otherwise open on holds one
+   * card leading to one place: a choice between studies, offered where there is
+   * nothing to choose between, and a screen to click through on the way to the
+   * thing the file was opened for.
+   */
+  const [atIndex, setAtIndex] = useState(
+    exported === null && url.round === null && url.design === null,
+  )
+
+  const [prefs] = useState(() =>
+    loadPrefs({
+      viewport: 0,
+      zoom: 0,
+      tweaks: { side: 'right', mode: 'detached', hidden: false },
+    }),
+  )
+  const [viewport, setViewport] = useState<number>(
+    VIEWPORTS.some((v) => v.width === prefs.viewport) ? prefs.viewport : 0,
+  )
+  const [zoom, setZoom] = useState<number>(
+    ZOOMS.some((z) => z.value === prefs.zoom) ? prefs.zoom : 0,
+  )
+  const [tweaks, setTweaks] = useState(prefs.tweaks)
+
+  const [controlsMap, setControlsMap] = useState<Record<string, Controls>>({})
+  const [valuesMap, setValuesMap] = useState<Record<string, Values>>({})
+  const [metaMap, setMetaMap] = useState<Record<string, Meta>>({})
+  const [specimensMap, setSpecimensMap] = useState<Record<string, SpecimenMap | undefined>>({})
+
+  const current = roundId ? (rounds.get(roundId) ?? null) : null
+  const study = current?.study ?? null
+  const round = current?.round ?? null
+  // Memoised because two effects list it: `round?.designs ?? []` is a new
+  // array on every render, and either effect would then re-subscribe on each one.
+  const designs = useMemo(() => round?.designs ?? [], [round])
+  const [stageRef, stageSize] = useElementSize<HTMLDivElement>()
+
+  useEffect(() => {
+    storePrefs({ viewport, zoom, tweaks })
+  }, [viewport, zoom, tweaks])
+
+  /*
+   * What each design declares, as the reader finds it out.
+   *
+   * The panel, the cell's name and claim, and the number of frames a design opens
+   * are all read off these, so the chrome holds them before it lays anything out —
+   * which is why they arrive from a document that draws nothing rather than from
+   * the frames that draw. **This is not the chrome importing designs any more.**
+   * It used to be, and importing a module is executing it: a design that pulls in a
+   * stylesheet — or imports a live component that pulls in its own — injected that
+   * stylesheet here, into the gallery's document, and the tool came up in the host
+   * repo's palette. `app/lib/declare.ts` is the whole argument.
+   *
+   * Values are still settled here rather than sent, because they are the chrome's
+   * own business: what is stored, what a `?s=` link asked for, and what the
+   * manifest will still accept. The seed is applied at most once whatever order
+   * the declarations arrive in, which is what `seeded` is for.
+   */
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      const message = parseMessage(event.data)
+      if (message === null || message.type !== 'atelier:declared') return
+      const { designId, controls, meta, specimens } = message
+      const seed = !seeded.current && url.design === designId ? url.seed : null
+      if (seed) seeded.current = true
+      setControlsMap((prev) => ({ ...prev, [designId]: controls }))
+      setMetaMap((prev) => ({ ...prev, [designId]: meta }))
+      setSpecimensMap((prev) => ({ ...prev, [designId]: specimens }))
+      /*
+       * Whatever is already held outranks what this would open on: a knob the user
+       * has moved is stored the moment it moves, and a re-declaration — a second
+       * round read, a reader remounted — must not walk it back.
+       *
+       * A catalogue entry opens on what its props type implies rather than on
+       * anything stored, which is `entryValues`' whole subject: optional and empty
+       * means the prop is *unsent*, and that is the component's own picture.
+       */
+      setValuesMap((prev) =>
+        prev[designId] === undefined
+          ? {
+              ...prev,
+              [designId]: designId.startsWith(CATALOGUE)
+                ? entryValues(controls)
+                : reconcile(controls, seed ?? loadValues(designId)),
+            }
+          : prev,
+      )
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [url.design, url.seed])
+
+  /*
+   * Manifest problems the frame found — a default that is not one of its own
+   * options, a scope with nothing on screen to point at. Surfaced in the
+   * console rather than in the chrome: these are notes to whoever is writing
+   * the design, and the person looking at the gallery is usually not them.
+   */
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      const message = parseMessage(event.data)
+      if (message === null || message.type !== 'atelier:lint') return
+      const design = designs.find((v) => v.id === message.designId)
+      const name = design ? describe(design.name, metaMap[design.id]).name : message.designId
+      for (const issue of message.issues) console.warn(`atelier · ${name} — ${issue}`)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [designs, metaMap])
+
+  useEffect(() => {
+    const params = new URLSearchParams()
+    /*
+     * Built from nothing rather than from the URL, so anything not written here is
+     * dropped — which is deliberate for `p` and `d` and was a silent bug for the
+     * catalogue: it navigated correctly and then this erased its address a frame later,
+     * so a reload or a copied link came back to the collection.
+     *
+     * The catalogue is exclusive. It is not inside a study, so writing `p` beside it
+     * would name a round that has nothing to do with what is on screen.
+     */
+    if (cat !== null) {
+      params.set('cat', cat)
+    } else {
+      // Nothing at the index, so a bare URL is where the tool starts and where it
+      // returns to. Writing `p` here would put you back inside a study on reload.
+      if (!atIndex && roundId) params.set('p', roundId)
+      if (!atIndex && focusId) params.set('d', focusId)
+    }
+    const query = params.toString()
+    history.replaceState(null, '', query ? `${location.pathname}?${query}` : location.pathname)
+  }, [roundId, focusId, atIndex, cat])
+
+  const setValues = useCallback((designId: string, values: Values) => {
+    setValuesMap((prev) => ({ ...prev, [designId]: values }))
+    storeValues(designId, values)
+  }, [])
+
+  /*
+   * A design writing to its own knob — the other end of `useTweak`.
+   *
+   * The one message that carries state *up*. It lands in the same slot the panel
+   * writes and is stored the same way, which is the whole point: a tab clicked
+   * on screen and a tab picked in the panel are one value, so the panel follows
+   * the click and the handoff records what was actually on show.
+   *
+   * Listened for here rather than in `DesignFrame`, and so without its
+   * `event.source` guard, because a design's values belong to the design rather
+   * than to any one frame of it — the grid cell, the bench and the focus frame
+   * all render the same knobs, and a write from any of them means the same
+   * thing. The id is enough to say which design, and every frame of it gets the
+   * result broadcast back.
+   *
+   * A design not in `controlsMap` is one this gallery has not loaded, and a path
+   * naming no control is a design and a manifest that disagree — the frame
+   * already refused that write and threw where it could be seen. Neither belongs
+   * in localStorage, so both are dropped here.
+   */
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      const message = parseMessage(event.data)
+      if (message === null || message.type !== 'atelier:set') return
+      const controls = controlsMap[message.designId]
+      if (!controls || controlAt(controls, message.path) === null) return
+      const held = valuesMap[message.designId] ?? defaults(controls)
+      setValues(message.designId, writeValue(held, message.path, message.value))
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [controlsMap, valuesMap, setValues])
+
+  const focusDesign = designs.find((v) => v.id === focusId) ?? null
+
+  /*
+   * The proof still has no grid — but it now has a screen, and `?p=proof/v1` is
+   * its address.
+   *
+   * The grid half is unchanged and settled: a grid is where you choose between
+   * designs in a round, and a proof has no claim and no siblings it competes with,
+   * so that screen would be a wall of *no claim — add meta.claim* over things
+   * nobody is choosing between. What changed is where the files are *listed*. That
+   * was a band at the top of the collection, and `?p=proof/v1` fell through to it;
+   * it is now `ProofIndex` on its own screen, reached from the spine, and the round
+   * ref that used to name nothing names it. See `notes/2026-08/a-place-for-scratch.md`.
+   */
+  const inProof = study?.proof === true
+
+  /*
+   * Which of the catalogue's three screens `?cat=` names, decided by whether the value
+   * matches an entry. One parameter carrying index / directory / entry keeps the
+   * catalogue addressable without a second flag saying which depth you are at — the
+   * same trick `?p=` plays for a round inside a study.
+   */
+  const catEntry = cat !== null && catalogue.some((e) => e.id === cat) ? cat : null
+  /** The entry on screen, when what it is waiting on is a fixture rather than a knob. */
+  const openEntry = catalogue.find((one) => one.id === catEntry) ?? null
+  const blockedEntry = openEntry?.blockedBy != null ? openEntry : null
+  const catDir = cat !== null && cat !== '' && catEntry === null ? cat : null
+  /*
+   * Stepping deeper into the catalogue, and the one navigation here that pushes.
+   *
+   * Everything else in this file writes the address with `replaceState`, because
+   * switching between two designs of a round is not somewhere you came *from*. Going
+   * from the catalogue's index into a directory into a component is, and the back button
+   * is how anyone would expect to reverse it — so those get entries, and `popstate`
+   * below reads them back.
+   *
+   * It reloaded the page instead, at first, which is what a frozen `cat` forced: the
+   * only way to change a value read at mount is to mount again. That also took the back
+   * button with it — every entry pointed at a document that re-derived its screen and
+   * then overwrote the address on the way past.
+   */
+  const openCat = useCallback((id: string) => {
+    history.pushState(null, '', `?cat=${encodeURIComponent(id)}`)
+    setCat(id)
+  }, [])
+
+  // The trail's steps are history entries, so the browser's own back is the same gesture.
+  useEffect(() => {
+    const onPop = () => setCat(new URLSearchParams(location.search).get('cat'))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  /*
+   * The catalogue is checked first because it is not inside a study: `?cat=` names a
+   * screen that has no round and no design, so letting the study logic answer first
+   * would put it on a grid of whatever `?p=` still pointed at.
+   */
+  /*
+   * One screen for both the catalogue's index and one of its entries, told apart by
+   * whether `?cat=` names one.
+   *
+   * The first attempt reused `focus` for an entry, and every other branch keyed on that
+   * name fired with the last study's data: the rounds rail, the designs rail and the
+   * Study cell all appeared above a component that belongs to no study. A catalogue
+   * entry in focus is not a design in focus, and borrowing the word made the chrome
+   * disagree with the page under it.
+   */
+  /*
+   * The proof's list is its own screen rather than a fall-through to the
+   * collection. It sits *after* `focusDesign`, because a proof in focus is a design
+   * in focus and belongs on that branch, and after `atIndex`, because a bare URL is
+   * the collection whatever round is still selected underneath it.
+   *
+   * The last arm is the one that is not a screen anybody asks for: `roundId` naming
+   * no round. It is reachable now in a way it was not before — delete the last file
+   * in `.atelier/proof/` while looking at this screen and the manifest reloads
+   * without the round the address names — and the alternative to falling back is a
+   * blank canvas under a full set of chrome.
+   */
+  const screen: Screen =
+    cat !== null
+      ? 'catalogue'
+      : atIndex
+        ? 'index'
+        : focusDesign
+          ? 'focus'
+          : inProof
+            ? 'proof'
+            : round
+              ? 'grid'
+              : 'index'
+
+  /*
+   * A widget's frame, or null for a page. In focus it decides three things at
+   * once: the frame grows to its content instead of filling the stage, and both
+   * viewport and zoom stop meaning anything — a widget has no viewport to be
+   * 390 wide, and scaling a thing you are inspecting at true size is the one
+   * operation that makes it less useful.
+   */
+  /*
+   * A focused design that produces several widgets is shown as several.
+   *
+   * There is no meaningful single-frame view of it: one frame is one width and
+   * one ground, which is exactly what having specimens says this design does not
+   * have. So focus lays them out the way the bench does — same cells, same
+   * papers, same captions — and the only difference between the two screens is
+   * that this one is a single design's set rather than a group.
+   */
+  /*
+   * The widgets focus is showing, and the branch the whole screen turns on.
+   *
+   * Empty means a page, which goes to the stage — where viewport, zoom and fit
+   * are the design question. Anything else is drawn at the width it declared, at
+   * 1:1, and whether that is one widget or four is not a difference this screen
+   * has to know about: a design with no `specimens` export is a set of one.
+   *
+   * These used to be two branches asking *does this export specimens*, so a
+   * single widget and a set of them went down different code paths to arrive at
+   * the same picture, and only one of them carried a caption.
+   */
+  const focusCells = useMemo((): SheetCell[] => {
+    if (!focusDesign) return []
+    const id = focusDesign.id
+    return cellsOf(focusDesign, metaMap[id], specimensMap[id], controlsMap[id])
+  }, [focusDesign, metaMap, specimensMap, controlsMap])
+
+  /*
+   * Whether what focus is drawing takes the viewport as a cap rather than a
+   * size. Only ever true on the stage: `cellsOf` sends a fit there because it
+   * has no declared width for the sheet to lay a track out at.
+   */
+  const focusFits = focusDesign ? frameOf(metaMap[focusDesign.id]) === 'fit' : false
+  /*
+   * The manifest is imported, so for the first frames of a design there is no
+   * `meta` and nothing knows what it is. Treated as a fit rather than as a page,
+   * because the two disagree about the whole screen: guessing page draws the
+   * design at full stage size and then collapses it to a fraction of that once
+   * the import lands, which is the flash this pair exists to remove. Guessing
+   * fit draws nothing for a frame or two and then draws it once, at its size.
+   */
+  const focusPending = focusDesign !== null && metaMap[focusDesign.id] === undefined
+  const focusMinWidth = minWidthOf(focusDesign ? metaMap[focusDesign.id] : null)
+
+  useEffect(() => {
+    if (focusMinWidth && viewport !== 0 && viewport < focusMinWidth) setViewport(0)
+  }, [focusMinWidth, viewport])
+
+  /*
+   * Every way into the collection is also a way *out of the catalogue*, and each of these
+   * has to say so. The two are exclusive screens sharing one header, so a cell that only
+   * moved the collection's own state left `cat` set and the catalogue simply stayed up —
+   * the Collection cell was inert from inside it, which is what a screen deciding itself
+   * from two independent pieces of state will always do eventually.
+   */
+  const goIndex = useCallback(() => {
+    setCat(null)
+    setAtIndex(true)
+    setFocusId(null)
+  }, [])
+
+  const goGrid = useCallback(() => {
+    setCat(null)
+    setAtIndex(false)
+    setFocusId(null)
+  }, [])
+
+  // The index deals in studies; opening one means opening its newest round.
+  const openStudy = useCallback((id: string) => {
+    const latest = studies.find((p) => p.id === id)?.rounds.at(-1)
+    if (!latest) return
+    setCat(null)
+    setRoundId(latest.id)
+    setFocusId(null)
+    setAtIndex(false)
+  }, [])
+
+  /*
+   * Into the proof directory, which is a round like any other as far as this file
+   * is concerned — the whole point of `paths.ts` shaping it as one.
+   *
+   * `setAtIndex(false)` is what puts `?p=proof/v1` in the address, since the URL
+   * effect writes `p` for any screen that is not the collection. That is the
+   * difference between this and where the proof used to live: the band on the
+   * collection had no address, so there was no way to hand someone the list.
+   */
+  const goProof = useCallback(() => {
+    if (proofRound === null) return
+    setCat(null)
+    setRoundId(proofRound.id)
+    setFocusId(null)
+    setAtIndex(false)
+  }, [])
+
+  const openRound = useCallback((id: string) => {
+    setRoundId(id)
+    setFocusId(null)
+  }, [])
+
+  const openFocus = useCallback((id: string) => {
+    setCat(null)
+    setFocusId(id)
+    setAtIndex(false)
+  }, [])
+
+  /*
+   * Straight to one design in a named round, which is how a proof card opens.
+   *
+   * Both ids, and that is the whole point of it existing beside `openFocus`:
+   * `focusDesign` is looked up in the *current* round's designs, so setting only
+   * the focus id from a card in some other round leaves it unfound, and the
+   * screen falls through to the grid of wherever `roundId` still pointed —
+   * silently, with no error and the wrong thing on screen.
+   */
+  const openDesign = useCallback((intoRound: string, designId: string) => {
+    setCat(null)
+    setRoundId(intoRound)
+    setFocusId(designId)
+    setAtIndex(false)
+  }, [])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+
+      if (event.key === 'Escape') {
+        // The round is as far out as an export goes, so Escape stops there
+        // rather than stranding the reader on a library of one.
+        //
+        // Out of a proof is out to the list of proofs. It used to be out to the
+        // collection, because that is where the files were listed and there was
+        // nowhere nearer to go; now there is, and Escape steps out one level the
+        // way it does everywhere else. A second Escape is what reaches the
+        // collection, since the branch below sees a screen that is not the index.
+        if (focusId) {
+          if (inProof) goProof()
+          else goGrid()
+        } else if (!atIndex && exported === null) goIndex()
+        return
+      }
+      if (!focusDesign) return
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      const index = designs.findIndex((v) => v.id === focusDesign.id)
+      const next = event.key === 'ArrowLeft' ? index - 1 : index + 1
+      const wrapped = designs[(next + designs.length) % designs.length]
+      if (wrapped) setFocusId(wrapped.id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [designs, focusId, focusDesign, atIndex, inProof, goGrid, goIndex, goProof])
+
+  // A menu has room to show a preset the design was never drawn for rather than
+  // skipping it silently the way a cycling cell had to. It used to say why, in
+  // words, which cost the list ~170px of width on two greyed-out rows.
+  const viewportOptions = VIEWPORTS.map((v) => ({
+    label: v.width === 0 ? 'Full width' : `${v.label} · ${v.width}`,
+    value: v.width,
+    icon: v.icon,
+    disabled: v.width > 0 && v.width < focusMinWidth,
+  }))
+
+  // `realStudies`, so the proof is not counted as one — it is not on this screen
+  // at all any more, and its own count is the badge on the spine.
+  const totalDesigns = realStudies.reduce(
+    (n, p) => n + p.rounds.reduce((m, v) => m + v.designs.length, 0),
+    0,
+  )
+  const summary =
+    screen === 'index'
+      ? `${realStudies.length} stud${realStudies.length === 1 ? 'y' : 'ies'} · ${totalDesigns} designs`
+      : screen === 'grid' && round
+        ? `${designs.length} design${designs.length === 1 ? '' : 's'} · ${round.name}`
+        : ''
+
+  /*
+   * An export with no `--tweakable` offers no panel at all.
+   *
+   * Not a disabled one: a row of controls that cannot move is an invitation the
+   * document cannot honour, and `.atelier/2026-08/panel-inert/v1` already settled
+   * that a knob which cannot act is not drawn. The designs still open on the
+   * values that were saved — `loadValues` falls back to what the export baked in
+   * — so what is on screen is the state that was chosen, shown rather than
+   * offered.
+   */
+  /*
+   * A proof gets no panel at all.
+   *
+   * There is nothing in one for it to hold: a proof declares no `controls` — the
+   * brief in `.atelier/proof/` says that if you want a knob you want a study —
+   * so the panel arrives empty apart from its own explanation of why it is
+   * empty. Its Save would write a `saved/*.json` into a directory whose whole
+   * definition is that it gets deleted, which is a record of a decision nobody
+   * made about a file that will not exist.
+   */
+  /**
+   * A catalogue entry's panel is keyed by the same prefixed id its frame announces.
+   *
+   * Null while the entry is waiting on a fixture: there is nothing to derive from a prop
+   * no type describes, so a panel there would be an empty pane beside a page whose whole
+   * subject is what is missing.
+   */
+  const catCardId = catEntry === null || blockedEntry !== null ? null : CATALOGUE + catEntry
+
+  /*
+   * An entry's controls come down the same wire a design's do, and for the sharper
+   * version of the same reason: an entry *is* a component out of the host's own
+   * source, so the stylesheet it carries through the import graph is the one thing a
+   * design could never work around. The panel still draws before, and independently
+   * of, the iframe showing the thing — the reader is not the frame.
+   *
+   * What is left here is what the manifest already knew. Marks are derived from the
+   * entry rather than from the module, so deriving them locally is both cheaper and
+   * more honest than putting them on the wire — and it fixes a small stale: an entry
+   * that failed to load used to leave the previous entry's marks beside it.
+   */
+  useEffect(() => {
+    const entry = catEntry === null ? undefined : catalogue.find((one) => one.id === catEntry)
+    setMarks(entry === undefined ? {} : entryMarks(entry))
+    // Cleared by the entry changing, so an old failure never explains a new component.
+    setCatBroke(null)
+  }, [catEntry])
+
+  /*
+   * Everything the reader is asked to declare: the round on screen, plus the
+   * catalogue entry if you are standing on one. One list and one document — the
+   * reader tells the two apart by the `cat:` prefix, exactly as `frameUrl` does.
+   */
+  const declaring = useMemo(
+    () =>
+      catCardId === null
+        ? designs.map((one) => one.id)
+        : [...designs.map((one) => one.id), catCardId],
+    [designs, catCardId],
+  )
+  /*
+   * The review pass: pin mode, the pins dropped so far, and the one being written.
+   *
+   * Held here rather than in `DesignFrame` because a pass is allowed to span
+   * designs — you walk a round, point at three things on one and two on another,
+   * and write the lot at once. `notes.md` is per round and every line names its own
+   * design, so nothing about the record needs the pass to stay on one screen.
+   */
+  /*
+   * Seeded from the sitting's own storage, so the pass survives the thing most
+   * likely to destroy it: editing the design you are pinning, which re-executes
+   * `main.tsx` and remounts this whole component. See `loadPass`.
+   */
+  const [pins, setPins] = useState<Pinned[]>(() => loadPass<Pinned>())
+  const [pending, setPending] = useState<Pinned | null>(null)
+  const [writing, setWriting] = useState(false)
+
+  /*
+   * The notes panel is showing, so it holds the slot.
+   *
+   * `.at-body` is a grid with one column and a second only when a panel asks for
+   * one, so *both* panels asking is not a fight over the slot — it is a second
+   * grid row, and the loser lands underneath the canvas. Which is exactly what it
+   * did the first time this shipped.
+   */
+  /*
+   * Which tab is in front — and, for Notes, whether the design is catching clicks.
+   *
+   * **Pin mode is not a state of its own any more.** It used to be, with its own
+   * header cell, and the result was two toggles over one panel whose open states
+   * could disagree: opening Notes showed two tabs, opening Tweaks showed none, and
+   * shutting the thing took one click or two depending on which you had opened
+   * first. There is one panel, so there is one toggle for it, and the tab you are on
+   * says what the design does — which is honest, because the Notes tab *is* the
+   * pinning surface and there is nothing else you would be doing on it.
+   */
+  const [tab, setTab] = useState<'tweaks' | 'notes'>(
+    // A locked export opens on the only thing it has.
+    exported !== null && !exported.tweakable ? 'notes' : 'tweaks',
+  )
+
+  /*
+   * The one open state there is.
+   *
+   * It was two — a Pin cell with its own and a Panel cell with another — over a
+   * single card, which is why opening one showed tabs and opening the other showed
+   * none, and why shutting it took one click or two depending on which you had
+   * reached for first.
+   */
+  const showPanel =
+    !tweaks.hidden &&
+    (catCardId !== null || (screen === 'focus' && focusDesign !== null && !inProof)) &&
+    /*
+     * A locked export has no knobs to offer — and it still has the record.
+     *
+     * `tweakable` used to gate the whole panel, which was right while the panel was
+     * only knobs. Now it holds the round's notes too, and those are the half of an
+     * export that cannot be reconstructed from the designs: which direction was
+     * liked, what was rejected, what is still outstanding. Withholding them from the
+     * *read-only* version is exactly backwards, since that is the version sent to
+     * someone who was not there.
+     */
+    (exported === null || exported.tweakable || exported.notes.length > 0)
+  const focusName = focusDesign ? describe(focusDesign.name, metaMap[focusDesign.id]).name : null
+
+  /*
+   * What the Export cell acts on: the design alone in focus, the round on its
+   * grid — the same thing Prompt names, because both are about what is on screen.
+   *
+   * Each design carries what this browser holds for it, or null for one that was
+   * never moved here. The line is drawn at the stored copy rather than at
+   * `valuesMap`, which holds a value for every design that has declared whether
+   * or not anyone touched it: the export offers to save only what differs from
+   * `saved/`, and a design nobody moved has nothing to say about that — saving it
+   * would write its defaults over a decision. A round's design that has not
+   * declared yet still counts through its stored copy, which is what it would
+   * open on.
+   *
+   * Null everywhere else, the library included — so a held result cannot be read
+   * or dismissed from there, and that was decided rather than missed. It is held
+   * and not lost: it comes back on the next round or design opened. The
+   * alternative was a lone cell in a strip that is otherwise empty on that
+   * screen, offering a result with no `new export` beside it, because there is
+   * nothing there to export.
+   */
+  const exporting = useMemo<ExportTarget | null>(() => {
+    if (exported !== null || inProof || round === null) return null
+    if (screen !== 'grid' && screen !== 'focus') return null
+    const carried = (focusDesign ? [focusDesign] : designs).map((v) => {
+      const stored = loadValues(v.id)
+      return {
+        id: v.id,
+        slug: v.name,
+        name: describe(v.name, metaMap[v.id]).name,
+        values: stored === null ? null : (valuesMap[v.id] ?? stored),
+      }
+    })
+    return focusDesign && focusName !== null
+      ? {
+          ref: focusDesign.id,
+          alone: true,
+          study: study?.title ?? '',
+          short: focusName,
+          title: focusName,
+          sub: 'this design alone',
+          designs: carried,
+        }
+      : {
+          ref: round.id,
+          alone: false,
+          study: study?.title ?? '',
+          short: 'Round',
+          title: `Round ${round.name}`,
+          sub: `${round.id} · ${designs.length} design${designs.length === 1 ? '' : 's'}`,
+          designs: carried,
+        }
+  }, [inProof, study, round, screen, focusDesign, focusName, designs, metaMap, valuesMap])
+
+  /*
+   * The tab, narrowing as you go in: ATELIER · Atelier Icon · Classic.
+   *
+   * Most specific first, because a tab strip truncates from the right and the
+   * left-most word is the only one guaranteed to survive. Which puts the brand
+   * last, where it is the least useful thing on the line — correct, since with
+   * eight atelier tabs open the brand is exactly what does not tell them apart.
+   *
+   * The round is deliberately absent. It is in the URL and in the rail, and
+   * nearly every tab would carry the same one; the title has room for what
+   * distinguishes tabs from each other, not for everything true about the page.
+   *
+   * Which parts apply is a question about the *screen*, not about which piece of
+   * state happens to be non-null. The library holds on to the study and design
+   * you last had open so that going back costs nothing, so `study` outlives the
+   * screen that was showing it — read it directly and the library ends up titled
+   * after a study it is not displaying.
+   */
+  const crumbs =
+    screen === 'index' ? [] : screen === 'focus' ? [focusName, study?.title] : [study?.title]
+  const title = [...crumbs, 'ATELIER'].filter(Boolean).join(' · ')
+  useEffect(() => {
+    document.title = title
+  }, [title])
+
+  /*
+   * "Chrome type / Iowan Old Style" — what every confirmation names.
+   *
+   * A toast read from the top of the window has to say which design it is about:
+   * the panel's status line could be terse because it sat under the button that
+   * caused it, and this one has no such context to borrow.
+   */
+  const where =
+    focusName === null
+      ? `${study?.title ?? 'this set'} / ${round?.name ?? ''}`.trim()
+      : `${study?.title ?? 'this set'} / ${focusName}`
+
+  /*
+   * Rounds are only worth a rail once there is more than one — a strip holding a
+   * single "v1" tells you nothing you cannot read above.
+   *
+   * The same rail on both screens, and on both a tab means the same thing: show
+   * me that round's grid. In focus that also means leaving the design you are
+   * looking at, which is why the tabs say so — going up a level by clicking the
+   * round you are already in is the one move here that is not reversible by
+   * clicking the thing you just left.
+   */
+  const roundsRail =
+    study && study.rounds.length > 1 ? (
+      <TabRail
+        label="Rounds"
+        activeId={roundId}
+        onSelect={openRound}
+        items={study.rounds.map((v) => ({
+          id: v.id,
+          primary: v.name,
+          keyword: v.name === SETTLED,
+          trailing: `${v.designs.length}`,
+          title: 'Open this round',
+        }))}
+      />
+    ) : null
+
+  const catCard = catCardId !== null && catEntry !== null && (
+    <Tweaks
+      key={catCardId}
+      designId={catCardId}
+      title={catEntry.split('/').pop() ?? catEntry}
+      subtitle={catEntry}
+      subject="its props"
+      opening={entryValues(controlsMap[catCardId] ?? {})}
+      marks={marks}
+      where={where}
+      controls={controlsMap[catCardId] ?? {}}
+      values={valuesMap[catCardId] ?? {}}
+      onChange={(values) => setValues(catCardId, values)}
+    />
+  )
+
+  const focusCard = focusDesign && (
+    <Tweaks
+      key={focusDesign.id}
+      designId={focusDesign.id}
+      title={describe(focusDesign.name, metaMap[focusDesign.id]).name}
+      where={where}
+      controls={controlsMap[focusDesign.id] ?? {}}
+      values={valuesMap[focusDesign.id] ?? {}}
+      onChange={(values) => setValues(focusDesign.id, values)}
+    />
+  )
+
+  /*
+   * The line you paste at an agent. It names the design you were looking at and
+   * points `atelier brief` at the round holding it — deliberately the round,
+   * because brief marks the named design and keeps its siblings, and the
+   * siblings are usually what the question turns out to depend on.
+   *
+   * Undated ref: `2026-08/handoff-copy/v1`, never the directory name. Re-dating
+   * a round by renaming its directory must not strand a prompt someone saved.
+   */
+  const promptTarget = focusName ?? 'Round'
+
+  /*
+   * One widget's handoff, off the specimen sheet.
+   *
+   * The thing `pick` used to do, arriving where the ambiguity is not: `pick` had
+   * to declare which scopes belonged to which candidate *and* which candidate
+   * won, because the panel could not know which one you meant. On the sheet you
+   * point at it.
+   */
+  const copyCell = useCallback(
+    (cell: SheetCell, json: string) => {
+      navigator.clipboard.writeText(json).then(
+        () => say(`Copied handoff JSON for ${cell.name}`),
+        () => say('Clipboard blocked — nothing was copied', 'error'),
+      )
+    },
+    [say],
+  )
+
+  const onPin = useCallback(
+    (designId: string, design: string, specimen: string | null, pin: PinRead | null) => {
+      if (pin === null) {
+        say('Nothing there to pin — the point landed outside the design', 'error')
+        return
+      }
+      setPending({
+        // Keyed off the point rather than a counter, so a re-render cannot
+        // renumber the list under React and swap two pins' words.
+        key: `${designId}:${specimen ?? ''}:${pin.at.x},${pin.at.y}`,
+        designId,
+        // Carried rather than looked up when the pass is written. A pass may span
+        // designs and rounds, and a name resolved later would be resolved against
+        // whichever round happened to be loaded then.
+        design,
+        specimen,
+        pin,
+        words: '',
+      })
+    },
+    [say],
+  )
+
+  /*
+   * The pins whose elements the frame could not find.
+   *
+   * Held rather than derived here, because only the frame can answer it — the chrome
+   * has no way into the iframe — and it is the one thing about a pin that changes
+   * without anybody touching the pin.
+   */
+  const [orphans, setOrphans] = useState<string[]>([])
+  const noteOrphans = useCallback((keys: string[]) => {
+    setOrphans((prev) => (prev.join() === keys.join() ? prev : keys))
+  }, [])
+
+  /** The written ones, by line index — the panel's half of the same answer. */
+  const orphanLines = useMemo(
+    () => orphans.filter((key) => key.startsWith('n')).map((key) => Number(key.slice(1))),
+    [orphans],
+  )
+
+  /*
+   * The round's record, read back.
+   *
+   * Re-read whenever the round changes or a pass lands, because the file has two
+   * authors: an agent writing a decision with `atelier note` while the panel is open
+   * is the ordinary case, not an edge one.
+   */
+  const [notes, setNotes] = useState<Note[]>([])
+  /*
+   * Never for a proof. The route resolves through `discover`, which does not return
+   * the proof, so asking about one is a 500 in the console every time you open a
+   * file — and it was always waste, since a proof gets no panel and there is
+   * therefore nothing for the answer to fill. The refusal is right and belongs
+   * where it is; asking was the mistake.
+   */
+  const reloadNotes = useCallback(() => {
+    if (focusId === null || inProof) {
+      setNotes([])
+      return
+    }
+    void fetchNotes(focusId).then(setNotes, () => setNotes([]))
+  }, [focusId, inProof])
+  useEffect(reloadNotes, [reloadNotes])
+
+  const toggleAddressed = useCallback(
+    (index: number, addressed: boolean) => {
+      if (focusId === null) return
+      // Moved locally first: the round trip is a file write on localhost and the tick
+      // should not wait on it. A failure re-reads, which puts the truth back.
+      setNotes((prev) =>
+        prev.map((note) =>
+          note.index === index
+            ? { ...note, addressed: addressed ? { by: 'you' as const, day: '' } : null }
+            : note,
+        ),
+      )
+      void markAddressed(focusId, index, addressed).then((ok) => {
+        if (!ok) reloadNotes()
+      })
+    },
+    [focusId, reloadNotes],
+  )
+
+  /*
+   * The markers to draw on one frame — the committed pins and, if it is on this
+   * frame, the one still being written.
+   *
+   * The pending pin is drawn too, and it has to be: the mark is the only thing on
+   * screen saying *this* is the spot you are typing about, and without it a pass
+   * of five looks identical whichever one has the cursor in it.
+   *
+   * **Anchors, not points.** The chrome hands the frame the elements these pins
+   * were left on and draws wherever the frame says those elements now are, so a
+   * marker survives a re-render and a reflow rather than only a scroll. A pin whose
+   * element is gone gets no marker at all, and `orphans` below is what says so.
+   */
+  const pinsFor = useCallback(
+    (designId: string, specimen: string | null) => [
+      /*
+       * The written half, and this is where anchoring earns its keep.
+       *
+       * A note in `notes.md` from last week still knows which element it was left
+       * on, so opening the round puts its mark back — *"where were the unaddressed
+       * notes"* is the capability the whole model was for, and it is the one thing a
+       * stage coordinate could never do across sessions, because the design has been
+       * edited since. Addressed notes get no mark: they have stopped asking.
+       */
+      ...notes
+        .filter(
+          (note) =>
+            note.addressed === null &&
+            note.anchor !== null &&
+            note.pinnedOn === designId &&
+            note.specimen === specimen,
+        )
+        .map((note) => ({ key: `n${note.index}`, anchor: note.anchor as Anchor })),
+      ...[...pins, ...(pending === null ? [] : [pending])]
+        .filter((p) => p.designId === designId && p.specimen === specimen)
+        .map((p) => ({ key: p.key, anchor: p.pin.anchor })),
+    ],
+    [notes, pins, pending],
+  )
+
+  /*
+   * The pins whose elements the frame could not find.
+   *
+   * Held rather than derived, because only the frame can answer it — the chrome has
+   * no way into the iframe — and it is the one thing about a pin that changes
+   * without anybody touching the pin. `notes/2026-08/a-note-that-can-be-done.md`
+   * calls this derived rather than set, and this is where it is derived.
+   */
+
+  // Written on every change rather than on unload: a remount gives no warning and
+  // no chance to save on the way out, which is exactly the case this exists for.
+  useEffect(() => {
+    storePass(pins)
+  }, [pins])
+
+  /*
+   * A pass with words in it does not leave quietly.
+   *
+   * Kept alongside `storePass` rather than replaced by it, because the two answer
+   * different halves. Storage covers the silent case — a remount, a reload — by
+   * bringing the pass back. This covers the case where coming back is not enough:
+   * navigating away deliberately with unwritten words, where the useful thing is to
+   * be asked rather than to find them again later in a tab you had moved on from.
+   */
+  useEffect(() => {
+    if (pins.length === 0) return undefined
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [pins.length])
+
+  /*
+   * The pass as lines — the clipboard's copy and the file's, built once.
+   *
+   * One formatter, so what you paste at an agent and what `atelier brief` reads
+   * back cannot disagree. `pinLine` puts the words first and the anchor in a
+   * trailing bracket for the same reason: `notes.md` is read by a person before it
+   * is read by anything that parses.
+   */
+  const passLines = useMemo(
+    () => pins.map((p) => ({ designId: p.designId, text: pinLine(p.pin, p.design, p.words) })),
+    [pins],
+  )
+
+  /*
+   * Everything still asking for something: the notes nobody has dealt with, and the
+   * pins not written yet.
+   *
+   * **One definition, because there were three.** The tab badge counted notes *and*
+   * pins, the handoff prompt counted notes alone, and Copy put only the pins on the
+   * clipboard — so a footer could offer you "copy" and "copy prompt" side by side
+   * and mean two different sets by it, under a tab badge meaning a third. Nothing
+   * was wrong with any one of them; they had simply never been asked to agree.
+   *
+   * The pass counts as outstanding because it is: those words exist and nobody has
+   * dealt with them. Addressed notes do not, which is what the state is for.
+   */
+  const outstandingNotes = useMemo(() => notes.filter((note) => note.addressed === null), [notes])
+  const outstanding = outstandingNotes.length + pins.length
+
+  /*
+   * The whole handoff, on the clipboard, from one button.
+   *
+   * **This was two, and the split was arbitrary.** One copied the pending pins, the
+   * other copied a sentence telling an agent to run `atelier brief` — a distinction
+   * between *the content* and *a pointer at the content* that nobody asked for and
+   * no label could carry. Worse, the second was a re-implementation of the Prompt
+   * cell in the header, which exists to point an agent at the round you are looking
+   * at. Two buttons, three counts between them, and one of them already had a home.
+   *
+   * So: the instruction and the items together. Self-contained enough to paste at an
+   * agent with no checkout, and it still names the round for one that has it.
+   *
+   * Outstanding only. The addressed notes are folded away in the panel, and copying
+   * what you have hidden is not copying what you can see.
+   */
+  const copyPass = useCallback(() => {
+    const ref = round?.id ?? 'this round'
+    const items = [
+      ...passLines.map((line) => line.text),
+      ...outstandingNotes.map((note) => note.text),
+    ]
+    const text = [
+      `${items.length === 1 ? 'There is 1 note' : `There are ${items.length} notes`} outstanding on ${ref}.` +
+        ` Address them and mark each one done as you go — \`atelier brief ${ref}\` has the round.`,
+      '',
+      ...items.map((line) => (line.startsWith('- ') ? line : `- ${line}`)),
+    ].join('\n')
+    navigator.clipboard.writeText(text).then(
+      () => say(`Copied ${tally(items.length)}`),
+      () => say('Clipboard blocked — nothing was copied', 'error'),
+    )
+  }, [passLines, outstandingNotes, round, say])
+
+  /*
+   * The pass, appended to `notes.md`.
+   *
+   * Each line carries its own design and the server resolves each to its own
+   * round, so a pass that walked two rounds lands in two files rather than being
+   * refused or flattened into whichever round happened to be open. Nothing about
+   * the pass has to stay on one screen for that to be true.
+   */
+  const writePass = useCallback(() => {
+    setWriting(true)
+    void fetch('/__atelier/note', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ lines: passLines }),
+    })
+      .then(async (res) => {
+        const body: unknown = await res.json()
+        if (!isRecord(body) || body['ok'] !== true) {
+          throw new Error(
+            isRecord(body) && typeof body['error'] === 'string'
+              ? body['error']
+              : 'the pass was not written',
+          )
+        }
+        const count = passLines.length
+        // The panel is showing the file these just joined, so it has to be re-read
+        // — otherwise the pass vanishes from the top and does not reappear below.
+        reloadNotes()
+        setPins([])
+        setPending(null)
+        // Stays on the Notes tab: what you just wrote is now in the list below, and
+        // being thrown out of the mode after writing would hide the result of it.
+        say(`Wrote ${tally(count)} to notes.md`)
+      })
+      .catch((err: unknown) => say((err as Error).message, 'error'))
+      .finally(() => setWriting(false))
+  }, [passLines, reloadNotes, say])
+
+  /*
+   * The other checkouts, each a link to its gallery.
+   *
+   * Refetched on focus as well as at mount, because the list has a second author:
+   * a gallery can be started or stopped in a terminal, and a worktree added or
+   * removed, while this page sits there. Coming back to the tab is the cheapest
+   * honest moment to ask again.
+   *
+   * Staleness here is cosmetic by construction. It only changes the word on the
+   * row — every row links to this server's `open` route, which re-probes before
+   * it starts anything, so a row that says "start" over a gallery someone has
+   * since brought up attaches to that one. Nothing here waits on the boot: the
+   * link opens a new tab and the redirect lands there.
+   */
+  const [worktrees, setWorktrees] = useState<Worktree[]>([])
+
+  useEffect(() => {
+    let live = true
+    const refresh = (): void => {
+      void fetchWorktrees().then((found) => {
+        if (live) setWorktrees(found)
+      })
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      live = false
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+
+  const here = worktrees.find((wt) => wt.current)
+
+  const worktreeOptions = worktrees.map((wt) => ({
+    label: wt.branch,
+    value: wt.root,
+    // The current checkout is a plain row: there is nowhere for it to go.
+    href: wt.current ? undefined : openHref(wt.root),
+    // What the row would do, not what it is: the interesting difference between
+    // two checkouts here is whether the new tab lands at once or waits for a boot.
+    note: wt.current ? undefined : wt.url ? 'live' : 'start',
+    /*
+     * What is waiting there, and half the reason the row exists: `switchable`
+     * keeps a checkout that holds proofs even when its rounds are all main's, so
+     * without this a row could be on the list for a cause nothing on screen names.
+     * Drawn for the current checkout too — the spine's own badge says the same
+     * number, and suppressing it here would make the one row you can compare
+     * against the odd one out.
+     */
+    tag:
+      wt.proofs > 0
+        ? {
+            icon: 'file' as const,
+            text: String(wt.proofs),
+            title: `${wt.proofs} file${wt.proofs === 1 ? '' : 's'} in .atelier/proof/`,
+          }
+        : undefined,
+  }))
+
+  const copyPrompt = () => {
+    // Named `ref` rather than `round`: the round itself is already in scope, and
+    // this is the string a CLI ref would be written as.
+    const ref = roundId ?? round?.id ?? null
+    if (ref === null) {
+      say('Nothing on screen to reference yet', 'error')
+      return
+    }
+    /*
+     * A proof gets a different line, because `atelier brief` cannot resolve one
+     * and handing over a command that errors is worse than handing over nothing.
+     * `brief` reports claims, knobs, saves and notes — a proof has none of them
+     * by definition, which is why it is not in the set `brief` searches. What is
+     * worth saying about a proof is where the file is and how to look at it.
+     *
+     * The directory line is a fallback rather than a live path: the Prompt cell is
+     * drawn on a grid and in focus, and a proof has no grid, so the only way to
+     * reach this function from inside one is with a design focused. It is kept
+     * because it is the right answer for the state, not because something calls it.
+     */
+    const line = inProof
+      ? focusDesign
+        ? `Look at \`.atelier/proof/${focusDesign.name}.tsx\` — \`atelier read proof/${focusDesign.name}\`.`
+        : `Look at what is in \`.atelier/proof/\` — \`atelier proof\` lists it.`
+      : focusDesign
+        ? `Let's work on ${ref} (${promptTarget}). Run \`atelier brief ${focusDesign.id}\` to get up to speed.`
+        : `Let's work on ${ref}. Run \`atelier brief ${ref}\` to get up to speed.`
+
+    navigator.clipboard.writeText(line).then(
+      () => say(`Copied handoff prompt for ${where}`),
+      () => say('Clipboard blocked — nothing was copied', 'error'),
+    )
+  }
+
+  /*
+   * The stage's arithmetic, and all of it is about a *page* — the sheet does
+   * none of this. A widget is drawn at the width it declared, at 1:1, and grows
+   * to its own height, because the whole reason to declare a width is that it is
+   * the width the design is for, and fitting that to a window would be the
+   * harness overruling it. These three lines used to carry a branch each for
+   * that case; now the branch is one screen up.
+   */
+  const stageWidth = Math.max(320, stageSize.width - STAGE_INSET)
+  const stageHeight = Math.max(320, (stageSize.height || 800) - STAGE_INSET)
+  const frameWidth = viewport === 0 ? Math.floor(stageWidth) : viewport
+  const fitScale = stageSize.width ? Math.min(1, stageWidth / frameWidth) : 1
+  const scale = zoom === 0 ? fitScale : zoom
+  const frameHeight = Math.max(400, Math.floor(stageHeight / scale))
+
+  /*
+   * The design catches clicks when you are on the Notes tab and can see it.
+   *
+   * Both halves matter: a shut panel has no field to type into, so a design
+   * swallowing clicks for it would be taking them for nothing.
+   */
+  const pinning = showPanel && tab === 'notes' && screen === 'focus'
+
+  /*
+   * The two tabs' contents. Neither carries a shell any more — `Panel` owns where
+   * the card sits and how it docks, so a tab is only what goes inside it.
+   */
+  const notesCard = (
+    <Notes
+      notes={notes}
+      pending={pins.map((one) => ({ key: one.key, words: one.words, pin: one.pin }))}
+      draft={pending?.pin ?? null}
+      orphans={orphanLines}
+      busy={writing}
+      round={round?.id ?? null}
+      onCommit={(words) => {
+        if (pending === null) return
+        setPins((prev) => [...prev, { ...pending, words }])
+        setPending(null)
+      }}
+      onDiscard={() => setPending(null)}
+      onDrop={(key) => setPins((prev) => prev.filter((p) => p.key !== key))}
+      onToggle={toggleAddressed}
+      onCopy={copyPass}
+      onWrite={writePass}
+    />
+  )
+
+  /*
+   * One card, whichever tab is on.
+   *
+   * Nothing suppresses the knobs any more. They were evicted while pinning — first
+   * as a guard against two panels wanting one grid column, then as a design
+   * decision that guard was wearing. Both are gone: the knobs are a tab away, which
+   * matters exactly when a pin says there is already a control for the thing you
+   * were about to describe in prose.
+   */
+  const panel = showPanel && (
+    <Panel
+      side={tweaks.side}
+      mode={tweaks.mode}
+      active={tab}
+      /*
+       * Always both, wherever both exist. A tab that appears only once you have
+       * opened it from somewhere else is not a tab — it is a second window wearing
+       * one, and it was what made shutting this take one click or two. A catalogue
+       * entry has props and no round to hold notes, so it gets one tab and, by
+       * `Panel`'s own rule, no strip at all.
+       */
+      tabs={[
+        // No knobs in a locked export, so no tab claiming there are.
+        ...(exported === null || exported.tweakable
+          ? [{ id: 'tweaks', label: catCardId === null ? 'Tweaks' : 'Props' }]
+          : []),
+        ...(catCardId === null && round !== null
+          ? [{ id: 'notes', label: 'Notes', count: outstanding }]
+          : []),
+      ]}
+      onTab={(id) => setTab(id === 'notes' ? 'notes' : 'tweaks')}
+      onDock={(dock: { side: Side; mode: Mode }) => setTweaks((prev) => ({ ...prev, ...dock }))}
+      /* One thing to close, and it does one thing. Pinning stops with it, because
+         `pinning` is derived from the panel being open on the Notes tab. */
+      onClose={() => {
+        setPending(null)
+        setTweaks((prev) => ({ ...prev, hidden: true }))
+      }}
+    >
+      {tab === 'notes' ? notesCard : catCard || focusCard}
+    </Panel>
+  )
+
+  return (
+    <div className="at-app">
+      {/* Beside the header, not under it — the spine is the outermost thing on the
+          page, and `.at-app` becomes a two-column grid when one is present. It
+          holds the four destinations that used to be the strip's first four cells;
+          `notes/2026-08/the-spine.md` is why. */}
+      <Spine
+        /* The screen, not `atIndex` — that state means the URL carries no round and
+           no design, which the catalogue satisfies too, and wiring it here lit
+           Studies while you were standing in the catalogue. */
+        atCollection={screen === 'index'}
+        onIndex={goIndex}
+        catalogueCount={catalogue.length}
+        catIndex={cat === ''}
+        onCatalogue={() => {
+          openCat('')
+        }}
+        proofCount={proofDesigns.length}
+        atProof={screen === 'proof'}
+        onProof={goProof}
+        worktrees={worktreeOptions}
+        worktree={here?.root ?? ''}
+        worktreeLabel={here?.branch ?? '—'}
+      />
+      <Header
+        screen={screen}
+        onEntry={catEntry !== null}
+        /*
+         * No cell for a proof, on its own screen or in focus on one. The Study
+         * cell names the round-level screen you would step back to, and a proof
+         * has none — Escape and the spine's own entry are both already the way
+         * back, so a cell pointing at the same place is a route that looks like a
+         * choice.
+         */
+        studyTitle={inProof || screen === 'catalogue' ? null : (study?.title ?? null)}
+        summary={summary}
+        viewport={viewport}
+        viewports={viewportOptions}
+        viewportLabel={viewport === 0 ? 'Full' : String(viewport)}
+        onViewport={setViewport}
+        zoom={zoom}
+        zooms={ZOOMS.map((z) => ({ label: z.label, value: z.value, icon: z.icon }))}
+        zoomLabel={ZOOMS.find((z) => z.value === zoom)?.label ?? 'Fit'}
+        onZoom={setZoom}
+        /* Whatever focus is drawing at 1:1 — a design that produces specimens
+           counts whether or not it declared a frame of its own, since the frames
+           that matter are its specimens'. Reading only `focusFrame` left
+           viewport and zoom live over a screen that ignores both. */
+        widget={focusCells.length > 0}
+        onGrid={goGrid}
+        tweaksOpen={!tweaks.hidden}
+        tweakless={inProof || blockedEntry !== null}
+        onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
+        onPrompt={copyPrompt}
+        promptTarget={promptTarget}
+        exporting={exporting}
+        panelTab={catCardId !== null ? 'Props' : tab === 'notes' ? 'Notes' : 'Tweaks'}
+        rail={
+          /* The catalogue's own, and first: it is not a study, so none of the rails
+             below apply to it. A trail rather than tabs — those offer siblings to
+             switch between, and this names ancestors to go back to. */
+          screen === 'catalogue' ? (
+            <Trail crumbs={trailTo(cat ?? '')} onOpen={openCat} />
+          ) : /* Both rails in focus, outermost first: which round you are in, then
+             which of its designs. Two levels of the hierarchy stacked in the
+             order they nest, so the strip nearest the canvas is the one whose
+             tabs change what the canvas draws. */
+          screen === 'grid' ? (
+            roundsRail
+          ) : screen === 'focus' ? (
+            <>
+              {roundsRail}
+              <TabRail
+                label="Designs"
+                activeId={focusId}
+                onSelect={openFocus}
+                items={designs.map((v) => {
+                  const about = describe(v.name, metaMap[v.id])
+                  return {
+                    id: v.id,
+                    primary: about.name,
+                    secondary: about.claim,
+                    title: '← / → to step',
+                  }
+                })}
+              />
+            </>
+          ) : null
+        }
+      />
+
+      {/*
+       * Attached, the card is a column of this grid and the canvas reflows into
+       * what is left; detached, it is an overlay in the anchor below and the
+       * canvas runs on underneath it at full width. Same card, two places in the
+       * tree — which is the whole difference between the two modes.
+       */}
+      <div
+        className="at-body"
+        data-panel={showPanel && tweaks.mode === 'attached' ? tweaks.side : undefined}
+      >
+        {tweaks.mode === 'attached' && panel}
+
+        <div className="at-canvas" ref={stageRef}>
+          {/*
+            One entry, on the stage. It keys its knob values by the same id everything
+            else does, so a catalogue entry's tweaks persist and share a link exactly as
+            a design's do — the panel above has no idea which it is driving.
+          */}
+          {/*
+            A component whose props type cannot supply a required value gets the reason
+            and the remedy instead of a frame. Not an error page — nothing failed, and
+            mounting it to watch it throw would turn a missing fixture into a stack trace.
+          */}
+          {screen === 'catalogue' && blockedEntry !== null && (
+            <CatalogueBlocked entry={blockedEntry} />
+          )}
+
+          {/*
+            Broken is not blocked, and they get different screens. Blocked is static and
+            known before anything runs; this is only knowable by rendering, and is usually
+            missing context rather than missing data. The frame stays mounted underneath —
+            hidden rather than removed — so the failure is not also a dead end: change a
+            knob and it renders again, and clears this if it recovers.
+          */}
+          {screen === 'catalogue' && openEntry !== null && blockedEntry === null && catBroke && (
+            <CatalogueBroken
+              entry={openEntry}
+              message={catBroke.message}
+              wrapped={hasWrapper}
+              {...(catBroke.stack === undefined ? {} : { stack: catBroke.stack })}
+            />
+          )}
+
+          {/*
+            The stage is hidden by inline style rather than the `hidden` attribute, because
+            `.at-stage` sets `display` in the stylesheet and beats the attribute's UA rule —
+            which left the raw stack sitting directly under the screen explaining it.
+          */}
+          {screen === 'catalogue' && catEntry !== null && blockedEntry === null && (
+            <div className="at-stage" style={catBroke === null ? undefined : { display: 'none' }}>
+              <div className="at-stage__surface">
+                <DesignFrame
+                  designId={CATALOGUE + catEntry}
+                  values={valuesMap[CATALOGUE + catEntry] ?? {}}
+                  width={frameWidth}
+                  height={frameHeight}
+                  scale={scale}
+                  /*
+                   * Both, and they are not the same switch: `fits` shrinks the width to
+                   * what was painted, `grows` takes the height from it too. With only
+                   * `fits`, a catalogue entry got its measured width and kept the stage's
+                   * height — a chip drew as a 35px column 570px tall.
+                   */
+                  grows
+                  fits
+                  label={catEntry}
+                  onError={(message, fatal, stack) => {
+                    // Only fatal: an error out of a click handler leaves the component on
+                    // screen, and swapping it for an explanation would be a worse picture
+                    // than the working one it replaced.
+                    setCatBroke(
+                      fatal ? { message, ...(stack === undefined ? {} : { stack }) } : null,
+                    )
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {screen === 'catalogue' && cat === '' && <CatalogueIndex onOpen={openCat} />}
+
+          {screen === 'catalogue' && catDir !== null && (
+            <CatalogueDir path={catDir} onOpen={openCat} />
+          )}
+
+          {screen === 'index' && <StudiesIndex studies={realStudies} onOpen={openStudy} />}
+
+          {/* One card per file, each opening focus. `openDesign` rather than
+              `openFocus` because these belong to a round that is not the one
+              selected underneath — see its comment. */}
+          {screen === 'proof' && proofRound !== null && (
+            <ProofIndex
+              designs={proofDesigns}
+              onOpen={(designId) => openDesign(proofRound.id, designId)}
+            />
+          )}
+
+          {screen === 'grid' && round && (
+            <Grid
+              designs={designs}
+              metaMap={metaMap}
+              specimensMap={specimensMap}
+              controlsMap={controlsMap}
+              valuesMap={valuesMap}
+              activeId={focusId}
+              roundLabel={round.name}
+              columns={GRID_COLUMNS}
+              onFocus={openFocus}
+            />
+          )}
+
+          {/*
+           * The one branch focus has, and it asks whether this is a page.
+           *
+           * A widget — one of them or four — is drawn at the width it declared,
+           * at 1:1, with its claim and its argument on the canvas beside it. A
+           * page is sized by the viewport, so it goes to the stage where
+           * viewport, zoom and fit are the design question, and it gets no
+           * caption: a page fills its frame, and there is no margin to put one
+           * in that is not taken from the design.
+           */}
+          {screen === 'focus' && focusDesign && focusCells.length > 0 && (
+            <Specimens
+              cells={focusCells}
+              values={valuesMap[focusDesign.id] ?? {}}
+              onCopy={copyCell}
+              proof={inProof}
+              pinning={pinning}
+              pinsFor={pinsFor}
+              onOrphans={noteOrphans}
+              /* The *design's* name, not the cell's. A specimen cell's `name` is
+                 that specimen's caption, so passing it wrote lines reading
+                 `⟨Focused · focus · span …⟩` — the specimen twice, in two
+                 spellings, and the design nowhere. `notes.md` is per round, so
+                 the design is the one thing a line has to name to be findable. */
+              onPin={(cell, pin) =>
+                onPin(cell.designId, focusName ?? focusDesign.name, cell.specimen, pin)
+              }
+            />
+          )}
+
+          {screen === 'focus' && focusDesign && focusCells.length === 0 && (
+            <div className="at-stage">
+              <div className="at-stage__surface">
+                <DesignFrame
+                  designId={focusDesign.id}
+                  values={valuesMap[focusDesign.id] ?? {}}
+                  width={frameWidth}
+                  height={frameHeight}
+                  scale={scale}
+                  /* A fit takes the viewport as a *cap* rather than a size, so
+                     the surface shrinks to whatever the content actually wanted
+                     and the Viewport cell becomes the ceiling you are testing
+                     against rather than the width you are stuck with. */
+                  grows={focusFits || focusPending}
+                  fits={focusFits || focusPending}
+                  pinning={pinning}
+                  pins={pinsFor(focusDesign.id, null)}
+                  onOrphans={noteOrphans}
+                  onPin={(pin) => onPin(focusDesign.id, focusName ?? focusDesign.name, null, pin)}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {tweaks.mode === 'detached' && panel && (
+          <div className="at-panel__anchor" data-side={tweaks.side}>
+            {panel}
+          </div>
+        )}
+      </div>
+
+      {/* Nothing to see. It executes the designs so this document does not have
+          to — `app/ui/Reader.tsx`, and `app/lib/declare.ts` for why. */}
+      <Reader ids={declaring} />
+    </div>
+  )
+}
+
+const root = document.getElementById('root')
+if (!root) throw new Error('index.html has no #root to render into')
+
+createRoot(root).render(
+  <StrictMode>
+    <Toasts>
+      <App />
+    </Toasts>
+  </StrictMode>,
+)

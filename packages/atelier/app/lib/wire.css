@@ -1,0 +1,473 @@
+/*
+ * The wireframe skin.
+ *
+ * Loaded by importing `atelier/wire` — the components pull this in themselves, so
+ * there is no stylesheet for a design to forget and no config key to set. That is
+ * deliberate: a wireframe component rendering unstyled looks like a bad design
+ * rather than a missing import, which is the failure class this whole file is
+ * built to avoid.
+ *
+ * Everything under `Doodle` below is vendored from https://github.com/chr15m/DoodleCSS
+ * (MIT — `wire/DoodleCSS-LICENSE`), unmodified except for the `.wire` prefix
+ * replacing `.doodle`. It is the reason this kit ships no drawing of its own: the
+ * hand-drawn wobble is real SVG geometry in `border-image`, not a canvas render,
+ * so there is no runtime, nothing to hydrate and no per-element JS.
+ *
+ * Short Stack is vendored too (OFL-1.1, Sorkin Type Co — `wire/ShortStack-OFL.txt`).
+ * Not linked from Google Fonts: a `display: swap` webfont is not painting yet when
+ * `atelier read` measures and `atelier shot` captures, so a linked face makes every
+ * picture a race. `display: block` for the same reason.
+ */
+
+@font-face {
+  font-family: 'Short Stack';
+  src: url('./wire/short-stack.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+/* ---------------------------------------------------------------------------
+ * The ground
+ * ------------------------------------------------------------------------- */
+
+.wire {
+  background-color: #fdf7f1;
+  color: #3c3c3c;
+  font-family: 'Short Stack', 'Comic Sans MS', cursive;
+  line-height: 1.5;
+}
+
+.wire * {
+  box-sizing: border-box;
+}
+
+.wire input,
+.wire textarea,
+.wire table,
+.wire img {
+  max-width: 100%;
+}
+
+.wire a {
+  color: #1c1c1c;
+  font-weight: bold;
+}
+
+.wire ul li {
+  list-style-type: '* ';
+}
+
+/* ---------------------------------------------------------------------------
+ * Doodle — the borders, vendored
+ * ------------------------------------------------------------------------- */
+
+.wire fieldset,
+.wire textarea {
+  border-style: solid;
+  border-width: 10px;
+  border-image: url('./wire/border.svg') 10 10 10 10 stretch stretch;
+}
+
+.wire-border {
+  border-style: solid;
+  border-width: 10px;
+  border-image: url('./wire/button.svg') 10 10 10 10 stretch stretch;
+}
+
+.wire button,
+.wire input,
+.wire select,
+.wire input[type='file']::file-selector-button {
+  border-style: solid;
+  border-width: 10px;
+  border-image: url('./wire/button.svg') 10 10 10 10 stretch stretch;
+}
+
+.wire button {
+  text-align: center;
+}
+
+.wire hr {
+  border-style: solid;
+  border-width: 0 3px 6px 3px;
+  border-image: url('./wire/hr.svg') 0 3 6 3 stretch stretch;
+}
+
+.wire blockquote {
+  border-left-style: solid;
+  border-width: 0 6px 3px 6px;
+  border-image: url('./wire/bq.svg') 0 6 3 6 stretch stretch;
+  border-right-width: 0;
+  padding-left: 0.5em;
+}
+
+.wire img {
+  border-radius: 3px;
+  border-style: solid;
+  border-width: 3px;
+  border-image: url('./wire/button.svg') 3 3 3 3 stretch stretch;
+}
+
+.wire select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 1.5em;
+  background: url('./wire/caret.svg') no-repeat right transparent;
+  background-position-x: calc(100% - 10px);
+}
+
+.wire select[multiple] {
+  background: none;
+  padding: 0;
+}
+
+.wire button,
+.wire textarea,
+.wire input,
+.wire select {
+  background-color: unset;
+  font-family: 'Short Stack', 'Comic Sans MS', cursive;
+  font-size: 1em;
+  color: #3c3c3c;
+}
+
+.wire button:disabled {
+  color: grey;
+}
+
+.wire input[type='checkbox'] {
+  border-width: 6px;
+  border-image: url('./wire/checkbox.svg') 6 6 6 6 stretch stretch;
+}
+
+.wire input[type='radio'] {
+  border-width: 16px;
+  border-image: url('./wire/radio.svg') 16 16 16 16 stretch stretch;
+}
+
+.wire input[type='checkbox'],
+.wire input[type='radio'] {
+  -webkit-appearance: none;
+  appearance: none;
+  outline: 0;
+  background: transparent;
+  width: 1.5em;
+  height: 1.5em;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+}
+
+.wire input[type='checkbox']::after,
+.wire input[type='radio']::after {
+  font-size: 1.25em;
+  content: ' ';
+  margin-bottom: -0.25em;
+}
+
+.wire input[type='checkbox']:disabled::after,
+.wire input[type='radio']:disabled::after {
+  content: '-';
+  color: grey;
+}
+
+.wire input[type='checkbox']:checked::after,
+.wire input[type='radio']:checked::after {
+  content: '*';
+}
+
+.wire button:focus-visible,
+.wire textarea:focus-visible,
+.wire input:focus-visible,
+.wire select:focus-visible {
+  outline-offset: -8px;
+  outline: 2px dashed #3c3c3c;
+}
+
+/* ---------------------------------------------------------------------------
+ * Restated platform defaults
+ *
+ * Three rules that exist only because something else deleted them. Each was
+ * found by a render rather than by reading: the symptom in every case is a
+ * layout that looks merely odd, with nothing printed anywhere.
+ * `.atelier/2026-08/wireframe-kit/v1/notes.md` has the measurements.
+ * ------------------------------------------------------------------------- */
+
+/*
+ * Tailwind's preflight sets `margin: 0` on every element, which overwrites the
+ * UA stylesheet's `margin: auto` — the one rule that centres a modal `<dialog>`
+ * in the top layer. Without this it opens hard against the top-left corner with
+ * the backdrop painting correctly.
+ */
+.wire dialog.wire-dialog {
+  margin: auto;
+}
+
+/*
+ * `.wire label` would be 0,1,1 against Tailwind's `.block` at 0,1,0, so a
+ * design writing `<label className="block">` silently gets `inline-block` and
+ * the form reflows. The kit does not style `label` by tag at all for that
+ * reason — `WireField` owns its own markup instead, and this is the note
+ * saying why the obvious rule is missing.
+ */
+
+/* DoodleCSS ships no cell padding, so two columns run together. */
+.wire table {
+  border-collapse: collapse;
+}
+
+.wire table thead {
+  border-bottom: 3px solid #bbb;
+}
+
+.wire table caption {
+  border-bottom-style: solid;
+  border-width: 0 3px 6px 3px;
+  border-image: url('./wire/hr.svg') 0 3 6 3 stretch stretch;
+}
+
+.wire table th,
+.wire table td {
+  padding: 0.25em 1em 0.25em 0;
+  vertical-align: top;
+  text-align: left;
+}
+
+/* ---------------------------------------------------------------------------
+ * The kit's own parts
+ * ------------------------------------------------------------------------- */
+
+/*
+ * `WireBox` — a labelled rectangle standing in for something not designed yet.
+ *
+ * The survey found this is not a convention: Balsamiq's `Image` is the only
+ * shipped control anywhere that carries an overlay label, its `Rectangle` has no
+ * text property, and Whimsical classifies its shape as visual-only. So this is an
+ * invention on trial. The name avoids "placeholder" and "skeleton" — both already
+ * mean *loading state*, in Bootstrap and in NN/g's glossary respectively.
+ */
+.wire-box {
+  display: grid;
+  place-items: center;
+  min-height: 4rem;
+  padding: 1rem;
+  color: #6b6b6b;
+  text-align: center;
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 6px,
+    rgba(0, 0, 0, 0.04) 6px 12px
+  );
+}
+
+/* `WireDialog` — the panel and its backdrop. Everything else about a modal
+ * comes from the platform's top layer. */
+.wire dialog.wire-dialog {
+  width: min(28rem, calc(100% - 3rem));
+  padding: 1.25rem;
+  background: #fdf7f1;
+  color: #3c3c3c;
+  border-style: solid;
+  border-width: 10px;
+  border-image: url('./wire/button.svg') 10 10 10 10 stretch stretch;
+}
+
+.wire dialog.wire-dialog::backdrop {
+  background: rgba(60, 60, 60, 0.35);
+}
+
+/* `WireTabs` — the only thing distinguishing the current tab. Deliberately
+ * opacity rather than a second border: the wobble is the same on every tab, and
+ * a wireframe that draws two kinds of button is making an argument. */
+.wire-tab[aria-selected='false'] {
+  opacity: 0.55;
+}
+
+/* `WireField` — owns its own label markup, per the note above. */
+.wire-field {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.wire-field > span {
+  display: block;
+  padding: 0.25em 0;
+}
+
+/* `WireDevice` — a phone, tablet or browser drawn around a screen. */
+.wire-device {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem;
+  background: #fdf7f1;
+}
+
+.wire-device-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  font-size: 0.85em;
+  color: #6b6b6b;
+}
+
+.wire-device-screen {
+  flex: 1;
+  overflow: auto;
+  background: #fdf7f1;
+}
+
+/* ---------------------------------------------------------------------------
+ * The four places an interruption can live
+ *
+ * Three of them are the same `<dialog>` in the top layer, differing only here.
+ * That is the point of building on the platform: the backdrop, the inertness and
+ * Escape-to-close come free in all three, and only the geometry changes.
+ * `inline` has no rule because it is not a dialog at all — it is in flow.
+ * ------------------------------------------------------------------------- */
+
+.wire dialog.wire-overlay-sheet {
+  margin: 0 0 0 auto;
+  width: min(24rem, calc(100% - 3rem));
+  height: 100%;
+  max-height: 100%;
+}
+
+.wire dialog.wire-overlay-page {
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  border-width: 0;
+}
+
+.wire .wire-inline {
+  margin: 0.75rem 0;
+  padding: 1rem;
+}
+
+/* ---------------------------------------------------------------------------
+ * Switchers and pickers
+ * ------------------------------------------------------------------------- */
+
+.wire .wire-steps {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.wire .wire-accordion {
+  display: flex;
+  flex-direction: column;
+}
+
+.wire .wire-accordion-row {
+  text-align: left;
+  padding: 0.4rem 0.75rem;
+}
+
+.wire .wire-accordion-row[aria-expanded='false'] {
+  opacity: 0.55;
+}
+
+.wire .wire-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.wire .wire-segmented {
+  display: flex;
+}
+
+.wire .wire-segmented .wire-tab[aria-pressed='false'] {
+  opacity: 0.55;
+}
+
+/* ---------------------------------------------------------------------------
+ * Emphasis
+ *
+ * The one visual property the kit lets a design vary, because it encodes
+ * hierarchy rather than treatment — which action is being pushed is a claim, and
+ * a wireframe that cannot make it cannot argue about hierarchy at all.
+ *
+ * Three levels and no tone. There is no danger or info variant: the label already
+ * carries that, and tone is carried by colour, which is the one thing this mode
+ * refuses. Drawn by weight and fill rather than hue so it survives the greyscale.
+ * ------------------------------------------------------------------------- */
+
+.wire .wire-btn-primary {
+  background-color: #3c3c3c;
+  color: #fdf7f1;
+  font-weight: bold;
+}
+
+.wire .wire-btn-quiet {
+  border-image: none;
+  border-width: 0;
+  padding: 0.25em 0.5em;
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------------------
+ * Annotation
+ *
+ * **The only colour in the kit.** Everything else is grey so that nothing reads
+ * as a decision; these have to read as *not a decision*, which is the same
+ * argument inverted. Pen blue rather than red, because red against a grey sketch
+ * is the most salient thing on the page and would pull every reviewer's eye to
+ * the one element that is not the question.
+ *
+ * Nothing here inherits the wobble. An annotation drawn in the design's own hand
+ * is an annotation that can be mistaken for the design — a dashed straight edge
+ * is doing real work by being visibly a different instrument.
+ * ------------------------------------------------------------------------- */
+
+.wire {
+  --wire-note: #2b5f9e;
+}
+
+.wire .wire-note {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 2px dashed var(--wire-note);
+  border-radius: 2px;
+  background: rgba(43, 95, 158, 0.06);
+  color: var(--wire-note);
+  font-size: 0.9em;
+  line-height: 1.4;
+}
+
+.wire .wire-note-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  border: 2px solid var(--wire-note);
+  border-radius: 50%;
+  font-size: 0.85em;
+}
+
+.wire .wire-ask {
+  position: relative;
+  padding: 1.75rem 0.75rem 0.75rem;
+  border: 2px dashed var(--wire-note);
+  border-radius: 2px;
+}
+
+.wire .wire-ask-label {
+  position: absolute;
+  top: 0;
+  left: 0.75rem;
+  transform: translateY(-50%);
+  padding: 0 0.5rem;
+  background: #fdf7f1;
+  color: var(--wire-note);
+  font-size: 0.85em;
+}

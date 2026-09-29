@@ -1,0 +1,177 @@
+/*
+ * A round's designs, as a grid. Imported by Grid.tsx.
+ */
+
+/* ---------- the round grid ---------- */
+
+.at-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr));
+  border-top: var(--rule) solid var(--line);
+  border-left: var(--rule) solid var(--line);
+}
+
+.at-design {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--split);
+  border-right: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--line);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.at-design:hover {
+  background: var(--panel);
+}
+
+.at-design[data-on] {
+  background: var(--panel);
+}
+
+.at-design--ghost {
+  cursor: default;
+  min-height: 160px;
+}
+
+.at-design--ghost:hover {
+  background: none;
+}
+
+/* No `gap`. The four lines are spaced one at a time below, because they are not
+   four equal things — the eyebrow sits close to the name it labels, and the
+   argument stands further off than the claim it follows. One number for all
+   three read as a list of paragraphs rather than as one block. */
+.at-design__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-20);
+}
+
+.at-design__eyebrow {
+  margin-bottom: var(--space-6);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.at-design[data-on] .at-design__eyebrow {
+  color: var(--accent);
+}
+
+/* Type for these three is in chrome.css, shared with the specimen sheet's case.
+   Only the spacing is here, because only the neighbours differ: an eyebrow above
+   and a dashed rule below, neither of which the sheet has. */
+.at-design__name {
+  margin: 0 0 var(--space-8);
+}
+
+.at-design__claim {
+  margin: 0 0 var(--space-6);
+}
+
+.at-design__why {
+  margin: 0 0 var(--space-10);
+}
+
+.at-design__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-top: auto;
+  padding-top: var(--space-12);
+  border-top: var(--rule) dashed var(--line);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+
+/* How many widgets a design produces. A chip rather than a plain word, because
+   the rest of this row is one fact per design and this one is about a level
+   below it — but not a button: the cell itself is already the way in. */
+.at-design__set-count {
+  padding: 1px var(--space-6);
+  border: var(--rule) solid var(--line);
+  border-radius: 3px;
+  color: var(--ink-dim);
+}
+
+.at-design__preview {
+  overflow: hidden;
+  border-left: var(--rule) solid var(--line);
+  background: var(--frame-bg);
+}
+
+/* A page thumbnail fills its cell, because it is a picture of something that
+   filled a viewport. A widget is its own size and smaller than the cell, so it
+   gets centred with air around it instead of pinned to the corner — which is
+   what a 320px control looked like before it could say it was one. */
+.at-design__preview[data-widget] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-20);
+}
+
+/* A design that produces several widgets: the canvas they sit on, not the paper.
+   Same relationship as the bench one level up. The inset matches the single
+   widget's above and is the cell's own, so it does not shrink with the block —
+   an exhibit gets smaller, the margin around it does not. */
+.at-design__preview[data-set] {
+  padding: var(--space-20);
+  background: var(--bg);
+}
+
+.at-design__set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.at-design__spec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  flex: none;
+}
+
+.at-design__spec figcaption {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* One page of paper per widget, and the whole reason this is not the frame's own
+   all-at-once view: four specimens on one surface is the shape having specimens
+   exists to avoid, so a cell drawn that way would say the opposite of what the
+   design is. */
+/* Width and inset are set inline, from the pad the design declared — see
+   `paperWidth`. They cannot live here: the block has to be measured before it is
+   laid out, so the same numbers are needed in JS anyway, and a second copy in
+   CSS is one that goes quietly wrong. */
+.at-design__specPaper {
+  background: var(--frame-bg);
+  border: var(--rule) solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+
+@media (max-width: 1100px) {
+  .at-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .at-design {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .at-design__preview {
+    border-left: 0;
+    border-top: var(--rule) solid var(--line);
+  }
+}

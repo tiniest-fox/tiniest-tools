@@ -1,0 +1,267 @@
+/*
+ * The notes panel. Imported by Notes.tsx.
+ *
+ * It is a tab in the shared panel rather than a card of its own. The version before
+ * this floated in a corner with the knobs in the other one, both permanent, and the
+ * temporary one covering the thing you were looking at; the version after that was a
+ * second dockable panel, which collided with the first over a single grid column.
+ * `Panel.tsx` owns the box now, and this owns what is in it.
+ */
+.at-notes {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.at-notes__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-10);
+  border-bottom: var(--rule) solid var(--line);
+}
+
+/* Which round the list belongs to. Quiet, and in the mono the chrome uses for the
+   things it read off disk rather than the things a person named. */
+.at-notes__where {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+.at-notes__icon {
+  display: flex;
+  padding: var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.at-notes__icon:hover {
+  color: var(--ink);
+}
+
+.at-notes__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.at-notes__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: var(--space-10);
+  border-bottom: var(--rule) solid var(--line);
+}
+
+/* The pass, tinted so the two halves of the list are told apart by looking rather
+   than by reading: above the tint is a draft you may still drop, below it is the
+   file, where a line is a snapshot and only its tick can move. */
+.at-notes__row--pending {
+  background: var(--wash);
+}
+
+.at-notes__body {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Clamped, and the round's own fixture is why.
+   `.atelier/2026-08/pin-surface/v2` was drawn against seven short lines, four of
+   them user pins. A real `notes.md` is mostly long agent paragraphs — a brief, a
+   direction abandoned, a warning about live code — and the first one alone filled
+   the panel to the fold, which made "what is left" unreadable on the one surface
+   built to answer it. Three lines is enough to recognise a note you wrote; the
+   whole of it is a hover away, and `atelier brief` prints every word. */
+.at-notes__words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.at-notes__anchor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-6);
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+.at-notes__anchor code {
+  font-family: var(--mono);
+  color: var(--ink-dim);
+}
+
+.at-notes__quote {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The one mutable thing about a written note, and it is deliberately a checkbox
+   rather than a menu: there is one bit here, and an affordance offering more than
+   one outcome would imply a second state that does not exist.
+
+   `[data-frozen]` is the same square in an export, where the state still has to be
+   readable and there is nowhere to write a change back to. */
+.at-notes__tick {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  padding: 0;
+  border: var(--rule) solid var(--line);
+  background: transparent;
+  cursor: pointer;
+}
+
+.at-notes__tick:hover {
+  border-color: var(--accent);
+}
+
+/* Inert in an export, and it has to look it. The square is a `span` there rather
+   than a button, but it inherited the pointer cursor and so went on inviting a
+   click it could not honour — the same lie the `▸` told before the fold learned to
+   open. A state you can read and cannot change should not feel clickable. */
+.at-notes__tick[data-frozen],
+span.at-notes__tick {
+  cursor: default;
+}
+
+.at-notes__tick[aria-pressed='true'],
+.at-notes__tick[data-frozen] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* Not a tick mark: the fill is the state, and a glyph at 14px reads as noise beside
+   fourteen other small things. */
+.at-notes__tick[aria-pressed='true']::after,
+.at-notes__tick[data-frozen]::after {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 8px;
+  margin: 0 auto;
+  border: solid var(--accent-ink);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+/* Where a pending pin's tick would be. It has none — a draft is not something you
+   address — so the slot holds a dot instead, and the column still lines up. */
+.at-notes__pip {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 6px 4px 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.at-notes__orphan {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--warn);
+}
+
+.at-notes__draft {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-4);
+  padding: var(--space-10);
+  border-bottom: 2px solid var(--accent);
+  background: var(--wash);
+}
+
+.at-notes__field {
+  width: 100%;
+  padding: var(--space-6);
+  border: var(--rule) solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--panel);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.at-notes__field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* The chrome's own buttons, not a second set — `.at-btn` and its two variants live
+   in `chrome.css`. All this does is lay the row out the way the Tweaks footer lays
+   out its own: the filled action, then the words pushed to the far edge. */
+.at-notes__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border-top: var(--rule) solid var(--line);
+}
+
+.at-notes__verbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-left: auto;
+}
+
+/* The fold is a button, because it opens. A `▸` that does nothing is a promise the
+   row cannot keep — and with the addressed rows unreachable there was no way back
+   from a tick, which made the one mutable thing about a note a one-way door. */
+.at-notes__done {
+  display: block;
+  width: 100%;
+  padding: var(--space-8) var(--space-10);
+  border: 0;
+  border-bottom: var(--rule) solid var(--line);
+  background: var(--sunk);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  text-align: left;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.at-notes__done:hover {
+  color: var(--ink-dim);
+}
+
+/* Dimming is what dealt-with looks like everywhere here. It is the wrong signal for
+   an orphan, which is why that one is words and a colour instead. */
+.at-notes__row--done {
+  display: block;
+  padding: var(--space-10);
+  border-bottom: var(--rule) solid var(--line);
+  opacity: 0.5;
+}
+
+.at-notes__inner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+}
+
+.at-notes__by {
+  margin-top: var(--space-2);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}

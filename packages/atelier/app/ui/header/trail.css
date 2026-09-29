@@ -1,0 +1,154 @@
+/*
+ * The catalogue's trail. Settled in `.atelier/2026-08/catalogue-trail/v2`.
+ *
+ * Every number here is from that round's `saved/rail.json`: a notch of 8, an 18px pad,
+ * no gap, a hairline weight and an 80px floor under each segment.
+ */
+
+/*
+ * The lean that puts a half-height bar exactly on the point: the angle whose tangent is
+ * the notch over half the row's height. Written as a number rather than computed, because
+ * both of those are written here too — if either moves, this moves with it.
+ */
+.at-trail {
+  --at-trail-lean: 23.96deg;
+  display: flex;
+  align-items: stretch;
+  height: 36px;
+  background: var(--panel);
+  /*
+   * Bottom, not top — matching `.at-tabs`. The header already closes itself, so a rule
+   * above this one doubled it, and the edge that was missing was the one under the rail
+   * on a focus screen where nothing else draws it.
+   */
+  border-bottom: var(--rule) solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.at-trail__label {
+  /*
+   * Exactly `.at-tabs__label`. The trail is a different shape from a tab rail on purpose
+   * — siblings versus ancestors — but it sits in the same slot, and a label that sets its
+   * own padding and size makes the two rails disagree about where the rail begins.
+   *
+   * Its right border is the divider before the first segment: upright, because a chevron
+   * points at what follows it and the label is not a step in the path.
+   */
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-20);
+  border-right: var(--rule) solid var(--line);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.at-trail__crumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  /*
+   * Centred, not left-aligned. A floor under the width with the text against its left
+   * edge puts all the slack on one side, so a short name reads as ragged even though the
+   * segments are not.
+   */
+  justify-content: center;
+  min-width: 80px;
+  padding: 0 18px;
+  font: inherit;
+  color: var(--ink-dim);
+  background: none;
+  border: 0;
+}
+
+.at-trail__crumb > * {
+  position: relative;
+}
+
+/* Where you are: the one segment that is not dimmed, and not a link. */
+.at-trail__crumb[data-on] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.at-trail__crumb[data-link] {
+  cursor: pointer;
+}
+
+/*
+ * The hover fill, in the same arrow the dividers describe.
+ *
+ * Out past the segment by a notch each side, because the dividers are separate elements:
+ * a fill inset to the crumb's own box stops short of them and leaves a bar of background
+ * at either end. Extended, its bite lands on the chevron behind and its point on the one
+ * ahead, so it runs rule to rule.
+ */
+.at-trail__crumb[data-link]::before {
+  content: '';
+  position: absolute;
+  inset: 0 -8px;
+  opacity: 0;
+  background: var(--sunk);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%);
+}
+
+/*
+ * The first has nothing behind it to bite into — the straight rule, and then the label.
+ * Reaching left there put the bite's two tails out into the label, pointing at a thing
+ * that is not part of the path.
+ */
+.at-trail__crumb[data-first]::before {
+  left: 0;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%);
+}
+
+.at-trail__crumb[data-link]:hover::before,
+.at-trail__crumb[data-link]:focus-visible::before {
+  opacity: 1;
+}
+
+.at-trail__crumb[data-link]:hover,
+.at-trail__crumb[data-link]:focus-visible {
+  color: var(--ink);
+}
+
+/*
+ * A chevron, drawn as two hairlines meeting at a point.
+ *
+ * Each half is a vertical bar leaning by the angle whose tangent is notch over
+ * half-height, so the two meet exactly on the point. It runs top to bottom rather than
+ * outlining a segment, which is what makes it a divider rather than a border.
+ */
+.at-trail__div {
+  position: relative;
+  /* Above the hover fill that reaches under it, so the rule stays a rule. */
+  z-index: 1;
+  flex: none;
+  width: 8px;
+  align-self: stretch;
+}
+
+.at-trail__div::before,
+.at-trail__div::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: var(--rule);
+  height: 50%;
+  background: var(--line);
+}
+
+.at-trail__div::before {
+  top: 0;
+  transform: skewX(var(--at-trail-lean));
+  transform-origin: top left;
+}
+
+.at-trail__div::after {
+  bottom: 0;
+  transform: skewX(calc(var(--at-trail-lean) * -1));
+  transform-origin: bottom left;
+}

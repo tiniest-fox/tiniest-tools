@@ -1,0 +1,154 @@
+/*
+ * The menu a control opens. Imported by Dropdown.tsx, so anything that renders one
+ * gets these.
+ *
+ * It lived in `header.css` until the spine grew a checkout, and that was a latent
+ * bug rather than untidiness: `Spine` renders a `Dropdown` and imported no header
+ * CSS, so the menu came out `position: static` — every rule that anchors it was in
+ * a file only `Header` pulls in. It worked in the application solely because the
+ * header always mounts, and a proof rendering the spine on its own found it
+ * immediately. A component owns its styles here, the way `Trail`, `Panel` and
+ * `Notes` already do.
+ *
+ * Everything below is the header cell's version, which is the default: a menu
+ * hanging *down* from a cell, taking the header's bottom rule as its own top edge.
+ * `spine.css` re-points it for a column. Both are here rather than split, because
+ * the second is only legible next to the first.
+ */
+
+/*
+ * Anchored to the cell's left edge and hung directly off the header rule, which
+ * it takes as its own top edge — hence no border-top, which would double it.
+ */
+.at-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: var(--z-menu);
+  /* Sized by its longest row, with the floor being the cell it hangs off so a
+     menu never comes out narrower than the thing that opened it. What stops a
+     branch name setting that width is --menu-name, on the label itself. */
+  min-width: 100%;
+  border: var(--rule) solid var(--line);
+  border-top: 0;
+  background: var(--panel);
+  box-shadow: var(--shadow-menu);
+}
+
+.at-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  padding: var(--space-10) var(--space-16);
+  border: 0;
+  border-bottom: var(--rule) solid var(--line);
+  background: none;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  text-align: left;
+  white-space: nowrap;
+  /* A row is a link when it leads out of this gallery, and it has to read as
+     the same row as the buttons beside it. */
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.at-menu__item:last-child {
+  border-bottom: 0;
+}
+
+.at-menu__item:hover:not(:disabled) {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.at-menu__item[data-on] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.at-menu__item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Reserved whether or not it is filled, so the labels hold one column. */
+.at-menu__tick {
+  flex: 0 0 auto;
+  width: var(--space-10);
+  color: var(--accent);
+}
+
+/*
+ * The only part of a row that gives way, and the measure that decides how wide
+ * the menu can get. `min-width: 0` because a flex item will not otherwise shrink
+ * below its own content, and the row would push the menu wider rather than cut
+ * the name.
+ */
+.at-menu__label {
+  min-width: 0;
+  max-width: var(--menu-name);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * Against the right edge, with a gap the label can never close — the note says
+ * what the row would do, and it has to stay legible as a second column rather
+ * than reading as the tail of the name beside it.
+ *
+ * Which is also why it does not shrink: a note squeezed to `sta…` by a long name
+ * beside it would be the one word in the row you cannot reconstruct, while a cut
+ * branch name is still recognisably the branch you know.
+ */
+.at-menu__note {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: var(--space-16);
+  color: var(--ink-faint);
+}
+
+.at-menu__item[data-on] .at-menu__note,
+.at-menu__item:hover:not(:disabled) .at-menu__note {
+  color: var(--ink-dim);
+}
+
+/* Named by shape, not emphasised — the label is still what you read. */
+.at-menu__item .at-glyph {
+  flex: 0 0 auto;
+  color: var(--ink-faint);
+}
+
+/*
+ * What is waiting at the far end of a row: a glyph and a number, past the note.
+ *
+ * `margin-left: auto` here as well as on the note, so a row with only a tag still
+ * sets it against the right edge — the note is the usual thing pushing, and it is
+ * absent on the checkout you are already in.
+ *
+ * Read rather than skimmed, so it takes the ink the note gives up: the note is a
+ * status you glance at, and this is the reason the row is on the list.
+ */
+.at-menu__tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: var(--space-12);
+  color: var(--ink-dim);
+}
+
+/* Overriding the rule above, which greys every glyph in a row: this one is not
+   naming the choice, it is the thing being counted. */
+.at-menu__tag .at-glyph {
+  color: inherit;
+}
+
+.at-menu__note + .at-menu__tag {
+  margin-left: 0;
+}

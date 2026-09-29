@@ -1,0 +1,2 @@
+- 2026-01-01  Brief: the text field this app already ships, drawn under every state it has to survive. Nothing is being chosen — the set is the deliverable, so this is one design exporting `specimens` rather than four designs competing. Asking: which states move the layout.
+- 2026-01-01  Widget, framed at 260px on white. The field is never seen at viewport width, and a page frame would put the question at the wrong scale.

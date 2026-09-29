@@ -1,0 +1,114 @@
+// The viewer's rules — only the difference from the root config.
+//
+// **DO NOT DELETE `extends`.** A nested oxlint config REPLACES the root one rather than
+// layering on it, so without that line `app/` keeps almost none of the package's rules
+// and nothing reports it. With it, `plugins` and `rules` merge root-then-local, so
+// `no-console`, the unsafe-* family and the rest are inherited and must not be restated.
+//
+// The differences, and nothing else:
+//
+//   1. `react` plugin — it carries the hooks rules; there is no separate react-hooks
+//      plugin in oxlint.
+//   2. `react/react-in-jsx-scope` off — it encodes the classic JSX runtime, and
+//      `tsconfig.json` here sets `jsx: "react-jsx"`.
+//   3. `import/no-unassigned-import` allows `**/*.css` and the virtual stylesheet —
+//      `import './chrome.css'` has no binding by design. Still an error for modules.
+//   4. The Node ban. This code is bundled for a browser: `node:fs` in here typechecks
+//      against nothing (DOM lib only) and then fails at bundle time, and reaching into
+//      `../src` pulls the CLI into the page. The manifest is the seam.
+//   5. `as` is allowed here, and only here. The root config bans it because everything
+//      Node reads is a file or a request body someone can hand-edit, so a cast there is
+//      a claim about untrusted input. In the viewer the casts are DOM narrowing —
+//      `event.target as HTMLElement`, `currentTarget` — which has no non-assertion form
+//      worth writing. Object literals stay banned: `{...} as Props` is how a missing
+//      field gets past the checker, and that is not narrowing, it is silencing.
+//   6. `strict-boolean-expressions` off. In the CLI it earns its keep, because several
+//      functions there return `null` for "looked and found nothing" and `if (!dir)`
+//      hides which absence was meant. In JSX, `{scope && <div/>}` is how a conditional
+//      subtree is written, and an empty string renders nothing either way. Turning ~40
+//      of those into explicit comparisons would be noise standing in for rigour.
+//
+//   7. Four smaller ones, each because the rule is answering a question this directory
+//      does not have:
+//      * `prefer-nullish-coalescing` ignores strings and booleans. `meta.name?.trim() ||
+//        titleCase(id)` and `data-grow={grow || undefined}` both mean "falsy is absent",
+//        which is the one thing `??` cannot say. On objects it stays an error.
+//      * `promise/always-return` — a `.then` in an effect runs for what it sets, and
+//        `return undefined` at the end of one states nothing.
+//      * `iframe-missing-sandbox` — the design frame has to run the design's scripts
+//        and postMessage its parent. A sandbox granting both grants everything, so it
+//        would be a comment pretending to be a control. What actually contains a design
+//        is that it is a local file the user asked to render.
+//      * `no-console` allows `warn`. A design's manifest problems are notes to whoever
+//        is writing it, and the console is the only channel the viewer has to them —
+//        putting them in the chrome would show them to the person least able to act.
+//        `console.log` stays banned.
+//
+// What is NOT relaxed, and why it matters more than either of those: the `no-unsafe-*`
+// family. `event.data` off a `postMessage` and a `Response.json()` are both `any`, they
+// both cross a real boundary, and reading a field off them unchecked is the one thing
+// in this directory that can put a wrong value on screen and say nothing. Narrow them.
+//
+// `import/no-default-export` is inherited and NOT relaxed — every component here is a
+// named export already, and a default export is what a *design* uses. Keeping the two
+// apart is worth one line.
+{
+  "$schema": "../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../.oxlintrc.json"],
+  "plugins": ["react"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/jsx-key": "error",
+    "react/react-in-jsx-scope": "off",
+
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css", "virtual:atelier-css"] }],
+
+    "typescript/consistent-type-assertions": [
+      "error",
+      { "assertionStyle": "as", "objectLiteralTypeAssertions": "never" }
+    ],
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/strict-boolean-expressions": "off",
+    "typescript/prefer-nullish-coalescing": [
+      "error",
+      { "ignorePrimitives": { "string": true, "boolean": true } }
+    ],
+    "promise/always-return": "off",
+    "react/iframe-missing-sandbox": "off",
+    "eslint/no-console": ["error", { "allow": ["warn"] }],
+
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["node:*"],
+            "message": "The viewer runs in a browser. Anything that needs the filesystem belongs in src/vite/plugin.ts, which already answers over `/__atelier/`."
+          },
+          {
+            "group": ["**/src/**", "../src/*", "../../src/*"],
+            "message": "The CLI is a separate program that happens to serve this one. What the viewer knows about the host repo arrives through `virtual:atelier-manifest`; add to the manifest rather than importing across."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      // 150 for components, against the 100 everywhere else — including the `.ts`
+      // files in this directory. A component's line count is half the formatter's
+      // decision: a destructured prop list and a wrapped JSX attribute are one
+      // idea each and a dozen lines between them, so 100 fires on layout rather
+      // than on a component doing two jobs. `App` and `Tweaks` are over even this
+      // and say so at their definitions; nothing else is exempt.
+      "files": ["**/*.tsx"],
+      "rules": {
+        "eslint/max-lines-per-function": [
+          "error",
+          { "max": 150, "skipBlankLines": true, "skipComments": true }
+        ]
+      }
+    }
+  ]
+}

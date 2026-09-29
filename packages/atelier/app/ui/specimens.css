@@ -1,0 +1,170 @@
+/*
+ * The specimen sheet — what focus renders for anything that is not a page.
+ * Imported by Specimens.tsx.
+ *
+ * Same materials as the focus stage, N times: `.at-canvas` is `--bg`, a design
+ * sits on `--frame-bg` with `--line` and `--shadow-card`, and the gutter between
+ * them is `--stage-inset`. That is already an artboard for one design; a sheet is
+ * the same one repeated, which is why there is no new visual language here.
+ */
+
+/*
+ * A grid, and each case a subgrid of it — which is the whole of how the papers
+ * come to start on the same line.
+ *
+ * The four bands are name, claim, argument, paper. Every case in a wrap row is
+ * laid out against the same four, so a band is exactly as tall as the tallest
+ * thing actually in it and the papers land level with nothing reserved. Two
+ * `min-height`s used to do this by guessing — two lines for a claim, three for
+ * an argument — which meant every case paid the worst case's price and the
+ * guess was wrong in both directions at once. See
+ * .atelier/2026-08/name-claim-why/v3.
+ *
+ * `--sheet-track` is the widest paper in the set, set by `Specimens.tsx`, and it
+ * is load-bearing rather than a default: `auto-fill` counts columns from the
+ * track *minimum*, so a floor below the widest paper lets it fit three columns,
+ * size them under that width, and draw a paper over the case beside it. Grid
+ * neither clips an oversized item nor pushes its neighbour.
+ */
+.at-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--sheet-track, 360px), max-content));
+  /* Column only. A `gap` would land between the four bands as well, and the
+     space inside a case belongs to the case — it is drawn below, one band at a
+     time. The space between wrap rows hangs off the paper instead. */
+  column-gap: var(--space-40);
+  row-gap: 0;
+  padding: var(--stage-inset);
+}
+
+/*
+ * A proof has no caption, so it has no bands to line up.
+ *
+ * `span 1` rather than the four above, because the four exist to make papers
+ * land level under captions of different heights. With no name, no claim and no
+ * argument there is nothing to level against, and leaving the span at four
+ * would place the paper in the first band and reserve three empty ones under a
+ * multi-specimen proof.
+ */
+.at-sheet--bare {
+  /* `auto-fit`, not the `auto-fill` above, and that is what makes centring
+     possible at all: `auto-fill` keeps the empty tracks it created, so the row
+     is always full width and `justify-content` has nothing left to distribute.
+     `auto-fit` collapses them to zero and the occupied tracks centre as a
+     group. The track minimum is unchanged, so the reason `auto-fill` was chosen
+     — a floor below the widest paper lets grid draw one paper over the case
+     beside it — still holds.
+
+     A study keeps the left edge: papers there start where the captions above
+     them start, and captions read from the left. With no caption there is
+     nothing to align to, and a lone widget pinned to the left of a wide canvas
+     reads as the page having failed to load the rest. */
+  grid-template-columns: repeat(auto-fit, minmax(var(--sheet-track, 360px), max-content));
+  justify-content: center;
+}
+
+.at-sheet__case--bare {
+  grid-row: span 1;
+}
+
+.at-sheet__case {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  /* Bounded by `Specimens.tsx` to its own paper's *outer* width — content-box,
+     so the declared width plus the padding on both sides. Without it the track
+     grows toward the argument's max-content and the case ends up wider than the
+     widget it is introducing. */
+  min-width: 0;
+}
+
+/* The name and the take, on one line. `baseline`, so a 10px caption sits on the
+   same line as a display-sized name rather than centred against it. */
+.at-sheet__ident {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-10);
+  /* The name → claim gap, and the same number the cell uses. It carries the
+     name's bottom margin because the name shares this line with the take. */
+  margin-bottom: var(--space-8);
+}
+
+/* Type is in chrome.css, shared with the round grid's cell — including the ink.
+   It was briefly `--accent` here and `--ink` there, which is the kind of
+   difference nobody decides and everybody notices. Plum also means *selected*
+   throughout the chrome, so spending it on every name on the sheet spent the
+   signal for nothing. */
+
+/*
+ * Copy this one's handoff. Kept to a word in the caption face, like the panel's
+ * own verbs: it is reached once a comparison is over, and a filled button per
+ * cell would put N pieces of UI on a canvas whose job is to have none.
+ *
+ * Only on hover or focus. The sheet is looked at far more than it is copied
+ * from, and a permanent affordance beside every name is a row of chrome
+ * competing with the widgets underneath it.
+ */
+.at-sheet__take {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.at-sheet__case:hover .at-sheet__take,
+.at-sheet__take:focus-visible {
+  opacity: 1;
+}
+
+.at-sheet__take:hover {
+  color: var(--accent);
+}
+
+/* Nothing reserved: the band holds it. */
+.at-sheet__claim {
+  margin: 0 0 var(--space-6);
+}
+
+/*
+ * The reasoning, whole.
+ *
+ * It used to be clamped to three lines with the rest in a tooltip, on the
+ * grounds that taking all of it would push the widget down the page. It does —
+ * the band is the tallest argument in the row, so one long one moves every paper
+ * beside it. That is the accepted cost: an argument you can only read half of is
+ * one nobody reads, and this is the one thing on the sheet that is read rather
+ * than scanned.
+ *
+ * No measure either. The case is bounded to its own paper, so the line length
+ * follows the widget rather than a number in `ch` that fitted at 10.3px and
+ * overhung the paper at 14.
+ */
+.at-sheet__why {
+  margin: 0 0 var(--space-10);
+}
+
+/*
+ * The mini canvas. `--frame-bg` unless the design named its own ground, which is
+ * the one thing here the harness must not decide for it.
+ *
+ * `start`, or the band stretches it: the paper's row is as tall as the tallest
+ * widget in the wrap row, and a stretched short one would paint that extra
+ * height in `--frame-bg` and claim to be bigger than it is. The bottom margin is
+ * the gutter between one wrap row and the next — it lives here because the grid
+ * has `row-gap: 0`, the bands being flush by design.
+ */
+.at-sheet__paper {
+  box-sizing: content-box;
+  align-self: start;
+  margin-bottom: var(--space-40);
+  background: var(--frame-bg);
+  border: var(--rule) solid var(--line);
+  box-shadow: var(--shadow-card);
+}

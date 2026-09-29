@@ -1,0 +1,26 @@
+/*
+ * The ground a design lands on when it declares none of its own.
+ *
+ * **Imported by both documents**, which is the whole reason it is its own file:
+ * the chrome paints it on the paper behind an iframe, and the frame paints it on
+ * its own root, and those two have to be the same colour or the design sits in a
+ * rectangle of the wrong shade. They cannot share a token any other way — they
+ * are separate documents, and `--frame-bg` lives in `chrome.css`, which the
+ * frame never loads.
+ *
+ * Why the frame has to paint it at all, rather than being transparent and
+ * letting the paper through: an iframe whose `color-scheme` differs from its
+ * embedder gets an *opaque* canvas in the UA's default colour for that scheme,
+ * so a design rendered dark inside a light gallery came out on black however
+ * transparent everything in it was. Painting explicitly beats that default.
+ *
+ * One colour, not two. The gallery has no theme of its own to impose on a
+ * design: dark is something a design declares as a knob, and a design that does
+ * declare one owns its whole surface — it paints its own background and takes
+ * `pad: 0`, because this padding is drawn by the harness and cannot follow a
+ * knob it has never heard of. See `templates/skill/references/specimens.md`,
+ * "A design that goes dark owns its own ground".
+ */
+:root {
+  --design-surface: #ffffff;
+}

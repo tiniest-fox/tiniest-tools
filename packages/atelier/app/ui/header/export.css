@@ -1,0 +1,361 @@
+/*
+ * The Export cell's menu, and the states drawn inside it.
+ *
+ * Its own file for the reason `menu.css` is: the menu is anchored to the cell's
+ * slot, and a component owns its styles. Everything pulls from chrome.css
+ * tokens; nothing here chooses a colour of its own. The rules are the round's
+ * (`.atelier/2026-09/export-control/2026-09-11-final/_export.css`), renamed.
+ */
+
+/*
+ * Hung off the header rule like `.at-menu`, but from the cell's *right* edge:
+ * the cell sits near the end of the strip, and a 380px menu anchored left would
+ * run off the window. Capped at the width beside the spine, so a narrow window
+ * squeezes it rather than clipping it.
+ */
+.at-export {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: var(--z-menu);
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  max-width: calc(100vw - var(--spine-w) - var(--space-16));
+  border: var(--rule) solid var(--line);
+  border-top: 0;
+  background: var(--panel);
+  box-shadow: var(--shadow-menu);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--ui-size);
+  text-align: left;
+  white-space: normal;
+}
+
+.at-export__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-12) var(--space-16);
+  border-bottom: var(--rule) solid var(--line);
+}
+
+.at-export__head b {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-face-strong);
+  overflow-wrap: anywhere;
+}
+
+.at-export__head small {
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+  overflow-wrap: anywhere;
+}
+
+.at-export__kicker,
+.at-export__label {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* A failure leads with --warn rather than --danger, which is never re-solved
+   for dark — see the export-gate round's notes. */
+.at-export__kicker[data-tone='warn'] {
+  color: var(--warn);
+}
+
+.at-export__kicker[data-tone='done'] {
+  color: var(--accent);
+}
+
+.at-export__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+  padding: var(--space-12) var(--space-16);
+  border-bottom: var(--rule) solid var(--line);
+}
+
+.at-export__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.at-export__line,
+.at-export__note {
+  margin: 0;
+  font-family: var(--reading);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  color: var(--ink-dim);
+}
+
+.at-export__note {
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+
+.at-export__line code {
+  padding: 0 var(--space-4);
+  background: var(--sunk);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+/* Read-only or tweakable: two halves of one field, the chosen one filled. */
+.at-export__seg {
+  display: flex;
+  overflow: hidden;
+  border: var(--rule) solid var(--line);
+  border-radius: var(--radius-field);
+}
+
+.at-export__seg button {
+  flex: 1;
+  padding: var(--space-6) var(--space-8);
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.at-export__seg button + button {
+  border-left: var(--rule) solid var(--line);
+}
+
+.at-export__seg button[data-on] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* A checkbox with its consequence under it. The whole row is the button. */
+.at-export__tick {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: var(--space-8);
+  row-gap: var(--space-2);
+  align-items: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.at-export__box {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  border: var(--rule) solid var(--ink-dim);
+  border-radius: var(--radius-field);
+  color: var(--accent-ink);
+}
+
+.at-export__tick[data-on] .at-export__box {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* Held in place and greyed, with the reason under it staying legible: the
+   reason is the one part of the row worth reading when it cannot be chosen. */
+.at-export__tick[data-inert] {
+  cursor: default;
+}
+
+.at-export__tick[data-inert] .at-export__box,
+.at-export__tick[data-inert] .at-export__tick-name {
+  opacity: 0.4;
+}
+
+.at-export__tick-name {
+  font-size: var(--text-base);
+  color: var(--ink);
+}
+
+.at-export__tick-note {
+  grid-column: 2;
+  font-family: var(--reading);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  color: var(--ink-faint);
+  overflow-wrap: anywhere;
+}
+
+.at-export__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+}
+
+.at-export__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 28px;
+}
+
+/* flex: none, or the words beside it squeeze "Save and export" out of its fill. */
+.at-export__actions .at-btn--primary {
+  flex: none;
+  width: auto;
+  min-width: 128px;
+}
+
+.at-export__words {
+  display: flex;
+  gap: var(--space-12);
+  margin-left: auto;
+}
+
+.at-export__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.at-export__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-base);
+}
+
+.at-export__list small {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+
+.at-export__dot {
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.at-export__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-8) var(--space-12);
+  margin: 0;
+}
+
+.at-export__facts dt {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.at-export__facts dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.at-export__facts dd[data-tone='warn'] {
+  color: var(--warn);
+}
+
+/* The file an export produced, under the head that names what it was for. */
+.at-export__file {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.at-export__file small {
+  margin-left: auto;
+  color: var(--ink-faint);
+}
+
+/* One moving bar and no stages: the route answers once, when it is done. */
+.at-export__bar {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  background: var(--sunk);
+}
+
+.at-export__bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 70% 0 0;
+  background: var(--accent);
+  animation: at-export-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes at-export-slide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(340%);
+  }
+}
+
+.at-export__secret {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-10);
+  border: var(--rule) solid var(--line);
+  background: var(--sunk);
+  font-family: var(--mono);
+  font-size: var(--text-base);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.at-export__secret > span:first-child {
+  min-width: 0;
+}
+
+.at-export__secret-verbs {
+  display: flex;
+  flex: none;
+  gap: var(--space-10);
+  margin-left: auto;
+}
+
+/* The whole message, wrapped rather than scrolled sideways, so nothing of it is
+   off screen. The caret line keeps its spaces. */
+.at-export__error {
+  margin: 0;
+  padding: var(--space-10) var(--space-12);
+  border-left: 2px solid var(--warn);
+  background: var(--sunk);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  line-height: var(--leading);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

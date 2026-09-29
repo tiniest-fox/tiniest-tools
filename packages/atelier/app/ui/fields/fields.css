@@ -1,0 +1,628 @@
+/*
+ * The five controls. Imported by Field.tsx, which renders all of them.
+ */
+
+/* ---------- the five controls ---------- */
+
+/*
+ * Ported from .atelier/2026-07/tweak-inputs/v1/. The argument for each design is
+ * at the top of its component in app/ui/fields/; what is here is only how it is
+ * drawn.
+ *
+ * One thing changed on the way in that the mockups did not decide: every colour
+ * that was a fraction of ink or accent is a color-mix on the variable now, so
+ * all five follow the dark theme rather than carrying a second set of numbers
+ * that would have to be kept in step.
+ *
+ * The mockups' 2px radius is kept, against a chrome that is otherwise square —
+ * see --radius-field. So is their split of typefaces, with one correction: a
+ * value you picked is set in mono, because it is a word the design system chose
+ * and the readout above it already says it that way. The panel's own words —
+ * labels, hints, and the copy inside a text knob — stay in the chrome's face.
+ */
+
+/* A boolean has no value to read out, so the switch takes the readout's place —
+   centred against the label rather than sitting on its baseline. */
+.at-field[data-kind='toggle'] .at-field__head {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+/* One ring for every control. Rows draw it inside their own edge, where a ring
+   sitting proud of a 4px gap would touch the row above. */
+.at-field :focus-visible {
+  outline: var(--focus) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}
+
+.at-option:focus-visible,
+.at-token:focus-visible {
+  outline-offset: calc(var(--focus-offset) * -1);
+}
+
+/* ---------- range ---------- */
+
+.at-gauge {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Flush with the gauge: no gap and no bottom border, so the field and the bar
+   read as one object rather than two stacked. */
+.at-gauge__field {
+  display: flex;
+  align-items: center;
+  height: var(--field-h);
+  border: var(--rule) solid var(--line);
+  border-bottom: 0;
+  border-radius: var(--radius-field) var(--radius-field) 0 0;
+  background: var(--bg);
+}
+
+.at-gauge:hover .at-gauge__field {
+  border-color: var(--ink-faint);
+}
+
+.at-gauge__step {
+  flex: none;
+  width: var(--field-h);
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  font-size: var(--text-base);
+  line-height: 1;
+}
+
+.at-gauge__step:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.at-gauge__value {
+  flex: 1;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.at-gauge__track {
+  position: relative;
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* Rounded along the bottom only: the top edge is where the field sits down on
+   it, and a curve there would open a gap in what has to read as one object. */
+.at-gauge__bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-radius: 0 0 var(--radius-field) var(--radius-field);
+  background: var(--line);
+}
+
+.at-gauge__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.at-gauge__handle {
+  position: absolute;
+  cursor: ew-resize;
+  filter: var(--shadow-pointer);
+}
+
+.at-gauge__handle polygon {
+  fill: var(--panel);
+  stroke: var(--accent);
+}
+
+.at-gauge__track:hover .at-gauge__handle polygon {
+  stroke: var(--accent-hover);
+}
+
+/* ---------- enum, and the colour list that borrows it ---------- */
+
+.at-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/*
+ * The name is set in mono, not the chrome's face. It is a word the design system
+ * chose — `lg`, `soft`, `deprecated teal` — and the readout on the label line
+ * above already says it that way; two typefaces for one word a centimetre apart
+ * read as two different things. Slightly smaller, because mono at the same size
+ * sits heavier than the serif beside it.
+ */
+.at-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: var(--option-h);
+  padding: 0 var(--space-8);
+  border: var(--rule) solid transparent;
+  border-radius: var(--radius-field);
+  background: none;
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.at-option:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+/* Written after the hover so it wins the tie: a chosen row that greys out under
+   the cursor reads as having switched off under it. */
+.at-option[data-on],
+.at-option[data-on]:hover {
+  border-color: var(--accent);
+  background: var(--wash);
+  color: var(--accent);
+}
+
+.at-option__dot {
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--rule) var(--dot-rest);
+}
+
+.at-option[data-on] .at-option__dot,
+.at-token[data-on] .at-option__dot {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.at-option__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-select {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.at-select__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  height: var(--field-h);
+  padding: 0 var(--space-8);
+  border: var(--rule) solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.at-select__trigger:hover {
+  border-color: var(--ink-faint);
+}
+
+.at-select__trigger[data-on] {
+  border-color: var(--accent);
+}
+
+.at-select__trigger .at-glyph {
+  flex: none;
+  color: var(--ink-faint);
+}
+
+.at-select__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-select__value[data-empty] {
+  color: var(--ink-faint);
+}
+
+/*
+ * The open menu, in the flow rather than over the field — see the note on
+ * `Menu` in app/ui/fields/Options.tsx. It keeps the shadow anyway: the card is
+ * flat, and the lift is what says this layer is temporary.
+ */
+.at-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: var(--rule) solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--panel);
+  box-shadow: var(--shadow-menu);
+}
+
+/* ---------- colour ---------- */
+
+/* The radius is on the wrapper and clipped, because the swatch the browser draws
+   inside the input will not take one. */
+/* Half colour, half what it is called. The ring below is drawn over both, so
+   the two read as one control rather than a swatch with a caption. */
+.at-bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  height: var(--field-h);
+  border-radius: var(--radius-field);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.at-bar__value {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-8);
+  border-left: var(--rule) solid var(--hairline);
+  font-family: var(--mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.at-bar input[type='color'] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* Without these the bar is a chip inside a bevelled box drawn by the browser. */
+.at-bar input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.at-bar input[type='color']::-webkit-color-swatch {
+  border: 0;
+}
+
+.at-bar input[type='color']::-moz-color-swatch {
+  border: 0;
+}
+
+/* Over the input rather than on it: an inset shadow paints under an element's
+   own children, and the swatch the browser draws is one. */
+.at-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 var(--rule) var(--hairline);
+}
+
+.at-bar:hover::after {
+  box-shadow: inset 0 0 0 var(--rule) var(--ink-faint);
+}
+
+.at-token {
+  display: flex;
+  align-items: stretch;
+  height: var(--option-h);
+  /* So the swatch never shares an edge with the row's own border: flush, the two
+     read as one thick rule in a colour that belongs to neither. */
+  padding: var(--space-2);
+  border: var(--rule) solid transparent;
+  border-radius: var(--radius-field);
+  background: none;
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+}
+
+.at-token:hover {
+  background: var(--sunk);
+}
+
+.at-token[data-on],
+.at-token[data-on]:hover {
+  border-color: var(--accent);
+  background: var(--wash);
+  color: var(--accent);
+}
+
+/* The closed select: the field's own border, no dot, and a chevron in the hex
+   cell. It is the value, not an option in a list. */
+.at-token[data-trigger] {
+  height: var(--field-h);
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.at-token[data-trigger]:hover {
+  border-color: var(--ink-faint);
+}
+
+.at-select[data-open] .at-token[data-trigger] {
+  border-color: var(--accent);
+}
+
+.at-token .at-option__dot {
+  align-self: center;
+  margin: 0 var(--space-6) 0 var(--space-4);
+}
+
+/* A quarter to the swatch, a half to the name, a quarter to the hex — divided
+   after the dot, so the swatch is a shade under a quarter of an option row. */
+.at-token__swatch {
+  flex: 1;
+  /* A shade tighter than the row's, so the two curves nest rather than argue. */
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 var(--rule) var(--hairline);
+}
+
+/* The escape row before anything has been mixed. A checker rather than an empty
+   cell or a grey: it has to read as "no colour yet" and every flat fill it could
+   take is a colour the palette might legitimately hold. Literal greys, not
+   tokens — this is a texture standing for absence rather than a surface, and it
+   wants the same contrast in both themes. */
+.at-token__swatch[data-unset] {
+  background: repeating-conic-gradient(#c9c7c0 0% 25%, #f3f2ee 0% 50%) 50% / 8px 8px;
+}
+
+/* The unset row. The swatch cell is *what you would get*, and what you would get is
+   nothing — so it carries the mark rather than a fill, and keeps the inset hairline so
+   the cell still reads as the same cell down the column. The glyph sits where a colour
+   would, which is why this row needs no label of its own the way the enum's does. */
+.at-token__swatch[data-none] {
+  display: grid;
+  place-items: center;
+  font: 400 13px/1 var(--sans);
+  color: var(--ink-faint);
+}
+
+/* Kept in the tree so the row can open it, and out of the layout entirely. Not
+   `display: none` — a hidden input's picker cannot be opened. */
+.at-token__picker {
+  position: absolute;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.at-token__name {
+  flex: 2;
+  min-width: 0;
+  align-self: center;
+  padding: 0 var(--space-8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+/* On every row rather than only the chosen one: it is what tells you that two
+   greys a token apart are nearly the same grey, which the names never do. */
+.at-token__hex {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-6);
+  padding-right: var(--space-6);
+  /* Relative to the row, which is already mono and already down a step. */
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+
+.at-token__hex span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- toggle ---------- */
+
+/*
+ * The only control in the panel that is a pill. Everything else is square, and
+ * this is the deliberate exception: the switch earns its keep by being
+ * recognised instantly, and a squared-off track is the one change that would
+ * cost it that.
+ */
+.at-switch {
+  position: relative;
+  flex: none;
+  width: var(--switch-w);
+  height: var(--switch-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+  transition: background var(--tempo);
+}
+
+.at-switch:hover {
+  background: var(--ink-faint);
+}
+
+/* After the plain hover so it wins the tie, or an on switch would grey out under
+   the cursor and read as having already been turned off. */
+.at-switch[data-on] {
+  background: var(--accent);
+}
+
+.at-switch[data-on]:hover {
+  background: var(--accent-hover);
+}
+
+.at-switch__thumb {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  width: calc(var(--switch-h) - var(--space-2) * 2);
+  height: calc(var(--switch-h) - var(--space-2) * 2);
+  border-radius: var(--radius-pill);
+  background: var(--thumb);
+  box-shadow: var(--shadow-thumb);
+  transition: left var(--tempo);
+}
+
+.at-switch[data-on] .at-switch__thumb {
+  left: calc(var(--switch-w) - var(--switch-h) + var(--space-2));
+}
+
+/* ---------- text ---------- */
+
+/*
+ * Two lines to start — the floor, below which the field would bob about as you
+ * type the first line — and it grows from there rather than scrolling, so the
+ * panel never hides a word you wrote.
+ */
+.at-paper {
+  display: block;
+  width: 100%;
+  min-height: calc(2 * var(--leading-field) * 1em + var(--space-6) * 2 + var(--rule) * 2);
+  padding: var(--space-6);
+  border: var(--rule) solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--bg);
+  color: var(--ink);
+  /*
+   * Longhands, and deliberately not `font: inherit`.
+   *
+   * A textarea's font comes from the UA rather than from its parent, so
+   * something has to say otherwise — but the shorthand resets every font
+   * longhand it does not name. It was putting `font-family` back to the
+   * inherited slab, over the reading face this is grouped with above, and
+   * `font-size-adjust` back to `none`, over the x-height normalisation. The
+   * words you type are a sentence, not a label; they are set in the screen sans
+   * like the other three places a sentence appears.
+   */
+  font-weight: var(--weight-face);
+  font-size: var(--text-md);
+  line-height: var(--leading-field);
+  /* Nothing to scroll once it grows, and a scrollbar appearing mid-keystroke
+     would shift the text under the cursor. */
+  overflow: hidden;
+  resize: none;
+}
+
+.at-paper::placeholder {
+  color: var(--ink-faint);
+}
+
+.at-paper:hover {
+  border-color: var(--ink-faint);
+}
+/*
+ * Not sent.
+ *
+ * One square at one size, on the row's right edge, for the controls that are not lists —
+ * an enum and a colour admit absence as a row inside themselves, and a slider, a switch
+ * and a textarea have no row to grow. It never scales with the control beside it: a
+ * textarea is two lines tall and a two-line-tall button is a different object from the
+ * one on a stepper's row.
+ *
+ * Settled in `.atelier/2026-08/unset-knob/v4`.
+ */
+.at-void {
+  flex: none;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  padding: 0;
+  font: 400 13px/1 var(--sans);
+  color: var(--ink-faint);
+  background: none;
+  border: var(--rule) solid var(--line);
+  border-radius: var(--radius-2);
+  cursor: pointer;
+}
+
+/*
+ * Full ink on the accent, never the accent at 40%: the square sits outside the dimming
+ * below, because the one thing that must stay legible while a row is quiet cannot be
+ * inside the quieting. `--accent-ink` exists for this and flips in dark mode.
+ */
+.at-void[data-on] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/*
+ * A toggle's row is one column and its switch is in the head, so its square goes there
+ * too — immediately after the switch, not at the far edge.
+ *
+ * The head is `space-between` with two children: label at one end, switch at the other.
+ * A third makes it spread three ways and the switch lands in the middle. So pack from
+ * the start and push the switch over instead, and the switch and its square stay
+ * together on the right. Found by looking, twice — `.atelier/2026-08/unset-knob/v4`
+ * hit it first and its notes record the same cause.
+ */
+.at-tweaks__knobs > .at-field[data-kind='toggle'] > .at-field__head {
+  justify-content: flex-start;
+}
+
+.at-field[data-kind='toggle'] .at-switch {
+  margin-left: auto;
+}
+
+.at-field[data-kind='toggle'] .at-void {
+  align-self: center;
+  margin: 0 0 0 var(--space-6);
+}
+
+/* A row that carries a square needs somewhere to put it. */
+.at-tweaks__knobs > .at-field[data-optional]:not([data-kind='toggle']) {
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+}
+
+/*
+ * Voided is not disabled, and this is the line that says so.
+ *
+ * Never `pointer-events: none` — the control keeps working, and touching it re-sends the
+ * prop. The fade lifts on hover and focus so the row says *you can still use this* while
+ * still looking quiet at rest, and it is safe to lift because the square carries the
+ * meaning and stays lit either way.
+ */
+.at-field[data-unset] > :not(.at-field__head):not(.at-void),
+.at-field[data-unset] .at-switch {
+  opacity: 0.4;
+  transition: opacity 120ms ease;
+}
+
+.at-field[data-unset]:hover > :not(.at-field__head):not(.at-void),
+.at-field[data-unset]:focus-within > :not(.at-field__head):not(.at-void),
+.at-field[data-unset]:hover .at-switch,
+.at-field[data-unset]:focus-within .at-switch {
+  opacity: 1;
+}

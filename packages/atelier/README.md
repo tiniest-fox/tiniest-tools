@@ -1,0 +1,251 @@
+# atelier
+
+A design harness you install once and use from any repo. An agent writes screen
+designs; you view them in a gallery, tweak them in a live side panel, and save the
+state you like as JSON.
+
+The point is that nobody rebuilds the viewer. The agent spends its tokens on the
+design; the harness handles display, controls, saving, and screenshots.
+
+```
+atelier new checkout-flow --names "Quiet Ledger,Split Rail"   # named design files
+atelier dev                            # gallery + control panel; port pinned to this checkout
+atelier shot checkout-flow             # headless PNGs, for the agent to review
+```
+
+## Install
+
+As a dependency of the repo you want to design against — which is how a team gets it,
+since the version is pinned in the lockfile and nobody sets anything up by hand:
+
+```sh
+pnpm add -D @tiniestfox/atelier
+pnpm exec atelier init
+```
+
+Or onto your PATH from a checkout, so one copy serves every repo on the machine:
+
+```sh
+pnpm install
+./scripts/install.sh /opt/homebrew/bin
+```
+
+That writes an `atelier` launcher and nothing else. There is no global copy of the
+skill — `atelier init` writes it into each repo that asks for it, and
+`scripts/install.sh` says why. The launcher resolves Node through mise when it isn't
+already on PATH, so it works from non-interactive shells — which is how an agent
+invokes it. Re-run it if you move this repo.
+
+Needs **Node 22.18 or newer**. Developing atelier needs no build step: the source is
+TypeScript, Node strips the types and executes what is left, and `node bin/atelier.ts`
+runs straight from a checkout. The *published* package is compiled, because Node
+refuses to strip types under `node_modules` — see `tsconfig.build.json`, which is the
+only place that build is described. `mise.toml` pins the round this is developed
+against.
+
+## What it puts in a host repo
+
+```
+orkestra/
+  .gitignore                          + the parts of .atelier/ never committed
+  .claude/skills/atelier/             the agent's instructions
+    SKILL.md                          the entry point — what every round needs
+    references/*.md                   read under a condition, not front to back
+  .atelier/                           committed — all exploration lives here
+    atelier.ts                        the control manifest's types (generated)
+    CLAUDE.md                         what this directory is (generated)
+    proof/                            looks at components that already exist
+      user-card.tsx                   throwaway — never committed, deleted when done
+    2026-07/
+      checkout-flow/
+        2026-07-31-v1/                a round: everything a pass produced
+          quiet-ledger.tsx  ...       the designs
+          shared.tsx                  fixtures the round has in common
+          saved/    quiet-ledger.json  .png    what you chose
+          .shots/                     agent's review screenshots — ignored
+        2026-08-02-v2/                the next pass; v1 stays as it was
+```
+
+The studies are committed because they are the argument for why a screen ended up
+the way it did, and that argument belongs beside the code it explains rather than
+on the disk of whoever happened to run the tool. What stays out of git is
+everything in here that is *not* that argument — the screenshots, the exports, the
+dev server's cache, the proofs, and the examples this package seeds. `atelier
+prune` reports what any of it is costing and is the only thing that deletes it;
+nothing sweeps on a schedule.
+
+Nothing else. No node_modules, no config files, no build step — Vite, React, Tailwind
+and the viewer all stay in this package.
+
+## The design format
+
+Three exports — `meta` says what the design *is*, `controls` says what can be tweaked,
+and the component renders it:
+
+```tsx
+import { defineControls, defineMeta, type Props } from 'atelier'
+
+export const meta = defineMeta({
+  name: 'Quiet Ledger',
+  claim: 'One column, receipt-like',
+  why: 'Totals are the only thing anyone checks twice. Costs you side-by-side comparison.',
+})
+
+export const controls = defineControls({
+  // The subject's own knobs.
+  pad: { type: 'enum', options: { sm: 'p-3', md: 'p-5', lg: 'p-8' }, default: 'md' },
+  measure: { type: 'range', min: 480, max: 1200, step: 20, unit: 'px', default: 880 },
+
+  // A scope: a part of the design that needs its own answers.
+  heading: {
+    size: { type: 'range', min: 24, max: 64, step: 1, unit: 'px', default: 38 },
+    color: { type: 'color', default: '#18181b' },
+  },
+})
+
+export default function Design({ pad, measure, heading }: Props<typeof controls>) {
+  return (
+    <div className={pad} style={{ maxWidth: `${measure}px` }}>
+      <h1 style={{ fontSize: `${heading.size}px`, color: heading.color }} data-atelier="heading">…</h1>
+    </div>
+  )
+}
+```
+
+Values reach the component **as props and nothing else** — no CSS variables, no second
+channel. The manifest is one level deep: its root is the thing being designed, and a
+nested object is a *scope*, a named part of it that must also appear in the markup as
+`data-atelier="<name>"`. That attribute is what ties a panel section to the thing on
+screen it controls, and it is checked in both directions.
+
+Control types: `range`, `color`, `enum`, `toggle` and `text`. All accept `label` and
+`hint`; panel order follows declaration order.
+
+Options are maps — `{ sm: 'text-sm', lg: 'text-lg' }`. The name is what the panel shows
+and what the saved JSON records; the value is what the component receives. Whether a
+knob has options is the whole difference between designing in an open space and picking
+from a system that has already decided. `unit` is display-only: the panel's suffix, not
+something appended to the value.
+
+## Page or widget
+
+A design says which it is, and the harness stops guessing:
+
+```tsx
+export const meta = defineMeta({
+  name: 'Gauge',
+  frame: { width: 260, ground: '#ffffff' },   // absent means a page
+})
+```
+
+A **page** takes its width from the chrome: viewport presets, zoom and fit, and no caption,
+because it fills its frame. A **widget** takes its width from the design, so it is drawn at
+1:1 everywhere instead of as a speck in a scaled-down page, `atelier shot` photographs the
+widget rather than the page around it, and it gets paper, a ground and a caption. A whole
+screen is a page; a part is a widget, at whatever width you want to look at it — declaring
+one is a choice about the exhibit, not a measurement, since plenty of real UI is fluid and
+nothing here measures. Declare the ground only if the design has an opinion; a control
+whose argument is pale text on white is a different control on grey, and that is not the
+harness's call.
+
+A design can produce **several specimens** rather than one, each independently framed:
+
+```tsx
+export const specimens = defineSpecimens(controls, {
+  rest:  { claim: 'Nothing happening', render: (v) => <Field v={v} /> },
+  off:   { claim: 'Unavailable', frame: { ground: '#e9e9e6' }, scopes: ['off'],
+           render: (v) => <Field v={v} off /> },
+})
+```
+
+Each gets its own frame, its own ground and its own page of paper, laid out by the chrome —
+so the hierarchy is study → round → design → **specimen**, and a specimen is the unit the
+chrome frames. A design with no `specimens` produces exactly one: itself.
+
+This is also how a **comparison** is written. Knob values are stored per design, so two
+designs cannot be held at the same settings, and a comparison under different settings is
+not a comparison; one design is one manifest and one saved file, so its specimens are fair
+by construction. `scopes` names the knobs belonging to one candidate, and the `json` action
+on that specimen's caption copies its handoff alone — the globals, plus what nobody claims,
+plus its own.
+
+## Viewing
+
+- **Gallery** — every design in a round side by side, each under its name and the claim it
+  makes. Click to focus.
+- **Focus**, which is two screens wearing one name. A **page** goes to the stage at a
+  chosen viewport and zoom. A **widget** goes to the specimen sheet: its specimens at true
+  size on one canvas under one panel, each with its name, claim and argument beside it, so
+  candidates are compared at identical settings rather than at whatever each was last left
+  at. `←` / `→` step designs, `Esc` returns to the gallery.
+- **Places** are a column down the left edge, not cells in the top strip: the collection,
+  the catalogue of what the source tree declares, and `.atelier/proof/` when it holds
+  anything. Each is a screen with an address of its own.
+- Viewport presets (390 / 768 / 1280 / full) and zoom. Both go inert for a widget, which
+  has no viewport to be 390 wide.
+- Each design renders in its own iframe, so width media queries behave like a real
+  browser. There is no theme control: dark mode is a knob a design declares, if it is
+  part of what that design is testing.
+
+Tweaks persist to `localStorage` as you go. **Save** writes
+`saved/<design>.json` plus a PNG. **Copy link** encodes the whole state in a URL.
+**Export** writes the round, or a design alone, as one HTML file that runs anywhere —
+read-only or tweakable, optionally sealed behind a password or published to a link. It is
+`atelier export` from the header, and it offers to save anything moved on screen first.
+
+## Settling
+
+`atelier pick <design>` writes the design again into a round called `final`, with every
+output knob replaced by the value chosen for it — no manifest and no panel. A knob marked
+`state` is where the design was left standing rather than a decision, so it is kept live in
+the file's own state and a control in the design still moves it. It renders like any other
+design, so what was settled can be looked at rather than described, and it reads as one
+file rather than a mockup plus a JSON file naming values you have to go and find. The round's own notes come with it, because the values are only
+half of what was decided.
+
+A settled round sits outside the numbering, so a bare `?p=<slug>` still opens the round
+holding the argument. It is derived from the design and its saved values, and it is
+committed: it records what was chosen when the choosing happened. It is still a design —
+the data is invented and the structure argues rather than being built to be maintained —
+so what carries into production is the layout, the values and the reasoning, never the
+file.
+
+## Escape hatch
+
+Designs are sandboxed from the host repo by default. To design with real production
+components, add `.atelier/atelier.config.json`:
+
+```json
+{ "alias": { "@": "src" }, "css": ["src/index.css"] }
+```
+
+Paths are relative to the repo root.
+
+## Layout of this package
+
+```
+bin/atelier.ts        entry point
+src/cli/              one file per command, plus the dispatcher
+src/lib/              paths and ids, argv, the values wire format — no I/O policy
+src/vite/             config, the dev server, and the plugin that bridges to .atelier
+app/                  the viewer (chrome is plain CSS; designs get Tailwind)
+templates/            atelier.ts, the seeded design, skill/ (SKILL.md + references)
+docs/terms.md         the settled vocabulary
+notes/                TODO, IDEAS, and dated notes on why things are shaped as they are
+```
+
+Two halves that never import each other: `src/` is Node, `app/` is a browser
+bundle, and everything the viewer knows about a host repo arrives through the
+virtual manifest in `src/vite/plugin.ts`. Each has its own `tsconfig.json` and
+its own oxlint config, and both configs say why they differ where they do.
+
+## Working on atelier
+
+```sh
+pnpm verify     # format, types across both halves, lint, dead code. Must be silent.
+pnpm fmt        # oxfmt, in place
+pnpm lint:fix   # oxlint --fix
+```
+
+There is no test suite, and that is a decision rather than an omission — see
+`CLAUDE.md`. `verify` is what stands in for one, so it is held to zero warnings.

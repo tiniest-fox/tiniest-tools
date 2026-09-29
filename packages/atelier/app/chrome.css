@@ -1,0 +1,714 @@
+/* Must come first: an @import is only honoured at the top of a stylesheet. */
+@import './faces.css';
+
+/*
+ * Styles for the atelier chrome only. Deliberately plain CSS, not Tailwind:
+ * the design work happens inside iframes, so nothing here can leak into a
+ * variant and nothing a variant does can disturb the tool.
+ *
+ * Geometry and palette come from the design saved at
+ * .atelier/2026-07/scaffold-chrome-v2/saved/press.json.
+ *
+ * The chrome follows the OS, and nothing else does. There is no theme control
+ * here: a design is drawn the way it declared, so a light design stays light
+ * while you work in a dark editor, which is the case that mattered anyway.
+ */
+
+/*
+ * The system everything below pulls from.
+ *
+ * Nothing outside this block should carry a colour, a type size, a spacing step,
+ * a shadow or a duration of its own. What stays literal is deliberate and of two
+ * kinds: a *measure* that exists once and is not part of any scale (the 460px an
+ * empty state is centred in, the 5ch reserved in a header cell), and a *rule
+ * width*, which is 1px because it is a hairline rather than because it is the
+ * smallest step in a scale.
+ *
+ * These do not leak into the designs. A variant renders in an iframe, and custom
+ * properties do not cross a document boundary — the frame gets its own stylesheet
+ * (Tailwind, from src/vite/config.js) and never sees this one. That is also why
+ * the names need no prefix: there is nothing on the other side to collide with.
+ */
+:root {
+  /* ---- palette ---- */
+  --bg: #f7f6f3;
+  --panel: #ffffff;
+  --sunk: #efeee9;
+  --line: #dcdad3;
+  --ink: #1f1e1b;
+  --ink-dim: #5f5d56;
+  --ink-faint: #96938a;
+  --accent: #6d2f56;
+  --accent-hover: #501f3e;
+  --accent-ink: #ffffff;
+  /* The one colour here that is a warning rather than a brand. Held back from a signal
+     red — it names work outstanding, not something on fire — and kept off the accent's
+     hue so the two never read as the same statement in different weights. */
+  --warn: #8c3323;
+  --danger: #b3261e;
+  /* The mark's two halves — the only part of it that is not geometry, and the
+     only pair of colours here that is not also used for something else. Rose is
+     a pigment rather than a tint of the plum: half-opacity plum is the same hue
+     at lower contrast, which reads as a disabled state instead of a second
+     colour. Chosen in .atelier/2026-08/atelier-icon/2026-08-01-v3. */
+  --mark-solid: var(--accent);
+  --mark-tint: #c9a1b4;
+  /* The ground a design paints on — the design's page, not ours, so it does not
+     move with the chrome's palette. Defined in `surface.css`, which the frame
+     loads too: the paper here and the frame's own root have to be the same
+     colour or the design sits in a rectangle of the wrong shade. */
+  --frame-bg: var(--design-surface);
+
+  /*
+   * Derived: a chosen option's ground; the hairline over a swatch, so a white one
+   * is a block rather than a hole; the ring on an unchosen dot. Each is a
+   * fraction of a colour the theme already sets, so they follow it rather than
+   * needing a second set of numbers. The thumb cannot be — see the dark block.
+   */
+  --wash: color-mix(in srgb, var(--accent) 8%, transparent);
+  --hairline: color-mix(in srgb, var(--ink) 14%, transparent);
+  --dot-rest: color-mix(in srgb, var(--ink) 25%, transparent);
+  --thumb: #ffffff;
+
+  /*
+   * ---- type ----
+   * Three faces, settled in .atelier/2026-07/chrome-type/v3/saved/type-bench.json.
+   *
+   * A slab for the chrome, a mono for the labels, and a screen sans for the four
+   * places you read a sentence rather than scan a word. The slab is the decision:
+   * a book serif made the gallery read as a journal, and this is a tool.
+   *
+   * v2 settled that shape on Rockwell and Verdana and left one thing open, which
+   * was whether the tool could count on either. It could not — and Rockwell was
+   * the worse half of it twice over. It ships with macOS and Office and nowhere
+   * else, and its own metrics are malformed: it declares an ascent of 0.68em
+   * while drawing capitals 0.736em tall, so its capitals do not fit inside the
+   * box the face claims to occupy. `line-height: normal` came out at 1.0 against
+   * 1.1–1.4 for an ordinary face, the cap band rode high in every line box it
+   * was in, and --value-drop existed to shim it back down by 2px. All of that
+   * was one face's defect wearing the costume of a layout bug.
+   *
+   * So the first two are bundled now, in faces.css, and only the mono is still
+   * a hope. Monaspace ships with nothing at all, which means every machine but
+   * the one this was designed on already renders the labels in SF Mono — the
+   * same open question as before, moved to the one face nobody has looked at.
+   */
+  --font: 'Zilla Slab', Rockwell, Georgia, serif;
+  --mono: 'Monaspace Neon NF', 'Monaspace Neon', ui-monospace, 'SF Mono', Menlo, monospace;
+  --reading: 'IBM Plex Sans', Verdana, Geneva, sans-serif;
+
+  /*
+   * Normalise x-height across whatever actually loads. The browser scales the
+   * face until its x-height is half the font size, so 12px means the same amount
+   * of visible letter in Zilla Slab, in IBM Plex Sans, and in the Georgia a
+   * machine that somehow fetched neither falls back to. It is also what makes
+   * the numbers below hold when a fallback happens rather than only when it does
+   * not — which matters much less now that the faces are bundled, and is kept
+   * because the mono is still not.
+   */
+  --x-adjust: 0.5;
+
+  /* The face at rest. Everywhere it appears without being emphasised, and — in
+     the two places a browser default would have made it bold or otherwise — what
+     it is put back to. */
+  --weight-face: 400;
+
+  /* And where the chrome says *this one*: the set name, the selected tab, the
+     two card titles, Save, and the design's own name in the gallery.
+     Deliberately medium rather than semibold. Selection is still carried by the
+     plum — a fill in a cell, a rule over a tab — so this is not doing the work,
+     only agreeing with it quietly. Under Rockwell it could not: that face ships
+     Regular and Bold and nothing between, so a request for 500 rounded down to
+     nothing and 600 shouted. Zilla Slab has the step, which is what reopened a
+     decision originally made around a limitation. */
+  --weight-face-strong: 500;
+
+  /*
+   * One size, and a scale cut from it — so the whole chrome still resizes from a
+   * single number. Absolute rather than `em` on purpose: a step has to mean the
+   * same thing wherever it lands, and `0.86em` inside `0.86em` is 9.2px, which is
+   * how a hex code inside a token row ended up smaller than the scale had any
+   * step for.
+   */
+  --ui-size: 12px;
+  --text-2xs: calc(var(--ui-size) * 0.72);
+  --text-xs: calc(var(--ui-size) * 0.78);
+  --text-sm: calc(var(--ui-size) * 0.86);
+  --text-md: calc(var(--ui-size) * 0.92);
+  --text-base: var(--ui-size);
+  --text-lg: calc(var(--ui-size) * 1.1);
+  /* Display sizes: set, not scaled — they are the two headlines in the gallery.
+     The name came down from 32 with the change of face: Zilla Slab is narrower
+     than Rockwell and set at medium rather than book, so it held the same
+     presence with eight pixels less of it. */
+  --text-title: 20px;
+  --text-name: 24px;
+  /* The one size in the chrome meant to be *read* rather than scanned: a
+     design's reasoning, in both places it appears. Set rather than scaled for
+     the same reason the two above are — it is a decision about a particular
+     piece of text, and there is no step of the UI ramp at 14 to borrow. Settled
+     in .atelier/2026-08/name-claim-why/v1, where 12 and 10.3 were both found to
+     be scanning sizes on the one paragraph nobody scans. */
+  --text-read: 14px;
+
+  --track: 0.08em;
+  --track-wide: 0.11em;
+
+  --leading-display: 1.04;
+  --leading-tight: 1.3;
+  --leading: 1.45;
+  --leading-loose: 1.62;
+  /* Belongs to the reading face rather than to the scale: the screen sans has an
+     x-height large enough that 1.62 opens the paragraph into stripes. Unchanged
+     through the move from Verdana — IBM Plex Sans is narrower but no shorter,
+     and 1.4 was still the number when it was checked against it. */
+  --leading-reading: 1.4;
+  /* Load-bearing: the text knob's floor is cut from it, so the two cannot drift. */
+  --leading-field: 1.5;
+
+  /* ---- space ---- */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  /* The gutter between one candidate on the specimen sheet and the next. Nothing
+     is drawn around a case, so this is the only thing separating them. */
+  --space-40: 40px;
+
+  /* ---- line and shape ---- */
+  --rule: 1px;
+  --focus: 2px;
+  --focus-offset: 1px;
+  /*
+   * The one rounded thing in a square chrome, and deliberately so: the panel is
+   * ruled, and 2px is the least that says a knob is a thing you reach into rather
+   * than another cell of the grid. Buttons, cells and the card itself stay square
+   * — this is for what you type and pick in.
+   */
+  --radius-field: 2px;
+  --radius-pill: 999px;
+
+  /* ---- shadow ---- */
+  --shadow-menu: 0 6px 19px rgb(31 30 27 / 0.16);
+  --shadow-card: 0 10px 34px rgb(31 30 27 / 0.09);
+  --shadow-float: 0 18px 46px rgb(31 30 27 / 0.17);
+  --shadow-drag: 0 24px 60px rgb(31 30 27 / 0.24);
+  --shadow-thumb: 0 1px 2px color-mix(in srgb, var(--ink) 30%, transparent);
+  --shadow-pointer: drop-shadow(0 1px 1px color-mix(in srgb, var(--ink) 18%, transparent));
+
+  /* ---- motion ---- */
+  --tempo: 120ms;
+
+  /* ---- stacking ---- */
+  --z-panel: 15;
+  --z-header: 20;
+  --z-menu: 30;
+  /* Above the menu, because a confirmation a dropdown can cover is one that can
+     be missed, and being missable is the toast's only real failure mode. */
+  --z-toast: 40;
+
+  /*
+   * ---- measured objects ----
+   * Not scale values: things with a size because of what they are. A field is 26px
+   * because that is a comfortable target; the switch is 28×16 because that is the
+   * proportion that reads as a switch.
+   */
+  --header-h: 56px;
+  /* Wide enough for a 15px glyph and a comfortable target either side of it, and
+     no wider: the spine carries no words, so anything past this is padding
+     pretending to be a sidebar. Settled at 48 in
+     `.atelier/2026-08/header-load/v2/saved/side-rail.json`. */
+  --spine-w: 48px;
+  --field-h: 26px;
+  --option-h: 22px;
+  --dot-size: 6px;
+  --glyph: 12px;
+  /* --value-drop was here: 2px of downward nudge on a labelled cell's value, so
+     its capitals met the icons beside them. It was never a fact about the
+     header. Rockwell draws capitals taller than the ascent it declares, so its
+     cap band sat high in its own line box and the word had to be pushed back
+     down; the number was measured against that one face at that one size. With
+     a face whose capitals fit inside its own metrics there is nothing to
+     correct, the value tuned to 0 in the bench, and the rule it fed came out of
+     header.css with it. If the header ever looks off the line again, measure the
+     face before reaching for a shim. */
+  --switch-w: 28px;
+  --switch-h: 16px;
+  --tweaks-w: 316px;
+  --cell-measure: 5ch;
+  /*
+   * How much of a name the header will show before cutting it, in the cell and
+   * in the menu a cell opens.
+   *
+   * The rail's other values are ones the tool chose — Phone, 100%, Studies — and
+   * are short because it named them. A branch name is the one value someone else
+   * wrote, `spike/try-the-other-gutter` is an ordinary thing to call one, and
+   * without a cap it sets the width of the cell it sits in and of every row of
+   * the menu below it. Both are the same measure because they are the same name
+   * read twice; the full one is on the element's title either way.
+   *
+   * In `ch` for the reason --cell-measure is: it tracks the type rather than
+   * fighting it. Both are set on the element carrying the name, so both are that
+   * element's own ch — the header face in the cell, the rows' mono in the menu —
+   * and the two numbers differ because those faces do, not because the two
+   * places disagree about how much name is enough.
+   *
+   * --menu-name caps the label alone rather than the menu around it. It is what
+   * bounds the menu's width, since everything else in a row is fixed: the tick
+   * column, an optional glyph, and a note this tool wrote. Capping the box
+   * instead was tried first and the unit lied — `ch` on the menu is the face the
+   * box inherits, not the mono inside it, and 30 of them cut the name at twelve
+   * characters.
+   */
+  --cell-max: 15ch;
+  --menu-name: 24ch;
+  --stage-inset: 28px;
+  --split: 50%;
+  /* How far the toast stands off the top of the window — the window, not the
+     header, so it crosses the header rule and sits partly over the chrome. That
+     overlap is the point: a confirmation that clears every edge reads as another
+     row of the layout, and this one has to read as something laid over it.
+     Deliberately not --space-24, the grid gutter, for the same reason. */
+  --toast-inset: 36px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131312;
+    --panel: #1a1a18;
+    --sunk: #211f1d;
+    --line: #2e2d2a;
+    --ink: #ecebe5;
+    --ink-dim: #9c988f;
+    --ink-faint: #6c6a63;
+    /* Plum at its light-mode value reads as a bruise on a dark ground; the
+       filled cells survive it but plum-as-text does not. Lifted, not swapped. */
+    --accent: #a9548a;
+    --warn: #d98a76;
+    /* The mark does not take the lifted plum. On a dark ground the design's
+       rule is to re-solve *both* halves against it rather than recolour one, so
+       the solid half becomes the page's ink — light, here — and the other is
+       the plum mixed most of the way to paper. Plum against rose on near-black
+       is two dark colours on a dark ground. */
+    --mark-solid: var(--ink);
+    --mark-tint: #b89aab;
+    /* Hover goes *away* from the ground, so on a dark ground it lifts rather
+       than darkens — darkening here would sink the button toward the page. */
+    --accent-hover: #c26ea2;
+    --accent-ink: #16100f;
+    /* A shadow tinted with the page's own ink vanishes on a dark ground; it has
+       to be black, and heavier, to read as lift at all. All four, not only the
+       menu — the card and the stage were carrying a light-mode grey into the
+       dark, where it did nothing. */
+    --shadow-menu: 0 6px 19px rgb(0 0 0 / 0.55);
+    --shadow-card: 0 10px 34px rgb(0 0 0 / 0.4);
+    --shadow-float: 0 18px 46px rgb(0 0 0 / 0.55);
+    --shadow-drag: 0 24px 60px rgb(0 0 0 / 0.66);
+    /* Eight per cent of a colour is a tint on white and nothing at all on near
+       black, so the chosen option's ground is doubled rather than inherited. */
+    --wash: color-mix(in srgb, var(--accent) 18%, transparent);
+    /* The panel is the darkest thing here, so a thumb cut from it would vanish
+       into its own track. The switch reads by being the lighter of the two. */
+    --thumb: #d9d6ce;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--ui-size);
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.at-spacer {
+  flex: 1;
+}
+
+.at-glyph {
+  display: block;
+  flex-shrink: 0;
+}
+
+/*
+ * Every place a chosen face lands, normalised to one x-height — see --x-adjust.
+ * Named one by one rather than set on the body, because the mono is a deliberate
+ * second size beside it: normalising both would only prove the two faces agree
+ * with each other. The two exceptions below are mono set *inside* an adjusted
+ * element, where inheritance would otherwise catch them.
+ */
+.at-cell__value,
+.at-tab,
+.at-btn,
+.at-design__name,
+.at-design__claim,
+.at-design__why,
+.at-sheet__name,
+.at-sheet__claim,
+.at-sheet__why,
+.at-card__title b,
+.at-tweaks__handle b,
+.at-field__note,
+.at-paper,
+.at-empty {
+  font-size-adjust: var(--x-adjust);
+}
+
+.at-tab__trailing {
+  font-size-adjust: none;
+}
+
+/*
+ * The four places the reading face lands: a design's reasoning, its claim in the
+ * rail, a knob's hint, and what you type into a text knob. Sentences, all four —
+ * everything else in the chrome is a word you scan rather than a line you read,
+ * and stays in the face. The narrowest of the three reaches that were drawn, and
+ * the one that keeps the chrome sounding like one thing.
+ *
+ * Here rather than beside any one of them, for the same reason the adjust group
+ * above is: a rule naming four components belongs to none of them, and filing it
+ * under one means the other three lose it whenever that sheet is not loaded.
+ */
+.at-design__why,
+.at-sheet__why,
+.at-tab__secondary,
+.at-field__note,
+.at-paper {
+  font-family: var(--reading);
+}
+
+/* ---------- a design's name, claim and argument ---------- */
+
+/*
+ * The three lines a design introduces itself with, set once for both screens
+ * that draw them — the round grid's cell and the specimen sheet's case.
+ *
+ * Here rather than in either sheet, and as one selector rather than two matching
+ * ones, because the two screens had drifted every way there was to drift: the
+ * claim was Zilla in the grid and IBM Plex on the sheet, the argument was 12px
+ * in one and 10.3 in the other, and the sheet was missing the x-height
+ * normalisation above entirely. None of that was decided; it accumulated,
+ * because nothing made the pair say the same thing. Now a change lands on both
+ * or on neither.
+ *
+ * What legitimately differs stays with each screen: spacing, because the lines
+ * have different neighbours — an eyebrow and a rule in the cell, a paper on the
+ * sheet — and the grid's `[data-on]` state, which the sheet has no equivalent of.
+ *
+ * Settled in .atelier/2026-08/name-claim-why.
+ */
+.at-design__name,
+.at-sheet__name {
+  font-family: var(--font);
+  font-size: var(--text-name);
+  font-weight: var(--weight-face-strong);
+  line-height: var(--leading-display);
+  color: var(--ink);
+}
+
+/* Quieter than the argument beneath it, and deliberately so: the claim is a
+   pithy line summarising a position, and the reasoning is what anyone reads. */
+.at-design__claim,
+.at-sheet__claim {
+  color: var(--ink-dim);
+  line-height: var(--leading);
+}
+
+/* The one thing in the chrome meant to be read rather than scanned, so it is the
+   largest of the three and the only one at full-strength ink. Never truncated:
+   an argument you can see half of is one nobody reads. */
+.at-design__why,
+.at-sheet__why {
+  font-size: var(--text-read);
+  color: var(--ink);
+  line-height: var(--leading-reading);
+}
+
+/* A design with nothing to say for itself should read as an omission, not as one
+   that happened to be terse. Its own colour, never `opacity` over the line's:
+   opacity inherits, so the placeholder got louder every time the paragraph it
+   stands in for did — when the argument went to `--ink` the "no reasoning" line
+   landed at 7.01:1, above an actual claim at 6.10, and nobody chose that. */
+.at-design__missing,
+.at-sheet__missing {
+  font-style: italic;
+  color: var(--ink-faint);
+}
+/* ---------- shell ---------- */
+
+.at-app {
+  display: grid;
+  /* Header, then body. The header owns its own two strips — it used to be two
+     rows here, which meant every caller had to know the tab rail was a sibling
+     of the header rather than part of it. */
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+}
+
+/* A second column, only when there is a spine to put in it — so an export, which
+   has no collection, no catalogue and no checkout to switch to, is laid out
+   exactly as this was before the spine existed rather than holding 48px open for
+   a column with one mark in it.
+
+   `:has` rather than an attribute on `.at-app`, because the condition *is* "does
+   this element have that child": an attribute would be a second place to keep the
+   same fact true, and `Spine` already decides not to render. */
+.at-app:has(> .at-spine) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* Beside the header rather than under it, which is the whole point: the spine is
+   the outermost thing on the page. Auto-placement puts the header in the second
+   column of row 1 and the body in the second column of row 2 once this has taken
+   the first column of both. */
+.at-spine {
+  grid-row: 1 / -1;
+  grid-column: 1;
+}
+
+/* The tweaks card floats over this, not beside it — which is what gives the
+   round grid the full width. Positioned relative so a dragged card is
+   bounded by the work area rather than by the window. */
+.at-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* Attached, the card is a second column of this grid rather than an overlay, so
+   which side it is on is a column order rather than an alignment.
+
+   One attribute, because there is one panel. It used to be two — `data-tweaks` and
+   `data-notes` — and that was the bug rather than the fix: this grid has a single
+   column until something asks for a second, so two things asking made the loser a
+   *row*, under the canvas. `Panel` is now the only asker. */
+.at-body[data-panel='right'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.at-body[data-panel='left'] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.at-body[data-panel='right'] > .at-panel {
+  order: 1;
+}
+/* ---------- buttons ---------- */
+
+/*
+ * The chrome's button, and the two things it can be.
+ *
+ * Lived in `tweaks.css` while the panel had one tenant. The notes panel is the
+ * second, and it arrived with a button of its own — same job, different face, in a
+ * sans where everything else you *act on* rather than read is mono and in caps. Two
+ * definitions of a button is how a chrome stops looking like one thing, so this
+ * moved to the base sheet and the second definition went away.
+ */
+.at-btn {
+  padding: var(--space-6) var(--space-12);
+  border: var(--rule) solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+
+.at-btn:not(:disabled):hover {
+  background: var(--sunk);
+}
+
+/*
+ * Save: twice the width it would take at its own size, in the mono, and in caps.
+ * The mono is the face this panel uses for anything you act on rather than read,
+ * and `font-size-adjust` goes off with it the way it does everywhere else mono
+ * sits inside an adjusted element — the adjustment normalises x-height across
+ * the chrome's own faces, and applying it here only makes the two agree with
+ * each other. Caps are tracked, or they read as a run of letters, not a word.
+ */
+.at-btn--primary {
+  width: 128px;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--mono);
+  font-size-adjust: none;
+  font-weight: var(--weight-face-strong);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* Written after the plain hover so it wins the tie: otherwise Save loses its
+   fill to the grey and reads as if it had switched off. */
+.at-btn--primary:not(:disabled):hover {
+  background: var(--accent-hover);
+}
+
+/* A verb as a word. Reached once a session, and three more filled rectangles
+   beside Save would make the footer read as four equal choices. */
+.at-btn--word {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+}
+
+.at-btn--word:hover {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* ---------- canvas ---------- */
+
+.at-canvas {
+  min-width: 0;
+  overflow: auto;
+  background: var(--bg);
+}
+/* ---------- focus stage ---------- */
+
+/*
+ * Pages only. A widget goes to the specimen sheet however many of it there are,
+ * so everything here can assume a design sized by the viewport — which is what
+ * lets the stage centre its contents unconditionally and lets viewport, zoom and
+ * fit mean something.
+ */
+.at-stage {
+  display: flex;
+  justify-content: center;
+  padding: var(--stage-inset);
+}
+
+.at-stage__surface {
+  /* Must not shrink: at 100% zoom the frame is allowed to be wider than the
+     canvas, and the canvas should scroll rather than crop it. */
+  flex-shrink: 0;
+  overflow: hidden;
+  border: var(--rule) solid var(--line);
+  background: var(--frame-bg);
+  box-shadow: var(--shadow-card);
+}
+
+/*
+ * Transparent, and that is load-bearing rather than tidy.
+ *
+ * Every container that holds a frame already paints behind it — the stage
+ * surface, the grid cell, a specimen's paper — and each of those is also where a
+ * *declared* ground gets painted. A background here sits on top of that, so a
+ * widget saying `frame: { ground: '#e9e9e6' }` got the grey only as a ring the
+ * width of its padding and stood on white in the middle, which reads as the
+ * design failing to fill its own paper. `atelier shot` never showed it: the
+ * headless capture paints the ground on the frame's own body instead, so the
+ * gallery and the PNG disagreed about the one thing the design had asked for.
+ *
+ * The frame's document is transparent all the way down — `html`, `body` and the
+ * mount are all unpainted — so what shows through is whatever the chrome put
+ * there, which is the point.
+ */
+.at-frame {
+  display: block;
+  border: 0;
+  background: transparent;
+}
+
+/* A design that will not render, said in the chrome's own voice. Not red: this
+   is almost always a file being edited, and the grid should look like work in
+   progress rather than like the tool has fallen over. */
+.at-frame__down {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-12);
+  background: var(--sunk);
+  text-align: center;
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
+.at-frame__down b {
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+
+/* One dropped pin. The teardrop's tip is its point, so the glyph hangs above and
+   left of the coordinate rather than being centred on it — a marker centred on
+   the spot covers the thing it is about. */
+.at-pin__mark {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  line-height: 0;
+}
+
+/* Filled and outlined, not the rail's outline glyph.
+
+   The rail draws this shape in stroke against a surface the chrome chose. Here it
+   sits on a surface the *design* chose, which may be any colour and is often close
+   to the accent — the first version was plum-on-plum over a heading and read as a
+   smudge on the type rather than as a marker. So the fill carries it, a light rim
+   separates it from whatever is behind, and the shadow does the rest. The one
+   place in the chrome that cannot assume its own palette is behind it. */
+.at-pin__mark svg {
+  overflow: visible;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5));
+}
+
+.at-pin__mark svg path {
+  fill: var(--accent);
+  stroke: var(--accent-ink);
+  stroke-width: 1.4;
+}
+
+.at-pin__mark svg circle {
+  fill: var(--accent-ink);
+  stroke: none;
+}
+
+.at-empty {
+  max-width: 460px;
+  margin: 72px auto;
+  text-align: center;
+  color: var(--ink-dim);
+  line-height: var(--leading-loose);
+}
+
+.at-empty code {
+  padding: var(--space-2) var(--space-6);
+  background: var(--sunk);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
