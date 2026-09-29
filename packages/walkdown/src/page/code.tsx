@@ -481,21 +481,25 @@ interface Placed {
  * Each row's title level with the first line of its range. A row that would sit over the
  * one above it is pushed down, and the code opens a gap of the same height before that line,
  * so everything under it moves with the row and no row drifts from its lines. Only the first
- * may rise over the block's top, by `RISE`. A range that starts above one already placed
- * cannot be caught up by a gap, so its row drifts under the one above and its connector
- * slopes inside its bracket instead.
+ * may rise over the block's top, by `RISE`. A range that starts on or above the first line of
+ * any range already placed cannot be caught up by a gap: one opened before its line would
+ * move that earlier range's lines down and leave its row over blank code. So its row drifts
+ * under the one above, opening no gap, and its connector slopes inside its bracket instead.
+ * A gap therefore only ever opens below every first line already placed.
  */
 function place(annotations: readonly Annotation[], m: Measured | null): Placed {
   const shown = [...(m?.lines ?? new Map<number, Span>())]
   const gaps = new Map<number, number>()
-  // The gaps opened so far, and the natural top of the last line one was opened before.
+  // The gaps opened so far, and the lowest natural top of any placed range's first line,
+  // whether or not a gap opened for it: a row that is level without one still has lines a
+  // later gap above them would move.
   let extra = 0
-  let last = Number.NEGATIVE_INFINITY
+  let lowest = Number.NEGATIVE_INFINITY
   let floor = -RISE
   const tops = annotations.map((n, i) => {
     const row = m?.rows[i] ?? { h: 0, title: 0 }
     const first = shown.find(([at]) => at >= n.from && at <= n.to)
-    if (first === undefined || first[1].top < last) {
+    if (first === undefined || first[1].top <= lowest) {
       const t = Math.max(floor, 0)
       floor = t + row.h + ROW_GAP
       return t
@@ -506,8 +510,8 @@ function place(annotations: readonly Annotation[], m: Measured | null): Placed {
     if (t > want) {
       gaps.set(at, (gaps.get(at) ?? 0) + t - want)
       extra += t - want
-      last = line.top
     }
+    lowest = line.top
     floor = t + row.h + ROW_GAP
     return t
   })

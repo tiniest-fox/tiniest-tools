@@ -277,7 +277,12 @@ describe('a leaf opened by its address, wherever the page draws it', { skip }, (
  * and a range of one, and prose after it. The first row runs far past line 7, so the code
  * has to open a gap before it for the second row to sit level.
  */
-function annotatedPage(): string {
+function annotatedPage(
+  annotations: readonly { lines: string | number; claim: string }[] = [
+    { lines: '2-3', claim: 'n1' },
+    { lines: 7, claim: 'n2' },
+  ],
+): string {
   const { repo, commit } = fixtureRepo()
   const long = (id: string) => ({ ...leaf(id), line: `Why ${id}. ${'And more. '.repeat(90)}` })
   const folder = writeRecord(tmpDir('annotated-record'), {
@@ -286,14 +291,11 @@ function annotatedPage(): string {
       {
         type: 'snippet',
         code: ['a.txt#1'],
-        annotations: [
-          { lines: '2-3', claim: 'n1' },
-          { lines: 7, claim: 'n2' },
-        ],
+        annotations,
       },
       'After the snippet.\n\n'.repeat(60),
     ],
-    claims: [long('n1'), long('n2'), ...minimalRecord(commit).claims],
+    claims: [...annotations.map((a) => long(a.claim)), ...minimalRecord(commit).claims],
   })
   const html = path.join(tmpDir('annotated-page'), 'page.html')
   const log = mock.method(console, 'log', () => undefined)
@@ -361,6 +363,55 @@ describe('an annotated snippet, on the built page', { skip }, () => {
         Math.round(before - (await middleOf(tab, '[data-annotated] [data-line="2"]'))),
         300,
       )
+    } finally {
+      await tab.close()
+    }
+  })
+
+  it('lets a row whose range starts on or above one already placed drift, opening no gap above it', async () => {
+    if (browser === null) throw new Error('unreachable: the test is skipped')
+    const tab = await browser.newPage({ viewport: DESK })
+    try {
+      // n2 is written after n1 but starts above it, and n3 starts on n1's line: both drift.
+      // n4 starts below every range placed, so a gap still opens for it.
+      await tab.goto(
+        pathToFileURL(
+          annotatedPage([
+            { lines: 3, claim: 'n1' },
+            { lines: 2, claim: 'n2' },
+            { lines: '3-8', claim: 'n3' },
+            { lines: 7, claim: 'n4' },
+          ]),
+        ).href,
+      )
+      await tab.locator('[data-annotated]').waitFor()
+      const off = async (id: string, first: number) =>
+        Math.round(
+          (await middleOf(tab, `[data-annotation="${id}"] [data-title]`)) -
+            (await middleOf(tab, `[data-annotated] [data-line="${first}"]`)),
+        )
+      const level = await Promise.all([off('n1', 3), off('n4', 7)])
+      assert.ok(
+        level.every((o) => Math.abs(o) <= 1),
+        `n1 and n4 are off their lines by ${level.join(', ')}`,
+      )
+      // The one gap opens before line 7, below every first line an earlier row names.
+      const gaps = await tab.evaluate(
+        '[...document.querySelectorAll("[data-annotated] [data-gap]")].map((g) => g.nextElementSibling?.getAttribute("data-line"))',
+      )
+      assert.deepEqual(gaps, ['7'])
+      // The drifting rows sit in written order, each under the one before, none over another.
+      const boxes = await Promise.all(
+        ['n1', 'n2', 'n3', 'n4'].map((id) =>
+          tab.locator(`[data-annotation="${id}"]`).boundingBox(),
+        ),
+      )
+      boxes.slice(1).forEach((b, i) => {
+        const above = boxes[i]
+        if (b === null || above === undefined || above === null)
+          throw new Error('every row is drawn')
+        assert.ok(b.y >= above.y + above.height, `row ${i + 2} overlaps row ${i + 1}`)
+      })
     } finally {
       await tab.close()
     }

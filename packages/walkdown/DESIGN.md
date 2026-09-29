@@ -696,7 +696,7 @@ folded hunks drawn as rows that open.
 
 - **Code.** Split draws a step's lines twice, in the station and in the column; the
   person picked it anyway, and reading the rewritten #5043 will show whether it grates.
-  The bracket form's code taller than the window, and a range that starts above one already
+  The bracket form's code taller than the window, and a range that starts on or above one already
   placed (its row drifts, its line sloping inside the bracket), were built with no round
   drawing them. A hunk that is wholly new
   is tinted top to bottom, so the tint says nothing there. Long lines scroll sideways in a
