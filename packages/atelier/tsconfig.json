@@ -4,9 +4,9 @@
 // The options, and why each is there, are the kit's (`@tiniestfox/kit/tsconfig.base.json`):
 // Node runs `bin/atelier.ts` directly, so this config is a checker, not a compiler.
 //
-// The one place that bites: Node refuses to strip types inside `node_modules`, so this
-// package must be run from a checkout (which is what `scripts/install.sh` sets up) and
-// cannot be `npm install`ed as-is. That is already true of how it is distributed.
+// Node refuses to strip types inside `node_modules`, so the published package runs the
+// JavaScript `tsconfig.build.json` emits, with the kit compiled into `dist/kit/` by
+// `kit-vendor`. A checkout runs the source.
 {
   "extends": "@tiniestfox/kit/tsconfig.base.json",
   // `.atelier/` is deliberately absent. Explorations are dated scratch — a round from

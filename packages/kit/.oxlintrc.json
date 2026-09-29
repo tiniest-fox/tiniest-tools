@@ -4,8 +4,9 @@
   "ignorePatterns": ["node_modules/"],
   "overrides": [
     {
-      // `cli.ts` is every tool's command line: printing is its whole job.
-      "files": ["src/cli.ts"],
+      // `cli.ts` is every tool's command line and `bin/` is the kit's own: printing is
+      // their whole job.
+      "files": ["src/cli.ts", "bin/**/*.ts"],
       "rules": {
         "eslint/no-console": "off"
       }

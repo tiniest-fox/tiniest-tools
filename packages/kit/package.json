@@ -21,10 +21,10 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "lint": "oxlint --type-aware --tsconfig tsconfig.json src test",
-    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix src test",
-    "fmt": "oxfmt --write src test",
-    "fmt:check": "oxfmt --check src test",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin src test",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin src test",
+    "fmt": "oxfmt --write bin src test",
+    "fmt:check": "oxfmt --check bin src test",
     "knip": "knip --directory ../.. --workspace packages/kit",
     "test": "node --test 'test/**/*.test.ts'",
     "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm test"
@@ -37,5 +37,8 @@
     "oxlint-tsgolint": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:"
+  },
+  "bin": {
+    "kit-vendor": "bin/kit-vendor.ts"
   }
 }

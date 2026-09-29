@@ -24,9 +24,11 @@
     },
     "packages/kit": {
       "entry": [
+        "bin/kit-vendor.ts",
         "test/**/*.test.ts"
       ],
       "project": [
+        "bin/**/*.ts",
         "src/**/*.ts",
         "test/**/*.ts"
       ]
