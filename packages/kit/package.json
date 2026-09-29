@@ -11,6 +11,7 @@
   "exports": {
     "./args": "./src/args.ts",
     "./json": "./src/json.ts",
+    "./data-url": "./src/data-url.ts",
     "./errors": "./src/errors.ts",
     "./paths": "./src/paths.ts",
     "./skill": "./src/skill.ts",

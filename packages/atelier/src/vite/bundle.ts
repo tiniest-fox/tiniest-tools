@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { dataUrl, mimeOf } from '@tiniestfox/kit/data-url'
 import os from 'node:os'
 import path from 'node:path'
 import { build, type InlineConfig, type Rollup } from 'vite'
@@ -92,15 +93,6 @@ const bytesOf = (item: Rollup.OutputAsset | Rollup.OutputChunk): Buffer =>
       ? item.source
       : Buffer.from(String(item.source), 'utf8')
 
-const MIME: Record<string, string> = {
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-}
-
 /**
  * Every `url(...)` in a stylesheet, as a data URI.
  *
@@ -116,8 +108,7 @@ function inlineCssUrls(css: string, assets: Emitted['assets']): string {
     const name = ref.replace(/^\.?\//, '').split('?')[0] ?? ''
     const asset = assets.get(name) ?? assets.get(`assets/${name}`)
     if (asset === undefined) return whole
-    const mime = MIME[path.extname(name)] ?? 'application/octet-stream'
-    return `url(data:${mime};base64,${bytesOf(asset).toString('base64')})`
+    return `url(${dataUrl(bytesOf(asset), mimeOf(name))})`
   })
 }
 

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { dataUrl, mimeOf } from '@tiniestfox/kit/data-url'
 import path from 'node:path'
 import type { Hunk } from '../git/resolve.ts'
 import { PKG_ROOT } from '../lib/paths.ts'
@@ -47,15 +48,6 @@ export function namedHunks(record: Walkdown, hunks: readonly Hunk[]): Hunk[] {
   return hunks.filter((h) => named.has(h.id))
 }
 
-const MIME: Readonly<Record<string, string>> = {
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-}
-
 /**
  * The record with the file of every image and gallery shot read into its `src` as a data
  * URL, so the page is still one file after the record's folder is gone. `check` has
@@ -64,8 +56,7 @@ const MIME: Readonly<Record<string, string>> = {
 export function embedImages(record: Walkdown, dir: string): Walkdown {
   const embed = (src: string): string => {
     const file = path.resolve(dir, src)
-    const mime = MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
-    return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`
+    return dataUrl(fs.readFileSync(file), mimeOf(file))
   }
   const block = (b: Block): Block => {
     if (typeof b === 'string') return b

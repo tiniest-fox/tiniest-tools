@@ -1,4 +1,5 @@
 import type { Browser, Page } from 'playwright'
+import { dataUrl } from '@tiniestfox/kit/data-url'
 import { encodeValues, parseValues } from '../lib/encode.ts'
 import { readUserConfig, type HostAddress } from '../lib/hostConfig.ts'
 import { hostAddress } from '../lib/hostServer.ts'
@@ -258,7 +259,7 @@ async function dataUri(url: string, named: string, depth: number, embed: Embed):
   if (type === 'text/css' && depth < NESTED) {
     bytes = Buffer.from(await embedInCss(bytes.toString('utf8'), url, embed, depth + 1), 'utf8')
   }
-  return `data:${type};base64,${bytes.toString('base64')}`
+  return dataUrl(bytes, type)
 }
 
 /**
