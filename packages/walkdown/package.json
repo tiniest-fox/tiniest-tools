@@ -30,7 +30,7 @@
     "fmt:check": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --check bin scripts src test",
     "knip": "knip --directory ../.. --workspace packages/walkdown",
     "test": "node --test 'test/**/*.test.ts'",
-    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm bundle && pnpm test",
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build && pnpm test",
     "prepack": "pnpm build",
     "prepublishOnly": "pnpm verify"
   },

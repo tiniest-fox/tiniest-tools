@@ -22,6 +22,7 @@
     "./oxfmt.json": "./oxfmt.json"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json --outDir dist",
     "check": "tsc --noEmit",
     "lint": "oxlint --type-aware --tsconfig tsconfig.json bin src test",
     "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin src test",
@@ -29,7 +30,7 @@
     "fmt:check": "oxfmt --config oxfmt.json --check bin src test",
     "knip": "knip --directory ../.. --workspace packages/kit",
     "test": "node --test 'test/**/*.test.ts'",
-    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm test"
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build && pnpm test"
   },
   "devDependencies": {
     "@types/node": "catalog:",

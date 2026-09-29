@@ -11,12 +11,14 @@
         "app/lib/colour.ts",
         "app/lib/wire.tsx",
         "app/lib/jsx-inject.ts",
-        "app/lib/remote.tsx"
+        "app/lib/remote.tsx",
+        "test/**/*.test.ts"
       ],
       "project": [
         "bin/**/*.ts",
         "src/**/*.ts",
-        "app/**/*.{ts,tsx,css}"
+        "app/**/*.{ts,tsx,css}",
+        "test/**/*.ts"
       ],
       "ignoreDependencies": [
         "tailwindcss"

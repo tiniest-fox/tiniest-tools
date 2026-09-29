@@ -24,7 +24,7 @@ which is now the frozen notes in `notes/2026-07/`.
 
 `templates/examples/` is seeded into every project's `.atelier/2026-01/` by `init`, and
 those examples are the only shipped code that renders. Nothing in `verify` proves they
-still do — it is static analysis, and a browser step would make the tight loop minutes
+still do — it never renders, and a browser step would make the tight loop minutes
 long for a risk that only materialises on a contract change. So **run `pnpm check:examples`
 after changing `templates/atelier.ts`, what a design exports, or anything in `app/` the
 designs touch.** It renders the shipped examples and writes their shots. **Look at what came
@@ -42,8 +42,9 @@ Export cell included, is proved by driving the live gallery and doing the thing 
 cell, exporting from it. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 
-**`pnpm verify` here covers formatting, types across both halves, lint, dead code and the
-build**, and there is no test suite to fall back on. `bin/atelier.ts dev` works straight
+**`pnpm verify` here covers formatting, types across both halves, lint, dead code, the
+build and the tests under `test/`**, which are `node:test` over the CLI's logic — refs,
+`--set`, `init` — and never render anything; rendering is what `check:examples` is for. `bin/atelier.ts dev` works straight
 from a checkout. Both lint configs are commented with the reasoning behind every rule that
 differs between `src/` and `app/`.
 
@@ -69,8 +70,8 @@ So when using atelier here:
   `--filename=shot.png` drops a PNG in the repo root. Pass an absolute path under
   `.playwright-cli/` whenever you name a file. For a single picture of a design,
   `atelier shot` is still shorter than any of it. `playwright init-skills` also ships a
-  component-testing skill, deliberately not kept: there is no test suite here, and a
-  skill arguing for one is a decision nobody has made. Do not re-add it by re-running
+  component-testing skill, deliberately not kept: the tests here are `node:test` over the
+  CLI's logic, and a skill arguing for browser component tests is a decision nobody has made. Do not re-add it by re-running
   that command without saying so.
 - **Ask `atelier read` before you reach for a picture.** It reports what is actually on
   screen — computed colour against the backdrop actually painted behind it, real geometry,

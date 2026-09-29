@@ -45,6 +45,19 @@
   // came last. The file sets below do not overlap. Keep them that way.
   "overrides": [
     {
+      "files": ["test/**/*.ts"],
+      "rules": {
+        "eslint/max-lines-per-function": "off",
+        "eslint/max-nested-callbacks": "off",
+        // `describe` and `it` from node:test return a promise the runner owns; awaiting it
+        // is not how that API is used, and the rule cannot know that without being told.
+        "typescript/no-floating-promises": [
+          "error",
+          { "allowForKnownSafeCalls": [{ "from": "package", "package": "node:test", "name": ["describe", "it", "test"] }] }
+        ]
+      }
+    },
+    {
       // The CLI's whole output is stdout. Everything else in the package hands its
       // result back and lets a command decide whether it is worth printing — which is
       // why `no-console` stays on for `src/lib` and `src/vite`.

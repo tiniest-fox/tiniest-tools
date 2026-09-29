@@ -27,15 +27,16 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && kit-vendor dist",
     "check": "tsc --noEmit && tsc --noEmit -p app",
-    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin src && oxlint --type-aware --tsconfig app/tsconfig.json app",
-    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin src && oxlint --type-aware --tsconfig app/tsconfig.json --fix app",
-    "fmt": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --write bin src app",
-    "fmt:check": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --check bin src app",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin src test && oxlint --type-aware --tsconfig app/tsconfig.json app",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin src test && oxlint --type-aware --tsconfig app/tsconfig.json --fix app",
+    "fmt": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --write bin src app test",
+    "fmt:check": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --check bin src app test",
     "knip": "knip --directory ../.. --workspace packages/atelier",
-    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build",
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build && pnpm test",
     "prepack": "pnpm build",
     "prepublishOnly": "pnpm verify && pnpm check:examples",
-    "check:examples": "node bin/atelier.ts check example-field-states/v1 && node bin/atelier.ts check example-field-states/v2 && node bin/atelier.ts check example-marketing && node bin/atelier.ts check example-wireframe && node bin/atelier.ts shot example-field-states/v1 && node bin/atelier.ts shot example-field-states/v2 && node bin/atelier.ts shot example-marketing && node bin/atelier.ts shot example-wireframe"
+    "check:examples": "node bin/atelier.ts check example-field-states/v1 && node bin/atelier.ts check example-field-states/v2 && node bin/atelier.ts check example-marketing && node bin/atelier.ts check example-wireframe && node bin/atelier.ts shot example-field-states/v1 && node bin/atelier.ts shot example-field-states/v2 && node bin/atelier.ts shot example-marketing && node bin/atelier.ts shot example-wireframe",
+    "test": "node --test 'test/**/*.test.ts'"
   },
   "dependencies": {
     "@tailwindcss/vite": "catalog:",
