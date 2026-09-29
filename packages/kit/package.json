@@ -10,6 +10,7 @@
   },
   "exports": {
     "./args": "./src/args.ts",
+    "./json": "./src/json.ts",
     "./errors": "./src/errors.ts",
     "./paths": "./src/paths.ts",
     "./skill": "./src/skill.ts",

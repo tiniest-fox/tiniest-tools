@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import type { Browser } from 'playwright'
 import { parseArgs } from '@tiniestfox/kit/args'
-import { isRecord } from '../lib/json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import { discover, requireAtelierDir, resolveRef, type Round } from '../lib/paths.ts'
 import { noteLines } from '../lib/notes.ts'
 import { savedValues } from '../lib/saved.ts'
@@ -111,7 +111,7 @@ const notesOf = noteLines
 
 /** A scope's values read better as `{ size: 38 }` than as `[object Object]`. */
 function show(value: unknown): string {
-  if (isRecord(value)) {
+  if (isObject(value)) {
     const pairs = Object.entries(value).map(([key, inner]) => `${key}: ${String(inner)}`)
     return `{ ${pairs.join(', ')} }`
   }
@@ -129,7 +129,7 @@ function show(value: unknown): string {
 function frameLine(frame: unknown): string | null {
   if (frame === undefined || frame === 'page') return null
   if (frame === 'widget') return 'widget · 360 wide'
-  if (!isRecord(frame)) return 'widget'
+  if (!isObject(frame)) return 'widget'
   const width = typeof frame['width'] === 'number' ? frame['width'] : 360
   const ground = typeof frame['ground'] === 'string' ? `, on ${frame['ground']}` : ''
   return `widget · ${width} wide${ground}`
@@ -210,5 +210,5 @@ const base = (key: string): string => key.split('.')[0] ?? key
 function reach(saved: unknown, key: string): unknown {
   const dot = key.indexOf('.')
   if (dot < 0) return saved
-  return isRecord(saved) ? saved[key.slice(dot + 1)] : undefined
+  return isObject(saved) ? saved[key.slice(dot + 1)] : undefined
 }

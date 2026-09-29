@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { Browser, Page } from 'playwright'
 import { parseArgs } from '@tiniestfox/kit/args'
-import { isRecord } from '../lib/json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import {
   discover,
   requireAtelierDir,
@@ -237,7 +237,7 @@ type Swept = { dead: string[]; swept: number; broke: Broke | null }
  */
 async function sweep(page: Page, controls: unknown): Promise<Swept> {
   const empty: Swept = { dead: [], swept: 0, broke: null }
-  if (!isRecord(controls)) return empty
+  if (!isObject(controls)) return empty
 
   /*
    * Everything below runs *in the browser*: `page.evaluate` serialises this

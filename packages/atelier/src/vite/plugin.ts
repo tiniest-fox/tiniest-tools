@@ -5,7 +5,7 @@ import type { Connect, Plugin, ViteDevServer } from 'vite'
 import { messageOf } from '@tiniestfox/kit/errors'
 import { parseValues, type Values } from '../lib/encode.ts'
 import type { ExportReport, ExportRequest } from '../lib/exporter.ts'
-import { isRecord } from '../lib/json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import {
   componentFiles,
   nearestTsconfig,
@@ -360,7 +360,7 @@ export function hostModulesPlugin(roots: string[]): Plugin {
  */
 function shouldShim(importer: string | undefined, options: unknown): boolean {
   if (importer === undefined) return false
-  if (isRecord(options) && options['scan'] === true) return false
+  if (isObject(options) && options['scan'] === true) return false
   const file = normalizeId(importer.split('?')[0] ?? importer)
   if (file === normalizeId(JSX_SHIM) || file === normalizeId(INJECT_RUNTIME)) return false
   return !file.split('/').includes('node_modules')
@@ -753,7 +753,7 @@ async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse)
     const meta = new Map<Round, NoteState[]>()
 
     for (const line of lines) {
-      if (!isRecord(line)) throw new Error('every line must be an object')
+      if (!isObject(line)) throw new Error('every line must be an object')
       const designId = line['designId']
       const text = line['text']
       if (typeof designId !== 'string' || typeof text !== 'string' || text.trim() === '') {
@@ -1185,7 +1185,7 @@ async function remoteRoute(host: Host, req: IncomingMessage, res: ServerResponse
   }
   const component = body['component']
   const props = body['props'] ?? {}
-  if (typeof component !== 'string' || !isRecord(props)) {
+  if (typeof component !== 'string' || !isObject(props)) {
     fail(400, 'remote body needs a `component` string and a `props` object')
     return
   }

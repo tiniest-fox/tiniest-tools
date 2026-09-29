@@ -1,6 +1,7 @@
 import type { Hunk } from '../git/resolve.ts'
 import type { Payload, Walkdown } from './schema.ts'
 import { FORMAT_VERSION } from './vocabulary.ts'
+import { isObject } from '@tiniestfox/kit/json'
 
 /*
  * What a built page embeds: the checked record, the hunks it names and the payload files
@@ -39,9 +40,6 @@ export interface Embedded {
   /** Undefined in a page built before syntax colour, whose code draws in ink. */
   readonly syntax?: Syntax
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v)
 
 const isRecord = (v: unknown): v is Walkdown =>
   isObject(v) &&

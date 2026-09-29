@@ -1,7 +1,7 @@
 import type { Browser, Page } from 'playwright'
 import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
 import { encodeValues, overridesFrom, type Wire } from '../lib/encode.ts'
-import { isRecord } from '../lib/json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import {
   discover,
   requireAtelierDir,
@@ -406,7 +406,7 @@ async function layOut(page: Page): Promise<void> {
    */
   if (frame === 'fit') return
 
-  if (!isRecord(frame)) return
+  if (!isObject(frame)) return
 
   const width = num(frame['width'])
   const pad = num(frame['pad'])
@@ -453,13 +453,13 @@ async function growToContent(page: Page): Promise<void> {
  * `src/cli/manifest.ts`.
  */
 function reportFrom(raw: unknown): ReadReport | null {
-  if (!isRecord(raw)) return null
+  if (!isObject(raw)) return null
   return {
     design: str(raw['design']),
     specimens: Array.isArray(raw['specimens']) ? raw['specimens'].map(specimenFrom) : [],
-    census: isRecord(raw['census']) ? censusFrom(raw['census']) : null,
+    census: isObject(raw['census']) ? censusFrom(raw['census']) : null,
     notices: Array.isArray(raw['notices'])
-      ? raw['notices'].filter(isRecord).map((n) => ({
+      ? raw['notices'].filter(isObject).map((n) => ({
           kind: str(n['kind']),
           where: str(n['where']),
           detail: str(n['detail']),
@@ -471,8 +471,8 @@ function reportFrom(raw: unknown): ReadReport | null {
 }
 
 function specimenFrom(raw: unknown): SpecimenRead {
-  const r = isRecord(raw) ? raw : {}
-  const frame = isRecord(r['frame']) ? r['frame'] : null
+  const r = isObject(raw) ? raw : {}
+  const frame = isObject(r['frame']) ? r['frame'] : null
   return {
     key: nullableStr(r['key']),
     name: nullableStr(r['name']),
@@ -495,7 +495,7 @@ function specimenFrom(raw: unknown): SpecimenRead {
 }
 
 function regionFrom(raw: unknown): RegionRead {
-  const r = isRecord(raw) ? raw : {}
+  const r = isObject(raw) ? raw : {}
   return {
     scope: nullableStr(r['scope']),
     index: num(r['index']),
@@ -506,7 +506,7 @@ function regionFrom(raw: unknown): RegionRead {
     pad: nullableStr(r['pad']),
     gap: nullableStr(r['gap']),
     radius: nullableStr(r['radius']),
-    css: isRecord(r['css'])
+    css: isObject(r['css'])
       ? Object.fromEntries(Object.entries(r['css']).map(([k, v]) => [k, str(v)]))
       : {},
     text: Array.isArray(r['text']) ? r['text'].map(textFrom) : [],
@@ -516,7 +516,7 @@ function regionFrom(raw: unknown): RegionRead {
 }
 
 function codingFrom(raw: unknown): RegionRead['coding'] {
-  if (!isRecord(raw)) return null
+  if (!isObject(raw)) return null
   return {
     ratio: num(raw['ratio']),
     a: str(raw['a']),
@@ -526,12 +526,12 @@ function codingFrom(raw: unknown): RegionRead['coding'] {
 }
 
 function textFrom(raw: unknown): TextRead {
-  const r = isRecord(raw) ? raw : {}
-  const clipped = isRecord(r['clipped']) ? r['clipped'] : null
-  const occluded = isRecord(r['occluded']) ? r['occluded'] : null
+  const r = isObject(raw) ? raw : {}
+  const clipped = isObject(r['clipped']) ? r['clipped'] : null
+  const occluded = isObject(r['occluded']) ? r['occluded'] : null
   const bounds = r['bounds']
   return {
-    css: isRecord(r['css'])
+    css: isObject(r['css'])
       ? Object.fromEntries(Object.entries(r['css']).map(([k, v]) => [k, str(v)]))
       : {},
     text: str(r['text']),
@@ -564,14 +564,14 @@ function censusFrom(
   for (const [axis, tallies] of Object.entries(raw)) {
     if (!Array.isArray(tallies)) continue
     census[axis] = tallies
-      .filter(isRecord)
+      .filter(isObject)
       .map((t) => ({ value: str(t['value']), count: num(t['count']) }))
   }
   return census
 }
 
 const boxFrom = (raw: unknown): Box => {
-  const r = isRecord(raw) ? raw : {}
+  const r = isObject(raw) ? raw : {}
   return { x: num(r['x']), y: num(r['y']), width: num(r['width']), height: num(r['height']) }
 }
 

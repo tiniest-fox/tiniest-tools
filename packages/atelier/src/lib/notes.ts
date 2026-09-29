@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { isRecord } from './json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import { notesFile, type Round } from './paths.ts'
 
 /**
@@ -65,20 +65,20 @@ export const stampOf = (line: string): string => line.slice(0, STAMP)
  * safe direction, since a lost tick costs a second look and a wrong one costs the work.
  */
 function parseState(value: unknown): NoteState | null {
-  if (!isRecord(value)) return null
+  if (!isObject(value)) return null
   const stamp = value['stamp']
   if (typeof stamp !== 'string') return null
 
   const entry: NoteState = { stamp }
 
   const addressed = value['addressed']
-  if (isRecord(addressed) && typeof addressed['day'] === 'string') {
+  if (isObject(addressed) && typeof addressed['day'] === 'string') {
     entry.addressed = {
       by: addressed['by'] === 'agent' ? 'agent' : 'you',
       day: addressed['day'],
     }
   }
-  if (isRecord(value['anchor'])) entry.anchor = value['anchor']
+  if (isObject(value['anchor'])) entry.anchor = value['anchor']
   if (typeof value['designId'] === 'string') entry.designId = value['designId']
   entry.specimen = typeof value['specimen'] === 'string' ? value['specimen'] : null
 
@@ -89,7 +89,7 @@ export function readNotes(round: Round): Notes {
   const notes: Notes = {}
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(statePath(round), 'utf8'))
-    if (!isRecord(parsed)) return notes
+    if (!isObject(parsed)) return notes
     for (const [key, value] of Object.entries(parsed)) {
       const entry = parseState(value)
       if (entry !== null) notes[key] = entry

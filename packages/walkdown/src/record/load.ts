@@ -1,3 +1,4 @@
+import { isObject } from '@tiniestfox/kit/json'
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML, { LineCounter } from 'yaml'
@@ -546,9 +547,6 @@ function sectionsIn(list: readonly Listed[]): { sections?: Section[] } {
   }
   return sections.length === 0 ? {} : { sections }
 }
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v)
 
 const isFile = (p: string): boolean => fs.statSync(p, { throwIfNoEntry: false })?.isFile() ?? false
 const isDir = (p: string): boolean =>

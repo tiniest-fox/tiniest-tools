@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { Browser } from 'playwright'
 import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
 import { overridesFrom, type ScalarValue, type Wire } from '../lib/encode.ts'
-import { isRecord } from '../lib/json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import { currentDay, requireAtelierDir, resolveRef, discover } from '../lib/paths.ts'
 import { startServer } from '../vite/server.ts'
 import { type Knob, launch, readManifest, readResolved } from './manifest.ts'
@@ -271,7 +271,7 @@ function scalarsOf(values: Record<string, unknown>): Wire {
   const out: Wire = {}
   for (const [key, value] of Object.entries(values)) {
     if (isScalar(value) || value === null) out[key] = value
-    else if (isRecord(value)) out[key] = scopeOf(value)
+    else if (isObject(value)) out[key] = scopeOf(value)
   }
   return out
 }
@@ -324,8 +324,8 @@ function chosenNames(
       names[head] = saved[head] ?? knob.default
       continue
     }
-    const held = isRecord(saved[head]) ? saved[head] : {}
-    const scope = isRecord(names[head]) ? names[head] : {}
+    const held = isObject(saved[head]) ? saved[head] : {}
+    const scope = isObject(names[head]) ? names[head] : {}
     names[head] = { ...scope, [inner]: held[inner] ?? knob.default }
   }
   return names
@@ -350,8 +350,8 @@ function valuesFor(
     source = file
     const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
     // A saved file wraps its values; a hand-written set may not bother.
-    const held = isRecord(parsed) ? (parsed['values'] ?? parsed) : {}
-    base = isRecord(held) ? held : {}
+    const held = isObject(parsed) ? (parsed['values'] ?? parsed) : {}
+    base = isObject(held) ? held : {}
   } else if (explicit !== undefined) {
     throw new Error(`no such file: ${file}`)
   }
@@ -360,7 +360,7 @@ function valuesFor(
   const merged: Record<string, unknown> = { ...base }
   for (const [key, value] of Object.entries(overrides)) {
     const held = merged[key]
-    merged[key] = isRecord(held) && isRecord(value) ? { ...held, ...value } : value
+    merged[key] = isObject(held) && isObject(value) ? { ...held, ...value } : value
   }
   return { values: merged, source }
 }
@@ -576,7 +576,7 @@ function splitState(
   const frozen: Record<string, unknown> = {}
   for (const [head, value] of Object.entries(kept)) {
     if (state.has(head)) continue
-    if (!isRecord(value)) {
+    if (!isObject(value)) {
       frozen[head] = value
       continue
     }
@@ -591,9 +591,9 @@ function splitState(
     const [head, inner] = key.split('.')
     if (head === undefined) continue
     const held =
-      inner === undefined ? saved[head] : isRecord(saved[head]) ? saved[head][inner] : null
+      inner === undefined ? saved[head] : isObject(saved[head]) ? saved[head][inner] : null
     const resolved = kept[head]
-    const sent = inner === undefined ? head in kept : isRecord(resolved) && inner in resolved
+    const sent = inner === undefined ? head in kept : isObject(resolved) && inner in resolved
     const knob = knobs[key]
     live.push({
       path: key,
@@ -1304,8 +1304,8 @@ function collapse(lines: string[]): string[] {
  * comment rather than being lost.
  */
 function literal(value: unknown, chosen: unknown, indent: string): string {
-  if (isRecord(value)) {
-    const held = isRecord(chosen) ? chosen : {}
+  if (isObject(value)) {
+    const held = isObject(chosen) ? chosen : {}
     const inner = Object.entries(value).map(
       ([key, entry]) =>
         `${indent}  ${ident(key)}: ${literal(entry, held[key], `${indent}  `)},${note(entry, held[key])}`,

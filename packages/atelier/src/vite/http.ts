@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { isRecord } from '../lib/json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 
 /** The whole request body as a JSON object. An empty body is an empty object. */
 export async function readBody(
@@ -14,7 +14,7 @@ export async function readBody(
 
   const text = Buffer.concat(chunks).toString('utf8')
   const body: unknown = JSON.parse(text === '' ? '{}' : text)
-  if (!isRecord(body)) throw new Error(`${what} body must be an object`)
+  if (!isObject(body)) throw new Error(`${what} body must be an object`)
   return body
 }
 

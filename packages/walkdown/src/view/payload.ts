@@ -4,6 +4,8 @@
  * changed. Worked out here rather than in the page so `read` prints the same lines.
  */
 
+import { isObject } from '@tiniestfox/kit/json'
+
 /** One line of a payload's pretty-printed JSON, and whether the stage added or removed it. */
 export interface JsonLine {
   readonly text: string
@@ -29,9 +31,6 @@ export type PayloadDiff =
 const pretty = (v: unknown): string[] => JSON.stringify(v, null, 2).split('\n')
 
 const plain = (v: unknown): JsonLine[] => pretty(v).map((text) => ({ text, mark: 'same' }))
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /**
  * `after` diffed against `before`, either of which may be missing. Two objects with no key

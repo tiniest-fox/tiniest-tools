@@ -1,6 +1,6 @@
 import type { Browser, Page } from 'playwright'
 import { launchChromium } from '@tiniestfox/kit/browser'
-import { isRecord } from '../lib/json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 
 /** One knob, flattened out of the manifest for reading rather than rendering. */
 export type Knob = {
@@ -160,9 +160,9 @@ export async function readManifest(
       }))
       .catch(() => empty)
 
-    const manifest = isRecord(raw.manifest) ? raw.manifest : {}
+    const manifest = isObject(raw.manifest) ? raw.manifest : {}
     return {
-      meta: isRecord(manifest['meta']) ? manifest['meta'] : {},
+      meta: isObject(manifest['meta']) ? manifest['meta'] : {},
       knobs: flatten(manifest['controls']),
       specimens: Array.isArray(manifest['specimens'])
         ? manifest['specimens'].filter((name) => typeof name === 'string')
@@ -199,7 +199,7 @@ export async function readResolved(
     })
     await page.waitForSelector('html[data-atelier-ready]', { timeout: 15_000 }).catch(() => {})
     const raw = await page.evaluate((sent) => window.__atelierResolve?.(sent) ?? null, values)
-    if (!isRecord(raw)) throw new Error('the frame did not resolve the saved values')
+    if (!isObject(raw)) throw new Error('the frame did not resolve the saved values')
     return raw
   } finally {
     await page.close()
@@ -207,7 +207,7 @@ export async function readResolved(
 }
 
 function scopesOf(raw: unknown): Record<string, string[]> {
-  if (!isRecord(raw)) return {}
+  if (!isObject(raw)) return {}
   const out: Record<string, string[]> = {}
   for (const [key, value] of Object.entries(raw)) {
     if (Array.isArray(value)) out[key] = value.filter((name) => typeof name === 'string')
@@ -220,17 +220,17 @@ function scopesOf(raw: unknown): Record<string, string[]> {
  * it names a `type`, and a scope otherwise.
  */
 function flatten(controls: unknown): Record<string, Knob> {
-  if (!isRecord(controls)) return {}
+  if (!isObject(controls)) return {}
   const knobs: Record<string, Knob> = {}
 
   for (const [key, entry] of Object.entries(controls)) {
-    if (!isRecord(entry)) continue
+    if (!isObject(entry)) continue
     if (typeof entry['type'] === 'string') {
       knobs[key] = knobOf(entry)
       continue
     }
     for (const [inner, control] of Object.entries(entry)) {
-      if (isRecord(control) && typeof control['type'] === 'string') {
+      if (isObject(control) && typeof control['type'] === 'string') {
         knobs[`${key}.${inner}`] = knobOf(control)
       }
     }
@@ -246,7 +246,7 @@ function knobOf(control: Record<string, unknown>): Knob {
   // control shape the manifest admits, so the key is read on those two alone —
   // the same rule `optionsOf` in `app/lib/controls.ts` applies.
   const raw = type === 'enum' || type === 'color' ? control['options'] : undefined
-  const options = isRecord(raw) ? raw : null
+  const options = isObject(raw) ? raw : null
   const shared = { type, state: control['state'] === true, options, free: control['free'] === true }
   if (declared !== undefined) return { ...shared, default: declared }
 
@@ -258,10 +258,10 @@ function knobOf(control: Record<string, unknown>): Knob {
 
 /** The report the frame parked, believed only as far as it has been checked. */
 function injectionsOf(raw: unknown): Injection[] {
-  if (!isRecord(raw)) return []
+  if (!isObject(raw)) return []
   const registered = raw['registered']
   if (!Array.isArray(registered)) return []
-  const fired = isRecord(raw['fired']) ? raw['fired'] : {}
+  const fired = isObject(raw['fired']) ? raw['fired'] : {}
   return registered
     .filter((label): label is string => typeof label === 'string')
     .map((label) => ({ label, hits: typeof fired[label] === 'number' ? fired[label] : 0 }))

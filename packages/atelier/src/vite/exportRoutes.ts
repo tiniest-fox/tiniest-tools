@@ -20,7 +20,7 @@ import type { Connect, ViteDevServer } from 'vite'
 import { parseValues, type Values } from '../lib/encode.ts'
 import { messageOf } from '@tiniestfox/kit/errors'
 import type { ExportRequest } from '../lib/exporter.ts'
-import { isRecord } from '../lib/json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import {
   discover,
   EXPORTS,
@@ -133,7 +133,7 @@ function differs({ round, design }: Located, shown: Values): boolean {
 async function unsavedRoute(dir: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
   try {
     const sent = (await readBody(req, 'unsaved'))['values']
-    if (!isRecord(sent)) throw new Error('unsaved body needs a `values` object keyed by design id')
+    if (!isObject(sent)) throw new Error('unsaved body needs a `values` object keyed by design id')
 
     const studies = discover(dir)
     const differ: string[] = []

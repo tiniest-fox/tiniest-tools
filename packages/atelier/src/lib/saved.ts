@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { isRecord } from './json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import type { Round } from './paths.ts'
 
 /**
@@ -15,9 +15,9 @@ export function savedValues(round: Round, name: string): Record<string, unknown>
   const file = path.join(round.savedDir, `${name}.json`)
   if (!fs.existsSync(file)) return null
   const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-  if (!isRecord(parsed)) return null
+  if (!isObject(parsed)) return null
   // Saves written before the envelope existed are a bare values object. Both
   // shapes are on disk, and an old round is exactly the one needing a brief.
   const values = parsed['values']
-  return isRecord(values) ? values : parsed
+  return isObject(values) ? values : parsed
 }

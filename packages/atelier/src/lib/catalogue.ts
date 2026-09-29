@@ -36,7 +36,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { messageOf } from '@tiniestfox/kit/errors'
-import { isRecord } from './json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 
 /* ------------------------------------------------------------------ the shape */
 
@@ -221,7 +221,7 @@ type Api = { API: new (options: { cwd: string }) => Session } & Record<string, u
  * frames deeper.
  */
 function isApi(value: unknown): value is Api {
-  return isRecord(value) && typeof value['API'] === 'function'
+  return isObject(value) && typeof value['API'] === 'function'
 }
 
 /** The host's TypeScript if it has one, ours if not, and a clear error if neither works. */
@@ -325,7 +325,7 @@ type Flags = { type: Record<string, number>; optional: number; call: number; val
 
 /** Every number-valued entry, and nothing else. Mirrors `stringMap` in hostConfig. */
 function numberMap(raw: unknown): Record<string, number> | null {
-  if (!isRecord(raw)) return null
+  if (!isObject(raw)) return null
   return Object.fromEntries(
     Object.entries(raw).filter((entry): entry is [string, number] => typeof entry[1] === 'number'),
   )

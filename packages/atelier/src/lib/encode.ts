@@ -1,4 +1,4 @@
-import { isRecord } from './json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 
 /**
  * A knob's value. The manifest is one level deep — its root is the thing being
@@ -41,12 +41,12 @@ function scopeFrom(raw: Record<string, unknown>): Record<string, ScalarValue> {
 }
 
 export function parseValues(raw: unknown): Values {
-  if (!isRecord(raw)) return {}
+  if (!isObject(raw)) return {}
 
   const values: Values = {}
   for (const [key, value] of Object.entries(raw)) {
     if (isScalar(value)) values[key] = value
-    else if (isRecord(value)) values[key] = scopeFrom(value)
+    else if (isObject(value)) values[key] = scopeFrom(value)
   }
   return values
 }

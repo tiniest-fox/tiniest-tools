@@ -23,7 +23,7 @@
 import { fork, type ChildProcess } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isRecord } from './json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import { hostRoot } from './paths.ts'
 
 /**
@@ -84,7 +84,7 @@ export function report(message: ExportReport): Promise<void> {
 }
 
 function parseReport(raw: unknown): ExportReport | null {
-  if (!isRecord(raw)) return null
+  if (!isObject(raw)) return null
   if (raw['ok'] === false) {
     return typeof raw['error'] === 'string' ? { ok: false, error: raw['error'] } : null
   }

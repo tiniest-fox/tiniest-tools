@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { isRecord } from './json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import { portFor } from './port.ts'
 
 /**
@@ -99,7 +99,7 @@ async function probe(port: number, dir: string): Promise<string | null> {
     .then((res) => (res.ok ? res.json() : null))
     .catch(() => null)
 
-  if (!isRecord(answer) || answer['atelier'] !== true) return null
+  if (!isObject(answer) || answer['atelier'] !== true) return null
   // `fs.realpathSync` on both sides, because a repo reached through a symlink
   // would otherwise fail to match itself.
   return sameDir(answer['dir'], dir) ? url : null
@@ -108,7 +108,7 @@ async function probe(port: number, dir: string): Promise<string | null> {
 function portFrom(file: string): number | null {
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-    if (!isRecord(parsed)) return null
+    if (!isObject(parsed)) return null
     const port = parsed['port']
     return typeof port === 'number' && port > 0 ? port : null
   } catch {

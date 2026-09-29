@@ -1,5 +1,6 @@
 import type { Controls, Meta, Primitive, SpecimenDeclarations, Values } from './controls'
 import type { Anchor, Placed, PinRead } from './pin'
+import { isRecord } from './json'
 
 /**
  * The chrome ↔ frame protocol, in one place.
@@ -124,10 +125,6 @@ export type AtelierMessage =
    * chrome can match answers to pins without either side inventing an id.
    */
   | { type: 'atelier:placed'; designId: string; placed: Placed[] }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 /**
  * A message, or null for anything else on the wire — a browser extension, a dev

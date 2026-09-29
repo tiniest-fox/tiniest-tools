@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { messageOf } from '@tiniestfox/kit/errors'
-import { isRecord } from './json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import { hostRoot } from './paths.ts'
 
 /**
@@ -115,7 +115,7 @@ export type UserConfig = {
 
 /** Every string-valued entry, and nothing else. Both fields are paths. */
 function stringMap(raw: unknown): Record<string, string> {
-  if (!isRecord(raw)) return {}
+  if (!isObject(raw)) return {}
   return Object.fromEntries(
     Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
   )
@@ -133,7 +133,7 @@ export function readUserConfig(dir: string): UserConfig {
     throw new Error(`could not parse ${file}: ${messageOf(err)}`, { cause: err })
   }
 
-  if (!isRecord(parsed)) throw new Error(`${file} must contain a JSON object`)
+  if (!isObject(parsed)) throw new Error(`${file} must contain a JSON object`)
   const css = parsed['css']
   return {
     alias: stringMap(parsed['alias']),
@@ -151,7 +151,7 @@ function stringList(raw: unknown): string[] {
 /** Strings only, and an empty `include` is the same as having said nothing. */
 function readCatalogue(raw: unknown, file: string): CatalogueConfig | null {
   if (raw === undefined) return null
-  if (!isRecord(raw)) throw new Error(`${file}: "catalogue" must be an object`)
+  if (!isObject(raw)) throw new Error(`${file}: "catalogue" must be an object`)
   const include = stringList(raw['include'])
   if (include.length === 0)
     throw new Error(`${file}: "catalogue" needs at least one "include" path`)
@@ -178,7 +178,7 @@ function readCatalogue(raw: unknown, file: string): CatalogueConfig | null {
  */
 function readRemote(raw: unknown, file: string): RemoteConfig | null {
   if (raw === undefined) return null
-  if (!isRecord(raw)) throw new Error(`${file}: "remoteComponent" must be an object`)
+  if (!isObject(raw)) throw new Error(`${file}: "remoteComponent" must be an object`)
   const port = raw['port']
   if (port !== undefined && (typeof port !== 'string' || port.trim() === ''))
     throw new Error(

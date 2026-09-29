@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { filesUnder, syncSkill, syncTree } from '@tiniestfox/kit/skill'
-import { isRecord } from '../lib/json.ts'
+import { isObject } from '@tiniestfox/kit/json'
 import { atelierDir, DIR, PROOF, TEMPLATES } from '../lib/paths.ts'
 
 const HOUSE = 'HOUSE.md'
@@ -274,7 +274,7 @@ function warnTsconfig(root: string, notes: string[]): void {
   } catch {
     return
   }
-  if (!isRecord(parsed)) return
+  if (!isObject(parsed)) return
 
   if (stringList(parsed['exclude']).some((e) => e.includes(DIR))) return
 
