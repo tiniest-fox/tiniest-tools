@@ -6,6 +6,7 @@ import { exporter } from '../lib/exporter.ts'
 import { readUserConfig, type HostAddress } from '../lib/hostConfig.ts'
 import type { HostStatus } from '../lib/hostServer.ts'
 import { galleries } from './galleries.ts'
+import { launch } from './manifest.ts'
 import { discover, requireAtelierDir } from '../lib/paths.ts'
 import { portFor } from '../lib/port.ts'
 import { clearRunning, findRunning, noteRunning } from '../lib/running.ts'
@@ -33,7 +34,7 @@ function lazyBrowser(): { get: () => Promise<Browser>; close: () => Promise<void
   let pending: Promise<Browser> | null = null
   return {
     get() {
-      pending ??= import('playwright').then(({ chromium }) => chromium.launch())
+      pending ??= launch()
       return pending
     },
     async close() {
