@@ -1,2 +1,12 @@
 # dogfooding: `walkdown init` writes a copy of the skill it ships
 .claude/skills/walkdown
+
+# atelier — derived, regenerated on demand
+.atelier/**/.shots/
+.atelier/.exports/
+.atelier/.cache/
+.atelier/.log
+# shipped examples, rewritten by every atelier command
+.atelier/**/example-*/
+# spot checks — thrown away, not kept
+.atelier/proof/

@@ -12,10 +12,9 @@ dist/
 .orkestra/.local/
 .orkestra/records/
 
-# atelier, at the root and in every package with a .atelier/ of its own. Each pattern is
-# here twice: `atelier init` looks for the plain line and appends it when it is missing, and
-# a pattern with a slash in it matches only beside this file, so the `**/` one is what
-# reaches the packages.
+# atelier, for the root's .atelier/. `atelier init` writes these lines beside every .atelier/
+# and appends any that are missing, so a package with its own .atelier/ carries the same
+# block in its own .gitignore.
 #
 # The studies are committed: they are the record of how something was decided, and shipped
 # code cites them by path. What stays out is everything that is not that argument.
@@ -24,19 +23,13 @@ dist/
 # a diff nobody can read and evidence of nothing. saved/ stays: the JSON is the decision,
 # and the PNG beside it is the picture of the state that was approved.
 .atelier/**/.shots/
-**/.atelier/**/.shots/
 .atelier/.exports/
-**/.atelier/.exports/
 .atelier/.cache/
-**/.atelier/.cache/
 .atelier/.log
-**/.atelier/.log
 # shipped examples, rewritten by every atelier command
 .atelier/**/example-*/
-**/.atelier/**/example-*/
 # spot checks — thrown away, not kept
 .atelier/proof/
-**/.atelier/proof/
 
 # playwright cli sessions — snapshots, console logs, screenshots
 .playwright-cli/
