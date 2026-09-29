@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react'
 import type { Alias, InlineConfig } from 'vite'
 import { readUserConfig, type UserConfig } from '../lib/hostConfig.ts'
 import type { HostServer } from '../lib/hostServer.ts'
-import { APP_ROOT, hostRoot, PKG_ROOT, type Round } from '../lib/paths.ts'
+import { APP_ROOT, hostRoot, KIT_ROOT, PKG_ROOT, type Round } from '../lib/paths.ts'
 import {
   atelierPlugin,
   hostModulesPlugin,
@@ -237,6 +237,8 @@ export function createViteConfig({
         // `../../atelier` today, `../../../atelier` once rounds are a directory.
         // The relative form keeps working; this is an addition, not a swap.
         { find: /^atelier$/, replacement: path.join(dir, 'atelier.ts') },
+        // `app/` imports the kit by name; see `KIT_ROOT` for why that needs saying here.
+        { find: /^@tiniestfox\/kit\/(.*)$/, replacement: `${KIT_ROOT}/$1` },
         ...userAlias,
         ...reactAlias(),
       ],
@@ -265,7 +267,7 @@ export function createViteConfig({
       hmr: { overlay: false },
       fs: {
         // Designs, the harness, and the package's node_modules all sit outside root.
-        allow: [APP_ROOT, PKG_ROOT, dir, hostRoot(dir)],
+        allow: [APP_ROOT, PKG_ROOT, KIT_ROOT, dir, hostRoot(dir)],
       },
     },
     optimizeDeps: {

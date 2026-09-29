@@ -1,6 +1,6 @@
 import type { Controls, Meta, Primitive, SpecimenDeclarations, Values } from './controls'
 import type { Anchor, Placed, PinRead } from './pin'
-import { isRecord } from './json'
+import { isObject } from '@tiniestfox/kit/json'
 
 /**
  * The chrome ↔ frame protocol, in one place.
@@ -135,7 +135,7 @@ export type AtelierMessage =
  * whatever no longer matches the manifest downstream of here anyway.
  */
 export function parseMessage(data: unknown): AtelierMessage | null {
-  if (!isRecord(data)) return null
+  if (!isObject(data)) return null
 
   const type = data['type']
   const designId = typeof data['designId'] === 'string' ? data['designId'] : null
@@ -150,7 +150,7 @@ export function parseMessage(data: unknown): AtelierMessage | null {
 
     case 'atelier:values': {
       const values = data['values']
-      return isRecord(values) ? { type, designId, values: values as Values } : null
+      return isObject(values) ? { type, designId, values: values as Values } : null
     }
 
     case 'atelier:set': {
@@ -167,13 +167,13 @@ export function parseMessage(data: unknown): AtelierMessage | null {
       const controls = data['controls']
       const meta = data['meta']
       const specimens = data['specimens']
-      return isRecord(controls) && isRecord(meta)
+      return isObject(controls) && isObject(meta)
         ? {
             type,
             designId,
             controls: controls as Controls,
             meta,
-            ...(isRecord(specimens)
+            ...(isObject(specimens)
               ? { specimens: specimens as SpecimenDeclarations }
               : /* A design that produces exactly itself declares no set at all,
                    and `specimensOf` reads undefined as that. An empty object
@@ -251,7 +251,7 @@ export function parseMessage(data: unknown): AtelierMessage | null {
       const pin = data['pin']
       // Checked as far as being an object, like `values` and `controls` above and
       // for the same reason: this bundle built it a moment ago.
-      return { type, designId, pin: isRecord(pin) ? (pin as PinRead) : null }
+      return { type, designId, pin: isObject(pin) ? (pin as PinRead) : null }
     }
 
     default:

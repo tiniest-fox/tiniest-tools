@@ -1,4 +1,4 @@
-import { isRecord } from './json'
+import { isObject } from '@tiniestfox/kit/json'
 import type { Values } from './controls'
 
 /**
@@ -42,13 +42,13 @@ export type Exported = {
 
 function read(): Exported | null {
   const raw = (window as { __atelierExport?: unknown }).__atelierExport
-  if (!isRecord(raw)) return null
+  if (!isObject(raw)) return null
 
   const values: Record<string, Values> = {}
   const bag = raw['values']
-  if (isRecord(bag)) {
+  if (isObject(bag)) {
     for (const [id, entry] of Object.entries(bag)) {
-      if (isRecord(entry)) values[id] = entry as Values
+      if (isObject(entry)) values[id] = entry as Values
     }
   }
 
@@ -56,7 +56,7 @@ function read(): Exported | null {
   const list = raw['notes']
   if (Array.isArray(list)) {
     for (const entry of list) {
-      if (!isRecord(entry)) continue
+      if (!isObject(entry)) continue
       const text = entry['text']
       const index = entry['index']
       if (typeof text !== 'string' || typeof index !== 'number') continue
@@ -66,7 +66,7 @@ function read(): Exported | null {
         text,
         day: typeof entry['day'] === 'string' ? entry['day'] : null,
         addressed:
-          isRecord(done) && typeof done['day'] === 'string'
+          isObject(done) && typeof done['day'] === 'string'
             ? { by: done['by'] === 'agent' ? 'agent' : 'you', day: done['day'] }
             : null,
       })

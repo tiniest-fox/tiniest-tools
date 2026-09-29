@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { answerFrom, runExport, type ExportAnswer, type ExportChoice } from './exporting'
-import { isRecord } from './json'
+import { isObject } from '@tiniestfox/kit/json'
 import { PREFIX } from './state'
 
 /**
@@ -37,7 +37,7 @@ const STRANDED =
   'The page was reloaded while this export was running, so its result never arrived here. If it finished, the file is in .atelier/.exports/ — export again to see it here.'
 
 function targetFrom(raw: unknown): HeldTarget | null {
-  if (!isRecord(raw)) return null
+  if (!isObject(raw)) return null
   const { ref, title, sub } = raw
   if (typeof ref !== 'string' || typeof title !== 'string' || typeof sub !== 'string') return null
   return { ref, title, sub }
@@ -48,11 +48,11 @@ function read(): Held | null {
     const raw = localStorage.getItem(KEY)
     if (raw === null) return null
     const stored: unknown = JSON.parse(raw)
-    if (!isRecord(stored)) return null
+    if (!isObject(stored)) return null
     const target = targetFrom(stored['target'])
     if (target === null) return null
     if (stored['at'] === 'waiting') return { at: 'failed', target, error: STRANDED }
-    if (stored['at'] === 'done' && isRecord(stored['answer'])) {
+    if (stored['at'] === 'done' && isObject(stored['answer'])) {
       return { at: 'done', target, answer: answerFrom(stored['answer']) }
     }
     if (stored['at'] === 'failed' && typeof stored['error'] === 'string') {

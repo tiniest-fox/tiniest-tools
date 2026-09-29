@@ -1,6 +1,6 @@
 import type { Values } from './controls'
 import { exported } from './exported'
-import { isRecord } from './json'
+import { isObject } from '@tiniestfox/kit/json'
 
 /**
  * The namespace every key this gallery stores sits under, shared so that
@@ -120,8 +120,8 @@ export function loadPrefs(fallback: Prefs): Prefs {
     // Read field by field rather than cast: this is localStorage, which the user
     // can edit, and half of these end up as CSS lengths.
     const stored: unknown = JSON.parse(raw)
-    if (!isRecord(stored)) return fallback
-    const tweaks = isRecord(stored['tweaks']) ? stored['tweaks'] : {}
+    if (!isObject(stored)) return fallback
+    const tweaks = isObject(stored['tweaks']) ? stored['tweaks'] : {}
     return {
       viewport: finite(stored['viewport'], fallback.viewport),
       zoom: finite(stored['zoom'], fallback.zoom),

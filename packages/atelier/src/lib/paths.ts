@@ -7,6 +7,20 @@ export const APP_ROOT = path.join(PKG_ROOT, 'app')
 export const TEMPLATES = path.join(PKG_ROOT, 'templates')
 
 /**
+ * Where `app/` finds `@tiniestfox/kit`, which Vite resolves through an alias because `app/`
+ * is compiled inside the host repository, where the kit is not installed. A checkout has it
+ * linked into `node_modules`, and its source is what to serve, so an edit to the kit shows
+ * on reload. A published package does not have it, and serves what `kit-vendor` compiled
+ * into `dist/kit/`.
+ */
+function kitRoot(): string {
+  const linked = path.join(PKG_ROOT, 'node_modules', '@tiniestfox', 'kit', 'src')
+  return fs.existsSync(linked) ? fs.realpathSync(linked) : path.join(PKG_ROOT, 'dist', 'kit')
+}
+
+export const KIT_ROOT = kitRoot()
+
+/**
  * Runtime the harness owns and a design imports, resolved by src/vite/plugin.ts
  * rather than imported by anything: `JSX_SHIM` stands in for `react/jsx-runtime`
  * in host-repo files, and the other three are what a design's `atelier` import

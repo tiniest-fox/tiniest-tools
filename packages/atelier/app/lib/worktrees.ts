@@ -1,5 +1,5 @@
 import { exported } from './exported'
-import { isRecord } from './json'
+import { isObject } from '@tiniestfox/kit/json'
 
 /**
  * The other checkouts of this repository, as the chrome sees them.
@@ -41,12 +41,12 @@ export type Worktree = {
 }
 
 function parse(raw: unknown): Worktree[] {
-  if (!isRecord(raw)) return []
+  if (!isObject(raw)) return []
   const list = raw['worktrees']
   if (!Array.isArray(list)) return []
 
   return list.flatMap((entry: unknown) => {
-    if (!isRecord(entry)) return []
+    if (!isObject(entry)) return []
     const root = entry['root']
     const branch = entry['branch']
     if (typeof root !== 'string' || typeof branch !== 'string') return []

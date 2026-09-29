@@ -1,5 +1,5 @@
 import { exported } from './exported'
-import { isRecord } from './json'
+import { isObject } from '@tiniestfox/kit/json'
 import type { Anchor } from './pin'
 
 /*
@@ -31,7 +31,7 @@ export type Note = {
 }
 
 function parseNote(value: unknown): Note | null {
-  if (!isRecord(value)) return null
+  if (!isObject(value)) return null
   const index = value['index']
   const text = value['text']
   if (typeof index !== 'number' || typeof text !== 'string') return null
@@ -42,13 +42,13 @@ function parseNote(value: unknown): Note | null {
     text,
     day: typeof value['day'] === 'string' ? value['day'] : null,
     addressed:
-      isRecord(addressed) && typeof addressed['day'] === 'string'
+      isObject(addressed) && typeof addressed['day'] === 'string'
         ? { by: addressed['by'] === 'agent' ? 'agent' : 'you', day: addressed['day'] }
         : null,
     // Checked as far as being an object. `placeAnchor` refuses a path that leads
     // nowhere rather than trusting the shape, so a malformed one reads as an orphan
     // — which is the honest answer for an anchor nobody can follow.
-    anchor: isRecord(value['anchor']) ? (value['anchor'] as unknown as Anchor) : null,
+    anchor: isObject(value['anchor']) ? (value['anchor'] as unknown as Anchor) : null,
     pinnedOn: typeof value['pinnedOn'] === 'string' ? value['pinnedOn'] : null,
     specimen: typeof value['specimen'] === 'string' ? value['specimen'] : null,
   }
@@ -87,7 +87,7 @@ export async function fetchNotes(designId: string): Promise<Note[]> {
     body: JSON.stringify({ designId }),
   })
   const body: unknown = await res.json()
-  if (!isRecord(body) || body['ok'] !== true || !Array.isArray(body['notes'])) return []
+  if (!isObject(body) || body['ok'] !== true || !Array.isArray(body['notes'])) return []
   return body['notes'].map(parseNote).filter((note): note is Note => note !== null)
 }
 
@@ -110,7 +110,7 @@ export async function markAddressed(
       body: JSON.stringify({ designId, index, addressed, by: 'you' }),
     })
     const body: unknown = await res.json()
-    return isRecord(body) && body['ok'] === true
+    return isObject(body) && body['ok'] === true
   } catch {
     /* no dev server — an export has no round to write into */
     return false

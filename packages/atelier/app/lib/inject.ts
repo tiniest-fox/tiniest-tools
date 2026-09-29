@@ -30,7 +30,7 @@
 import { memo } from 'react'
 import { Children, cloneElement, createElement, isValidElement } from 'react'
 import type { ComponentType, CSSProperties, ReactElement, ReactNode } from 'react'
-import { isRecord } from './json'
+import { isObject } from '@tiniestfox/kit/json'
 
 export type ElementProps = Record<string, unknown>
 export type Tree = ReactElement<ElementProps>
@@ -111,7 +111,7 @@ function flatten(children: unknown): string {
       for (const child of node) walk(child)
       return
     }
-    if (isRecord(node)) walk(isRecord(node['props']) ? node['props']['children'] : undefined)
+    if (isObject(node)) walk(isObject(node['props']) ? node['props']['children'] : undefined)
   }
   walk(children)
   return parts.join(' ').replace(/\s+/gu, ' ').trim()
@@ -145,7 +145,7 @@ export function inside(fn: (tree: Tree, props: ElementProps) => ReactNode): Deco
 }
 
 const isDecoration = (value: unknown): value is Decoration =>
-  isRecord(value) && (value['kind'] === 'around' || value['kind'] === 'inside')
+  isObject(value) && (value['kind'] === 'around' || value['kind'] === 'inside')
 
 /** Turn a decoration into the replacement function the slot machinery expects. */
 function fromDecoration(target: unknown, decoration: Decoration): Replacement {
@@ -175,7 +175,7 @@ export function where(predicate: (el: Tree) => boolean): { predicate: (el: Tree)
 const childrenOf = (el: Tree): ReactNode[] => Children.toArray(el.props['children'] as ReactNode)
 
 function matches(el: Tree, matcher: Matcher): boolean {
-  if (isRecord(matcher) && typeof matcher['predicate'] === 'function') {
+  if (isObject(matcher) && typeof matcher['predicate'] === 'function') {
     return (matcher['predicate'] as (candidate: Tree) => boolean)(el)
   }
   return el.type === matcher
@@ -322,7 +322,7 @@ export function inject(entries: readonly Entry[]): void {
 }
 
 const isCondition = (value: unknown): value is Condition =>
-  isRecord(value) && typeof value['test'] === 'function' && typeof value['label'] === 'string'
+  isObject(value) && typeof value['test'] === 'function' && typeof value['label'] === 'string'
 
 function stabilise(index: number, target: unknown, replacement: unknown): unknown {
   const fn = isDecoration(replacement)
@@ -351,7 +351,7 @@ function stabilise(index: number, target: unknown, replacement: unknown): unknow
 
 const isClassComponent = (fn: unknown): boolean =>
   typeof fn === 'function' &&
-  isRecord((fn as { prototype?: unknown }).prototype) &&
+  isObject((fn as { prototype?: unknown }).prototype) &&
   (fn as { prototype: Record<string, unknown> }).prototype['isReactComponent'] !== undefined
 
 /* ── matching ───────────────────────────────────────────────────────────── */
@@ -363,7 +363,7 @@ export function labelOf(type: unknown): string {
     const fn = type as { displayName?: string; name?: string }
     return fn.displayName ?? fn.name ?? 'anonymous'
   }
-  if (isRecord(type)) {
+  if (isObject(type)) {
     if (type['$$typeof'] === MEMO) return `memo(${labelOf(type['type'])})`
     if (type['$$typeof'] === FORWARD_REF) return `forwardRef(${labelOf(type['render'])})`
   }
@@ -405,7 +405,7 @@ function rewrap(wrapper: Record<string, unknown>, replacement: unknown): unknown
     byReplacement = new WeakMap()
     rewrapped.set(wrapper, byReplacement)
   }
-  if (!isRecord(replacement) && typeof replacement !== 'function') return replacement
+  if (!isObject(replacement) && typeof replacement !== 'function') return replacement
   const key = replacement as object
   const hit = byReplacement.get(key)
   if (hit !== undefined) return hit
@@ -422,7 +422,7 @@ function throughWrapper(wrapper: Record<string, unknown>): Rule[] | undefined {
   const kind = wrapper['$$typeof']
   if (kind !== MEMO && kind !== FORWARD_REF) return undefined
   const inner = kind === MEMO ? wrapper['type'] : wrapper['render']
-  return identity.get(inner) ?? (isRecord(inner) ? throughWrapper(inner) : undefined)
+  return identity.get(inner) ?? (isObject(inner) ? throughWrapper(inner) : undefined)
 }
 
 const passes = (rule: Rule, type: unknown, props: ElementProps): boolean =>
@@ -437,13 +437,13 @@ const passes = (rule: Rule, type: unknown, props: ElementProps): boolean =>
  */
 export function resolve(type: unknown, props: unknown): unknown {
   if (identity.size === 0 && named.length === 0) return type
-  const elementProps: ElementProps = isRecord(props) ? props : {}
+  const elementProps: ElementProps = isObject(props) ? props : {}
 
   for (const rule of identity.get(type) ?? []) {
     if (passes(rule, type, elementProps)) return take(rule, rule.to)
   }
 
-  if (isRecord(type)) {
+  if (isObject(type)) {
     for (const rule of throughWrapper(type) ?? []) {
       if (!passes(rule, type, elementProps)) continue
       pierced.set(labelOf(type), rule.label)

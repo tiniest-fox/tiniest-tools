@@ -13,7 +13,7 @@ import { loaders } from 'virtual:atelier-manifest'
 import { loadEntry } from './lib/catalogue'
 import { declareAll, declaring } from './lib/declare'
 import { CATALOGUE } from './lib/frameUrl'
-import { isRecord } from './lib/json'
+import { isObject } from '@tiniestfox/kit/json'
 import {
   frameOf,
   propsOf,
@@ -317,7 +317,7 @@ async function explain(id: string, fallback: string): Promise<string> {
     const answer: unknown = await fetch(`/__atelier/why?d=${encodeURIComponent(id)}`).then((res) =>
       res.ok ? res.json() : null,
     )
-    if (isRecord(answer) && typeof answer['reason'] === 'string') return answer['reason']
+    if (isObject(answer) && typeof answer['reason'] === 'string') return answer['reason']
   } catch {
     // No server, or one answering something else. Say what we already knew.
   }
@@ -755,7 +755,7 @@ function Frame() {
      * that would drift the first time an option shape changes.
      */
     ;(window as { __atelierResolve?: unknown }).__atelierResolve = (raw: unknown) =>
-      propsOf(loaded.controls, reconcile(loaded.controls, isRecord(raw) ? (raw as Values) : {}))
+      propsOf(loaded.controls, reconcile(loaded.controls, isObject(raw) ? (raw as Values) : {}))
     /*
      * The resolved frame, for `atelier shot`, which has to know whether it is
      * photographing a page or a widget before it decides how big the picture is.

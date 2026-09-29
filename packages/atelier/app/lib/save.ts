@@ -1,5 +1,5 @@
 import type { Values } from './controls'
-import { isRecord } from './json'
+import { isObject } from '@tiniestfox/kit/json'
 
 /**
  * Writes one design's values to its `saved/<design>.json`, and says where.
@@ -20,8 +20,8 @@ export async function saveValues(
     body: JSON.stringify({ designId, values }),
   })
   const body: unknown = await res.json().catch(() => null)
-  if (!isRecord(body) || body['ok'] !== true) {
-    const error = isRecord(body) && typeof body['error'] === 'string' ? body['error'] : null
+  if (!isObject(body) || body['ok'] !== true) {
+    const error = isObject(body) && typeof body['error'] === 'string' ? body['error'] : null
     throw new Error(error ?? 'save failed')
   }
   return {

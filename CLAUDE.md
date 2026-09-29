@@ -6,7 +6,7 @@ changing anything inside a package, and follow it. This file is what holds every
 
 | package | what it is |
 |---|---|
-| `packages/kit` | what every tool shares: its command line, argv, errors, the plain-object guard, package root, skill install, browser launch, and the tsconfig and lint bases — reach for it before writing one of those again |
+| `packages/kit` | what every tool shares: its command line and help, argv, errors, the plain-object guard, data URLs, package root, skill install, browser launch, the in-page measuring both tools stand on (`dom`), and the tsconfig, lint and format configs — reach for it before writing one of those again |
 | `packages/atelier` | design harness: an agent writes screen variants, a person tweaks them live |
 | `packages/walkdown` | walks a merged change from its headline down to the hunks it touched |
 
@@ -26,7 +26,9 @@ changing anything inside a package, and follow it. This file is what holds every
   `node_modules`, so it still strips the types. The kit exports its `src/*.ts` as it is.
 - **The kit is never published.** A tool's `build` runs `kit-vendor`, which compiles the kit
   into that tool's `dist/kit/` and points `dist/`'s imports at it, so a published tool
-  carries it. The kit is a dev dependency for that reason.
+  carries it. The kit is a dev dependency for that reason. atelier's `app/` is compiled by Vite
+  in the host repository, so it reaches the kit through an alias: the kit's source in a
+  checkout, `dist/kit/` in a published package.
 - **Each tool's skill is installed at the root** by `pnpm skills`, so a session started
   here finds it. They are generated and ignored; change a skill in its package's
   `templates/`. The root's `.atelier/` holds studies that belong to no one package; a

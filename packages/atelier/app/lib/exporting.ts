@@ -1,5 +1,5 @@
 import type { Values } from './controls'
-import { isRecord } from './json'
+import { isObject } from '@tiniestfox/kit/json'
 
 /**
  * The dev server's export routes, as the chrome asks them.
@@ -65,7 +65,7 @@ async function ask(route: string, body: unknown): Promise<Record<string, unknown
     body: JSON.stringify(body),
   }).then((res) => res.json().catch(() => null))
 
-  if (!isRecord(answer)) throw new Error('the gallery answered with something unreadable')
+  if (!isObject(answer)) throw new Error('the gallery answered with something unreadable')
   if (answer['ok'] !== true) {
     const said = answer['error']
     throw new Error(typeof said === 'string' ? said : `${route} failed`)

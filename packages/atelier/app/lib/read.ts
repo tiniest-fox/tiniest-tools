@@ -1,3 +1,12 @@
+import {
+  above,
+  clipKind,
+  clipsOverflow,
+  inViewport,
+  opacityThrough,
+  paints,
+  textNodesIn,
+} from '@tiniestfox/kit/dom'
 import { blend, contrast, hexOf, parseComputed, type Rgba } from './colour'
 import {
   frameOf,
@@ -506,37 +515,6 @@ function pairOf(group: TextRead[], a: string, b: string): Coding | null {
 }
 
 /**
- * Every text node under here that a person could read.
- *
- * Text nodes rather than elements, because that is the unit the question is about
- * — "3 text nodes, none clipped" over a field is its label, its value and its
- * hint, and the four wrapper divs holding them are not three more things to look
- * at. Blank nodes go, which also correctly drops the `&nbsp;` reserve spacer a
- * design uses to hold a line open.
- */
-function textNodesIn(root: Element): Text[] {
-  const found: Text[] = []
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      if (node.textContent === null || node.textContent.trim() === '') {
-        return NodeFilter.FILTER_REJECT
-      }
-      const parent = node.parentElement
-      if (parent === null) return NodeFilter.FILTER_REJECT
-      const tag = parent.localName
-      if (tag === 'script' || tag === 'style' || tag === 'template') return NodeFilter.FILTER_REJECT
-      return NodeFilter.FILTER_ACCEPT
-    },
-  })
-  let node = walker.nextNode()
-  while (node !== null) {
-    found.push(node as Text)
-    node = walker.nextNode()
-  }
-  return found
-}
-
-/**
  * Whatever `--css` asked for, off one element.
  *
  * `getPropertyValue` rather than index access: it takes the hyphenated name people
@@ -708,15 +686,6 @@ function opacityFrom(chain: Element[], i: number): number {
   return value
 }
 
-/** The product of every opacity between this element and the root, inclusive. */
-function opacityThrough(el: Element): number {
-  let value = 1
-  for (let node: Element | null = el; node !== null; node = node.parentElement) {
-    value *= Number(getComputedStyle(node).opacity)
-  }
-  return value
-}
-
 /**
  * The colour stops of a gradient, in the order they are written.
  *
@@ -765,31 +734,19 @@ function gradientStops(image: string): Rgba[] {
 function clippingOf(el: Element): Clipped | null {
   const container = scrollParent(el)
   if (container === null) return null
-  const style = getComputedStyle(container)
 
   const overX = container.scrollWidth - container.clientWidth
   const overY = container.scrollHeight - container.clientHeight
   const axis = overX > 1 ? 'x' : overY > 1 ? 'y' : null
   if (axis === null) return null
 
-  const clamp = style.getPropertyValue('-webkit-line-clamp') || style.getPropertyValue('line-clamp')
-  const scrolls = /auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)
-  const kind =
-    style.textOverflow === 'ellipsis'
-      ? 'ellipsis'
-      : clamp !== '' && clamp !== 'none'
-        ? 'clamp'
-        : scrolls
-          ? 'scroll'
-          : 'hidden'
-
-  return { axis, by: axis === 'x' ? overX : overY, kind }
+  return { axis, by: axis === 'x' ? overX : overY, kind: clipKind(container, axis) }
 }
 
+/** The nearest element, from `el` outward, that cuts off what overflows it. */
 function scrollParent(el: Element): Element | null {
   for (let node: Element | null = el; node !== null; node = node.parentElement) {
-    const style = getComputedStyle(node)
-    if (`${style.overflowX}${style.overflowY}`.replace(/visible/g, '') !== '') return node
+    if (clipsOverflow(node)) return node
   }
   return null
 }
@@ -830,13 +787,10 @@ function occlusionOf(
     if (!inViewport(rect)) continue
     const x = rect.left + rect.width / 2
     const y = rect.top + rect.height / 2
-    for (const hit of document.elementsFromPoint(x, y)) {
-      if (hit === el || el.contains(hit) || hit.contains(el)) break
-      if (!paints(hit)) continue
-      covered++
-      by = describeElement(hit)
-      break
-    }
+    const over = above(el, x, y).find(paints)
+    if (over === undefined) continue
+    covered++
+    by = describeElement(over)
   }
 
   if (covered === 0) return null
@@ -847,18 +801,6 @@ function occlusionOf(
   })
   return { by, lines: `${covered}/${total}` }
 }
-
-/** Does this element put anything on screen, or is it only catching clicks? */
-function paints(el: Element): boolean {
-  const style = getComputedStyle(el)
-  if (Number(style.opacity) === 0 || style.visibility === 'hidden') return false
-  if (style.backgroundImage !== 'none' && style.backgroundImage !== '') return true
-  const colour = parseComputed(style.backgroundColor)
-  return colour !== null && colour[3] > 0
-}
-
-const inViewport = (r: DOMRect): boolean =>
-  r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight
 
 /**
  * An element in a few characters — `button[submit]`, `div.row`, `span`.

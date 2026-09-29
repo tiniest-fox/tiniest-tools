@@ -61,7 +61,7 @@ import { Notes } from './ui/Notes'
 import { Spine } from './ui/Spine'
 import { pinLine, type Anchor, type Pinned, type PinRead } from './lib/pin'
 import { fetchNotes, markAddressed, type Note } from './lib/notes'
-import { isRecord } from './lib/json'
+import { isObject } from '@tiniestfox/kit/json'
 
 /** .at-stage padding (28px) plus the surface border (1px), both sides. */
 const STAGE_INSET = 58
@@ -1246,9 +1246,9 @@ function App() {
     })
       .then(async (res) => {
         const body: unknown = await res.json()
-        if (!isRecord(body) || body['ok'] !== true) {
+        if (!isObject(body) || body['ok'] !== true) {
           throw new Error(
-            isRecord(body) && typeof body['error'] === 'string'
+            isObject(body) && typeof body['error'] === 'string'
               ? body['error']
               : 'the pass was not written',
           )
