@@ -2,35 +2,51 @@ import path from 'node:path'
 import type { AuditReport } from '../audit/audit.ts'
 import { auditPage } from '../audit/audit.ts'
 import { DEFECT_KINDS, DEFECT_MEANING } from '../audit/defects.ts'
-import { asString, parseArgs } from '@tiniestfox/kit/args'
+import { asBoolean, asString, parseArgs } from '@tiniestfox/kit/args'
+import {
+  type Diagnostic,
+  diagnostics,
+  fields,
+  heading,
+  json,
+  page,
+  section,
+  summary,
+} from '@tiniestfox/kit/report'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { buildView } from '../view/model.ts'
 import { buildPage } from './build.ts'
 
-const USAGE = 'walkdown audit <record> --repo <dir> --out <dir>'
+const USAGE =
+  'audit takes the record, the repository that holds its change, and a directory for the page and its PNGs'
 
-/** The report: each kind found, its defects under it, and the figure's PNG beside each. */
+/** A defect as a warning: where on the page, what kind, and the figure's PNG under it. */
+function toDiagnostic(d: AuditReport['defects'][number], out: string): Diagnostic {
+  const figure = d.figure === null ? d.page : `${d.page} · figure ${d.figure.n} (${d.figure.type})`
+  const where = d.state === null ? figure : `${figure} · ${d.state}`
+  const shot = d.shot === null ? '' : `\n${path.join(out, path.basename(d.shot))}`
+  return { level: 'warning', where, message: `${d.kind}: ${d.detail}${shot}` }
+}
+
+/** What was walked, each defect as a warning, and what each kind found means. */
 function printReport(record: string, out: string, report: AuditReport): void {
-  const n = report.defects.length
   const figures = report.shots.filter((s) => s.state === null).length
   const states = report.shots.length - figures
-  const more = states === 0 ? '' : ` (${states} more shots under other lenses)`
-  console.log(
-    `\n${record}: ${report.pages} pages, ${figures} figures${more}, ${n === 0 ? 'no defects' : `${n} defect${n === 1 ? '' : 's'}`}`,
-  )
-  for (const kind of DEFECT_KINDS) {
-    const of = report.defects.filter((d) => d.kind === kind)
-    if (of.length === 0) continue
-    console.log(`\n${kind} — ${DEFECT_MEANING[kind]}`)
-    for (const d of of) {
-      const figure =
-        d.figure === null ? d.page : `${d.page} · figure ${d.figure.n} (${d.figure.type})`
-      const where = d.state === null ? figure : `${figure} · ${d.state}`
-      console.log(`  ${where}\n    ${d.detail}`)
-      if (d.shot !== null) console.log(`    ${path.join(out, path.basename(d.shot))}`)
-    }
-  }
-  console.log(`\nOne PNG per figure in ${out}`)
+  const found = report.defects.map((d) => toDiagnostic(d, out))
+  const kinds = DEFECT_KINDS.filter((k) => report.defects.some((d) => d.kind === k))
+  const lines = [
+    heading(
+      record,
+      `${report.pages} pages`,
+      `${figures} figures`,
+      states === 0 ? null : `${states} more shots under other lenses`,
+    ),
+  ]
+  if (found.length > 0) lines.push('', ...diagnostics(found))
+  if (kinds.length > 0)
+    lines.push(...section('kinds', [], fields(kinds.map((k) => [k, DEFECT_MEANING[k]]))))
+  lines.push('', summary(record, found, `one PNG per figure in ${out}`))
+  console.log(page(lines))
 }
 
 /**
@@ -39,7 +55,7 @@ function printReport(record: string, out: string, report: AuditReport): void {
  * browser launches.
  */
 export async function audit(argv: string[]): Promise<void> {
-  const { flags, positional } = parseArgs(argv)
+  const { flags, positional } = parseArgs(argv, { booleans: ['json'] })
   const record = positional[0]
   const repo = asString(flags['repo'])
   const out = asString(flags['out'])
@@ -51,5 +67,9 @@ export async function audit(argv: string[]): Promise<void> {
     buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files),
     path.resolve(out),
   )
+  if (asBoolean(flags['json'])) {
+    console.log(json({ record, out, ...report }))
+    return
+  }
   printReport(record, out, report)
 }

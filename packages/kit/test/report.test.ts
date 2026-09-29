@@ -17,7 +17,7 @@ import {
 
 describe('layout', () => {
   it('prints a page a blank line down and two spaces in, keeping blank lines blank', () => {
-    assert.equal(page(['a', '', 'b']), '\n  a\n\n  b\n')
+    assert.equal(page(['a', '', 'b']), '\n  a\n\n  b')
   })
 
   it('heads a section with what it is, and sets its body in', () => {

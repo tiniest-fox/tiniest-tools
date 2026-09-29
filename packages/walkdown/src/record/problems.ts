@@ -1,3 +1,5 @@
+import type { Diagnostic } from '@tiniestfox/kit/report'
+
 /** Where a problem is: a claim file, a line in it, and the field that line holds. */
 export interface Place {
   /** Relative to the record folder, `/`-joined: `walkthrough/m.composer.md`. */
@@ -28,7 +30,13 @@ export const warning = (at: Place | null, message: string): Problem => ({
 
 /** `walkthrough/m.composer.md:42  code[1]: no hunk …` — or the message alone. */
 export function formatProblem(p: Problem): string {
-  if (p.at === null) return p.message
+  const d = toDiagnostic(p)
+  return d.where === null ? d.message : `${d.where}  ${d.message}`
+}
+
+/** A problem as every tool reports one: where is its file and line, and a field leads the message. */
+export function toDiagnostic(p: Problem): Diagnostic {
+  if (p.at === null) return { level: p.level, where: null, message: p.message }
   const field = p.at.path === '' ? '' : `${p.at.path}: `
-  return `${p.at.file}:${p.at.line}  ${field}${p.message}`
+  return { level: p.level, where: `${p.at.file}:${p.at.line}`, message: `${field}${p.message}` }
 }

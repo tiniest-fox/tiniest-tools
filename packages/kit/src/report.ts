@@ -51,9 +51,12 @@ export function indent(lines: readonly string[], by = 2): string[] {
   return lines.map((l) => (l === '' ? '' : `${pad}${l}`))
 }
 
-/** The whole report, as it is printed: a blank line, then every line two spaces in. */
+/**
+ * The whole report, for `console.log` to print: a blank line, then every line two spaces in.
+ * No newline at the end, since `console.log` adds one.
+ */
 export function page(lines: readonly string[]): string {
-  return `\n${indent(lines, INDENT.length).join('\n')}\n`
+  return `\n${indent(lines, INDENT.length).join('\n')}`
 }
 
 /** A section's heading: `title  ·  what · it · is`. */
@@ -153,7 +156,7 @@ export function summary(subject: string, found: readonly Diagnostic[], more?: st
 export const failed = (found: readonly Diagnostic[]): boolean =>
   found.some((d) => d.level === 'error')
 
-/** `--json`: the data the report was drawn from, indented, on one write. */
+/** `--json`: the data the report was drawn from, indented, for `console.log` to print. */
 export function json(value: unknown): string {
-  return `${JSON.stringify(value, null, 2)}\n`
+  return JSON.stringify(value, null, 2)
 }

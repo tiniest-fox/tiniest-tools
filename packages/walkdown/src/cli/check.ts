@@ -7,7 +7,9 @@ import { structural } from '../record/check.ts'
 import { coverage } from '../record/coverage.ts'
 import { loadRecord } from '../record/load.ts'
 import type { Problem } from '../record/problems.ts'
-import { formatProblem } from '../record/problems.ts'
+import { toDiagnostic } from '../record/problems.ts'
+import { asBoolean } from '@tiniestfox/kit/args'
+import { diagnostics, failed, json, page, summary } from '@tiniestfox/kit/report'
 
 export type Checked =
   | ({ ok: true; problems: Problem[] } & Loaded)
@@ -26,20 +28,15 @@ export function checkRecord(folder: string): Checked {
     : { ...loaded, problems }
 }
 
-/** Errors first, then warnings, one line each. `build` prints the same lines as `check`. */
+/** Errors first, then warnings, one line each. `build` and `read` print the same lines as `check`. */
 export function printProblems(problems: readonly Problem[]): void {
-  for (const p of problems.filter((q) => q.level === 'error')) {
-    console.log(`error    ${formatProblem(p)}`)
-  }
-  for (const p of problems.filter((q) => q.level === 'warning')) {
-    console.log(`warning  ${formatProblem(p)}`)
-  }
+  if (problems.length > 0) console.log(page(diagnostics(problems.map(toDiagnostic))))
 }
 
 export function check(argv: string[]): void {
-  const { flags, positional } = parseArgs(argv)
+  const { flags, positional } = parseArgs(argv, { booleans: ['json'] })
   const file = positional[0]
-  if (file === undefined) throw new UsageError('walkdown check <record> [--repo <dir>]')
+  if (file === undefined) throw new UsageError('check takes the record folder to check')
   const repo = asString(flags['repo'])
 
   const checked = checkRecord(path.resolve(file))
@@ -53,17 +50,15 @@ export function check(argv: string[]): void {
       ),
     )
   }
-
-  printProblems(problems)
-  const errors = problems.filter((p) => p.level === 'error')
-  const warnings = problems.filter((p) => p.level === 'warning')
-  if (errors.length > 0) {
-    console.log(`\n${file}: ${errors.length} error${errors.length === 1 ? '' : 's'}`)
-    process.exitCode = 1
+  const found = problems.map(toDiagnostic)
+  if (failed(found)) process.exitCode = 1
+  const covered = repo !== undefined
+  if (asBoolean(flags['json'])) {
+    console.log(json({ record: file, ok: !failed(found), covered, diagnostics: found }))
     return
   }
-  const note = repo === undefined ? ' — hunk ids and coverage not checked; pass --repo <dir>' : ''
-  console.log(
-    `${warnings.length > 0 ? '\n' : ''}${file}: ok${warnings.length > 0 ? `, ${warnings.length} warning${warnings.length === 1 ? '' : 's'}` : ''}${note}`,
-  )
+  const note =
+    covered || failed(found) ? undefined : 'hunk ids and coverage not checked; pass --repo <dir>'
+  const lines = diagnostics(found)
+  console.log(page([...lines, ...(lines.length > 0 ? [''] : []), summary(file, found, note)]))
 }
