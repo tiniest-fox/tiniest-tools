@@ -1,4 +1,4 @@
-import { asBoolean, parseArgs } from '../lib/args.ts'
+import { asBoolean, parseArgs } from '@tiniestfox/kit/args'
 import { jsonSchema, reference as generate } from '../reference/generate.ts'
 
 export function reference(argv: string[]): void {

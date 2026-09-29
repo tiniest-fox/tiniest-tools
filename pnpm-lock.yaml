@@ -95,6 +95,9 @@ importers:
       '@shikijs/themes':
         specifier: ^4.4.3
         version: 4.4.3
+      '@tiniestfox/kit':
+        specifier: workspace:*
+        version: link:../kit
       playwright:
         specifier: ~1.62.1
         version: 1.62.1

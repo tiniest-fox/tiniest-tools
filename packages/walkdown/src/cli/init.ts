@@ -1,6 +1,6 @@
-import fs from 'node:fs'
 import path from 'node:path'
-import { UsageError } from '../lib/errors.ts'
+import { syncSkill } from '@tiniestfox/kit/skill'
+import { UsageError } from '@tiniestfox/kit/errors'
 import { TEMPLATES } from '../lib/paths.ts'
 
 /*
@@ -11,47 +11,6 @@ import { TEMPLATES } from '../lib/paths.ts'
  * version and a re-run on a current copy is silent.
  */
 
-/** Every file under `dir`, as a `/`-joined path relative to it. */
-function filesUnder(dir: string, prefix = ''): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`
-    if (entry.isDirectory()) return filesUnder(path.join(dir, entry.name), rel)
-    return entry.isFile() ? [rel] : []
-  })
-}
-
-/** Writes only what differs. Returns what it touched. */
-function syncTree(sourceDir: string, destDir: string, shipped: readonly string[]): string[] {
-  const written: string[] = []
-  for (const rel of shipped) {
-    const dest = path.join(destDir, rel)
-    const next = fs.readFileSync(path.join(sourceDir, rel), 'utf8')
-    if (fs.existsSync(dest) && fs.readFileSync(dest, 'utf8') === next) continue
-    fs.mkdirSync(path.dirname(dest), { recursive: true })
-    fs.writeFileSync(dest, next)
-    written.push(rel)
-  }
-  return written
-}
-
-/*
- * A reference this package has stopped shipping is deleted rather than left behind:
- * nothing else would remove it, and a stale reference is still found by an agent reading
- * the directory. Only `references/` is swept. The top level of the skill directory is
- * somewhere a host might keep a file of its own, and deleting that is the worse failure.
- */
-function pruneReferences(destDir: string, shipped: ReadonlySet<string>): string[] {
-  const dir = path.join(destDir, 'references')
-  if (!fs.existsSync(dir)) return []
-  const gone: string[] = []
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isFile() || shipped.has(`references/${entry.name}`)) continue
-    fs.rmSync(path.join(dir, entry.name))
-    gone.push(`references/${entry.name}`)
-  }
-  return gone
-}
-
 export interface InitResult {
   readonly dir: string
   readonly written: readonly string[]
@@ -59,11 +18,7 @@ export interface InitResult {
 }
 
 export function writeSkill(dir: string): InitResult {
-  const sourceDir = path.join(TEMPLATES, 'skill')
-  const shipped = filesUnder(sourceDir)
-  const written = syncTree(sourceDir, dir, shipped)
-  const removed = pruneReferences(dir, new Set(shipped))
-  return { dir, written, removed }
+  return { dir, ...syncSkill(path.join(TEMPLATES, 'skill'), dir) }
 }
 
 export function init(argv: string[]): void {

@@ -35,6 +35,7 @@
     "prepublishOnly": "pnpm verify"
   },
   "dependencies": {
+    "@tiniestfox/kit": "workspace:*",
     "@shikijs/core": "^4.4.3",
     "@shikijs/engine-javascript": "^4.4.3",
     "@shikijs/langs": "^4.4.3",

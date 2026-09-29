@@ -7,7 +7,7 @@ import { hunksOf } from '../src/git/hunks.ts'
 import { readAssets } from '../src/html/page.ts'
 import { validate } from '../src/record/load.ts'
 import { EMBED_FORMAT, EMBED_ID, readEmbedded } from '../src/record/embed.ts'
-import { UsageError } from '../src/lib/errors.ts'
+import { UsageError } from '@tiniestfox/kit/errors'
 import { fixtureRepo, minimalRecord, tmpDir, writeRecord } from './support.ts'
 
 /** The JSON element's attributes and text, taken back out of a built page. */

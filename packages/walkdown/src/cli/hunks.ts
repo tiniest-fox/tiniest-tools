@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { hunksOf } from '../git/hunks.ts'
-import { asBoolean, asString, parseArgs } from '../lib/args.ts'
-import { UsageError } from '../lib/errors.ts'
+import { asBoolean, asString, parseArgs } from '@tiniestfox/kit/args'
+import { UsageError } from '@tiniestfox/kit/errors'
 
 export function hunks(argv: string[]): void {
   const { flags, positional } = parseArgs(argv, { booleans: ['ids', 'json'] })

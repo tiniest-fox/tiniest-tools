@@ -1,3 +1,4 @@
+import type { Tool } from '@tiniestfox/kit/cli'
 import { audit } from './audit.ts'
 import { build } from './build.ts'
 import { check } from './check.ts'
@@ -36,20 +37,8 @@ const HELP = `
   The tool assumes nothing about where anything lives: every path is yours to give.
 `
 
-type Command = (argv: string[]) => void | Promise<void>
-
-const COMMANDS: Record<string, Command> = { hunks, check, read, build, audit, reference, init }
-
-export async function run(argv: string[]): Promise<void> {
-  const [name, ...rest] = argv
-  if (name === undefined || name === 'help' || name === '--help' || name === '-h') {
-    console.log(HELP)
-    return
-  }
-  const command = COMMANDS[name]
-  if (command === undefined) {
-    console.log(HELP)
-    throw new Error(`unknown command "${name}"`)
-  }
-  await command(rest)
+export const WALKDOWN: Tool = {
+  name: 'walkdown',
+  help: HELP,
+  commands: { hunks, check, read, build, audit, reference, init },
 }

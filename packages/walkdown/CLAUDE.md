@@ -30,7 +30,7 @@ there, so a checkout runs `pnpm bundle` before its first `build`.
 | `src/html/` | a built page: the bundled assets, the hunks a record names with their syntax colour (`syntax.ts`, shiki, run at build so the page ships no grammar), its images as data URLs, and the HTML with its JSON payload | `record/`, `git/`, `lib/` |
 | `src/reference/` | the component reference, generated from the schema, and `FORMAT.md` (`pnpm guide`): the same fields under an annotated example record folder (`src/reference/example/`) | `record/` |
 | `src/audit/` | `walkdown audit`: Playwright loaded on demand (`launch.ts`), the walk that opens every claim page of a built page by its address and shoots each figure (`audit.ts`), and the probe that measures defects inside the page (`probe.ts`, bundled, checked by `tsconfig.page.json`; never shipped in a built page) | `html/`, `view/`, `lib/` |
-| `src/lib/` | argv, errors, package paths | nothing |
+| `src/lib/` | the package's own paths. Argv, errors, the command line, the skill install and the browser launch are `@tiniestfox/kit`'s | the kit |
 | `templates/skill/` | what `walkdown init` writes | copied as text |
 | `fixtures/` | records the tests read: #78, one invented to show a branching flow, and one invented around #4864's screenshots to show a gallery | — |
 
