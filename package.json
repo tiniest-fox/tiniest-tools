@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "verify": "pnpm -r --workspace-concurrency=1 verify"
+    "verify": "pnpm -r --workspace-concurrency=1 verify",
+    "skills": "node packages/atelier/bin/atelier.ts init && node packages/walkdown/bin/walkdown.ts init .claude/skills/walkdown"
   }
 }

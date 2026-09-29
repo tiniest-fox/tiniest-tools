@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { filesUnder, syncSkill, syncTree } from '@tiniestfox/kit/skill'
 import { isObject } from '@tiniestfox/kit/json'
+import { git } from '../lib/git.ts'
 import { atelierDir, DIR, PROOF, TEMPLATES } from '../lib/paths.ts'
 
 const HOUSE = 'HOUSE.md'
@@ -138,9 +139,12 @@ function ensureSkill(root: string, notes: string[], name: string, source: string
 
   const where = path.relative(root, destDir)
   if (written.length > 0) {
+    // Asked of git rather than assumed: a host that ignores the directory has already
+    // decided, and telling it the copy is its to commit would be wrong there.
+    const ignored = git(root, ['check-ignore', '--', destDir]) !== null
     notes.push(
       `${where}/  ${written.length} file${written.length === 1 ? '' : 's'} written` +
-        ` — not ignored, so it is yours to commit or not`,
+        (ignored ? ' — ignored here' : ' — not ignored, so it is yours to commit or not'),
     )
   }
   for (const gone of removed) notes.push(`${where}/${gone}  removed — no longer shipped`)
