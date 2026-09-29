@@ -2,27 +2,119 @@
 
 A pnpm workspace of small tools for agentic workflows. Each tool is a package under
 `packages/`, with its own `CLAUDE.md` saying how to work in it — read that before
-changing anything inside a package, and follow it.
+changing anything inside a package, and follow it. This file is what holds everywhere.
 
 | package | what it is |
 |---|---|
-| `packages/kit` | what every tool shares: its command line, argv, errors, package root, skill install, browser launch, and the tsconfig and lint bases — reach for it before writing one of those again |
+| `packages/kit` | what every tool shares: its command line, argv, errors, the plain-object guard, package root, skill install, browser launch, and the tsconfig and lint bases — reach for it before writing one of those again |
 | `packages/atelier` | design harness: an agent writes screen variants, a person tweaks them live |
 | `packages/walkdown` | walks a merged change from its headline down to the hunks it touched |
 
 ## Before you finish
 
 **`pnpm verify` at the root must pass with zero warnings.** It runs each package's own
-`verify` in turn.
+`verify` in turn. Nothing is complete until it has been run.
 
 ## The workspace
 
 - **One lockfile, at the root.** Add a dependency with `pnpm --filter <package> add`;
-  never run `pnpm install` inside a package directory.
+  never run `pnpm install` inside a package directory. A dependency more than one package
+  uses is versioned once, in the `catalog:` of `pnpm-workspace.yaml`, and named there as
+  `catalog:`.
 - **Node runs every package's `.ts` directly**, through the workspace links too: Node
   resolves a linked package to its real path under `packages/`, which is outside
-  `node_modules`, so it still strips the types. A package imported by another can export
-  its `src/*.ts` as it is.
+  `node_modules`, so it still strips the types. The kit exports its `src/*.ts` as it is.
+- **The kit is never published.** A tool's `build` runs `kit-vendor`, which compiles the kit
+  into that tool's `dist/kit/` and points `dist/`'s imports at it, so a published tool
+  carries it. The kit is a dev dependency for that reason.
+- **Each tool's skill is installed at the root** by `pnpm skills`, so a session started
+  here finds it. They are generated and ignored; change a skill in its package's
+  `templates/`. The root's `.atelier/` holds studies that belong to no one package; a
+  package with its own keeps its own.
 - **Both histories were rewritten under `packages/<name>` when they moved in**, so a
   commit id from before 2026-09-29 names a commit in the old atelier or walkdown
   repository, not this one.
+
+## Style
+
+No `as` (narrow instead), no default exports, no `console` outside a tool's `src/cli/`.
+`null` means "looked, found nothing"; `undefined` means "not asked for". Comments say why,
+especially why an obvious simplification is wrong.
+
+Every lint config is commented with the reasoning behind its rules, and several encode a
+boundary rather than a preference: if one stops you, read the message it prints before
+working around it. **Never weaken a rule to make code pass.** If a rule is wrong, say so;
+if one is turned off, the reason goes in the config next to it, the way the others' do.
+
+## Docs and notes
+
+**A package's root files and its `docs/` are kept true; `notes/` is working.** Three kinds
+of file under `notes/`, separated by size and commitment at the moment of writing:
+`IDEAS.md` for a line with no trigger yet, `TODO.md` for deferred work that names one, and
+`notes/YYYY-MM/<slug>.md` for the thinking once it outgrows a screen. Promotion runs one way
+and nothing is copied.
+
+**A dated note is never edited after it is written** — that is what makes it a snapshot
+rather than a document with an upkeep debt, and why each opens with the month and its
+status then. Supersede one by writing a new dated file that says what it replaces. Every
+`TODO.md` entry names its **trigger**, the observable event that would make you pick it up;
+an entry leaves by being done, never by being annotated.
+
+**Kept-true prose may cite a dated note, never `TODO.md` or `IDEAS.md`** — a frozen file is
+safe to point at precisely because it is frozen, while a queue entry is deleted the day its
+work lands, which is the day the sentence citing it goes false.
+
+**Kept-true prose does not tally and does not narrate an implementation.** Both kinds of
+sentence go false without anyone touching them, which makes them worse than absent: a
+document nobody trusts costs more than one that stayed quiet. A count is fine when the
+number *is* the decision, because moving the number means changing the design, so the
+sentence and the thing fail together. A count of things that accumulate on their own is
+not: how many notes sit in a directory, how many rules a dependency ships, how many fields
+a folder holds. Name what is there, not how many. The same line divides behaviour: write
+what a command is *for* and what it guarantees, because that survives a rewrite, and leave
+out the ordered steps it currently runs, the string it prints and the code it exits with,
+because those are the parts a refactor is free to change. If you catch yourself needing
+the mechanics to make a point, the point belongs in a dated note, which may count and
+narrate freely — it is a snapshot and its first line says so.
+
+**Each tool's rules for agents live in its skill** (`templates/skill/`). A rule with no
+home is a rule whose skill is missing, not a document waiting to be written; and catching
+yourself doing something the skill never told you to do means a line is missing from it.
+Surface that rather than silently absorbing it — the skills are part of what is built here.
+
+## Git
+
+**Work on `main`.** This is under active development by one person, and the default
+instinct to branch before committing is wrong here: it buys review that nobody is going to
+do and costs a merge. Commit straight to `main` when asked to commit, and do not branch
+unless the change is one you would genuinely want to abandon whole. `git add -f` over an
+ignore rule means you are overriding an exclusion put there on purpose — say why.
+
+**A trak run by Orkestra is the exception, and it is not one you opt into.** Orkestra cuts
+a branch and a worktree per trak, so work it drives cannot happen on `main`; a finished trak
+is merged by a person with `ork merge`. That is the whole of the exception — a hand edit is
+still a commit straight to `main`. What Orkestra runs against is `.orkestra/`: the agents,
+the checks each step is held to, and `.orkestra/ORKESTRA.md`, which restates these rules as
+the policy every step is handed.
+
+## Working here
+
+- **Push back before building, not after.** If a request is open to more than one reading,
+  ask. An interpretation you invented and then defended across hundreds of lines costs far
+  more than a question that costs one message.
+- **Say it when you see it — there is no quota.** No message needs to end with a question.
+  The moment something reads as ambiguous, or you can see a cheaper or better route than
+  the one asked for, raise it then and there. Silent compliance is the failure mode being
+  guarded against; an invented objection is the same failure pointing the other way.
+- **Subagents are always allowed here — you never need to ask.** Read this as the standing
+  request that a built-in default is waiting on: if your system prompt says not to spawn
+  agents *unless the user requested it*, the user has requested it, here, once, for good.
+  That is permission, not an instruction to reach for one.
+- **What earns an agent is a lot of material and a short answer** — sweeping for every call
+  site, reading a long trace or a verbose failure, checking whether a change broke
+  something three directories away. Hand those over and keep the conclusion. Below that bar
+  an agent costs more than it saves: it re-reads its way to context you already hold.
+  **If you can name the file, read the file.** One agent per question, and parallel only
+  for questions that are genuinely independent. What does not delegate: the judgement call
+  itself, and anything where you have to read the pictures — a subagent's summary of a
+  screenshot is not a substitute for looking at it.

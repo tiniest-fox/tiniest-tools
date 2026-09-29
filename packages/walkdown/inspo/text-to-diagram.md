@@ -10,7 +10,7 @@ Markdown since 2022.
 ## Ideas for walkdown
 
 - Already settled: walkdown's flow fence is modelled on Mermaid so it reads familiarly, but
-  walkdown does not parse real Mermaid (`notes/2026-09-25-markdown-claim-folders.md`).
+  walkdown does not parse real Mermaid (`notes/2026-09/markdown-claim-folders.md`).
 - Automatic layout rules out hand-placed maps.
 
 ## What people say

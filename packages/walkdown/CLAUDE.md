@@ -1,5 +1,8 @@
 # CLAUDE.md
 
+The workspace's `CLAUDE.md` holds what is true everywhere — style, docs and notes, git,
+working here. This file is what is particular to walkdown.
+
 `README.md` says what walkdown is and what is built. `DESIGN.md` is the style guide the page
 is built against. `GLOSSARY.md` fixes the words: the schema, `read`, the view model and the
 page all use them. This file says how to work here.
@@ -55,8 +58,3 @@ component adds it to `DESIGN.md`.
 the schema, so `check` names it "not a field here". A feature enters the format when the
 renderer draws it, not before.
 
-## Style
-
-No `as` (narrow instead), no default exports, no `console` outside `src/cli/`. `null` means
-"looked, found nothing"; `undefined` means "not asked for". Comments say why, especially
-why an obvious simplification is wrong.
