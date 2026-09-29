@@ -48,6 +48,16 @@ boundary rather than a preference: if one stops you, read the message it prints 
 working around it. **Never weaken a rule to make code pass.** If a rule is wrong, say so;
 if one is turned off, the reason goes in the config next to it, the way the others' do.
 
+## Reports
+
+What a tool prints for an agent — `read`, `check`, `audit`, `brief`, and whatever the next
+tool adds — follows one set of conventions, written at the top of `packages/kit/src/report.ts`
+and drawn by its helpers, so a reader of one report can read any other: the indented page,
+sections headed `title  ·  what it is`, fields, tables and `·` lists, `…` on cut text,
+problems as `level  where  message` diagnostics ending in a summary line, and `--json`
+for the data the text is drawn from. A new report uses the helpers rather than aligning its
+own columns; a tool exits non-zero for an error diagnostic, never for a warning.
+
 ## Docs and notes
 
 **A package's root files and its `docs/` are kept true; `notes/` is working.** Three kinds
