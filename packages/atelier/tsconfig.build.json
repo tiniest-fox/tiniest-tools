@@ -1,27 +1,11 @@
-// Emit, for the published package only. `tsconfig.json` beside this stays a checker.
-//
-// **This does not change how atelier is developed.** `node bin/atelier.ts` still runs
-// the source directly, `pnpm verify` still checks the source, and `dist/` is gitignored
-// and rebuilt on every pack. What it adds is the one thing a checkout cannot do: Node
-// refuses to strip types under `node_modules`, so a package installed as a dependency
-// must ship JavaScript.
-//
-// `rewriteRelativeImportExtensions` is what makes this possible at all. The source
-// imports say `./paths.ts`, because that is the specifier Node resolves when running
-// TypeScript directly — see `allowImportingTsExtensions` in the base config. Emitted
-// verbatim those would be runtime failures; this rewrites them to `./paths.js`.
+// Emit, for the published package only: the options are the kit's build base.
+// `node bin/atelier.ts` still runs the source in a checkout, and `pnpm verify` checks it.
 //
 // Only `bin/` and `src/` are compiled. `app/` ships as source because Vite is what
 // compiles it, and `templates/` ship as source because they are copied as text into a
 // host repo and carry placeholders that are not valid TypeScript.
 {
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "noEmit": false,
-    "rewriteRelativeImportExtensions": true,
-    "outDir": "dist",
-    "declaration": false,
-    "sourceMap": true
-  },
+  "extends": ["./tsconfig.json", "@tiniestfox/kit/tsconfig.build.base.json"],
+  "compilerOptions": { "outDir": "dist" },
   "include": ["bin", "src"]
 }

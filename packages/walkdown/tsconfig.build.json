@@ -1,17 +1,9 @@
-// Emit, for the published package only. `tsconfig.json` beside this stays a checker.
-//
-// Node refuses to strip types under `node_modules`, so a package installed as a dependency
-// must ship JavaScript. `rewriteRelativeImportExtensions` turns the `./paths.ts` specifiers
-// the source needs into `./paths.js` in the emit. Only `bin/` and `src/` are compiled:
-// `templates/` ship as text and `test/` is not shipped.
+// Emit, for the published package only: the options are the kit's build base. Only `bin/`
+// and `src/` are compiled: `templates/` ship as text and `test/` is not shipped. The page's
+// components and the audit's probe stay excluded, by `tsconfig.json`: `pnpm bundle` builds
+// them for the browser.
 {
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "noEmit": false,
-    "rewriteRelativeImportExtensions": true,
-    "outDir": "dist",
-    "declaration": false,
-    "sourceMap": true
-  },
+  "extends": ["./tsconfig.json", "@tiniestfox/kit/tsconfig.build.base.json"],
+  "compilerOptions": { "outDir": "dist" },
   "include": ["bin", "src"]
 }

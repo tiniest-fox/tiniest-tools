@@ -17,14 +17,16 @@
     "./browser": "./src/browser.ts",
     "./cli": "./src/cli.ts",
     "./tsconfig.base.json": "./tsconfig.base.json",
-    "./oxlint.base.json": "./oxlint.base.json"
+    "./tsconfig.build.base.json": "./tsconfig.build.base.json",
+    "./oxlint.base.json": "./oxlint.base.json",
+    "./oxfmt.json": "./oxfmt.json"
   },
   "scripts": {
     "check": "tsc --noEmit",
     "lint": "oxlint --type-aware --tsconfig tsconfig.json bin src test",
     "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin src test",
-    "fmt": "oxfmt --write bin src test",
-    "fmt:check": "oxfmt --check bin src test",
+    "fmt": "oxfmt --config oxfmt.json --write bin src test",
+    "fmt:check": "oxfmt --config oxfmt.json --check bin src test",
     "knip": "knip --directory ../.. --workspace packages/kit",
     "test": "node --test 'test/**/*.test.ts'",
     "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm test"

@@ -1,0 +1,16 @@
+// Emit, for a published tool only; `tsconfig.base.json` stays a checker. A tool's
+// `tsconfig.build.json` extends its own `tsconfig.json` first, for which files, and this
+// second, for how to emit them, and names its `outDir` and `include` itself: paths in an
+// extended config resolve against the file that declares them, so they cannot live here.
+//
+// Node refuses to strip types under `node_modules`, so a package installed as a dependency
+// must ship JavaScript. `rewriteRelativeImportExtensions` turns the `./paths.ts` specifiers
+// the source needs into `./paths.js` in the emit.
+{
+  "compilerOptions": {
+    "noEmit": false,
+    "rewriteRelativeImportExtensions": true,
+    "declaration": false,
+    "sourceMap": true
+  }
+}

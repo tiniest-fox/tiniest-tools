@@ -1,18 +1,14 @@
 // Emit, for `kit-vendor` only: the kit is never published on its own. A tool's build
 // compiles it into that tool's `dist/kit/`, with `--outDir` given on the command line.
-// `rewriteRelativeImportExtensions` turns the `./errors.ts` specifiers Node needs in a
-// checkout into `./errors.js` in the emit.
+// No source maps: they would point at `src/` files the published tool does not carry.
 {
-  "extends": "./tsconfig.base.json",
+  "extends": ["./tsconfig.base.json", "./tsconfig.build.base.json"],
   "compilerOptions": {
-    "noEmit": false,
-    "rewriteRelativeImportExtensions": true,
     "rootDir": "src",
-    "declaration": false,
     "sourceMap": false
   },
+  "include": ["src"],
   // `vendor.ts` is the step that does this copying, run from a checkout: it has no business
   // inside a tool.
-  "include": ["src"],
   "exclude": ["src/vendor.ts"]
 }
