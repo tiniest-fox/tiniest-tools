@@ -469,8 +469,8 @@ the outline. There are no drawers and no spines.
   (`FEW_PAGES`, `src/view/model.ts`), the top page's rows already list them, so there is
   no column: the page starts at the window's edge, padded `sm:px-10`, and `INDEX` stays in
   the header strip or trail at desk width as on a phone. #4864's eight pages under three
-  sections draw none; #78's nineteen, three levels deep, do. `read` prints `OUTLINE (in
-  the INDEX menu only)` over such a tree.
+  sections draw none; #78's nineteen, three levels deep, do. `read` heads
+  such a tree `OUTLINE  ·  in the INDEX menu only`.
 - **The lit claim** is the page being read: a 2px ink bar at its left, `raised`, and a
   semibold address. The claims above it are ink; the rest are muted. Only the lit claim's
   branch is open. A chevron on the right, vertically centred, folds or unfolds a claim
