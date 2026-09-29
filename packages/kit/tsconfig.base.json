@@ -1,0 +1,38 @@
+// The checker for everything a tool runs in Node, extended by every package's
+// `tsconfig.json`. There is no build step in a checkout: a tool's `bin/` is executed by
+// Node directly, which strips the types and runs what is left, so `noEmit` here is the
+// whole story. Two settings make that safe rather than lucky:
+//
+//   1. `erasableSyntaxOnly` — bans the syntax Node cannot strip (enums, namespaces,
+//      parameter properties). Without it a legal TypeScript file can be a runtime crash.
+//   2. `allowImportingTsExtensions` — relative imports say `./paths.ts`, because that is
+//      the specifier Node resolves. Extensionless would typecheck and then fail to load.
+//
+// `target`/`lib` are pinned, never "ESNext": ESNext redefines itself on a TypeScript
+// upgrade. No "DOM" here — a browser API that typechecks in a CLI is a crash; a package
+// with browser code gives it a config of its own.
+//
+// Only `compilerOptions`: `include` and `exclude` resolve against the file that declares
+// them, so each package states its own.
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"]
+  }
+}

@@ -1,0 +1,68 @@
+// The rules every tool is linted by. A package's `.oxlintrc.json` extends this and adds
+// only what its layout needs: which directories may print, and which may not import which.
+//
+// Two are load-bearing enough to say out loud, because both look like friction the first
+// time they fire:
+//
+//   * `consistent-type-assertions: never` bans `as`. A tool reads files an agent or a person
+//     wrote, and an `as` there is a claim about a file they were free to write wrongly.
+//     Annotate `unknown` and narrow instead — the narrowing is the check.
+//   * `strict-boolean-expressions` — `if (!repo)` is ambiguous when `repo` is
+//     `string | undefined`; say which absence you mean.
+//
+// `unicorn/no-null` is OFF: `null` means "looked, found nothing" and `undefined` means "not
+// asked for". Collapsing them would lose that.
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/require-await": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/strict-boolean-expressions": "error",
+    "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-expect-error": "allow-with-description",
+        "ts-ignore": true,
+        "ts-nocheck": true,
+        "ts-check": false,
+        "minimumDescriptionLength": 10
+      }
+    ],
+
+    "eslint/no-console": "error",
+    "eslint/max-lines-per-function": ["error", { "max": 100, "skipBlankLines": true, "skipComments": true }],
+    "eslint/max-params": ["error", 5],
+    "eslint/max-depth": ["error", 3],
+    "eslint/max-nested-callbacks": ["error", 4],
+
+    "import/no-cycle": "error",
+    "import/no-self-import": "error",
+    "import/no-default-export": "error",
+
+    "unicorn/no-null": "off",
+    "unicorn/no-array-reduce": "off",
+    "unicorn/no-array-callback-reference": "off",
+    "unicorn/no-useless-undefined": "off"
+  }
+}

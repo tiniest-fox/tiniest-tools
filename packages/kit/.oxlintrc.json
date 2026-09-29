@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./oxlint.base.json"],
+  "ignorePatterns": ["node_modules/"],
+  "overrides": [
+    {
+      // `cli.ts` is every tool's command line: printing is its whole job.
+      "files": ["src/cli.ts"],
+      "rules": {
+        "eslint/no-console": "off"
+      }
+    },
+    {
+      "files": ["test/**/*.ts"],
+      "rules": {
+        "eslint/max-lines-per-function": "off",
+        "eslint/max-nested-callbacks": "off",
+        // `describe` and `it` from node:test return a promise the runner owns; awaiting it
+        // is not how that API is used, and the rule cannot know that without being told.
+        "typescript/no-floating-promises": [
+          "error",
+          { "allowForKnownSafeCalls": [{ "from": "package", "package": "node:test", "name": ["describe", "it", "test"] }] }
+        ]
+      }
+    }
+  ]
+}

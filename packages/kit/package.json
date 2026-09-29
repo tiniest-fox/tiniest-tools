@@ -1,0 +1,40 @@
+{
+  "name": "@tiniestfox/kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "What every tiniestfox tool shares: its command line, argv, errors, package root, skill install, browser launch, and the configs it is checked by.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    "./args": "./src/args.ts",
+    "./errors": "./src/errors.ts",
+    "./paths": "./src/paths.ts",
+    "./skill": "./src/skill.ts",
+    "./browser": "./src/browser.ts",
+    "./cli": "./src/cli.ts",
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./oxlint.base.json": "./oxlint.base.json"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json src test",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix src test",
+    "fmt": "oxfmt --write src test",
+    "fmt:check": "oxfmt --check src test",
+    "knip": "knip",
+    "test": "node --test 'test/**/*.test.ts'",
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "knip": "^6.29.0",
+    "oxfmt": "^0.60.0",
+    "oxlint": "1.75.0",
+    "oxlint-tsgolint": "^7.0.2001",
+    "playwright": "~1.62.1",
+    "typescript": "^7.0.2"
+  }
+}
