@@ -202,7 +202,7 @@ function RowText({ row, step }: { row: Row; step: StepAt | null }) {
   return (
     <div className="min-w-0 flex-1">
       <Address row={row} step={step} />
-      <div className="leading-[1.4] font-semibold">
+      <div data-title className="leading-[1.4] font-semibold">
         <Rich text={row.title} marks />
       </div>
       {row.line !== null && (

@@ -625,19 +625,21 @@ line comes from git by hunk id and slice; a record never holds code text.
   mark column, added and removed lines in the diff's tints and inks, a removed line with its
   old number. Lines a slice leaves out are one `⋯` row in muted with no number. Lines never
   wrap: the block scrolls across inside itself.
-- **An annotated snippet** behaves as Split's map does: the code, 560px, is pinned
-  (`sticky`, 16px from the window's top) while the annotations' claim rows, in a column
-  44px to its right, 8px apart, scroll past it. Each row sits on a 2px `rule` left edge
-  under a muted `Ln–m` tag. The row being read, the last whose top has passed the reading
-  line a third of the way down, lights its lines on `raised` and dims the others to 40%;
-  its edge turns ink and its tag ink. Nothing is read before the first row reaches the
-  line or once the snippet's foot has passed it. Code taller than the window less 32px
-  scrolls inside its block, under its head, and glides to centre the lit lines. Moving
-  the pointer onto a row lights its lines in place of the one being read, until it leaves
-  the row or the page scrolls; a pointer resting while rows scroll under it lights
-  nothing. There are no connectors. Under
-  904px the rows stack under the code, which is not pinned, each with its tag, which a tap
-  lights its lines by (the edge turns ink); a tap on the row opens it.
+- **An annotated snippet** is the bracket form (`.atelier/2026-09/annotated-code/
+  2026-09-28-final/bracket-pin.tsx`). The code, 560px, scrolls with the page; the
+  annotations' claim rows sit in a column 24px to its right, 8px apart at least, each with
+  its title's first line level with the first line of its range. Where a row would sit over
+  the one above, the code opens a blank gap before that line, so no row drifts from its
+  lines; only the first row may rise, up to 16px above the block. Each row is tied to its
+  range by one level hairline across the gutter: a range of two or more lines gets a
+  bracket across the gutter's first half, its spine at the middle, and the line across the
+  second half; a one-line range gets only the line, across the whole gutter. Connectors are
+  1px `rule-strong`. Pointing at a row lights its lines on `raised`, dims the others to
+  60% and draws its connector in ink at 1.5px, until the pointer leaves the row or the page
+  scrolls; a pointer resting while rows scroll under it lights nothing. Rows have no range
+  tag and no left edge. Under 904px the rows stack under the code, each on a 2px `rule`
+  left edge under a muted `Ln–m` tag, which a tap lights its lines by (dimming the others to
+  40%, the edge turning ink); a tap on the row opens it.
 - **A step's code** draws in full under its claim row: on Rail inside the measure, 12px
   in; in Split's column between the row and where it goes next; on a fan inside the
   reader's box.
@@ -672,8 +674,9 @@ folded hunks drawn as rows that open.
 
 - **Code.** Split draws a step's lines twice, in the station and in the column; the
   person picked it anyway, and reading the rewritten #5043 will show whether it grates.
-  A pinned annotated snippet was built from Split's map with no round drawing it, and a
-  phone's stacked one is not pinned. A hunk that is wholly new
+  The bracket form's code taller than the window, and a range that starts above one already
+  placed (its row drifts, its line sloping inside the bracket), were built with no round
+  drawing them. A hunk that is wholly new
   is tinted top to bottom, so the tint says nothing there. Long lines scroll sideways in a
   block with no hint that they do. A snippet on the top page, step code on a fan, the
   phone's key-line box inside the stop bar, code in dark and `read`'s text for code were

@@ -535,6 +535,6 @@ export function pinnedHeight(map: MapLayout, room: number): number {
 
 /**
  * How far down the window the reading line sits: the step whose top has passed it is the
- * one a map follows, and the annotation an annotated snippet's code follows.
+ * one a map follows.
  */
 export const READING_LINE = 0.33

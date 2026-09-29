@@ -155,8 +155,8 @@
   --container-measure: 760px;
   /*
    * How wide a claim page runs, from the flow round. Prose, rows and every figure keep to
-   * the measure; only Split's pinned map and its steps, and an annotated snippet's pinned
-   * code and its rows, side by side, take the rest.
+   * the measure; only Split's pinned map and its steps, and an annotated snippet's code
+   * and its rows, side by side, take the rest.
    */
   --container-wide: 1200px;
 

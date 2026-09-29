@@ -272,10 +272,13 @@ describe('a leaf opened by its address, wherever the page draws it', { skip }, (
   })
 })
 
-/** A page whose top page opens on a snippet with two long annotations, and prose after it. */
+/**
+ * A page whose top page opens on a snippet with two long annotations, a range of two lines
+ * and a range of one, and prose after it. The first row runs far past line 7, so the code
+ * has to open a gap before it for the second row to sit level.
+ */
 function annotatedPage(): string {
   const { repo, commit } = fixtureRepo()
-  // Rows long enough that the annotations run well past the code.
   const long = (id: string) => ({ ...leaf(id), line: `Why ${id}. ${'And more. '.repeat(90)}` })
   const folder = writeRecord(tmpDir('annotated-record'), {
     ...minimalRecord(commit),
@@ -285,7 +288,7 @@ function annotatedPage(): string {
         code: ['a.txt#1'],
         annotations: [
           { lines: '2-3', claim: 'n1' },
-          { lines: '7-8', claim: 'n2' },
+          { lines: 7, claim: 'n2' },
         ],
       },
       'After the snippet.\n\n'.repeat(60),
@@ -302,48 +305,72 @@ function annotatedPage(): string {
   return html
 }
 
-/** The lines the pinned code has lit, by their place in the hunk. */
+/** The lines the code has lit, by their place in the hunk. */
 async function litLines(tab: Tab): Promise<(string | null)[]> {
-  const lines = tab.locator('[data-pinned] [data-line].bg-raised')
+  const lines = tab.locator('[data-annotated] [data-line].bg-raised')
   return Promise.all(
     Array.from({ length: await lines.count() }, (_, i) => lines.nth(i).getAttribute('data-line')),
   )
 }
 
+/** The vertical centre of what `where` finds, in the window. */
+async function middleOf(tab: Tab, where: string): Promise<number> {
+  const box = await tab.locator(where).first().boundingBox()
+  if (box === null) throw new Error(`${where} is drawn`)
+  return box.y + box.height / 2
+}
+
 describe('an annotated snippet, on the built page', { skip }, () => {
-  it('pins its code while its annotations scroll past, lighting the lines of the one being read', async () => {
+  it('opens gaps in its code so each row’s title is level with its range’s first line', async () => {
     if (browser === null) throw new Error('unreachable: the test is skipped')
-    const html = annotatedPage()
     const tab = await browser.newPage({ viewport: DESK })
-    const topOf = async (where: string): Promise<number> =>
-      (await tab.locator(where).boundingBox())?.y ?? Number.NaN
-    const readTo = async (id: string) => {
-      const by = (await topOf(`[data-annotation="${id}"]`)) - DESK.height * 0.25
-      await tab.evaluate(`window.scrollBy(0, ${by})`)
-      await tab.locator(`[data-annotation="${id}"][data-read]`).waitFor()
-    }
     try {
-      await tab.goto(pathToFileURL(html).href)
+      await tab.goto(pathToFileURL(annotatedPage()).href)
       await tab.locator('[data-annotated]').waitFor()
-      // Before the reader reaches it, nothing is being read and no line is dimmed.
-      await tab.evaluate('window.scrollTo(0, 0)')
-      assert.equal(await tab.locator('[data-annotation][data-read]').count(), 0)
-      await readTo('n1')
-      assert.deepEqual(await litLines(tab), ['2', '3'])
-      await readTo('n2')
-      // The code has stayed pinned 16px from the window's top while the rows moved on.
-      assert.equal(Math.round(await topOf('[data-pinned]')), 16)
-      assert.deepEqual(await litLines(tab), ['7', '8'])
+      const level = await Promise.all(
+        (
+          [
+            ['n1', 2],
+            ['n2', 7],
+          ] as const
+        ).map(async ([id, first]) => [
+          id,
+          Math.round(
+            (await middleOf(tab, `[data-annotation="${id}"] [data-title]`)) -
+              (await middleOf(tab, `[data-annotated] [data-line="${first}"]`)),
+          ),
+        ]),
+      )
+      // Within a pixel: a line and a title centre on half pixels as often as not.
+      assert.ok(
+        level.every(([, off]) => Math.abs(Number(off)) <= 1),
+        JSON.stringify(level),
+      )
+      // The first row runs past line 7, so a gap opens before it and nowhere else.
+      assert.equal(await tab.locator('[data-annotated] [data-gap]').count(), 1)
+      // Two lines are bracketed and joined by a level line; one line gets the line alone.
+      const d = async (id: string) =>
+        (await tab.locator(`[data-connector="${id}"]`).getAttribute('d')) ?? ''
+      assert.match(await d('n1'), /^M1,[\d.]+ H12 V[\d.]+ H1 M12,[\d.]+ H24$/)
+      assert.match(await d('n2'), /^M1,[\d.]+ H24$/)
+      // The code scrolls with the page rather than pinning.
+      const before = await middleOf(tab, '[data-annotated] [data-line="2"]')
+      await tab.evaluate('window.scrollBy(0, 300)')
+      await tab.waitForFunction('window.scrollY >= 300')
+      assert.equal(
+        Math.round(before - (await middleOf(tab, '[data-annotated] [data-line="2"]'))),
+        300,
+      )
     } finally {
       await tab.close()
     }
   })
 
-  it('lets the reading line, not a pointer resting over the rows, light the lines as the wheel scrolls', async () => {
+  it('lights a row’s lines only while it is pointed at, not as rows scroll under a resting pointer', async () => {
     if (browser === null) throw new Error('unreachable: the test is skipped')
     const tab = await browser.newPage({ viewport: DESK })
     const inked = async (): Promise<(string | null)[]> => {
-      const rows = tab.locator('[data-annotation].border-ink')
+      const rows = tab.locator('[data-annotation][data-lit]')
       return Promise.all(
         Array.from({ length: await rows.count() }, (_, i) =>
           rows.nth(i).getAttribute('data-annotation'),
@@ -353,36 +380,37 @@ describe('an annotated snippet, on the built page', { skip }, () => {
     try {
       await tab.goto(pathToFileURL(annotatedPage()).href)
       await tab.locator('[data-annotated]').waitFor()
+      // Nothing is lit or dimmed until a row is pointed at.
+      assert.deepEqual(await litLines(tab), [])
       const column = await tab.locator('[data-annotation="n1"]').boundingBox()
       if (column === null) throw new Error('n1 is drawn')
       const x = column.x + column.width / 2
-      // Moving the pointer onto a row lights its lines over the reading line's, until a scroll.
       await tab.mouse.move(x, column.y + 30)
       await tab.mouse.move(x, column.y + 34)
       assert.deepEqual(await inked(), ['n1'])
       assert.deepEqual(await litLines(tab), ['2', '3'])
-      await tab.mouse.wheel(0, 40)
-      await tab.waitForFunction(
-        'document.querySelector(\'[data-annotation="n1"].border-ink\') === null',
+      assert.equal(await tab.locator('[data-connector="n1"]').getAttribute('stroke-width'), '1.5')
+      const dimmed = await tab.evaluate(
+        'getComputedStyle(document.querySelector(\'[data-annotated] [data-line="5"]\')).opacity',
       )
-      // The pointer comes to rest low over the column, where the rows scroll under it.
+      assert.equal(dimmed, '0.6')
+      // A scroll of the page puts the lines out again.
+      await tab.mouse.wheel(0, 40)
+      await tab.waitForFunction('document.querySelector("[data-annotation][data-lit]") === null')
+      assert.deepEqual(await litLines(tab), [])
+      // The pointer at rest while the wheel carries rows under it lights nothing.
       await tab.mouse.move(x, DESK.height * 0.8)
-      /** Scrolls a notch at a time; at each, the row being read is the one inked and lit. */
-      const wheel = async (left: number, seen: number): Promise<number> => {
-        if (left === 0) return seen
+      await tab.mouse.wheel(0, 40)
+      await tab.waitForFunction('document.querySelector("[data-annotation][data-lit]") === null')
+      const wheel = async (left: number): Promise<void> => {
+        if (left === 0) return
         await tab.mouse.wheel(0, 120)
-        await tab.waitForTimeout(80)
-        const reading = tab.locator('[data-annotation][data-read]')
-        const read =
-          (await reading.count()) === 0 ? null : await reading.getAttribute('data-annotation')
-        assert.deepEqual(await inked(), read === null ? [] : [read])
-        assert.deepEqual(
-          await litLines(tab),
-          read === null ? [] : read === 'n1' ? ['2', '3'] : ['7', '8'],
-        )
-        return wheel(left - 1, read === null ? seen : seen + 1)
+        await tab.waitForTimeout(60)
+        assert.deepEqual(await inked(), [])
+        assert.deepEqual(await litLines(tab), [])
+        await wheel(left - 1)
       }
-      assert.ok((await wheel(40, 0)) > 0, 'the wheel scrolled an annotation past the reading line')
+      await wheel(20)
     } finally {
       await tab.close()
     }
