@@ -1,5 +1,16 @@
-import type { RefObject } from 'react'
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
+import {
+  createContext,
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import type { Syntax } from '../record/embed.ts'
+import { SYNTAX_HUES } from '../record/vocabulary.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type { FoldedHunk, HunkLine, Annotation, StepCode } from '../view/model.ts'
 import { countsOf, lineTag, linesOf } from '../view/model.ts'
@@ -64,13 +75,64 @@ const INK: Readonly<Record<HunkLine['kind'], string>> = {
 }
 const SIGN: Readonly<Record<HunkLine['kind'], string>> = { context: '', added: '+', removed: '−' }
 
+/**
+ * The syntax colour `build` worked out for the page's hunks (`src/html/syntax.ts`). Empty
+ * where the page was built before it, or the component is drawn without a built page.
+ */
+export const SyntaxRuns = createContext<Syntax>({})
+
+const HUE: Readonly<Record<(typeof SYNTAX_HUES)[number], string>> = {
+  keyword: 'text-syntax-keyword',
+  string: 'text-syntax-string',
+  constant: 'text-syntax-constant',
+  tag: 'text-syntax-tag',
+  name: 'text-syntax-name',
+  call: 'text-syntax-call',
+  comment: 'text-syntax-comment italic',
+}
+
+/**
+ * A line's text in its syntax runs, less the `cut` of indent every line of the block
+ * loses. Runs are over the line as written, so the cut is taken off the front of them.
+ */
+function coloured(text: string, runs: readonly number[] | undefined, cut: number): ReactNode {
+  if (runs === undefined || runs.length === 0) return text.slice(cut)
+  const out: ReactNode[] = []
+  let at = 0
+  for (let i = 0; i + 1 < runs.length; i += 2) {
+    const end = at + (runs[i] ?? 0)
+    // 0 is plain, and `at(-1)` would read it as the last hue.
+    const n = runs[i + 1] ?? 0
+    const hue = n > 0 ? SYNTAX_HUES.at(n - 1) : undefined
+    const from = Math.max(at, cut)
+    if (end > from) {
+      const piece = text.slice(from, end)
+      out.push(
+        hue === undefined ? (
+          piece
+        ) : (
+          <span key={at} className={HUE[hue]}>
+            {piece}
+          </span>
+        ),
+      )
+    }
+    at = end
+  }
+  if (at < text.length) out.push(text.slice(Math.max(at, cut)))
+  return out
+}
+
 /** How far the lit lines' others fade, as the code-forms round drew it. */
 const DIM = 0.4
 
 /**
  * The lines of one block: a number, a mark column, the text. `⋯` between runs has no
  * number. In `code` an added line is tinted and marked nothing else; in `diff` every line
- * is marked as a diff marks it, and a removed line shows its old number.
+ * is tinted and signed as a diff marks it, and a removed line shows its old number. The
+ * text is in its syntax colours in both views, so the kind is the tint's and the sign's to
+ * say: a removed line in `removed` ink would lose its syntax, and one in syntax colours on
+ * `removed-bg` still reads as removed.
  */
 function CodeLines({
   hunk,
@@ -86,6 +148,7 @@ function CodeLines({
   gaps: ReadonlyMap<number, number> | undefined
 }) {
   const runs = shownRuns(hunk, view)
+  const syntax = useContext(SyntaxRuns)[parseHunkRef(hunk.ref).id]
   // Dedented over every line, not the view's, so switching views does not shift the text.
   const cut = indentOf(linesOf(hunk))
   const digits = Math.max(1, ...linesOf(hunk).map((l) => String(l.new ?? l.old ?? 0).length))
@@ -105,7 +168,6 @@ function CodeLines({
             )}
             {run.map((l) => {
               const tint = view === 'diff' || l.kind === 'added' ? TINT[l.kind] : ''
-              const ink = view === 'diff' ? INK[l.kind] : 'text-ink'
               const text = l.text.slice(cut)
               const gap = gaps?.get(l.at) ?? 0
               return (
@@ -120,10 +182,12 @@ function CodeLines({
                     <span className="shrink-0 pr-2 text-right text-muted select-none" style={num}>
                       {view === 'diff' && l.kind === 'removed' ? l.old : l.new}
                     </span>
-                    <span className={`w-3 shrink-0 text-center select-none ${ink}`}>
+                    <span className={`w-3 shrink-0 text-center select-none ${INK[l.kind]}`}>
                       {view === 'diff' ? SIGN[l.kind] : ''}
                     </span>
-                    <span className={`pr-3 whitespace-pre ${ink}`}>{text === '' ? ' ' : text}</span>
+                    <span className="pr-3 whitespace-pre text-ink">
+                      {text === '' ? ' ' : coloured(l.text, syntax?.[l.at - 1], cut)}
+                    </span>
                   </div>
                 </Fragment>
               )

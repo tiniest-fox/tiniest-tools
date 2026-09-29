@@ -47,6 +47,13 @@ Tailwind's defaults because the round did not settle them. Dark follows the syst
 | added-bg | `bg-added-bg` | `#e9f7ec` | `#12261a` | behind an added line |
 | removed | `text-removed` | `#a40e26` | `#f47067` | removed diff line |
 | removed-bg | `bg-removed-bg` | `#fdecec` | `#2d1517` | behind a removed line |
+| syntax-keyword | `text-syntax-keyword` | `#cf222e` | `#ff7b72` | keywords in a code block |
+| syntax-string | `text-syntax-string` | `#0a3069` | `#a5d6ff` | strings |
+| syntax-constant | `text-syntax-constant` | `#0550ae` | `#79c0ff` | numbers, constants, properties, built-in types |
+| syntax-tag | `text-syntax-tag` | `#116329` | `#7ee787` | JSX and HTML tags |
+| syntax-name | `text-syntax-name` | `#953800` | `#ffa657` | a capitalised name: a component, a type; a declared variable |
+| syntax-call | `text-syntax-call` | `#7f4edb` | `#d2a8ff` | a function's name where it is called or declared |
+| syntax-comment | `text-syntax-comment` | `#656d77` | `#8b949e` | comments, set italic |
 | code-tint | `bg-code-tint` | 12% `tradeoff` over ground | the same | inline code in titles, descriptions and claims |
 | code-ink | `text-code-ink` | `#6443af` | `#c0acfa` | text of that inline code; 6.1:1 on its tint |
 | sand | — | `#d97706` | the same | the hue of a `shift`'s After panel; never text, never anywhere else |
@@ -622,9 +629,24 @@ line comes from git by hunk id and slice; a record never holds code text.
   muted, a 12px mark column, then the text, dedented by the indent every line shares.
   `code`, the view it opens on, is the code after the change: removed lines left out,
   added lines on `added-bg` with no other mark. `diff` shows every line, `+` and `−` in the
-  mark column, added and removed lines in the diff's tints and inks, a removed line with its
-  old number. Lines a slice leaves out are one `⋯` row in muted with no number. Lines never
-  wrap: the block scrolls across inside itself.
+  mark column in the diff's inks, added and removed lines on the diff's tints, a removed
+  line with its old number. Lines a slice leaves out are one `⋯` row in muted with no
+  number. Lines never wrap: the block scrolls across inside itself.
+- **Syntax colour**, from the annotated-code round: GitHub Light's hues, the `syntax-*`
+  tokens, over plain text in ink, a comment italic. Each published hue was mixed toward
+  black until it cleared 4.5:1 on `added-bg`; it has to clear `removed-bg` too, since
+  `diff` colours a removed line as well, and that moved call (`#8250df`, 2%) and comment
+  (`#6e7781`, 8%). In both views the text is in syntax colour, so a line's kind is said by
+  its tint and, in `diff`, its sign, never by the text's ink: a removed line in `removed`
+  would lose its syntax, and one in syntax colour on `removed-bg` still reads as removed.
+  Dark takes GitHub Dark's hues as published, which clear 4.5:1 on the dark tints and
+  `raised` without mixing (the least, comment on `added-bg`, is 5.2:1).
+  `walkdown build` works the colour out with shiki (its JavaScript engine and the grammar
+  of each file's language, by extension) and embeds a class per run of each line, keyed
+  by hunk id; the page ships no grammar. Each side of a hunk is highlighted whole, so a
+  context line takes the new side's runs and a removed line the old side's. A file shiki
+  has no grammar for, and a page built before syntax colour, draw in ink. A station's key
+  lines, a fence in the record's markdown and payloads are not coloured.
 - **An annotated snippet** is the bracket form (`.atelier/2026-09/annotated-code/
   2026-09-28-final/bracket-pin.tsx`). The code, 560px, scrolls with the page; the
   annotations' claim rows sit in a column 24px to its right, 8px apart at least, each with
@@ -680,7 +702,9 @@ folded hunks drawn as rows that open.
   is tinted top to bottom, so the tint says nothing there. Long lines scroll sideways in a
   block with no hint that they do. A snippet on the top page, step code on a fan, the
   phone's key-line box inside the stop bar, code in dark and `read`'s text for code were
-  built with no round drawing them.
+  built with no round drawing them. Syntax colour in `diff`, on the phone's stacked
+  layout, on a step's code and in dark, and colour in a station's key lines or a fence,
+  were not drawn either.
 
 - **Each component's final form:** diff and hops. Each is dialled
   in by its own round before the renderer is built against it.

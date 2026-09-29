@@ -100,6 +100,22 @@
   --color-removed-bg: #fdecec;
 
   /*
+   * Syntax colour in a code block, from the annotated-code round: GitHub Light's hues
+   * (keyword #cf222e, string #0a3069, number and constant #0550ae, JSX tag #116329,
+   * capitalised name #953800, call #8250df, comment #6e7781, set italic), each mixed toward
+   * black until it clears 4.5:1 on `added-bg` and on `removed-bg`, since `diff` colours a
+   * removed line too. Call and comment are the two that moved (2% and 8%); removed-bg is
+   * the one that holds them. Plain text is `ink`.
+   */
+  --color-syntax-keyword: #cf222e;
+  --color-syntax-string: #0a3069;
+  --color-syntax-constant: #0550ae;
+  --color-syntax-tag: #116329;
+  --color-syntax-name: #953800;
+  --color-syntax-call: #7f4edb;
+  --color-syntax-comment: #656d77;
+
+  /*
    * Serif for the headline and a claim page's title only. Sans for body text. Mono for labels,
    * tags, section headers, counts and code. The faces are named here and embedded by the
    * bundle step (`scripts/bundle-page.ts`), because the page is one self-contained file.
@@ -197,6 +213,18 @@
       --color-added-bg: #12261a;
       --color-removed: #f47067;
       --color-removed-bg: #2d1517;
+      /*
+       * GitHub Dark's hues for the same classes, as published: each already clears 4.5:1
+       * on the dark `added-bg`, `removed-bg` and `raised` (the least is the comment's,
+       * 5.2:1 on added-bg), so none was lightened. Nobody has looked at them.
+       */
+      --color-syntax-keyword: #ff7b72;
+      --color-syntax-string: #a5d6ff;
+      --color-syntax-constant: #79c0ff;
+      --color-syntax-tag: #7ee787;
+      --color-syntax-name: #ffa657;
+      --color-syntax-call: #d2a8ff;
+      --color-syntax-comment: #8b949e;
     }
   }
 

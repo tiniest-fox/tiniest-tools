@@ -17,6 +17,13 @@ import { FORMAT_VERSION } from './vocabulary.ts'
 export const EMBED_ID = 'walkdown-record'
 export const EMBED_FORMAT = 'data-walkdown-format'
 
+/**
+ * Syntax colour for each hunk a built page embeds whose language is known, by hunk id: for
+ * each of its lines, in order, `[length, hue, length, hue, …]`, a hue being its place in
+ * `SYNTAX_HUES` from 1 and 0 plain. What a line's runs leave off its end is plain.
+ */
+export type Syntax = Readonly<Partial<Record<string, readonly (readonly number[])[]>>>
+
 /** Each payload file a flow names, by its path relative to the record folder. */
 export type Payloads = Readonly<Record<string, Payload>>
 
@@ -29,6 +36,8 @@ export interface Embedded {
    * names. Undefined in a page built before the files page, which lists the named ones.
    */
   readonly files?: readonly string[]
+  /** Undefined in a page built before syntax colour, whose code draws in ink. */
+  readonly syntax?: Syntax
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -49,6 +58,14 @@ const isHunk = (v: unknown): v is Hunk =>
 
 const isPayload = (v: unknown): v is Payload => isObject(v) && Array.isArray(v['stages'])
 
+const isSyntax = (v: unknown): v is Syntax =>
+  isObject(v) &&
+  Object.values(v).every(
+    (lines) =>
+      Array.isArray(lines) &&
+      lines.every((l) => Array.isArray(l) && l.every((n) => typeof n === 'number')),
+  )
+
 const isPayloads = (v: unknown): v is Payloads => isObject(v) && Object.values(v).every(isPayload)
 
 /**
@@ -59,10 +76,17 @@ const isPayloads = (v: unknown): v is Payloads => isObject(v) && Object.values(v
  */
 export function readEmbedded(raw: unknown): Embedded | null {
   if (!isObject(raw)) return null
-  const { record, hunks, payloads = {}, files } = raw
+  const { record, hunks, payloads = {}, files, syntax } = raw
   if (!isRecord(record) || !Array.isArray(hunks) || !hunks.every(isHunk)) return null
   if (!isPayloads(payloads)) return null
-  if (files === undefined) return { record, hunks, payloads }
-  if (!Array.isArray(files) || !files.every((f) => typeof f === 'string')) return null
-  return { record, hunks, payloads, files }
+  if (files !== undefined && !(Array.isArray(files) && files.every((f) => typeof f === 'string')))
+    return null
+  if (syntax !== undefined && !isSyntax(syntax)) return null
+  return {
+    record,
+    hunks,
+    payloads,
+    ...(files === undefined ? {} : { files }),
+    ...(syntax === undefined ? {} : { syntax }),
+  }
 }

@@ -175,6 +175,10 @@ describe('theme', () => {
       // A gallery's full-screen view: its caption is the sheet's ink at 80%.
       const faded = tint(get(p, 'on-sheet'), get(p, 'sheet'), 0.8)
       pairs.push(['on-sheet at 80% on sheet', faded, get(p, 'sheet')])
+      // Code's syntax hues, on every ground a code line takes: plain, lit, and either tint.
+      for (const hue of ['keyword', 'string', 'constant', 'tag', 'name', 'call', 'comment'])
+        for (const bg of ['ground', 'raised', 'added-bg', 'removed-bg'])
+          pairs.push([`syntax-${hue} on ${bg}`, get(p, `syntax-${hue}`), get(p, bg)])
       for (const [name, fg, bg] of pairs)
         assert.ok(contrast(fg, bg) >= 4.5, `${scheme}: ${name} is ${contrast(fg, bg).toFixed(2)}:1`)
     }

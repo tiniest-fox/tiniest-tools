@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { hunksOf } from '../git/hunks.ts'
 import { embedImages, namedHunks, PAGE_ASSETS, readAssets, renderPage } from '../html/page.ts'
+import { syntaxOf } from '../html/syntax.ts'
 import { asString, parseArgs } from '../lib/args.ts'
 import { UsageError } from '../lib/errors.ts'
 import { coverage } from '../record/coverage.ts'
@@ -37,11 +38,13 @@ export function buildPage({ record, repo, out, assets = PAGE_ASSETS }: BuildOpti
   if (!checked.ok || commit === null || problems.some((p) => p.level === 'error')) {
     throw new Error(`${record} does not check; nothing built`)
   }
+  const hunks = namedHunks(checked.record, commit.hunks)
   const embedded: Embedded = {
     record: embedImages(checked.record, path.resolve(record)),
-    hunks: namedHunks(checked.record, commit.hunks),
+    hunks,
     payloads: Object.fromEntries(checked.payloads),
     files: [...new Set(commit.hunks.map((h) => h.file))],
+    syntax: syntaxOf(hunks),
   }
   const html = renderPage(embedded, bundle)
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true })
