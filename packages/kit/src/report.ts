@@ -50,10 +50,13 @@ export function short(text: string, max: number): string {
   return one.length > max ? `${one.slice(0, max - 1)}…` : one
 }
 
-/** Lines moved `by` spaces right; a blank line stays blank. */
+/**
+ * Lines moved `by` spaces right; a blank line stays blank. An entry holding line breaks is
+ * several lines, and each of them moves.
+ */
 export function indent(lines: readonly string[], by = 2): string[] {
   const pad = ' '.repeat(by)
-  return lines.map((l) => (l === '' ? '' : `${pad}${l}`))
+  return lines.flatMap((l) => l.split('\n')).map((l) => (l === '' ? '' : `${pad}${l}`))
 }
 
 /**
@@ -161,7 +164,19 @@ export function summary(subject: string, found: readonly Diagnostic[], more?: st
 export const failed = (found: readonly Diagnostic[]): boolean =>
   found.some((d) => d.level === 'error')
 
-/** `--json`: the data the report was drawn from, indented, for `console.log` to print. */
+/**
+ * `--json`: the data the report was drawn from, indented, for `console.log` to print. A `Map`
+ * is written as an object and a `Set` as an array, where `JSON.stringify` alone would write
+ * `{}` for both and lose what they held without a word.
+ */
 export function json(value: unknown): string {
-  return JSON.stringify(value, null, 2)
+  return JSON.stringify(
+    value,
+    (_key, held: unknown) => {
+      if (held instanceof Map) return Object.fromEntries(held)
+      if (held instanceof Set) return [...held]
+      return held
+    },
+    2,
+  )
 }

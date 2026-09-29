@@ -1,3 +1,4 @@
+import { formatReport, heading, section } from '@tiniestfox/kit/report'
 import { replaceRefs } from '../record/refs.ts'
 import { hopKey } from '../record/flow.ts'
 import type { ClaimKind } from '../record/schema.ts'
@@ -70,19 +71,25 @@ export function renderText(view: View): string {
       return to === undefined ? ref.words : `${ref.words} [→ ${to}]`
     })
   // With a header the commit is in it, on the top page, as the page draws it.
-  const out: string[] = [`WALKDOWN  ${view.title}`]
-  if (view.header === null) out.push(`commit ${view.commit}`)
+  const out: string[] = [
+    heading(view.title, 'walkdown', view.header === null ? `commit ${view.commit}` : null),
+  ]
   if (view.questions.length > 0) {
-    out.push('', 'The questions this record promised to answer (never on the page):')
-    view.questions.forEach((q, i) => out.push(`  ${i + 1}. ${q}`))
+    out.push(
+      ...section(
+        'QUESTIONS',
+        ['what this record promised to answer', 'never on the page'],
+        view.questions.map((q, i) => `${i + 1}. ${q}`),
+      ),
+    )
   }
-  out.push('', ...renderOutline(view))
+  out.push(...renderOutline(view))
   for (const page of view.pages) {
-    out.push('', ...renderPage(page, md, page.kind === 'top' ? view.header : null))
+    out.push(...renderPage(page, md, page.kind === 'top' ? view.header : null))
   }
-  if (view.glossary.length > 0) out.push('', ...renderGlossary(view.glossary, md))
-  if (view.files.files.length > 0) out.push('', ...renderChanged(view.files))
-  return `${out.join('\n')}\n`
+  if (view.glossary.length > 0) out.push(...renderGlossary(view.glossary, md))
+  if (view.files.files.length > 0) out.push(...renderChanged(view.files))
+  return formatReport(out)
 }
 
 const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`
@@ -133,11 +140,11 @@ function renderOutline(view: View): string[] {
     view.glossary.length === 0 ? null : `glossary · ${count(view.glossary.length, 'term')}`,
     view.files.files.length === 0 ? null : `files · ${view.files.files.length}`,
   ].filter((x) => x !== null)
-  return [
-    view.outlineStands ? 'OUTLINE' : 'OUTLINE  (in the INDEX menu only)',
-    ...nested(outlineLines(view.outline, 0)),
-    ...(auto.length === 0 ? [] : nested(['────', ...auto])),
-  ]
+  return section(
+    'OUTLINE',
+    [view.outlineStands ? null : 'in the INDEX menu only'],
+    [...outlineLines(view.outline, 0), ...(auto.length === 0 ? [] : ['────', ...auto])],
+  )
 }
 
 /**
@@ -145,7 +152,7 @@ function renderOutline(view: View): string[] {
  * uses it. The marks themselves are not printed: every occurrence would be one.
  */
 function renderGlossary(terms: readonly TermView[], md: Refs): string[] {
-  const out = [`════ GLOSSARY  [glossary]  ${count(terms.length, 'term')}`]
+  const out: string[] = []
   for (const t of terms) {
     out.push('', t.aliases.length === 0 ? t.term : `${t.term} · also ${t.aliases.join(', ')}`)
     out.push(...indent(md(t.definition).trimEnd(), '  '))
@@ -153,7 +160,7 @@ function renderGlossary(terms: readonly TermView[], md: Refs): string[] {
       `  used in: ${t.usedIn.length === 0 ? 'nothing' : t.usedIn.map((l) => l.page).join(', ')}`,
     )
   }
-  return out
+  return section('GLOSSARY', ['[glossary]', count(terms.length, 'term')], out.slice(1))
 }
 
 /**
@@ -164,7 +171,7 @@ function renderChanged(files: FilesView): string[] {
   const which = files.complete
     ? 'every file the commit changed'
     : 'only the files the record’s hunk ids name: pass --repo for every file the commit changed'
-  const out = [`════ FILES  [files]  ${count(files.files.length, 'file')}, ${which}`, '⌂']
+  const out = ['⌂']
   const walk = (d: FileDir, lead: string): void => {
     const kids = [
       ...d.dirs.map((dir) => ({ dir, file: null })),
@@ -183,7 +190,7 @@ function renderChanged(files: FilesView): string[] {
     })
   }
   walk(fileTree(files.files), '')
-  return out
+  return section('FILES', ['[files]', count(files.files.length, 'file'), which], out)
 }
 
 const outlineLines = (n: OutlineNode, depth: number): string[] => [
@@ -197,15 +204,7 @@ const whereLine = (context: readonly string[]): string[] =>
   context.length === 0 ? [] : [`where: ${context.join(' › ')}`]
 
 function renderPage(p: Page, md: Refs, header: Header | null): string[] {
-  const nav = [
-    p.prev === null ? null : `← previous [${p.prev.page}]`,
-    p.next === null ? null : `next → [${p.next.page}]`,
-  ]
-    .filter((x) => x !== null)
-    .join(' · ')
-  const out: string[] = [
-    `════ ${KIND_LABEL[p.kind]}  ${p.address}  [${p.id}]  level ${p.level}${nav === '' ? '' : ` · ${nav}`}`,
-  ]
+  const out: string[] = []
   if (p.trail.length > 0) {
     out.push(`trail: ${[...p.trail.map((l) => l.page), p.id].join(' › ')}`)
   }
@@ -219,16 +218,22 @@ function renderPage(p: Page, md: Refs, header: Header | null): string[] {
     out.push('', `${p.flowed ? 'Not in the flow' : 'Claims'} · ${p.rows.length}`)
     out.push(
       ...p.rows.flatMap((r) => {
-        const section = p.sections.find((s) => s.first === r.id)
+        const opens = p.sections.find((s) => s.first === r.id)
         return [
-          ...(section === undefined ? [] : [`── ${section.heading}`]),
+          ...(opens === undefined ? [] : [`── ${opens.heading}`]),
           ...nested(rowLines(r, '· ', md)),
         ]
       }),
     )
   }
   if (p.files.length > 0) out.push('', ...renderFiles(p.files))
-  return out
+  const about = [
+    `[${p.id}]`,
+    `level ${p.level}`,
+    p.prev === null ? null : `← previous [${p.prev.page}]`,
+    p.next === null ? null : `next → [${p.next.page}]`,
+  ]
+  return section(`${KIND_LABEL[p.kind]} ${p.address}`, about, out)
 }
 
 /**

@@ -23,6 +23,7 @@ import {
   tmpDir,
   writeRecord,
   ZERO_SHA,
+  flat,
 } from './support.ts'
 
 const viewOf = (file: string): View => {
@@ -55,6 +56,9 @@ function chain(depth: number, n = 1): LooseClaim {
     ...(n < depth ? { claims: [chain(depth, n + 1)] } : {}),
   }
 }
+
+/** What `read` prints, laid flat: see `flat`. */
+const read = (view: View): string => flat(renderText(view))
 
 describe('the fixtures', () => {
   // Captured from each fixture's single YAML file before it became a folder; #78's three
@@ -101,7 +105,8 @@ describe('the view model', () => {
     assert.ok(embedded !== null)
     const view = buildView(embedded.record, embedded.hunks, embedded.payloads)
     assert.equal(view.header, null)
-    assert.ok(renderText(view).includes(`\ncommit ${ZERO_SHA}\n`))
+    // With no header the commit rides on the report's first line.
+    assert.ok(read(view).includes(`walkdown · commit ${ZERO_SHA}\n`))
   })
 
   it('draws #78’s top page as the headline shift, three rows that open pages and a leaf', () => {
@@ -258,7 +263,7 @@ describe('the view model', () => {
     const [bare, said] = topPage(view).rows
     assert.deepEqual([bare?.line, bare?.kind, bare?.opens, bare?.shows], [null, 'risk', null, null])
     assert.deepEqual([said?.line, said?.shows], [null, 'Shown in place.'])
-    const text = renderText(view)
+    const text = read(view)
     assert.ok(text.includes('\n  · ▲ RISK · bare  A title alone\n'), text)
     assert.ok(text.includes('\n  · said  Said more  ⌄ shows in place\n'), text)
   })
@@ -614,10 +619,10 @@ describe('the outline, sections and context', () => {
 
 describe('read', () => {
   it('prints the header on the top page: the strip over the title, the rows under its line', () => {
-    const text = renderText(view78())
+    const text = read(view78())
     assert.ok(
       text.includes(
-        `════ TOP PAGE  orkestra-ts-78  [orkestra-ts-78]  level 0\nBUG FIX · PR #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78> · commit 291b2ff (291b2ffe9919e661da2b06ae1240ef0555499e7d)\n${TITLE_78}\n`,
+        `TOP PAGE orkestra-ts-78  ·  [orkestra-ts-78] · level 0\nBUG FIX · PR #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78> · commit 291b2ff (291b2ffe9919e661da2b06ae1240ef0555499e7d)\n${TITLE_78}\n`,
       ),
       text,
     )
@@ -629,7 +634,7 @@ describe('read', () => {
   })
 
   it('opens a span before its first step, bars every line inside it, and closes it after its last', () => {
-    const text = renderText(invented())
+    const text = read(invented())
     assert.ok(
       text.includes(
         '    → step 2  route.parse\n  ┌ span the envelope · checked, then routed\n  │ Step 2 of 9  route.parse  ',
@@ -646,28 +651,30 @@ describe('read', () => {
   })
 
   it('prints every page with its level, its neighbours and its trail down the claim tree', () => {
-    const text = renderText(view78())
-    const headers = text.split('\n').filter((l) => l.startsWith('════'))
-    assert.equal(at(headers, 0), '════ TOP PAGE  orkestra-ts-78  [orkestra-ts-78]  level 0')
+    const text = read(view78())
+    const headers = text.split('\n').filter((l) => /^(TOP PAGE|PAGE|GLOSSARY|FILES) /.test(l))
+    assert.equal(at(headers, 0), 'TOP PAGE orkestra-ts-78  ·  [orkestra-ts-78] · level 0')
     assert.ok(
       text.includes(
-        '════ PAGE  intent  [intent]  level 2 · ← previous [created] · next → [names]\ntrail: orkestra-ts-78 › change-2 › intent\n',
+        'PAGE intent  ·  [intent] · level 2 · ← previous [created] · next → [names]\ntrail: orkestra-ts-78 › change-2 › intent\n',
       ),
     )
     // 24 claim pages, then the files page: #78 has no glossary.
     assert.equal(headers.length, 25)
     assert.equal(
       headers.at(-1),
-      '════ FILES  [files]  10 files, only the files the record’s hunk ids name: pass --repo for every file the commit changed',
+      'FILES  ·  [files] · 10 files · only the files the record’s hunk ids name: pass --repo for every file the commit changed',
     )
-    assert.ok(text.includes('The questions this record promised to answer'))
+    assert.ok(
+      text.includes('QUESTIONS  ·  what this record promised to answer · never on the page'),
+    )
     for (const gone of ['Stage ', 'What it exposes', 'Figure\n'])
       assert.ok(!text.includes(gone), gone)
   })
 
   it('prints the top page’s markdown, then its rows, with a leaf’s markdown under its row', () => {
-    const text = renderText(view78())
-    const top = text.slice(0, text.indexOf('════ PAGE'))
+    const text = read(view78())
+    const top = text.slice(0, text.indexOf('\nPAGE '))
     assert.ok(top.includes("Shift\n  before\n    A step's prompt opened on `# The request`"), top)
     assert.ok(!text.includes('**Before.**') && !text.includes('**After.**'))
     assert.ok(top.includes('Claims · 4\n  · change-1  The step prompt opens'), top)
@@ -680,7 +687,7 @@ describe('read', () => {
   })
 
   it('prints a Rail flow’s steps, and the claim outside it', () => {
-    const text = renderText(view78())
+    const text = read(view78())
     assert.ok(
       text.includes(
         'Flow · 2 steps · a straight line, drawn as Rail\n  START → step 1\n  Step 1 of 2  plan  The instruction is written into the plan',
@@ -704,7 +711,7 @@ describe('read', () => {
   })
 
   it('prints a fan’s start and its readers, unnumbered, and a label step', () => {
-    const text = renderText(invented())
+    const text = read(invented())
     assert.ok(
       text.includes(
         "Flow · a fan from one step to 4 readers · 2 lenses, drawn as Fan\n  Lens every reader (picked on open) · readers readers.hold, readers.view, readers.notify, readers.log · END at the foot of the stem · payload\n  Lens what broke · readers readers.notify · END at the foot of the stem\n  From  envelope.type = 'stuck' · src/envelope.ts:40\n  · readers.hold  The hold stops the trak",
@@ -721,7 +728,7 @@ describe('read', () => {
   })
 
   it('prints a Split flow’s order, branches and loops as the page draws them', () => {
-    const text = renderText(invented())
+    const text = read(invented())
     assert.ok(text.includes('Flow · 9 steps · 2 spans · 2 lenses · branching, drawn as Split'))
     assert.ok(text.includes('  │ Step 4 of 9  via questions  route.questions  Questions stop'))
     assert.ok(text.includes('  │ │   ↺ back to step 1  route.turn  (next turn)\n'))
@@ -730,7 +737,7 @@ describe('read', () => {
   })
 
   it('prints a typed claim’s kind on its row and over its page', () => {
-    const text = renderText(view78())
+    const text = read(view78())
     assert.ok(
       text.includes(
         '  · ○ OPEN · o.lands  Whether a late step now stops re-answering the opening message — ',
@@ -739,7 +746,7 @@ describe('read', () => {
     assert.ok(text.includes('  Step 4 of 4  ✕ BREAKING · names.break  Anything that reads'))
     assert.ok(
       text.includes(
-        '[m.later]  level 2 · ← previous [m.composer] · next → [m.words]\ntrail: orkestra-ts-78 › walkthrough › m.later\n',
+        '[m.later] · level 2 · ← previous [m.composer] · next → [m.words]\ntrail: orkestra-ts-78 › walkthrough › m.later\n',
       ),
       text,
     )
@@ -773,7 +780,7 @@ describe('read', () => {
         },
       ],
     })
-    const text = renderText(viewOf(folder))
+    const text = read(viewOf(folder))
     assert.ok(text.includes('\nLists\nTwo readers:\n\n- `a`\n- `b`\n'), text)
     assert.ok(text.includes('  | `x` | - saved<br>- logged |\n  Both:\n\n  - one\n  - two\n'), text)
     assert.ok(text.includes('  how: From:\n\n       - a run\n'), text)
@@ -801,7 +808,7 @@ describe('read', () => {
         ...record.claims.slice(1),
       ],
     })
-    const text = renderText(viewOf(folder))
+    const text = read(viewOf(folder))
     assert.ok(text.includes('\nStarts at the first claim [→ one].\n'), text)
     // A leaf has no page, so a reference to it opens the page its row is on.
     assert.ok(text.includes('Beside the risk [→ one] and the top [→ r].'), text)
@@ -816,9 +823,9 @@ describe('read', () => {
     const { repo, commit } = fixtureRepo()
     const loaded = loadRecord(writeRecord(tmpDir('read'), minimalRecord(commit)))
     assert.ok(loaded.ok)
-    const bare = renderText(buildView(loaded.record, null, Object.fromEntries(loaded.payloads)))
+    const bare = read(buildView(loaded.record, null, Object.fromEntries(loaded.payloads)))
     assert.ok(bare.includes('Files · 1, folded\n  a.txt\n    a.txt#2:1-3\n'), bare)
-    const withCode = renderText(
+    const withCode = read(
       buildView(loaded.record, hunksOf(repo, commit).hunks, Object.fromEntries(loaded.payloads)),
     )
     assert.ok(
@@ -926,19 +933,18 @@ describe('the glossary and the files', () => {
     const { repo, commit } = fixtureRepo()
     const loaded = loadRecord(writeRecord(tmpDir('files'), minimalRecord(commit)))
     assert.ok(loaded.ok)
-    const text = renderText(buildView(loaded.record, hunksOf(repo, commit).hunks, {}))
-    assert.ok(text.includes('    two\n      two.a\n  ────\n  files · 4\n'), text)
+    const text = read(buildView(loaded.record, hunksOf(repo, commit).hunks, {}))
+    assert.ok(text.includes('  two\n    two.a\n────\nfiles · 4\n'), text)
     assert.ok(
       text.endsWith(
         [
-          '════ FILES  [files]  4 files, every file the commit changed',
+          'FILES  ·  [files] · 4 files · every file the commit changed',
           '⌂',
           '├── src/',
           '│   └── b.txt',
           '├── a.txt  → one.a, two.a',
           '├── gone.txt',
           '└── new.txt',
-          '',
         ].join('\n'),
       ),
       text,

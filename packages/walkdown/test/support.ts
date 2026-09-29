@@ -215,3 +215,19 @@ export function page(view: View, id: string): Page {
     throw new Error(`no page ${id}; have ${view.pages.map((p) => p.id).join(', ')}`)
   return found
 }
+
+/**
+ * A snippet of `read`'s text as it prints inside a page: every line after the first four
+ * spaces in — two for the report, two for the page's section — and a blank line blank.
+ */
+export const inPage = (snippet: string): string => snippet.replaceAll(/\n(?=[^\n])/g, '\n    ')
+
+/**
+ * `read`'s text with the report's layout taken off — two spaces from a heading, four from a
+ * line in a section's body — so a test about what a page says reads it as written.
+ */
+export const flat = (text: string): string =>
+  text
+    .split('\n')
+    .map((l) => (l.startsWith('    ') ? l.slice(4) : l.startsWith('  ') ? l.slice(2) : l))
+    .join('\n')

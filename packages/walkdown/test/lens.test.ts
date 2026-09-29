@@ -23,6 +23,7 @@ import {
   tmpDir,
   writeRecord,
   ZERO_SHA,
+  inPage,
 } from './support.ts'
 
 /*
@@ -449,8 +450,8 @@ describe('lenses and payloads in read', () => {
       text,
     )
     // The lens's column: START and the input, each step with its stage, pass 2, then OUT.
-    assert.ok(text.includes('Payload · lens round the loop · 2 passes\n  START\n'), text)
-    assert.ok(text.includes('  ↺ pass 2 · again\n  Step 1  a · pass 1 ↑\n'), text)
+    assert.ok(text.includes(inPage('Payload · lens round the loop · 2 passes\n  START\n')), text)
+    assert.ok(text.includes(inPage('  ↺ pass 2 · again\n  Step 1  a · pass 1 ↑\n')), text)
     assert.ok(text.includes('    payload · after step 1 · pass 2'), text)
     assert.ok(text.includes('      payload unchanged by this step'), text)
     assert.ok(text.includes('  OUT · two passes'), text)
@@ -463,7 +464,7 @@ describe('lenses and payloads in read', () => {
         : `      ${l.mark === 'add' ? '+' : l.mark === 'del' ? '-' : ' '} ${l.text}`,
     )
     const block = [`  Step 2  b`, `    payload · after step 2`, ...folded].join('\n')
-    assert.ok(text.includes(block), `${block}\n---\n${text}`)
+    assert.ok(text.includes(inPage(block)), `${block}\n---\n${text}`)
   })
 
   it('prints START and END among the steps of a flow with no lenses', () => {
@@ -471,7 +472,7 @@ describe('lenses and payloads in read', () => {
     assert.ok(checked.ok)
     const text = renderText(buildView(checked.record, null, {}))
     assert.ok(text.includes('  START → step 1\n'), text)
-    assert.ok(/Step 3 of 4 {2}d[^\n]*\n {4}→ END\n/.test(text), text)
+    assert.ok(/Step 3 of 4 {2}d[^\n]*\n {8}→ END\n/.test(text), text)
   })
 
   it('folds a long run of unchanged lines into its count, keeping two either side', () => {

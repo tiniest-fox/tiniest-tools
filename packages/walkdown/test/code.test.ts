@@ -11,7 +11,16 @@ import type { BodyBlock, FlowView, View } from '../src/view/model.ts'
 import { buildView } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseClaim, LooseRecord } from './support.ts'
-import { at, fixtureRepo, minimalRecord, page, tmpDir, writeRecord, ZERO_SHA } from './support.ts'
+import {
+  at,
+  fixtureRepo,
+  minimalRecord,
+  page,
+  tmpDir,
+  writeRecord,
+  ZERO_SHA,
+  inPage,
+} from './support.ts'
 
 /*
  * The three code forms: a snippet, an annotated snippet and a flow step's code. `a.txt#1`
@@ -252,16 +261,18 @@ describe('read, on code', () => {
     const from = text.indexOf('Snippet')
     assert.equal(
       text.slice(from, text.indexOf('\n\n', from)),
-      [
-        'Snippet · annotated, 1 annotation beside the code',
-        '  Code · a.txt L2–6 · diff +1 −1',
-        '    2   a line 2',
-        '    3   a line 3',
-        '        ⋯',
-        '    5 + a line 5 changed',
-        '    6   a line 6',
-        '  L5  z  Z — Why z.',
-      ].join('\n'),
+      inPage(
+        [
+          'Snippet · annotated, 1 annotation beside the code',
+          '  Code · a.txt L2–6 · diff +1 −1',
+          '    2   a line 2',
+          '    3   a line 3',
+          '        ⋯',
+          '    5 + a line 5 changed',
+          '    6   a line 6',
+          '  L5  z  Z — Why z.',
+        ].join('\n'),
+      ),
     )
   })
 
@@ -271,13 +282,15 @@ describe('read, on code', () => {
     )
     assert.ok(
       text.includes(
-        [
-          '    code, the station’s key lines marked ▸',
-          '      Code · a.txt L4–6 · diff +1 −1',
-          '          4   a line 4',
-          '        ▸ 5 + a line 5 changed',
-          '          6   a line 6',
-        ].join('\n'),
+        inPage(
+          [
+            '    code, the station’s key lines marked ▸',
+            '      Code · a.txt L4–6 · diff +1 −1',
+            '          4   a line 4',
+            '        ▸ 5 + a line 5 changed',
+            '          6   a line 6',
+          ].join('\n'),
+        ),
       ),
       text,
     )

@@ -6,6 +6,7 @@ import {
   failed,
   fields,
   heading,
+  json,
   list,
   formatReport,
   section,
@@ -18,6 +19,7 @@ import {
 describe('layout', () => {
   it('prints a page a blank line down and two spaces in, keeping blank lines blank', () => {
     assert.equal(formatReport(['a', '', 'b']), '\n  a\n\n  b')
+    assert.equal(formatReport(['a\nb']), '\n  a\n  b')
   })
 
   it('heads a section with what it is, and sets its body in', () => {
@@ -76,6 +78,13 @@ describe('diagnostics', () => {
       'note     two lines',
       '         of it',
     ])
+  })
+
+  it('writes maps and sets as JSON can hold them', () => {
+    assert.equal(
+      json({ m: new Map([['a', 1]]), s: new Set([2]) }),
+      '{\n  "m": {\n    "a": 1\n  },\n  "s": [\n    2\n  ]\n}',
+    )
   })
 
   it('sums them up, and fails only on an error', () => {

@@ -14,7 +14,15 @@ import { buildView } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { Run } from '../src/view/whitespace.ts'
 import { showPair, showText } from '../src/view/whitespace.ts'
-import { fixtureRepo, minimalRecord, tmpDir, topPage, writeRecord, ZERO_SHA } from './support.ts'
+import {
+  fixtureRepo,
+  minimalRecord,
+  tmpDir,
+  topPage,
+  writeRecord,
+  ZERO_SHA,
+  inPage,
+} from './support.ts'
 
 /** A line of runs as `read` would print it, a changed stretch in `⟦ ⟧`. */
 const drawn = (runs: readonly Run[]): string =>
@@ -139,18 +147,20 @@ describe('whitespace shown, through the loader', () => {
     const text = renderText(buildView(loaded.record, null, Object.fromEntries(loaded.payloads)))
     assert.ok(
       text.includes(
-        [
-          'Before and after · whitespace shown, what differs in ⟦ ⟧',
-          '  before · the file as saved · 12 B',
-          '    First␊',
-          '    Second',
-          '  after · the file as sent · 13 B',
-          '    First⟦␍⟧␊',
-          '    Second',
-          '',
-          'Excerpt · as written · the header · whitespace shown · 12 B',
-          '    Key:→value␍␊',
-        ].join('\n'),
+        inPage(
+          [
+            'Before and after · whitespace shown, what differs in ⟦ ⟧',
+            '  before · the file as saved · 12 B',
+            '    First␊',
+            '    Second',
+            '  after · the file as sent · 13 B',
+            '    First⟦␍⟧␊',
+            '    Second',
+            '',
+            'Excerpt · as written · the header · whitespace shown · 12 B',
+            '    Key:→value␍␊',
+          ].join('\n'),
+        ),
       ),
       text,
     )
