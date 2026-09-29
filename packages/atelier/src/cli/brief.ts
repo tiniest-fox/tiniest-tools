@@ -1,4 +1,18 @@
 import fs from 'node:fs'
+import {
+  type Diagnostic,
+  diagnostics,
+  fields,
+  formatReport,
+  heading,
+  json,
+  list,
+  section,
+  summary,
+  table,
+  WIDTH,
+  wrap,
+} from '@tiniestfox/kit/report'
 import type { Browser } from 'playwright'
 import { parseArgs } from '@tiniestfox/kit/args'
 import { isObject } from '@tiniestfox/kit/json'
@@ -64,8 +78,14 @@ export async function brief(argv: string[], cwd: string): Promise<void> {
   }
 
   if (flags['json'] === true) {
-    const report = { round: round.id, asked, notes: notesOf(round), designs }
-    console.log(JSON.stringify(report, null, 2))
+    const report = {
+      round: round.id,
+      asked,
+      notes: notesOf(round),
+      designs,
+      diagnostics: lintOf(designs),
+    }
+    console.log(json(report))
     return
   }
 
@@ -135,73 +155,85 @@ function frameLine(frame: unknown): string | null {
   return `widget · ${width} wide${ground}`
 }
 
+/** What a design's manifest said is wrong with it, as warnings at the design. */
+const lintOf = (designs: Design[]): Diagnostic[] =>
+  designs.flatMap((d) =>
+    d.lint.map((message): Diagnostic => ({ level: 'warning', where: d.design, message })),
+  )
+
+function designSection(design: Design, asked: string | null): string[] {
+  const { meta } = design
+  const title = typeof meta['name'] === 'string' ? meta['name'] : design.design
+  const body: string[] = []
+  for (const said of [meta['claim'], meta['why']]) {
+    if (typeof said === 'string') body.push(...wrap(said, WIDTH - 6))
+  }
+  /*
+   * The scale, and how many specimens it produces. Both are structural facts about the
+   * round that are otherwise only visible by opening the file — which is the thing a
+   * cleared session is trying not to do, the same argument as `injections`. A brief that
+   * lists six designs without saying which are pages and which are widgets describes the
+   * wrong round.
+   */
+  const rows: [string, string][] = []
+  if (design.specimens.length > 0) {
+    rows.push(['specimens', `${design.specimens.length}: ${design.specimens.join(', ')}`])
+  }
+  if (rows.length > 0) body.push('', ...fields(rows))
+
+  const knobs = Object.entries(design.knobs)
+  if (knobs.length === 0) {
+    body.push('', 'no knobs — nothing here is still in question')
+  } else {
+    // Saved values in a column of their own, only where the user moved one.
+    const saved = design.saved
+    const knobRows = knobs.map(([key, knob]) => {
+      const chosen = saved?.[base(key)]
+      const value = chosen === undefined ? undefined : reach(chosen, key)
+      const moved = value !== undefined && show(value) !== show(knob.default)
+      return [key, knob.type, show(knob.default), moved ? show(value) : '']
+    })
+    const header = ['knob', 'type', 'default', saved === null ? '' : 'saved']
+    body.push('', ...table(header, knobRows))
+  }
+  if (design.injections.length > 0) {
+    const rules = design.injections.map((rule) => [
+      rule.label,
+      rule.hits === 0 ? 'never fired' : `${rule.hits}×`,
+    ])
+    body.push('', ...table(['injects', 'landed'], rules))
+  }
+  return section(
+    title,
+    [
+      design.design === asked ? 'asked about' : null,
+      `${design.design}.tsx, ${design.lines} lines`,
+      frameLine(meta['frame']),
+    ],
+    body,
+  )
+}
+
 function printBrief(slug: string, round: Round, designs: Design[], asked: string | null): void {
-  const notes = notesOf(round)
   const count = `${designs.length} design${designs.length === 1 ? '' : 's'}`
-  console.log(`\n  ${slug} / ${round.name}   ${count}`)
-  // Said once at the top rather than only marked in the list, because the point
-  // of naming a design is to aim the next question at it.
-  if (asked !== null) {
-    const named = designs.find((design) => design.design === asked)
-    const title = typeof named?.meta['name'] === 'string' ? named.meta['name'] : asked
-    console.log(`  asked about ${title} — the rest of the round is here for comparison`)
-  }
-  console.log()
+  // Said once at the top as well as on its section, because the point of naming a design
+  // is to aim the next question at it.
+  const lines = [
+    heading(
+      `${slug} / ${round.name}`,
+      count,
+      asked === null ? null : `asked about ${asked}; the rest of the round is here for comparison`,
+    ),
+  ]
+  for (const design of designs) lines.push(...designSection(design, asked))
 
-  for (const design of designs) {
-    const { meta } = design
-    const title = typeof meta['name'] === 'string' ? meta['name'] : design.design
-    const mark = design.design === asked ? '→ ' : asked === null ? '' : '  '
-    console.log(`  ${mark}${title}  —  ${design.design}.tsx, ${design.lines} lines`)
-    if (typeof meta['claim'] === 'string') console.log(`    ${meta['claim']}`)
-    if (typeof meta['why'] === 'string') console.log(`    ${meta['why']}`)
+  const notes = notesOf(round).map((line) => line.replace(/^- /, ''))
+  if (notes.length > 0) lines.push(...section('notes', [], list(notes)))
 
-    /*
-     * The scale, and how many specimens it produces. Both are structural facts
-     * about the round that are otherwise only visible by opening the file —
-     * which is the thing a cleared session is trying not to do, the same
-     * argument as `injections`. A brief that lists six designs without saying
-     * which are pages and which are widgets describes the wrong round.
-     */
-    const shape = frameLine(meta['frame'])
-    if (shape !== null) console.log(`    ${shape}`)
-    if (design.specimens.length > 0) {
-      console.log(`    ${design.specimens.length} specimens: ${design.specimens.join(', ')}`)
-    }
-
-    const knobs = Object.entries(design.knobs)
-    if (knobs.length === 0) {
-      console.log(`    no knobs — nothing here is still in question`)
-    } else {
-      const saved = design.saved
-      console.log(`    knobs${saved === null ? '' : '   (← what the user saved)'}`)
-      for (const [key, knob] of knobs) {
-        const chosen = saved?.[base(key)]
-        const value = chosen === undefined ? undefined : reach(chosen, key)
-        const moved = value !== undefined && show(value) !== show(knob.default)
-        console.log(
-          `      ${key.padEnd(20)} ${knob.type.padEnd(7)} ${show(knob.default)}${moved ? `   ← ${show(value)}` : ''}`,
-        )
-      }
-    }
-
-    if (design.injections.length > 0) {
-      console.log(`    injects`)
-      for (const rule of design.injections) {
-        const landed = rule.hits === 0 ? 'never fired' : `${rule.hits}×`
-        console.log(`      ${rule.label.padEnd(40)} ${landed}`)
-      }
-    }
-
-    for (const issue of design.lint) console.log(`    ! ${issue}`)
-    console.log()
-  }
-
-  if (notes.length > 0) {
-    console.log(`  notes`)
-    for (const line of notes) console.log(`    ${line}`)
-    console.log()
-  }
+  const found = lintOf(designs)
+  if (found.length > 0) lines.push('', ...diagnostics(found))
+  lines.push('', summary(`${slug} / ${round.name}`, found))
+  console.log(formatReport(lines))
 }
 
 const base = (key: string): string => key.split('.')[0] ?? key

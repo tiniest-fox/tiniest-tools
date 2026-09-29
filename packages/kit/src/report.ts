@@ -173,8 +173,15 @@ export function json(value: unknown): string {
   return JSON.stringify(
     value,
     (_key, held: unknown) => {
-      if (held instanceof Map) return Object.fromEntries(held)
-      if (held instanceof Set) return [...held]
+      // `instanceof` narrows to `Map<any, any>`; copying through `unknown` keeps `any` out.
+      if (held instanceof Map) {
+        const entries: [unknown, unknown][] = [...held.entries()]
+        return Object.fromEntries(entries.map(([k, v]) => [String(k), v]))
+      }
+      if (held instanceof Set) {
+        const items: unknown[] = [...held]
+        return items
+      }
       return held
     },
     2,
