@@ -1,0 +1,8 @@
+{
+  "name": "tiniestfox",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify": "pnpm -r --workspace-concurrency=1 verify"
+  }
+}
