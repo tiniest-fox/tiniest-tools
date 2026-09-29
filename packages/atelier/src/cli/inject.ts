@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { UsageError } from '@tiniestfox/kit/errors'
 import path from 'node:path'
 import { asString, parseArgs } from '@tiniestfox/kit/args'
 import { importSpecifier, type Specifier } from '../lib/hostConfig.ts'
@@ -33,7 +34,7 @@ export function inject(argv: string[], cwd: string): void {
   const { flags, positional } = parseArgs(argv, {})
   const [first, second] = positional
   if (first === undefined) {
-    throw new Error('usage: atelier inject [<target>] <host> [--round <ref>]')
+    throw new UsageError('usage: atelier inject [<target>] <host> [--round <ref>]')
   }
 
   const dir = requireAtelierDir(cwd)

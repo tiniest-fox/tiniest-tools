@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { UsageError } from '@tiniestfox/kit/errors'
 import path from 'node:path'
 import type { Browser, Page } from 'playwright'
 import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
@@ -436,14 +437,14 @@ type Sheet = { capped: boolean; dpr: number }
 function sweepFrom(raw: string | undefined): { key: string; values: ScalarValue[] } | null {
   if (raw === undefined) return null
   const index = raw.indexOf('=')
-  if (index < 0) throw new Error(`--sweep expects key=a,b,c, got "${raw}"`)
+  if (index < 0) throw new UsageError(`--sweep expects key=a,b,c, got "${raw}"`)
   const key = raw.slice(0, index)
   const values = raw
     .slice(index + 1)
     .split(',')
     .filter((entry) => entry !== '')
     .map(parseSetValue)
-  if (values.length < 2) throw new Error(`--sweep ${key} needs at least two values to compare`)
+  if (values.length < 2) throw new UsageError(`--sweep ${key} needs at least two values to compare`)
   return { key, values }
 }
 

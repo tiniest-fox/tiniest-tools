@@ -1,4 +1,5 @@
 import type { Browser, Page } from 'playwright'
+import { UsageError } from '@tiniestfox/kit/errors'
 import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
 import { encodeValues, overridesFrom, type Wire } from '../lib/encode.ts'
 import { isObject } from '@tiniestfox/kit/json'
@@ -284,7 +285,7 @@ function checkFrom(raw: string | undefined): Check | null {
   if (raw === undefined) return null
   const found = CHECKS.find((check) => check === raw)
   if (found === undefined)
-    throw new Error(`--only expects one of ${CHECKS.join(', ')}, got "${raw}"`)
+    throw new UsageError(`--only expects one of ${CHECKS.join(', ')}, got "${raw}"`)
   return found
 }
 

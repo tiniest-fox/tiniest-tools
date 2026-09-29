@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { UsageError } from '@tiniestfox/kit/errors'
 import path from 'node:path'
 import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
 import {
@@ -46,7 +47,7 @@ export function newStudy(argv: string[], cwd: string): void {
   const { flags, positional } = parseArgs(argv, { booleans: ['empty'] })
   const raw = positional[0]
   if (raw === undefined) {
-    throw new Error('usage: atelier new <study-name> [--count 3 | --names a,b,c] [--empty]')
+    throw new UsageError('usage: atelier new <study-name> [--count 3 | --names a,b,c] [--empty]')
   }
 
   const slug = slugify(raw)

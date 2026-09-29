@@ -20,94 +20,199 @@ import { prune } from './prune.ts'
 import { read } from './read.ts'
 import { shot } from './shot.ts'
 
-const HELP = `
-  atelier — design harness
+const COMMANDS: Record<string, Command> = {
+  new: {
+    run: newStudy,
+    forms: [
+      {
+        usage: 'new <name> [--names a,b|--count 3] [--empty]',
+        says: ['start a study; run it again on the same name to open the next round'],
+      },
+    ],
+  },
+  dev: {
+    run: dev,
+    forms: [
+      {
+        usage: 'dev [--port <n>] [--open]',
+        says: ['serve the gallery + control panel', '— already running? it says so and stops'],
+      },
+    ],
+  },
+  read: {
+    run: read,
+    forms: [
+      {
+        usage: 'read [ref] [--scope <name>]',
+        says: ['what is actually on screen, as text', '— reach for this first; it is ~40x cheaper'],
+      },
+    ],
+    detail: `
+  options   --scope <name>       one data-atelier region — the common call
+            --specimen <name>    one exhibit of a design that draws several
+            --set dark=true      read a particular combination of knobs
+            --css font-family    any computed property, by name
+            --only contrast      one advisory check on its own`,
+  },
+  check: {
+    run: check,
+    forms: [
+      {
+        usage: 'check [ref]',
+        says: [
+          'is anything broken? the one command that fails',
+          '— renders, manifest, then every knob',
+        ],
+      },
+    ],
+  },
+  shot: {
+    run: shot,
+    forms: [
+      { usage: 'shot [ref] [--set k=v]', says: ['headless PNGs — when you have to *see* it'] },
+    ],
+    detail: `
+  options   --width 1280  --height 900  --dpr 1  --out <dir>
+            --full               the whole design — when a shot says it cropped
+            --scope <name>       crop to one data-atelier region — a cheap look
+            --specimen <name>    one exhibit of a design that produces several
+            --set dark=true      render one combination of the design's knobs
+            --sweep pad=sm,md,lg one sheet comparing a knob's values
+            --r2 [--bucket <name>]  publish that PNG, and print the link
+                                 — renders at --dpr 2 and never shrinks a sheet:
+                                   the reader is a person, not an agent
+                                 — the ref must name a design; it cannot be sealed`,
+  },
+  proof: {
+    run: proof,
+    forms: [
+      {
+        usage: 'proof <path> [--as <name>]',
+        says: [
+          'look at a component that already exists',
+          '— no study, no round; delete it when done',
+        ],
+      },
+    ],
+  },
+  adopt: {
+    run: adopt,
+    forms: [
+      {
+        usage: 'adopt <path>... [--round <ref>]',
+        says: ['copy real components in, frozen, imports repointed'],
+      },
+    ],
+  },
+  inject: {
+    run: inject,
+    forms: [
+      {
+        usage: 'inject <target> <host>',
+        says: ['replace a component inside a live one, no copies'],
+      },
+      {
+        usage: 'inject <host>',
+        says: [
+          'design something new inside a live one',
+          '— for the subject you are changing, never retype it',
+        ],
+      },
+    ],
+  },
+  brief: {
+    run: brief,
+    forms: [
+      {
+        usage: 'brief [ref] [--json]',
+        says: [
+          'a round in a page: claims, knobs, saves, notes',
+          '— read this after a context clear, not the .tsx',
+        ],
+      },
+    ],
+  },
+  catalogue: {
+    run: catalogue,
+    forms: [
+      {
+        usage: 'catalogue list',
+        says: [
+          'every component the repo declares, and the knobs its props types imply — no files, nothing generated; configure it with "catalogue" in .atelier/atelier.config.json',
+        ],
+      },
+    ],
+  },
+  // Not `export` — a reserved word cannot be a function name. `newStudy` set the same
+  // precedent for the same reason.
+  export: {
+    run: exportRound,
+    forms: [
+      {
+        usage: 'export [ref] [--tweakable]',
+        says: [
+          'the round as one HTML file that runs anywhere',
+          '— the real gallery, no Node, no checkout, no server',
+          '— name a design instead and it goes out alone, with no library, claim, notes or panel around it',
+        ],
+      },
+      {
+        usage: 'export [ref] --password',
+        says: ['seal it behind a password that ships inside the file'],
+      },
+      {
+        usage: 'export [ref] --r2 [--bucket <name>]',
+        says: [
+          'publish it, and print the link — via your own wrangler login',
+          '— one bucket per owner, named after the git remote',
+        ],
+      },
+    ],
+  },
+  pick: {
+    run: pick,
+    forms: [
+      {
+        usage: 'pick <design> [--add] [--set k=v]',
+        says: [
+          'write the settled design into a round of its own, knobs replaced by the chosen values',
+          '— swaps what is there; --add keeps it',
+        ],
+      },
+    ],
+  },
+  note: {
+    run: note,
+    forms: [
+      { usage: 'note [ref] "<text>"', says: ['write down what was decided, for that brief'] },
+    ],
+  },
+  list: { run: list, forms: [{ usage: 'list', says: ['what exists'] }] },
+  prune: {
+    run: prune,
+    forms: [
+      {
+        usage: 'prune [study|study/round|proof] [--derived]',
+        says: [
+          'what is taking up room, and the only thing that removes any of it — bare, it just reports',
+          '— --derived frees shots, exports and cache, all of which come back on demand',
+        ],
+      },
+    ],
+  },
+  init: {
+    run: init,
+    forms: [{ usage: 'init', says: ['set up .atelier/ without creating a study'] }],
+  },
+}
 
-  atelier new <name> [--names a,b|--count 3] [--empty]
-                                             start a study; run it again on the same
-                                             name to open the next round
-  atelier dev [--port <n>] [--open]          serve the gallery + control panel
-                                             — already running? it says so and stops
-  atelier read [ref] [--scope <name>]        what is actually on screen, as text
-                                             — reach for this first; it is ~40x cheaper
-  atelier check [ref]                        is anything broken? the one command that fails
-                                             — renders, manifest, then every knob
-  atelier shot [ref] [--set k=v]             headless PNGs — when you have to *see* it
-  atelier proof <path> [--as <name>]         look at a component that already exists
-                                             — no study, no round; delete it when done
-  atelier adopt <path>... [--round <ref>]    copy real components in, frozen, imports repointed
-  atelier inject <target> <host>            replace a component inside a live one, no copies
-  atelier inject <host>                     design something new inside a live one
-                                             — for the subject you are changing, never retype it
-  atelier brief [ref] [--json]               a round in a page: claims, knobs, saves, notes
-                                             — read this after a context clear, not the .tsx
-  atelier export [ref] [--tweakable]         the round as one HTML file that runs anywhere
-                                             — the real gallery, no Node, no checkout, no server
-                                             — name a design instead and it goes out alone,
-                                               with no library, claim, notes or panel around it
-                     [--password]            seal it behind a password that ships inside the file
-                     [--r2] [--bucket <name>]  publish it, and print the link — via your own wrangler login
-                                             — one bucket per owner, named after the git remote
-  atelier pick <design> [--add] [--set k=v]  write the settled design into a round of its
-                                             own, knobs replaced by the chosen values
-                                             — swaps what is there; --add keeps it
-  atelier note [ref] "<text>"                write down what was decided, for that brief
-  atelier catalogue list                     every component the repo declares, and the
-                                             knobs its props types imply — no files, nothing
-                                             generated; configure it with "catalogue" in
-                                             .atelier/atelier.config.json
-  atelier list                               what exists
-  atelier prune [study|study/round|proof]    what is taking up room, and the only thing
-                     [--derived]             that removes any of it — bare, it just reports
-                                             — --derived frees shots, exports and cache,
-                                               all of which come back on demand
-  atelier init                               set up .atelier/ without creating a study
-
+const FOOTER = `
   Designs live at .atelier/<month>/<study>/<round>/<design>.tsx
 
   Refs are loose, and every part but the name is optional:
     checkout            latest round        checkout/v1      that round
     checkout/b          latest round, b     checkout/v1/b    that round, b
-    2026-07/checkout/b  pinned to a month
-
-  read options   --scope <name>       one data-atelier region — the common call
-                 --specimen <name>    one exhibit of a design that draws several
-                 --set dark=true      read a particular combination of knobs
-                 --css font-family    any computed property, by name
-                 --only contrast      one advisory check on its own
-
-  shot options   --width 1280  --height 900  --dpr 1  --out <dir>
-                 --full               the whole design — when a shot says it cropped
-                 --scope <name>       crop to one data-atelier region — a cheap look
-                 --specimen <name>    one exhibit of a design that produces several
-                 --set dark=true      render one combination of the design's knobs
-                 --sweep pad=sm,md,lg one sheet comparing a knob's values
-                 --r2 [--bucket <name>]  publish that PNG, and print the link
-                                      — renders at --dpr 2 and never shrinks a sheet:
-                                        the reader is a person, not an agent
-                                      — the ref must name a design; it cannot be sealed
-`
-
-const COMMANDS: Record<string, Command> = {
-  new: newStudy,
-  dev,
-  read,
-  check,
-  shot,
-  proof,
-  adopt,
-  inject,
-  brief,
-  catalogue,
-  // Not `export` — a reserved word cannot be a function name. `new: newStudy`
-  // above set the same precedent for the same reason.
-  export: exportRound,
-  pick,
-  note,
-  list,
-  prune,
-  init,
-}
+    2026-07/checkout/b  pinned to a month`
 
 /**
  * The generated files — `atelier.ts`, the skill, the worked examples — are
@@ -173,7 +278,8 @@ function log(command: string, rest: string[], cwd: string): void {
 
 export const ATELIER: Tool = {
   name: 'atelier',
-  help: HELP,
+  summary: 'design harness',
+  footer: FOOTER,
   commands: COMMANDS,
   before(command, rest, cwd) {
     refreshGenerated(command, cwd)

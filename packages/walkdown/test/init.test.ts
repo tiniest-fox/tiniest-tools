@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
-import { writeSkill } from '../src/cli/init.ts'
+import { init, writeSkill } from '../src/cli/init.ts'
 import { PKG_ROOT, TEMPLATES } from '../src/lib/paths.ts'
 import { tmpDir } from './support.ts'
 
@@ -45,5 +45,12 @@ describe('init', () => {
     const result = writeSkill(dir)
     assert.deepEqual(result.removed, ['references/old.md'])
     assert.ok(fs.existsSync(path.join(dir, 'HOUSE.md')))
+  })
+
+  it('writes into .claude/skills/walkdown under the working directory when given no directory', (t) => {
+    t.mock.method(console, 'log', () => {})
+    const root = tmpDir('init-default')
+    init([], root)
+    assert.ok(fs.existsSync(path.join(root, '.claude', 'skills', 'walkdown', 'SKILL.md')))
   })
 })

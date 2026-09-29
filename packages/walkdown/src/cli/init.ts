@@ -4,12 +4,15 @@ import { UsageError } from '@tiniestfox/kit/errors'
 import { TEMPLATES } from '../lib/paths.ts'
 
 /*
- * `walkdown init <dir>` writes the authoring skill into `<dir>` — the skill directory
- * itself, not a repository root, because this tool assumes nothing about where a host
- * keeps its skills (`.claude/skills/walkdown` and `.agents/skills/walkdown` are both
- * common). Run again, it rewrites only what differs, so the copy tracks the installed
- * version and a re-run on a current copy is silent.
+ * `walkdown init [<dir>]` writes the authoring skill into `<dir>` — the skill directory
+ * itself, not a repository root. Without one it is `.claude/skills/walkdown`, where Claude
+ * Code looks and where atelier writes its own; a host that keeps skills elsewhere
+ * (`.agents/skills/walkdown`) names the directory. Run again, it rewrites only what
+ * differs, so the copy tracks the installed version and a re-run on a current copy is
+ * silent.
  */
+
+const DEFAULT_DIR = path.join('.claude', 'skills', 'walkdown')
 
 export interface InitResult {
   readonly dir: string
@@ -21,14 +24,11 @@ export function writeSkill(dir: string): InitResult {
   return { dir, ...syncSkill(path.join(TEMPLATES, 'skill'), dir) }
 }
 
-export function init(argv: string[]): void {
-  const dir = argv[0]
-  if (dir === undefined || dir.startsWith('-')) {
-    throw new UsageError(
-      'walkdown init <dir> — the directory the skill is written into, e.g. .claude/skills/walkdown',
-    )
-  }
-  const result = writeSkill(path.resolve(dir))
+export function init(argv: string[], cwd: string): void {
+  const named = argv[0]
+  if (named?.startsWith('-') === true) throw new UsageError(`init takes a directory, not ${named}`)
+  const dir = named ?? DEFAULT_DIR
+  const result = writeSkill(path.resolve(cwd, dir))
   if (result.written.length === 0 && result.removed.length === 0) {
     console.log(`${dir}: current`)
     return

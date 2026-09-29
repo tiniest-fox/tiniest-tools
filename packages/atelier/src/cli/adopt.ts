@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { UsageError } from '@tiniestfox/kit/errors'
 import path from 'node:path'
 import { asString, parseArgs } from '@tiniestfox/kit/args'
 import { importSpecifier, type Specifier } from '../lib/hostConfig.ts'
@@ -30,7 +31,7 @@ import { discover, requireAtelierDir, roundDirFrom } from '../lib/paths.ts'
 export function adopt(argv: string[], cwd: string): void {
   const { flags, positional } = parseArgs(argv, {})
   if (positional.length === 0) {
-    throw new Error('usage: atelier adopt <path>... [--round <ref>]')
+    throw new UsageError('usage: atelier adopt <path>... [--round <ref>]')
   }
 
   const dir = requireAtelierDir(cwd)

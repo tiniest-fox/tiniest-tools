@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { UsageError } from '@tiniestfox/kit/errors'
 import { oneLine } from '../lib/notes.ts'
 import { parseArgs } from '@tiniestfox/kit/args'
 import {
@@ -34,7 +35,7 @@ export function note(argv: string[], cwd: string): void {
   // `atelier note "text"` means the round you are working in; a ref only has to
   // be given when it is some other one.
   const [first, ...rest] = positional
-  if (first === undefined) throw new Error('usage: atelier note [ref] "what was decided"')
+  if (first === undefined) throw new UsageError('usage: atelier note [ref] "what was decided"')
 
   let round: Round
   let text: string

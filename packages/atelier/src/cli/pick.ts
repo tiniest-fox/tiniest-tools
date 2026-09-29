@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { UsageError } from '@tiniestfox/kit/errors'
 import path from 'node:path'
 import type { Browser } from 'playwright'
 import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
@@ -39,7 +40,7 @@ export async function pick(argv: string[], cwd: string): Promise<void> {
 
   const ref = positional[0]
   if (ref === undefined)
-    throw new Error(
+    throw new UsageError(
       'usage: atelier pick <design> [--specimen <name>] [--add] [--values <file>] [--set k=v]',
     )
 

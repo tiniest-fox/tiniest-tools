@@ -19,6 +19,7 @@
  */
 
 import path from 'node:path'
+import { UsageError } from '@tiniestfox/kit/errors'
 import { componentFiles, nearestTsconfig, survey, type Entry } from '../lib/catalogue.ts'
 import { readUserConfig } from '../lib/hostConfig.ts'
 import { findAtelierDir, hostRoot } from '../lib/paths.ts'
@@ -26,7 +27,7 @@ import { findAtelierDir, hostRoot } from '../lib/paths.ts'
 export async function catalogue(argv: string[], cwd: string): Promise<void> {
   const sub = argv[0] ?? 'list'
   if (sub !== 'list')
-    throw new Error(`unknown catalogue command: ${sub}\n  try: atelier catalogue list`)
+    throw new UsageError(`unknown catalogue command: ${sub}\n  try: atelier catalogue list`)
 
   const dir = findAtelierDir(cwd)
   if (dir === null) throw new Error('no .atelier here — run `atelier init` first')

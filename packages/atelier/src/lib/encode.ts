@@ -1,4 +1,5 @@
 import { isObject } from '@tiniestfox/kit/json'
+import { UsageError } from '@tiniestfox/kit/errors'
 
 /**
  * A knob's value. The manifest is one level deep — its root is the thing being
@@ -82,7 +83,7 @@ export function overridesFrom(pairs: string[]): Values {
 
   for (const pair of pairs) {
     const index = pair.indexOf('=')
-    if (index < 0) throw new Error(`--set expects key=value, got "${pair}"`)
+    if (index < 0) throw new UsageError(`--set expects key=value, got "${pair}"`)
     const key = pair.slice(0, index)
     const value = parseSetValue(pair.slice(index + 1))
 

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { UsageError } from '@tiniestfox/kit/errors'
 import path from 'node:path'
 import { asString, type FlagValue, parseArgs } from '@tiniestfox/kit/args'
 import { encodeValues, parseValues, type Values } from '../lib/encode.ts'
@@ -87,7 +88,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   // nowhere for a panel to be — and silently dropping the flag would hand back a
   // file that is not the one that was asked for.
   if (design !== null && tweakable) {
-    throw new Error('--tweakable exports a round; a design goes out with its values fixed')
+    throw new UsageError('--tweakable exports a round; a design goes out with its values fixed')
   }
 
   // Before the build, not after. Bundling a round takes long enough that
