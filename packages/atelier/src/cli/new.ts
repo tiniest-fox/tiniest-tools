@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { asList, asString, parseArgs } from '../lib/args.ts'
+import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
 import {
   currentMonth,
   discover,

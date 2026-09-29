@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { asString, type FlagValue, parseArgs } from '../lib/args.ts'
+import { asString, type FlagValue, parseArgs } from '@tiniestfox/kit/args'
 import { encodeValues, parseValues, type Values } from '../lib/encode.ts'
 import {
   discover,

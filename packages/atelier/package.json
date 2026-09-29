@@ -38,6 +38,7 @@
     "check:examples": "node bin/atelier.ts check example-field-states/v1 && node bin/atelier.ts check example-field-states/v2 && node bin/atelier.ts check example-marketing && node bin/atelier.ts check example-wireframe && node bin/atelier.ts shot example-field-states/v1 && node bin/atelier.ts shot example-field-states/v2 && node bin/atelier.ts shot example-marketing && node bin/atelier.ts shot example-wireframe"
   },
   "dependencies": {
+    "@tiniestfox/kit": "workspace:*",
     "@tailwindcss/vite": "^4.1.11",
     "@vitejs/plugin-react": "^4.6.0",
     "playwright": "^1.54.0",

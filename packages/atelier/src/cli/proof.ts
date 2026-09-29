@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { asString, parseArgs } from '../lib/args.ts'
+import { asString, parseArgs } from '@tiniestfox/kit/args'
 import { importSpecifier } from '../lib/hostConfig.ts'
 import { proofDir, proofStudy, requireAtelierDir, slugify, TEMPLATES } from '../lib/paths.ts'
 import { importLine, mainExport } from './inject.ts'

@@ -1,31 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { packageRoot } from '@tiniestfox/kit/paths'
 
-/**
- * The package root — found rather than counted.
- *
- * This was `resolve(import.meta.url, '../../..')`, which is exact from
- * `src/lib/paths.ts` and off by one from `dist/src/lib/paths.js`. The published
- * package ships compiled JS one directory deeper (Node will not strip types under
- * `node_modules`, see tsconfig.build.json), so a counted depth is right in a
- * checkout and wrong for every consumer — and it fails as a missing `templates/`
- * file rather than as anything that names the cause.
- *
- * Walking up to the nearest `package.json` is correct from both, because `dist/`
- * does not contain one.
- */
-function packageRoot(): string {
-  let dir = path.dirname(fileURLToPath(import.meta.url))
-  for (;;) {
-    if (fs.existsSync(path.join(dir, 'package.json'))) return dir
-    const parent = path.dirname(dir)
-    if (parent === dir) throw new Error('atelier: could not locate the package root')
-    dir = parent
-  }
-}
-
-export const PKG_ROOT = packageRoot()
+export const PKG_ROOT = packageRoot(import.meta.url)
 export const APP_ROOT = path.join(PKG_ROOT, 'app')
 export const TEMPLATES = path.join(PKG_ROOT, 'templates')
 

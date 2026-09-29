@@ -7,7 +7,7 @@ import { findRunning } from '../lib/running.ts'
 import { REMOTE_ASSETS, type RemoteCaptured } from '../vite/plugin.ts'
 import { startServer } from '../vite/server.ts'
 import { savedValues } from '../lib/saved.ts'
-import { messageOf } from '../lib/errors.ts'
+import { messageOf } from '@tiniestfox/kit/errors'
 import { launch } from './manifest.ts'
 
 /**

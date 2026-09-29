@@ -35,7 +35,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { messageOf } from './errors.ts'
+import { messageOf } from '@tiniestfox/kit/errors'
 import { isRecord } from './json.ts'
 
 /* ------------------------------------------------------------------ the shape */

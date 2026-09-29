@@ -1,6 +1,6 @@
 import path from 'node:path'
 import type { Browser, Page } from 'playwright'
-import { parseArgs } from '../lib/args.ts'
+import { parseArgs } from '@tiniestfox/kit/args'
 import { isRecord } from '../lib/json.ts'
 import {
   discover,

@@ -1,5 +1,5 @@
 import type { Browser, Page } from 'playwright'
-import { asList, asString, parseArgs } from '../lib/args.ts'
+import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
 import { encodeValues, overridesFrom, type Wire } from '../lib/encode.ts'
 import { isRecord } from '../lib/json.ts'
 import {

@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { oneLine } from '../lib/notes.ts'
-import { parseArgs } from '../lib/args.ts'
+import { parseArgs } from '@tiniestfox/kit/args'
 import {
   currentDay,
   discover,

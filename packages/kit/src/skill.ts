@@ -9,7 +9,7 @@ import path from 'node:path'
  */
 
 /** Every file under `dir`, as a `/`-joined path relative to it. */
-function filesUnder(dir: string, prefix = ''): string[] {
+export function filesUnder(dir: string, prefix = ''): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`
     if (entry.isDirectory()) return filesUnder(path.join(dir, entry.name), rel)
@@ -18,7 +18,7 @@ function filesUnder(dir: string, prefix = ''): string[] {
 }
 
 /** Writes only what differs. Returns what it touched. */
-function syncTree(sourceDir: string, destDir: string, shipped: readonly string[]): string[] {
+export function syncTree(sourceDir: string, destDir: string, shipped: readonly string[]): string[] {
   const written: string[] = []
   for (const rel of shipped) {
     const dest = path.join(destDir, rel)

@@ -18,7 +18,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import type { Connect, ViteDevServer } from 'vite'
 import { parseValues, type Values } from '../lib/encode.ts'
-import { messageOf } from '../lib/errors.ts'
+import { messageOf } from '@tiniestfox/kit/errors'
 import type { ExportRequest } from '../lib/exporter.ts'
 import { isRecord } from '../lib/json.ts'
 import {

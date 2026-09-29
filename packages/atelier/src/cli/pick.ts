@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Browser } from 'playwright'
-import { asList, asString, parseArgs } from '../lib/args.ts'
+import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
 import { overridesFrom, type ScalarValue, type Wire } from '../lib/encode.ts'
 import { isRecord } from '../lib/json.ts'
 import { currentDay, requireAtelierDir, resolveRef, discover } from '../lib/paths.ts'

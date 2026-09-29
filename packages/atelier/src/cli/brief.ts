@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import type { Browser } from 'playwright'
-import { parseArgs } from '../lib/args.ts'
+import { parseArgs } from '@tiniestfox/kit/args'
 import { isRecord } from '../lib/json.ts'
 import { discover, requireAtelierDir, resolveRef, type Round } from '../lib/paths.ts'
 import { noteLines } from '../lib/notes.ts'

@@ -1,5 +1,5 @@
 import type { Browser, Page } from 'playwright'
-import { messageOf } from '../lib/errors.ts'
+import { launchChromium } from '@tiniestfox/kit/browser'
 import { isRecord } from '../lib/json.ts'
 
 /** One knob, flattened out of the manifest for reading rather than rendering. */
@@ -42,21 +42,9 @@ export type DesignManifest = {
   lint: string[]
 }
 
-export async function launch(): Promise<Browser> {
-  const playwright = await import('playwright').catch(() => null)
-  if (playwright === null) {
-    throw new Error('playwright is not installed in the atelier package — run `pnpm install` there')
-  }
-  try {
-    return await playwright.chromium.launch()
-  } catch (err) {
-    // The first line only: the rest is a Playwright install trace, and the
-    // sentence after it is the thing to actually do about it.
-    throw new Error(
-      `could not launch Chromium (${messageOf(err).split('\n')[0] ?? ''}).\n  Try: npx playwright install chromium`,
-      { cause: err },
-    )
-  }
+// The import is written here, not in the kit, so that it resolves atelier's own Playwright.
+export function launch(): Promise<Browser> {
+  return launchChromium(() => import('playwright'), 'atelier')
 }
 
 declare const window: {

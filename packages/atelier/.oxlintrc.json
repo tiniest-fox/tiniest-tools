@@ -1,59 +1,11 @@
-// The rules for everything. `app/.oxlintrc.json` extends this and adds React; nothing
-// else overrides it.
-//
-// Two of these are load-bearing enough to say out loud, because both will look like
-// friction the first time they fire:
-//
-//   * `consistent-type-assertions: never` bans `as`. This package reads JSON off disk
-//     and off the wire, and an `as` there is a claim about a file the user is free to
-//     hand-edit. Annotate `unknown` and narrow instead — the narrowing is the check.
-//   * `strict-boolean-expressions` — `if (!dir)` is ambiguous when `dir` is
-//     `string | null`; say which absence you mean. Several of these functions return
-//     `null` for "looked and found nothing", so the distinction is real.
-//
-// `unicorn/no-null` is deliberately OFF. `null` here means "looked, found nothing"
-// (`findAtelierDir`, `currentShot`, `resolveRef`) and `undefined` means "not asked for";
-// the codebase holds that line, and collapsing them would lose it.
+// The rules come from the kit (`oxlint.base.json`, which says why the load-bearing ones
+// are there). What is here is atelier's: the harness's window channels, and its layout —
+// which directories may print, and which may not import which.
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node"],
-  "categories": {
-    "correctness": "error",
-    "suspicious": "error",
-    "perf": "error"
-  },
+  "extends": ["./node_modules/@tiniestfox/kit/oxlint.base.json"],
   "ignorePatterns": [".atelier/", "templates/", "node_modules/"],
   "rules": {
-    "typescript/no-explicit-any": "error",
-    "typescript/no-non-null-assertion": "error",
-    "typescript/no-unnecessary-condition": "error",
-    "typescript/switch-exhaustiveness-check": "error",
-    "typescript/no-misused-promises": "error",
-    "typescript/no-import-type-side-effects": "error",
-    "typescript/consistent-type-imports": "error",
-    "typescript/only-throw-error": "error",
-    "typescript/require-await": "error",
-    "typescript/prefer-nullish-coalescing": "error",
-    "typescript/strict-boolean-expressions": "error",
-    "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
-    "typescript/no-unsafe-assignment": "error",
-    "typescript/no-unsafe-call": "error",
-    "typescript/no-unsafe-member-access": "error",
-    "typescript/no-unsafe-return": "error",
-    "typescript/no-unsafe-argument": "error",
-    "typescript/no-unsafe-function-type": "error",
-    "typescript/ban-ts-comment": [
-      "error",
-      {
-        "ts-expect-error": "allow-with-description",
-        "ts-ignore": true,
-        "ts-nocheck": true,
-        "ts-check": false,
-        "minimumDescriptionLength": 10
-      }
-    ],
-
-    "eslint/no-console": "error",
     // The channels the frame reports itself through, read back by `atelier shot`
     // and `atelier brief`. The dangle is what marks them as not ours to rename.
     "eslint/no-underscore-dangle": [
@@ -85,20 +37,7 @@
           "__atelierStandalone"
         ]
       }
-    ],
-    "eslint/max-lines-per-function": ["error", { "max": 100, "skipBlankLines": true, "skipComments": true }],
-    "eslint/max-params": ["error", 5],
-    "eslint/max-depth": ["error", 3],
-    "eslint/max-nested-callbacks": ["error", 4],
-
-    "import/no-cycle": "error",
-    "import/no-self-import": "error",
-    "import/no-default-export": "error",
-
-    "unicorn/no-null": "off",
-    "unicorn/no-array-reduce": "off",
-    "unicorn/no-array-callback-reference": "off",
-    "unicorn/no-useless-undefined": "off"
+    ]
   },
   // One `no-restricted-imports` per directory, each restating the app/ ban, because a
   // later override REPLACES an earlier one for the same rule key rather than adding to

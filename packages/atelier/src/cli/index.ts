@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { Command, Tool } from '@tiniestfox/kit/cli'
+import { report } from '../lib/exporter.ts'
 import { findAtelierDir } from '../lib/paths.ts'
 import { adopt } from './adopt.ts'
 import { inject } from './inject.ts'
@@ -86,12 +88,6 @@ const HELP = `
                                       — the ref must name a design; it cannot be sealed
 `
 
-/**
- * Every command takes the same two arguments and prints its own output. Some are
- * synchronous — `run` awaits either.
- */
-type Command = (argv: string[], cwd: string) => void | Promise<void>
-
 const COMMANDS: Record<string, Command> = {
   new: newStudy,
   dev,
@@ -175,20 +171,15 @@ function log(command: string, rest: string[], cwd: string): void {
   }
 }
 
-export async function run(argv: string[]): Promise<void> {
-  const [command, ...rest] = argv
-  const cwd = process.cwd()
-
-  if (command === undefined || command === 'help' || command === '--help' || command === '-h') {
-    console.log(HELP)
-    return
-  }
-
-  const handler = COMMANDS[command]
-  if (handler === undefined) throw new Error(`unknown command "${command}"\n${HELP}`)
-
-  refreshGenerated(command, cwd)
-  log(command, rest, cwd)
-
-  await handler(rest, cwd)
+export const ATELIER: Tool = {
+  name: 'atelier',
+  help: HELP,
+  commands: COMMANDS,
+  before(command, rest, cwd) {
+    refreshGenerated(command, cwd)
+    log(command, rest, cwd)
+  },
+  // A gallery that forked this is told why, before the exit that would lose it.
+  // Nothing happens here for a person running the command — see `report`.
+  onError: (error) => report({ ok: false, error }),
 }

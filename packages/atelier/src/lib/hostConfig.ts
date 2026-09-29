@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { messageOf } from './errors.ts'
+import { messageOf } from '@tiniestfox/kit/errors'
 import { isRecord } from './json.ts'
 import { hostRoot } from './paths.ts'
 
