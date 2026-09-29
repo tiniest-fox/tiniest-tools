@@ -9,16 +9,16 @@ importers:
   .:
     dependencies:
       '@shikijs/core':
-        specifier: 4.4.3
+        specifier: ^4.4.3
         version: 4.4.3
       '@shikijs/engine-javascript':
-        specifier: 4.4.3
+        specifier: ^4.4.3
         version: 4.4.3
       '@shikijs/langs':
-        specifier: 4.4.3
+        specifier: ^4.4.3
         version: 4.4.3
       '@shikijs/themes':
-        specifier: 4.4.3
+        specifier: ^4.4.3
         version: 4.4.3
       playwright:
         specifier: ~1.62.1
