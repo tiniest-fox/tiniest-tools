@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from '@tiniestfox/kit/args'
+import { git } from '../lib/git.ts'
 import {
   type Design,
   DIR,
@@ -94,15 +94,6 @@ function derivedBuckets(dir: string): Bucket[] {
     bucket('.exports/', [path.join(dir, EXPORTS)], 'built by `atelier export`'),
     bucket('.cache/', [path.join(dir, '.cache')], "the dev server's"),
   ]
-}
-
-/** git, or `null` when it fails — which includes "this is not a repo". */
-function git(cwd: string, args: string[]): string | null {
-  try {
-    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-  } catch {
-    return null
-  }
 }
 
 /**

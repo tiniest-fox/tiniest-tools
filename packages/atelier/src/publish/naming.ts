@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { git } from '../lib/git.ts'
 import { phrase } from '../lib/phrase.ts'
 import path from 'node:path'
 import type { Round, Study } from '../lib/paths.ts'
@@ -25,19 +25,6 @@ import type { Round, Study } from '../lib/paths.ts'
  * so a publish from one would silently land under a different name — a bug that
  * looks like nothing at all until two people compare links.
  */
-/** git, or `null` when it fails — which includes "there is no remote". */
-function git(cwd: string, args: string[]): string | null {
-  try {
-    return execFileSync('git', args, {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim()
-  } catch {
-    return null
-  }
-}
-
 export function repoName(cwd: string): string {
   const remote = git(cwd, ['remote', 'get-url', 'origin'])
   if (remote !== null && remote !== '') {
