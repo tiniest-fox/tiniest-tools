@@ -11,7 +11,7 @@
 # `check --repo .` and `build --repo .` resolve it. The record names no code, so every hunk
 # of that commit is reported uncovered, as a warning.
 walkdown: 1
-commit: dc0b8af35c4771062449799d6d3c5460ef807606
+commit: 5520618d3cfde4dc26acec1659fb995bb9d44568
 # Invented too: there is no such pull request.
 pr: https://example.invalid/walkdown/pull/91
 motivation: A flow that forks, joins and loops needs a record to be seen in.

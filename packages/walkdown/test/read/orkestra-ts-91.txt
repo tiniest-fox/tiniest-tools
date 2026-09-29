@@ -16,7 +16,7 @@ OUTLINE  (in the INDEX menu only)
   glossary · 4 terms
 
 ════ TOP PAGE  orkestra-ts-91  [orkestra-ts-91]  level 0
-PR #91 <https://example.invalid/walkdown/pull/91> · commit dc0b8af (dc0b8af35c4771062449799d6d3c5460ef807606)
+PR #91 <https://example.invalid/walkdown/pull/91> · commit 5520618 (5520618d3cfde4dc26acec1659fb995bb9d44568)
 where: a step finishing a turn
 A turn’s envelope decides where the step goes next
 Invented, in #78’s voice, so a flow that forks, joins and loops can be seen. None of it is a real change.
