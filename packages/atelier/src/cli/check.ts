@@ -1,5 +1,12 @@
 import path from 'node:path'
-import { type Diagnostic, diagnostics, json, report, summary, table } from '@tiniestfox/kit/report'
+import {
+  type Diagnostic,
+  diagnostics,
+  json,
+  formatReport,
+  summary,
+  table,
+} from '@tiniestfox/kit/report'
 import type { Browser, Page } from 'playwright'
 import { parseArgs } from '@tiniestfox/kit/args'
 import { isObject } from '@tiniestfox/kit/json'
@@ -403,7 +410,7 @@ function print(verdicts: Verdict[], found: Diagnostic[]): void {
   if (found.length > 0) lines.push('', ...diagnostics(found))
   const subject = `${verdicts.length} design${verdicts.length === 1 ? '' : 's'}`
   lines.push('', summary(subject, found))
-  console.log(report(lines))
+  console.log(formatReport(lines))
 }
 
 const LABEL: Record<Exclude<Verdict['stage'], 'ok'>, string> = {

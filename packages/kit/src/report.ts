@@ -3,7 +3,7 @@
  * whatever the next tool prints. The conventions, which every report follows so a reader of
  * one can read another:
  *
- * - **The page.** A blank line, then every line two spaces in, as help is drawn; `report()`
+ * - **The page.** A blank line, then every line two spaces in, as help is drawn; `formatReport()`
  *   does both, so a report is written flush left and indented once.
  * - **A section** is a line of its own: its title, then what it is, after `·`s. A blank line
  *   comes before it, and its body sits two spaces further in.
@@ -21,8 +21,13 @@ export const WIDTH = 100
 
 const INDENT = '  '
 
-/** Words wrapped to `width`; a line starting with `— ` hangs its continuations under its words. */
+/**
+ * Words wrapped to `width`; a line starting with `— ` hangs its continuations under its words.
+ * A line that already fits is returned as it is, spacing and all: a value laid out in columns
+ * of its own is not prose to reflow.
+ */
 export function wrap(text: string, width: number): string[] {
+  if (text.length <= width) return [text]
   const hang = text.startsWith('— ') ? '  ' : ''
   const lines: string[] = []
   let line = ''
@@ -55,7 +60,7 @@ export function indent(lines: readonly string[], by = 2): string[] {
  * The whole report, for `console.log` to print: a blank line, then every line two spaces in.
  * No newline at the end, since `console.log` adds one.
  */
-export function report(lines: readonly string[]): string {
+export function formatReport(lines: readonly string[]): string {
   return `\n${indent(lines, INDENT.length).join('\n')}`
 }
 

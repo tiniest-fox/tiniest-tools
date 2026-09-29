@@ -7,7 +7,7 @@ import {
   fields,
   heading,
   list,
-  report,
+  formatReport,
   section,
   short,
   summary,
@@ -17,7 +17,7 @@ import {
 
 describe('layout', () => {
   it('prints a page a blank line down and two spaces in, keeping blank lines blank', () => {
-    assert.equal(report(['a', '', 'b']), '\n  a\n\n  b')
+    assert.equal(formatReport(['a', '', 'b']), '\n  a\n\n  b')
   })
 
   it('heads a section with what it is, and sets its body in', () => {
@@ -54,6 +54,7 @@ describe('layout', () => {
   })
 
   it('bullets a list with ·, and cuts text with …', () => {
+    assert.deepEqual(wrap('a  b', 10), ['a  b'])
     assert.deepEqual(list(['one', 'two']), ['· one', '· two'])
     assert.equal(short('We only  use this for receipts.', 16), 'We only use thi…')
     assert.equal(short('short', 16), 'short')

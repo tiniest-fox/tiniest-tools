@@ -1,4 +1,16 @@
 import type { Browser, Page } from 'playwright'
+import {
+  type Diagnostic,
+  diagnostics,
+  failed,
+  fields,
+  json,
+  formatReport,
+  section,
+  short,
+  summary,
+  table,
+} from '@tiniestfox/kit/report'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
 import { encodeValues, overridesFrom, type Wire } from '../lib/encode.ts'
@@ -203,26 +215,26 @@ export async function read(argv: string[], cwd: string): Promise<void> {
     await stop()
   }
 
-  if (flags['json'] === true) {
-    console.log(
-      JSON.stringify(reports.map(({ design, report }) => ({ design: design.id, report }))),
-    )
-    return
-  }
-
-  console.log()
-  for (const { design, report, errors } of reports) print(design, report, errors, only)
-
+  const sections = reports.map(({ design, report, errors, down }) =>
+    readOf(design, report, errors, down.length > 0, only),
+  )
+  const found = sections.flatMap((r) => r.found)
   /*
-   * Non-zero when a design was not on screen to be read. Everything else this
-   * prints is a report, and reports do not fail — see the note at the top of the
+   * Non-zero when a design was not on screen to be read: those are its errors. Everything
+   * else this reports is a warning, and reports do not fail — see the note at the top of the
    * file about why there is no gate here.
    */
-  const down = reports.filter((r) => r.down.length > 0)
-  if (down.length > 0) {
-    console.log(`  ${down.length} design${down.length === 1 ? ' is' : 's are'} not rendering\n`)
-    process.exitCode = 1
+  if (failed(found)) process.exitCode = 1
+
+  if (flags['json'] === true) {
+    const designs = reports.map(({ design, report }) => ({ design: design.id, report }))
+    console.log(json({ designs, diagnostics: found }))
+    return
   }
+  const lines = sections.flatMap((r) => r.lines).slice(1)
+  if (found.length > 0) lines.push('', ...diagnostics(found))
+  lines.push('', summary(ref ?? newest.latest.id, found))
+  console.log(formatReport(lines))
 }
 
 /**
@@ -586,114 +598,126 @@ const strings = (v: unknown): string[] =>
  * Printing
  * ------------------------------------------------------------------------- */
 
-function print(
+/** One design's section of the report, and what it found. */
+interface Read {
+  readonly lines: string[]
+  readonly found: Diagnostic[]
+}
+
+function readOf(
   design: Design,
   report: ReadReport | null,
   errors: string[],
+  down: boolean,
   only: Check | null,
-): void {
+): Read {
+  // Not on screen is what `read` fails for; anything else the page said is worth fixing.
+  const level = down ? 'error' : 'warning'
+  const said: Diagnostic[] = [...new Set(errors)].map((message) => ({
+    level,
+    where: design.name,
+    message,
+  }))
   if (report === null) {
-    console.log(`  ${design.name}  —  nothing to read`)
-    for (const error of new Set(errors)) console.log(`      ! ${error}`)
-    console.log()
-    return
+    return { lines: section(design.name, ['nothing to read'], []), found: said }
   }
 
   const regions = report.specimens.flatMap((s) => s.regions)
-  const scoped = regions.some((r) => r.scope !== null)
+  // The common call: one region, right after changing it. Drawn flat, because the answer is
+  // four lines and a table over four lines is a third of the cost of the question.
+  const drawn = regions.some((r) => r.scope !== null)
+    ? report.specimens.flatMap((specimen) =>
+        specimen.regions.map((region) => regionOf(region, specimen, design, only)),
+      )
+    : [designOf(design, report, only)]
 
-  // The common call: one region, right after changing it. Printed flat, because
-  // the answer is four lines and a heading over four lines is a third of the cost
-  // of the question.
-  if (scoped) {
-    for (const specimen of report.specimens) {
-      for (const region of specimen.regions) printRegion(region, specimen, report, only)
-    }
-  } else {
-    printDesign(design, report, only)
-  }
-
-  for (const line of report.skipped) console.log(`      ? ${line}`)
-  for (const error of new Set(errors)) console.log(`      ! ${error}`)
-  console.log()
+  const found = [
+    ...drawn.flatMap((d) => d.found),
+    ...noticesOf(report, design, only),
+    ...report.skipped.map(
+      (message): Diagnostic => ({ level: 'note', where: design.name, message }),
+    ),
+    ...said,
+  ]
+  return { lines: drawn.flatMap((d) => d.lines), found }
 }
 
-function printRegion(
+function regionOf(
   region: RegionRead,
   specimen: SpecimenRead,
-  report: ReadReport,
+  design: Design,
   only: Check | null,
-): void {
+): Read {
   const where = specimen.key === null ? region.scope : `${region.scope} · ${specimen.key}`
   const { box } = region
-  console.log(`  ${where}  ${box.width}×${box.height}  at ${box.x},${box.y}`)
-
+  const rows: [string, string][] = []
   if (only === null || only === 'geometry') {
-    console.log(`    bg      ${region.bg}${region.over === 'colour' ? '' : `  (${region.over})`}`)
-    if (region.pad !== null) console.log(`    pad     ${region.pad}`)
-    if (region.gap !== null) console.log(`    gap     ${region.gap}`)
-    if (region.radius !== null) console.log(`    radius  ${region.radius}`)
+    rows.push(['bg', `${region.bg}${region.over === 'colour' ? '' : `  (${region.over})`}`])
+    if (region.pad !== null) rows.push(['pad', region.pad])
+    if (region.gap !== null) rows.push(['gap', region.gap])
+    if (region.radius !== null) rows.push(['radius', region.radius])
   }
-  printCss(region)
-
+  rows.push(...cssOf(region))
   const worst = worstOf(region.text)
   if (worst !== null && (only === null || only === 'contrast')) {
-    console.log(
-      `    ink     ${worst.ink}   ${ratioOf(worst)}${worst.ink === worst.declaredInk ? '' : `  (declared ${worst.declaredInk})`}`,
-    )
+    const declared = worst.ink === worst.declaredInk ? '' : `  (declared ${worst.declaredInk})`
+    rows.push(['ink', `${worst.ink}   ${ratioOf(worst)}${declared}`])
   }
-
+  const found = flagsOf(
+    region.text,
+    `${design.name}/${specimen.key ?? region.scope ?? design.name}`,
+    only,
+  )
   const coding = region.coding
-  if (
-    coding !== null &&
-    region.scope !== null &&
-    coding.ratio < CODING &&
-    (only === null || only === 'contrast')
-  ) {
-    console.log(
-      `    coding  ${coding.a} vs ${coding.b}   ${coding.ratio.toFixed(2)}:1  ! told apart by colour alone, under ${CODING}`,
-    )
+  if (coding !== null && region.scope !== null && (only === null || only === 'contrast')) {
+    rows.push(['coding', `${coding.a} vs ${coding.b}   ${coding.ratio.toFixed(2)}:1`])
+    if (coding.ratio < CODING) {
+      found.push({
+        level: 'warning',
+        where: `${design.name}/${region.scope}`,
+        message: `${coding.a} and ${coding.b} are told apart by colour alone, at ${coding.ratio.toFixed(2)}:1, under ${CODING}`,
+      })
+    }
   }
-
-  console.log(`    ${summarise(region)}`)
-  printFlags(region.text, report, only, '    ')
+  rows.push(['text', summarise(region)])
+  return {
+    lines: section(
+      where ?? design.name,
+      [`${box.width}×${box.height} at ${box.x},${box.y}`],
+      fields(rows),
+    ),
+    found,
+  }
 }
 
 /**
- * What `--css` was asked for, taken from the text rather than only the box around
- * it.
+ * What `--css` was asked for, taken from the text rather than only the box around it.
  *
- * A container inherits `font-family` from the page while the paragraph inside it
- * declares its own, so reporting the region alone answers a question nobody asked
- * — and answers it with a plausible wrong value, which is worse than not
- * answering. Every distinct value found is printed, named by the text carrying it
- * when there is more than one.
+ * A container inherits `font-family` from the page while the paragraph inside it declares
+ * its own, so reporting the region alone answers a question nobody asked — and answers it
+ * with a plausible wrong value, which is worse than not answering. Every distinct value
+ * found is given, named by the text carrying it when there is more than one.
  */
-function printCss(region: RegionRead): void {
-  for (const property of Object.keys(region.css)) {
+function cssOf(region: RegionRead): [string, string][] {
+  return Object.keys(region.css).flatMap((property): [string, string][] => {
     const seen = new Map<string, string[]>()
     const note = (value: string, who: string): void => {
       const held = seen.get(value)
       if (held === undefined) seen.set(value, [who])
       else if (held.length < 3) held.push(who)
     }
-
     note(region.css[property] ?? '', region.tag)
-    for (const text of region.text) note(text.css[property] ?? '', `“${text.text.slice(0, 18)}”`)
-
+    for (const text of region.text) note(text.css[property] ?? '', `“${short(text.text, 18)}”`)
     const values = [...seen].filter(([value]) => value !== '')
-    if (values.length === 0) {
-      console.log(`    ${property.padEnd(7)} — no such property`)
-      continue
-    }
-    for (const [value, who] of values) {
-      const from = values.length === 1 ? '' : `   ← ${who.join(', ')}`
-      console.log(`    ${property.padEnd(7)} ${value}${from}`)
-    }
-  }
+    if (values.length === 0) return [[property, '— no such property']]
+    return values.map(([value, who]) => [
+      property,
+      values.length === 1 ? value : `${value}   ← ${who.join(', ')}`,
+    ])
+  })
 }
 
-function printDesign(design: Design, report: ReadReport, only: Check | null): void {
+function designOf(design: Design, report: ReadReport, only: Check | null): Read {
   const specimens = report.specimens
   const first = specimens[0]
   const shape =
@@ -705,113 +729,112 @@ function printDesign(design: Design, report: ReadReport, only: Check | null): vo
           `fit, ${first.frame.width}px`
         : `widget, ${first.frame.width}px${first.frame.groundSource === 'themed' ? ' (themed ground)' : ''}`
   const count = specimens.length
-  console.log(`  ${design.name}  ·  ${count} specimen${count === 1 ? '' : 's'} · ${shape}`)
-  console.log()
+  const body: string[] = []
 
   if (only === null || only === 'contrast' || only === 'geometry' || only === 'clipping') {
-    console.log(
-      `    ${'specimen'.padEnd(12)}${'box'.padEnd(11)}${'nodes'.padEnd(7)}${'min contrast'.padEnd(14)}notes`,
-    )
-    for (const specimen of specimens) {
+    const rows = specimens.flatMap((specimen) => {
       const region = specimen.regions[0]
-      if (region === undefined) continue
+      if (region === undefined) return []
       const worst = worstOf(region.text)
-      const nodes = region.text.length + region.more
-      const notes = notesFor(region, worst)
-      const columns = [
-        (specimen.key ?? design.name).padEnd(12),
-        `${region.box.width}×${region.box.height}`.padEnd(11),
-        String(nodes).padEnd(7),
-        (worst === null ? '—' : ratioOf(worst)).padEnd(14),
-        notes,
+      return [
+        [
+          specimen.key ?? design.name,
+          `${region.box.width}×${region.box.height}`,
+          String(region.text.length + region.more),
+          worst === null ? '—' : ratioOf(worst),
+          notesFor(region, worst),
+        ],
       ]
-      console.log(`    ${columns.join('')}`)
+    })
+    if (rows.length > 0) {
+      body.push(...table(['specimen', 'box', 'nodes', 'min contrast', 'notes'], rows))
     }
-    console.log()
   }
-
-  if (report.census !== null && (only === null || only === 'census')) printCensus(report.census)
-  printFlags(
-    specimens.flatMap((s) => s.regions.flatMap((r) => r.text)),
-    report,
-    only,
-    '    ',
+  if (report.census !== null && (only === null || only === 'census')) {
+    body.push(...censusOf(report.census))
+  }
+  const found = specimens.flatMap((specimen) =>
+    flagsOf(
+      specimen.regions.flatMap((r) => r.text),
+      specimen.key === null ? design.name : `${design.name}/${specimen.key}`,
+      only,
+    ),
   )
+  const lines = section(design.name, [`${count} specimen${count === 1 ? '' : 's'}`, shape], body)
+  return { lines, found }
 }
 
 /**
  * The distinct values a design actually used, worst offender first.
  *
- * Tallies rather than a count, because the outlier is the finding: one 13px among
- * a design's 12, 14 and 16 is the thing to look at, and "4 distinct sizes" hides
- * exactly that.
+ * Tallies rather than a count, because the outlier is the finding: one 13px among a
+ * design's 12, 14 and 16 is the thing to look at, and "4 distinct sizes" hides exactly
+ * that.
  */
-function printCensus(census: Record<string, { value: string; count: number }[]>): void {
+function censusOf(census: Record<string, { value: string; count: number }[]>): string[] {
   const interesting = Object.entries(census).filter(([, tallies]) => tallies.length > 0)
-  if (interesting.length === 0) return
-  console.log(`    distinct values`)
-  for (const [axis, tallies] of interesting) {
+  if (interesting.length === 0) return []
+  const rows = interesting.map(([axis, tallies]): [string, string] => {
     const shown = tallies
       .slice(0, 6)
       .map((t) => `${t.value}×${t.count}`)
       .join('  ')
     const rest = tallies.length > 6 ? `  +${tallies.length - 6} more` : ''
-    console.log(`      ${axis.padEnd(9)}${String(tallies.length).padStart(2)}   ${shown}${rest}`)
-  }
-  console.log()
+    return [axis, `${String(tallies.length).padStart(2)}   ${shown}${rest}`]
+  })
+  return section('distinct values', [], fields(rows))
 }
 
 /**
- * The advisory lines.
+ * The advisory findings, as warnings at the specimen that carries them.
  *
- * Everything here is deterministic and costs nothing once the page is open, so it
- * is computed whether or not anyone asked and printed beside the answer. The value
- * is that attention gets pointed at something there was no reason to look for
- * while busy confirming the header went red.
+ * Everything here is deterministic and costs nothing once the page is open, so it is
+ * computed whether or not anyone asked and reported beside the answer. The value is that
+ * attention gets pointed at something there was no reason to look for while busy
+ * confirming the header went red.
  *
- * **Advisory and nothing more** — no exit code, no failure, nothing blocked. A
- * false positive in a report is a line you skip; a false positive in a gate is
- * work. That distinction is why VISER and Verve exist at all, and why Siteimprove
- * withdrew its clipping rule.
+ * **Warnings and nothing more** — no exit code, nothing blocked. A false positive in a
+ * report is a line you skip; a false positive in a gate is work. That distinction is why
+ * VISER and Verve exist at all, and why Siteimprove withdrew its clipping rule.
  */
-function printFlags(
-  texts: TextRead[],
-  report: ReadReport,
-  only: Check | null,
-  indent: string,
-): void {
+function flagsOf(texts: TextRead[], where: string, only: Check | null): Diagnostic[] {
   const wants = (check: Check): boolean => only === null || only === check
-
+  const found: Diagnostic[] = []
+  const warn = (message: string): void => {
+    found.push({ level: 'warning', where, message })
+  }
   for (const text of texts) {
     const floor = floorOf(text)
     if (wants('contrast') && floor !== null && floor < AA && !text.hidden) {
       const why =
         text.ink === text.declaredInk ? '' : ` (painted ${text.ink}, declared ${text.declaredInk})`
       const over = text.over === 'colour' ? `on ${text.backdrop}` : `across a ${text.over}`
-      console.log(`${indent}! “${text.text}” is ${ratioOf(text)} ${over}${why}`)
+      warn(`“${text.text}” is ${ratioOf(text)} ${over}${why}`)
     }
-    // Only the kind nobody declared. `text-overflow: ellipsis` is the design
-    // saying it meant this, and flagging it would be noise on a design working as
-    // written — which is the whole reason the walk reports a kind and not a
-    // boolean.
+    // Only the kind nobody declared. `text-overflow: ellipsis` is the design saying it
+    // meant this, and flagging it would be noise on a design working as written — which is
+    // the whole reason the walk reports a kind and not a boolean.
     if (wants('clipping') && text.clipped?.kind === 'hidden') {
-      console.log(
-        `${indent}! “${text.text}” is cut off by ${text.clipped.by}px with no ellipsis or scroll`,
-      )
+      warn(`“${text.text}” is cut off by ${text.clipped.by}px with no ellipsis or scroll`)
     }
     if (wants('occlusion') && text.occluded !== null) {
-      console.log(
-        `${indent}! “${text.text}” is covered by ${text.occluded.by} on ${text.occluded.lines} lines`,
-      )
+      warn(`“${text.text}” is covered by ${text.occluded.by} on ${text.occluded.lines} lines`)
     }
   }
+  return found
+}
 
-  for (const notice of report.notices) {
-    if (notice.kind === 'occluded' && !wants('occlusion')) continue
-    if (notice.kind === 'zero-box' && !wants('geometry')) continue
-    if (notice.kind === 'occluded') continue // already said, per text node
-    console.log(`${indent}! ${notice.detail}`)
-  }
+/** What the walk noticed that belongs to no one text node, where it said it was. */
+function noticesOf(report: ReadReport, design: Design, only: Check | null): Diagnostic[] {
+  const wants = (check: Check): boolean => only === null || only === check
+  return report.notices.flatMap((notice): Diagnostic[] => {
+    // Occlusion is said per text node, in `flagsOf`.
+    if (notice.kind === 'occluded') return []
+    if (notice.kind === 'zero-box' && !wants('geometry')) return []
+    // A notice names the design by its id when it is about the whole design: its name says that.
+    const where = notice.where === '' || notice.where === design.id ? design.name : notice.where
+    return [{ level: 'warning', where, message: notice.detail }]
+  })
 }
 
 /**
@@ -852,12 +875,12 @@ function summarise(region: RegionRead): string {
 
 function notesFor(region: RegionRead, worst: TextRead | null): string {
   const notes: string[] = []
-  if (worst !== null) notes.push(worst.text.slice(0, 16))
+  if (worst !== null) notes.push(short(worst.text, 16))
   const clipped = region.text.find((t) => t.clipped !== null)
   if (clipped?.clipped !== undefined && clipped.clipped !== null) {
-    notes.push(`clipped: ${clipped.text.slice(0, 14)} (${clipped.clipped.kind})`)
+    notes.push(`clipped: ${short(clipped.text, 14)} (${clipped.clipped.kind})`)
   }
   const floor = worst === null ? null : floorOf(worst)
-  if (floor !== null && floor < AA) notes.push(`!  below ${AA}`)
+  if (floor !== null && floor < AA) notes.push(`below ${AA}`)
   return notes.join('   ')
 }

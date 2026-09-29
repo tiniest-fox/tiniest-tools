@@ -9,7 +9,7 @@ import {
   fields,
   heading,
   json,
-  report,
+  formatReport,
   section,
   summary,
 } from '@tiniestfox/kit/report'
@@ -46,7 +46,7 @@ function printReport(record: string, out: string, audited: AuditReport): void {
   if (kinds.length > 0)
     lines.push(...section('kinds', [], fields(kinds.map((k) => [k, DEFECT_MEANING[k]]))))
   lines.push('', summary(record, found, `one PNG per figure in ${out}`))
-  console.log(report(lines))
+  console.log(formatReport(lines))
 }
 
 /**
