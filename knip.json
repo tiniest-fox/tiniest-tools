@@ -1,0 +1,53 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    "packages/atelier": {
+      "entry": [
+        "app/main.tsx",
+        "app/frame.tsx",
+        "app/lib/inject.ts",
+        "app/lib/tweak.ts",
+        "app/lib/colour.ts",
+        "app/lib/wire.tsx",
+        "app/lib/jsx-inject.ts",
+        "app/lib/remote.tsx"
+      ],
+      "project": [
+        "bin/**/*.ts",
+        "src/**/*.ts",
+        "app/**/*.{ts,tsx,css}"
+      ],
+      "ignoreDependencies": [
+        "tailwindcss"
+      ]
+    },
+    "packages/kit": {
+      "entry": [
+        "test/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "test/**/*.ts"
+      ]
+    },
+    "packages/walkdown": {
+      "entry": [
+        "bin/walkdown.ts",
+        "test/**/*.test.ts",
+        "src/page/theme.css",
+        "src/page/bundle.css",
+        "src/page/main.tsx",
+        "src/audit/probe.ts"
+      ],
+      "project": [
+        "bin/**/*.ts",
+        "scripts/**/*.ts",
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "src/**/*.css",
+        "test/**/*.ts"
+      ]
+    }
+  }
+}

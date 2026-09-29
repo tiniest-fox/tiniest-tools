@@ -24,17 +24,17 @@
     "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix src test",
     "fmt": "oxfmt --write src test",
     "fmt:check": "oxfmt --check src test",
-    "knip": "knip",
+    "knip": "knip --directory ../.. --workspace packages/kit",
     "test": "node --test 'test/**/*.test.ts'",
     "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm test"
   },
   "devDependencies": {
-    "@types/node": "^26.1.1",
-    "knip": "^6.29.0",
-    "oxfmt": "^0.60.0",
-    "oxlint": "1.75.0",
-    "oxlint-tsgolint": "^7.0.2001",
-    "playwright": "~1.62.1",
-    "typescript": "^7.0.2"
+    "@types/node": "catalog:",
+    "knip": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:"
   }
 }
