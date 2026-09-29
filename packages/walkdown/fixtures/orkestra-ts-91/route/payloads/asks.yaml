@@ -1,0 +1,106 @@
+# INVENTED, like the rest of this record: a turn that asks, is answered, and files.
+input:
+  value: "`step: plan`, first turn"
+  data:
+    step: plan
+    turn: 1
+    session: null
+    envelope: null
+    answers: []
+    document: null
+    status: running
+stages:
+  - step: route.turn
+    does: opens a session for the step and runs the agent
+    value: "`session: s-41`"
+    data:
+      step: plan
+      turn: 1
+      session: s-41
+      envelope: null
+      answers: []
+      document: null
+      status: running
+  - step: route.parse
+    does: reads the last fenced block as the envelope and checks it
+    value: "`type: questions`, 2 questions"
+    data:
+      step: plan
+      turn: 1
+      session: s-41
+      envelope:
+        type: questions
+        questions: [Which subcommands take the flag?, Keep the old name?]
+      answers: []
+      document: null
+      status: running
+  - step: route.questions
+    does: stops the step in front of a person
+    value: "`status: waiting`"
+    data:
+      step: plan
+      turn: 1
+      session: s-41
+      envelope:
+        type: questions
+        questions: [Which subcommands take the flag?, Keep the old name?]
+      answers: []
+      document: null
+      status: waiting
+  - step: route.answer
+    does: records the answers and queues the next turn in the same session
+    value: "`turn: 2`, 2 answers"
+    data:
+      step: plan
+      turn: 2
+      session: s-41
+      envelope: null
+      answers: [list only, "no"]
+      document: null
+      status: running
+  - step: route.turn
+    does: resumes the same session with the answers
+    value: "`session: s-41`, resumed"
+  - step: route.parse
+    does: reads the new envelope
+    value: "`type: artifact`"
+    data:
+      step: plan
+      turn: 2
+      session: s-41
+      envelope:
+        type: artifact
+        sections: [Summary, Changes, Verification]
+      answers: [list only, "no"]
+      document: null
+      status: running
+  - step: route.artifact
+    does: files the sections as the step's document
+    value: "`document: plan.md`"
+    data:
+      step: plan
+      turn: 2
+      session: s-41
+      envelope:
+        type: artifact
+        sections: [Summary, Changes, Verification]
+      answers: [list only, "no"]
+      document: plan.md
+      status: filed
+  - step: route.gate
+    does: "`auto`: closes it"
+    value: "`status: closed`"
+    data:
+      step: plan
+      turn: 2
+      session: s-41
+      envelope:
+        type: artifact
+        sections: [Summary, Changes, Verification]
+      answers: [list only, "no"]
+      document: plan.md
+      status: closed
+  - step: route.next
+    does: starts the next step in the plan
+    value: "`step: build`"
+outcome: the plan is filed after two turns, and `build` starts

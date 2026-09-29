@@ -1,0 +1,171 @@
+import { Fragment } from 'react'
+import type { BodyBlock, Picture } from '../view/model.ts'
+import type { ShownText } from '../view/whitespace.ts'
+import { SnippetView } from './code.tsx'
+import { bytesLabel, FigureView, hang, ShownRuns } from './figure.tsx'
+import { FlowBlock } from './flow.tsx'
+import { GalleryView } from './gallery.tsx'
+import { MarkdownView } from './markdown.tsx'
+import type { OpenPage } from './row.tsx'
+import { ShiftView } from './shift.tsx'
+import { TableView } from './table.tsx'
+
+/*
+ * A claim's body, block by block in the order written: markdown, and the figures. Every
+ * block keeps to the measure except a Split flow, whose map sits beside its steps, and an
+ * annotated snippet, whose rows sit beside its code: those need the page's full width.
+ */
+
+/** A figure other than a flow, drawn as the record holds it or with its whitespace shown. */
+function FigureBlock({ figure, shown }: { figure: Picture; shown: readonly ShownText[] | null }) {
+  if (figure.type === 'table') {
+    return (
+      <TableView columns={figure.columns} rows={figure.rows} caption={figure.caption ?? null} />
+    )
+  }
+  if (figure.type === 'image') {
+    return (
+      <figure className="m-0">
+        <img src={figure.src} alt={figure.alt} className="max-w-full border border-rule" />
+        {figure.caption !== undefined && (
+          <figcaption className="mt-1.5 text-muted">
+            <MarkdownView text={figure.caption} size="small" />
+          </figcaption>
+        )}
+      </figure>
+    )
+  }
+  if (figure.type === 'gallery') return <GalleryView groups={figure.groups} />
+  if (figure.type === 'shift') return <ShiftView before={figure.before} after={figure.after} />
+  if (figure.type === 'before-after') {
+    return (
+      <div>
+        <FigureView
+          sides={[
+            { label: 'before', ...figure.before, shown: shown?.[0] ?? null },
+            { label: 'after', ...figure.after, shown: shown?.[1] ?? null },
+          ]}
+        />
+        {figure.how !== undefined && (
+          <div className="mt-1.5 text-muted">
+            <MarkdownView text={figure.how} size="small" />
+          </div>
+        )}
+      </div>
+    )
+  }
+  const text = shown?.[0]
+  return (
+    <figure className="border border-rule">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-rule px-3 py-1.5">
+        <span className="font-mono text-label text-muted uppercase">
+          {figure.src === 'derived' ? 'Derived' : 'As written'}
+          {text !== undefined && <span data-bytes=""> · {bytesLabel(text)}</span>}
+        </span>
+        <span className="font-mono text-where text-muted">{figure.where}</span>
+      </div>
+      {text === undefined ? (
+        <>
+          {/* Line by line, so a long line wraps under its own start, as a before-after's does. */}
+          <div className="max-h-72 overflow-auto bg-raised py-2.5 pr-3 font-mono text-code">
+            {/* A block scalar's closing newline is not a line the author wrote. */}
+            {figure.text
+              .replace(/\n$/, '')
+              .split('\n')
+              .map((line, i) => (
+                <div
+                  key={i}
+                  className="min-h-[1lh] break-words whitespace-pre-wrap [overflow-wrap:anywhere]"
+                  style={hang(line, '0.75rem')}
+                >
+                  {line}
+                </div>
+              ))}
+          </div>
+        </>
+      ) : (
+        <pre className="max-h-72 overflow-auto bg-raised px-3 py-2.5 font-mono text-code whitespace-pre-wrap">
+          {text.lines.map((runs, i) => (
+            // The glyph ␊ ends a line but breaks nothing, so the break is ours.
+            <Fragment key={i}>
+              {i > 0 && '\n'}
+              <ShownRuns runs={runs} side={null} />
+            </Fragment>
+          ))}
+        </pre>
+      )}
+      {figure.how !== undefined && (
+        <figcaption className="border-t border-rule px-3 py-1.5 text-muted">
+          <MarkdownView text={figure.how} size="small" />
+        </figcaption>
+      )}
+    </figure>
+  )
+}
+
+/**
+ * `current` is the claim a link landed on, a leaf drawn on this page, so its step or row is lit;
+ * `arrival` counts the reader's arrivals, so a flow can show it again each time (`FlowBlock`).
+ * `data-figure` names each figure for `walkdown audit`, which screenshots one per figure.
+ */
+export function Body({
+  body,
+  current,
+  arrival,
+  onOpen,
+}: {
+  body: readonly BodyBlock[]
+  current: string | null
+  arrival: number
+  onOpen: OpenPage
+}) {
+  if (body.length === 0) return null
+  return (
+    <div className="mt-6 flex flex-col gap-6">
+      {body.map((b, i) => {
+        if (b.kind === 'flow') {
+          return (
+            <div
+              key={i}
+              data-figure="flow"
+              // Split's map and steps take the page's width; Rail and a fan keep the measure.
+              className={b.flow.shape === 'split' ? '' : 'max-w-measure'}
+            >
+              <FlowBlock flow={b.flow} current={current} arrival={arrival} onOpen={onOpen} />
+            </div>
+          )
+        }
+        if (b.kind === 'snippet') {
+          return (
+            <div
+              key={i}
+              data-figure="snippet"
+              // An annotated snippet's rows sit beside its code, past the measure.
+              className={b.annotations.length > 0 ? 'max-w-wide' : 'max-w-measure'}
+            >
+              <SnippetView
+                code={b.code}
+                annotations={b.annotations}
+                current={current}
+                onOpen={onOpen}
+              />
+            </div>
+          )
+        }
+        return (
+          <div
+            key={i}
+            data-figure={b.kind === 'markdown' ? undefined : b.figure.type}
+            className="max-w-measure"
+          >
+            {b.kind === 'markdown' ? (
+              <MarkdownView text={b.text} size="body" />
+            ) : (
+              <FigureBlock figure={b.figure} shown={b.shown} />
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}

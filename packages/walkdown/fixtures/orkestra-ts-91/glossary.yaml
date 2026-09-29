@@ -1,0 +1,13 @@
+# Invented, as the rest of this record is: enough terms that the marks, the card and the
+# glossary page have something to show. `TurnFinished` is marked as a code span whose
+# whole text is the term; `gate` is an alias of a longer term, which wins where both fit.
+- term: envelope
+  aliases: [envelopes]
+  definition: The fenced block an agent ends its turn with, which says what the turn produced. It is one of three kinds — an artifact, questions, or `stuck` — and the step routes on which.
+- term: finishing gate
+  aliases: [gate]
+  definition: Where a step stops once it has filed an artifact, until the checks pass and a person, or the trak's own rules, lets it through.
+- term: hold
+  definition: A trak stopped for a person, because a turn said it was stuck. Nothing runs until someone answers it or skips it.
+- term: TurnFinished
+  definition: The event logged at the end of every turn. It carries the envelope as the agent wrote it, and the [log](#route.log) keeps it.

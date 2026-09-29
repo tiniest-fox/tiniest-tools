@@ -1,0 +1,67 @@
+{
+  "name": "@tiniestfox/walkdown",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Walk a merged change from its headline down to the hunks it touched. An agent writes a record as a folder of markdown claim files; walkdown checks it, reads it back as text by level, and builds one self-contained page.",
+  "license": "MIT",
+  "bin": {
+    "walkdown": "dist/bin/walkdown.js"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "bin",
+    "src",
+    "dist",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && pnpm bundle",
+    "bundle": "node scripts/bundle-page.ts",
+    "guide": "node scripts/format-guide.ts",
+    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.page.json",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin scripts src test",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin scripts src test",
+    "fmt": "oxfmt --write bin scripts src test",
+    "fmt:check": "oxfmt --check bin scripts src test",
+    "knip": "knip",
+    "test": "node --test 'test/**/*.test.ts'",
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm bundle && pnpm test",
+    "prepack": "pnpm build",
+    "prepublishOnly": "pnpm verify"
+  },
+  "dependencies": {
+    "@shikijs/core": "^4.4.3",
+    "@shikijs/engine-javascript": "^4.4.3",
+    "@shikijs/langs": "^4.4.3",
+    "@shikijs/themes": "^4.4.3",
+    "playwright": "~1.62.1",
+    "yaml": "^2.8.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@tailwindcss/cli": "^4.3.3",
+    "@types/node": "^26.1.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "knip": "^6.29.0",
+    "lucide-react": "1.48.0",
+    "oxfmt": "^0.60.0",
+    "oxlint": "1.75.0",
+    "oxlint-tsgolint": "^7.0.2001",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2"
+  }
+}

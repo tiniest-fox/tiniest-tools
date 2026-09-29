@@ -1,0 +1,9 @@
+# Optional: the words this record defines, as a list beside the root index.md. The page
+# dots every occurrence of a term in its prose; hover shows the definition, and the
+# glossary page lists each term with the claims that use it.
+- term: trak # matched as a whole word, in any case
+  aliases: [traks] # optional: the other ways the prose writes it; nothing looser matches
+  definition: >- # a sentence or two, for a reader who knows the codebase but not this area
+    One piece of work in orkestra, from the message that opened it to its last step.
+- term: opening message
+  definition: What the person wrote when they opened the trak, before any step ran.

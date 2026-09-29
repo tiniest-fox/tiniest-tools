@@ -1,0 +1,34 @@
+# INVENTED, like the rest of this record: one stuck envelope, as each reader sees it.
+input:
+  value: "`type: 'stuck'`"
+  data:
+    type: stuck
+    tried: ran the migration twice
+    happened: the lock was held
+    diagnosis: another trak holds it
+stages:
+  - step: readers.hold
+    does: holds the trak, as it did before
+    value: "`hold: true`"
+    data:
+      type: stuck
+      tried: ran the migration twice
+      happened: the lock was held
+      diagnosis: another trak holds it
+      hold: true
+  - step: readers.view
+    does: draws the stuck account
+    value: four fields drawn
+  - step: readers.notify
+    does: matches on `'blocked'`, so it pages nobody
+    value: "`paged: []`"
+    data:
+      type: stuck
+      tried: ran the migration twice
+      happened: the lock was held
+      diagnosis: another trak holds it
+      paged: []
+  - step: readers.log
+    does: writes the type as it is
+    value: "`StepStuck` logged"
+outcome: the trak is held, and nobody is told

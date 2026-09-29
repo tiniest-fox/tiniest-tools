@@ -1,0 +1,249 @@
+/*
+ * The page's tokens and base styles, settled in the visual-language round
+ * (`.atelier/2026-09/visual-language/2026-09-24-final/hairline-sheet.tsx`) and extended by
+ * the stage round (`.atelier/2026-09/stage-rows/2026-09-24-final/before-after.tsx`), the
+ * orientation round, the flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and
+ * the typed-claims round (`.atelier/2026-09/typed-claims/2026-09-25-final/tinted-row.tsx`).
+ * Tokens only: components style themselves with them, beside this file.
+ *
+ * Tailwind's default colours, faces, sizes and radii are cleared before ours are set.
+ * Left in, `text-zinc-500` or `rounded-lg` would compile, and a component could step
+ * outside the system without anything saying so. Spacing, shadows and breakpoints keep
+ * their defaults because the round did not settle them.
+ *
+ * `static` keeps every token in the output whether or not a utility names it. The dark
+ * block below and the tints reach them through `var()`, which Tailwind cannot see.
+ */
+@import 'tailwindcss';
+
+@theme static {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+
+  /* Ground and ink. Clarity first: near-black on pure white, no paper tint. */
+  --color-ground: #ffffff;
+  --color-ink: #0a0a0a;
+  /*
+   * The ink mixed toward the ground until it clears 4.5:1 on the deepest ground muted
+   * text sits on: a typed row's hover, 7% of the rose (4.6:1; 5.1:1 on white).
+   */
+  --color-muted: #6e6e6e;
+  /* Hairline rules: 13% and 30% ink. The quiet one divides rows, the strong one sections. */
+  --color-rule: #dfdfdf;
+  --color-rule-strong: #b6b6b6;
+  --color-raised: #f9f9f9;
+
+  /*
+   * Coral is the one brand colour. At 2.3:1 on white it is a fill or a mark — the brand
+   * square, the headline tab, the current hop, `here`, and past a lens's first pass the
+   * loop hop it came round by and the `pass 2` tag — never text. Text that has to be coral uses `coral-text`
+   * (4.7:1). Links stay ink.
+   */
+  --color-coral: #ff8a65;
+  --color-coral-text: #ad5e45;
+  --color-on-coral: #0a0a0a;
+
+  /*
+   * Claim kinds. These hues fail 4.5:1 as text on white, so they colour only the icon
+   * and the row's tint; a kind's word stays ink. A typed row sits on 4% of its hue over
+   * the ground, and on 7% under the pointer or while a link has it lit, where a plain
+   * row takes `raised`. Breaking's rose is the only hue the kinds brought in.
+   */
+  --color-tradeoff: #8b5cf6;
+  --color-open: #10b981;
+  --color-risk: #f59e0b;
+  --color-breaking: #e11d48;
+  --color-measured: #3b82f6;
+  --color-tradeoff-tint: color-mix(in srgb, var(--color-tradeoff) 4%, var(--color-ground));
+  --color-open-tint: color-mix(in srgb, var(--color-open) 4%, var(--color-ground));
+  --color-risk-tint: color-mix(in srgb, var(--color-risk) 4%, var(--color-ground));
+  --color-breaking-tint: color-mix(in srgb, var(--color-breaking) 4%, var(--color-ground));
+  --color-measured-tint: color-mix(in srgb, var(--color-measured) 4%, var(--color-ground));
+  --color-tradeoff-hover: color-mix(in srgb, var(--color-tradeoff) 7%, var(--color-ground));
+  --color-open-hover: color-mix(in srgb, var(--color-open) 7%, var(--color-ground));
+  --color-risk-hover: color-mix(in srgb, var(--color-risk) 7%, var(--color-ground));
+  --color-breaking-hover: color-mix(in srgb, var(--color-breaking) 7%, var(--color-ground));
+  --color-measured-hover: color-mix(in srgb, var(--color-measured) 7%, var(--color-ground));
+
+  /*
+   * Inline code in titles, descriptions and claims: mono on a 12% tint of the tradeoff
+   * violet, in a deep violet measured to clear 4.8:1 on that tint (6.1:1). The shared hue
+   * was picked knowing it collides with tradeoff icons. Code inside a figure stays on
+   * `raised`: it is the record's text, not ours.
+   */
+  --color-code-tint: color-mix(in srgb, var(--color-tradeoff) 12%, var(--color-ground));
+  --color-code-ink: #6443af;
+
+  /*
+   * Sand is a `shift`'s After panel and nothing else: 6% over the ground behind one cell,
+   * so the two panels read apart without either being muted. It is not the paper tint the
+   * visual-language round ruled out, which was the whole page's ground. Muted clears 4.8:1
+   * on it. Dark keeps the hue and mixes it over the dark ground; nobody has looked at that.
+   */
+  --color-sand: #d97706;
+  --color-shift-tint: color-mix(in srgb, var(--color-sand) 6%, var(--color-ground));
+
+  /*
+   * A gallery's full-screen view, from the gallery round: one shot on a near-black sheet
+   * with its bar, caption and strip in near-white, in light and dark alike, since a
+   * screenshot reads best on the dark. Its quieter text is these at 60–80% opacity.
+   */
+  --color-sheet: #0a0a0b;
+  --color-on-sheet: #fafafa;
+
+  /* Diff lines: the text and the tint behind it. */
+  --color-added: #116329;
+  --color-added-bg: #e9f7ec;
+  --color-removed: #a40e26;
+  --color-removed-bg: #fdecec;
+
+  /*
+   * Syntax colour in a code block, from the annotated-code round: GitHub Light's hues
+   * (keyword #cf222e, string #0a3069, number and constant #0550ae, JSX tag #116329,
+   * capitalised name #953800, call #8250df, comment #6e7781, set italic), each mixed toward
+   * black until it clears 4.5:1 on `added-bg` and on `removed-bg`, since `diff` colours a
+   * removed line too. Call and comment are the two that moved (2% and 8%); removed-bg is
+   * the one that holds them. Plain text is `ink`.
+   */
+  --color-syntax-keyword: #cf222e;
+  --color-syntax-string: #0a3069;
+  --color-syntax-constant: #0550ae;
+  --color-syntax-tag: #116329;
+  --color-syntax-name: #953800;
+  --color-syntax-call: #7f4edb;
+  --color-syntax-comment: #656d77;
+
+  /*
+   * Serif for the headline and a claim page's title only. Sans for body text. Mono for labels,
+   * tags, section headers, counts and code. The faces are named here and embedded by the
+   * bundle step (`scripts/bundle-page.ts`), because the page is one self-contained file.
+   */
+  --font-serif: 'Fraunces', Georgia, serif;
+  --font-sans: 'Instrument Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-weight-serif: 500;
+
+  /*
+   * The scale. Headline, body and measure were settled; the rest are what the round
+   * drew and are starting values for the component round. A phone size is its own token
+   * because the drop is not a ratio of anything else: 40 to 27, 30 to 24.
+   */
+  --text-headline: 2.5rem;
+  --text-headline--line-height: 1.1;
+  --text-headline--letter-spacing: -0.015em;
+  --text-headline-phone: 1.6875rem;
+  --text-headline-phone--line-height: 1.1;
+  --text-headline-phone--letter-spacing: -0.015em;
+  --text-title: 1.875rem;
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.01em;
+  --text-title-phone: 1.5rem;
+  --text-title-phone--line-height: 1.15;
+  --text-title-phone--letter-spacing: -0.01em;
+  --text-lead: 1.0625rem;
+  --text-lead--line-height: 1.55;
+  --text-body: 1rem;
+  --text-body--line-height: 1.55;
+  /* A claim's one sentence under its title. */
+  --text-sentence: 0.9375rem;
+  --text-sentence--line-height: 1.55;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.5;
+  --text-code: 0.78125rem;
+  --text-code--line-height: 1.25rem;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1.4;
+  /* The where-from line under a figure side's label. */
+  --text-where: 0.71875rem;
+  --text-where--line-height: 1.45;
+  /* Addresses (`C1.S2.a`): mono, quiet, tracked less than a label and never upper-cased. */
+  --text-tag: 0.6875rem;
+  --text-tag--line-height: 1.4;
+  --text-tag--letter-spacing: 0.02em;
+  /* Labels are mono, upper-case and tracked. */
+  --text-label: 0.6875rem;
+  --text-label--line-height: 1.4;
+  --text-label--letter-spacing: 0.08em;
+  --text-label--font-weight: 500;
+
+  --container-measure: 760px;
+  /*
+   * How wide a claim page runs, from the flow round. Prose, rows and every figure keep to
+   * the measure; only Split's pinned map and its steps, and an annotated snippet's code
+   * and its rows, side by side, take the rest.
+   */
+  --container-wide: 1200px;
+
+  /*
+   * The outline, from the orientation round: a 240px column of the claim tree with 8px
+   * each side of it, so 256px from the window's edge to its hairline. A record with ten
+   * claim pages or fewer under its top page has no column: its tree is the `INDEX` menu.
+   */
+  --spacing-outline: 256px;
+  /* The `INDEX` menu, dropped over the page on a phone, or at desk where no outline stands. */
+  --shadow-menu: 0 8px 32px rgb(0 0 0 / 0.08);
+}
+
+/*
+ * Dark follows the system setting. Its values exist in the design but nobody has looked
+ * at them yet; a later round does. The tints recompute on their own through `var()`.
+ */
+@layer base {
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-ground: #0a0a0b;
+      --color-ink: #fafafa;
+      --color-muted: #828283;
+      --color-rule: #353536;
+      --color-rule-strong: #6a6a6b;
+      --color-raised: #161617;
+      /* Coral clears 4.5:1 on the dark ground, so its text shade is itself. */
+      --color-coral-text: #ff8a65;
+      --color-tradeoff: #a78bfa;
+      --color-open: #34d399;
+      --color-risk: #fbbf24;
+      /* Rose-400, as the other hues take their 400 in dark. Nobody has looked at it. */
+      --color-breaking: #fb7185;
+      --color-measured: #60a5fa;
+      /* The same rule as light: 30% of the way from the hue to the ink (8.6:1). */
+      --color-code-ink: #c0acfa;
+      --color-added: #56d364;
+      --color-added-bg: #12261a;
+      --color-removed: #f47067;
+      --color-removed-bg: #2d1517;
+      /*
+       * GitHub Dark's hues for the same classes, as published: each already clears 4.5:1
+       * on the dark `added-bg`, `removed-bg` and `raised` (the least is the comment's,
+       * 5.2:1 on added-bg), so none was lightened. Nobody has looked at them.
+       */
+      --color-syntax-keyword: #ff7b72;
+      --color-syntax-string: #a5d6ff;
+      --color-syntax-constant: #79c0ff;
+      --color-syntax-tag: #7ee787;
+      --color-syntax-name: #ffa657;
+      --color-syntax-call: #d2a8ff;
+      --color-syntax-comment: #8b949e;
+    }
+  }
+
+  :root {
+    color-scheme: light dark;
+  }
+
+  html {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  /* Every border is a hairline rule unless it says otherwise. Preflight defaults to ink. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-rule);
+  }
+}
