@@ -39,9 +39,9 @@ invokes it. Re-run it if you move this repo.
 Needs **Node 22.18 or newer**. Developing atelier needs no build step: the source is
 TypeScript, Node strips the types and executes what is left, and `node bin/atelier.ts`
 runs straight from a checkout. The *published* package is compiled, because Node
-refuses to strip types under `node_modules` — see `tsconfig.build.json`, which is the
-only place that build is described. `mise.toml` pins the round this is developed
-against.
+refuses to strip types under `node_modules`: `pnpm build` runs `tsconfig.build.json`,
+then `kit-vendor`, which compiles the shared kit into `dist/kit/` so the package carries
+it. The workspace root's `mise.toml` pins the Node and pnpm this is developed against.
 
 ## What it puts in a host repo
 
