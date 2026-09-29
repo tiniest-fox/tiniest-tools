@@ -1,4 +1,8 @@
+// The Node side of the kit. `src/dom.ts` runs in a browser, so it is checked by
+// `tsconfig.dom.json` under the DOM lib and kept out of here, where a browser API that
+// typechecks is a crash.
 {
   "extends": "./tsconfig.base.json",
-  "include": ["bin", "src", "test"]
+  "include": ["bin", "src", "test"],
+  "exclude": ["src/dom.ts"]
 }

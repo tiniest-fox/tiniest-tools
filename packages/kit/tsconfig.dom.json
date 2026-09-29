@@ -1,0 +1,10 @@
+// The kit's browser module, under the browser's lib.
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["src/dom.ts"],
+  "exclude": []
+}

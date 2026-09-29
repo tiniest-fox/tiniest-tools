@@ -5,7 +5,9 @@
   "extends": ["./tsconfig.base.json", "./tsconfig.build.base.json"],
   "compilerOptions": {
     "rootDir": "src",
-    "sourceMap": false
+    "sourceMap": false,
+    // `dom.ts` is compiled with the rest: atelier's published gallery loads it from here.
+    "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
   "include": ["src"],
   // `vendor.ts` is the step that does this copying, run from a checkout: it has no business
