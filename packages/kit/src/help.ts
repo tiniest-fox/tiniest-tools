@@ -1,3 +1,5 @@
+import { WIDTH, wrap } from './report.ts'
+
 /*
  * A tool's help, drawn from what its commands declare rather than written out by hand: a
  * hand-aligned column is the part of a help text that goes wrong first, and every tool
@@ -28,27 +30,9 @@ export interface HelpText {
   readonly footer?: string
 }
 
-const WIDTH = 100
 const INDENT = '  '
 /** Where what a form says begins, unless every usage is shorter. */
 const MAX_COLUMN = 46
-
-function wrap(text: string, width: number): string[] {
-  const hang = text.startsWith('— ') ? '  ' : ''
-  const lines: string[] = []
-  let line = ''
-  for (const word of text.split(/\s+/).filter((w) => w !== '')) {
-    const next = line === '' ? word : `${line} ${word}`
-    if (next.length > width && line !== '') {
-      lines.push(line)
-      line = `${hang}${word}`
-    } else {
-      line = next
-    }
-  }
-  if (line !== '') lines.push(line)
-  return lines
-}
 
 function formLines(name: string, forms: readonly Form[], column: number): string[] {
   const out: string[] = []

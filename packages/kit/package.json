@@ -15,6 +15,7 @@
     "./dom": "./src/dom.ts",
     "./errors": "./src/errors.ts",
     "./paths": "./src/paths.ts",
+    "./report": "./src/report.ts",
     "./skill": "./src/skill.ts",
     "./browser": "./src/browser.ts",
     "./cli": "./src/cli.ts",
