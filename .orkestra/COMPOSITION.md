@@ -8,6 +8,7 @@
   reviews it.** A review step has no behaviour to read — only the words, which the
   person at the gate is reading anyway.
 
-- **A change to what `read` prints or what the page renders changes both.** The
-  view model is the contract between them (see `CLAUDE.md`), so a plan never
-  splits one side from the other across steps or children.
+- **A change to what walkdown's `read` prints or what its page renders changes
+  both.** The view model is the contract between them (see
+  `packages/walkdown/CLAUDE.md`), so a plan never splits one side from the other
+  across steps or children.

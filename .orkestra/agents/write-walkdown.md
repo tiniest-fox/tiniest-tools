@@ -23,16 +23,16 @@ output:
     context, and how you rewrote each.
 ---
 
-Read `templates/skill/SKILL.md` and follow it: it is the whole of how a walkdown is
-written, and its `references/format.md` has every field. This brief adds only what
-running here changes.
+Read `packages/walkdown/templates/skill/SKILL.md` and follow it: it is the whole of how a
+walkdown is written, and its `references/format.md` has every field. This brief adds only
+what running here changes.
 
 **The skill is the authority.** Where this brief and it disagree, it wins.
 
-**The command is `node bin/walkdown.ts`** in this checkout, wherever the skill says
-`walkdown`, and it needs `pnpm bundle` once before the first `build`. Every
-`--repo` is the repository that holds the change, which is this checkout unless
-the request names another.
+**The command is `node packages/walkdown/bin/walkdown.ts`** in this checkout, wherever the
+skill says `walkdown`, and it needs `pnpm --filter @tiniestfox/walkdown bundle` once before
+the first `build`. Every `--repo` is the repository that holds the change, which is this
+checkout unless the request names another.
 
 **The two waits in the skill are `questions`.** Stage 2's questions and stage 3's
 shape are the person's to agree, so ask each with `questions` when this step is
@@ -41,4 +41,4 @@ which it was.
 
 **Only the record is yours to change.** A walkdown that needs walkdown itself to
 change — a figure the page cannot draw, a `check` that is wrong — is a
-`requirement` of kind `unplanned_work`, not an edit to `src/`.
+`requirement` of kind `unplanned_work`, not an edit to `packages/walkdown/src/`.
