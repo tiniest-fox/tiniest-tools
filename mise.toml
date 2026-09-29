@@ -9,3 +9,8 @@ run = "pnpm install --frozen-lockfile"
 [tasks.verify]
 description = "Every package's verify, one after another (all must pass, zero warnings)"
 run = "pnpm verify"
+
+[tasks."atelier:dev"]
+description = "Serve atelier's gallery + control panel against its own .atelier"
+dir = "packages/atelier"
+run = "node bin/atelier.ts dev"
