@@ -1,3 +1,12 @@
+import {
+  above,
+  clipKind,
+  clipsOverflow,
+  opacityThrough,
+  paints,
+  textNodesIn,
+  within,
+} from '@tiniestfox/kit/dom'
 import type { DefectKind, Found } from './defects.ts'
 
 /*
@@ -6,10 +15,10 @@ import type { DefectKind, Found } from './defects.ts'
  * page it opened; `tsconfig.page.json` checks it under the browser's lib. It never ships
  * inside a built page, so every page stays the size it was.
  *
- * Two methods, taken from atelier's `read` (`app/lib/read.ts`). Whether something is
- * *hidden* is a hit test, `elementsFromPoint`, because stacking decides what a person sees
- * and two rects only say that boxes meet. Whether text *fits* is measured on `Range` rects,
- * because an element's box is not where its glyphs are.
+ * It stands on the kit's `dom` layer, which atelier's `read` stands on too. Whether
+ * something is *hidden* is a hit test, because stacking decides what a person sees and two
+ * rects only say that boxes meet. Whether text *fits* is measured on `Range` rects, because
+ * an element's box is not where its glyphs are.
  */
 
 declare global {
@@ -72,27 +81,14 @@ const short = (text: string): string => {
   return one.length > 48 ? `${one.slice(0, 47)}…` : one
 }
 
-/** Does this element put anything on screen, or is it only in the way of a hit test? */
-function paints(el: Element): boolean {
-  const style = getComputedStyle(el)
-  if (Number(style.opacity) === 0 || style.visibility === 'hidden') return false
-  if (style.backgroundImage !== 'none') return true
-  const bg = style.backgroundColor
-  return bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)
-}
-
-const inside = (r: DOMRect, x: number, y: number): boolean =>
-  x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
-
 /**
  * The step box painted over `self` at a point, or null when `self` is on top there or
  * something else is. A point off the viewport or outside the map's window says nothing:
  * the map pans, so what it clips is not hidden.
  */
 function stationOver(self: Element, window: DOMRect, x: number, y: number): Element | null {
-  if (!inside(window, x, y)) return null
-  for (const hit of document.elementsFromPoint(x, y)) {
-    if (hit === self || self.contains(hit)) return null
+  if (!within(window, x, y)) return null
+  for (const hit of above(self, x, y)) {
     const station = hit.closest('[data-station]')
     if (station !== null) return station
     if (paints(hit)) return null
@@ -175,15 +171,6 @@ function hiddenEdges(map: Element, root: Element): Found[] {
   })
 }
 
-/** How opaque an element is drawn, its own opacity times each ancestor's up to `top`. */
-function opacityIn(el: Element, top: Element): number {
-  let o = 1
-  for (let at: Element | null = el; at !== null && at !== top; at = at.parentElement) {
-    o *= Number(getComputedStyle(at).opacity)
-  }
-  return o
-}
-
 /**
  * A hop's wire drawn through a fainter hop's label, as a lens draws a lit wire through a
  * label it fades: the label then reads as naming the wire. Where the label is drawn as
@@ -195,15 +182,15 @@ function crossedLabels(map: Element, root: Element): Found[] {
   const paths = [...map.querySelectorAll<SVGPathElement>('path[data-hop]')]
   return [...map.querySelectorAll<HTMLElement>('[data-hop-label]')].flatMap((label) => {
     const r = label.getBoundingClientRect()
-    const faint = opacityIn(label, map)
+    const faint = opacityThrough(label, map)
     // A pixel in from each edge, so a wire running along the label's box does not count.
-    const within = (p: DOMPoint) =>
+    const inset = (p: DOMPoint) =>
       p.x > r.left + 1 && p.x < r.right - 1 && p.y > r.top + 1 && p.y < r.bottom - 1
     // A hop may be drawn twice, once under the other for the open stage, and is named once.
     const crossing = new Set(
       paths
-        .filter((path) => hopName(path) !== hopName(label) && opacityIn(path, map) > faint)
-        .filter((path) => along(path, 2, 0).some(within))
+        .filter((path) => hopName(path) !== hopName(label) && opacityThrough(path, map) > faint)
+        .filter((path) => along(path, 2, 0).some(inset))
         .map(hopName),
     )
     return [...crossing].map((hop) =>
@@ -251,18 +238,9 @@ function stackedArrowheads(map: Element, root: Element): Found[] {
 /** Backticks, bold and links, as a figure's own text would show them unrendered. */
 const MARKDOWN = [/`[^`\n]+`/, /\*\*[^*\n]+\*\*/, /\[[^\]\n]+\]\([^)\s]+\)/]
 
-function textNodes(root: Node): Text[] {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  const out: Text[] = []
-  for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
-    if (n instanceof Text) out.push(n)
-  }
-  return out
-}
-
 function literalMarkdown(root: Element): Found[] {
   return [...root.querySelectorAll('[data-figure]')].flatMap((figure) =>
-    textNodes(figure).flatMap((text) => {
+    textNodesIn(figure).flatMap((text) => {
       const parent = text.parentElement
       // Code is shown as written, and a before-after draws its source's own punctuation.
       if (parent === null || parent.closest('pre, code, [data-figure-side]') !== null) return []
@@ -294,11 +272,25 @@ function rowsOf(range: Range): number {
   return tops.filter((t, i) => i === 0 || t - (tops[i - 1] ?? t) > 6).length
 }
 
+/**
+ * Every text node, blank ones too. Not the kit's `textNodesIn`, which drops blank nodes:
+ * in highlighted code a newline is often a text node of its own, and it is exactly what
+ * `lineRanges` splits lines at.
+ */
+function allTextNodes(root: Node): Text[] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const out: Text[] = []
+  for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+    if (n instanceof Text) out.push(n)
+  }
+  return out
+}
+
 /** Each line of an element's text, as a range: the text split at every newline. */
 function lineRanges(el: Element): { text: string; range: Range }[] {
   const lines: { text: string; range: Range }[] = []
   let current: { text: string; range: Range } | null = null
-  for (const node of textNodes(el)) {
+  for (const node of allTextNodes(el)) {
     let start = 0
     for (const piece of node.data.split('\n')) {
       if (current === null) {
@@ -335,28 +327,20 @@ function wrappedCode(root: Element): Found[] {
 
 /** How a container that cuts text off meant it, or null when it does not cut it off. */
 function clipOf(container: Element, text: DOMRect): 'meant' | 'hidden' | null {
-  const style = getComputedStyle(container)
-  if (`${style.overflowX}${style.overflowY}`.replaceAll('visible', '') === '') return null
+  if (!clipsOverflow(container)) return null
   const box = container.getBoundingClientRect()
   const x = text.left < box.left - 1 || text.right > box.right + 1
   const y = text.top < box.top - 1 || text.bottom > box.bottom + 1
   if (!x && !y) return null
-  const clamp = style.getPropertyValue('-webkit-line-clamp')
-  const scrolls = /auto|scroll/.test(x ? style.overflowX : style.overflowY)
   // A map window pans, an ellipsis and a clamp say so, and a scroller scrolls.
   const meant =
-    container.hasAttribute('data-map') ||
-    style.textOverflow === 'ellipsis' ||
-    (clamp !== '' && clamp !== 'none') ||
-    scrolls
+    container.hasAttribute('data-map') || clipKind(container, x ? 'x' : 'y') !== 'hidden'
   return meant ? 'meant' : 'hidden'
 }
 
 function clippedText(root: Element): Found[] {
   const owners = new Set(
-    textNodes(root)
-      .filter((t) => t.data.trim() !== '')
-      .flatMap((t) => (t.parentElement === null ? [] : [t.parentElement])),
+    textNodesIn(root).flatMap((t) => (t.parentElement === null ? [] : [t.parentElement])),
   )
   return [...owners].flatMap((el) => {
     const range = document.createRange()
