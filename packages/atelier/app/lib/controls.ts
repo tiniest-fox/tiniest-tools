@@ -213,8 +213,14 @@ export function isControl(node: unknown): node is Control {
   return typeof type === 'string' && (CONTROL_TYPES as readonly string[]).includes(type)
 }
 
-function isRecord(value: unknown): value is Record<string, Primitive> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+/**
+ * A scope's values rather than one knob's: tells apart the members of a `Values` entry, whose
+ * type already says what each can be. Typed on that union rather than on `unknown`, so it
+ * narrows both ways — a guard over `unknown` narrows only its true branch, and would claim
+ * the values are primitives without looking at them.
+ */
+function isScope(value: Values[string] | undefined): value is Record<string, Primitive | null> {
+  return typeof value === 'object' && value !== null
 }
 
 /**
@@ -568,11 +574,11 @@ export function reconcile(controls: Controls, stored: Values | null | undefined)
     if (saved === undefined) continue
 
     if (isControl(node)) {
-      if (!isRecord(saved)) base[key] = saved
+      if (!isScope(saved)) base[key] = saved
       continue
     }
-    if (!isRecord(saved)) continue
-    const scope = base[key] as Record<string, Primitive>
+    const scope = base[key]
+    if (!isScope(saved) || !isScope(scope)) continue
     for (const inner of Object.keys(scope)) {
       const value = saved[inner]
       if (value !== undefined) scope[inner] = value
@@ -627,17 +633,11 @@ export function propsOf(controls: Controls, values: Values): Record<string, unkn
       if (stored === null && node.optional === true) continue
       // A scope's worth of values under a knob's name means the manifest changed
       // shape since this was saved; the knob's own default is the answer.
-      // `typeof` rather than `isRecord`: a Record<string, Primitive | null> still
-      // satisfies Record<string, unknown>, so the guard's false branch does not exclude
-      // it and the narrowing never happens.
-      const held = stored === null || typeof stored === 'object' ? undefined : stored
+      const held = stored === null || isScope(stored) ? undefined : stored
       out[key] = resolve(node, held)
       continue
     }
-    // Same reason as the `typeof` above: `isRecord` cannot narrow a scope's record out
-    // of this union, so its values would arrive as `unknown` and `null` would not read
-    // as the not-sent state it is.
-    const saved = typeof stored === 'object' && stored !== null ? stored : {}
+    const saved = isScope(stored) ? stored : {}
     const scope: Record<string, Primitive | Bundle> = {}
     for (const [inner, control] of Object.entries(node)) {
       if (!isControl(control)) continue
@@ -781,7 +781,7 @@ export function writeValue(values: Values, path: string, value: Primitive | null
   if (inner === undefined) return { ...values, [head]: value }
 
   const scope = values[head]
-  return { ...values, [head]: { ...(isRecord(scope) ? scope : {}), [inner]: value } }
+  return { ...values, [head]: { ...(isScope(scope) ? scope : {}), [inner]: value } }
 }
 
 /** "checkout-summary" / "checkoutSummary" → "Checkout summary". */
