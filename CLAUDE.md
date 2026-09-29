@@ -6,6 +6,7 @@ changing anything inside a package, and follow it.
 
 | package | what it is |
 |---|---|
+| `packages/kit` | what every tool shares: its command line, argv, errors, package root, skill install, browser launch, and the tsconfig and lint bases — reach for it before writing one of those again |
 | `packages/atelier` | design harness: an agent writes screen variants, a person tweaks them live |
 | `packages/walkdown` | walks a merged change from its headline down to the hunks it touched |
 
