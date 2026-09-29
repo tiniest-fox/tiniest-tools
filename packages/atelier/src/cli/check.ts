@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { type Diagnostic, diagnostics, json, report, summary, table } from '@tiniestfox/kit/report'
 import type { Browser, Page } from 'playwright'
 import { parseArgs } from '@tiniestfox/kit/args'
 import { isObject } from '@tiniestfox/kit/json'
@@ -86,10 +87,12 @@ export async function check(argv: string[], cwd: string): Promise<void> {
     await booted?.server.close()
   }
 
+  const found = verdicts.flatMap(diagnosticsOf)
   if (flags['json'] === true) {
-    console.log(JSON.stringify(verdicts.map(({ design, ...rest }) => ({ id: design.id, ...rest }))))
+    const designs = verdicts.map(({ design, ...rest }) => ({ id: design.id, ...rest }))
+    console.log(json({ designs, diagnostics: found }))
   } else {
-    print(verdicts)
+    print(verdicts, found)
   }
 
   // The point of the command. Anything that is not `ok` is determinate and wrong.
@@ -367,35 +370,40 @@ async function sweep(page: Page, controls: unknown): Promise<Swept> {
   /* oxlint-enable unicorn/consistent-function-scoping */
 }
 
-function print(verdicts: Verdict[]): void {
-  const broken = verdicts.filter((verdict) => verdict.stage !== 'ok')
-  console.log()
-
-  for (const verdict of verdicts) {
-    if (verdict.stage === 'ok') {
-      const swept =
-        verdict.swept === 0 ? 'no knobs' : `${verdict.swept} knob${verdict.swept === 1 ? '' : 's'}`
-      console.log(`  ${verdict.design.name.padEnd(20)} ok — renders, manifest clean, ${swept} live`)
-      continue
-    }
-    console.log(`  ${verdict.design.name.padEnd(20)} ${LABEL[verdict.stage]}`)
-    // The path, because every problem below is fixed by opening one file and the
-    // design's *name* is not what it is called on disk.
-    console.log(`      ${path.relative(process.cwd(), verdict.design.file)}`)
-    for (const problem of verdict.problems) console.log(`      ! ${problem}`)
-    // Said once, because the reason the later stages did not run is the finding
-    // above and repeating it per stage would read as three separate problems.
-    if (verdict.stage !== 'knobs') console.log(`      (knobs not swept — fix the above first)`)
+/**
+ * A verdict's problems as errors at the design's file — every one is fixed by opening that
+ * file, and a design's name is not what it is called on disk — and, where the sweep never
+ * ran, a note saying so once, since repeating the finding per stage would read as three.
+ */
+function diagnosticsOf(verdict: Verdict): Diagnostic[] {
+  const where = path.relative(process.cwd(), verdict.design.file)
+  const found: Diagnostic[] = verdict.problems.map((message) => ({
+    level: 'error',
+    where,
+    message,
+  }))
+  if (verdict.stage !== 'ok' && verdict.stage !== 'knobs') {
+    found.push({ level: 'note', where, message: 'knobs not swept — fix the above first' })
   }
+  return found
+}
 
-  console.log()
-  if (broken.length === 0) {
-    console.log(
-      `  nothing broken in ${verdicts.length} design${verdicts.length === 1 ? '' : 's'}\n`,
-    )
-    return
-  }
-  console.log(`  ${broken.length} of ${verdicts.length} designs have something wrong\n`)
+const resultOf = (verdict: Verdict): string => {
+  if (verdict.stage !== 'ok') return LABEL[verdict.stage]
+  const swept =
+    verdict.swept === 0 ? 'no knobs' : `${verdict.swept} knob${verdict.swept === 1 ? '' : 's'}`
+  return `ok — renders, manifest clean, ${swept} live`
+}
+
+function print(verdicts: Verdict[], found: Diagnostic[]): void {
+  const lines = table(
+    ['design', 'result'],
+    verdicts.map((verdict) => [verdict.design.name, resultOf(verdict)]),
+  )
+  if (found.length > 0) lines.push('', ...diagnostics(found))
+  const subject = `${verdicts.length} design${verdicts.length === 1 ? '' : 's'}`
+  lines.push('', summary(subject, found))
+  console.log(report(lines))
 }
 
 const LABEL: Record<Exclude<Verdict['stage'], 'ok'>, string> = {

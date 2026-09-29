@@ -9,7 +9,7 @@ import { loadRecord } from '../record/load.ts'
 import type { Problem } from '../record/problems.ts'
 import { toDiagnostic } from '../record/problems.ts'
 import { asBoolean } from '@tiniestfox/kit/args'
-import { diagnostics, failed, json, page, summary } from '@tiniestfox/kit/report'
+import { diagnostics, failed, json, report, summary } from '@tiniestfox/kit/report'
 
 export type Checked =
   | ({ ok: true; problems: Problem[] } & Loaded)
@@ -30,7 +30,7 @@ export function checkRecord(folder: string): Checked {
 
 /** Errors first, then warnings, one line each. `build` and `read` print the same lines as `check`. */
 export function printProblems(problems: readonly Problem[]): void {
-  if (problems.length > 0) console.log(page(diagnostics(problems.map(toDiagnostic))))
+  if (problems.length > 0) console.log(report(diagnostics(problems.map(toDiagnostic))))
 }
 
 export function check(argv: string[]): void {
@@ -60,5 +60,5 @@ export function check(argv: string[]): void {
   const note =
     covered || failed(found) ? undefined : 'hunk ids and coverage not checked; pass --repo <dir>'
   const lines = diagnostics(found)
-  console.log(page([...lines, ...(lines.length > 0 ? [''] : []), summary(file, found, note)]))
+  console.log(report([...lines, ...(lines.length > 0 ? [''] : []), summary(file, found, note)]))
 }

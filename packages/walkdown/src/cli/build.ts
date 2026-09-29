@@ -5,7 +5,7 @@ import { embedImages, namedHunks, PAGE_ASSETS, readAssets, renderPage } from '..
 import { syntaxOf } from '../html/syntax.ts'
 import { asString, parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
-import { page } from '@tiniestfox/kit/report'
+import { report } from '@tiniestfox/kit/report'
 import { coverage } from '../record/coverage.ts'
 import type { Embedded } from '../record/embed.ts'
 import { checkRecord, printProblems } from './check.ts'
@@ -50,7 +50,7 @@ export function buildPage({ record, repo, out, assets = PAGE_ASSETS }: BuildOpti
   const html = renderPage(embedded, bundle)
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true })
   fs.writeFileSync(out, html)
-  console.log(page([`${out}: ${Math.round(Buffer.byteLength(html) / 1024)} KB`]))
+  console.log(report([`${out}: ${Math.round(Buffer.byteLength(html) / 1024)} KB`]))
   return embedded
 }
 

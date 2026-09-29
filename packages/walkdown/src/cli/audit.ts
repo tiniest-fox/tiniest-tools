@@ -9,7 +9,7 @@ import {
   fields,
   heading,
   json,
-  page,
+  report,
   section,
   summary,
 } from '@tiniestfox/kit/report'
@@ -29,15 +29,15 @@ function toDiagnostic(d: AuditReport['defects'][number], out: string): Diagnosti
 }
 
 /** What was walked, each defect as a warning, and what each kind found means. */
-function printReport(record: string, out: string, report: AuditReport): void {
-  const figures = report.shots.filter((s) => s.state === null).length
-  const states = report.shots.length - figures
-  const found = report.defects.map((d) => toDiagnostic(d, out))
-  const kinds = DEFECT_KINDS.filter((k) => report.defects.some((d) => d.kind === k))
+function printReport(record: string, out: string, audited: AuditReport): void {
+  const figures = audited.shots.filter((s) => s.state === null).length
+  const states = audited.shots.length - figures
+  const found = audited.defects.map((d) => toDiagnostic(d, out))
+  const kinds = DEFECT_KINDS.filter((k) => audited.defects.some((d) => d.kind === k))
   const lines = [
     heading(
       record,
-      `${report.pages} pages`,
+      `${audited.pages} pages`,
       `${figures} figures`,
       states === 0 ? null : `${states} more shots under other lenses`,
     ),
@@ -46,7 +46,7 @@ function printReport(record: string, out: string, report: AuditReport): void {
   if (kinds.length > 0)
     lines.push(...section('kinds', [], fields(kinds.map((k) => [k, DEFECT_MEANING[k]]))))
   lines.push('', summary(record, found, `one PNG per figure in ${out}`))
-  console.log(page(lines))
+  console.log(report(lines))
 }
 
 /**
@@ -62,14 +62,14 @@ export async function audit(argv: string[]): Promise<void> {
   if (record === undefined || repo === undefined || out === undefined) throw new UsageError(USAGE)
   const html = path.join(path.resolve(out), 'page.html')
   const embedded = buildPage({ record, repo, out: html })
-  const report = await auditPage(
+  const audited = await auditPage(
     html,
     buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files),
     path.resolve(out),
   )
   if (asBoolean(flags['json'])) {
-    console.log(json({ record, out, ...report }))
+    console.log(json({ record, out, ...audited }))
     return
   }
-  printReport(record, out, report)
+  printReport(record, out, audited)
 }
