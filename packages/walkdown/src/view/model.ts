@@ -189,6 +189,7 @@ const LEAD_RANK: readonly string[] = [
   'shift',
   'code',
   'excerpt',
+  'gallery',
   'image',
   'table',
 ]
@@ -581,6 +582,12 @@ export interface View {
   /** The top page, and the tree of pages under it. */
   readonly outline: OutlineNode
   /**
+   * Whether the outline stands in its column beside the page at desk width. A record with
+   * no more than `FEW_PAGES` claim pages under the top page draws none there: the top page's
+   * rows already list them, and the tree stays in the `INDEX` menu.
+   */
+  readonly outlineStands: boolean
+  /**
    * The page a reference to each claim opens (`record/refs.ts`): its own, or for a leaf,
    * which has none, the page its row is on. A claim not here is one no reference opens.
    */
@@ -639,6 +646,7 @@ export function buildView(
     questions: record.questions ?? [],
     pages: build.pages,
     outline: outlineOf(build.pages),
+    outlineStands: build.pages.length - 1 > FEW_PAGES,
     refs: refTargets(record),
     glossary: glossaryOf(record, payloads),
     files: filesView(record, changed ?? hunks?.map((h) => h.file)),
@@ -723,6 +731,13 @@ function refTargets(record: Walkdown): Map<string, string> {
   visit(record, record.id)
   return out
 }
+
+/**
+ * The most claim pages, under the top page, a record may have and still draw no outline
+ * beside its pages. #4864's eight, under three sections, read as a list the top page
+ * already is; #78's nineteen, three levels deep, need the tree.
+ */
+export const FEW_PAGES = 10
 
 /**
  * The pages as a tree, from each page's trail. The pages come parent first, each page's

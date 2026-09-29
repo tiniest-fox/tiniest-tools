@@ -18,6 +18,7 @@ import {
   TriangleAlert,
   Undo2,
   Unplug,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import type { EvidenceKind } from '../view/model.ts'
@@ -44,6 +45,7 @@ export type IconName =
   | 'locate'
   | 'payload'
   | 'home'
+  | 'close'
 
 const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   tradeoff: Scale,
@@ -67,6 +69,8 @@ const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   payload: Braces,
   // The files page's root: the repository the tree hangs from.
   home: House,
+  // A gallery's full-screen view.
+  close: X,
 }
 
 export function Icon({ name, size = 14 }: { name: IconName; size?: number }) {

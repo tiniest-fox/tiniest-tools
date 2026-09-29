@@ -125,7 +125,8 @@ function headerRows(h: Header, md: Refs): string[] {
 /**
  * The outline the page keeps beside every page: the pages as the claim tree, by address,
  * with the top page's section headings among its children, then after a rule the glossary
- * and the files, each with its count, as the page lists them.
+ * and the files, each with its count, as the page lists them. A record with few pages keeps
+ * it in the `INDEX` menu alone, and says so.
  */
 function renderOutline(view: View): string[] {
   const auto = [
@@ -133,7 +134,7 @@ function renderOutline(view: View): string[] {
     view.files.files.length === 0 ? null : `files · ${view.files.files.length}`,
   ].filter((x) => x !== null)
   return [
-    'OUTLINE',
+    view.outlineStands ? 'OUTLINE' : 'OUTLINE  (in the INDEX menu only)',
     ...nested(outlineLines(view.outline, 0)),
     ...(auto.length === 0 ? [] : nested(['────', ...auto])),
   ]
@@ -635,10 +636,32 @@ function renderFigure(f: Picture, shown: readonly ShownText[] | null, md: Refs):
       ...indent(md(f.after).trimEnd()),
     ]
   }
-  // A built page carries the image itself as a data URL; `read` names it by its alt.
-  const src = f.src.startsWith('data:') ? 'embedded' : f.src
+  if (f.type === 'gallery') return renderGallery(f, md)
   return [
-    `Image · ${f.alt} (${src})`,
+    `Image · ${f.alt} (${srcOf(f.src)})`,
     ...(f.caption === undefined ? [] : hung('  ', md(f.caption))),
+  ]
+}
+
+// A built page carries a picture itself as a data URL; `read` names it by its alt.
+const srcOf = (src: string): string => (src.startsWith('data:') ? 'embedded' : src)
+
+/**
+ * A gallery's groups as the page draws them, each heading with its count and caption, then
+ * its shots by label and alt. A shot's caption is drawn only once the shot is opened full
+ * screen, so it is printed after `opened:`.
+ */
+function renderGallery(f: Extract<Picture, { type: 'gallery' }>, md: Refs): string[] {
+  const shots = f.groups.reduce((n, g) => n + g.shots.length, 0)
+  return [
+    `Gallery · ${count(f.groups.length, 'group')} · ${count(shots, 'shot')}`,
+    ...f.groups.flatMap((g) => [
+      `  ${g.name} · ${count(g.shots.length, 'shot')}`,
+      ...(g.caption === undefined ? [] : hung('    ', md(g.caption))),
+      ...g.shots.flatMap((s) => [
+        `    ${s.label} · ${s.alt} (${srcOf(s.src)})`,
+        ...(s.caption === undefined ? [] : hung('      opened: ', md(s.caption))),
+      ]),
+    ]),
   ]
 }

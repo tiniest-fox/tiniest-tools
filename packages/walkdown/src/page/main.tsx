@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { EMBED_ID, readEmbedded } from '../record/embed.ts'
 import { buildView } from '../view/model.ts'
+import { SyntaxRuns } from './code.tsx'
 import { WalkdownPage } from './page.tsx'
 
 /*
@@ -19,9 +20,11 @@ function mount(): void {
     return
   }
   createRoot(root).render(
-    <WalkdownPage
-      view={buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files)}
-    />,
+    <SyntaxRuns value={embedded.syntax ?? {}}>
+      <WalkdownPage
+        view={buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files)}
+      />
+    </SyntaxRuns>,
   )
 }
 

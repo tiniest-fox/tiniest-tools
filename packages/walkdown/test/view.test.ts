@@ -8,12 +8,13 @@ import { readEmbedded } from '../src/record/embed.ts'
 import { termsOf } from '../src/record/glossary.ts'
 import { loadRecord } from '../src/record/load.ts'
 import type { BodyBlock, FlowView, OutlineNode, View } from '../src/view/model.ts'
-import { buildView, fileTree } from '../src/view/model.ts'
+import { buildView, FEW_PAGES, fileTree } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseClaim } from './support.ts'
 import {
   at,
   FIXTURE_78,
+  FIXTURE_GALLERY,
   FIXTURE_INVENTED,
   fixtureRepo,
   minimalRecord,
@@ -57,9 +58,10 @@ function chain(depth: number, n = 1): LooseClaim {
 
 describe('the fixtures', () => {
   // Captured from each fixture's single YAML file before it became a folder; #78's three
-  // bold Before./After. pairs have since moved into `shift` figures.
+  // bold Before./After. pairs have since moved into `shift` figures. The gallery fixture
+  // was written as a folder.
   it('read the same as a folder as they did as one YAML file', () => {
-    for (const folder of [FIXTURE_78, FIXTURE_INVENTED]) {
+    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY]) {
       const golden = path.join(PKG_ROOT, 'test', 'read', `${path.basename(folder)}.txt`)
       assert.equal(renderText(viewOf(folder)), fs.readFileSync(golden, 'utf8'), folder)
     }
@@ -561,6 +563,14 @@ describe('the outline, sections and context', () => {
     ])
     const pages = new Set(invented().pages.map((p) => p.id))
     assert.deepEqual(new Set(outlinePages(invented().outline)), pages)
+  })
+
+  it('stands the outline beside the page only past a few pages', () => {
+    // #91 has eight pages under its top page, #78 nineteen.
+    assert.equal(invented().pages.length - 1 <= FEW_PAGES, true)
+    assert.equal(invented().outlineStands, false)
+    assert.equal(view78().pages.length - 1 > FEW_PAGES, true)
+    assert.equal(view78().outlineStands, true)
   })
 
   it('heads a page’s rows by its sections, and carries where each claim runs', () => {

@@ -47,10 +47,19 @@ Tailwind's defaults because the round did not settle them. Dark follows the syst
 | added-bg | `bg-added-bg` | `#e9f7ec` | `#12261a` | behind an added line |
 | removed | `text-removed` | `#a40e26` | `#f47067` | removed diff line |
 | removed-bg | `bg-removed-bg` | `#fdecec` | `#2d1517` | behind a removed line |
+| syntax-keyword | `text-syntax-keyword` | `#cf222e` | `#ff7b72` | keywords in a code block |
+| syntax-string | `text-syntax-string` | `#0a3069` | `#a5d6ff` | strings |
+| syntax-constant | `text-syntax-constant` | `#0550ae` | `#79c0ff` | numbers, constants, properties, built-in types |
+| syntax-tag | `text-syntax-tag` | `#116329` | `#7ee787` | JSX and HTML tags |
+| syntax-name | `text-syntax-name` | `#953800` | `#ffa657` | a capitalised name: a component, a type; a declared variable |
+| syntax-call | `text-syntax-call` | `#7f4edb` | `#d2a8ff` | a function's name where it is called or declared |
+| syntax-comment | `text-syntax-comment` | `#656d77` | `#8b949e` | comments, set italic |
 | code-tint | `bg-code-tint` | 12% `tradeoff` over ground | the same | inline code in titles, descriptions and claims |
 | code-ink | `text-code-ink` | `#6443af` | `#c0acfa` | text of that inline code; 6.1:1 on its tint |
 | sand | — | `#d97706` | the same | the hue of a `shift`'s After panel; never text, never anywhere else |
 | shift-tint | `bg-shift-tint` | 6% `sand` over ground | the same | a `shift`'s After panel; muted clears 4.8:1 on it |
+| sheet | `bg-sheet` | `#0a0a0b` | the same | a gallery's full-screen view, in light and dark alike |
+| on-sheet | `text-on-sheet` | `#fafafa` | the same | text and marks on the sheet; quieter text is it at 60–80% |
 
 The claim-kind hues and tints are under [Claim kinds](#claim-kinds).
 
@@ -225,7 +234,7 @@ leaf with nothing to show.
 
 **The preview** is the page's figures drawn small, right of the text. The **lead** is
 144×92, the page's most telling figure by rank: flow, before-after, shift, code,
-excerpt, image, table. The rest follow in the order the page draws them, the claim's
+excerpt, gallery, image, table. The rest follow in the order the page draws them, the claim's
 code last, as 70×46 **tiles** under the lead, 4px apart. Three figures in all; from four,
 a hairline `+n` tile in muted `text-tag` takes the second tile's place. A row whose page
 has no figure has no preview, and its text takes the width. The row is its own container:
@@ -254,7 +263,8 @@ letters in 7px mono, ink or muted, wherever its box holds them, and none where i
   at 60%. A file's letters are its base name less the words every file of the claim
   starts or ends with, cut to six; files that still collide take three letters of their
   nearest differing directory (`sys/docume`), or their words' initials in one directory.
-- **Image:** the image itself, shrunk to fit.
+- **Image:** the image itself, shrunk to fit. **Gallery:** its first shot, drawn as an
+  image is.
 
 A thumbnail carries `data-thumb`, never `data-figure`, which `walkdown audit` shoots.
 
@@ -455,22 +465,29 @@ the outline. There are no drawers and no spines.
   kind icons. It stands at desk width (`lg`, 1024px, and up) in a sticky column the
   window's height, `w-outline` (256px: 240px and 8px each side), with a hairline `rule`
   on its right, and scrolls on its own.
+- **A short record stands no outline.** With ten claim pages or fewer under the top page
+  (`FEW_PAGES`, `src/view/model.ts`), the top page's rows already list them, so there is
+  no column: the page starts at the window's edge, padded `sm:px-10`, and `INDEX` stays in
+  the header strip or trail at desk width as on a phone. #4864's eight pages under three
+  sections draw none; #78's nineteen, three levels deep, do. `read` prints `OUTLINE (in
+  the INDEX menu only)` over such a tree.
 - **The lit claim** is the page being read: a 2px ink bar at its left, `raised`, and a
   semibold address. The claims above it are ink; the rest are muted. Only the lit claim's
   branch is open. A chevron on the right, vertically centred, folds or unfolds a claim
   with pages under it; opening another page folds the tree back to that page's branch.
 - **Section labels.** The top page's section headings sit among its claims, before the
   first claim with a page that each heads: 10px mono, semibold, ink, uppercase, tracked
-  0.08em, with 24px above. A section whose rows are all leaves labels nothing.
+  0.08em, with 24px above. A long label wraps, balanced, on 1.4 line-height, 8px short of
+  the column's edge; it is never cut. A section whose rows are all leaves labels nothing.
 - **The trail** over a claim page's title, on a `rule` hairline, mono `text-tag` in muted:
   a back arrow, then the claim's place in the tree, each ancestor a link up it and `›`
   between, the claim's own address last in ink, then prev and next through its siblings.
   Back is the browser's history, so it goes where the reader came from, not up the tree;
   it is `rule-strong` and inert on the first page the reader opened. Prev and next are
   inert past either end.
-- **On a phone,** below `lg`, the outline is a menu: `INDEX` in mono `text-tag`, ink,
-  with a chevron, at the right of the header strip on the top page and of the trail on
-  any other. It drops the same tree under it in a 256px box on a `rule-strong` edge with
+- **On a phone,** below `lg`, and at desk for a short record, the outline is a menu:
+  `INDEX` in mono `text-tag`, ink, with a chevron, at the right of the header strip on the
+  top page and of the trail on any other. It drops the same tree under it in a 256px box on a `rule-strong` edge with
   `shadow-menu`. Choosing a claim closes it.
 - **Addresses.** Each page has one: `#` and its claim's id, and none for the top page.
   Opening a page sets it, so the browser's back and forward move between pages, a reload
@@ -487,12 +504,13 @@ the outline. There are no drawers and no spines.
   outline lists `GLOSSARY n` and `FILES n` in mono `text-tag` uppercase, the count in
   muted, each lit as a claim is while open. Their addresses are `#glossary` and `#files`,
   which no claim may take. One the record has nothing for is left out. Neither has a
-  trail; on a phone a mono line, the record's id and the page's name, carries `INDEX`.
+  trail; where no outline stands a mono line, the record's id and the page's name,
+  carries `INDEX`.
 
 | token | Tailwind | light | dark | use |
 |---|---|---|---|---|
 | spacing-outline | `w-outline` | 256px | — | the outline's column, to its hairline |
-| shadow-menu | `shadow-menu` | `0 8px 32px` at 8% black | — | the phone's `INDEX` menu over the page |
+| shadow-menu | `shadow-menu` | `0 8px 32px` at 8% black | — | the `INDEX` menu over the page |
 
 ## Terms
 
@@ -564,6 +582,33 @@ pointing.
   new line. With `whitespace: shown` it wraps at the box's edge instead.
 - **`image`** is the picture on a hairline border with an optional muted caption. `build`
   embeds its file, so the page stays one file.
+- **`gallery`** (`src/page/gallery.tsx`, from the gallery round,
+  `.atelier/2026-09/gallery/2026-09-28-final/named-groups.tsx`) is the author's named
+  groups, 24px apart, inside the measure. A group's heading is its name in mono
+  `text-label` capitals in ink, its count (`3 shots`) right in muted `text-tag`, and its
+  optional caption under them in muted `text-small` markdown, all over a `rule-strong`
+  hairline. Its shots sit `gap-4`, three across from the `@xl` container width and one
+  across below it. A shot is its label in muted mono `text-label` capitals over the
+  picture on a 1px `rule` border; it has no caption on the page. The picture is a button
+  with `cursor-zoom-in`, and a 24px ground square on a `rule` hairline in its top-right
+  corner holds a 14px `maximize-2` in muted, ink on hover. `build` embeds every shot.
+- **A gallery's full-screen view** (`sheet-pager-zoom.tsx` in the same round) is one shot
+  on `sheet`, whatever the scheme, with everything on it in `on-sheet`. Its bar, `px-4
+  py-2.5`, holds the group and label (`SCROLLING · HOME · 1440`) in mono `text-label`
+  capitals at 75% and `n / m` within the shot's group in `text-tag` at 60%; at its right a
+  `fit | 1:1` switch, two mono `text-tag` segments in a hairline at 30%, the chosen one
+  filled `on-sheet` with `sheet` text; then a Lucide `x` at 18px. The picture sits between
+  the bar and the caption: fitted with `object-contain` at `fit`; at `1:1` one file pixel
+  per screen pixel (its width over the screen's density), scrolling inside its area. It
+  opens at `fit`; a click on the picture flips the zoom, and the zoom stays as set from
+  shot to shot. 40px square arrows with a 25% hairline and a 16px Lucide arrow sit either
+  side of it; ← and → do the same. They step through every shot in the order written,
+  running on across groups, and fade to 25% at the first and last. Under the picture, the
+  shot's caption in `text-small` markdown at 80%, centred in the measure, inline code on
+  15% of `on-sheet`. At the foot a strip of the current group's shots, 80px wide (64px on
+  a phone), the current one with a 2px outline and the others at 50%; a click goes to
+  that shot. On a phone the arrows move to the foot, either side of the strip. Esc, the X
+  or a click on the backdrop closes it, and the focus goes back to the shot.
 - **`snippet`** is code from the commit (see [Code](#code)). With `annotations` its rows
   sit beside it, so it takes `max-w-wide`, not the measure.
 - **`flow`** is drawn as Rail, Split or Fan (see [Flow](#flow)).
@@ -584,17 +629,39 @@ line comes from git by hunk id and slice; a record never holds code text.
   muted, a 12px mark column, then the text, dedented by the indent every line shares.
   `code`, the view it opens on, is the code after the change: removed lines left out,
   added lines on `added-bg` with no other mark. `diff` shows every line, `+` and `−` in the
-  mark column, added and removed lines in the diff's tints and inks, a removed line with its
-  old number. Lines a slice leaves out are one `⋯` row in muted with no number. Lines never
-  wrap: the block scrolls across inside itself.
-- **An annotated snippet** is the code, 560px, then a 44px gutter, then the annotations'
-  claim rows. Each row has a muted `Ln–m` tag over it and sits level with its lines'
-  first line where it can; rows are measured and pushed down so none overlaps the one
-  above. A bracket on the code's right edge spans the row's lines and an elbow runs from
-  it to the row, both 1px `rule-strong`. Pointing at a row lights its lines on `raised`,
-  dims the others to 40% and draws its connector in 1.5px ink. Under 904px the rows stack
-  under the code, each on a 2px `rule` left edge with its tag, which a tap lights its lines
-  by (the edge turns ink); a tap on the row opens it.
+  mark column in the diff's inks, added and removed lines on the diff's tints, a removed
+  line with its old number. Lines a slice leaves out are one `⋯` row in muted with no
+  number. Lines never wrap: the block scrolls across inside itself.
+- **Syntax colour**, from the annotated-code round: GitHub Light's hues, the `syntax-*`
+  tokens, over plain text in ink, a comment italic. Each published hue was mixed toward
+  black until it cleared 4.5:1 on `added-bg`; it has to clear `removed-bg` too, since
+  `diff` colours a removed line as well, and that moved call (`#8250df`, 2%) and comment
+  (`#6e7781`, 8%). In both views the text is in syntax colour, so a line's kind is said by
+  its tint and, in `diff`, its sign, never by the text's ink: a removed line in `removed`
+  would lose its syntax, and one in syntax colour on `removed-bg` still reads as removed.
+  Dark takes GitHub Dark's hues as published, which clear 4.5:1 on the dark tints and
+  `raised` without mixing (the least, comment on `added-bg`, is 5.2:1).
+  `walkdown build` works the colour out with shiki (its JavaScript engine and the grammar
+  of each file's language, by extension) and embeds a class per run of each line, keyed
+  by hunk id; the page ships no grammar. Each side of a hunk is highlighted whole, so a
+  context line takes the new side's runs and a removed line the old side's. A file shiki
+  has no grammar for, and a page built before syntax colour, draw in ink. A station's key
+  lines, a fence in the record's markdown and payloads are not coloured.
+- **An annotated snippet** is the bracket form (`.atelier/2026-09/annotated-code/
+  2026-09-28-final/bracket-pin.tsx`). The code, 560px, scrolls with the page; the
+  annotations' claim rows sit in a column 24px to its right, 8px apart at least, each with
+  its title's first line level with the first line of its range. Where a row would sit over
+  the one above, the code opens a blank gap before that line, so no row drifts from its
+  lines; only the first row may rise, up to 16px above the block. Each row is tied to its
+  range by one level hairline across the gutter: a range of two or more lines gets a
+  bracket across the gutter's first half, its spine at the middle, and the line across the
+  second half; a one-line range gets only the line, across the whole gutter. Connectors are
+  1px `rule-strong`. Pointing at a row lights its lines on `raised`, dims the others to
+  60% and draws its connector in ink at 1.5px, until the pointer leaves the row or the page
+  scrolls; a pointer resting while rows scroll under it lights nothing. Rows have no range
+  tag and no left edge. Under 904px the rows stack under the code, each on a 2px `rule`
+  left edge under a muted `Ln–m` tag, which a tap lights its lines by (dimming the others to
+  40%, the edge turning ink); a tap on the row opens it.
 - **A step's code** draws in full under its claim row: on Rail inside the measure, 12px
   in; in Split's column between the row and where it goes next; on a fan inside the
   reader's box.
@@ -629,12 +696,15 @@ folded hunks drawn as rows that open.
 
 - **Code.** Split draws a step's lines twice, in the station and in the column; the
   person picked it anyway, and reading the rewritten #5043 will show whether it grates.
-  An annotated snippet's rows drift below their lines as they stack (about 70px by the
-  third on #5043), and nobody decided whether that is acceptable. A hunk that is wholly new
+  The bracket form's code taller than the window, and a range that starts on or above one already
+  placed (its row drifts, its line sloping inside the bracket), were built with no round
+  drawing them. A hunk that is wholly new
   is tinted top to bottom, so the tint says nothing there. Long lines scroll sideways in a
   block with no hint that they do. A snippet on the top page, step code on a fan, the
   phone's key-line box inside the stop bar, code in dark and `read`'s text for code were
-  built with no round drawing them.
+  built with no round drawing them. Syntax colour in `diff`, on the phone's stacked
+  layout, on a step's code and in dark, and colour in a station's key lines or a fence,
+  were not drawn either.
 
 - **Each component's final form:** diff and hops. Each is dialled
   in by its own round before the renderer is built against it.
@@ -677,5 +747,9 @@ folded hunks drawn as rows that open.
   looped lens that also ends, a pinned map taller than a short window, and the phone's
   key-line box under the stop bar, which the round left out and the page keeps. The
   input still draws whole. The diff tints and the coral pass were drawn in light only.
+- **A gallery, past what its round drew.** A group of one shot or of more than three,
+  the strip swapping to the next group as paging runs across, dark mode and the real
+  typefaces were built with no round drawing them. `walkdown audit` shoots the gallery as
+  the page opens it and never opens the full-screen view.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

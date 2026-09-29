@@ -1,0 +1,64 @@
+
+  The logo row scrolls only when its logos do not fit  ·  walkdown
+
+  OUTLINE  ·  in the INDEX menu only
+    gallery
+      row
+      narrow
+
+  TOP PAGE gallery  ·  [gallery] · level 0
+    gallery
+    The logo row scrolls only when its logos do not fit
+    Whether it scrolls is measured from the loaded logos, not counted.
+
+    Kind           diff
+    Change         new functionality
+    Commits        7e5ebfaaae5c5e7bf72f390e8e4d36c3672627a2..0d3b641ff1a35cea751be4dd6c9c6ce0a8b67315
+    Pull requests  #64 <https://example.invalid/site/pull/64>
+
+    Why     A logo row that scrolled whatever it held looked broken with three logos.
+    Before  Every logo row scrolled as a marquee, however few logos it held.
+    After   A row that fits its container stands still and centred; one that does not keeps the marquee.
+
+    **Invented**, with screenshots drawn for it, so a gallery has a record to be seen in.
+
+    Claims · 2
+      · row  The row measures itself instead of counting logos — Three logos fit at 1440px and stand still; five do not, and keep the marquee.  → opens [row]
+        preview: gallery
+      · narrow  A narrow row fades at both edges rather than clipping — One scrolling line, masked at either end.  → opens [narrow]
+        preview: gallery
+
+  PAGE row  ·  [row] · level 1 · next → [narrow]
+    trail: gallery › row
+    The row measures itself instead of counting logos
+    Three logos fit at 1440px and stand still; five do not, and keep the marquee.
+
+    Whether the row scrolls is decided by measuring the loaded logo set against its
+    container, so the same component stands still on one page and scrolls on another.
+
+    Gallery · 2 groups · 5 shots
+      Standing still · 2 shots
+        The set fits its container, so the row stands still and centred.
+        associations · 1440 · The /for/associations logo band alone at 1440px, standing still and centred, three logos on one line with no fade mask and no second copy of the set (shots/assoc.png)
+          opened: The static state. Three logos fit in 944px of container, so the row does not scroll.
+        public-figures · 1440 · The /for/public-figures logo band at 1440px, Harbor Lane, North Fold and Kiln & Co standing still and centred on one line (shots/pf.png)
+          opened: The sibling page that also fits. On `main` this row scrolled; standing still is the change the narrow case [→ narrow] does not undo.
+      Scrolling · 3 shots
+        The set is wider than its container, so the row keeps the marquee.
+        businesses · 1440 · The /for/businesses logo band at 1440px, mid-scroll, Copper Bell, Marlow Press, Tidewater, Fern & Field and a fifth logo entering under the right-hand fade (shots/biz.png)
+          opened: Five logos are wider than 944px, so this row keeps the marquee, the state it has on `main`.
+        businesses · 390 · The /for/businesses logo band mid-scroll, Copper Bell, Marlow Press and Tidewater on one line, the first and last cut by the fade mask (shots/biz-390.png)
+        home · 1440 · The homepage logo band at 1440px, mid-scroll, Harbor Lane, Kiln & Co, Open Ledger, Quiet Hours and Copper Bell on one line under the fade mask (shots/home.png)
+          opened: Eight logos, still scrolling, unchanged from `main`.
+
+    The measurement repeats as the logo images arrive, since they carry no intrinsic size.
+
+  PAGE narrow  ·  [narrow] · level 1 · ← previous [row]
+    trail: gallery › narrow
+    A narrow row fades at both edges rather than clipping
+    One scrolling line, masked at either end.
+
+    Gallery · 1 group · 1 shot
+      At 390px · 1 shot
+        businesses · 390 · The /for/businesses logo band mid-scroll, Copper Bell, Marlow Press and Tidewater on one line, the first and last cut by the fade mask (shots/biz-390.png)
+          opened: Posted as the 390px case, though the file is 2560px wide like the others.

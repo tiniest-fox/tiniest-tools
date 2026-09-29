@@ -80,21 +80,28 @@ describe('references and the outline, on the built page', { skip }, () => {
       log.mock.restore()
     }
     const tab = await browser.newPage({ viewport: DESK })
+    // Three pages are too few for the outline to stand, so at desk it is the INDEX menu.
+    const index = tab.locator('[data-index] > button')
     const outline = async (): Promise<string[]> => {
+      await index.click()
       const rows = tab.locator('[data-outline]')
       const ids = await Promise.all(
         Array.from({ length: await rows.count() }, (_, i) =>
           rows.nth(i).getAttribute('data-outline'),
         ),
       )
+      await index.click()
       return ids.map((id) => id ?? '')
     }
     try {
       await tab.goto(pathToFileURL(html).href)
       await tab.locator('[data-page="r"]').waitFor()
       // Leaves are left out of the outline, and only the lit claim's branch is open.
+      assert.equal(await tab.locator('[data-outline-root]').count(), 0)
       assert.deepEqual(await outline(), ['r', 'one', 'two'])
+      await index.click()
       assert.equal(await tab.locator('[data-outline-section]').innerText(), 'THE SECOND')
+      await index.click()
       assert.equal(await tab.locator('[data-page="r"] [data-section]').innerText(), 'The second')
       // The reference sits in the row of `one`, whose own click would open `one`.
       await tab.locator('[data-row="one"] a[data-ref="two.a"]').click()
@@ -104,7 +111,9 @@ describe('references and the outline, on the built page', { skip }, () => {
       // The trail is the claim's place in the tree, not the way the reader came.
       assert.match(await tab.locator('[data-trail]').innerText(), /r\s*›\s*two\s*›\s*two\.a/)
       assert.deepEqual(await outline(), ['r', 'one', 'two', 'two.a'])
+      await index.click()
       assert.equal(await tab.locator('[data-outline="two.a"] [aria-current="page"]').count(), 1)
+      await index.click()
       // Back is the reader's history: to the top page, where they were.
       await tab.getByRole('button', { name: 'Back', exact: true }).click()
       await tab.locator('[data-page="r"]').waitFor()
@@ -260,5 +269,201 @@ describe('a leaf opened by its address, wherever the page draws it', { skip }, (
       await lit(tab, 'route.stuck')
       assert.match(await pressed.innerText(), /stuck, then skipped/)
     })
+  })
+})
+
+/**
+ * A page whose top page opens on a snippet with two long annotations, a range of two lines
+ * and a range of one, and prose after it. The first row runs far past line 7, so the code
+ * has to open a gap before it for the second row to sit level.
+ */
+function annotatedPage(
+  annotations: readonly { lines: string | number; claim: string }[] = [
+    { lines: '2-3', claim: 'n1' },
+    { lines: 7, claim: 'n2' },
+  ],
+): string {
+  const { repo, commit } = fixtureRepo()
+  const long = (id: string) => ({ ...leaf(id), line: `Why ${id}. ${'And more. '.repeat(90)}` })
+  const folder = writeRecord(tmpDir('annotated-record'), {
+    ...minimalRecord(commit),
+    body: [
+      {
+        type: 'snippet',
+        code: ['a.txt#1'],
+        annotations,
+      },
+      'After the snippet.\n\n'.repeat(60),
+    ],
+    claims: [...annotations.map((a) => long(a.claim)), ...minimalRecord(commit).claims],
+  })
+  const html = path.join(tmpDir('annotated-page'), 'page.html')
+  const log = mock.method(console, 'log', () => undefined)
+  try {
+    buildPage({ record: folder, repo, out: html })
+  } finally {
+    log.mock.restore()
+  }
+  return html
+}
+
+/** The lines the code has lit, by their place in the hunk. */
+async function litLines(tab: Tab): Promise<(string | null)[]> {
+  const lines = tab.locator('[data-annotated] [data-line].bg-raised')
+  return Promise.all(
+    Array.from({ length: await lines.count() }, (_, i) => lines.nth(i).getAttribute('data-line')),
+  )
+}
+
+/** The vertical centre of what `where` finds, in the window. */
+async function middleOf(tab: Tab, where: string): Promise<number> {
+  const box = await tab.locator(where).first().boundingBox()
+  if (box === null) throw new Error(`${where} is drawn`)
+  return box.y + box.height / 2
+}
+
+describe('an annotated snippet, on the built page', { skip }, () => {
+  it('opens gaps in its code so each row’s title is level with its range’s first line', async () => {
+    if (browser === null) throw new Error('unreachable: the test is skipped')
+    const tab = await browser.newPage({ viewport: DESK })
+    try {
+      await tab.goto(pathToFileURL(annotatedPage()).href)
+      await tab.locator('[data-annotated]').waitFor()
+      const level = await Promise.all(
+        (
+          [
+            ['n1', 2],
+            ['n2', 7],
+          ] as const
+        ).map(async ([id, first]) => [
+          id,
+          Math.round(
+            (await middleOf(tab, `[data-annotation="${id}"] [data-title]`)) -
+              (await middleOf(tab, `[data-annotated] [data-line="${first}"]`)),
+          ),
+        ]),
+      )
+      // Within a pixel: a line and a title centre on half pixels as often as not.
+      assert.ok(
+        level.every(([, off]) => Math.abs(Number(off)) <= 1),
+        JSON.stringify(level),
+      )
+      // The first row runs past line 7, so a gap opens before it and nowhere else.
+      assert.equal(await tab.locator('[data-annotated] [data-gap]').count(), 1)
+      // Two lines are bracketed and joined by a level line; one line gets the line alone.
+      const d = async (id: string) =>
+        (await tab.locator(`[data-connector="${id}"]`).getAttribute('d')) ?? ''
+      assert.match(await d('n1'), /^M1,[\d.]+ H12 V[\d.]+ H1 M12,[\d.]+ H24$/)
+      assert.match(await d('n2'), /^M1,[\d.]+ H24$/)
+      // The code scrolls with the page rather than pinning.
+      const before = await middleOf(tab, '[data-annotated] [data-line="2"]')
+      await tab.evaluate('window.scrollBy(0, 300)')
+      await tab.waitForFunction('window.scrollY >= 300')
+      assert.equal(
+        Math.round(before - (await middleOf(tab, '[data-annotated] [data-line="2"]'))),
+        300,
+      )
+    } finally {
+      await tab.close()
+    }
+  })
+
+  it('lets a row whose range starts on or above one already placed drift, opening no gap above it', async () => {
+    if (browser === null) throw new Error('unreachable: the test is skipped')
+    const tab = await browser.newPage({ viewport: DESK })
+    try {
+      // n2 is written after n1 but starts above it, and n3 starts on n1's line: both drift.
+      // n4 starts below every range placed, so a gap still opens for it.
+      await tab.goto(
+        pathToFileURL(
+          annotatedPage([
+            { lines: 3, claim: 'n1' },
+            { lines: 2, claim: 'n2' },
+            { lines: '3-8', claim: 'n3' },
+            { lines: 7, claim: 'n4' },
+          ]),
+        ).href,
+      )
+      await tab.locator('[data-annotated]').waitFor()
+      const off = async (id: string, first: number) =>
+        Math.round(
+          (await middleOf(tab, `[data-annotation="${id}"] [data-title]`)) -
+            (await middleOf(tab, `[data-annotated] [data-line="${first}"]`)),
+        )
+      const level = await Promise.all([off('n1', 3), off('n4', 7)])
+      assert.ok(
+        level.every((o) => Math.abs(o) <= 1),
+        `n1 and n4 are off their lines by ${level.join(', ')}`,
+      )
+      // The one gap opens before line 7, below every first line an earlier row names.
+      const gaps = await tab.evaluate(
+        '[...document.querySelectorAll("[data-annotated] [data-gap]")].map((g) => g.nextElementSibling?.getAttribute("data-line"))',
+      )
+      assert.deepEqual(gaps, ['7'])
+      // The drifting rows sit in written order, each under the one before, none over another.
+      const boxes = await Promise.all(
+        ['n1', 'n2', 'n3', 'n4'].map((id) =>
+          tab.locator(`[data-annotation="${id}"]`).boundingBox(),
+        ),
+      )
+      boxes.slice(1).forEach((b, i) => {
+        const above = boxes[i]
+        if (b === null || above === undefined || above === null)
+          throw new Error('every row is drawn')
+        assert.ok(b.y >= above.y + above.height, `row ${i + 2} overlaps row ${i + 1}`)
+      })
+    } finally {
+      await tab.close()
+    }
+  })
+
+  it('lights a row’s lines only while it is pointed at, not as rows scroll under a resting pointer', async () => {
+    if (browser === null) throw new Error('unreachable: the test is skipped')
+    const tab = await browser.newPage({ viewport: DESK })
+    const inked = async (): Promise<(string | null)[]> => {
+      const rows = tab.locator('[data-annotation][data-lit]')
+      return Promise.all(
+        Array.from({ length: await rows.count() }, (_, i) =>
+          rows.nth(i).getAttribute('data-annotation'),
+        ),
+      )
+    }
+    try {
+      await tab.goto(pathToFileURL(annotatedPage()).href)
+      await tab.locator('[data-annotated]').waitFor()
+      // Nothing is lit or dimmed until a row is pointed at.
+      assert.deepEqual(await litLines(tab), [])
+      const column = await tab.locator('[data-annotation="n1"]').boundingBox()
+      if (column === null) throw new Error('n1 is drawn')
+      const x = column.x + column.width / 2
+      await tab.mouse.move(x, column.y + 30)
+      await tab.mouse.move(x, column.y + 34)
+      assert.deepEqual(await inked(), ['n1'])
+      assert.deepEqual(await litLines(tab), ['2', '3'])
+      assert.equal(await tab.locator('[data-connector="n1"]').getAttribute('stroke-width'), '1.5')
+      const dimmed = await tab.evaluate(
+        'getComputedStyle(document.querySelector(\'[data-annotated] [data-line="5"]\')).opacity',
+      )
+      assert.equal(dimmed, '0.6')
+      // A scroll of the page puts the lines out again.
+      await tab.mouse.wheel(0, 40)
+      await tab.waitForFunction('document.querySelector("[data-annotation][data-lit]") === null')
+      assert.deepEqual(await litLines(tab), [])
+      // The pointer at rest while the wheel carries rows under it lights nothing.
+      await tab.mouse.move(x, DESK.height * 0.8)
+      await tab.mouse.wheel(0, 40)
+      await tab.waitForFunction('document.querySelector("[data-annotation][data-lit]") === null')
+      const wheel = async (left: number): Promise<void> => {
+        if (left === 0) return
+        await tab.mouse.wheel(0, 120)
+        await tab.waitForTimeout(60)
+        assert.deepEqual(await inked(), [])
+        assert.deepEqual(await litLines(tab), [])
+        await wheel(left - 1)
+      }
+      await wheel(20)
+    } finally {
+      await tab.close()
+    }
   })
 })

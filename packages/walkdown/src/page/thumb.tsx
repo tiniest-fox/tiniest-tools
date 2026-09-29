@@ -10,7 +10,8 @@ import { layoutMap } from './map.ts'
  * (`.atelier/2026-09/thumbnails/2026-09-26-final/lettered-v2.tsx`): a flow's real steps,
  * hops, loops and spans; a table's headings and every cell's length; a before-after's two
  * texts; code as a bar per file. Shift, excerpt and image, which the round never drew, are
- * drawn from their own content too: panes as a before-after's, and an image shrunk.
+ * drawn from their own content too: panes as a before-after's, and an image shrunk. A
+ * gallery is its first shot, shrunk as an image is.
  *
  * A part carries up to six letters in 7px mono wherever its box can hold them, and none
  * where it cannot, so the tiles are usually unlettered. A thumbnail carries `data-thumb`
@@ -28,6 +29,7 @@ const wide = (s: string): number => s.length * PX * 0.62
 
 export function Thumb({ preview, w, h }: { preview: Preview; w: number; h: number }) {
   const type = preview.type === 'figure' ? preview.figure.type : preview.type
+  const picture = pictureOf(preview)
   return (
     <div
       data-thumb={type}
@@ -35,8 +37,8 @@ export function Thumb({ preview, w, h }: { preview: Preview; w: number; h: numbe
       className="relative shrink-0 overflow-hidden border border-rule bg-ground"
       style={{ width: w, height: h }}
     >
-      {preview.type === 'figure' && preview.figure.type === 'image' ? (
-        <img src={preview.figure.src} alt="" className="h-full w-full object-contain" />
+      {picture !== null ? (
+        <img src={picture} alt="" className="h-full w-full object-contain" />
       ) : (
         <svg width={w} height={h} className="absolute inset-0 font-mono">
           {drawing(preview, w, h)}
@@ -44,6 +46,14 @@ export function Thumb({ preview, w, h }: { preview: Preview; w: number; h: numbe
       )}
     </div>
   )
+}
+
+/** The file an image or a gallery is drawn from, shrunk: a gallery's first shot. */
+function pictureOf(p: Preview): string | null {
+  if (p.type !== 'figure') return null
+  if (p.figure.type === 'image') return p.figure.src
+  if (p.figure.type === 'gallery') return p.figure.groups[0]?.shots[0]?.src ?? null
+  return null
 }
 
 function drawing(p: Preview, w: number, h: number): ReactNode {

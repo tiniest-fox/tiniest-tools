@@ -33,7 +33,8 @@ what someone who had been hands-on would know.
   moved, a `before-after` for one text as it was and as it is, an `excerpt` for source
   text with its provenance, a `snippet` for the code doing the work, by hunk id and with
   claims beside its lines, a `table` for things to compare, an `image` for a screenshot
-  or a drawing, a `flow` for a value followed through steps, with each step's code.
+  or a drawing, a `gallery` for several screenshots of one change in named groups (widths,
+  states), a `flow` for a value followed through steps, with each step's code.
 - **About three figures in a record.** The header on the top page does not count. A
   record with many figures shows off the format rather than explaining the change: the
   reader cannot tell which one matters. Lenses, payloads, spans and the rest stay unused

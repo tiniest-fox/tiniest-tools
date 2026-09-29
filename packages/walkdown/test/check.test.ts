@@ -9,6 +9,7 @@ import type { LooseClaim, LooseRecord } from './support.ts'
 import {
   at,
   FIXTURE_78,
+  FIXTURE_GALLERY,
   FIXTURE_INVENTED,
   minimalRecord,
   tmpDir,
@@ -56,9 +57,12 @@ function flowing(flow: Record<string, unknown>): LooseClaim {
 const withFlow = (flow: Record<string, unknown>): string[] =>
   messages(withRecord((r) => r.claims.push(flowing(flow))))
 
+/** A gallery's shot, labelled and described by its letter. */
+const shot = (src: string, label: string) => ({ label, src, alt: `${label}, drawn` })
+
 describe('check', () => {
-  it('accepts the #78 fixture and the invented branching record', () => {
-    for (const folder of [FIXTURE_78, FIXTURE_INVENTED]) {
+  it('accepts the #78 fixture, the invented branching record and the gallery', () => {
+    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY]) {
       const checked = checkRecord(folder)
       assert.equal(checked.ok, true, folder)
       assert.deepEqual(checked.problems, [], folder)
@@ -127,7 +131,7 @@ describe('check', () => {
 
   it('refuses a fence whose second word names no figure, and one that says its own `type`', () => {
     assert.deepEqual(messages(withBody('Words.\n\n```yaml tabel\ncolumns: [a]\nrows: []\n```\n')), [
-      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, snippet, table, image, flow; a fence of plain `yaml` is prose',
+      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, snippet, table, image, gallery, flow; a fence of plain `yaml` is prose',
     ])
     assert.deepEqual(
       messages(withBody('```yaml table\ntype: table\ncolumns: [a]\nrows: []\n```\n')),
@@ -288,6 +292,44 @@ describe('check', () => {
     })
     assert.deepEqual(messages(image), [
       'one/index.md:10  src: no file at missing.png (relative to this file)',
+    ])
+  })
+
+  it('reads a gallery’s shots relative to the record folder, and places a missing one at its own line', () => {
+    const gallery = {
+      type: 'gallery',
+      groups: [
+        { name: 'Wide', caption: 'At 1440.', shots: [shot('shots/a.png', 'a')] },
+        { name: 'Narrow', shots: [shot('shots/b.png', 'b'), shot('shots/c.png', 'c')] },
+      ],
+    }
+    const folder = withRecord((r) => {
+      at(r.claims, 0).body = [gallery]
+    })
+    for (const f of ['a', 'b', 'c']) rewrite(folder, `one/shots/${f}.png`, 'png')
+    assert.deepEqual(messages(folder), [])
+    const loaded = loadRecord(folder)
+    assert.ok(loaded.ok)
+    const block = at(at(loaded.record.claims, 0).body ?? [], 0)
+    assert.ok(typeof block === 'object' && block.type === 'gallery')
+    assert.deepEqual(
+      block.groups.flatMap((g) => g.shots.map((s) => s.src)),
+      ['one/shots/a.png', 'one/shots/b.png', 'one/shots/c.png'],
+    )
+    fs.rmSync(path.join(folder, 'one', 'shots', 'c.png'))
+    assert.deepEqual(messages(folder), [
+      'one/index.md:23  groups[1].shots[1].src: no file at shots/c.png (relative to this file)',
+    ])
+  })
+
+  it('refuses a gallery with no groups, a group with no shots and a shot with no label', () => {
+    const folder = withBody(
+      '```yaml gallery\ngroups:\n  - name: Empty\n    shots: []\n  - name: Unlabelled\n    shots:\n      - { src: a.png, alt: A shot }\n```\n\n```yaml gallery\ngroups: []\n```\n',
+    )
+    assert.deepEqual(messages(folder), [
+      'one/one.r.md:9  groups[0].shots: Too small: expected array to have >=1 items',
+      'one/one.r.md:12  groups[1].shots[0].label: Invalid input: expected string, received undefined',
+      'one/one.r.md:16  groups: Too small: expected array to have >=1 items',
     ])
   })
 
@@ -744,5 +786,16 @@ describe('check, on a flow', () => {
         'one/one.r.md:12  rows[0][0]: "[cell](#nope)" names no claim in this record: "nope" is not a claim\'s id',
       ],
     )
+  })
+
+  it('refuses a reference naming no claim in a gallery’s group or shot caption, at its line', () => {
+    const folder = withBody(
+      '```yaml gallery\ngroups:\n  - name: Wide\n    caption: See [the top](#r) and [this](#gone).\n    shots:\n      - label: a\n        src: a.png\n        alt: A shot\n        caption: Then [that](#nope).\n```\n',
+    )
+    rewrite(folder, 'one/a.png', 'png')
+    assert.deepEqual(messages(folder), [
+      'one/one.r.md:9  groups[0].caption: "[this](#gone)" names no claim in this record: "gone" is not a claim\'s id',
+      'one/one.r.md:14  groups[0].shots[0].caption: "[that](#nope)" names no claim in this record: "nope" is not a claim\'s id',
+    ])
   })
 })

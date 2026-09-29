@@ -85,11 +85,35 @@
   --color-sand: #d97706;
   --color-shift-tint: color-mix(in srgb, var(--color-sand) 6%, var(--color-ground));
 
+  /*
+   * A gallery's full-screen view, from the gallery round: one shot on a near-black sheet
+   * with its bar, caption and strip in near-white, in light and dark alike, since a
+   * screenshot reads best on the dark. Its quieter text is these at 60–80% opacity.
+   */
+  --color-sheet: #0a0a0b;
+  --color-on-sheet: #fafafa;
+
   /* Diff lines: the text and the tint behind it. */
   --color-added: #116329;
   --color-added-bg: #e9f7ec;
   --color-removed: #a40e26;
   --color-removed-bg: #fdecec;
+
+  /*
+   * Syntax colour in a code block, from the annotated-code round: GitHub Light's hues
+   * (keyword #cf222e, string #0a3069, number and constant #0550ae, JSX tag #116329,
+   * capitalised name #953800, call #8250df, comment #6e7781, set italic), each mixed toward
+   * black until it clears 4.5:1 on `added-bg` and on `removed-bg`, since `diff` colours a
+   * removed line too. Call and comment are the two that moved (2% and 8%); removed-bg is
+   * the one that holds them. Plain text is `ink`.
+   */
+  --color-syntax-keyword: #cf222e;
+  --color-syntax-string: #0a3069;
+  --color-syntax-constant: #0550ae;
+  --color-syntax-tag: #116329;
+  --color-syntax-name: #953800;
+  --color-syntax-call: #7f4edb;
+  --color-syntax-comment: #656d77;
 
   /*
    * Serif for the headline and a claim page's title only. Sans for body text. Mono for labels,
@@ -147,16 +171,18 @@
   --container-measure: 760px;
   /*
    * How wide a claim page runs, from the flow round. Prose, rows and every figure keep to
-   * the measure; only Split's pinned map and its steps, side by side, take the rest.
+   * the measure; only Split's pinned map and its steps, and an annotated snippet's code
+   * and its rows, side by side, take the rest.
    */
   --container-wide: 1200px;
 
   /*
    * The outline, from the orientation round: a 240px column of the claim tree with 8px
-   * each side of it, so 256px from the window's edge to its hairline.
+   * each side of it, so 256px from the window's edge to its hairline. A record with ten
+   * claim pages or fewer under its top page has no column: its tree is the `INDEX` menu.
    */
   --spacing-outline: 256px;
-  /* The phone's `INDEX` menu, dropped over the page. */
+  /* The `INDEX` menu, dropped over the page on a phone, or at desk where no outline stands. */
   --shadow-menu: 0 8px 32px rgb(0 0 0 / 0.08);
 }
 
@@ -187,6 +213,18 @@
       --color-added-bg: #12261a;
       --color-removed: #f47067;
       --color-removed-bg: #2d1517;
+      /*
+       * GitHub Dark's hues for the same classes, as published: each already clears 4.5:1
+       * on the dark `added-bg`, `removed-bg` and `raised` (the least is the comment's,
+       * 5.2:1 on added-bg), so none was lightened. Nobody has looked at them.
+       */
+      --color-syntax-keyword: #ff7b72;
+      --color-syntax-string: #a5d6ff;
+      --color-syntax-constant: #79c0ff;
+      --color-syntax-tag: #7ee787;
+      --color-syntax-name: #ffa657;
+      --color-syntax-call: #d2a8ff;
+      --color-syntax-comment: #8b949e;
     }
   }
 
