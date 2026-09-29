@@ -41,3 +41,10 @@ dist/
 !/.claude/skills/atelier/HOUSE.md
 /.claude/skills/atelier-proof/
 /.claude/skills/walkdown/
+
+# Orkestra runtime data
+**/.orkestra/.trak/
+**/.orkestra/.database/
+**/.orkestra/records/
+**/.orkestra/.worktrees/
+**/.orkestra/.local/
