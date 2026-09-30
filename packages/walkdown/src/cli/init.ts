@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { syncSkill } from '@tiniestfox/kit/skill'
 import { UsageError } from '@tiniestfox/kit/errors'
@@ -22,6 +23,31 @@ export interface InitResult {
 
 export function writeSkill(dir: string): InitResult {
   return { dir, ...syncSkill(path.join(TEMPLATES, 'skill'), dir) }
+}
+
+/**
+ * Every other command keeps a copy `init` wrote current, the way atelier's commands keep
+ * theirs: otherwise a repository keeps teaching the skill of whichever version first ran
+ * `init` there, with nothing to say it has gone stale.
+ *
+ * It **refreshes but never creates**. Running `walkdown reference` somewhere should not
+ * leave a skill folder behind in a repository that never asked for one; `init` is how a
+ * repository opts in. The copy is looked for at the default place in the working
+ * directory or any parent, so a host that named another directory refreshes by running
+ * `init` with it again. Silent, so `--json` output stays valid JSON.
+ */
+export function refreshSkill(cwd: string): void {
+  let dir = path.resolve(cwd)
+  for (;;) {
+    const skill = path.join(dir, DEFAULT_DIR)
+    if (fs.existsSync(path.join(skill, 'SKILL.md'))) {
+      writeSkill(skill)
+      return
+    }
+    const parent = path.dirname(dir)
+    if (parent === dir) return
+    dir = parent
+  }
 }
 
 export function init(argv: string[], cwd: string): void {

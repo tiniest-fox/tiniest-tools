@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
-import { init, writeSkill } from '../src/cli/init.ts'
+import { init, refreshSkill, writeSkill } from '../src/cli/init.ts'
 import { PKG_ROOT, TEMPLATES } from '../src/lib/paths.ts'
 import { tmpDir } from './support.ts'
 
@@ -52,5 +52,22 @@ describe('init', () => {
     const root = tmpDir('init-default')
     init([], root)
     assert.ok(fs.existsSync(path.join(root, '.claude', 'skills', 'walkdown', 'SKILL.md')))
+  })
+
+  it('refreshes a copy at the default place from a subdirectory, and creates none', () => {
+    const root = tmpDir('init-refresh')
+    const sub = path.join(root, 'app', 'models')
+    fs.mkdirSync(sub, { recursive: true })
+    refreshSkill(sub)
+    assert.ok(!fs.existsSync(path.join(root, '.claude')))
+
+    const dir = path.join(root, '.claude', 'skills', 'walkdown')
+    writeSkill(dir)
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), 'stale')
+    refreshSkill(sub)
+    assert.equal(
+      fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8'),
+      fs.readFileSync(path.join(TEMPLATES, 'skill', 'SKILL.md'), 'utf8'),
+    )
   })
 })
