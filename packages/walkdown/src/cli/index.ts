@@ -3,7 +3,7 @@ import { audit } from './audit.ts'
 import { build } from './build.ts'
 import { check } from './check.ts'
 import { hunks } from './hunks.ts'
-import { init } from './init.ts'
+import { init, refreshSkill } from './init.ts'
 import { read } from './read.ts'
 import { reference } from './reference.ts'
 
@@ -79,11 +79,14 @@ export const WALKDOWN: Tool = {
         {
           usage: 'init [<dir>]',
           says: [
-            'write the authoring skill into <dir>, .claude/skills/walkdown by default, and keep it current',
+            'write the authoring skill into <dir>, .claude/skills/walkdown by default. Every other command keeps a copy at the default place current',
           ],
         },
       ],
     },
+  },
+  before: (command, _argv, cwd) => {
+    if (command !== 'init') refreshSkill(cwd)
   },
   footer: `
   A record is a folder: its index.md is the central claim, and each supporting claim
