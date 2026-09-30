@@ -31,10 +31,11 @@ pnpm install
 ```
 
 That writes an `atelier` launcher and nothing else. There is no global copy of the
-skill — `atelier init` writes it into each repo that asks for it, and
-`scripts/install.sh` says why. The launcher resolves Node through mise when it isn't
-already on PATH, so it works from non-interactive shells — which is how an agent
-invokes it. Re-run it if you move this repo.
+skill — `atelier init` writes it into each repo that asks for it, and the kit's
+`scripts/launcher.sh`, which every tool's install script shares, says why. The launcher
+resolves Node through mise when it isn't already on PATH, so it works from
+non-interactive shells — which is how an agent invokes it. Re-run it if you move this
+repo.
 
 Needs **Node 22.18 or newer**. Developing atelier needs no build step: the source is
 TypeScript, Node strips the types and executes what is left, and `node bin/atelier.ts`
