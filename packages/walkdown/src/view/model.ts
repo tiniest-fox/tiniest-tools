@@ -555,6 +555,11 @@ export interface WalkStep {
   readonly label: StepLabel | null
   /** 1-based among the claim steps, in reading order: "step n of N". Null for a label. */
   readonly n: number | null
+  /**
+   * The line of its claim, or of the claim a label opens, drawn under its heading; null for
+   * a step with neither, or a claim with no line.
+   */
+  readonly line: string | null
   /** The markdown of its claim's body, or of the claim a label opens, drawn under its heading. */
   readonly body: readonly string[]
   /** Its key lines; empty when it names none. */
@@ -1408,6 +1413,7 @@ function resolveWalk(b: Build, claim: Claim): WalkView | null {
                 opens: opens === undefined || isLeaf(opens) ? null : opens.id,
               },
         n: n.get(id) ?? null,
+        line: (c ?? opens)?.line ?? null,
         body: markdownIn(c ?? opens),
         code: (walk.code?.[id]?.key ?? []).map((r) => fold(b, r)),
         options: options.map((h) => ({

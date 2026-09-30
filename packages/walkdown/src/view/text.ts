@@ -405,15 +405,14 @@ function walkStepLines(w: WalkView, s: WalkStep, md: Refs): string[] {
       : s.row === null
         ? 'Question'
         : `Step ${s.n} of ${w.numbered}`
-  // A claim step draws its title, line and body, and opens its page: none of a row's evidence.
+  // A step draws its heading, then its claim's line and body, or those of the claim a label
+  // opens, and opens its page: none of a row's evidence.
   const r = s.row
   const out =
     r === null
       ? labelLine({ label: s.label }, `${kind}  `)
-      : [
-          `${kind}  ${r.id}  ${r.title}${r.opens === null ? '' : `  → opens [${r.opens}]`}`,
-          ...(r.line === null ? [] : hung('  ', md(r.line).trimEnd())),
-        ]
+      : [`${kind}  ${r.id}  ${r.title}${r.opens === null ? '' : `  → opens [${r.opens}]`}`]
+  if (s.line !== null) out.push(...hung('  ', md(s.line).trimEnd()))
   for (const text of s.body) out.push(...indent(md(text).trim(), '  '))
   if (s.code.length > 0)
     out.push(...nested(['code, key lines only', ...s.code.flatMap((h) => nested(codeBlock(h)))]))

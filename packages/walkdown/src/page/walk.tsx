@@ -262,7 +262,7 @@ function StepHead({ walk, step, onOpen }: { walk: WalkView; step: WalkStep; onOp
       : outcome
         ? 'outcome'
         : `question${step.label?.claim == null ? '' : ` · ${step.label.claim}`}`
-  const line = step.row?.line ?? null
+  const line = step.line
   return (
     <div>
       <div className="font-mono text-tag text-muted">{tag}</div>
