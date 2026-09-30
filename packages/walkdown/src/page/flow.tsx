@@ -152,6 +152,9 @@ export function FlowBlock({
         flow={flow}
         picked={picked}
         onPick={(i) => {
+          // The lens already picked: nothing changes, so nothing may be left for the next
+          // lens change to scroll to.
+          if (i === picked) return
           const from = flow.lenses.at(picked)
           const to = flow.lenses.at(i)
           const kept =

@@ -389,6 +389,10 @@ function decisionShape(flow: Flow, loaded: Loaded): string | null {
   return null
 }
 
+/** Whether a stage wrote `now`, and it is not what the step received. */
+const differs = (now: unknown, was: unknown): boolean =>
+  now !== undefined && JSON.stringify(now) !== JSON.stringify(was)
+
 /** The steps that transform something: those with code, or a payload stage that changes it. */
 function transforming(flow: Flow, graph: FlowGraph, loaded: Loaded): Set<string> {
   const out = new Set(Object.keys(flow.code ?? {}))
@@ -399,16 +403,20 @@ function transforming(flow: Flow, graph: FlowGraph, loaded: Loaded): Set<string>
     if (payload === undefined) continue
     const ids = payload.stages.map((st) => st.step)
     const bases = stageBases(ids, graph, start)
-    // A table stage is the payload too, drawn another way: it changes it as `data` does.
+    /*
+     * `data` and tables are two chains, as the view model keeps them: a stage's `data` is
+     * against the last `data` on its way, and its table against the last table. Comparing
+     * `data` with a table before it would call every such step a change.
+     */
     const data: unknown[] = []
+    const tables: unknown[] = []
     for (const [k, stage] of payload.stages.entries()) {
       const base = bases[k] ?? 'in'
       const before = base === 'in' ? payload.input?.data : data[base]
-      const now = stage.table ?? stage.data
-      data.push(now === undefined ? before : now)
-      if (now !== undefined && JSON.stringify(now) !== JSON.stringify(before)) {
-        out.add(stage.step)
-      }
+      const table = base === 'in' ? undefined : tables[base]
+      data.push(stage.data === undefined ? before : stage.data)
+      tables.push(stage.table ?? table)
+      if (differs(stage.data, before) || differs(stage.table, table)) out.add(stage.step)
     }
   }
   return out

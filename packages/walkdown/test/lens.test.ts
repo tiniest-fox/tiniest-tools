@@ -707,6 +707,48 @@ describe('lenses and payloads on the page', () => {
     },
   )
 
+  it('leaves nothing behind when the lens already picked is picked again', { skip }, async () => {
+    if (browser === null) throw new Error('unreachable: the test is skipped')
+    const tab = await browser.newPage({ viewport: { width: 1280, height: 600 } })
+    try {
+      const room = Array.from({ length: 12 }, (_, i) => `A paragraph under the flow, ${i}.`)
+      await tab.goto(pathToFileURL(builtLensed(room)).href)
+      await tab.locator('[data-map]').waitFor()
+      const top = async (id: string) =>
+        Number(
+          await tab.evaluate(
+            `document.querySelector('article[data-step="${id}"]').getBoundingClientRect().top`,
+          ),
+        )
+      const line = 600 * 0.33
+      // The reader is at `a`, which both lenses share, and picks the lens already picked.
+      await tab.evaluate(`window.scrollBy({ top: ${(await top('a')) - line + 20} })`)
+      const y = Number(await tab.evaluate('window.scrollY'))
+      await tab.getByRole('button', { name: 'round the loop' }).click()
+      assert.equal(Number(await tab.evaluate('window.scrollY')), y)
+      /*
+       * A link to `d` switches the lens itself, and the page takes the reader to it. A pick
+       * left behind by the click would also scroll `a` to the line, the instant scroll a
+       * lens switch makes. Scroll events come once a frame, so the calls are what is seen.
+       */
+      await tab.evaluate(`{
+        const by = window.scrollBy.bind(window)
+        window.instant = 0
+        window.scrollBy = (o) => {
+          if (o?.behavior === 'instant') window.instant++
+          by(o)
+        }
+      }`)
+      await tab.evaluate(`window.location.hash = 'd'`)
+      await tab.locator('article[data-step="d"]').waitFor()
+      await tab.waitForTimeout(600)
+      assert.equal(await tab.evaluate('window.instant'), 0)
+      assert.ok(Math.abs((await top('d')) - (line - 8)) < 2)
+    } finally {
+      await tab.close()
+    }
+  })
+
   it(
     'leaves a reader past the shared first step at the step where the lenses part',
     { skip },
