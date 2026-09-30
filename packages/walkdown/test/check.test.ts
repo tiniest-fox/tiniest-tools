@@ -9,6 +9,7 @@ import type { LooseClaim, LooseRecord } from './support.ts'
 import {
   at,
   FIXTURE_78,
+  FIXTURE_DECISION,
   FIXTURE_GALLERY,
   FIXTURE_INVENTED,
   minimalRecord,
@@ -61,8 +62,8 @@ const withFlow = (flow: Record<string, unknown>): string[] =>
 const shot = (src: string, label: string) => ({ label, src, alt: `${label}, drawn` })
 
 describe('check', () => {
-  it('accepts the #78 fixture, the invented branching record and the gallery', () => {
-    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY]) {
+  it('accepts the #78 fixture, the invented branching record, the gallery and the decision', () => {
+    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY, FIXTURE_DECISION]) {
       const checked = checkRecord(folder)
       assert.equal(checked.ok, true, folder)
       assert.deepEqual(checked.problems, [], folder)
@@ -131,7 +132,7 @@ describe('check', () => {
 
   it('refuses a fence whose second word names no figure, and one that says its own `type`', () => {
     assert.deepEqual(messages(withBody('Words.\n\n```yaml tabel\ncolumns: [a]\nrows: []\n```\n')), [
-      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, snippet, table, image, gallery, flow; a fence of plain `yaml` is prose',
+      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, snippet, table, image, gallery, flow, walkthrough; a fence of plain `yaml` is prose',
     ])
     assert.deepEqual(
       messages(withBody('```yaml table\ntype: table\ncolumns: [a]\nrows: []\n```\n')),
@@ -770,7 +771,7 @@ describe('check, on a flow', () => {
       r.claims.push(f)
     })
     assert.deepEqual(messages(folder), [
-      "f/index.md:19  a claim has at most one flow, and the one at line 13 is this one's",
+      "f/index.md:19  a claim has at most one flow or walkthrough, and the flow at line 13 is this one's",
     ])
   })
 

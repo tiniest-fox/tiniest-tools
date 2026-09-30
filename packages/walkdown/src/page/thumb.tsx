@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Figure } from '../record/schema.ts'
 import { stepLetters } from '../view/letters.ts'
-import type { CodeBar, FlowView, Picture, Preview, Step } from '../view/model.ts'
+import type { CodeBar, FlowView, Picture, Preview, Step, WalkView } from '../view/model.ts'
 import type { Run, ShownText } from '../view/whitespace.ts'
 import { layoutMap } from './map.ts'
 
@@ -66,8 +66,85 @@ function drawing(p: Preview, w: number, h: number): ReactNode {
       <SplitThumb flow={p.flow} w={w} h={h} />
     )
   }
+  if (p.type === 'walkthrough') return <WalkThumb walk={p.walk} w={w} h={h} />
   if (p.type === 'code') return <CodeThumb files={p.files} w={w} h={h} />
   return <FigureThumb figure={p.figure} shown={p.shown} w={w} h={h} />
+}
+
+// ── walkthroughs ──────────────────────────────────────────────────────────
+
+/**
+ * A walkthrough as its figure stands at its first question: the trail over it, the step's
+ * heading and a card per option on the left, and the table beside it with a line per row.
+ */
+function WalkThumb({ walk, w, h }: { walk: WalkView; w: number; h: number }) {
+  const fork = walk.steps.find((s) => s.options.length > 1) ?? walk.steps.at(0)
+  const cards = Math.max(1, fork?.options.length ?? 1)
+  const rows = Math.min(5, walk.table?.rows.length ?? 0)
+  const top = PAD + 5
+  const split = walk.table === null ? w - PAD : PAD + (w - 2 * PAD) * 0.58
+  const cw = (split - PAD - 2 * (cards - 1)) / cards
+  const ch = Math.max(6, Math.min(16, (h - top) * 0.3))
+  const cy = h - PAD - ch
+  const tx = split + 4
+  const tw = w - PAD - tx
+  const th = Math.min(h - top - PAD - 3, 8 + rows * 5)
+  return (
+    <g>
+      <line
+        x1={PAD}
+        x2={w - PAD}
+        y1={top}
+        y2={top}
+        strokeWidth={1}
+        className="stroke-rule-strong"
+      />
+      <rect x={PAD} y={top + 5} width={(split - PAD) * 0.7} height={4} className="fill-ink" />
+      <rect
+        x={PAD}
+        y={top + 12}
+        width={(split - PAD) * 0.5}
+        height={2}
+        className="fill-rule-strong"
+      />
+      {Array.from({ length: cards }, (_, i) => (
+        <rect
+          key={i}
+          x={PAD + i * (cw + 2)}
+          y={cy}
+          width={cw}
+          height={ch}
+          fill="none"
+          strokeWidth={1}
+          className="stroke-ink"
+        />
+      ))}
+      {walk.table !== null && (
+        <g>
+          <rect
+            x={tx}
+            y={top + 4}
+            width={tw}
+            height={th}
+            fill="none"
+            strokeWidth={1.5}
+            className="stroke-ink"
+          />
+          {Array.from({ length: rows }, (_, i) => (
+            <line
+              key={i}
+              x1={tx + 3}
+              x2={tx + tw - 3}
+              y1={top + 10 + i * 5}
+              y2={top + 10 + i * 5}
+              strokeWidth={1}
+              className="stroke-rule-strong"
+            />
+          ))}
+        </g>
+      )}
+    </g>
+  )
 }
 
 // ── flows ─────────────────────────────────────────────────────────────────

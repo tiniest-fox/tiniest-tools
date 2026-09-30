@@ -39,7 +39,7 @@ function printReport(record: string, out: string, audited: AuditReport): void {
       record,
       `${audited.pages} pages`,
       `${figures} figures`,
-      states === 0 ? null : `${states} more shots under other lenses`,
+      states === 0 ? null : `${states} more shots under other lenses and walks`,
     ),
   ]
   if (found.length > 0) lines.push('', ...diagnostics(found))
@@ -64,7 +64,7 @@ export async function audit(argv: string[]): Promise<void> {
   const embedded = buildPage({ record, repo, out: html })
   const audited = await auditPage(
     html,
-    buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files),
+    buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files, embedded.tables),
     path.resolve(out),
   )
   if (asBoolean(flags['json'])) {

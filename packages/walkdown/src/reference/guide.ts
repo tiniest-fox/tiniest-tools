@@ -52,8 +52,10 @@ export function guide(): string {
     files.push(...fenced('markdown', fs.readFileSync(path.join(EXAMPLE, file), 'utf8').trimEnd()))
     files.push('')
   }
-  // Then the payload files the flows name, which are YAML rather than claim files.
-  for (const file of loaded.ok ? loaded.payloadSources.keys() : []) {
+  // Then the payload files the flows name and the table files the walkthroughs name, which
+  // are YAML rather than claim files.
+  const data = loaded.ok ? [...loaded.payloadSources.keys(), ...loaded.tableSources.keys()] : []
+  for (const file of data) {
     files.push(`### \`${name}/${file}\``, '')
     files.push(...fenced('yaml', fs.readFileSync(path.join(EXAMPLE, file), 'utf8').trimEnd()))
     files.push('')

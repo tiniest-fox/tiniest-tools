@@ -1,10 +1,19 @@
 import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
-import type { Payloads } from '../record/embed.ts'
+import type { Payloads, Tables } from '../record/embed.ts'
 import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from '../record/flow.ts'
 import { proseOf, termsOf, usesOf } from '../record/glossary.ts'
-import type { Claim, ClaimKind, Figure, Flow, Snippet, Walkdown } from '../record/schema.ts'
+import type {
+  Claim,
+  ClaimKind,
+  Figure,
+  Flow,
+  Snippet,
+  Walkdown,
+  WalkTable,
+  Walkthrough,
+} from '../record/schema.ts'
 import { CHANGE_WORD, CLAIM_KINDS } from '../record/vocabulary.ts'
 import {
   everyClaim,
@@ -14,7 +23,9 @@ import {
   leafText,
   parseHunkRef,
   parseRange,
+  walkthroughOf,
 } from '../record/walk.ts'
+import { cellKey, cellsAt, cellsOf, exampleKey, walkGraph } from '../record/walkthrough.ts'
 import { fileLetters } from './letters.ts'
 import type { PayloadDiff } from './payload.ts'
 import { diffPayload } from './payload.ts'
@@ -166,6 +177,7 @@ export interface CodeBar {
  */
 export type Preview =
   | { readonly type: 'flow'; readonly flow: FlowView }
+  | { readonly type: 'walkthrough'; readonly walk: WalkView }
   | { readonly type: 'code'; readonly files: readonly CodeBar[] }
   | {
       readonly type: 'figure'
@@ -173,8 +185,11 @@ export type Preview =
       readonly shown: readonly ShownText[] | null
     }
 
-/** A figure the page draws as the record holds it: not a flow or a snippet, which are resolved. */
-export type Picture = Exclude<Figure, { type: 'flow' | 'snippet' }>
+/**
+ * A figure the page draws as the record holds it: not a flow, a walkthrough or a snippet,
+ * which are resolved.
+ */
+export type Picture = Exclude<Figure, { type: 'flow' | 'walkthrough' | 'snippet' }>
 
 /** What a preview is called: its figure's type, `flow` or `code`. */
 export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figure.type : p.type)
@@ -185,6 +200,7 @@ export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figu
  */
 const LEAD_RANK: readonly string[] = [
   'flow',
+  'walkthrough',
   'before-after',
   'shift',
   'code',
@@ -401,6 +417,155 @@ export interface FlowView {
   readonly named: boolean
 }
 
+/** What a table cell or field shows before a pick pins it: its range, or what it holds in italics. */
+export interface Placeholder {
+  readonly kind: 'range' | 'holds'
+  readonly text: string
+}
+
+/** A field of a walkthrough's table: one value on a line of its own, over or under the table. */
+export interface WalkField {
+  /** Its name, which is also its key. */
+  readonly name: string
+  readonly placeholder: Placeholder
+}
+
+/** A row of a walkthrough's table: a cell per column, null where the row has none. */
+export interface WalkRow {
+  readonly name: string
+  readonly cells: readonly ({ readonly key: string; readonly placeholder: Placeholder } | null)[]
+}
+
+/** A walkthrough's table, as the page pins it beside the step. */
+export interface WalkTableView {
+  /** The file, relative to the record folder. */
+  readonly file: string
+  readonly input: readonly WalkField[]
+  /** Over the rows' names; null for none. */
+  readonly heading: string | null
+  /** `ranged` for a column with a range, whose cells the page sets flush right, as numbers. */
+  readonly columns: readonly {
+    readonly name: string
+    readonly head: string
+    readonly ranged: boolean
+  }[]
+  readonly rows: readonly WalkRow[]
+  readonly fields: readonly WalkField[]
+}
+
+/** What taking an option pins down in the table: a cell's or a field's key, and its text. */
+export interface Narrowing {
+  readonly key: string
+  readonly text: string
+}
+
+/** One way out of a walkthrough step, as its card draws it. */
+export interface WalkOption {
+  /** The step it leads to, by key. */
+  readonly to: string
+  readonly label: string | null
+  readonly rule: string | null
+  readonly means: string | null
+  /** In the order written, each address resolved to the cells it names. */
+  readonly narrows: readonly Narrowing[]
+}
+
+/** One real case that reaches an outcome, drawn under it. */
+export interface WalkExample {
+  /** The step whose option it came by, for an example of one way in; null for the outcome's own. */
+  readonly from: string | null
+  readonly input: string
+  readonly values: string | null
+  readonly outcome: string | null
+}
+
+/** A walkthrough step: a question, a claim, or an outcome, which has no option out. */
+export interface WalkStep {
+  /** What options name the step by: its claim's id, or its label's words. */
+  readonly id: string
+  /** Null for a label step. */
+  readonly row: Row | null
+  /** Null for a claim step. */
+  readonly label: StepLabel | null
+  /** 1-based among the claim steps, in reading order: "step n of N". Null for a label. */
+  readonly n: number | null
+  /** The markdown of its claim's body, or of the claim a label opens, drawn under its heading. */
+  readonly body: readonly string[]
+  /** Its key lines; empty when it names none. */
+  readonly code: readonly FoldedHunk[]
+  /** In the order written. Empty for an outcome. */
+  readonly options: readonly WalkOption[]
+  /** An outcome's examples, in the order written: its own, and one for each way in. */
+  readonly examples: readonly WalkExample[]
+  /** The keys of the cells and fields it reads and writes, tinted while it is on screen. */
+  readonly reads: readonly string[]
+  readonly writes: readonly string[]
+}
+
+/** A walkthrough: a decision the reader walks one step at a time. */
+export interface WalkView {
+  /** In reading order: by rank from the start, ties in the order written. */
+  readonly steps: readonly WalkStep[]
+  /** How many steps are claims: the N of "step n of N". */
+  readonly numbered: number
+  readonly table: WalkTableView | null
+}
+
+/** A walkthrough step by its key. */
+export const walkStep = (walk: WalkView, id: string): WalkStep | undefined =>
+  walk.steps.find((s) => s.id === id)
+
+/**
+ * The first walk from the start to a step: at each step, the earliest option written that
+ * still reaches it. Null for a step no walk reaches.
+ */
+export function walkTo(walk: WalkView, to: string): string[] | null {
+  const find = (id: string, seen: ReadonlySet<string>): string[] | null => {
+    if (id === to) return [id]
+    for (const o of walkStep(walk, id)?.options ?? []) {
+      if (seen.has(o.to)) continue
+      const rest = find(o.to, new Set([...seen, o.to]))
+      if (rest !== null) return [id, ...rest]
+    }
+    return null
+  }
+  const start = walk.steps[0]
+  return start === undefined ? null : find(start.id, new Set([start.id]))
+}
+
+/** A walk to each outcome, in reading order: `walkdown audit` walks each to shoot it. */
+export function outcomeWalks(walk: WalkView): { outcome: string; path: string[] }[] {
+  return walk.steps
+    .filter((s) => s.options.length === 0)
+    .flatMap((s) => {
+      const path = walkTo(walk, s.id)
+      return path === null ? [] : [{ outcome: s.id, path }]
+    })
+}
+
+/**
+ * The example a walk ending at an outcome shows: the one for the option it came by, or else
+ * the outcome's own.
+ */
+export function exampleOn(walk: WalkView, path: readonly string[]): WalkExample | null {
+  const examples = walkStep(walk, path.at(-1) ?? '')?.examples ?? []
+  const from = path.at(-2) ?? null
+  return examples.find((e) => e.from === from) ?? examples.find((e) => e.from === null) ?? null
+}
+
+/**
+ * What the picks on a walk have pinned down, by cell or field key: each pick's narrowing in
+ * the order walked, so a later pick pinning the same cell wins.
+ */
+export function narrowedBy(walk: WalkView, path: readonly string[]): ReadonlyMap<string, string> {
+  const out = new Map<string, string>()
+  for (const [i, id] of path.slice(0, -1).entries()) {
+    const option = walkStep(walk, id)?.options.find((o) => o.to === path[i + 1])
+    for (const n of option?.narrows ?? []) out.set(n.key, n.text)
+  }
+  return out
+}
+
 /** A snippet's annotation: the lines it is about, and the claim drawn beside them. */
 export interface Annotation {
   /** The hunk's printed lines, as the record names them. */
@@ -433,6 +598,7 @@ export type BodyBlock =
       readonly shown: readonly ShownText[] | null
     }
   | { readonly kind: 'flow'; readonly flow: FlowView }
+  | { readonly kind: 'walkthrough'; readonly walk: WalkView }
 
 /** A heading over some of a page's rows: drawn before the row `first`, and the rows after it. */
 export interface SectionView {
@@ -467,11 +633,17 @@ export interface Page {
   readonly sections: readonly SectionView[]
   /** Whether the body has a flow, so `rows` are the ones outside it. */
   readonly flowed: boolean
+  /** Whether the body has a walkthrough, so `rows` are the ones outside it. */
+  readonly walked: boolean
   readonly files: readonly FileChange[]
   /** The neighbours in the parent page's reading order, leaves skipped: they have no page. */
   readonly prev: Link | null
   readonly next: Link | null
 }
+
+/** What the rows outside a flow or a walkthrough are headed: `read` and the page both say it. */
+export const rowsHeading = (p: Page): string =>
+  p.walked ? 'Not in the walkthrough' : p.flowed ? 'Not in the flow' : 'Claims'
 
 /** The top page's header: what kind of change this is, where it was merged, and why. */
 export interface Header {
@@ -604,6 +776,8 @@ interface Build {
   readonly hunks: ReadonlyMap<string, Hunk> | null
   /** The payload files the flows name, by path. */
   readonly payloads: Payloads
+  /** The table files the walkthroughs name, by path. */
+  readonly tables: Tables
   readonly pages: Page[]
   /**
    * Each claim's row and flow, worked out once: a row's preview draws its claim's flow,
@@ -611,26 +785,31 @@ interface Build {
    */
   readonly rows: WeakMap<Claim, Row>
   readonly flows: WeakMap<Claim, FlowView | null>
+  readonly walks: WeakMap<Claim, WalkView | null>
 }
 
 /**
  * The view of a checked record, with its hunk refs resolved against `hunks` when given,
- * and its flows' payload files read from `payloads`. `changed` is every file the commit
- * changed, for a caller whose `hunks` are only those the record names, as a built page's
- * are; left out, the files are the ones `hunks` touch.
+ * its flows' payload files read from `payloads`, and its walkthroughs' table files from
+ * `tables`. `changed` is every file the commit changed, for a caller whose `hunks` are only
+ * those the record names, as a built page's are; left out, the files are the ones `hunks`
+ * touch.
  */
 export function buildView(
   record: Walkdown,
   hunks: readonly Hunk[] | null,
   payloads: Payloads,
   changed?: readonly string[],
+  tables: Tables = {},
 ): View {
   const build: Build = {
     hunks: hunks === null ? null : indexHunks(hunks),
     payloads,
+    tables,
     pages: [],
     rows: new WeakMap(),
     flows: new WeakMap(),
+    walks: new WeakMap(),
   }
   buildPage(build, record, {
     kind: 'top',
@@ -866,6 +1045,10 @@ function previewOf(b: Build, claim: Claim): Preview[] {
   const figures = (claim.body ?? []).flatMap((block): Preview[] => {
     if (typeof block === 'string') return []
     if (block.type === 'snippet') return codePreview(filesOf(b, block.code))
+    if (block.type === 'walkthrough') {
+      const walk = walkView(b, claim)
+      return walk === null ? [] : [{ type: 'walkthrough', walk }]
+    }
     if (block.type !== 'flow') return [{ type: 'figure', figure: block, shown: shownOf(block) }]
     const flow = flowView(b, claim)
     return flow === null ? [] : [{ type: 'flow', flow }]
@@ -1074,9 +1257,135 @@ function payloadView(
   }
 }
 
-/** The claims a flow's steps and labels name, in reading order. */
-const claimsIn = (flow: FlowView | null): string[] =>
-  (flow?.steps ?? []).flatMap((s) => s.row?.id ?? s.label?.claim ?? [])
+/** The claims a flow's or a walkthrough's steps and labels name, in reading order. */
+const claimsIn = (steps: readonly { row: Row | null; label: StepLabel | null }[]): string[] =>
+  steps.flatMap((s) => s.row?.id ?? s.label?.claim ?? [])
+
+function walkView(b: Build, claim: Claim): WalkView | null {
+  const known = b.walks.get(claim)
+  if (known !== undefined) return known
+  const walk = resolveWalk(b, claim)
+  b.walks.set(claim, walk)
+  return walk
+}
+
+/** A claim body's markdown blocks: what a walkthrough step draws under its heading. */
+const markdownIn = (claim: Claim | undefined): string[] =>
+  (claim?.body ?? []).filter((block) => typeof block === 'string')
+
+/**
+ * A claim's walkthrough resolved against its supporting claims and its table, or null without
+ * one. Steps, options and addresses that name nothing are dropped: `check` refuses them, and
+ * the view is also built from records nothing checked.
+ */
+function resolveWalk(b: Build, claim: Claim): WalkView | null {
+  const found = walkthroughOf(claim)
+  if (found === null) return null
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  const seen = new Set<string>()
+  const known = found.walk.steps.filter((step) => {
+    const key = stepKey(step)
+    const keep = (typeof step !== 'string' || byId.has(step)) && !seen.has(key)
+    seen.add(key)
+    return keep
+  })
+  const walk: Walkthrough = { ...found.walk, steps: known }
+  const byKey = new Map(known.map((step) => [stepKey(step), step]))
+  const graph = walkGraph(walk)
+  const file = walk.table
+  const table = file === undefined ? undefined : b.tables[file]
+  const keysAt = (address: string): string[] => {
+    const at = table === undefined ? null : cellsAt(table, address)
+    return at?.ok === true ? at.keys : []
+  }
+  const claims = graph.order.filter((id) => typeof byKey.get(id) === 'string')
+  const n = new Map(claims.map((id, i) => [id, i + 1]))
+  const steps = graph.order.flatMap((id): WalkStep[] => {
+    const step = byKey.get(id)
+    if (step === undefined) return []
+    const c = typeof step === 'string' ? byId.get(step) : undefined
+    const opens = typeof step === 'string' ? undefined : byId.get(step.claim ?? '')
+    // Loops are refused by `check`; unchecked, an option back is not a way forward.
+    const options = walk.hops
+      .filter((h) => h.from === id && byKey.has(h.to))
+      .filter((h) => !graph.hops.some((g) => g.back && g.from === h.from && g.to === h.to))
+    const marks = table?.steps?.[id]
+    const examples = Object.entries(options.length === 0 ? (table?.examples ?? {}) : {}).flatMap(
+      ([key, e]): WalkExample[] => {
+        const { from, outcome } = exampleKey(key)
+        if (outcome !== id) return []
+        return [{ from, input: e.input, values: e.values ?? null, outcome: e.outcome ?? null }]
+      },
+    )
+    return [
+      {
+        id,
+        row: c === undefined ? null : rowOf(b, c),
+        label:
+          typeof step === 'string'
+            ? null
+            : {
+                text: step.label,
+                where: step.where ?? null,
+                claim: opens?.id ?? null,
+                opens: opens === undefined || isLeaf(opens) ? null : opens.id,
+              },
+        n: n.get(id) ?? null,
+        body: markdownIn(c ?? opens),
+        code: (walk.code?.[id]?.key ?? []).map((r) => fold(b, r)),
+        options: options.map((h) => ({
+          to: h.to,
+          label: h.label ?? null,
+          rule: h.rule ?? null,
+          means: h.means ?? null,
+          narrows: Object.entries(h.narrows ?? {}).flatMap(([address, text]) =>
+            keysAt(address).map((key) => ({ key, text })),
+          ),
+        })),
+        examples,
+        reads: (marks?.reads ?? []).flatMap(keysAt),
+        writes: (marks?.writes ?? []).flatMap(keysAt),
+      },
+    ]
+  })
+  return {
+    steps,
+    numbered: claims.length,
+    table: file === undefined || table === undefined ? null : tableView(file, table),
+  }
+}
+
+const placeholderOf = (f: { holds: string; range?: string | undefined }): Placeholder =>
+  f.range === undefined ? { kind: 'holds', text: f.holds } : { kind: 'range', text: f.range }
+
+function tableView(file: string, table: WalkTable): WalkTableView {
+  const field = (f: WalkTable['columns'][number]): WalkField => ({
+    name: f.name,
+    placeholder: placeholderOf(f),
+  })
+  return {
+    file,
+    input: (table.input ?? []).map(field),
+    heading: table.heading ?? null,
+    columns: table.columns.map((c) => ({
+      name: c.name,
+      head: c.head ?? c.name,
+      ranged: c.range !== undefined,
+    })),
+    rows: table.rows.map((r) => {
+      const has = cellsOf(table, r)
+      return {
+        name: r.name,
+        cells: table.columns.map((c) =>
+          has.includes(c.name)
+            ? { key: cellKey(r.name, c.name), placeholder: placeholderOf(c) }
+            : null,
+        ),
+      }
+    }),
+    fields: (table.fields ?? []).map(field),
+  }
+}
 
 type SnippetAnnotation = NonNullable<Snippet['annotations']>[number]
 
@@ -1147,12 +1456,21 @@ interface At {
 
 function buildPage(b: Build, claim: Claim, at: At): void {
   const flow = flowView(b, claim)
-  const drawn = [...claimsIn(flow), ...annotatedIn(claim)]
+  const walk = walkView(b, claim)
+  const drawn = [
+    ...claimsIn(flow?.steps ?? []),
+    ...claimsIn(walk?.steps ?? []),
+    ...annotatedIn(claim),
+  ]
   const outside = (claim.claims ?? []).filter((c) => !drawn.includes(c.id))
   const rows = outside.map((c) => rowOf(b, c))
   const body = (claim.body ?? []).map((block): BodyBlock => {
     if (typeof block === 'string') return { kind: 'markdown', text: block }
     if (block.type === 'snippet') return snippetBlock(b, claim, block)
+    // A second one is refused by `check`; unchecked, every walkthrough block draws the first.
+    if (block.type === 'walkthrough') {
+      return { kind: 'walkthrough', walk: walk ?? { steps: [], numbered: 0, table: null } }
+    }
     if (block.type !== 'flow') return { kind: 'figure', figure: block, shown: shownOf(block) }
     // A second flow is refused by `check`; unchecked, every flow block draws the first.
     return {
@@ -1181,11 +1499,13 @@ function buildPage(b: Build, claim: Claim, at: At): void {
     rows,
     sections: sectionsOf(claim, rows),
     flowed: flow !== null,
+    walked: walk !== null,
     files: filesOf(b, claim.code ?? []),
   })
 
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  // The flow's steps, then the annotations' claims, then the rows: the order the page draws them.
+  // The flow's or walkthrough's steps, then the annotations' claims, then the rows: the order
+  // the page draws them.
   const reading = [...drawn.flatMap((id) => byId.get(id) ?? []), ...outside].filter(
     (c) => !isLeaf(c),
   )

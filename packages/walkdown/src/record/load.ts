@@ -16,6 +16,7 @@ import type {
   Payload,
   RecordHeader,
   Section,
+  WalkTable,
 } from './schema.ts'
 import {
   ClaimHeader as ClaimHeaderSchema,
@@ -26,6 +27,7 @@ import {
   RECORD_ONLY,
   RecordHeader as RecordHeaderSchema,
   Walkdown as Schema,
+  WalkTableFile,
 } from './schema.ts'
 import type { Walkdown } from './schema.ts'
 import type {
@@ -45,8 +47,8 @@ import { placeIn } from './source.ts'
  * file is a YAML header between `---` lines and a markdown body, in which a fence opened
  * with `yaml <type>` is a figure. The loader assembles the same tree the page draws, and a
  * map of where each part was written, so every problem names a file and a line. A flow
- * may name payload files, YAML beside its claim file, which are read here too, and the
- * record's terms are `glossary.yaml` beside the root `index.md`.
+ * may name payload files, and a walkthrough a table file, YAML beside its claim file, which
+ * are read here too, and the record's terms are `glossary.yaml` beside the root `index.md`.
  */
 
 export type Loaded =
@@ -57,6 +59,9 @@ export type Loaded =
       /** Each payload file a flow names, by its path relative to the record folder. */
       payloads: ReadonlyMap<string, Payload>
       payloadSources: PayloadSources
+      /** Each table file a walkthrough names, by its path relative to the record folder. */
+      tables: ReadonlyMap<string, WalkTable>
+      tableSources: PayloadSources
       /** `glossary.yaml` as parsed, for placing a problem in it; null for a record without one. */
       glossarySource: YamlSource | null
     }
@@ -87,6 +92,8 @@ export function loadRecord(folder: string): Loaded {
         sources: loader.sources,
         payloads: loader.payloads,
         payloadSources: loader.payloadSources,
+        tables: loader.tables,
+        tableSources: loader.tableSources,
         glossarySource: loader.glossarySource,
       }
 }
@@ -116,9 +123,12 @@ class Loader {
   readonly sources = new Map<string, ClaimSource>()
   readonly payloads = new Map<string, Payload>()
   readonly payloadSources = new Map<string, YamlSource>()
+  readonly tables = new Map<string, WalkTable>()
+  readonly tableSources = new Map<string, YamlSource>()
   glossarySource: YamlSource | null = null
   /** Payload files already read, so two lenses naming one file report its problems once. */
   private readonly payloadsRead = new Set<string>()
+  private readonly tablesRead = new Set<string>()
   private readonly dir: string
 
   constructor(dir: string) {
@@ -377,6 +387,24 @@ class Loader {
         if (flow === null) continue
         figure = flow
       }
+      if (figure.type === 'walkthrough' && figure.table !== undefined) {
+        const found = path.resolve(path.dirname(file), figure.table)
+        if (!isFile(found)) {
+          this.problems.push(
+            error(
+              placeIn(rel, yaml.src, ['table']),
+              `no file at ${figure.table} (relative to this file)`,
+            ),
+          )
+          continue
+        }
+        const key = this.rel(found)
+        if (!this.tablesRead.has(key)) {
+          this.tablesRead.add(key)
+          this.table(found, key)
+        }
+        figure = { ...figure, table: key }
+      }
       body.push(figure)
       blocks.push({ line: part.line, yaml: yaml.src })
     }
@@ -469,6 +497,20 @@ class Loader {
       return
     }
     this.payloads.set(rel, parsed.data)
+  }
+
+  /** A walkthrough's table file, parsed and checked against its schema, at its own lines. */
+  private table(file: string, rel: string): void {
+    const text = fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n')
+    const yaml = this.yaml(text, 0, rel)
+    if (yaml === null) return
+    this.tableSources.set(rel, yaml.src)
+    const parsed = WalkTableFile.safeParse(yaml.raw)
+    if (!parsed.success) {
+      this.issues(parsed.error, rel, yaml.src, null)
+      return
+    }
+    this.tables.set(rel, parsed.data)
   }
 
   /** A YAML text at `offset` lines into its file, or null with the parse error named. */

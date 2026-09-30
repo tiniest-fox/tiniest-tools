@@ -21,9 +21,17 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | line | the one-sentence blurb under a title. Optional: a claim without one draws its title alone |
 | body | an ordered list of blocks: the markdown under a claim file's header |
 | block | a markdown chunk, or a figure |
-| figure | a block to look at: `before-after`, `shift`, `excerpt`, `snippet`, `table`, `image`, `gallery` or `flow`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
-| flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one |
-| step | a supporting claim a flow names, or a label step. The first is the start |
+| figure | a block to look at: `before-after`, `shift`, `excerpt`, `snippet`, `table`, `image`, `gallery`, `flow` or `walkthrough`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
+| flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one flow or walkthrough |
+| walkthrough | a figure of a decision: steps as a flow's are, and options out of each, walked one at a time. It never goes back. A claim has at most one flow or walkthrough |
+| option | a hop of a walkthrough, drawn as a card: a label, a rule, what taking it means, and what it narrows |
+| question | a walkthrough label step with options out of it |
+| outcome | a walkthrough step with no option out, where the walk ends and its example is drawn |
+| walkthrough table | the data a walkthrough decides on: a YAML file beside the claim, named by its `table`, holding rows, typed columns, fields over and under them, what each step reads and writes, and an example per outcome |
+| table address | in a walkthrough table, what an option narrows and a step reads or writes: `row.column`, a column, a row or a field |
+| narrowing | what an option pins in the table, by table address; drawn in place of the cell's placeholder once the pick is made |
+| example | one real case reaching an outcome: its input, the values that sent it there, and what came of it. Keyed by the outcome, or by the option into it, `from → to` |
+| step | a supporting claim a flow or a walkthrough names, or a label step. The first is the start |
 | label step | a flow step that is words rather than a claim, set in mono: a value, or a point the flow passes. Unnumbered, with no address; it opens a claim's page only when it names one. Hops name it by its words |
 | span | a scope over a run of a flow's steps, such as a transaction: a name, an optional short line, and the steps it holds, whole ranks in reading order. Drawn as a box around them; one may sit inside another |
 | reference | a markdown link to `#` and a claim's id, `[words](#id)`, in any markdown of the record. It may name any claim; a click opens that claim's page, or for a leaf the page its row is on |
@@ -68,7 +76,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | files page | the auto-page at `#files`: every file the commit changed as a drawn tree under a house, each file tagged with the claims that show it |
 | auto-page | a page the outline lists under the claim tree, after a rule, that no claim is: the glossary page and the files page |
 | address | a claim's `id`, printed small; on a built page, also what follows `#` in the page's URL |
-| reading order | a flow's steps by rank, ties in the order written, then the claims its snippets' annotations name, then the supporting claims outside both in the order written. "Step n of N", prev and next, and `read` follow it |
+| reading order | a flow's or a walkthrough's steps by rank, ties in the order written, then the claims its snippets' annotations name, then the supporting claims outside both in the order written. "Step n of N", prev and next, and `read` follow it |
 | rank | a step's longest path from the start, over hops that are not loops |
 | Rail | how a flow with no fork, no join and no loop is drawn: numbered rows on a rule |
 | Split | how any other flow is drawn: a pinned map of stations beside the steps |
@@ -81,3 +89,6 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | flow's bar | the flow's heading, its lens strip and, on a phone, Split's stop bar, pinned while the flow scrolls under it |
 | stage | the payload after one step, drawn under the step's row and before its code: only what changed, the rest folded |
 | pass | one run of a lens: the payload starts the next each time it comes round a loop's hop back. Pass 2 reads on under its band, each step a line back to its first pass and its stage |
+| last pick | the line over a walkthrough's step once a fork is passed: the question, the pick as a chip that goes back to it, and its rule |
+| walk | the steps a reader has taken through a walkthrough, from the start, drawn as its trail |
+| placeholder | what a walkthrough table's cell shows before a pick pins it: its range, or what it holds in italics |

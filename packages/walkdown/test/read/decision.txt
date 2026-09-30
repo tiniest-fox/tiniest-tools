@@ -1,0 +1,171 @@
+
+  Decide sufficiency from the judge's scores behind the `judge_sufficiency` flag  ·  walkdown
+
+  OUTLINE  ·  in the INDEX menu only
+    decision
+      score
+      cached
+      kept
+      answerability
+    ────
+    files · 1
+
+  TOP PAGE decision  ·  [decision] · level 0
+    decision
+    Decide sufficiency from the judge's scores behind the `judge_sufficiency` flag
+    The judged path makes its own decision, returns the same tool-result shapes, and records every request it made.
+
+    Kind    snapshot
+    Commit  b42d74b1c550d491c6ea73646fb60aa13b3d369f
+
+    Why     The legacy sufficiency step decided with one prompt, and nobody could say why a turn went the way it did.
+
+    Walkthrough · 2 steps · 2 questions · 4 outcomes, walked one step at a time
+      Table · tables/route.yaml · pinned beside the step
+        query  <string>
+        candidate | applic. | mismatch | relev. |
+        answer 1 | 0 – 1 | 0 – 1 | — | <verdict>
+        answer 2 | 0 – 1 | 0 – 1 | — | <verdict>
+        chunk 1 | — | — | 0 – 1 | <verdict>
+        chunk 2 | — | — | 0 – 1 | <verdict>
+        answerable  0 – 1
+        partially_answerable  0 – 1
+        route  <route>
+
+      Step 1 of 2  score  The judge scores every cached answer and chunk in one go  → opens [score]
+        One request per cached answer (`applicability` and `mismatch`) and per chunk (`relevance`), all sent together.
+        - Every candidate kind present is scored in one concurrent batch.
+        - A cached answer gets two judgments, `applicability` and `mismatch`; a chunk gets one, `relevance`.
+        - A missed category lookup asks the judge for the category in the same batch.
+        code, key lines only
+          Code · packages/walkdown/src/cli/hunks.ts:14
+        reads query · writes answer 1.applicability, answer 2.applicability, answer 1.mismatch, answer 2.mismatch, chunk 1.relevance, chunk 2.relevance
+        ▸ continue  → a cached answer applies?
+            means: The scores are in; the first question reads them.
+
+      Question  a cached answer applies?  → opens [cached]
+        Of the answers that pass both thresholds, the one retrieval ranked highest is served.
+        - Of the answers that pass, the one the retrieval ranked highest is selected.
+        - `mismatch` is its own judgment, so an answer to a different question cannot pass on `applicability` alone.
+        - An answer that cannot be served is dropped and the route decided again.
+        reads answer 1.applicability, answer 1.mismatch, answer 2.applicability, answer 2.mismatch · writes answer 1.verdict, answer 2.verdict
+        ▸ applies · applicability ≥ 0.45 and mismatch < 0.50  → exact
+            means: A cached answer is about this question and answers it, so it is served as it stands.
+            pins answer 1.applicability ≥ 0.45, answer 1.mismatch < 0.50, answer 1.verdict applies, answer 2.verdict not needed, chunk 1.verdict not looked at, chunk 2.verdict not looked at, answerable never looked at, partially_answerable never looked at, route exact
+        ▸ no · no answer passes both  → any evidence kept?
+            means: None of the cached answers fits: each is off-topic, or answers a different question.
+            pins answer 1.applicability < 0.45, answer 1.verdict off-topic, answer 2.applicability ≥ 0.45, answer 2.mismatch ≥ 0.50, answer 2.verdict other question
+
+      Outcome  exact
+        writes route
+        for example: “When does the pool close?”
+            A301: applicability 0.88, mismatch 0.10
+            The turn serves cached answer A301.
+
+      Question  any evidence kept?  → opens [kept]
+        Dropped chunks never reach the finishing model; diagnostics still see them.
+        - Dropped chunks never reach the finishing model; diagnostics still see them.
+        - The thresholds are fixed constants, tuned against the legacy step.
+        reads chunk 1.relevance, chunk 2.relevance · writes chunk 1.verdict, chunk 2.verdict
+        ▸ kept · relevance ≥ 0.50 for at least one chunk  → step 2  answerability
+            means: Some retrieved chunks are on-topic; those are kept and the rest dropped.
+            pins chunk 1.relevance ≥ 0.50, chunk 1.verdict kept, chunk 2.relevance < 0.50, chunk 2.verdict dropped
+        ▸ none kept · every chunk under 0.50  → no_match
+            means: Nothing retrieved is on-topic enough to keep.
+            pins chunk 1.relevance < 0.50, chunk 2.relevance < 0.50, chunk 1.verdict dropped, chunk 2.verdict dropped, answerable never asked, partially_answerable never asked, route no_match
+
+      Step 2 of 2  answerability  The judge asks once whether the kept chunks answer the query  → opens [answerability]
+        The kept chunks are judged together, and `answerable` is checked before `partially_answerable`.
+        - The judge weighs the kept chunks together, not one at a time.
+        - `answerable` is checked first, so `near` wins whatever `partially_answerable` says.
+        - A judge failure here fails the turn; there is no fallback to the legacy step.
+        reads chunk 1.relevance, chunk 1.verdict, chunk 2.relevance, chunk 2.verdict · writes answerable, partially_answerable
+        ▸ answerable · answerable ≥ 0.70  → near
+            means: The kept chunks answer the question outright.
+            pins answerable ≥ 0.70, route near
+        ▸ partly · answerable < 0.70, partially_answerable ≥ 0.30  → insufficient
+            means: The kept chunks answer part of it.
+            pins answerable < 0.70, partially_answerable ≥ 0.30, route insufficient
+        ▸ not answerable · partially_answerable < 0.30  → no_match
+            means: The kept chunks are on-topic but do not answer it.
+            pins answerable < 0.70, partially_answerable < 0.30, route no_match
+
+      Outcome  no_match
+        writes route
+        for example, from any evidence kept?: “Can I bring my dog to the gym?”
+            A220 applicability 0.20; best chunk C5001 relevance 0.31
+            The finishing model says it has no answer.
+        for example, from answerability: “Is there a sauna in the east building?”
+            kept C6001; answerable 0.09, partially_answerable 0.14
+            The finishing model says it has no answer, though C6001 was kept.
+
+      Outcome  near
+        reads answerable · writes route
+        for example: “What are the pool hours on weekends?”
+            kept C8001, C8002; answerable 0.86
+            The finishing model answers from C8001 and C8002.
+
+      Outcome  insufficient
+        reads answerable, partially_answerable · writes route
+        for example: “Is the pool open on Labor Day, and does the lifeguard schedule change for the holiday weekend?”
+            kept C9001; answerable 0.41, partially_answerable 0.77
+            The finishing model answers from C9001 alone, told the evidence is partial.
+
+    Not in the walkthrough · 1
+      · ▲ RISK · recorded  Every judge request is recorded, and nothing prunes the records yet — A busy tenant writes a few hundred rows a day; nothing reads them back but diagnostics.
+
+  PAGE score  ·  [score] · level 1 · next → [cached]
+    trail: decision › score
+    The judge scores every cached answer and chunk in one go
+    One request per cached answer (`applicability` and `mismatch`) and per chunk (`relevance`), all sent together.
+
+    - Every candidate kind present is scored in one concurrent batch.
+    - A cached answer gets two judgments, `applicability` and `mismatch`; a chunk gets one, `relevance`.
+    - A missed category lookup asks the judge for the category in the same batch.
+
+    Files · 1, folded
+      packages/walkdown/src/cli/hunks.ts
+        packages/walkdown/src/cli/hunks.ts:14-18
+
+  PAGE cached  ·  [cached] · level 1 · ← previous [score] · next → [kept]
+    trail: decision › cached
+    A cached answer is served when one both applies and matches
+    Of the answers that pass both thresholds, the one retrieval ranked highest is served.
+
+    - Of the answers that pass, the one the retrieval ranked highest is selected.
+    - `mismatch` is its own judgment, so an answer to a different question cannot pass on `applicability` alone.
+    - An answer that cannot be served is dropped and the route decided again.
+
+    Files · 1, folded
+      packages/walkdown/src/cli/hunks.ts
+        packages/walkdown/src/cli/hunks.ts:19-23
+
+  PAGE kept  ·  [kept] · level 1 · ← previous [cached] · next → [answerability]
+    trail: decision › kept
+    Chunks under the relevance threshold are dropped before anything reads them
+    Dropped chunks never reach the finishing model; diagnostics still see them.
+
+    - Dropped chunks never reach the finishing model; diagnostics still see them.
+    - The thresholds are fixed constants, tuned against the legacy step.
+
+    Files · 1, folded
+      packages/walkdown/src/cli/hunks.ts
+        packages/walkdown/src/cli/hunks.ts:24-27
+
+  PAGE answerability  ·  [answerability] · level 1 · ← previous [kept]
+    trail: decision › answerability
+    The judge asks once whether the kept chunks answer the query
+    The kept chunks are judged together, and `answerable` is checked before `partially_answerable`.
+
+    - The judge weighs the kept chunks together, not one at a time.
+    - `answerable` is checked first, so `near` wins whatever `partially_answerable` says.
+    - A judge failure here fails the turn; there is no fallback to the legacy step.
+
+    Files · 1, folded
+      packages/walkdown/src/cli/hunks.ts
+        packages/walkdown/src/cli/hunks.ts:28-31
+
+  FILES  ·  [files] · 1 file · only the files the record’s hunk ids name: pass --repo for every file the commit changed
+    ⌂
+    └── packages/walkdown/src/cli/
+        └── hunks.ts  → decision, score, cached, kept, answerability

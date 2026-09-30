@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { termsOf } from '../record/glossary.ts'
 import type { Link, OutlineNode, Page, Row, View } from '../view/model.ts'
+import { rowsHeading } from '../view/model.ts'
 import { FilesPage, GlossaryPage } from './auto.tsx'
 import { Body } from './body.tsx'
 import { Files } from './evidence.tsx'
@@ -172,7 +173,7 @@ function Rows({ page, lit, onOpen }: { page: Page; lit: string | null; onOpen: O
     <section data-rows className="mt-8 max-w-measure">
       {page.sections.length === 0 && (
         <Label>
-          {page.flowed ? 'Not in the flow' : 'Claims'} · {page.rows.length}
+          {rowsHeading(page)} · {page.rows.length}
         </Label>
       )}
       {groups(page).map((g, i) => (

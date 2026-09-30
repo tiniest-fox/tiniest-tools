@@ -116,8 +116,10 @@ text.
 - **May appear:** the brand square, the corner tab over the headline, the current hop,
   the `here` marker, and, once the reader has scrolled into a lens's second pass, the
   loop hop it came round by at 3px, the `pass 2` tag on the station being read, and the
-  pass on the phone stop bar's caption.
-- **Under the pointer:** a coral fill that can be pressed darkens to `coral-hover`.
+  pass on the phone stop bar's caption; in a walkthrough's table, at 15%, the cells the
+  step on screen reads.
+- **Under the pointer:** a coral fill that can be pressed darkens to `coral-hover`, and
+  a walkthrough's last pick, an ink chip, turns `coral-hover`.
 - **Must not appear:** as text in `coral` (use `coral-text`); on links, which stay
   ink; as the mark of something that opens, which is a chevron.
 
@@ -460,6 +462,50 @@ mark: a payload is read by scrolling the column.
   in pass 2, the loop hops the lens lights are coral at 3px, with the ink arrowhead a
   1.5px hop has, and the station being read carries a coral `pass 2` tag on its top
   edge; on a phone the stop bar's caption leads with `pass n`, coral past the first.
+
+## Walkthrough
+
+A walkthrough is a decision drawn one step at a time, as the decision-figure round picked
+it (`.atelier/2026-09/decision-figure/2026-09-30-final/one-step-v2.tsx`), built in
+`src/page/walk.tsx`, its table in `src/page/typed.tsx`. It is a figure of its own across
+`max-w-wide`, in a `rule-strong` frame.
+
+- **The bar** is pinned at the top of the window while the figure scrolls under it, a
+  `rule` line under it: `WALKTHROUGH` in muted mono `text-label` capitals, then the trail.
+  The trail is the steps walked, joined by muted `→`, each a mono `text-tag` button in a
+  `rule` border, the step on screen in an ink border; an outcome ends it in semibold, not
+  a button. A click on a step goes back to it and forgets every pick after it. It is the
+  only way back.
+- **The step** takes three fifths of the width, the table two. Over the step, once a
+  fork has been passed, one muted mono `text-tag` line: `after <question> → <pick>
+  <rule>`, the pick an ink chip that goes back to the question, the rule in sans
+  `text-small`. The heading is a muted mono `text-tag` tag (`step n of N · id`,
+  `question · claim` or `outcome`) over the title in the serif at `text-title`; an
+  outcome's label step is mono semibold at the same size. A claim's line follows in
+  `text-lead`, then `open <id> ›` in muted mono `text-tag`, which opens its page, then its
+  body's markdown and its key lines as code blocks. The body is meant as a short list of
+  how the step works.
+- **The options** sit under `WHICH WAY?`, or `NEXT` for one, as cards in a grid, three,
+  two or one across: a 1px ink border, `raised` under the pointer. A card holds the label
+  in mono semibold `text-body` (`continue` when there is one option), the rule in mono
+  `text-meta` on the code tint, what it means in `text-sentence`, and `→ <step>` in
+  muted mono `text-tag` at its foot. A pick moves the walk on, and brings the step's top
+  under the bar when it had scrolled above it.
+- **An outcome** draws its example in a `rule` box on `raised`: `for example` in muted
+  mono `text-tag`, the input quoted in `text-sentence`, the values in muted mono
+  `text-meta`, what came of it in `text-sentence`. Under it, `walk again from the start`
+  in muted mono underlined.
+- **The table** is pinned 20px under the bar in a 2px ink frame. Its head is `{ } table ·
+  after <step>` in muted mono `text-tag`, with a `reads` and a `writes` legend in 10px
+  mono on their tints. The input's lines sit over the table and the fields' under it,
+  name in muted mono and value beside it; the table is `rule`-lined mono `text-meta`, the
+  rows' names muted, a ranged column flush right. A cell a row does not have is a muted
+  `—`. Every other cell shows its range in muted, or what it holds in muted italics, until
+  a pick pins it; a pinned cell is its text in semibold ink, from the next step on. What
+  the step on screen reads is on coral at 15%, what it writes on `added-bg`. The table
+  changes when the walk moves, never on scroll.
+- **On a phone**, under 640px of figure, it stacks: the table under the step, not pinned,
+  the cards one under another, the trail wrapping.
 
 ## The outline
 

@@ -14,6 +14,7 @@ import type { LooseClaim } from './support.ts'
 import {
   at,
   FIXTURE_78,
+  FIXTURE_DECISION,
   FIXTURE_GALLERY,
   FIXTURE_INVENTED,
   fixtureRepo,
@@ -29,7 +30,8 @@ import {
 const viewOf = (file: string): View => {
   const loaded = loadRecord(file)
   assert.ok(loaded.ok)
-  return buildView(loaded.record, null, Object.fromEntries(loaded.payloads))
+  const tables = Object.fromEntries(loaded.tables)
+  return buildView(loaded.record, null, Object.fromEntries(loaded.payloads), undefined, tables)
 }
 
 const view78 = () => viewOf(FIXTURE_78)
@@ -62,10 +64,10 @@ const read = (view: View): string => flat(renderText(view))
 
 describe('the fixtures', () => {
   // Captured from each fixture's single YAML file before it became a folder; #78's three
-  // bold Before./After. pairs have since moved into `shift` figures. The gallery fixture
-  // was written as a folder.
+  // bold Before./After. pairs have since moved into `shift` figures. The gallery and
+  // decision fixtures were written as folders.
   it('read the same as a folder as they did as one YAML file', () => {
-    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY]) {
+    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY, FIXTURE_DECISION]) {
       const golden = path.join(PKG_ROOT, 'test', 'read', `${path.basename(folder)}.txt`)
       assert.equal(renderText(viewOf(folder)), fs.readFileSync(golden, 'utf8'), folder)
     }

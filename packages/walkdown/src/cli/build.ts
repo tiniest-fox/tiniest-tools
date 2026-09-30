@@ -60,6 +60,7 @@ export function preparePage({
     record: embedImages(checked.record, path.resolve(record)),
     hunks,
     payloads: Object.fromEntries(checked.payloads),
+    tables: Object.fromEntries(checked.tables),
     files: [...new Set(commit.hunks.map((h) => h.file))],
     syntax: syntaxOf(hunks),
   }
