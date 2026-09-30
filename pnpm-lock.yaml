@@ -116,9 +116,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.3
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.0
       knip:
         specifier: 'catalog:'
         version: 6.38.0
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.48.0(react@19.3.0)
       oxfmt:
         specifier: 'catalog:'
         version: 0.60.0
@@ -131,6 +137,9 @@ importers:
       playwright:
         specifier: 'catalog:'
         version: 1.62.1
+      react:
+        specifier: 'catalog:'
+        version: 19.3.0
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

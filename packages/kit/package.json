@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "What every tiniestfox tool shares: its command line, argv, errors, package root, skill install, browser launch, and the configs it is checked by.",
+  "description": "What every tiniestfox tool shares: its command line, argv, errors, package root, skill install, browser launch, the design language its UI is drawn in, and the configs it is checked by.",
   "license": "MIT",
   "engines": {
     "node": ">=22.18"
@@ -19,6 +19,13 @@
     "./skill": "./src/skill.ts",
     "./browser": "./src/browser.ts",
     "./cli": "./src/cli.ts",
+    "./ui/colour": "./src/ui/colour.ts",
+    "./ui/theme": "./src/ui/theme.ts",
+    "./ui/icons": "./src/ui/icons.tsx",
+    "./ui/fonts": "./src/ui/fonts.ts",
+    "./ui/base.css": "./src/ui/base.css",
+    "./ui/fonts.css": "./src/ui/fonts.css",
+    "./ui/fonts/*": "./src/ui/fonts/*",
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./tsconfig.build.base.json": "./tsconfig.build.base.json",
     "./oxlint.base.json": "./oxlint.base.json",
@@ -27,8 +34,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json --outDir dist",
     "check": "tsc --noEmit && tsc --noEmit -p tsconfig.dom.json",
-    "lint": "oxlint --type-aware --tsconfig tsconfig.json --ignore-pattern src/dom.ts bin src test && oxlint --type-aware --tsconfig tsconfig.dom.json src/dom.ts",
-    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --ignore-pattern src/dom.ts --fix bin src test && oxlint --type-aware --tsconfig tsconfig.dom.json --fix src/dom.ts",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json --ignore-pattern src/dom.ts --ignore-pattern 'src/ui/**/*.tsx' bin src test && oxlint --type-aware --tsconfig tsconfig.dom.json src/dom.ts src/ui",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --ignore-pattern src/dom.ts --ignore-pattern 'src/ui/**/*.tsx' --fix bin src test && oxlint --type-aware --tsconfig tsconfig.dom.json --fix src/dom.ts src/ui",
     "fmt": "oxfmt --config oxfmt.json --write bin src test",
     "fmt:check": "oxfmt --config oxfmt.json --check bin src test",
     "knip": "knip --directory ../.. --workspace packages/kit",
@@ -37,14 +44,21 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
     "knip": "catalog:",
+    "lucide-react": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "playwright": "catalog:",
+    "react": "catalog:",
     "typescript": "catalog:"
   },
   "bin": {
     "kit-vendor": "bin/kit-vendor.ts"
+  },
+  "peerDependencies": {
+    "lucide-react": "catalog:",
+    "react": "catalog:"
   }
 }

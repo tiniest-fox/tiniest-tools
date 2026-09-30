@@ -903,7 +903,7 @@ type Rewrite = {
   only: string | null
 }
 
-function transform(
+export function transform(
   source: string[],
   { resolved, saved, live, from, settled, only }: Rewrite,
 ): string {
@@ -1315,7 +1315,21 @@ function literal(value: unknown, chosen: unknown, indent: string): string {
   }
   // `propsOf` leaves a not-sent knob out of the object entirely rather than
   // setting it to undefined, so every value that reaches here stringifies.
-  return JSON.stringify(value).replace(/^"(.*)"$/, "'$1'")
+  return typeof value === 'string' ? quoted(value) : JSON.stringify(value)
+}
+
+/**
+ * A string in single quotes, the way the rest of a design is written.
+ *
+ * Swapping JSON's outer quotes for single ones is not enough: JSON leaves `'`
+ * bare, so a knob holding `it's` wrote a file that does not parse. The escapes
+ * are walked as pairs so a `\\` is never mistaken for the start of a `\"`.
+ */
+function quoted(value: string): string {
+  const inner = JSON.stringify(value)
+    .slice(1, -1)
+    .replace(/\\.|'/g, (match) => (match === '\\"' ? '"' : match === "'" ? "\\'" : match))
+  return `'${inner}'`
 }
 
 /** The option's name, where it differs from what the option resolved to. */

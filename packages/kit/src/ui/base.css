@@ -1,0 +1,67 @@
+/*
+ * The shared layer's base: the tokens that do not move between tools, and the few rules
+ * every tool's UI is built on. Colours and faces are not here — they depend on a tool's
+ * config, so `themeCss()` in `theme.ts` writes them, and every rule below reads them through
+ * `var()`. Load that stylesheet, this one and `fonts.css`, in any order.
+ *
+ * Everything is prefixed, custom properties `--tf-*` and classes `tf-`: shared rules can end
+ * up in a document a design also draws in, and a design's own names must never collide with
+ * them. The scales are named like Tailwind's so a tool on Tailwind can map its theme onto
+ * them one for one.
+ *
+ * Settled in the design-language study (`.atelier/2026-09/design-language/2026-09-29-final/`).
+ * The 2px radius is shared rather than a config choice: both tools already drew it, and it
+ * moves for everyone or not at all.
+ */
+
+:root {
+  --tf-radius-field: 2px;
+  --tf-radius-pill: 999px;
+
+  --tf-text-2xs: 10px;
+  --tf-text-xs: 11px;
+  --tf-text-sm: 12px;
+  --tf-text-md: 13px;
+  --tf-text-base: 15px;
+  --tf-text-lg: 16px;
+  --tf-text-xl: 20px;
+  --tf-text-2xl: 24px;
+  --tf-text-3xl: 30px;
+
+  --tf-space-1: 4px;
+  --tf-space-2: 8px;
+  --tf-space-3: 12px;
+  --tf-space-4: 16px;
+  --tf-space-5: 20px;
+  --tf-space-6: 24px;
+}
+
+/* A region drawn in the shared language: its ground, its ink and its body face. */
+.tf-root {
+  background: var(--tf-color-ground);
+  color: var(--tf-color-ink);
+  font-family: var(--tf-font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tf-mono {
+  font-family: var(--tf-font-mono);
+}
+
+/*
+ * A label: mono, small, upper-case and tracked, in muted rather than faint — faint is 2.6:1
+ * on paper, and a label is read.
+ */
+.tf-label {
+  font-family: var(--tf-font-mono);
+  font-size: var(--tf-text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tf-color-muted);
+}
+
+/* An icon is a block that never shrinks, so a squeezed row clips its text, not its glyph. */
+.tf-icon {
+  display: block;
+  flex: none;
+}
