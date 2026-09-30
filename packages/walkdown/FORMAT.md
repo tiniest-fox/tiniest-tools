@@ -407,7 +407,7 @@ Written as a fence: ```` ```yaml snippet ````.
 | field | type | description |
 |---|---|---|
 | `code` | list of text | The code to show, each hunk id drawn as a block of its own. A slice cuts the hunk to the lines doing the work, and `⋯` stands for lines left out between its ranges. With `annotations`, name one. |
-| `annotations` | list of [Annotation](#annotation) *(optional)* | Supporting claims tied to ranges of the lines, drawn as their rows beside the code (under it on a phone), in the order written. Leave them out for plain code between two paragraphs. |
+| `annotations` | list of [Annotation](#annotation) *(optional)* | Supporting claims tied to ranges of the lines, drawn as their rows beside the code (under it on a phone), in the order of their lines, whatever order they are written in. Leave them out for plain code between two paragraphs. |
 
 ### table
 

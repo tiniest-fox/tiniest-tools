@@ -423,6 +423,7 @@ export type BodyBlock =
       readonly kind: 'snippet'
       /** One block per hunk id, in the order written. */
       readonly code: readonly FoldedHunk[]
+      /** In the order of their lines, not the order written. */
       readonly annotations: readonly Annotation[]
     }
   | {
@@ -1077,16 +1078,35 @@ function payloadView(
 const claimsIn = (flow: FlowView | null): string[] =>
   (flow?.steps ?? []).flatMap((s) => s.row?.id ?? s.label?.claim ?? [])
 
+type SnippetAnnotation = NonNullable<Snippet['annotations']>[number]
+
 /**
- * The claims a snippet's annotations name, in the order written: drawn beside the code, so not
- * again as rows. Annotations naming no supporting claim are dropped, for a record nothing checked.
+ * A snippet's annotations in the order of their lines, whatever order they were written in: a
+ * reader goes down the code, so rows drawn out of that order point up and down it. The sort is
+ * stable, so annotations on the same lines keep the order written, and one whose lines do not
+ * parse, which nothing draws, goes last rather than moving the reading order of the rest.
+ */
+function inLineOrder(snippet: Snippet): SnippetAnnotation[] {
+  const keyed = (snippet.annotations ?? []).map((n) => ({ n, range: parseRange(String(n.lines)) }))
+  keyed.sort((a, b) =>
+    a.range === null || b.range === null
+      ? Number(a.range === null) - Number(b.range === null)
+      : a.range.from - b.range.from || a.range.to - b.range.to,
+  )
+  return keyed.map((k) => k.n)
+}
+
+/**
+ * The claims a snippet's annotations name, in the order of their lines: drawn beside the code, so
+ * not again as rows. Annotations naming no supporting claim are dropped, for a record nothing
+ * checked.
  */
 function annotatedIn(claim: Claim): string[] {
   const own = new Set((claim.claims ?? []).map((c) => c.id))
   return (claim.body ?? []).flatMap((block) =>
     typeof block === 'string' || block.type !== 'snippet'
       ? []
-      : (block.annotations ?? []).flatMap((n) => (own.has(n.claim) ? [n.claim] : [])),
+      : inLineOrder(block).flatMap((n) => (own.has(n.claim) ? [n.claim] : [])),
   )
 }
 
@@ -1094,7 +1114,7 @@ function snippetBlock(b: Build, claim: Claim, snippet: Snippet): BodyBlock {
   const code = snippet.code.map((r) => fold(b, r))
   const lines = code.length === 1 ? linesOf(code[0] ?? { state: 'unread', ref: '' }) : []
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  const annotations = (snippet.annotations ?? []).flatMap((annotation): Annotation[] => {
+  const annotations = inLineOrder(snippet).flatMap((annotation): Annotation[] => {
     const c = byId.get(annotation.claim)
     const range = parseRange(String(annotation.lines))
     if (c === undefined || range === null) return []

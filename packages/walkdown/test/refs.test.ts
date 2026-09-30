@@ -368,12 +368,12 @@ describe('an annotated snippet, on the built page', { skip }, () => {
     }
   })
 
-  it('lets a row whose range starts on or above one already placed drift, opening no gap above it', async () => {
+  it('draws rows written out of line order in line order, and lets one starting on a placed range’s line drift', async () => {
     if (browser === null) throw new Error('unreachable: the test is skipped')
     const tab = await browser.newPage({ viewport: DESK })
     try {
-      // n2 is written after n1 but starts above it, and n3 starts on n1's line: both drift.
-      // n4 starts below every range placed, so a gap still opens for it.
+      // n2 is written after n1 but starts above it, so it is drawn first. n3 starts on n1's line,
+      // so it drifts under n1, opening no gap. n4 starts below every range placed.
       await tab.goto(
         pathToFileURL(
           annotatedPage([
@@ -390,19 +390,20 @@ describe('an annotated snippet, on the built page', { skip }, () => {
           (await middleOf(tab, `[data-annotation="${id}"] [data-title]`)) -
             (await middleOf(tab, `[data-annotated] [data-line="${first}"]`)),
         )
-      const level = await Promise.all([off('n1', 3), off('n4', 7)])
+      const level = await Promise.all([off('n2', 2), off('n1', 3), off('n4', 7)])
       assert.ok(
         level.every((o) => Math.abs(o) <= 1),
-        `n1 and n4 are off their lines by ${level.join(', ')}`,
+        `n2, n1 and n4 are off their lines by ${level.join(', ')}`,
       )
-      // The one gap opens before line 7, below every first line an earlier row names.
+      // n1 is pushed below n2 by a gap before its line, and n4 below the drifting n3 by one
+      // before its own. None opens for n3.
       const gaps = await tab.evaluate(
         '[...document.querySelectorAll("[data-annotated] [data-gap]")].map((g) => g.nextElementSibling?.getAttribute("data-line"))',
       )
-      assert.deepEqual(gaps, ['7'])
-      // The drifting rows sit in written order, each under the one before, none over another.
+      assert.deepEqual(gaps, ['3', '7'])
+      // The rows sit in line order, each under the one before, none over another.
       const boxes = await Promise.all(
-        ['n1', 'n2', 'n3', 'n4'].map((id) =>
+        ['n2', 'n1', 'n3', 'n4'].map((id) =>
           tab.locator(`[data-annotation="${id}"]`).boundingBox(),
         ),
       )

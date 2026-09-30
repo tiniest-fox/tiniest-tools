@@ -212,8 +212,8 @@ describe('the view, on code', () => {
     assert.deepEqual(
       s.annotations.map((a) => [a.row.id, a.tag]),
       [
-        ['z', 'L5'],
         ['y', 'L2–3'],
+        ['z', 'L5'],
       ],
     )
     const c = page(view, 'c')
@@ -223,6 +223,50 @@ describe('the view, on code', () => {
     )
     // x, y and z are leaves, with no page: the order shows in `read`, which lists the rows.
     assert.equal(c.flowed, false)
+  })
+
+  it('draws and reads a snippet’s annotations in the order of their lines, not the order written', () => {
+    const claim = coded([
+      snippet({
+        code: ['a.txt#1:1-3,5'],
+        annotations: [
+          { lines: 5, claim: 'z' },
+          { lines: '1-2', claim: 'y' },
+        ],
+      }),
+    ])
+    // Code gives each a page of its own, so the reading order shows in prev and next.
+    for (const c of claim.claims ?? []) c.code = ['a.txt#2']
+    const view = viewWith(claim)
+    assert.deepEqual(
+      snippetOn(view).annotations.map((a) => [a.row.id, a.from]),
+      [
+        ['y', 1],
+        ['z', 5],
+      ],
+    )
+    assert.equal(page(view, 'y').next?.page, 'z')
+    assert.equal(page(view, 'z').next?.page, 'x')
+  })
+
+  it('orders annotations on the same first line by where they end, then as written, whatever their kind', () => {
+    const claim = coded([
+      snippet({
+        code: ['a.txt#1'],
+        annotations: [
+          { lines: '4-6', claim: 'x' },
+          { lines: 4, claim: 'y' },
+          { lines: 4, claim: 'z' },
+        ],
+      }),
+    ])
+    const [x, y] = claim.claims ?? []
+    if (x !== undefined) x.kind = 'risk'
+    if (y !== undefined) y.kind = 'tradeoff'
+    assert.deepEqual(
+      snippetOn(viewWith(claim)).annotations.map((a) => a.row.id),
+      ['y', 'z', 'x'],
+    )
   })
 
   it('reads the annotated claims before the rows, when each has a page', () => {

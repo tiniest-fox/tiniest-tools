@@ -256,7 +256,7 @@ const Snippet = z
       .min(1)
       .optional()
       .describe(
-        'Supporting claims tied to ranges of the lines, drawn as their rows beside the code (under it on a phone), in the order written. Leave them out for plain code between two paragraphs.',
+        'Supporting claims tied to ranges of the lines, drawn as their rows beside the code (under it on a phone), in the order of their lines, whatever order they are written in. Leave them out for plain code between two paragraphs.',
       ),
   })
   .meta({
