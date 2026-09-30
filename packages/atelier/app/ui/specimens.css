@@ -108,11 +108,11 @@
   padding: 0;
   border: 0;
   background: none;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   cursor: pointer;
   opacity: 0;
   transition: opacity 120ms ease;
@@ -124,7 +124,7 @@
 }
 
 .at-sheet__take:hover {
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 /* Nothing reserved: the band holds it. */
@@ -165,6 +165,6 @@
   align-self: start;
   margin-bottom: var(--space-40);
   background: var(--frame-bg);
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   box-shadow: var(--shadow-card);
 }

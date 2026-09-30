@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Glyph } from './Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import './toast.css'
 
 /**
@@ -75,7 +75,7 @@ export function Toasts({ children }: { children: ReactNode }) {
           role="status"
           aria-live="polite"
         >
-          <Glyph name={message.tone === 'error' ? 'close' : 'check'} size={13} />
+          <Icon name={message.tone === 'error' ? 'close' : 'check'} size={13} />
           <span className="at-toast__what">{message.what}</span>
         </div>
       )}

@@ -35,7 +35,7 @@
   align-items: flex-start;
   gap: var(--space-8);
   padding: var(--space-12) var(--space-12) 11px;
-  border-bottom: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-tweaks__ident {
@@ -53,9 +53,9 @@
 }
 
 .at-tweaks__ident small {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -74,11 +74,11 @@
   min-height: calc(13px + var(--space-4) * 2);
   min-width: 18px;
   padding: 1px 5px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--tf-radius-pill);
   background: var(--wash);
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 .at-tweaks__edge,
@@ -87,24 +87,24 @@
   padding: var(--space-4);
   border: 0;
   background: none;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-tweaks__edge:hover,
 .at-tweaks__close:hover {
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 /* The edge the card is on is the darker of the two, so the pair says where you
    are as well as where you could go. Not "selected" — pressing it still does
    something, which is why it is ink rather than the accent. */
 .at-tweaks__edge[data-here] {
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }
 
 /* Both marks draw a panel against the right; the left button is the same pair
    mirrored, so each button is a picture of the state it would put you in. */
-.at-tweaks__edge[data-edge='left'] .at-glyph {
+.at-tweaks__edge[data-edge='left'] .tf-icon {
   transform: scaleX(-1);
 }
 
@@ -141,11 +141,11 @@
 }
 
 .at-tweaks__pane + .at-tweaks__pane {
-  border-top: var(--rule) solid var(--line);
+  border-top: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-tweaks__pane[data-open] .at-tweaks__paneHead {
-  border-bottom: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-tweaks__paneHead {
@@ -179,29 +179,29 @@
 }
 
 .at-tweaks__paneName:hover {
-  background: var(--pane-ground-hover, color-mix(in srgb, var(--accent) 14%, transparent));
+  background: var(--pane-ground-hover, color-mix(in srgb, var(--tf-color-accent) 14%, transparent));
 }
 
 .at-tweaks__scope {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--ink-faint) 55%, var(--wash));
+  color: color-mix(in srgb, var(--tf-color-muted) 55%, var(--wash));
   white-space: nowrap;
 }
 
 .at-tweaks__caret {
   display: flex;
-  color: color-mix(in srgb, var(--ink-faint) 55%, var(--wash));
+  color: color-mix(in srgb, var(--tf-color-muted) 55%, var(--wash));
   transform: rotate(-90deg);
   transition: transform var(--tempo);
 }
 
 .at-tweaks__pane[data-open] .at-tweaks__scope,
 .at-tweaks__pane[data-open] .at-tweaks__caret {
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 .at-tweaks__caret[data-open] {
@@ -212,29 +212,29 @@
  * `view` — the root's state knobs, hoisted into a pane of their own and drawn
  * so it does not pass as a scope. Every other heading names a thing you can
  * point at on screen; this one names a kind, and it says so by dropping the
- * wash the scopes share for a plain sunk band, with its label in flat faint
+ * wash the scopes share for a plain sunk band, with its label in flat muted
  * ink rather than the mixed tone the washed headings take. Neutral in dark too
  * — the sunk token is grey where the wash stays faintly accent — so the
  * distinction survives the scheme it was not chosen in. Settled in
  * `.atelier/2026-07/tweaks-panel/2026-09-18-final`.
  */
 .at-tweaks__pane[data-view] {
-  --pane-ground: var(--sunk);
+  --pane-ground: var(--tf-color-sunk);
   /* Under the pointer it deepens its own grey rather than taking the scopes'
      accent tint: a band that turns plum on hover has just claimed to be a scope
      for as long as the pointer is on it. Ink into sunk so it darkens in light
      and lightens in dark, which is what "deeper" means on each ground. */
-  --pane-ground-hover: color-mix(in srgb, var(--ink) 6%, var(--sunk));
+  --pane-ground-hover: color-mix(in srgb, var(--tf-color-ink) 6%, var(--tf-color-sunk));
 }
 
 .at-tweaks__pane[data-view] .at-tweaks__scope,
 .at-tweaks__pane[data-view] .at-tweaks__caret {
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-tweaks__pane[data-view][data-open] .at-tweaks__scope,
 .at-tweaks__pane[data-view][data-open] .at-tweaks__caret {
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 /* On the wash, a sunk chip would be a third ground in one row: the count keeps
@@ -242,13 +242,13 @@
 .at-tweaks__count {
   margin-left: auto;
   padding: 0 5px;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
-  color: color-mix(in srgb, var(--ink-faint) 70%, var(--wash));
+  color: color-mix(in srgb, var(--tf-color-muted) 70%, var(--wash));
 }
 
 .at-tweaks__count[data-moved] {
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 /*
@@ -328,8 +328,8 @@
   width: 5px;
   height: 5px;
   margin-right: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-color-accent);
   vertical-align: 0.1em;
 }
 
@@ -342,15 +342,15 @@
    of them. At the same weight the panel reads as one flat list of twenty things
    rather than a handful of groups. */
 .at-tweaks__knobs > .at-field + .at-field {
-  border-top: var(--rule) solid color-mix(in srgb, var(--line) 55%, var(--panel));
+  border-top: var(--rule) solid color-mix(in srgb, var(--tf-color-rule) 55%, var(--tf-color-raised));
 }
 
 .at-tweaks__empty {
   padding: var(--space-16) var(--space-12);
-  font-family: var(--reading);
+  font-family: var(--tf-font-body);
   font-size: var(--text-sm);
   line-height: var(--leading-reading);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /* ---------- knobs a `when` is holding back ---------- */
@@ -371,7 +371,7 @@
   flex: none;
   margin-inline: calc(var(--space-12) * -1);
   padding: var(--space-10) var(--space-12) var(--space-8);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /* The relation is not spelled out — two columns under this heading carry it
@@ -393,7 +393,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-8);
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
 }
 
@@ -407,7 +407,7 @@
 
 /* The right column is the answer, so it is the one carrying ink. */
 .at-tweaks__waitingRow dd {
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }
 
 /* ---------- the foot ---------- */
@@ -417,7 +417,7 @@
   flex-direction: column;
   gap: var(--space-8);
   padding: var(--space-12);
-  border-top: var(--rule) solid var(--line);
+  border-top: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-tweaks__acts {
@@ -439,15 +439,15 @@
 }
 
 .at-status {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
   line-height: var(--leading);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   word-break: break-all;
 }
 
 .at-status[data-tone='error'] {
-  color: var(--danger);
+  color: var(--tf-color-danger);
 }
 
 /*
@@ -467,16 +467,17 @@
  * Small, uppercase and tracked, in the chrome's own small-label face — the same
  * treatment the header cells and the scope headings use. It is a caption for the
  * knob under it, and at the panel's reading size it competed with the value it
- * was labelling. Ink-dim rather than the headings' ink-faint, because a label
- * you have to read outranks a heading you only have to notice.
+ * was labelling. Muted, like the headings: this used to outrank them by being
+ * ink-dim over their ink-faint, but faint is 2.6:1 on paper and fails as text, so
+ * nothing read is set in it any more (`.atelier/2026-09/design-language/`).
  */
 .at-field__label {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: var(--track);
   text-transform: uppercase;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
   line-height: var(--leading-tight);
 }
 
@@ -490,7 +491,7 @@
   margin-left: var(--space-4);
   font-weight: 400;
   letter-spacing: 0;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /*
@@ -518,10 +519,10 @@
   height: 13px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--ink) 28%, transparent);
-  color: var(--panel);
-  font-family: var(--mono);
+  border-radius: var(--tf-radius-pill);
+  background: color-mix(in srgb, var(--tf-color-ink) 28%, transparent);
+  color: var(--tf-color-raised);
+  font-family: var(--tf-font-mono);
   font-size: 9px;
   /* Stated rather than inherited from the label, so the mark does not change
      weight if the label ever does. */
@@ -533,7 +534,7 @@
 
 .at-field__ask button:hover,
 .at-field__ask button[aria-expanded='true'] {
-  background: var(--accent);
+  background: var(--tf-color-accent);
 }
 
 /*
@@ -559,14 +560,14 @@
    */
   width: calc(var(--tweaks-w) - var(--space-8) * 2);
   padding: var(--space-8) var(--space-10);
-  border: var(--rule) solid var(--line);
-  background: var(--panel);
+  border: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
   box-shadow: var(--shadow-menu);
-  font-family: var(--reading);
+  font-family: var(--tf-font-body);
   font-size: var(--text-sm);
   font-weight: var(--weight-face);
   line-height: var(--leading-reading);
   letter-spacing: 0;
   text-transform: none;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }

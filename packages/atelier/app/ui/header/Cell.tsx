@@ -1,4 +1,4 @@
-import { Chevron, Glyph, type GlyphName } from '../Glyph'
+import { Icon, type IconName } from '@tiniestfox/kit/ui/icons'
 
 /**
  * One slot in the primary rail: a label over a value, sometimes a button.
@@ -29,7 +29,7 @@ export type MenuOption<T> = {
   value: T
   disabled?: boolean
   /** Names the choice, so the list is scannable by shape as well as by word. */
-  icon?: GlyphName
+  icon?: IconName
   /**
    * What choosing this row would *do*, set against the right edge — the same
    * label-and-value split the cells use, turned on its side.
@@ -53,7 +53,7 @@ export type MenuOption<T> = {
    * Not on the left with `icon`: an icon on some rows and not others indents those
    * labels and nothing else, so a list of branch names stops lining up.
    */
-  tag?: { icon: GlyphName; text: string; title: string }
+  tag?: { icon: IconName; text: string; title: string }
   /**
    * Somewhere to go, when choosing this row means leaving this gallery.
    *
@@ -69,7 +69,7 @@ export type MenuOption<T> = {
 export type CellProps = {
   label?: string
   value: React.ReactNode
-  icon?: GlyphName
+  icon?: IconName
   on?: boolean
   grow?: boolean
   caret?: boolean
@@ -110,9 +110,9 @@ export function Cell({
       >
         {label && <span className="at-cell__label">{label}</span>}
         <span className="at-cell__value">
-          {icon && <Glyph name={icon} size={13} />}
+          {icon && <Icon name={icon} size={13} />}
           <span className={steady ? 'at-cell__measure' : undefined}>{value}</span>
-          {caret && <Chevron />}
+          {caret && <Icon name="dropdown" size={9} />}
         </span>
       </Tag>
       {children}

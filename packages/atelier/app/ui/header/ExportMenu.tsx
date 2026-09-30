@@ -8,7 +8,7 @@ import {
   type PublishCheck,
 } from '../../lib/exporting'
 import type { Held, HeldTarget } from '../../lib/held'
-import { Glyph } from '../Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 
 /**
  * What the export control says in each of its states, and nothing about how it
@@ -131,7 +131,7 @@ function Tick({
       data-inert={inert || undefined}
       onClick={inert ? undefined : onClick}
     >
-      <span className="at-export__box">{on && <Glyph name="check" size={10} />}</span>
+      <span className="at-export__box">{on && <Icon name="check" size={10} />}</span>
       <span className="at-export__tick-name">{name}</span>
       <span className="at-export__tick-note">{note}</span>
     </button>

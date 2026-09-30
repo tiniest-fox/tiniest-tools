@@ -28,8 +28,8 @@
   display: flex;
   align-items: stretch;
   height: var(--header-h);
-  border-bottom: var(--rule) solid var(--line);
-  background: var(--panel);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
 }
 
 .at-cell {
@@ -41,9 +41,9 @@
   min-width: 0;
   padding: 0 var(--space-20);
   border: 0;
-  border-right: var(--rule) solid var(--line);
+  border-right: var(--rule) solid var(--tf-color-rule);
   background: none;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
   font: inherit;
   text-align: left;
   white-space: nowrap;
@@ -59,16 +59,16 @@
 }
 
 button.at-cell:hover {
-  background: var(--sunk);
+  background: var(--tf-color-sunk);
 }
 
 .at-cell[data-on] {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
 }
 
 button.at-cell[data-on]:hover {
-  background: var(--accent);
+  background: var(--tf-color-accent);
 }
 
 .at-cell[data-inert] {
@@ -77,15 +77,15 @@ button.at-cell[data-on]:hover {
 }
 
 .at-cell__label {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-cell[data-on] .at-cell__label {
-  color: color-mix(in srgb, var(--accent-ink) 72%, transparent);
+  color: color-mix(in srgb, var(--tf-color-on-accent) 72%, transparent);
 }
 
 .at-cell__value {
@@ -100,7 +100,7 @@ button.at-cell[data-on]:hover {
    * face agrees on.
    */
   line-height: 1;
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 /* The set name is marked up as <b> because it *is* the emphasised thing in the
@@ -119,7 +119,7 @@ button.at-cell[data-on]:hover {
    anywhere under a cell is 12px", and only the first is true. The cell glyphs are
    line drawings and read fine at --glyph; the mark is a filled shape with wells cut
    out of it, and at 12px the wells close up and it goes to a blob. */
-.at-cell__value > .at-glyph {
+.at-cell__value > .tf-icon {
   width: var(--glyph);
   height: var(--glyph);
 }
@@ -129,7 +129,7 @@ button.at-cell[data-on]:hover {
    was defined in chrome.css. The cells sit on the line without it. */
 
 .at-cell[data-on] .at-cell__value {
-  color: var(--accent-ink);
+  color: var(--tf-color-on-accent);
 }
 
 /*
@@ -175,9 +175,9 @@ button.at-cell[data-on]:hover {
    not) went with it. */
 
 .at-summary {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /* ---------- tab rails ---------- */
@@ -185,8 +185,8 @@ button.at-cell[data-on]:hover {
 .at-tabs {
   display: flex;
   align-items: stretch;
-  border-bottom: var(--rule) solid var(--line);
-  background: var(--panel);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
   overflow-x: auto;
 }
 
@@ -194,12 +194,12 @@ button.at-cell[data-on]:hover {
   display: flex;
   align-items: center;
   padding: 0 var(--space-20);
-  border-right: var(--rule) solid var(--line);
-  font-family: var(--mono);
+  border-right: var(--rule) solid var(--tf-color-rule);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   white-space: nowrap;
 }
 
@@ -214,16 +214,16 @@ button.at-cell[data-on]:hover {
   gap: var(--space-8);
   padding: var(--space-10) var(--space-20);
   border: 0;
-  border-right: var(--rule) solid var(--line);
+  border-right: var(--rule) solid var(--tf-color-rule);
   border-top: 2px solid transparent;
   background: none;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
   white-space: nowrap;
   min-width: 0;
 }
 
 .at-tab:hover {
-  background: var(--sunk);
+  background: var(--tf-color-sunk);
 }
 
 .at-tab b {
@@ -231,9 +231,9 @@ button.at-cell[data-on]:hover {
 }
 
 .at-tab[data-on] {
-  border-top-color: var(--accent);
-  background: var(--bg);
-  color: var(--ink);
+  border-top-color: var(--tf-color-accent);
+  background: var(--tf-color-ground);
+  color: var(--tf-color-ink);
 }
 
 .at-tab[data-on] b {
@@ -251,7 +251,7 @@ button.at-cell[data-on]:hover {
  * the id, and in anything copied out of the rail.
  */
 .at-tab[data-keyword] b {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
@@ -279,11 +279,11 @@ button.at-cell[data-on]:hover {
 .at-tab__secondary {
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-tab__trailing {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }

@@ -34,17 +34,17 @@
   display: flex;
   align-items: center;
   padding: 0 var(--space-6);
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
 }
 
 .at-cat__dim {
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /* The one thing on a card that is a call to do something. */
 .at-cat__needs {
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 /*
@@ -71,7 +71,7 @@
   max-width: 620px;
   margin: 0 auto;
   padding: var(--space-40) var(--space-24);
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
   line-height: var(--leading-loose);
 }
 
@@ -80,16 +80,16 @@
 }
 
 .at-blocked__lead b {
-  color: var(--ink);
+  color: var(--tf-color-ink);
   font-weight: 600;
 }
 
 .at-blocked__lead code {
   padding: 0 var(--space-4);
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
-  color: var(--ink);
-  background: var(--sunk);
+  color: var(--tf-color-ink);
+  background: var(--tf-color-sunk);
 }
 
 /* The path and the copy, on one line above the block they describe — the same
@@ -100,10 +100,10 @@
   gap: var(--space-12);
   margin-top: var(--space-24);
   padding: var(--space-8) var(--space-12);
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   border-bottom: 0;
-  background: var(--panel);
-  font-family: var(--mono);
+  background: var(--tf-color-raised);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
 }
 
@@ -123,24 +123,24 @@
   font: inherit;
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   cursor: pointer;
 }
 
 .at-blocked__file button:hover {
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 .at-blocked__code {
   margin: 0;
   padding: var(--space-12);
   overflow-x: auto;
-  border: var(--rule) solid var(--line);
-  background: var(--sunk);
-  font-family: var(--mono);
+  border: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-sunk);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
   line-height: var(--leading-loose);
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 /*
@@ -152,7 +152,7 @@
  * otherwise all the same shape.
  */
 .at-cat .at-index__day[data-warn] {
-  color: var(--warn);
+  color: var(--tf-color-warn-text);
   gap: var(--space-8);
 }
 

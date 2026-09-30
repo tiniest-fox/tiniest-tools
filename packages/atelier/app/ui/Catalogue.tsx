@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { catalogue, type CatalogueEntry } from 'virtual:atelier-manifest'
-import { Glyph } from './Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import './index.css'
 import './catalogue.css'
 
@@ -127,7 +127,7 @@ export function titled(path: string): string {
 function Band({ title, count, warn }: { title: string; count: string; warn?: boolean }) {
   return (
     <div className="at-index__day" data-warn={warn || undefined}>
-      {warn && <Glyph name="warn" />}
+      {warn && <Icon name="warn" size={13} />}
       <b>{title}</b>
       <span className="at-spacer" />
       <span className="at-index__count">{count}</span>

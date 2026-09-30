@@ -96,12 +96,12 @@ const bytesOf = (item: Rollup.OutputAsset | Rollup.OutputChunk): Buffer =>
 /**
  * Every `url(...)` in a stylesheet, as a data URI.
  *
- * Fonts are the reason this exists rather than a nicety: the chrome's two
- * typefaces are the export's only claim to looking like atelier on a machine that
- * has never run it, and a `url()` pointing at `./assets/` resolves to nothing once
- * the file has been moved anywhere. `app/faces.css` already hand-picks only the
- * cuts the chrome asks for, so what gets embedded is what was already the smallest
- * set someone was willing to ship.
+ * Fonts are the reason this exists rather than a nicety: the chrome's typefaces
+ * are the export's only claim to looking like atelier on a machine that has never
+ * run it, and a `url()` pointing at `./assets/` resolves to nothing once the file
+ * has been moved anywhere. `app/faces.css` and the kit's `ui/fonts.css` already
+ * hand-pick only the cuts the chrome asks for, so what gets embedded is what was
+ * already the smallest set someone was willing to ship.
  */
 function inlineCssUrls(css: string, assets: Emitted['assets']): string {
   return css.replace(/url\(\s*["']?([^"')]+)["']?\s*\)/g, (whole, ref: string) => {

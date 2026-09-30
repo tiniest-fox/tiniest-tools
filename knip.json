@@ -21,8 +21,7 @@
         "test/**/*.ts"
       ],
       "ignoreDependencies": [
-        "tailwindcss",
-        "lucide-react"
+        "tailwindcss"
       ]
     },
     "packages/kit": {
