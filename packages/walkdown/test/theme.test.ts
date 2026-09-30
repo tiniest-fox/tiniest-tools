@@ -3,7 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { properties, type Scheme } from '@tiniestfox/kit/ui/theme'
 import { compile } from 'tailwindcss'
+import { WALKDOWN, tokensCss } from '../src/page/config.ts'
 
 const THEME = fileURLToPath(new URL('../src/page/theme.css', import.meta.url))
 const TAILWIND = path.dirname(path.dirname(fileURLToPath(import.meta.resolve('tailwindcss'))))
@@ -14,28 +16,31 @@ async function build(candidates: string[]): Promise<string> {
     base: path.dirname(THEME),
     // oxlint-disable-next-line typescript/require-await -- the compiler's contract is async
     loadStylesheet: async (id, base) => {
-      const file = id === 'tailwindcss' ? path.join(TAILWIND, 'index.css') : path.resolve(base, id)
+      const file =
+        id === 'tailwindcss'
+          ? path.join(TAILWIND, 'index.css')
+          : id.startsWith('.')
+            ? path.resolve(base, id)
+            : fileURLToPath(import.meta.resolve(id))
       return { path: file, base: path.dirname(file), content: fs.readFileSync(file, 'utf8') }
     },
   })
   return compiler.build(candidates)
 }
 
-/** `--color-name: #hex` pairs in one block of the theme's source. */
-function colours(block: string): Map<string, string> {
-  return new Map(
-    [...block.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [
-      m[1] ?? '',
-      m[2] ?? '',
-    ]),
-  )
-}
-
+/*
+ * Each scheme's palette as the page resolves it: every `--color-name: var(--tf-color-x)`
+ * in the theme, looked up in what the kit derives from walkdown's config. A token the
+ * theme mixes rather than maps is worked out by the test that needs it.
+ */
 function palettes(): { light: Map<string, string>; dark: Map<string, string> } {
   const source = fs.readFileSync(THEME, 'utf8')
-  const split = source.indexOf('prefers-color-scheme: dark')
-  const light = colours(source.slice(0, split))
-  return { light, dark: new Map([...light, ...colours(source.slice(split))]) }
+  const mapped = [...source.matchAll(/--color-([\w-]+):\s*var\((--tf-color-[\w-]+)\);/g)]
+  const palette = (scheme: Scheme): Map<string, string> => {
+    const tf = properties(WALKDOWN, scheme)
+    return new Map(mapped.map((m) => [m[1] ?? '', tf.get(m[2] ?? '') ?? `unset ${m[2]}`]))
+  }
+  return { light: palette('light'), dark: palette('dark') }
 }
 
 const PAGE = path.dirname(THEME)
@@ -97,12 +102,24 @@ function get(palette: Map<string, string>, name: string): string {
 }
 
 describe('theme', () => {
+  it('is checked in as generated: run `pnpm tokens` when this fails', () => {
+    assert.equal(fs.readFileSync(path.join(PAGE, 'tokens.css'), 'utf8'), tokensCss())
+  })
+
+  it('maps every colour onto a shared token, with no value of its own', () => {
+    const source = fs.readFileSync(THEME, 'utf8')
+    assert.doesNotMatch(source, /#[0-9a-f]{3,8}\b/i)
+    for (const [scheme, p] of Object.entries(palettes()))
+      for (const [name, hex] of p) assert.match(hex, /^#[0-9a-f]{6}$/, `${scheme}: --color-${name}`)
+  })
+
   it('compiles a utility for every kind of token', async () => {
     const css = await build([
       'bg-ground',
       'text-muted',
       'border-rule',
       'bg-coral',
+      'bg-coral-hover',
       'text-coral-text',
       'bg-tradeoff-tint',
       'bg-breaking-hover',
@@ -121,6 +138,7 @@ describe('theme', () => {
       '.text-muted',
       '.border-rule',
       '.bg-coral',
+      '.bg-coral-hover',
       '.text-coral-text',
       '.bg-tradeoff-tint',
       '.bg-breaking-hover',
@@ -161,7 +179,7 @@ describe('theme', () => {
         ['on-coral', get(p, 'on-coral'), get(p, 'coral')],
         ['added', get(p, 'added'), get(p, 'added-bg')],
         ['removed', get(p, 'removed'), get(p, 'removed-bg')],
-        ['code-ink on code-tint', get(p, 'code-ink'), tint(get(p, 'tradeoff'), ground, 0.12)],
+        ['code-ink on code-tint', get(p, 'code-ink'), get(p, 'code-tint')],
       ]
       // Muted is the palest text a typed row carries, and 7% the deepest tint under it.
       for (const kind of ['tradeoff', 'open', 'risk', 'breaking', 'measured']) {

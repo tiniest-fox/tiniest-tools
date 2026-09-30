@@ -29,7 +29,7 @@ there, so a checkout runs `pnpm bundle` before its first `build`.
 | `src/record/` | the schema with its field descriptions (the headers an author writes, and the tree they assemble into), the loader that reads a record folder with the source map that gives each problem a file and a line, the two checks (`structural`, `coverage`), a flow's graph (`flow.ts`), the glossary's matcher (`glossary.ts`: which words are terms, and where the prose uses them), and the payload a built page embeds. What the page needs as a value lives in `vocabulary.ts`, not the schema, so zod stays out of the page | `git/` |
 | `src/git/` | the one pinned `git diff` call, the hunk parser and hunk-id resolution | nothing |
 | `src/view/` | the view model (record → pages → rows, with each flow's reading order), its text rendering, and what `whitespace: shown` draws (`whitespace.ts`: glyphs, byte counts, the character diff) | `record/`, `git/` |
-| `src/page/` | the page's Tailwind theme, its React components (the claim page, its rows, figures and flows, term marks and cards (`terms.tsx`), the glossary and files pages (`auto.tsx`)), the map's geometry (`map.ts`), and `main.tsx`, the entry a built page runs; checked by `tsconfig.page.json` | `view/`, `record/` |
+| `src/page/` | the page's Tailwind theme, mapped onto the kit's `--tf-*` tokens, which `config.ts` sets and `tokens.css` holds, generated (`pnpm tokens`), its React components (the claim page, its rows, figures and flows, term marks and cards (`terms.tsx`), the glossary and files pages (`auto.tsx`)), the map's geometry (`map.ts`), and `main.tsx`, the entry a built page runs; checked by `tsconfig.page.json` | `view/`, `record/` |
 | `src/html/` | a built page: the bundled assets, the hunks a record names with their syntax colour (`syntax.ts`, shiki, run at build so the page ships no grammar), its images as data URLs, and the HTML with its JSON payload | `record/`, `git/`, `lib/` |
 | `src/reference/` | the component reference, generated from the schema, and `FORMAT.md` (`pnpm guide`): the same fields under an annotated example record folder (`src/reference/example/`) | `record/` |
 | `src/audit/` | `walkdown audit`: Playwright loaded on demand (`launch.ts`), the walk that opens every claim page of a built page by its address and shoots each figure (`audit.ts`), and the probe that measures defects inside the page (`probe.ts`, bundled, checked by `tsconfig.page.json`; never shipped in a built page) | `html/`, `view/`, `lib/` |
@@ -50,7 +50,9 @@ Add a flag when git grows a default that moves one; never remove one.
 `read`'s text to test the page, so a level `read` shows has to be a level the page has.
 Change the model and both follow; change either alone and the crit tests the wrong thing.
 
-**`DESIGN.md` and `src/page/theme.css` say the same thing.** Change a token, where coral
+**`DESIGN.md` and `src/page/theme.css` say the same thing.** A colour or a face comes from
+the kit through `config.ts`, never a value written in `theme.css`; change the config and
+run `pnpm tokens`, and a test fails until you do. Change a token, where coral
 may appear or a claim kind in one, and change the other. A component round that settles a
 component adds it to `DESIGN.md`.
 

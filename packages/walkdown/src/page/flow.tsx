@@ -5,7 +5,7 @@ import { lensPasses } from '../view/model.ts'
 import { hopKey } from '../record/flow.ts'
 import type { SpanRun } from '../record/flow.ts'
 import { Fan } from './fan.tsx'
-import { Icon } from './glyphs.tsx'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import { LabelStep } from './label.tsx'
 import type { Lensing } from './lens.tsx'
 import {

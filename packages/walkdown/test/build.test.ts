@@ -70,7 +70,7 @@ describe('build', () => {
     assert.ok(html.includes(assets.script.slice(0, 200)))
     assert.match(assets.style, /font-family:'Fraunces'/)
     assert.match(assets.style, /font-family:'Instrument Sans'/)
-    assert.match(assets.style, /font-family:'JetBrains Mono'/)
+    assert.match(assets.style, /font-family:'Monaspace Neon'/)
     assert.doesNotMatch(html, /(src|href)=["']?https?:|url\(["']?https?:/)
   })
 

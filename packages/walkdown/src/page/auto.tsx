@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ChangedFile, FileDir, FilesView, TermView } from '../view/model.ts'
 import { fileTree } from '../view/model.ts'
-import { Icon } from './glyphs.tsx'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import { MarkdownView } from './markdown.tsx'
 import { CODE } from './rich.tsx'
 import { Unmarked } from './terms.tsx'

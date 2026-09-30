@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { parseHunkRef } from '../record/walk.ts'
 import type { FileChange, FoldedHunk, HunkLine } from '../view/model.ts'
-import { Icon } from './glyphs.tsx'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import { Label } from './rich.tsx'
 
 /*
