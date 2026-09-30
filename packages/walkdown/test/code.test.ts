@@ -249,6 +249,26 @@ describe('the view, on code', () => {
     assert.equal(page(view, 'z').next?.page, 'x')
   })
 
+  it('orders annotations on the same first line by where they end, then as written, whatever their kind', () => {
+    const claim = coded([
+      snippet({
+        code: ['a.txt#1'],
+        annotations: [
+          { lines: '4-6', claim: 'x' },
+          { lines: 4, claim: 'y' },
+          { lines: 4, claim: 'z' },
+        ],
+      }),
+    ])
+    const [x, y] = claim.claims ?? []
+    if (x !== undefined) x.kind = 'risk'
+    if (y !== undefined) y.kind = 'tradeoff'
+    assert.deepEqual(
+      snippetOn(viewWith(claim)).annotations.map((a) => a.row.id),
+      ['y', 'z', 'x'],
+    )
+  })
+
   it('reads the annotated claims before the rows, when each has a page', () => {
     const claim = coded([snippet({ code: ['a.txt#1'], annotations: [{ lines: 1, claim: 'z' }] })])
     // Code makes each a claim with a page of its own, not a leaf.
