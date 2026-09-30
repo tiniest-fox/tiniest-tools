@@ -1,5 +1,5 @@
 // The viewer. Vite bundles this and a browser runs it, so it is held to the root config
-// except for the five lines below — keep it that way, or the chrome is checked less
+// except for the six lines below — keep it that way, or the chrome is checked less
 // strictly than the CLI that serves it.
 //
 //   1. `lib` adds "DOM". `target` is untouched — DOM is an API, not syntax.
@@ -8,9 +8,12 @@
 //      `undefined` to an optional prop is idiomatic React. Off HERE only.
 //   4. `types: ["vite/client"]` and NOT "node" — a `process.env` that typechecks here is
 //      a browser crash. `vite/client` also types `import.meta.env` and the CSS imports.
-//   5. `module: "preserve"` with bundler resolution, and no `allowImportingTsExtensions`:
-//      imports here are extensionless (`./ui/Header`) because Vite is the resolver, not
-//      Node. `env.d.ts` declares the two `virtual:` modules the plugin serves.
+//   5. `module: "preserve"` with bundler resolution: imports here are extensionless
+//      (`./ui/Header`) because Vite is the resolver, not Node. `env.d.ts` declares the two
+//      `virtual:` modules the plugin serves.
+//   6. `allowImportingTsExtensions`, for the kit rather than for `app/`: a checkout serves
+//      and checks the kit's source here, and the kit writes `./colour.ts` because Node
+//      resolves it. Without this its first relative import fails the check.
 {
   "compilerOptions": {
     "strict": true,
@@ -30,7 +33,8 @@
     "module": "preserve",
     "moduleResolution": "bundler",
     "types": ["vite/client"],
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true
   },
   "include": ["."]
 }

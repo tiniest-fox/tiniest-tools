@@ -7,7 +7,9 @@
     "rootDir": "src",
     "sourceMap": false,
     // `dom.ts` is compiled with the rest: atelier's published gallery loads it from here.
-    "lib": ["ES2024", "DOM", "DOM.Iterable"]
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    // The UI section's components, for a tool that serves them compiled.
+    "jsx": "react-jsx"
   },
   "include": ["src"],
   // `vendor.ts` is the step that does this copying, run from a checkout: it has no business

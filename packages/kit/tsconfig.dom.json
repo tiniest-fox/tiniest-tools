@@ -1,10 +1,12 @@
-// The kit's browser module, under the browser's lib.
+// The kit's browser modules, under the browser's lib: `dom.ts`, and the UI section, whose
+// components render with React's automatic JSX runtime.
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": []
+    "types": [],
+    "jsx": "react-jsx"
   },
-  "include": ["src/dom.ts"],
+  "include": ["src/dom.ts", "src/ui"],
   "exclude": []
 }

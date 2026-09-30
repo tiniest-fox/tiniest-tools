@@ -31,7 +31,7 @@
       ],
       "project": [
         "bin/**/*.ts",
-        "src/**/*.ts",
+        "src/**/*.{ts,tsx,css}",
         "test/**/*.ts"
       ]
     },
