@@ -212,4 +212,14 @@
   ::after {
     border-color: var(--color-rule);
   }
+
+  /*
+   * Mono comes in 400 and 500 only. Set it at 500, never semibold: the browser would smear
+   * the 500 into a fake bold. This rule covers mono that inherits a bold weight, such as
+   * code inside `strong` or a heading. It takes the 500 as it is.
+   */
+  .font-mono,
+  code {
+    font-synthesis-weight: none;
+  }
 }

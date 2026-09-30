@@ -75,7 +75,7 @@ The claim-kind hues and tints are under [Claim kinds](#claim-kinds).
 |---|---|---|---|
 | serif | `font-serif` | Fraunces, weight 500 | the headline and a claim page's title |
 | sans | `font-sans` | Instrument Sans | body text; the page default |
-| mono | `font-mono` | Monaspace Neon, weights 400 and 500 | labels, tags, section headers, counts, code |
+| mono | `font-mono` | Monaspace Neon, weights 400 and 500 | labels, tags, section headers, counts, code; emphasis is 500, never semibold |
 
 Sans and mono are the faces every tool shares, from the kit; the serif is walkdown's own.
 `build` embeds all three as woff2: Fraunces as its variable latin subset with the
