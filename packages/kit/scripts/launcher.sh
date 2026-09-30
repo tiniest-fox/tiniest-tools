@@ -56,7 +56,9 @@ launcher_bin_dir() {
 }
 
 # Writes <bin-dir>/<name>, a launcher that runs <tool-dir>/<bin-entry> under Node.
-launcher_install() {
+# The body is a subshell because POSIX sh has no `local`: its variables would
+# otherwise land in the install script that sourced this file.
+launcher_install() (
   name=$1
   tool_dir=$2
   entry=$3
@@ -103,4 +105,4 @@ EOF
     *":$bin_dir:"*) echo "  PATH       ok" ;;
     *) echo "  PATH       $bin_dir is NOT on your PATH — add it to ~/.zshrc" ;;
   esac
-}
+)
