@@ -212,8 +212,8 @@ describe('the view, on code', () => {
     assert.deepEqual(
       s.annotations.map((a) => [a.row.id, a.tag]),
       [
-        ['z', 'L5'],
         ['y', 'L2–3'],
+        ['z', 'L5'],
       ],
     )
     const c = page(view, 'c')

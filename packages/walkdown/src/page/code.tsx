@@ -481,11 +481,12 @@ interface Placed {
  * Each row's title level with the first line of its range. A row that would sit over the
  * one above it is pushed down, and the code opens a gap of the same height before that line,
  * so everything under it moves with the row and no row drifts from its lines. Only the first
- * may rise over the block's top, by `RISE`. A range that starts on or above the first line of
- * any range already placed cannot be caught up by a gap: one opened before its line would
- * move that earlier range's lines down and leave its row over blank code. So its row drifts
- * under the one above, opening no gap, and its connector slopes inside its bracket instead.
- * A gap therefore only ever opens below every first line already placed.
+ * may rise over the block's top, by `RISE`. The view model hands the annotations over in the
+ * order of their lines, so a range can only start on the first line of one already placed, never
+ * above it. Such a range cannot be caught up by a gap: one opened before its line would move
+ * that earlier range's lines down and leave its row over blank code. So its row drifts under the
+ * one above, opening no gap, and its connector slopes inside its bracket instead. A gap
+ * therefore only ever opens below every first line already placed.
  */
 function place(annotations: readonly Annotation[], m: Measured | null): Placed {
   const shown = [...(m?.lines ?? new Map<number, Span>())]
