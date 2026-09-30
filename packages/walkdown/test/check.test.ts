@@ -832,7 +832,10 @@ describe('check, on how much a flow carries', () => {
         flowing({
           ...crowded,
           spans: [{ name: 's', steps: ['a'] }],
-          lenses: [{ name: 'one side', steps: ['a', 'b', 'd'], payload: 'payloads/p.yaml' }],
+          lenses: [
+            { name: 'one side', steps: ['a', 'b', 'd'], payload: 'payloads/p.yaml' },
+            { name: 'other side', steps: ['a', 'c', 'd'] },
+          ],
           code: { a: { lines: ['a.txt#1'] } },
         }),
       ),
@@ -842,6 +845,26 @@ describe('check, on how much a flow carries', () => {
     assert.deepEqual(
       warnings(folder).map((w) => w.replace(/, and a flow reads best.*/, '')),
       ['f/index.md:13  this flow carries forks, a loop, spans, lenses, a payload and step code'],
+    )
+  })
+
+  it('counts lenses that each carry a payload as one with it, and names them so', () => {
+    const folder = withRecord((r) =>
+      r.claims.push(
+        flowing({
+          ...crowded,
+          lenses: [
+            { name: 'one side', steps: ['a', 'b', 'd'], payload: 'payloads/p.yaml' },
+            { name: 'other side', steps: ['a', 'c', 'd'], payload: 'payloads/p.yaml' },
+          ],
+        }),
+      ),
+    )
+    rewrite(folder, 'f/payloads/p.yaml', 'stages:\n  - step: a\n')
+    assert.deepEqual(messages(folder), [])
+    assert.deepEqual(
+      warnings(folder).map((w) => w.replace(/, and a flow reads best.*/, '')),
+      ['f/index.md:13  this flow carries forks, a loop and a payload per lens'],
     )
   })
 

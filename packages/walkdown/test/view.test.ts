@@ -356,22 +356,50 @@ describe('the view model', () => {
 })
 
 describe('the view model, on a branching flow', () => {
-  it('puts steps in reading order by rank, ties in the order written, and numbers them', () => {
+  it('puts steps in reading order by rank, the branch that ends soonest first, and numbers them', () => {
     const flow = flowOn(invented(), 'route')
     assert.equal(flow.shape, 'split')
+    // `questions` only loops back, so its branch never ends and is read after the others.
     assert.deepEqual(
       flow.steps.map((s) => [s.n, s.id, s.rank]),
       [
         [1, 'route.turn', 0],
         [2, 'route.parse', 1],
         [3, 'route.artifact', 2],
-        [4, 'route.questions', 2],
-        [5, 'route.stuck', 2],
-        [6, 'route.answer', 3],
-        [7, 'route.decide', 3],
+        [4, 'route.stuck', 2],
+        [5, 'route.questions', 2],
+        [6, 'route.decide', 3],
+        [7, 'route.answer', 3],
         [8, 'route.gate', 4],
         [9, 'route.next', 5],
       ],
+    )
+  })
+
+  it('reads an outcome a fork reaches at once before the branch that goes on', () => {
+    const view = viewOf(
+      writeRecord(tmpDir('soonest'), {
+        ...minimalRecord(ZERO_SHA),
+        body: [
+          {
+            type: 'flow',
+            steps: ['a', { label: 'q1' }, { label: 'q2' }, { label: 'out1' }, { label: 'out2' }],
+            hops: [
+              { from: 'a', to: 'q1' },
+              { from: 'q1', to: 'q2', label: 'no' },
+              { from: 'q1', to: 'out1', label: 'yes' },
+              { from: 'q2', to: 'out2' },
+            ],
+          },
+        ],
+        claims: [...minimalRecord(ZERO_SHA).claims, { id: 'a', title: 'A', line: 'A.' }],
+      }),
+    )
+    const block = topPage(view).body.find((b) => b.kind === 'flow')
+    assert.ok(block?.kind === 'flow')
+    assert.deepEqual(
+      block.flow.steps.map((s) => s.id),
+      ['a', 'q1', 'out1', 'q2', 'out2'],
     )
   })
 
@@ -389,8 +417,8 @@ describe('the view model, on a branching flow', () => {
       step('route.parse')?.next.map((h) => [h.n, h.label]),
       [
         [3, 'artifact'],
-        [4, 'questions'],
-        [5, 'stuck'],
+        [4, 'stuck'],
+        [5, 'questions'],
       ],
     )
     assert.equal(step('route.questions')?.branch, 'questions')
@@ -423,8 +451,8 @@ describe('the view model, on a branching flow', () => {
 
   it('walks prev and next in reading order, past the loop and the leaves, then through the rows outside', () => {
     const view = invented()
-    assert.equal(page(view, 'route.answer').prev?.page, 'route.turn')
-    assert.equal(page(view, 'route.answer').next?.page, 'route.decide')
+    assert.equal(page(view, 'route.answer').prev?.page, 'route.decide')
+    assert.equal(page(view, 'route.answer').next?.page, 'route.gate')
     assert.equal(page(view, 'route.gate').next?.page, 'route.log')
     assert.equal(page(view, 'route.log').next, null)
   })
@@ -560,8 +588,8 @@ describe('the outline, sections and context', () => {
       '2:envelope.read',
       '1:route',
       '2:route.turn',
-      '2:route.answer',
       '2:route.decide',
+      '2:route.answer',
       '2:route.gate',
       '2:route.log',
       // `stored`, the first row under it, is a leaf; the heading labels the next with a page.
@@ -733,7 +761,7 @@ describe('read', () => {
   it('prints a Split flow’s order, branches and loops as the page draws them', () => {
     const text = read(invented())
     assert.ok(text.includes('Flow · 9 steps · branching, drawn as Split'))
-    assert.ok(text.includes('  Step 4 of 9  via questions  route.questions  Questions stop'))
+    assert.ok(text.includes('  Step 5 of 9  via questions  route.questions  Questions stop'))
     assert.ok(text.includes('    ↺ back to step 1  route.turn  (next turn)\n'))
     assert.ok(text.includes('    → step 8  route.gate  (skip)\n'))
     assert.ok(text.includes('Not in the flow · 2\n── On every hop\n  · route.log  '))

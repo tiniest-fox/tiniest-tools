@@ -73,9 +73,9 @@ export function structural(loaded: Loaded): Problem[] {
   for (const [file, payload] of loaded.payloads) {
     const src = loaded.payloadSources.get(file)
     if (src === undefined) continue
-    problems.push(
-      ...deadRefs(markdownOfPayload(payload), ids, (fields) => placeIn(file, src, fields)),
-    )
+    const place = (fields: readonly Segment[]) => placeIn(file, src, fields)
+    problems.push(...deadRefs(markdownOfPayload(payload), ids, place))
+    problems.push(...stageTables(payload, place))
   }
 
   for (const [file, table] of loaded.tables) {
@@ -283,6 +283,13 @@ function codeProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Prob
       out.push(error(at(['code', step]), `"${step}" is not a step of this flow`))
       continue
     }
+    if (code.lines === undefined) {
+      if (code.key === undefined) {
+        out.push(error(at(['code', step]), 'step code names its `lines`, its `key` lines or both'))
+      }
+      // Key lines alone are the step's whole code, so there is no slice for them to be inside.
+      continue
+    }
     const lines = code.lines.map(parseHunkRef)
     for (const [i, raw] of (code.key ?? []).entries()) {
       const key = parseHunkRef(raw)
@@ -392,12 +399,14 @@ function transforming(flow: Flow, graph: FlowGraph, loaded: Loaded): Set<string>
     if (payload === undefined) continue
     const ids = payload.stages.map((st) => st.step)
     const bases = stageBases(ids, graph, start)
+    // A table stage is the payload too, drawn another way: it changes it as `data` does.
     const data: unknown[] = []
     for (const [k, stage] of payload.stages.entries()) {
       const base = bases[k] ?? 'in'
       const before = base === 'in' ? payload.input?.data : data[base]
-      data.push(stage.data === undefined ? before : stage.data)
-      if (stage.data !== undefined && JSON.stringify(stage.data) !== JSON.stringify(before)) {
+      const now = stage.table ?? stage.data
+      data.push(now === undefined ? before : now)
+      if (now !== undefined && JSON.stringify(now) !== JSON.stringify(before)) {
         out.add(stage.step)
       }
     }
@@ -412,19 +421,26 @@ const MOST_COMPLICATIONS = 2
  * What a flow carries beyond steps and hops, each named once however often it appears.
  * A fork is a step with two or more forward hops out, a fan's start included: a loop hop
  * is not a way forward, so counting every hop out would call each loop a fork too.
+ *
+ * Lenses that each carry a payload are one complication with it, a worked example per
+ * case: the reader picks a case and reads its data, one thing to learn. Counting them as
+ * two would warn on a decision with one example per outcome, the shape a decision is
+ * meant to take. A lens with no payload is there for its own sake, and both count.
  */
 function complications(flow: Flow): string[] {
   const graph = flowGraph(flow)
   const forward = graph.hops.filter((h) => !h.back)
   const fork = graph.order.some((id) => forward.filter((h) => h.from === id).length >= 2)
-  const payload =
-    flow.payload !== undefined || (flow.lenses ?? []).some((l) => l.payload !== undefined)
+  const lenses = flow.lenses ?? []
+  const payload = flow.payload !== undefined || lenses.some((l) => l.payload !== undefined)
+  const examples = lenses.length > 0 && lenses.every((l) => l.payload !== undefined)
   const found: [boolean, string][] = [
     [fork, 'forks'],
     [graph.hops.some((h) => h.back), 'a loop'],
     [(flow.spans ?? []).length > 0, 'spans'],
-    [(flow.lenses ?? []).length > 0, 'lenses'],
-    [payload, 'a payload'],
+    [examples, 'a payload per lens'],
+    [lenses.length > 0 && !examples, 'lenses'],
+    [payload && !examples, 'a payload'],
     [Object.keys(flow.code ?? {}).length > 0, 'step code'],
   ]
   return found.filter(([has]) => has).map(([, name]) => name)
@@ -611,6 +627,47 @@ function lensHopProblems(
           : `"${off}" is not one of this lens's steps`
     return why === null ? [] : [error(at(j), why)]
   })
+}
+
+/**
+ * Stage tables the page can draw: a stage is `data` or a table, not both, since the column
+ * draws one payload per stage; and each table a grid, a cell per column, whose rows and
+ * columns a changed cell can be found by in the table the step received.
+ */
+function stageTables(payload: Payload, place: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  for (const [k, stage] of payload.stages.entries()) {
+    const table = stage.table
+    if (table === undefined) continue
+    if (stage.data !== undefined) {
+      out.push(error(place(['stages', k, 'table']), 'a stage has `data` or a `table`, not both'))
+    }
+    const heads = new Set<string>()
+    for (const [j, c] of table.columns.entries()) {
+      if (heads.has(c)) {
+        out.push(
+          error(place(['stages', k, 'table', 'columns', j]), `column "${c}" is written twice`),
+        )
+      }
+      heads.add(c)
+    }
+    const names = new Set<string>()
+    for (const [i, row] of table.rows.entries()) {
+      const at = place(['stages', k, 'table', 'rows', i])
+      if (row.length !== table.columns.length) {
+        out.push(
+          error(
+            at,
+            `this row has ${row.length} cells, and the table has ${table.columns.length} columns`,
+          ),
+        )
+      }
+      const name = String(row[0] ?? '')
+      if (names.has(name)) out.push(error(at, `row "${name}" is written twice`))
+      names.add(name)
+    }
+  }
+  return out
 }
 
 /**

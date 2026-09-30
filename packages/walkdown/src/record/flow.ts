@@ -42,7 +42,7 @@ export interface SpanRun {
 export type FlowShape = 'rail' | 'split' | 'fan'
 
 export interface FlowGraph {
-  /** Steps by rank, ties broken by the order `steps` lists them. */
+  /** Steps by rank, then the branch that ends soonest, then the order `steps` lists them. */
   readonly order: readonly string[]
   readonly rank: ReadonlyMap<string, number>
   /** In the order written, or the steps joined in order when none are. */
@@ -117,8 +117,34 @@ export function flowGraph(flow: Flow): FlowGraph {
   }
   for (const id of steps) rankOf(id)
 
+  /*
+   * How soon each step's branch can end: the fewest forward hops to a step with no hop out.
+   * Within a rank the branch that ends soonest is read first, so an outcome a fork reaches
+   * at once is not read between the questions of the branch that goes on. A branch that
+   * only loops back never ends, so it is read after those that do. Ties keep the order
+   * written. Ranks still come first: a span holds whole ranks, and reading one branch to
+   * its end before the next would split a span's run.
+   */
+  const soon = new Map<string, number>()
+  const soonOf = (id: string): number => {
+    const known = soon.get(id)
+    if (known !== undefined) return known
+    const outs = forward.filter((h) => h.from === id)
+    const loops = hops.some((h) => h.back && h.from === id)
+    const d =
+      outs.length === 0
+        ? loops
+          ? Number.POSITIVE_INFINITY
+          : 0
+        : 1 + Math.min(...outs.map((h) => soonOf(h.to)))
+    soon.set(id, d)
+    return d
+  }
   const order = steps.toSorted(
-    (a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0) || (index.get(a) ?? 0) - (index.get(b) ?? 0),
+    (a, b) =>
+      (rank.get(a) ?? 0) - (rank.get(b) ?? 0) ||
+      soonOf(a) - soonOf(b) ||
+      (index.get(a) ?? 0) - (index.get(b) ?? 0),
   )
   const outs = (id: string) => hops.filter((h) => h.from === id).length
   const ins = (id: string) => forward.filter((h) => h.to === id).length

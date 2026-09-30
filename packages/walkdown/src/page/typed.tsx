@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Fragment } from 'react'
 import type { Placeholder, WalkField, WalkTableView } from '../view/model.ts'
 
@@ -8,7 +9,66 @@ import type { Placeholder, WalkField, WalkTableView } from '../view/model.ts'
  * range, or its type in italics, until something pins it, and a pinned cell is in ink. What
  * the step on screen reads is tinted coral and what it writes green, with a legend in the
  * head. It knows nothing of walkthroughs: the caller says what is pinned and what is marked.
+ * Its grid alone is a flow's payload stage written as a table, so the two are styled once.
  */
+
+/** A grid cell: its address, for tests and the audit, its tint, and what it shows. */
+interface GridCell {
+  readonly key: string
+  readonly tint: string
+  readonly text: ReactNode
+}
+
+/**
+ * The rows and columns alone, a name per row and `—` where a row has no cell: the typed
+ * table's middle, and a payload stage written as a table. A `flush` column is set right,
+ * as numbers are.
+ */
+export function TableGrid({
+  heading,
+  columns,
+  rows,
+}: {
+  heading: string
+  columns: readonly { readonly name: string; readonly head: string; readonly flush: boolean }[]
+  rows: readonly { readonly name: string; readonly cells: readonly (GridCell | null)[] }[]
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border border-rule">
+        <thead>
+          <tr className="border-b border-rule text-left text-muted">
+            <th className="px-2 py-1 font-normal">{heading}</th>
+            {columns.map((c) => (
+              <th key={c.name} className={`px-2 py-1 font-normal ${c.flush ? 'text-right' : ''}`}>
+                {c.head}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.name} className="border-b border-rule last:border-b-0">
+              <td className="px-2 py-1 whitespace-nowrap text-muted">{r.name}</td>
+              {columns.map((col, i) => {
+                const c = r.cells[i] ?? null
+                return (
+                  <td
+                    key={col.name}
+                    data-cell={c?.key}
+                    className={`px-2 py-1 whitespace-nowrap ${col.flush ? 'text-right' : ''} ${c?.tint ?? ''}`}
+                  >
+                    {c === null ? <span className="text-muted">—</span> : c.text}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 /** A cell's text: what pinned it, or its placeholder. */
 function Cell({ pinned, placeholder }: { pinned: string | undefined; placeholder: Placeholder }) {
@@ -59,46 +119,22 @@ export function TypedTable({
       </div>
       <div className="flex flex-col gap-2 px-3 py-2 font-mono text-meta">
         {fields(table.input)}
-        <div className="overflow-x-auto">
-          <table className="w-full border border-rule">
-            <thead>
-              <tr className="border-b border-rule text-left text-muted">
-                <th className="px-2 py-1 font-normal">{table.heading ?? ''}</th>
-                {table.columns.map((c) => (
-                  <th
-                    key={c.name}
-                    className={`px-2 py-1 font-normal ${c.ranged ? 'text-right' : ''}`}
-                  >
-                    {c.head}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.rows.map((r) => (
-                <tr key={r.name} className="border-b border-rule last:border-b-0">
-                  <td className="px-2 py-1 whitespace-nowrap text-muted">{r.name}</td>
-                  {table.columns.map((col, i) => {
-                    const c = r.cells[i] ?? null
-                    return (
-                      <td
-                        key={col.name}
-                        data-cell={c?.key.replace('\n', '.')}
-                        className={`px-2 py-1 whitespace-nowrap ${col.ranged ? 'text-right' : ''} ${c === null ? '' : mark(c.key)}`}
-                      >
-                        {c === null ? (
-                          <span className="text-muted">—</span>
-                        ) : (
-                          <Cell pinned={pinned.get(c.key)} placeholder={c.placeholder} />
-                        )}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TableGrid
+          heading={table.heading ?? ''}
+          columns={table.columns.map((c) => ({ name: c.name, head: c.head, flush: c.ranged }))}
+          rows={table.rows.map((r) => ({
+            name: r.name,
+            cells: r.cells.map((c) =>
+              c === null
+                ? null
+                : {
+                    key: c.key.replace('\n', '.'),
+                    tint: mark(c.key),
+                    text: <Cell pinned={pinned.get(c.key)} placeholder={c.placeholder} />,
+                  },
+            ),
+          }))}
+        />
         {fields(table.fields)}
       </div>
     </div>

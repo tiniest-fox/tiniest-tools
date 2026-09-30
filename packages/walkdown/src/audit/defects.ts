@@ -7,6 +7,8 @@
 /** Each layout defect `audit` looks for, in the order it reports them. */
 export const DEFECT_KINDS = [
   'hidden-label',
+  'overlapping-labels',
+  'cropped-step',
   'hidden-edge',
   'crossed-label',
   'stacked-arrowheads',
@@ -21,6 +23,8 @@ export type DefectKind = (typeof DEFECT_KINDS)[number]
 /** What each kind means, as the report prints it. */
 export const DEFECT_MEANING: Readonly<Record<DefectKind, string>> = {
   'hidden-label': 'a hop label drawn under a step box',
+  'overlapping-labels': 'two hop labels drawn over each other, which read as one run of words',
+  'cropped-step': 'a step box cut off at the side of a map that does not pan across',
   'hidden-edge': 'a hop drawn behind a step box',
   'crossed-label': 'a hop drawn through a fainter hop’s label',
   'stacked-arrowheads': 'two arrowheads drawn on the same spot',

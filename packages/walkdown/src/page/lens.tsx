@@ -1,12 +1,13 @@
 import type { ReactNode, RefObject } from 'react'
 import { useEffect, useState } from 'react'
-import type { FlowView, LensView, PayloadView, Stage, Step } from '../view/model.ts'
+import type { FlowView, LensView, PayloadView, Stage, StageTable, Step } from '../view/model.ts'
 import { stageWhere } from '../view/model.ts'
 import type { JsonLine, PayloadDiff } from '../view/payload.ts'
 import { foldedText, foldLines } from '../view/payload.ts'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import { MarkdownView } from './markdown.tsx'
 import { Rich } from './rich.tsx'
+import { TableGrid } from './typed.tsx'
 
 /*
  * A flow's lenses and payloads, as the lens-scroll round picked them (`.atelier/2026-09/
@@ -159,17 +160,42 @@ function Data({ diff }: { diff: PayloadDiff }) {
   )
 }
 
+/**
+ * A stage written as a table, on the ground as the JSON is: a row per candidate, and each
+ * cell the step changed tinted as an added line is.
+ */
+function StageGrid({ table }: { table: StageTable }) {
+  return (
+    <div data-stage-table className="mt-2 bg-ground font-mono text-meta">
+      <TableGrid
+        heading={table.heading}
+        columns={table.columns.map((c) => ({ name: c.name, head: c.name, flush: c.numeric }))}
+        rows={table.rows.map((r) => ({
+          name: r.name,
+          cells: r.cells.map((c, i) => ({
+            key: `${r.name}.${table.columns[i]?.name ?? ''}`,
+            tint: c.changed ? 'bg-added-bg' : '',
+            text: <span className={c.changed ? 'text-added' : 'text-ink'}>{c.text}</span>,
+          })),
+        }))}
+      />
+    </div>
+  )
+}
+
 /** The light raised box a stage or the input is drawn in, headed `{ } payload · …`. */
 function StageBox({
   where,
   value,
   does,
   diff,
+  table = null,
 }: {
   where: string
   value: string | null
   does: string | null
   diff: PayloadDiff
+  table?: StageTable | null
 }) {
   return (
     <div data-stage className="border border-rule bg-raised px-3 py-2.5">
@@ -188,6 +214,7 @@ function StageBox({
         </div>
       )}
       <Data diff={diff} />
+      {table !== null && <StageGrid table={table} />}
     </div>
   )
 }
@@ -195,7 +222,13 @@ function StageBox({
 /** One stage under its step's row: where it is, the value it lets go, what the step does, the data. */
 export function StageBlock({ stage }: { stage: Stage }) {
   return (
-    <StageBox where={stageWhere(stage)} value={stage.value} does={stage.does} diff={stage.diff} />
+    <StageBox
+      where={stageWhere(stage)}
+      value={stage.value}
+      does={stage.does}
+      diff={stage.diff}
+      table={stage.table}
+    />
   )
 }
 

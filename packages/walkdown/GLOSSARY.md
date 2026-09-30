@@ -40,6 +40,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | lens | a named subset of a flow's steps a reader picks: its steps and hops stay lit, the rest fade. Its hops are those it lists, or those its payload's stages take, or with neither every hop with both ends in it. Need not be a connected route; on a fan it names readers, and the start is always lit. A flow with no `lenses` has one, the whole flow |
 | payload | example data followed through a flow: a YAML file beside the claim, named by a lens's `payload`, or the flow's when it has no lenses. At most one per lens |
 | stage | the payload after one step, in the order it passes them. A step taken twice round a loop is two stages, each a pass |
+| stage table | a stage written as a `table` in place of `data`: a row per candidate, its name first, and a column per score. A cell that differs from the table the step received is drawn as changed |
 | code | a claim's hunk ids (`path#n`), drawn as folded files |
 | hunk | a piece of the commit's diff |
 | slice | the part of a hunk an id keeps, over its printed lines: `path#n:12-30`, or ranges in order, `:4-6,9`. Lines left out between ranges are elided, drawn as `⋯` |
@@ -47,7 +48,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | gallery | a figure of screenshots in named groups, each shot a label over its picture. A click opens a shot full screen, where the arrows page through every shot |
 | shot | one screenshot in a gallery: a label, a file, an alt and a caption drawn only full screen |
 | annotation | a supporting claim tied to a range of a snippet's lines, drawn as its row beside the pinned code, lighting them while it is read. A snippet with annotations is an annotated snippet |
-| step code | the code a flow step runs, named in the flow's `code` by step: its `lines`, drawn whole under the step's row, and its key lines |
+| step code | the code a flow step runs, named in the flow's `code` by step: its `lines`, drawn whole under the step's row, and its key lines; or its key lines alone, drawn wherever its `lines` would be |
 | key lines | the one to three lines of a step's code that do the work, drawn in its station on a map |
 | glossary | the record's terms: `glossary.yaml` beside the root `index.md`, a list of entries, each a `term`, its `aliases` and a `definition`. Not this file |
 | term | a word the glossary defines. It matches its own words and its aliases, as whole words in any case, the longest first |
@@ -76,7 +77,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | files page | the auto-page at `#files`: every file the commit changed as a drawn tree under a house, each file tagged with the claims that show it |
 | auto-page | a page the outline lists under the claim tree, after a rule, that no claim is: the glossary page and the files page |
 | address | a claim's `id`, printed small; on a built page, also what follows `#` in the page's URL |
-| reading order | a flow's or a walkthrough's steps by rank, ties in the order written, then the claims its snippets' annotations name, then the supporting claims outside both in the order written. "Step n of N", prev and next, and `read` follow it |
+| reading order | a flow's or a walkthrough's steps by rank, then the branch that ends soonest (the fewest hops to a step with none out; one that only loops back never ends), then the order written, then the claims its snippets' annotations name, then the supporting claims outside both in the order written. "Step n of N", prev and next, and `read` follow it |
 | rank | a step's longest path from the start, over hops that are not loops |
 | Rail | how a flow with no fork, no join and no loop is drawn: numbered rows on a rule |
 | Split | how any other flow is drawn: a pinned map of stations beside the steps |

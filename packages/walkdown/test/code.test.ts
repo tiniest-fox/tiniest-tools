@@ -147,6 +147,14 @@ describe('check, on code', () => {
     )
   })
 
+  it('accepts step code of key lines alone, and refuses step code that names neither', () => {
+    const folder = withClaim(coded([flow({ code: { x: { key: ['a.txt#1:5'] }, y: {} } })]))
+    assert.deepEqual(
+      errors(folder).map((e) => e.replace(/^\S+\s+/, '')),
+      ['code.y: step code names its `lines`, its `key` lines or both'],
+    )
+  })
+
   it('resolves every code form against the commit, and counts it as naming its hunk', () => {
     const { repo, commit } = fixtureRepo()
     const folder = withClaim(
@@ -293,6 +301,19 @@ describe('the view, on code', () => {
       ['a line 5 changed'],
     )
   })
+
+  it('draws key lines written alone wherever the whole code would be', () => {
+    const f = flowOn(viewWith(coded([flow({ code: { y: { key: ['a.txt#1:5'] } } })])))
+    const code = at(f.steps, 1).code
+    assert.ok(code !== null)
+    assert.deepEqual(code.lines, code.key)
+    const line = at(code.lines, 0)
+    assert.ok(line.state === 'read')
+    assert.deepEqual(
+      line.runs.flat().map((l) => l.text),
+      ['a line 5 changed'],
+    )
+  })
 })
 
 describe('read, on code', () => {
@@ -341,6 +362,22 @@ describe('read, on code', () => {
   })
 })
 
+describe('read, on key lines alone', () => {
+  it('prints them as the step’s code, with nothing marked', () => {
+    const text = renderText(viewWith(coded([flow({ code: { y: { key: ['a.txt#1:5'] } } })])))
+    assert.ok(
+      text.includes(
+        inPage(
+          ['    code', '      Code · a.txt L5 · diff +1 −0', '        5 + a line 5 changed'].join(
+            '\n',
+          ),
+        ),
+      ),
+      text,
+    )
+  })
+})
+
 describe('the map, with code', () => {
   it('widens every station and grows the ones with key lines to hold them', () => {
     const claim = coded([
@@ -378,13 +415,13 @@ describe('build, on code', () => {
     const { repo, commit } = fixtureRepo()
     const claim = coded([
       snippet({ code: ['new.txt#1'] }),
-      flow({ code: { x: { lines: ['src/b.txt#1'] } } }),
+      flow({ code: { x: { lines: ['src/b.txt#1'] }, y: { key: ['gone.txt#1'] } } }),
     ])
     const loaded = loadRecord(withClaim(claim, commit))
     assert.ok(loaded.ok)
     assert.deepEqual(
       namedHunks(loaded.record, hunksOf(repo, commit).hunks).map((h) => h.id),
-      ['a.txt#1', 'a.txt#2', 'new.txt#1', 'src/b.txt#1'],
+      ['a.txt#1', 'a.txt#2', 'gone.txt#1', 'new.txt#1', 'src/b.txt#1'],
     )
   })
 })

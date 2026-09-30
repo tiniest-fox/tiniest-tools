@@ -18,6 +18,7 @@ import type {
   Picture,
   PayloadView,
   Row,
+  StageTable,
   Step,
   TermView,
   View,
@@ -514,11 +515,28 @@ function renderPayload(f: FlowView, l: LensView, p: PayloadView, md: Refs): stri
       )
       if (stage.does !== null) out.push(...hung('      does: ', md(stage.does)))
       out.push(...diffText(stage.diff))
+      if (stage.table !== null) out.push(...stageTableLines(stage.table))
     }
   }
   if (l.ends.length > 0) out.push('  END')
   if (p.outcome !== null) out.push(...hung('  OUT · ', md(p.outcome)))
   return out
+}
+
+/**
+ * A stage's table as the page draws it, a row per candidate. A cell that differs from the
+ * table the step received is in `⟦ ⟧`, where the page tints it.
+ */
+function stageTableLines(t: StageTable): string[] {
+  const said = t.rows.some((r) => r.cells.some((c) => c.changed)) ? ', what changed in ⟦ ⟧' : ''
+  return [
+    `      table${said}`,
+    `        | ${[t.heading, ...t.columns.map((c) => c.name)].join(' | ')} |`,
+    ...t.rows.map(
+      (r) =>
+        `        | ${[r.name, ...r.cells.map((c) => (c.changed ? `⟦${c.text}⟧` : c.text))].join(' | ')} |`,
+    ),
+  ]
 }
 
 /**
@@ -552,14 +570,20 @@ const stepLines = (s: Step, lead: string, tag: string, md: Refs): string[] => [
   ...nested(stepCode(s)),
 ]
 
+const refsOf = (hs: readonly FoldedHunk[]): string => hs.map((h) => h.ref).join('\n')
+
 /**
  * A step's code, each block whole as Rail and the reading column draw it. The key lines a
  * map's station draws are marked `▸`.
  */
 function stepCode(s: Step): string[] {
   if (s.code === null) return []
+  // Key lines written alone are the whole code, and marking every line would say nothing.
+  const alone = refsOf(s.code.key) === refsOf(s.code.lines)
   const key = new Set(
-    s.code.key.flatMap((h) => linesOf(h).map((l) => `${parseHunkRef(h.ref).id}\n${l.at}`)),
+    alone
+      ? []
+      : s.code.key.flatMap((h) => linesOf(h).map((l) => `${parseHunkRef(h.ref).id}\n${l.at}`)),
   )
   const said = key.size > 0 ? ', the station’s key lines marked ▸' : ''
   return [

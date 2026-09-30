@@ -165,11 +165,15 @@ export interface MapLayout {
 
 /**
  * Lanes, rank by rank: a step takes its predecessor's lane, a fork's branches fan out
- * from it in the order written, a join takes the lowest lane its inputs offer, and a
- * taken lane pushes a step one further out.
+ * from it in reading order, so the map reads left to right as the column reads down, a
+ * join takes the lowest lane its inputs offer, and a taken lane pushes a step one further
+ * out.
  */
 function lanes(flow: FlowView): Map<string, number> {
-  const forward = flow.hops.filter((h) => !h.back)
+  const read = new Map(flow.steps.map((s, i) => [s.id, i]))
+  const forward = flow.hops
+    .filter((h) => !h.back)
+    .toSorted((a, b) => (read.get(a.to) ?? 0) - (read.get(b.to) ?? 0))
   const lane = new Map<string, number>()
   const ranks = Math.max(0, ...flow.steps.map((s) => s.rank)) + 1
   for (let r = 0; r < ranks; r++) {
@@ -446,14 +450,112 @@ export function layoutMap(flow: FlowView): MapLayout {
     heads.add(w.end)
   }
 
+  const spread = spreadLabels(wires)
+  const labelRight = Math.max(
+    0,
+    ...spread.flatMap((w) =>
+      w.label === null || w.anchor !== 'middle' ? [] : [w.lx + labelWidth(w.label) / 2],
+    ),
+  )
   return {
     stations,
-    wires,
+    wires: spread,
     frames: frames(flow, stations, margin),
-    w: Math.max(2 * margin + laneCount * W + (laneCount - 1) * GAP.x, skips.right()),
+    w: Math.max(
+      2 * margin + laneCount * W + (laneCount - 1) * GAP.x,
+      skips.right(),
+      Math.ceil(labelRight),
+    ),
     h: ranks.h,
     loops: loops === 0 ? 0 : -outer + loopLabels,
   }
+}
+
+/**
+ * A label as it is packed: its wire's index, the centre it wants, its width, and where its
+ * hop lands across the map, which orders the labels of one gap.
+ */
+interface Placed {
+  readonly i: number
+  readonly want: number
+  readonly w: number
+  readonly to: number
+}
+
+/**
+ * Labels that share a gap, set apart where they would overlap. Each label sits over its
+ * target or partway along a join's leg, and a label longer than the gap between lanes
+ * runs into the one beside it: two thresholds would read as one run of words. Labels
+ * that collide are packed side by side, `CLEAR` apart, centred where they wanted to be
+ * together, which keeps each on its own leg of the bar the fork's hops share. A loop's
+ * label is right-aligned in the column left of the lanes, where nothing else sits.
+ */
+function spreadLabels(wires: readonly Wire[]): Wire[] {
+  const rows = new Map<number, Placed[]>()
+  for (const [i, w] of wires.entries()) {
+    if (w.label === null || w.anchor !== 'middle') continue
+    const row = Math.round(w.ly)
+    const to = Number.parseFloat(w.end)
+    rows.set(row, [...(rows.get(row) ?? []), { i, want: w.lx, w: labelWidth(w.label), to }])
+  }
+  const lx = new Map([...rows.values()].flatMap(packRow))
+  return wires.map((w, i) => {
+    const x = lx.get(i)
+    return x === undefined ? w : { ...w, lx: x }
+  })
+}
+
+/** A run of labels packed side by side from `start`, `CLEAR` apart. */
+interface Cluster {
+  readonly items: readonly Placed[]
+  readonly start: number
+  readonly width: number
+}
+
+/**
+ * Labels packed from the start that puts them, on average, nearest where each wanted to
+ * be: the mean of each one's wanted centre less its offset in the run.
+ */
+function settle(items: readonly Placed[]): Cluster {
+  let at = 0
+  let sum = 0
+  for (const it of items) {
+    sum += it.want - (at + it.w / 2)
+    at += it.w + CLEAR
+  }
+  return { items, start: sum / items.length, width: at - CLEAR }
+}
+
+/** Where each label of one gap sits, by its wire's index: clusters merged until none overlap. */
+function packRow(row: readonly Placed[]): [number, number][] {
+  const clusters: Cluster[] = []
+  /*
+   * In the order their hops land, not where they want to sit: a join's label wants the
+   * middle of its leg, which can be over a sibling's target, and packed by that it would
+   * trade places with the sibling's label and each would read as naming the other's hop.
+   */
+  for (const it of row.toSorted((a, b) => a.to - b.to || a.want - b.want)) {
+    let cur = settle([it])
+    let prev = clusters.at(-1)
+    while (prev !== undefined && prev.start + prev.width + CLEAR > cur.start) {
+      clusters.pop()
+      cur = settle([...prev.items, ...cur.items])
+      prev = clusters.at(-1)
+    }
+    clusters.push(cur)
+  }
+  // Packed runs keep clear of the map's left edge, where nothing makes room for them, and
+  // one pushed right pushes the next.
+  let floor = 0
+  return clusters.flatMap((c) => {
+    let at = Math.max(c.start, floor)
+    floor = at + c.width + CLEAR
+    return c.items.map((it): [number, number] => {
+      const x = at + it.w / 2
+      at += it.w + CLEAR
+      return [it.i, x]
+    })
+  })
 }
 
 /**
@@ -501,25 +603,45 @@ export interface Offset {
 }
 
 /**
- * Where the map may sit in a window `vw` × `vh`. It never pans out of view: it stops
- * `PAN_BUFFER` past its own edge on every side, and the left buffer also holds the loops.
- * Along an axis the map fits, it does not pan at all and sits centred.
+ * The least a map is scaled to fit its window's width. A tree wider than the window is
+ * drawn smaller rather than panned: panning follows the step being read, so the branches
+ * beside it are off the edge exactly when the reader wants to see where the fork goes.
+ * Scaled down, the map is the tree's shape, and the reading column beside it carries the
+ * words; opened out, it is full size again. The shape still reads at 0.4, where a
+ * four-way fork of plain stations fits the 420px window. A map wider still pans at 0.4.
+ */
+export const LEAST_FIT = 0.4
+
+/** The scale a map is drawn at in a window `vw` wide: 1 if it fits, else what fits it. */
+export function fitScale(map: MapLayout, vw: number): number {
+  const need = map.w + map.loops
+  const room = vw - 2 * PAN_BUFFER
+  return need <= room ? 1 : Math.max(LEAST_FIT, room / need)
+}
+
+/**
+ * Where the map may sit in a window `vw` × `vh`, drawn at `scale`. It never pans out of
+ * view: it stops `PAN_BUFFER` past its own edge on every side, and the left buffer also
+ * holds the loops. Along an axis the map fits, it does not pan at all and sits centred.
  */
 export function panBounds(
   map: MapLayout,
   vw: number,
   vh: number,
+  scale = 1,
 ): { fitsX: boolean; fitsY: boolean; bound: (o: Offset) => Offset } {
   const B = PAN_BUFFER
-  const left = B + map.loops
-  const fitsX = map.w + left + B <= vw
-  const fitsY = map.h + 2 * B <= vh
+  const w = map.w * scale
+  const h = map.h * scale
+  const left = B + map.loops * scale
+  const fitsX = w + left + B <= vw + 0.5
+  const fitsY = h + 2 * B <= vh + 0.5
   return {
     fitsX,
     fitsY,
     bound: (o) => ({
-      x: fitsX ? (vw - map.w + left - B) / 2 : Math.min(left, Math.max(vw - map.w - B, o.x)),
-      y: fitsY ? (vh - map.h) / 2 : Math.min(B, Math.max(vh - map.h - B, o.y)),
+      x: fitsX ? (vw - w + left - B) / 2 : Math.min(left, Math.max(vw - w - B, o.x)),
+      y: fitsY ? (vh - h) / 2 : Math.min(B, Math.max(vh - h - B, o.y)),
     }),
   }
 }
@@ -529,8 +651,8 @@ export function panBounds(
  * than the room it has. A short map in a window the page's height would sit centred
  * in empty space, far from the steps it maps.
  */
-export function pinnedHeight(map: MapLayout, room: number): number {
-  return Math.min(room, map.h + 2 * PAN_BUFFER)
+export function pinnedHeight(map: MapLayout, room: number, scale = 1): number {
+  return Math.min(room, map.h * scale + 2 * PAN_BUFFER)
 }
 
 /**

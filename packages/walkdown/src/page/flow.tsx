@@ -1,7 +1,7 @@
 import type { ReactNode, RefObject } from 'react'
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FlowView, LensPass, LensView, Stage, Step, StepHop } from '../view/model.ts'
-import { lensPasses } from '../view/model.ts'
+import { keptPlace, lensPasses } from '../view/model.ts'
 import { hopKey } from '../record/flow.ts'
 import type { SpanRun } from '../record/flow.ts'
 import { Fan } from './fan.tsx'
@@ -23,7 +23,14 @@ import {
   useHeight,
 } from './lens.tsx'
 import type { MapLayout, Offset, Station } from './map.ts'
-import { hasStationCode, layoutMap, panBounds, pinnedHeight, READING_LINE } from './map.ts'
+import {
+  fitScale,
+  hasStationCode,
+  layoutMap,
+  panBounds,
+  pinnedHeight,
+  READING_LINE,
+} from './map.ts'
 import { Label, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { ClaimRow } from './row.tsx'
@@ -71,6 +78,17 @@ function backToTop(el: HTMLElement | null): void {
   if (by < 0) window.scrollBy({ top: by })
 }
 
+/** The step being read in a flow: the last whose top has passed the reading line. */
+function readingIn(el: HTMLElement | null): string | null {
+  if (el === null) return null
+  const line = window.innerHeight * READING_LINE
+  let at: string | null = null
+  for (const step of el.querySelectorAll('[data-step]')) {
+    if (step.getBoundingClientRect().top <= line) at = step.getAttribute('data-step')
+  }
+  return at
+}
+
 export function FlowBlock({
   flow,
   current,
@@ -103,6 +121,17 @@ export function FlowBlock({
     const hidden = current !== null && flow.lenses.at(picked)?.steps.includes(current) === false
     if (holds >= 0 && hidden) setPicked(holds)
   }
+  /*
+   * Where a lens switch leaves the reader: the step where the two lenses part, set on the
+   * pick and scrolled to once the new lens's column is drawn. Going back to the top instead
+   * would make the reader read the steps the lenses share again, on every switch.
+   */
+  const landing = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const id = landing.current
+    landing.current = null
+    if (id !== null) scrollTo(box.current, id, 'instant')
+  }, [picked])
   const lensing: Lensing = { lens: flow.lenses.at(picked) ?? wholeFlow(flow), named: flow.named }
   const phone = w > 0 && w < PHONE
   const labels = flow.steps.length - flow.numbered
@@ -123,7 +152,14 @@ export function FlowBlock({
         flow={flow}
         picked={picked}
         onPick={(i) => {
-          backToTop(box.current)
+          const from = flow.lenses.at(picked)
+          const to = flow.lenses.at(i)
+          const kept =
+            from === undefined || to === undefined
+              ? null
+              : keptPlace(from, to, readingIn(box.current))
+          landing.current = kept
+          if (kept === null) backToTop(box.current)
           setPicked(i)
         }}
       />
@@ -369,11 +405,15 @@ function useBounds(): Bounds {
  * being read. Scrolling it to the top instead would let a short step's successor pass the
  * line too, and the map would light the wrong station.
  */
-function scrollTo(column: HTMLElement | null, id: string): void {
+function scrollTo(
+  column: HTMLElement | null,
+  id: string,
+  behavior: ScrollBehavior = 'smooth',
+): void {
   const step = column?.querySelector(`[data-step="${CSS.escape(id)}"]`)
   if (step === null || step === undefined) return
   const by = step.getBoundingClientRect().top - (window.innerHeight * READING_LINE - 8)
-  window.scrollBy({ top: by, behavior: 'smooth' })
+  window.scrollBy({ top: by, behavior })
 }
 
 /** A label is centred on its point, or ends at it. */
@@ -536,7 +576,23 @@ function MapButton({
 }
 
 /**
- * The map in its window. Drag to pan, up to a buffer past the map's edge; the window
+ * How the map sits in a window `vw` × `vh`: the scale that fits its width, whether it pans
+ * either way, where a pan may take it, and the offset that centres a station.
+ */
+function framing(map: MapLayout, vw: number, vh: number) {
+  const k = fitScale(map, vw)
+  const { fitsX, fitsY, bound } = panBounds(withEnds(map), vw, vh, k)
+  const centreOn = (id: string | null): Offset => {
+    const s = map.stations.find((x) => x.id === id)
+    return s === undefined
+      ? bound({ x: 0, y: 0 })
+      : bound({ x: vw / 2 - k * (s.x + s.w / 2), y: vh / 2 - k * (s.y + ENDS.top + s.h / 2) })
+  }
+  return { k, fitsX, fits: fitsX && fitsY, bound, centreOn }
+}
+
+/**
+ * The map in its window, drawn smaller to fit a tree wider than it. Drag to pan, up to a buffer past the map's edge; the window
  * glides to centre the station being read, and a click on a station scrolls its step
  * into view. Locate centres it again after a drag.
  */
@@ -563,14 +619,7 @@ function FlowMap({
 }) {
   const lit = reading?.id ?? null
   const pass = reading?.pass ?? 1
-  const { fitsX, fitsY, bound } = panBounds(withEnds(map), vw, vh)
-  const fits = fitsX && fitsY
-  const centreOn = (id: string | null): Offset => {
-    const s = map.stations.find((x) => x.id === id)
-    return s === undefined
-      ? bound({ x: 0, y: 0 })
-      : bound({ x: vw / 2 - (s.x + s.w / 2), y: vh / 2 - (s.y + ENDS.top + s.h / 2) })
-  }
+  const { k, fitsX, fits, bound, centreOn } = framing(map, vw, vh)
   const [off, setOff] = useState(() => centreOn(lit))
   const [drag, setDrag] = useState<{ x: number; y: number; ox: number; oy: number } | null>(null)
   // A drag that moved is not a click on the station it ended over.
@@ -581,6 +630,7 @@ function FlowMap({
   return (
     <div
       data-map
+      data-pans={fitsX ? undefined : ''}
       style={{ width: vw, height: vh, touchAction: 'none' }}
       className={`relative overflow-hidden border border-rule bg-ground select-none ${fits ? '' : drag === null ? 'cursor-grab' : 'cursor-grabbing'}`}
       onPointerDown={(e) => {
@@ -602,11 +652,11 @@ function FlowMap({
     >
       <div
         style={{
-          transform: `translate(${off.x}px, ${off.y + ENDS.top}px)`,
+          transform: `translate(${off.x}px, ${off.y + k * ENDS.top}px) scale(${k})`,
           width: map.w,
           height: map.h,
         }}
-        className={`absolute top-0 left-0 ${drag === null ? 'transition-transform duration-300 ease-out' : ''}`}
+        className={`absolute top-0 left-0 origin-top-left ${drag === null ? 'transition-transform duration-300 ease-out' : ''}`}
       >
         <Frames map={map} />
         <Wires map={map} lit={lit} pass={pass} lensing={lensing} />
@@ -1143,7 +1193,8 @@ function Split({
   const pin = pinned ? height : 0
   const [expanded, setExpanded] = useState(false)
   const map = layoutMap(flow)
-  const vh = pinnedHeight(withEnds(map), bounds.h - pin - 32)
+  const vw = hasStationCode(flow) ? MAP_WIDTH.code : MAP_WIDTH.plain
+  const vh = pinnedHeight(withEnds(map), bounds.h - pin - 32, fitScale(map, vw))
   const onGo = (id: string) => scrollTo(column.current, id)
   const steps = (
     <Column
@@ -1184,7 +1235,7 @@ function Split({
                 map={map}
                 reading={reading}
                 lensing={lensing}
-                vw={hasStationCode(flow) ? MAP_WIDTH.code : MAP_WIDTH.plain}
+                vw={vw}
                 vh={vh}
                 open={false}
                 onGo={onGo}

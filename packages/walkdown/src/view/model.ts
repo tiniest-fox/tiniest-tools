@@ -260,6 +260,7 @@ export interface StepLabel {
 
 /** A step's code: all of it, drawn under its row, and the key lines its station draws. */
 export interface StepCode {
+  /** The key lines again when the flow names only those. */
   readonly lines: readonly FoldedHunk[]
   /** Empty when none were named: the station then draws no code. */
   readonly key: readonly FoldedHunk[]
@@ -311,8 +312,58 @@ export interface Stage {
   readonly value: string | null
   /** The data against the payload the step received: the input's, or `from`'s. */
   readonly diff: PayloadDiff
+  /** The payload as a table, in place of `diff`'s data. Null for a stage written as `data`. */
+  readonly table: StageTable | null
   /** The stage the payload came from, by its index; `in` for the input. */
   readonly from: number | 'in'
+}
+
+/** A table cell: its text, and whether it differs from the table the step received. */
+export interface StageCell {
+  readonly text: string
+  readonly changed: boolean
+}
+
+/** A stage drawn as a table: a row per candidate, its name first, and a column per score. */
+export interface StageTable {
+  /** Over the rows' names. */
+  readonly heading: string
+  /** `numeric` for a column of numbers, which the page sets flush right. */
+  readonly columns: readonly { readonly name: string; readonly numeric: boolean }[]
+  readonly rows: readonly { readonly name: string; readonly cells: readonly StageCell[] }[]
+}
+
+type StageTableFile = NonNullable<Payloads[string]['stages'][number]['table']>
+
+/**
+ * A stage's table, each cell against the same row and column of `before`, the last table
+ * on the way the payload came. With none before, nothing is marked changed: a table with
+ * nothing to compare to is drawn whole, as `data` is.
+ */
+function stageTable(table: StageTableFile, before: StageTableFile | undefined): StageTable {
+  const [heading = '', ...columns] = table.columns
+  const was = new Map((before?.rows ?? []).map((r) => [String(r[0] ?? ''), r]))
+  const at = new Map((before?.columns ?? []).map((c, i) => [c, i]))
+  return {
+    heading,
+    columns: columns.map((name, i) => ({
+      name,
+      numeric: table.rows.every((r) => typeof r[i + 1] === 'number'),
+    })),
+    rows: table.rows.map((r) => {
+      const name = String(r[0] ?? '')
+      const old = was.get(name)
+      return {
+        name,
+        cells: columns.map((c, i) => {
+          const text = String(r[i + 1] ?? '')
+          const j = at.get(c)
+          const prior = old === undefined || j === undefined ? undefined : old[j]
+          return { text, changed: before !== undefined && String(prior ?? '') !== text }
+        }),
+      }
+    }),
+  }
 }
 
 /** Example data followed through a lens, stage by stage. */
@@ -396,6 +447,21 @@ export function lensPasses(flow: FlowView, lens: LensView): LensPass[] {
       steps: pass === 1 ? run : run.filter((s) => s.stage !== null),
     }
   })
+}
+
+/**
+ * Where a reader switching from lens `from` to lens `to` is left, reading `at`: the step
+ * of `to` where the two part, so the steps they share are not read again, or `at` itself
+ * while the reader is still among those shared steps. Null when the lenses share no first
+ * step, or the reader is on none, and the column starts over at the top.
+ */
+export function keptPlace(from: LensView, to: LensView, at: string | null): string | null {
+  if (at === null) return null
+  let shared = 0
+  while (shared < from.steps.length && from.steps[shared] === to.steps[shared]) shared++
+  if (shared === 0) return null
+  if (to.steps.slice(0, shared).includes(at)) return at
+  return to.steps[shared] ?? to.steps.at(-1) ?? null
 }
 
 export interface FlowView {
@@ -1105,6 +1171,8 @@ function resolveFlow(b: Build, claim: Claim): FlowView | null {
   const graph = flowGraph({ ...found.flow, steps: known })
   const claims = graph.order.filter((id) => typeof byKey.get(id) === 'string')
   const n = new Map(claims.map((id, i) => [id, i + 1]))
+  const place = new Map(graph.order.map((id, i) => [id, i]))
+  const at = (id: string) => place.get(id) ?? 0
   const steps = graph.order.flatMap((id): Step[] => {
     const step = byKey.get(id)
     if (step === undefined) return []
@@ -1128,14 +1196,17 @@ function resolveFlow(b: Build, claim: Claim): FlowView | null {
         n: n.get(id) ?? null,
         rank: graph.rank.get(id) ?? 0,
         branch: into.length === 1 ? (into[0]?.label ?? null) : null,
+        // In reading order, as the column reads the branches, with a loop back after them.
         next: graph.hops
           .filter((h) => h.from === id)
+          .toSorted((x, y) => Number(x.back) - Number(y.back) || at(x.to) - at(y.to))
           .map((h) => ({ to: h.to, n: n.get(h.to) ?? null, label: h.label, back: h.back })),
         code:
           code === undefined
             ? null
             : {
-                lines: code.lines.map((r) => fold(b, r)),
+                // Key lines alone are the whole code, drawn wherever `lines` would be.
+                lines: (code.lines ?? code.key ?? []).map((r) => fold(b, r)),
                 key: (code.key ?? []).map((r) => fold(b, r)),
               },
       },
@@ -1221,6 +1292,8 @@ function payloadView(
   const input = payload.input?.data
   // A stage that leaves `data` out changed nothing: it carries what it received.
   const data: unknown[] = []
+  // The last table on the way to each stage, which a table stage's cells are against.
+  const tables: (StageTableFile | undefined)[] = []
   /*
    * A pass is a run of the lens: it goes up by one each time the payload comes round a
    * loop's hop back. Counting a step's own visits instead would put a step first reached
@@ -1231,6 +1304,8 @@ function payloadView(
     const from = bases[k] ?? 'in'
     const before = from === 'in' ? input : data[from]
     data.push(st.data === undefined ? before : st.data)
+    const was = from === 'in' ? undefined : tables[from]
+    tables.push(st.table ?? was)
     const back =
       from !== 'in' && graph.hops.some((h) => h.back && h.from === ids[from] && h.to === st.step)
     const pass = (from === 'in' ? 1 : (passes[from] ?? 1)) + (back ? 1 : 0)
@@ -1242,7 +1317,9 @@ function payloadView(
       pass,
       does: st.does ?? null,
       value: st.value ?? null,
-      diff: diffPayload(before, st.data),
+      // A table is the stage's payload, so there is no data beside it to diff or call unchanged.
+      diff: st.table === undefined ? diffPayload(before, st.data) : { kind: 'none' },
+      table: st.table === undefined ? null : stageTable(st.table, was),
       from,
     }
   })

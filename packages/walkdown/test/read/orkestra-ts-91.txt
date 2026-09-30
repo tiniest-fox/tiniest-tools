@@ -7,8 +7,8 @@
         envelope.read
       route
         route.turn
-        route.answer
         route.decide
+        route.answer
         route.gate
         route.log
       ── What stays and what breaks
@@ -113,24 +113,24 @@
         → step 2  route.parse
       Step 2 of 9  route.parse  The envelope is checked against the step’s contract — Every required section present, every question with options, every `stuck` with its four fields. A failed check is a refusal the agent sees, not a crash.
         → step 3  route.artifact  (artifact)
-        → step 4  route.questions  (questions)
-        → step 5  route.stuck  (stuck)
+        → step 4  route.stuck  (stuck)
+        → step 5  route.questions  (questions)
       Step 3 of 9  via artifact  route.artifact  An artifact is filed as the step’s document — Sections by title, with requirements and corrections riding beside them.
         → step 8  route.gate
-      Step 4 of 9  via questions  route.questions  Questions stop the step in front of a person — Each question with its options drawn as choices, the recommended one marked.
-        → step 6  route.answer
-      Step 5 of 9  via stuck  ⇄ TRADEOFF · route.stuck  Stuck holds the trak, and nothing is planned from it — Chosen over retrying on its own, which would loop on a step that cannot finish.  ⌄ shows in place
+      Step 4 of 9  via stuck  ⇄ TRADEOFF · route.stuck  Stuck holds the trak, and nothing is planned from it — Chosen over retrying on its own, which would loop on a step that cannot finish.  ⌄ shows in place
             **Chosen.** Stop in front of a person, with what was tried, what happened and the agent’s guess.
 
             **Set aside.** An automatic retry with a fresh session.
 
             **Costs.** A stuck step waits until somebody reads it, overnight if nobody is watching.
-        → step 7  route.decide
-      Step 6 of 9  ✕ BREAKING · route.answer  The answers go back to the same session as the next turn — A client that started a fresh turn on every answer now resumes one instead.  (▲ 1 risk · 3 plain claims)  → opens [route.answer]
+        → step 6  route.decide
+      Step 5 of 9  via questions  route.questions  Questions stop the step in front of a person — Each question with its options drawn as choices, the recommended one marked.
+        → step 7  route.answer
+      Step 6 of 9  route.decide  A person reads the stuck account and decides: retry, skip or abandon — Retry and abandon are not drawn here; skip files the step with no document and joins the gate.  (⇄ 1 tradeoff · ○ 1 open)  → opens [route.decide]
+        → step 8  route.gate  (skip)
+      Step 7 of 9  ✕ BREAKING · route.answer  The answers go back to the same session as the next turn — A client that started a fresh turn on every answer now resumes one instead.  (▲ 1 risk · 3 plain claims)  → opens [route.answer]
         preview: flow
         ↺ back to step 1  route.turn  (next turn)
-      Step 7 of 9  route.decide  A person reads the stuck account and decides: retry, skip or abandon — Retry and abandon are not drawn here; skip files the step with no document and joins the gate.  (⇄ 1 tradeoff · ○ 1 open)  → opens [route.decide]
-        → step 8  route.gate  (skip)
       Step 8 of 9  route.gate  The finishing gate decides whether the step closes — `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.  (6 plain claims)  → opens [route.gate]
         preview: flow
         → step 9  route.next
@@ -143,7 +143,7 @@
         where: a step finishing a turn › writing the log
       · route.view  The trak view shows which way each step went — Each step names the envelope it ended on and where that sent it.
 
-  PAGE route.turn  ·  [route.turn] · level 2 · next → [route.answer]
+  PAGE route.turn  ·  [route.turn] · level 2 · next → [route.decide]
     trail: orkestra-ts-91 › route › route.turn
     The step runs a turn
     One session per step. A turn that follows answers resumes it, so the agent keeps what it read before it asked.
@@ -151,7 +151,19 @@
     Claims · 1
       · i.session  Sessions are per step, not per trak — Already true before this change.
 
-  PAGE route.answer  ·  [route.answer] · level 2 · ← previous [route.turn] · next → [route.decide]
+  PAGE route.decide  ·  [route.decide] · level 2 · ← previous [route.turn] · next → [route.answer]
+    trail: orkestra-ts-91 › route › route.decide
+    A person reads the stuck account and decides: retry, skip or abandon
+    Retry and abandon are not drawn here; skip files the step with no document and joins the gate.
+
+    Claims · 2
+      · ○ OPEN · o.retry  Whether retry should start a fresh session — Retry could resume the step’s session or start a new one.  ⌄ shows in place
+            Nobody has decided.
+
+            **Settled by.** The first stuck step someone retries.
+      · ⇄ TRADEOFF · d.skip  A skipped step joins the gate like any other — So `auto` can close it and `manual` still stops on it.
+
+  PAGE route.answer  ·  [route.answer] · level 2 · ← previous [route.decide] · next → [route.gate]
     trail: orkestra-ts-91 › route › route.answer
     ✕ BREAKING
     The answers go back to the same session as the next turn
@@ -182,19 +194,7 @@
 
             Not covered by any test.
 
-  PAGE route.decide  ·  [route.decide] · level 2 · ← previous [route.answer] · next → [route.gate]
-    trail: orkestra-ts-91 › route › route.decide
-    A person reads the stuck account and decides: retry, skip or abandon
-    Retry and abandon are not drawn here; skip files the step with no document and joins the gate.
-
-    Claims · 2
-      · ○ OPEN · o.retry  Whether retry should start a fresh session — Retry could resume the step’s session or start a new one.  ⌄ shows in place
-            Nobody has decided.
-
-            **Settled by.** The first stuck step someone retries.
-      · ⇄ TRADEOFF · d.skip  A skipped step joins the gate like any other — So `auto` can close it and `manual` still stops on it.
-
-  PAGE route.gate  ·  [route.gate] · level 2 · ← previous [route.decide] · next → [route.log]
+  PAGE route.gate  ·  [route.gate] · level 2 · ← previous [route.answer] · next → [route.log]
     trail: orkestra-ts-91 › route › route.gate
     The finishing gate decides whether the step closes
     `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.

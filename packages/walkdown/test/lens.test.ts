@@ -9,7 +9,7 @@ import { buildPage } from '../src/cli/build.ts'
 import { checkRecord } from '../src/cli/check.ts'
 import { formatProblem } from '../src/record/problems.ts'
 import type { FlowView, PayloadView } from '../src/view/model.ts'
-import { buildView } from '../src/view/model.ts'
+import { buildView, keptPlace } from '../src/view/model.ts'
 import { foldedText, foldLines } from '../src/view/payload.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseRecord } from './support.ts'
@@ -433,6 +433,143 @@ describe('lenses and payloads in the view model', () => {
   })
 })
 
+/** A payload scored at `a` as a table, the scores changed at `b`, and `c` passing it on. */
+const SCORED = {
+  stages: [
+    {
+      step: 'a',
+      table: {
+        columns: ['candidate', 'score', 'kept'],
+        rows: [
+          ['answer 1', 0.88, 'kept'],
+          ['chunk 1', 0.2, 'dropped'],
+        ],
+      },
+    },
+    {
+      step: 'b',
+      table: {
+        columns: ['candidate', 'score', 'kept'],
+        rows: [
+          ['answer 1', 0.88, 'kept'],
+          ['chunk 1', 0.6, 'kept'],
+        ],
+      },
+    },
+    { step: 'c' },
+  ],
+}
+
+describe('a payload stage written as a table', () => {
+  it('draws a row per candidate and a column per score, each cell against the table before', () => {
+    const p = payloadOf(flowOf(lensed(SCORED)))
+    const first = at(p.stages, 0)
+    assert.deepEqual(first.table, {
+      heading: 'candidate',
+      columns: [
+        { name: 'score', numeric: true },
+        { name: 'kept', numeric: false },
+      ],
+      // Nothing before it to differ from, so nothing is marked.
+      rows: [
+        {
+          name: 'answer 1',
+          cells: [
+            { text: '0.88', changed: false },
+            { text: 'kept', changed: false },
+          ],
+        },
+        {
+          name: 'chunk 1',
+          cells: [
+            { text: '0.2', changed: false },
+            { text: 'dropped', changed: false },
+          ],
+        },
+      ],
+    })
+    assert.deepEqual(
+      at(p.stages, 1).table?.rows.map((r) => r.cells.map((c) => c.changed)),
+      [
+        [false, false],
+        [true, true],
+      ],
+    )
+    // A table is the stage's payload: there is no data beside it to call unchanged.
+    assert.equal(first.diff.kind, 'none')
+    assert.equal(at(p.stages, 2).table, null)
+  })
+
+  it('prints the same table in `read`, what changed in ⟦ ⟧', () => {
+    const checked = checkRecord(lensed(SCORED))
+    assert.ok(checked.ok)
+    const text = renderText(buildView(checked.record, null, Object.fromEntries(checked.payloads)))
+    assert.ok(
+      text.includes(
+        inPage(
+          [
+            '    payload · after step 3',
+            '      table, what changed in ⟦ ⟧',
+            '        | candidate | score | kept |',
+            '        | answer 1 | 0.88 | kept |',
+            '        | chunk 1 | ⟦0.6⟧ | ⟦kept⟧ |',
+          ].join('\n'),
+        ),
+      ),
+      text,
+    )
+  })
+
+  it('refuses a table beside `data`, a row of the wrong width, and a row or column twice', () => {
+    const table = {
+      columns: ['candidate', 'score', 'score'],
+      rows: [
+        ['a', 1],
+        ['a', 1, 2],
+      ],
+    }
+    const found = errors(lensed({ stages: [{ step: 'a', data: { n: 1 }, table }] }))
+    assert.deepEqual(
+      found.map((e) => e.replace(/^payloads\/loop\.yaml:\d+ {2}/, '')),
+      [
+        'stages[0].table: a stage has `data` or a `table`, not both',
+        'stages[0].table.columns[2]: column "score" is written twice',
+        'stages[0].table.rows[0]: this row has 2 cells, and the table has 3 columns',
+        'stages[0].table.rows[1]: row "a" is written twice',
+      ],
+    )
+  })
+})
+
+/** A lens over `steps`, with nothing else lit. */
+const lens = (steps: string[]) => ({
+  name: null,
+  steps,
+  hops: new Set<string>(),
+  start: null,
+  ends: [],
+  payload: null,
+})
+
+describe('switching lenses', () => {
+  const exact = lens(['score', 'applies?', 'exact'])
+  const near = lens(['score', 'applies?', 'kept?', 'near'])
+
+  it('leaves a reader past the shared steps where the two lenses part', () => {
+    assert.equal(keptPlace(exact, near, 'exact'), 'kept?')
+    assert.equal(keptPlace(near, exact, 'near'), 'exact')
+  })
+
+  it('leaves a reader still among the shared steps where they are', () => {
+    assert.equal(keptPlace(exact, near, 'applies?'), 'applies?')
+  })
+
+  it('starts over at the top when the lenses share no first step, or nothing is being read', () => {
+    assert.equal(keptPlace(exact, lens(['other', 'exact']), 'exact'), null)
+    assert.equal(keptPlace(exact, near, null), null)
+  })
+})
+
 describe('lenses and payloads in read', () => {
   it('prints each lens, START and END, and its payload as the lens’s column reads it', () => {
     const flow = flowOf(lensed())
@@ -442,12 +579,12 @@ describe('lenses and payloads in read', () => {
     assert.ok(text.includes('Flow · 4 steps · 2 lenses · branching, drawn as Split'), text)
     assert.ok(
       text.includes(
-        '  Lens round the loop (picked on open) · steps 1, 2, 4 · hops 1 → 2, 2 → 4, 4 → 1 · START step 1 · payload',
+        '  Lens round the loop (picked on open) · steps 1, 3, 4 · hops 1 → 3, 3 → 4, 4 → 1 · START step 1 · payload',
       ),
       text,
     )
     assert.ok(
-      text.includes('  Lens straight out · steps 1, 3 · hops 1 → 3 · START step 1 · END step 3'),
+      text.includes('  Lens straight out · steps 1, 2 · hops 1 → 2 · START step 1 · END step 2'),
       text,
     )
     // The lens's column: START and the input, each step with its stage, pass 2, then OUT.
@@ -464,7 +601,7 @@ describe('lenses and payloads in read', () => {
         ? `      ${foldedText(l)}`
         : `      ${l.mark === 'add' ? '+' : l.mark === 'del' ? '-' : ' '} ${l.text}`,
     )
-    const block = [`  Step 2  b`, `    payload · after step 2`, ...folded].join('\n')
+    const block = [`  Step 3  b`, `    payload · after step 3`, ...folded].join('\n')
     assert.ok(text.includes(inPage(block)), `${block}\n---\n${text}`)
   })
 
@@ -473,7 +610,8 @@ describe('lenses and payloads in read', () => {
     assert.ok(checked.ok)
     const text = renderText(buildView(checked.record, null, {}))
     assert.ok(text.includes('  START → step 1\n'), text)
-    assert.ok(/Step 3 of 4 {2}d[^\n]*\n {8}→ END\n/.test(text), text)
+    // `d` ends at once and `b` only loops back, so `d` is read first.
+    assert.ok(/Step 2 of 4 {2}d[^\n]*\n {8}→ END\n/.test(text), text)
   })
 
   it('folds a long run of unchanged lines into its count, keeping two either side', () => {
@@ -495,15 +633,17 @@ after(async () => {
   await browser?.close()
 })
 
-function builtLensed(): string {
+/** The lensed flow built as a page; `under`, markdown under the flow to scroll into. */
+function builtLensed(under: string[] = []): string {
   const { repo, commit } = fixtureRepo()
   const dir = tmpDir('lens-page')
-  const record = flowing(commit, {
+  const flowed = flowing(commit, {
     lenses: [
       { name: 'round the loop', steps: ['a', 'b', 'c'], payload: 'payloads/loop.yaml' },
       { name: 'straight out', steps: ['a', 'd'] },
     ],
   })
+  const record = { ...flowed, body: [...(flowed.body ?? []), ...under] }
   const folder = writeRecord(dir, record)
   fs.mkdirSync(path.join(folder, 'payloads'))
   fs.writeFileSync(path.join(folder, 'payloads', 'loop.yaml'), YAML.stringify(PAYLOAD))
@@ -561,6 +701,38 @@ describe('lenses and payloads on the page', () => {
         assert.equal(await tab.locator('[data-stage], [data-pass-head]').count(), 0)
         assert.ok((await opacity('b')) < 0.5)
         assert.equal(await opacity('d'), 1)
+      } finally {
+        await tab.close()
+      }
+    },
+  )
+
+  it(
+    'leaves a reader past the shared first step at the step where the lenses part',
+    { skip },
+    async () => {
+      if (browser === null) throw new Error('unreachable: the test is skipped')
+      const tab = await browser.newPage({ viewport: { width: 1280, height: 600 } })
+      try {
+        // Room under the flow, so `d` can be scrolled to the reading line.
+        const room = Array.from({ length: 12 }, (_, i) => `A paragraph under the flow, ${i}.`)
+        await tab.goto(pathToFileURL(builtLensed(room)).href)
+        await tab.locator('[data-map]').waitFor()
+        const top = async (id: string) =>
+          Number(
+            await tab.evaluate(
+              `document.querySelector('article[data-step="${id}"]').getBoundingClientRect().top`,
+            ),
+          )
+        const line = 600 * 0.33
+        // Read on to `c`, past `a`, the one step the two lenses share.
+        await tab.evaluate(`window.scrollBy({ top: ${(await top('c')) - line + 8} })`)
+        assert.ok((await top('a')) < line)
+        await tab.getByRole('button', { name: 'straight out' }).click()
+        await tab.locator('article[data-step="d"]').waitFor()
+        // `d` is where the reader is left, just over the reading line, not back at `a`.
+        const d = await top('d')
+        assert.ok(Math.abs(d - (line - 8)) < 2, `d at ${d}, the line at ${line}`)
       } finally {
         await tab.close()
       }

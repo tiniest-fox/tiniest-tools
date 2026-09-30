@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  fitScale,
+  LEAST_FIT,
   labelWidth,
   layoutMap,
   PAN_BUFFER,
@@ -75,10 +77,11 @@ describe('Split’s map', () => {
     const map = layoutMap(flowOf('route'))
     const at = new Map(map.stations.map((s) => [s.id, s]))
     assert.deepEqual(
-      ['route.artifact', 'route.questions', 'route.stuck'].map((id) => at.get(id)?.lane),
+      // In reading order, as the column reads them: `questions` only loops, so it is last.
+      ['route.artifact', 'route.stuck', 'route.questions'].map((id) => at.get(id)?.lane),
       [0, 1, 2],
     )
-    const mid = at.get('route.questions')?.x
+    const mid = at.get('route.stuck')?.x
     for (const id of ['route.turn', 'route.parse', 'route.next'])
       assert.equal(at.get(id)?.x, mid, id)
     // Six ranks and no span, so nothing but the gaps between them.
@@ -146,7 +149,7 @@ describe('Split’s map', () => {
   it('routes a hop that skips a step clear of it, with its label beside the step', () => {
     const map = layoutMap(
       invented(
-        ['size', 'compare', 'lf', 'drop'],
+        ['size', 'compare', 'drop', 'lf'],
         [
           ['size', 'compare', 'fits'],
           ['size', 'lf', 'too big'],
@@ -307,5 +310,72 @@ describe('Split’s map', () => {
     const roomy = panBounds(gate, 800, 800)
     assert.ok(roomy.fitsX && roomy.fitsY)
     assert.deepEqual(roomy.bound({ x: 0, y: 0 }), roomy.bound({ x: 300, y: -300 }))
+  })
+
+  /** A question with four answers, each an outcome, and long thresholds on the hops. */
+  const fourWay = () =>
+    invented(
+      ['score', 'which?', 'exact', 'near', 'insufficient', 'no_match'],
+      [
+        ['score', 'which?'],
+        ['which?', 'exact', 'applicability ≥ 0.45'],
+        ['which?', 'near', 'answerable ≥ 0.70'],
+        ['which?', 'insufficient', 'partially_answerable ≥ 0.30'],
+        ['which?', 'no_match', 'partially_answerable < 0.30'],
+      ],
+    )
+
+  it('draws a tree wider than its window smaller, so every branch is in view', () => {
+    const map = layoutMap(fourWay())
+    const k = fitScale(map, 420)
+    assert.ok(k < 1 && k >= LEAST_FIT, `${k}`)
+    // At that scale it fits across, with its buffer either side, and does not pan across.
+    assert.ok(map.w * k + map.loops * k + 2 * PAN_BUFFER <= 420 + 0.5)
+    assert.equal(panBounds(map, 420, 800, k).fitsX, true)
+    // A map that fits is drawn at full size, and the window holds it at that scale.
+    const gate = layoutMap(flowOf('route.gate'))
+    assert.equal(fitScale(gate, 800), 1)
+    assert.equal(pinnedHeight(map, 2000, k), map.h * k + 2 * PAN_BUFFER)
+  })
+
+  it('pans a tree too wide to fit even at its least scale', () => {
+    const steps = ['s', ...Array.from({ length: 8 }, (_, i) => `o${i}`)]
+    const map = layoutMap(
+      invented(
+        steps,
+        steps.slice(1).map((to) => ['s', to, 'label']),
+      ),
+    )
+    const k = fitScale(map, 420)
+    assert.equal(k, LEAST_FIT)
+    assert.equal(panBounds(map, 420, 800, k).fitsX, false)
+  })
+
+  it('sets sibling labels apart where they would run into each other', () => {
+    const map = layoutMap(fourWay())
+    const labels = map.wires.flatMap((w) =>
+      w.label === null || w.anchor !== 'middle'
+        ? []
+        : [{ ly: w.ly, x0: w.lx - labelWidth(w.label) / 2, x1: w.lx + labelWidth(w.label) / 2 }],
+    )
+    assert.equal(labels.length, 4)
+    for (const [i, a] of labels.entries()) {
+      for (const b of labels.slice(i + 1)) {
+        if (Math.abs(a.ly - b.ly) > 1) continue
+        assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0, `${JSON.stringify(a)} ${JSON.stringify(b)}`)
+      }
+    }
+    // The map is wide enough to hold the labels it moved, and none runs off its left edge.
+    assert.ok(Math.max(...labels.map((l) => l.x1)) <= map.w)
+    assert.ok(Math.min(...labels.map((l) => l.x0)) >= 0)
+  })
+
+  it('leaves labels that do not collide over their targets', () => {
+    const map = layoutMap(flowOf('route'))
+    const at = new Map(map.stations.map((s) => [s.id, s]))
+    const artifact = map.wires.find((w) => w.label === 'artifact')
+    const target = at.get('route.artifact')
+    assert.ok(artifact !== undefined && target !== undefined)
+    assert.equal(artifact.lx, target.x + target.w / 2)
   })
 })

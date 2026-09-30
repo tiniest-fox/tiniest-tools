@@ -297,7 +297,8 @@ page. Prev and next skip leaves, and so does the outline.
 
 A flow figure draws its steps as claim rows inside the flow, under `FLOW · n steps`
 (`· n labels` after it when it has label steps), numbered in reading order: rank, then the
-order `steps` lists them. A **label step** is words, not a claim: mono `text-code` in ink,
+branch that ends soonest, then the order `steps` lists them. A branch that only loops back
+never ends, so it is read after those that do. A **label step** is words, not a claim: mono `text-code` in ink,
 its where-from line under it in muted `text-where`, and no number, address, kind or
 evidence. It opens nothing unless it names a claim; then it is a button with the claim's
 id in muted `text-tag` under it and a chevron, and takes `raised` under the pointer as a
@@ -326,7 +327,13 @@ instead, with no number. It keeps to the measure.
   hops touching the step being read are 1.5px ink. A hop that skips a rank runs down a
   lane clear of the steps it passes, or a channel right of them all, never behind a
   station. A loop is dashed and runs up the left edge outside the lanes, its label left
-  of it. A branch label sits on its hop in muted `text-tag` on the ground.
+  of it. A branch label sits on its hop in muted `text-tag` on the ground; labels that
+  would run into each other in one gap are packed side by side, 4px apart, centred where
+  they wanted to be. A fork's branches take lanes in reading order, left to right.
+- **A tree wider than the window** is drawn smaller to fit across it, down to 0.4, so no
+  branch is off the edge while the step beside it is read; the window's height is taken
+  at that scale. Past 0.4 it pans across at 0.4. Opened out, it is drawn to fit the
+  whole window the same way.
 - **The step being read** is the last whose top has passed a line a third of the way down
   the window. Its station is ink-filled with ground text, not coral; its step in the
   column has a 2px ink rule down its left, and the other steps fade to 45%.
@@ -420,8 +427,10 @@ mark: a payload is read by scrolling the column.
   lens (`border-rule-strong`), wrapping; the picked one is ink-filled with ground text.
   The first is picked on open, and there is no whole-flow button. A flow with no lenses
   draws no strip: the whole flow is its one lens. `FLOW · n steps` adds `· n lenses`.
-  Picking a lens brings the flow's top back under the bar, and only when the reader is
-  below it.
+  Picking a lens leaves a reader past the steps the two lenses share at the step where
+  they part, on the reading line, so the shared steps are not read again; a reader still
+  among the shared steps stays where they are. Lenses that share no first step bring the
+  flow's top back under the bar, and only when the reader is below it.
 - **What a lens shows.** The column — Rail's rows, Split's reading column, a fan's
   readers — draws only the lens's steps; the rest are not drawn. A span's box holds the
   lens's steps it holds, and a span holding none is not drawn in the column. On the map
@@ -451,7 +460,11 @@ mark: a payload is read by scrolling the column.
   `raised` row, `⋯ n unchanged lines`. There is no switch to the whole payload. A step
   that changed nothing draws one muted mono line, `payload unchanged by this step`, and
   no JSON; a payload with nothing to diff against (the input, or one that changed shape)
-  is drawn whole. `OUT` and the outcome sit in a 2px ink box on `raised`.
+  is drawn whole. A stage written as a table draws the typed table's grid in place of the
+  JSON (see [Walkthrough](#walkthrough)): mono `text-meta` on ground, a row per candidate
+  with its name muted, a column per score, a column of numbers flush right, and each cell
+  that differs from the table the step received on the added tint in the added hue.
+  `OUT` and the outcome sit in a 2px ink box on `raised`.
 - **Passes.** A lens that loops is read by scrolling on. Pass 1 is every step of the lens,
   unheaded. A pass is one run of the lens: the payload starts the next each time it comes
   round a loop's hop back. Each later pass opens on an ink band, `↺ pass 2 · <loop hop
