@@ -20,9 +20,9 @@ import {
   type Round,
   type Study,
 } from '../lib/paths.ts'
-import { TARGETS, targetFrom } from '../publish/index.ts'
+import { TARGETS, targetFrom } from '@tiniestfox/kit/publish/targets'
 import { repoName, shotKeyFor } from '../publish/naming.ts'
-import type { Target } from '../publish/target.ts'
+import type { Target } from '@tiniestfox/kit/publish/target'
 import { startServer } from '../vite/server.ts'
 import { bucketFrom } from './bucket.ts'
 import { launch, watchPage } from './manifest.ts'

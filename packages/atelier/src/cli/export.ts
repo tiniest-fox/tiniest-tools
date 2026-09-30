@@ -12,7 +12,7 @@ import {
   type Round,
   type Study,
 } from '../lib/paths.ts'
-import { TARGETS, targetFrom } from '../publish/index.ts'
+import { TARGETS, targetFrom } from '@tiniestfox/kit/publish/targets'
 import { keyFor, repoName } from '../publish/naming.ts'
 import { bundleDesign, bundleGallery } from '../vite/bundle.ts'
 import { REMOTE_ASSETS } from '../vite/plugin.ts'
@@ -253,7 +253,7 @@ function passwordFrom(flag: FlagValue | FlagValue[] | undefined): string | null 
  * **`.exports/` is ignored even though `.atelier/` is committed**, and it is the
  * clearest case for that split: an export is a build of a round, rebuilt whenever
  * anyone asks, at three-quarters of a megabyte a time. A *sealed* one is worth
- * naming separately, because committing it looks clever and is not — `seal.ts`
+ * naming separately, because committing it looks clever and is not — the kit's `seal.ts`
  * sizes its defence for a review window, and git history has no window.
  *
  * `init` never deletes it: that command prunes inside the skill and the shipped

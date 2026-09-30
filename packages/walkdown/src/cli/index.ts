@@ -4,6 +4,7 @@ import { build } from './build.ts'
 import { check } from './check.ts'
 import { hunks } from './hunks.ts'
 import { init, refreshSkill } from './init.ts'
+import { publish } from './publish.ts'
 import { read } from './read.ts'
 import { reference } from './reference.ts'
 
@@ -49,6 +50,17 @@ export const WALKDOWN: Tool = {
           usage: 'build <record> --repo <dir> --out <file.html>',
           says: [
             'one self-contained page of the record, opened from disk with no network. Refuses a record check --repo refuses',
+          ],
+        },
+      ],
+    },
+    publish: {
+      run: publish,
+      forms: [
+        {
+          usage: 'publish <record> --repo <dir> [--unsealed] [--bucket <name>] [--out <file.html>]',
+          says: [
+            "build the page and put it on Cloudflare R2 through wrangler, at <repo>/<pr number>.html in walkdown-exports--<owner>, and print its link. Sealed by default: it opens with the merged commit's full SHA. --unsealed publishes the page build writes. With no git remote, --bucket names the bucket",
           ],
         },
       ],

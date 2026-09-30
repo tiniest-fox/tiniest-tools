@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { filesUnder, syncSkill, syncTree } from '@tiniestfox/kit/skill'
 import { isObject } from '@tiniestfox/kit/json'
-import { git } from '../lib/git.ts'
+import { git } from '@tiniestfox/kit/git'
 import { atelierDir, DIR, PROOF, TEMPLATES } from '../lib/paths.ts'
 
 const HOUSE = 'HOUSE.md'
@@ -22,7 +22,7 @@ const HOUSE = 'HOUSE.md'
  * decision. `.exports/` is the same argument at three-quarters of a megabyte a
  * round: a build of a round, rebuilt whenever anyone asks. A *sealed* export is
  * the one worth naming twice, because committing one looks clever and is not —
- * `seal.ts` sizes its defence for a review window, and git history has no
+ * the kit's `seal.ts` sizes its defence for a review window, and git history has no
  * window. `.cache/` is the dev server's.
  *
  * `.log` is a record of which commands and flags actually got reached for. Ignored

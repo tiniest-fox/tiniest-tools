@@ -1,9 +1,10 @@
-// The Node side of the kit. `src/dom.ts` and the UI section's components run in a browser,
-// so they are checked by `tsconfig.dom.json` under the DOM lib and kept out of here, where a
-// browser API that typechecks is a crash. The UI section's `.ts` is pure and is checked by
-// both: a tool's build script reads it in Node as well as a page in a browser.
+// The Node side of the kit. `src/dom.ts`, the sealed page's gate and the UI section's
+// components run in a browser, so they are checked by `tsconfig.dom.json` under the DOM lib
+// and kept out of here, where a browser API that typechecks is a crash. The rest of the UI
+// section's `.ts` is pure and is checked by both: a tool's build script reads it in Node as
+// well as a page in a browser.
 {
   "extends": "./tsconfig.base.json",
   "include": ["bin", "src", "test"],
-  "exclude": ["src/dom.ts", "src/ui/**/*.tsx"]
+  "exclude": ["src/dom.ts", "src/ui/gate.ts", "src/ui/**/*.tsx"]
 }

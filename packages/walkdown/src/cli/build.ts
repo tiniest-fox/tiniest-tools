@@ -1,7 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { hunksOf } from '../git/hunks.ts'
-import { embedImages, namedHunks, PAGE_ASSETS, readAssets, renderPage } from '../html/page.ts'
+import {
+  embedImages,
+  namedHunks,
+  PAGE_ASSETS,
+  type PageAssets,
+  readAssets,
+  renderPage,
+} from '../html/page.ts'
 import { syntaxOf } from '../html/syntax.ts'
 import { asString, parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
@@ -21,12 +28,21 @@ export interface BuildOptions {
   readonly assets?: string
 }
 
+/** What a page is made of: the record as it embeds, and the bundle it is drawn by. */
+export interface Prepared {
+  readonly embedded: Embedded
+  readonly bundle: PageAssets
+}
+
 /**
- * Checks the record as `check --repo` does and writes the page, or writes nothing. The
- * bundled page is read before anything else, so a missing bundle costs no git call.
- * Returns what the page embeds, so `audit` walks the view the page draws.
+ * Checks the record as `check --repo` does and gathers what its page embeds, or throws.
+ * The bundled page is read before anything else, so a missing bundle costs no git call.
  */
-export function buildPage({ record, repo, out, assets = PAGE_ASSETS }: BuildOptions): Embedded {
+export function preparePage({
+  record,
+  repo,
+  assets = PAGE_ASSETS,
+}: Omit<BuildOptions, 'out'>): Prepared {
   const bundle = readAssets(assets)
   const checked = checkRecord(path.resolve(record))
   const commit = checked.ok ? hunksOf(path.resolve(repo), checked.record.commit) : null
@@ -47,10 +63,23 @@ export function buildPage({ record, repo, out, assets = PAGE_ASSETS }: BuildOpti
     files: [...new Set(commit.hunks.map((h) => h.file))],
     syntax: syntaxOf(hunks),
   }
-  const html = renderPage(embedded, bundle)
+  return { embedded, bundle }
+}
+
+/** Writes a page, saying where and how large. */
+export function writePage(out: string, html: string): void {
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true })
   fs.writeFileSync(out, html)
   console.log(formatReport([`${out}: ${Math.round(Buffer.byteLength(html) / 1024)} KB`]))
+}
+
+/**
+ * Checks the record and writes the page, or writes nothing. Returns what the page embeds,
+ * so `audit` walks the view the page draws.
+ */
+export function buildPage({ out, ...options }: BuildOptions): Embedded {
+  const { embedded, bundle } = preparePage(options)
+  writePage(out, renderPage(embedded, bundle))
   return embedded
 }
 

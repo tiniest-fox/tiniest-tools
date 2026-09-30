@@ -689,6 +689,9 @@ function filesView(record: Walkdown, changed: readonly string[] | undefined): Fi
 }
 
 const PR_NUMBER = /\/(?:pull|pulls|merge_requests)\/(\d+)(?:[/?#]|$)/
+
+/** The pull request's number, from its link, or null for a link that carries none. */
+export const prNumberOf = (pr: string): string | null => PR_NUMBER.exec(pr)?.[1] ?? null
 const GITHUB_PR = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+/
 
 /*
@@ -702,11 +705,11 @@ function headerOf(record: HeaderFields): Header | null {
   const { pr, motivation, before, after } = record
   if (pr === undefined || motivation === undefined || before === undefined || after === undefined)
     return null
-  const number = PR_NUMBER.exec(pr)?.[1]
+  const number = prNumberOf(pr)
   const repo = GITHUB_PR.exec(pr)?.[1]
   return {
     change: record.change === undefined ? null : CHANGE_WORD[record.change],
-    pr: { url: pr, label: number === undefined ? pr.replace(/^https?:\/\//, '') : `#${number}` },
+    pr: { url: pr, label: number === null ? pr.replace(/^https?:\/\//, '') : `#${number}` },
     commit: {
       sha: record.commit,
       short: record.commit.slice(0, 7),
