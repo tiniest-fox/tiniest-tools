@@ -607,7 +607,7 @@ export interface Offset {
  * drawn smaller rather than panned: panning follows the step being read, so the branches
  * beside it are off the edge exactly when the reader wants to see where the fork goes.
  * Scaled down, the map is the tree's shape, and the reading column beside it carries the
- * words; opened out, it is full size again. The shape still reads at 0.4, where a
+ * words; opened out, it fits the whole window, full size unless wider still. The shape still reads at 0.4, where a
  * four-way fork of plain stations fits the 420px window. A map wider still pans at 0.4.
  */
 export const LEAST_FIT = 0.4
