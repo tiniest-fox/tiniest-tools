@@ -34,8 +34,8 @@
   width: var(--tweaks-w);
   flex: none;
   min-height: 0;
-  background: var(--panel);
-  border: var(--rule) solid var(--line);
+  background: var(--tf-color-raised);
+  border: var(--rule) solid var(--tf-color-rule);
   pointer-events: auto;
 }
 
@@ -97,7 +97,7 @@
   justify-content: flex-end;
   gap: var(--space-2);
   padding: var(--space-6) var(--space-6) 0;
-  background: var(--sunk);
+  background: var(--tf-color-sunk);
 }
 
 .at-panel__edge,
@@ -106,22 +106,22 @@
   padding: var(--space-4);
   border: 0;
   background: none;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   cursor: pointer;
 }
 
 .at-panel__edge:hover,
 .at-panel__close:hover {
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 /* The edge the card is already on: filled, so the pair reads as a position rather
    than as two buttons that do the same thing. */
 .at-panel__edge[data-here] {
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
-.at-panel__edge[data-edge='left'] .at-glyph {
+.at-panel__edge[data-edge='left'] .tf-icon {
   transform: scaleX(-1);
 }
 
@@ -129,8 +129,8 @@
 
 .at-panel__tabs {
   display: flex;
-  background: var(--sunk);
-  border-bottom: var(--rule) solid var(--line);
+  background: var(--tf-color-sunk);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-panel__tab {
@@ -147,30 +147,30 @@
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   background: none;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   cursor: pointer;
 }
 
 .at-panel__tab:hover {
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }
 
 .at-panel__tab[aria-selected='true'] {
-  background: var(--panel);
-  border-bottom-color: var(--accent);
-  color: var(--ink);
+  background: var(--tf-color-raised);
+  border-bottom-color: var(--tf-color-accent);
+  color: var(--tf-color-ink);
 }
 
 /* What is waiting behind the tab you are not on — the only reason to look at the
    strip while you are working in the other one. */
 .at-panel__count {
   padding: 0 var(--space-4);
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
   font-size: var(--text-2xs);
 }
 
@@ -182,7 +182,7 @@
    have. Without this the card's top reads as a floating grey band. */
 .at-panel__dock:last-of-type {
   padding-bottom: var(--space-6);
-  border-bottom: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-panel__body {

@@ -2,8 +2,8 @@
  * The specimen sheet — what focus renders for anything that is not a page.
  * Imported by Specimens.tsx.
  *
- * Same materials as the focus stage, N times: `.at-canvas` is `--bg`, a design
- * sits on `--frame-bg` with `--line` and `--shadow-card`, and the gutter between
+ * Same materials as the focus stage, N times: `.at-canvas` is `--tf-color-ground`, a
+ * design sits on `--frame-bg` with `--tf-color-rule` and `--shadow-card`, and the gutter between
  * them is `--stage-inset`. That is already an artboard for one design; a sheet is
  * the same one repeated, which is why there is no new visual language here.
  */
@@ -108,11 +108,11 @@
   padding: 0;
   border: 0;
   background: none;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   cursor: pointer;
   opacity: 0;
   transition: opacity 120ms ease;
@@ -124,7 +124,7 @@
 }
 
 .at-sheet__take:hover {
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 /* Nothing reserved: the band holds it. */
@@ -165,6 +165,6 @@
   align-self: start;
   margin-bottom: var(--space-40);
   background: var(--frame-bg);
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   box-shadow: var(--shadow-card);
 }

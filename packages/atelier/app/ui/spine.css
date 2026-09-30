@@ -27,8 +27,8 @@
   align-items: stretch;
   gap: 2px;
   padding: var(--space-8) var(--spine-pad);
-  border-right: var(--rule) solid var(--line);
-  background: var(--panel);
+  border-right: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
 }
 
 /* Standing where the wordmark cell's mark stood, so the one fixed point on the
@@ -47,7 +47,7 @@
 
 /* The item's own hover pair, so both kinds of destination invite the same way. */
 a.at-spine__mark:hover {
-  background: var(--sunk);
+  background: var(--tf-color-sunk);
 }
 
 /* `width: 100%` rather than relying on the column's `align-items: stretch`: the
@@ -65,26 +65,26 @@ a.at-spine__mark:hover {
   border: 0;
   border-radius: 3px;
   background: none;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
   font: inherit;
   place-items: center;
 }
 
 .at-spine__item:hover {
-  background: var(--sunk);
-  color: var(--ink);
+  background: var(--tf-color-sunk);
+  color: var(--tf-color-ink);
 }
 
 /* The same pair the cells use, so a lit destination reads the same whether it is
    in this column or the strip. */
 .at-spine__item[data-on] {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
 }
 
 .at-spine__item[data-on]:hover {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
 }
 
 /*
@@ -104,10 +104,10 @@ a.at-spine__mark:hover {
   right: 1px;
   min-width: 14px;
   padding: 0 3px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-family: var(--mono);
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   line-height: 14px;
   text-align: center;
@@ -117,8 +117,8 @@ a.at-spine__mark:hover {
    Without this the badge is accent on accent and the number disappears exactly
    when you are standing on the screen it counts. */
 .at-spine__item[data-on] .at-spine__count {
-  background: var(--accent-ink);
-  color: var(--accent);
+  background: var(--tf-color-on-accent);
+  color: var(--tf-color-accent);
 }
 
 /* Pushes the checkout to the foot of the column. */
@@ -170,6 +170,6 @@ a.at-spine__mark:hover {
    */
   left: calc(100% + var(--spine-pad) + var(--rule));
   min-width: 0;
-  border-top: var(--rule) solid var(--line);
+  border-top: var(--rule) solid var(--tf-color-rule);
   border-left: 0;
 }

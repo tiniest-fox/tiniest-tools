@@ -15,13 +15,13 @@
   display: flex;
   align-items: stretch;
   height: 36px;
-  background: var(--panel);
+  background: var(--tf-color-raised);
   /*
    * Bottom, not top — matching `.at-tabs`. The header already closes itself, so a rule
    * above this one doubled it, and the edge that was missing was the one under the rail
    * on a focus screen where nothing else draws it.
    */
-  border-bottom: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
   font-size: var(--text-sm);
 }
 
@@ -37,12 +37,12 @@
   display: flex;
   align-items: center;
   padding: 0 var(--space-20);
-  border-right: var(--rule) solid var(--line);
-  font-family: var(--mono);
+  border-right: var(--rule) solid var(--tf-color-rule);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   white-space: nowrap;
 }
 
@@ -59,7 +59,7 @@
   min-width: 80px;
   padding: 0 18px;
   font: inherit;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
   background: none;
   border: 0;
 }
@@ -70,7 +70,7 @@
 
 /* Where you are: the one segment that is not dimmed, and not a link. */
 .at-trail__crumb[data-on] {
-  color: var(--ink);
+  color: var(--tf-color-ink);
   font-weight: 600;
 }
 
@@ -91,7 +91,7 @@
   position: absolute;
   inset: 0 -8px;
   opacity: 0;
-  background: var(--sunk);
+  background: var(--tf-color-sunk);
   clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%);
 }
 
@@ -112,7 +112,7 @@
 
 .at-trail__crumb[data-link]:hover,
 .at-trail__crumb[data-link]:focus-visible {
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 /*
@@ -138,7 +138,7 @@
   left: 0;
   width: var(--rule);
   height: 50%;
-  background: var(--line);
+  background: var(--tf-color-rule);
 }
 
 .at-trail__div::before {

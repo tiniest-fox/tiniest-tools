@@ -11,7 +11,7 @@
  * Settled in `.atelier/2026-07/tweak-inputs/v1/enum.tsx`.
  */
 
-import { Chevron } from '../Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import { LIST_MAX, Menu, focusIndex, optionKeys } from './Options'
 
 type Props = {
@@ -108,7 +108,7 @@ function Select({ names, value, onChange, open, onToggle, unset }: Props) {
         <span className="at-select__value" data-empty={!value || undefined}>
           {on === UNSET ? UNSET_LABEL : value || 'choose…'}
         </span>
-        <Chevron />
+        <Icon name="dropdown" size={9} />
       </button>
 
       {open && (

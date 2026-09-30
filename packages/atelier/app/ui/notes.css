@@ -19,7 +19,7 @@
   align-items: center;
   gap: var(--space-6);
   padding: var(--space-10);
-  border-bottom: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
 }
 
 /* Which round the list belongs to. Quiet, and in the mono the chrome uses for the
@@ -30,10 +30,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
   font-weight: 400;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-notes__icon {
@@ -41,12 +41,12 @@
   padding: var(--space-2);
   border: 0;
   background: none;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   cursor: pointer;
 }
 
 .at-notes__icon:hover {
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 .at-notes__list {
@@ -60,7 +60,7 @@
   align-items: flex-start;
   gap: var(--space-8);
   padding: var(--space-10);
-  border-bottom: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
 }
 
 /* The pass, tinted so the two halves of the list are told apart by looking rather
@@ -88,7 +88,7 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
   font-size: var(--text-sm);
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 .at-notes__anchor {
@@ -98,12 +98,12 @@
   gap: 0 var(--space-6);
   margin-top: var(--space-2);
   font-size: var(--text-xs);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-notes__anchor code {
-  font-family: var(--mono);
-  color: var(--ink-dim);
+  font-family: var(--tf-font-mono);
+  color: var(--tf-color-muted);
 }
 
 .at-notes__quote {
@@ -125,13 +125,13 @@
   height: 14px;
   margin-top: 2px;
   padding: 0;
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   background: transparent;
   cursor: pointer;
 }
 
 .at-notes__tick:hover {
-  border-color: var(--accent);
+  border-color: var(--tf-color-accent);
 }
 
 /* Inert in an export, and it has to look it. The square is a `span` there rather
@@ -145,8 +145,8 @@ span.at-notes__tick {
 
 .at-notes__tick[aria-pressed='true'],
 .at-notes__tick[data-frozen] {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--tf-color-accent);
+  background: var(--tf-color-accent);
 }
 
 /* Not a tick mark: the fill is the state, and a glyph at 14px reads as noise beside
@@ -158,7 +158,7 @@ span.at-notes__tick {
   width: 4px;
   height: 8px;
   margin: 0 auto;
-  border: solid var(--accent-ink);
+  border: solid var(--tf-color-on-accent);
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-1px) rotate(45deg);
 }
@@ -171,13 +171,13 @@ span.at-notes__tick {
   height: 6px;
   margin: 6px 4px 0;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--tf-color-accent);
 }
 
 .at-notes__orphan {
   margin-top: var(--space-2);
   font-size: var(--text-xs);
-  color: var(--warn);
+  color: var(--tf-color-warn-text);
 }
 
 .at-notes__draft {
@@ -185,23 +185,23 @@ span.at-notes__tick {
   flex-direction: column-reverse;
   gap: var(--space-4);
   padding: var(--space-10);
-  border-bottom: 2px solid var(--accent);
+  border-bottom: 2px solid var(--tf-color-accent);
   background: var(--wash);
 }
 
 .at-notes__field {
   width: 100%;
   padding: var(--space-6);
-  border: var(--rule) solid var(--line);
-  border-radius: var(--radius-field);
-  background: var(--panel);
+  border: var(--rule) solid var(--tf-color-rule);
+  border-radius: var(--tf-radius-field);
+  background: var(--tf-color-raised);
   font: inherit;
   font-size: var(--text-sm);
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 .at-notes__field:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--tf-color-accent);
   outline-offset: -1px;
 }
 
@@ -213,7 +213,7 @@ span.at-notes__tick {
   align-items: center;
   gap: var(--space-8);
   padding: var(--space-12);
-  border-top: var(--rule) solid var(--line);
+  border-top: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-notes__verbs {
@@ -231,17 +231,17 @@ span.at-notes__tick {
   width: 100%;
   padding: var(--space-8) var(--space-10);
   border: 0;
-  border-bottom: var(--rule) solid var(--line);
-  background: var(--sunk);
-  font-family: var(--mono);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-sunk);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   text-align: left;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   cursor: pointer;
 }
 
 .at-notes__done:hover {
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }
 
 /* Dimming is what dealt-with looks like everywhere here. It is the wrong signal for
@@ -249,7 +249,7 @@ span.at-notes__tick {
 .at-notes__row--done {
   display: block;
   padding: var(--space-10);
-  border-bottom: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
   opacity: 0.5;
 }
 
@@ -261,7 +261,7 @@ span.at-notes__tick {
 
 .at-notes__by {
   margin-top: var(--space-2);
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }

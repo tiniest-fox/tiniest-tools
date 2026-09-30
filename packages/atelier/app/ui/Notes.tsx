@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { exported } from '../lib/exported'
 import type { Note } from '../lib/notes'
 import type { PinRead } from '../lib/pin'
-import { Glyph } from './Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import './notes.css'
 
 /**
@@ -127,7 +127,7 @@ export function Notes({
               onClick={() => onDrop(one.key)}
               title="Drop this pin"
             >
-              <Glyph name="close" size={10} />
+              <Icon name="close" size={10} />
             </button>
           </div>
         ))}

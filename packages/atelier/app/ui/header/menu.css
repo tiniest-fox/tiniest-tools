@@ -29,9 +29,9 @@
      menu never comes out narrower than the thing that opened it. What stops a
      branch name setting that width is --menu-name, on the label itself. */
   min-width: 100%;
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   border-top: 0;
-  background: var(--panel);
+  background: var(--tf-color-raised);
   box-shadow: var(--shadow-menu);
 }
 
@@ -42,13 +42,13 @@
   width: 100%;
   padding: var(--space-10) var(--space-16);
   border: 0;
-  border-bottom: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
   background: none;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
   letter-spacing: var(--track);
   text-transform: uppercase;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
   text-align: left;
   white-space: nowrap;
   /* A row is a link when it leads out of this gallery, and it has to read as
@@ -62,12 +62,12 @@
 }
 
 .at-menu__item:hover:not(:disabled) {
-  background: var(--sunk);
-  color: var(--ink);
+  background: var(--tf-color-sunk);
+  color: var(--tf-color-ink);
 }
 
 .at-menu__item[data-on] {
-  color: var(--ink);
+  color: var(--tf-color-ink);
   font-weight: 600;
 }
 
@@ -80,7 +80,7 @@
 .at-menu__tick {
   flex: 0 0 auto;
   width: var(--space-10);
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 /*
@@ -109,18 +109,18 @@
   flex: 0 0 auto;
   margin-left: auto;
   padding-left: var(--space-16);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-menu__item[data-on] .at-menu__note,
 .at-menu__item:hover:not(:disabled) .at-menu__note {
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }
 
 /* Named by shape, not emphasised — the label is still what you read. */
-.at-menu__item .at-glyph {
+.at-menu__item .tf-icon {
   flex: 0 0 auto;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /*
@@ -140,12 +140,12 @@
   flex: 0 0 auto;
   margin-left: auto;
   padding-left: var(--space-12);
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }
 
 /* Overriding the rule above, which greys every glyph in a row: this one is not
    naming the choice, it is the thing being counted. */
-.at-menu__tag .at-glyph {
+.at-menu__tag .tf-icon {
   color: inherit;
 }
 

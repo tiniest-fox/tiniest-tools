@@ -1,6 +1,8 @@
 import { webcrypto } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { phrase } from '../lib/phrase.ts'
+import { ATELIER } from '../lib/theme.ts'
+import { tokensFor } from '@tiniestfox/kit/ui/theme'
 import { MARK_HALF, MARK_PATH, MARK_RIGHT } from './mark.ts'
 
 /**
@@ -137,31 +139,37 @@ export async function seal(html: string, password: string): Promise<string> {
  * the word at 0.552 of it and 0.4 of a gap, which are the header's own
  * proportions held as ratios so the lockup scales without drifting.
  *
+ * The colours are the chrome's own, read from atelier's config through the kit, so
+ * the gate cannot drift from the gallery it opens onto.
+ *
  * Two things here are not the chrome's. The dark `--danger` is lifted, because
- * `chrome.css` never re-solves it and #b3261e is 2.84:1 on the dark ground. And
+ * the chrome never re-solves it and #b3261e is 2.84:1 on the dark ground. And
  * the field takes a 6px corner rather than `--radius-field`'s 2px, which is the
  * one value the saved round moved off its default. The button stays square: the
  * chrome puts no radius on a button anywhere.
  */
+const LIGHT = tokensFor(ATELIER, 'light')
+const DARK = tokensFor(ATELIER, 'dark')
+
 const LOOK = `<style>
       :root {
         color-scheme: light dark;
-        --bg: #f7f6f3; --sunk: #efeee9; --line: #dcdad3;
-        --ink: #1f1e1b; --ink-dim: #5f5d56;
-        --accent: #6d2f56; --accent-hover: #501f3e; --accent-ink: #ffffff;
-        --danger: #b3261e;
-        --mark-solid: #6d2f56; --mark-tint: #c9a1b4;
+        --bg: ${LIGHT.ground}; --sunk: ${LIGHT.sunk}; --line: ${LIGHT.rule};
+        --ink: ${LIGHT.ink}; --ink-dim: ${LIGHT.muted};
+        --accent: ${LIGHT.accent}; --accent-hover: ${LIGHT.accentHover}; --accent-ink: ${LIGHT.onAccent};
+        --danger: ${LIGHT.additions['danger']};
+        --mark-solid: ${LIGHT.accent}; --mark-tint: ${LIGHT.additions['mark-tint']};
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #131312; --sunk: #211f1d; --line: #2e2d2a;
-          --ink: #ecebe5; --ink-dim: #9c988f;
-          --accent: #a9548a; --accent-hover: #c26ea2; --accent-ink: #16100f;
+          --bg: ${DARK.ground}; --sunk: ${DARK.sunk}; --line: ${DARK.rule};
+          --ink: ${DARK.ink}; --ink-dim: ${DARK.muted};
+          --accent: ${DARK.accent}; --accent-hover: ${DARK.accentHover}; --accent-ink: ${DARK.onAccent};
           /* Lifted. The chrome's own danger is under 3:1 on this ground. */
           --danger: #e4776a;
           /* The mark re-solves both halves on a dark ground rather than
              recolouring one: the solid half becomes the page's ink. */
-          --mark-solid: #ecebe5; --mark-tint: #b89aab;
+          --mark-solid: ${DARK.ink}; --mark-tint: ${DARK.additions['mark-tint']};
         }
       }
       * { box-sizing: border-box }

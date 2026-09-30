@@ -1,8 +1,9 @@
-import { Glyph, Mark } from './Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
+import { Mark } from './Glyph'
 import { Dropdown } from './header/Dropdown'
 import { exported } from '../lib/exported'
 import { useMenu } from '../lib/useMenu'
-import type { GlyphName } from './Glyph'
+import type { IconName } from '@tiniestfox/kit/ui/icons'
 import type { MenuOption } from './header/Cell'
 import './spine.css'
 
@@ -206,7 +207,7 @@ export function Spine({
       {worktrees.length > 1 && (
         <div className="at-spine__slot">
           <Item
-            icon="branch"
+            icon="worktree"
             name={worktreeLabel}
             hint="This checkout"
             on={menu.open === 'worktree'}
@@ -248,7 +249,7 @@ function Item({
   count,
   onClick,
 }: {
-  icon: GlyphName
+  icon: IconName
   name: string
   hint: string
   on?: boolean
@@ -266,7 +267,7 @@ function Item({
       aria-pressed={Boolean(on)}
       onClick={onClick}
     >
-      <Glyph name={icon} size={15} />
+      <Icon name={icon} size={15} />
       {count !== undefined && <span className="at-spine__count">{count}</span>}
     </button>
   )

@@ -5,6 +5,8 @@ import { packageRoot } from '@tiniestfox/kit/paths'
 export const PKG_ROOT = packageRoot(import.meta.url)
 export const APP_ROOT = path.join(PKG_ROOT, 'app')
 export const TEMPLATES = path.join(PKG_ROOT, 'templates')
+/** The chrome's base stylesheet, which the Vite plugin serves with the theme appended. */
+export const CHROME_CSS = path.join(APP_ROOT, 'chrome.css')
 
 /**
  * Where `app/` finds `@tiniestfox/kit`, which Vite resolves through an alias because `app/`

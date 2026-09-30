@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Glyph } from './Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import './panel.css'
 
 export type Side = 'left' | 'right'
@@ -69,7 +69,7 @@ export function Panel({
         aria-label={label}
         onClick={() => onDock({ side: at, mode: next })}
       >
-        <Glyph name={next === 'detached' ? 'float' : 'dock'} size={13} />
+        <Icon name={next === 'detached' ? 'float' : 'dock'} size={13} />
       </button>
     )
   }
@@ -85,7 +85,7 @@ export function Panel({
           aria-label="Close panel"
           onClick={onClose}
         >
-          <Glyph name="close" size={13} />
+          <Icon name="close" size={13} />
         </button>
       </div>
 

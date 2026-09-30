@@ -28,7 +28,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { colorSwatch, colorValue, type ColorOptions } from '../../lib/controls'
-import { Chevron } from '../Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import { LIST_MAX, Menu, focusIndex, optionKeys } from './Options'
 
 type Token = { name: string; swatch: string; value: string }
@@ -421,9 +421,15 @@ function Select({
   return (
     <div className="at-select" data-open={open || undefined}>
       {unset?.on === true ? (
-        <NoneRow trigger extra={<Chevron />} onSelect={onToggle} />
+        <NoneRow trigger extra={<Icon name="dropdown" size={9} />} onSelect={onToggle} />
       ) : (
-        <TokenRow token={current} on={false} trigger onClick={onToggle} extra={<Chevron />} />
+        <TokenRow
+          token={current}
+          on={false}
+          trigger
+          onClick={onToggle}
+          extra={<Icon name="dropdown" size={9} />}
+        />
       )}
       {open && (
         <Menu>
@@ -539,9 +545,15 @@ function EscapeSelect({
   return (
     <div className="at-select" data-open={open || undefined}>
       {off ? (
-        <NoneRow trigger extra={<Chevron />} onSelect={onToggle} />
+        <NoneRow trigger extra={<Icon name="dropdown" size={9} />} onSelect={onToggle} />
       ) : (
-        <TokenRow token={current} on={false} trigger onClick={onToggle} extra={<Chevron />} />
+        <TokenRow
+          token={current}
+          on={false}
+          trigger
+          onClick={onToggle}
+          extra={<Icon name="dropdown" size={9} />}
+        />
       )}
       {open && (
         <Menu>
