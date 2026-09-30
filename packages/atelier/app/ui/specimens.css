@@ -2,8 +2,8 @@
  * The specimen sheet — what focus renders for anything that is not a page.
  * Imported by Specimens.tsx.
  *
- * Same materials as the focus stage, N times: `.at-canvas` is `--bg`, a design
- * sits on `--frame-bg` with `--line` and `--shadow-card`, and the gutter between
+ * Same materials as the focus stage, N times: `.at-canvas` is `--tf-color-ground`, a
+ * design sits on `--frame-bg` with `--tf-color-rule` and `--shadow-card`, and the gutter between
  * them is `--stage-inset`. That is already an artboard for one design; a sheet is
  * the same one repeated, which is why there is no new visual language here.
  */

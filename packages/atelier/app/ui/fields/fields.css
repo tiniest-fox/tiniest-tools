@@ -570,7 +570,8 @@
 /*
  * Full ink on the accent, never the accent at 40%: the square sits outside the dimming
  * below, because the one thing that must stay legible while a row is quiet cannot be
- * inside the quieting. `--accent-ink` exists for this and flips in dark mode.
+ * inside the quieting. `--tf-color-on-accent` exists for this: the kit solves it against the
+ * accent in each scheme.
  */
 .at-void[data-on] {
   color: var(--tf-color-on-accent);
