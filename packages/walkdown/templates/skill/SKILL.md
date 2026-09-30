@@ -39,9 +39,19 @@ what someone who had been hands-on would know.
   record with many figures shows off the format rather than explaining the change: the
   reader cannot tell which one matters. Lenses, payloads, spans and the rest stay unused
   unless the explanation needs them. Past three, each figure has to earn its place.
+- **One complication to a flow, two at most.** Forks, loops, spans, lenses, payloads and
+  step code each make a flow harder to read, and a flow carrying several at once becomes
+  near indecipherable, however right each one is. This is best practice, not a rule:
+  `check` warns about a flow with more than two, counting each kind once, and the record
+  still builds. Move the rest to a supporting claim's flow, a step's own page or an
+  annotated snippet.
+- **Code as an annotated snippet.** Wherever code is a key part of a claim, show it as a
+  `snippet` with claims beside the lines that do the work, rather than as a flow's step
+  code or in prose.
 - **The telling figure goes on the top page.** One figure explains the change better
-  than any other, often a flow with `before` and `after` lenses. It goes in full in the
-  central claim's body, so it is on the first screen with nothing to click. The header
+  than any other, often a flow with `before` and `after` lenses. A flow there is
+  explanatory, high level and easy to parse: the shape of the change, with the detail left
+  to the pages below. It goes in full in the central claim's body, so it is on the first screen with nothing to click. The header
   already carries the motivation and a sentence each of before and after, as a pull
   request does, so the body is for what goes deeper.
 - **Lists as lists.** Where a paragraph lists things, such as the surfaces a change
@@ -118,7 +128,8 @@ are easier to agree as a picture.
   picks it above the flow. Where a fork rejoins and the case took one side, give the lens
   its `hops` too, or a payload, whose stages say which hops it took. A payload is the data that case carries, stage by stage, in a
   YAML file beside the claim that the lens names; the page diffs each stage against the
-  one before it. Under a lens the page draws only that lens's steps, each with its stage
+  one before it. Lenses and payloads each count toward a flow's two complications, so a
+  flow that forks and takes lenses has no room for a payload. Under a lens the page draws only that lens's steps, each with its stage
   under its row, so a step one case never reaches belongs to another lens. Keep a stage
   at every lit step the payload passes, a second pass round a loop included: the reader
   scrolls on into it.
@@ -176,7 +187,7 @@ the date stays out of it.
 ### 4. Draft and check
 
 Write the record, then run `walkdown check <record> --repo <dir>`. Fix every error; each
-is named by file and line. `check` also warns about hunks no claim names. Leaving
+is named by file and line. `check` also warns about hunks no claim names, and about a flow that carries more than two complications. Leaving
 mechanical hunks unnamed is fine: lockfiles, generated files, formatting churn. Any other
 unnamed hunk is a part of the change the record does not account for.
 
