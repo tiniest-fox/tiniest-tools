@@ -22,12 +22,12 @@
   flex-direction: column;
   width: 380px;
   max-width: calc(100vw - var(--spine-w) - var(--space-16));
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   border-top: 0;
-  background: var(--panel);
+  background: var(--tf-color-raised);
   box-shadow: var(--shadow-menu);
-  color: var(--ink);
-  font-family: var(--font);
+  color: var(--tf-color-ink);
+  font-family: var(--tf-font-serif);
   font-size: var(--ui-size);
   text-align: left;
   white-space: normal;
@@ -38,7 +38,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-12) var(--space-16);
-  border-bottom: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-export__head b {
@@ -48,29 +48,30 @@
 }
 
 .at-export__head small {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   overflow-wrap: anywhere;
 }
 
 .at-export__kicker,
 .at-export__label {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
-/* A failure leads with --warn rather than --danger, which is never re-solved
-   for dark — see the export-gate round's notes. */
+/* A failure leads with the warning rather than --tf-color-danger, which is never
+   re-solved for dark — see the export-gate round's notes. The warning is the shared
+   risk hue, whose text shade is solved per scheme. */
 .at-export__kicker[data-tone='warn'] {
-  color: var(--warn);
+  color: var(--tf-color-warn-text);
 }
 
 .at-export__kicker[data-tone='done'] {
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 .at-export__section {
@@ -79,7 +80,7 @@
   gap: var(--space-12);
   min-width: 0;
   padding: var(--space-12) var(--space-16);
-  border-bottom: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-export__field {
@@ -91,31 +92,31 @@
 .at-export__line,
 .at-export__note {
   margin: 0;
-  font-family: var(--reading);
+  font-family: var(--tf-font-body);
   font-size: var(--text-md);
   line-height: var(--leading);
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }
 
 .at-export__note {
   font-size: var(--text-sm);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-export__line code {
   padding: 0 var(--space-4);
-  background: var(--sunk);
-  font-family: var(--mono);
+  background: var(--tf-color-sunk);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 /* Read-only or tweakable: two halves of one field, the chosen one filled. */
 .at-export__seg {
   display: flex;
   overflow: hidden;
-  border: var(--rule) solid var(--line);
-  border-radius: var(--radius-field);
+  border: var(--rule) solid var(--tf-color-rule);
+  border-radius: var(--tf-radius-field);
 }
 
 .at-export__seg button {
@@ -123,20 +124,20 @@
   padding: var(--space-6) var(--space-8);
   border: 0;
   background: none;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
   letter-spacing: var(--track);
   text-transform: uppercase;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }
 
 .at-export__seg button + button {
-  border-left: var(--rule) solid var(--line);
+  border-left: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-export__seg button[data-on] {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
 }
 
 /* A checkbox with its consequence under it. The whole row is the button. */
@@ -158,14 +159,14 @@
   width: 14px;
   height: 14px;
   margin-top: 1px;
-  border: var(--rule) solid var(--ink-dim);
-  border-radius: var(--radius-field);
-  color: var(--accent-ink);
+  border: var(--rule) solid var(--tf-color-muted);
+  border-radius: var(--tf-radius-field);
+  color: var(--tf-color-on-accent);
 }
 
 .at-export__tick[data-on] .at-export__box {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--tf-color-accent);
+  background: var(--tf-color-accent);
 }
 
 /* Held in place and greyed, with the reason under it staying legible: the
@@ -181,15 +182,15 @@
 
 .at-export__tick-name {
   font-size: var(--text-base);
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 .at-export__tick-note {
   grid-column: 2;
-  font-family: var(--reading);
+  font-family: var(--tf-font-body);
   font-size: var(--text-sm);
   line-height: var(--leading-tight);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   overflow-wrap: anywhere;
 }
 
@@ -238,17 +239,17 @@
 
 .at-export__list small {
   margin-left: auto;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-export__dot {
   flex: none;
   width: var(--dot-size);
   height: var(--dot-size);
-  border-radius: var(--radius-pill);
-  background: var(--accent);
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-color-accent);
 }
 
 .at-export__facts {
@@ -259,23 +260,23 @@
 }
 
 .at-export__facts dt {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-export__facts dd {
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
-  color: var(--ink);
+  color: var(--tf-color-ink);
   overflow-wrap: anywhere;
 }
 
 .at-export__facts dd[data-tone='warn'] {
-  color: var(--warn);
+  color: var(--tf-color-warn-text);
 }
 
 /* The file an export produced, under the head that names what it was for. */
@@ -284,15 +285,15 @@
   align-items: baseline;
   gap: var(--space-8);
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
-  color: var(--ink);
+  color: var(--tf-color-ink);
   overflow-wrap: anywhere;
 }
 
 .at-export__file small {
   margin-left: auto;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /* One moving bar and no stages: the route answers once, when it is done. */
@@ -300,14 +301,14 @@
   position: relative;
   height: 2px;
   overflow: hidden;
-  background: var(--sunk);
+  background: var(--tf-color-sunk);
 }
 
 .at-export__bar::after {
   content: '';
   position: absolute;
   inset: 0 70% 0 0;
-  background: var(--accent);
+  background: var(--tf-color-accent);
   animation: at-export-slide 1.2s ease-in-out infinite;
 }
 
@@ -326,11 +327,11 @@
   align-items: center;
   gap: var(--space-12);
   padding: var(--space-8) var(--space-10);
-  border: var(--rule) solid var(--line);
-  background: var(--sunk);
-  font-family: var(--mono);
+  border: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-sunk);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-base);
-  color: var(--ink);
+  color: var(--tf-color-ink);
   overflow-wrap: anywhere;
 }
 
@@ -350,12 +351,12 @@
 .at-export__error {
   margin: 0;
   padding: var(--space-10) var(--space-12);
-  border-left: 2px solid var(--warn);
-  background: var(--sunk);
-  font-family: var(--mono);
+  border-left: 2px solid var(--tf-color-warn);
+  background: var(--tf-color-warn-tint);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   line-height: var(--leading);
-  color: var(--ink);
+  color: var(--tf-color-ink);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

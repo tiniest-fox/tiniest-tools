@@ -6,7 +6,7 @@ changing anything inside a package, and follow it. This file is what holds every
 
 | package | what it is |
 |---|---|
-| `packages/kit` | what every tool shares: its command line and help, argv, errors, the plain-object guard, data URLs, package root, skill install, browser launch, the in-page measuring both tools stand on (`dom`), and the tsconfig, lint and format configs — reach for it before writing one of those again |
+| `packages/kit` | what every tool shares: its command line and help, argv, errors, the plain-object guard, data URLs, package root, skill install, browser launch, the in-page measuring both tools stand on (`dom`), the UI section every tool's screens are themed from (`ui/`: palette, faces, icons), and the tsconfig, lint and format configs — reach for it before writing one of those again |
 | `packages/atelier` | design harness: an agent writes screen variants, a person tweaks them live |
 | `packages/walkdown` | walks a merged change from its headline down to the hunks it touched |
 
@@ -23,12 +23,23 @@ changing anything inside a package, and follow it. This file is what holds every
   `catalog:`.
 - **Node runs every package's `.ts` directly**, through the workspace links too: Node
   resolves a linked package to its real path under `packages/`, which is outside
-  `node_modules`, so it still strips the types. The kit exports its `src/*.ts` as it is.
+  `node_modules`, so it still strips the types. The kit exports its `src/` files as they are.
 - **The kit is never published.** A tool's `build` runs `kit-vendor`, which compiles the kit
-  into that tool's `dist/kit/` and points `dist/`'s imports at it, so a published tool
-  carries it. The kit is a dev dependency for that reason. atelier's `app/` is compiled by Vite
-  in the host repository, so it reaches the kit through an alias: the kit's source in a
-  checkout, `dist/kit/` in a published package.
+  into that tool's `dist/kit/`, copies its stylesheets and fonts beside it, and points
+  `dist/`'s imports at it, so a published tool carries it. The kit is a dev dependency for
+  that reason. Vendoring finds those files through the kit's `exports`, so every export is a
+  path under `src/`. atelier's `app/` is compiled by Vite in the host repository, so it
+  reaches the kit through an alias: the kit's source in a checkout, `dist/kit/` in a
+  published package.
+- **A tool with a UI themes it from the kit's UI section** (`packages/kit/src/ui/`). It
+  chooses a ground, an accent and an accent serif in a `ToolConfig`, adding only colours the
+  shared palette lacks; the kit derives every shade from that as `--tf-*` properties, which
+  the tool loads beside `ui/base.css` and `ui/fonts.css`. Body and mono faces, the radius and
+  the icon stroke are shared, never config. A colour or face goes through the config, never
+  a value written in the tool; an icon comes by name from `ui/icons`, from Lucide, and is
+  hand-drawn in the tool only where Lucide has nothing. A shared component joins `ui/` with
+  the change that first moves a tool's control onto it. Layout, sizes and where each colour
+  is used stay the tool's own.
 - **Each tool's skill is installed at the root** by `pnpm skills`, so a session started
   here finds it. They are generated and ignored; change a skill in its package's
   `templates/`. The root's `.atelier/` holds studies that belong to no one package; a

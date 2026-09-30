@@ -7,26 +7,26 @@
 .at-grid {
   display: grid;
   grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr));
-  border-top: var(--rule) solid var(--line);
-  border-left: var(--rule) solid var(--line);
+  border-top: var(--rule) solid var(--tf-color-rule);
+  border-left: var(--rule) solid var(--tf-color-rule);
 }
 
 .at-design {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--split);
-  border-right: var(--rule) solid var(--line);
-  border-bottom: var(--rule) solid var(--line);
+  border-right: var(--rule) solid var(--tf-color-rule);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
   background: none;
   text-align: left;
   cursor: pointer;
 }
 
 .at-design:hover {
-  background: var(--panel);
+  background: var(--tf-color-raised);
 }
 
 .at-design[data-on] {
-  background: var(--panel);
+  background: var(--tf-color-raised);
 }
 
 .at-design--ghost {
@@ -51,15 +51,15 @@
 
 .at-design__eyebrow {
   margin-bottom: var(--space-6);
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-design[data-on] .at-design__eyebrow {
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 /* Type for these three is in chrome.css, shared with the specimen sheet's case.
@@ -83,10 +83,10 @@
   gap: var(--space-12);
   margin-top: auto;
   padding-top: var(--space-12);
-  border-top: var(--rule) dashed var(--line);
-  font-family: var(--mono);
+  border-top: var(--rule) dashed var(--tf-color-rule);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /* How many widgets a design produces. A chip rather than a plain word, because
@@ -94,14 +94,14 @@
    below it — but not a button: the cell itself is already the way in. */
 .at-design__set-count {
   padding: 1px var(--space-6);
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   border-radius: 3px;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }
 
 .at-design__preview {
   overflow: hidden;
-  border-left: var(--rule) solid var(--line);
+  border-left: var(--rule) solid var(--tf-color-rule);
   background: var(--frame-bg);
 }
 
@@ -122,7 +122,7 @@
    an exhibit gets smaller, the margin around it does not. */
 .at-design__preview[data-set] {
   padding: var(--space-20);
-  background: var(--bg);
+  background: var(--tf-color-ground);
 }
 
 .at-design__set {
@@ -140,11 +140,11 @@
 }
 
 .at-design__spec figcaption {
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /* One page of paper per widget, and the whole reason this is not the frame's own
@@ -157,7 +157,7 @@
    CSS is one that goes quietly wrong. */
 .at-design__specPaper {
   background: var(--frame-bg);
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   box-shadow: var(--shadow-card);
 }
 
@@ -172,6 +172,6 @@
 
   .at-design__preview {
     border-left: 0;
-    border-top: var(--rule) solid var(--line);
+    border-top: var(--rule) solid var(--tf-color-rule);
   }
 }

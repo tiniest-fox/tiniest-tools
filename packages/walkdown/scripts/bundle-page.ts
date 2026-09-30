@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { FONT_FILES, type FontFile } from '@tiniestfox/kit/ui/fonts'
 import { build } from 'esbuild'
 import { PKG_ROOT } from '../src/lib/paths.ts'
 
@@ -18,37 +20,32 @@ const PAGE = path.join(PKG_ROOT, 'src', 'page')
 const require = createRequire(import.meta.url)
 
 /*
- * The latin subsets, as variable fonts so every weight the page sets is in one file per
- * face. Fraunces keeps its optical-size axis, as the studies drew it. Instrument Sans
- * has an italic because markdown emphasis is set in it; the others never slant.
+ * The faces, each as a woff2 data URL. Instrument Sans and Monaspace Neon are the kit's,
+ * the shared faces, taken as `fonts.css` declares them, subsets and weights included.
+ * Fraunces is walkdown's own serif: the latin subset as a variable font, so every weight
+ * the page sets is one file, keeping the optical-size axis the studies drew.
+ *
+ * `block`, where the kit's stylesheet swaps: every face is already in the file, so there
+ * is nothing to wait for but decoding, and a swap would flash the fallback first.
  */
-const FACES = [
+const FACES: readonly FontFile[] = [
   {
     family: 'Fraunces',
     style: 'normal',
-    file: require.resolve('@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2'),
+    weight: '100 900',
+    unicodeRange: null,
+    url: pathToFileURL(
+      require.resolve('@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2'),
+    ),
   },
-  {
-    family: 'Instrument Sans',
-    style: 'normal',
-    file: require.resolve('@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2'),
-  },
-  {
-    family: 'Instrument Sans',
-    style: 'italic',
-    file: require.resolve('@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-italic.woff2'),
-  },
-  {
-    family: 'JetBrains Mono',
-    style: 'normal',
-    file: require.resolve('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2'),
-  },
+  ...FONT_FILES,
 ]
 
 function fontFaces(): string {
-  return FACES.map(({ family, style, file }) => {
-    const data = fs.readFileSync(file).toString('base64')
-    return `@font-face{font-family:'${family}';font-style:${style};font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,${data}) format('woff2')}`
+  return FACES.map(({ family, style, weight, unicodeRange, url }) => {
+    const data = fs.readFileSync(url).toString('base64')
+    const range = unicodeRange === null ? '' : `;unicode-range:${unicodeRange}`
+    return `@font-face{font-family:'${family}';font-style:${style};font-weight:${weight};font-display:block;src:url(data:font/woff2;base64,${data}) format('woff2')${range}}`
   }).join('\n')
 }
 

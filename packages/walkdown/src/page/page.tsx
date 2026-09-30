@@ -6,7 +6,7 @@ import { FilesPage, GlossaryPage } from './auto.tsx'
 import { Body } from './body.tsx'
 import { Files } from './evidence.tsx'
 import { HeaderBlock, HeaderStrip } from './header.tsx'
-import { Icon } from './glyphs.tsx'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import { MarkdownView, RefContext } from './markdown.tsx'
 import { READING_LINE } from './map.ts'
 import { Label, Rich } from './rich.tsx'
@@ -382,7 +382,7 @@ function OutlineRow({
         title={node.title}
         aria-current={on ? 'page' : undefined}
         onClick={() => onOpen(node.page)}
-        className={`min-w-0 flex-1 cursor-pointer truncate py-1 text-left font-mono text-tag leading-[1.5] ${on || above ? 'text-ink' : 'text-muted'} ${on ? 'font-semibold' : ''}`}
+        className={`min-w-0 flex-1 cursor-pointer truncate py-1 text-left font-mono text-tag leading-[1.5] ${on || above ? 'text-ink' : 'text-muted'} ${on ? 'font-medium' : ''}`}
       >
         {node.page}
       </button>
@@ -430,7 +430,7 @@ function Outline({
       {n.section !== null && (
         <div
           data-outline-section
-          className="mt-6 mb-1 font-mono text-[10px] leading-[1.4] font-semibold tracking-[0.08em] text-balance break-words text-ink uppercase"
+          className="mt-6 mb-1 font-mono text-[10px] leading-[1.4] font-medium tracking-[0.08em] text-balance break-words text-ink uppercase"
           style={{ paddingLeft: 10 + depth * 12, paddingRight: 8 }}
         >
           <Rich text={n.section} />
@@ -475,7 +475,7 @@ function AutoLink({
       data-outline-auto={auto}
       aria-current={on ? 'page' : undefined}
       onClick={() => onOpen(auto)}
-      className={`block w-full cursor-pointer border-l-2 py-1 pl-2.5 text-left font-mono text-tag uppercase ${on ? 'border-ink bg-raised font-semibold text-ink' : 'border-transparent text-muted hover:bg-raised hover:text-ink'}`}
+      className={`block w-full cursor-pointer border-l-2 py-1 pl-2.5 text-left font-mono text-tag uppercase ${on ? 'border-ink bg-raised font-medium text-ink' : 'border-transparent text-muted hover:bg-raised hover:text-ink'}`}
     >
       {auto} <span className="font-normal text-muted">{count}</span>
     </button>

@@ -31,7 +31,7 @@
 /* One ring for every control. Rows draw it inside their own edge, where a ring
    sitting proud of a 4px gap would touch the row above. */
 .at-field :focus-visible {
-  outline: var(--focus) solid var(--accent);
+  outline: var(--focus) solid var(--tf-color-accent);
   outline-offset: var(--focus-offset);
 }
 
@@ -53,14 +53,14 @@
   display: flex;
   align-items: center;
   height: var(--field-h);
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   border-bottom: 0;
-  border-radius: var(--radius-field) var(--radius-field) 0 0;
-  background: var(--bg);
+  border-radius: var(--tf-radius-field) var(--tf-radius-field) 0 0;
+  background: var(--tf-color-ground);
 }
 
 .at-gauge:hover .at-gauge__field {
-  border-color: var(--ink-faint);
+  border-color: var(--tf-color-faint);
 }
 
 .at-gauge__step {
@@ -71,23 +71,23 @@
   place-items: center;
   border: 0;
   background: none;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   font-size: var(--text-base);
   line-height: 1;
 }
 
 .at-gauge__step:hover {
-  background: var(--sunk);
-  color: var(--ink);
+  background: var(--tf-color-sunk);
+  color: var(--tf-color-ink);
 }
 
 .at-gauge__value {
   flex: 1;
   text-align: center;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 .at-gauge__track {
@@ -103,8 +103,8 @@
   top: 0;
   left: 0;
   right: 0;
-  border-radius: 0 0 var(--radius-field) var(--radius-field);
-  background: var(--line);
+  border-radius: 0 0 var(--tf-radius-field) var(--tf-radius-field);
+  background: var(--tf-color-rule);
 }
 
 .at-gauge__fill {
@@ -113,7 +113,7 @@
   bottom: 0;
   left: 0;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--tf-color-accent);
 }
 
 .at-gauge__handle {
@@ -123,12 +123,12 @@
 }
 
 .at-gauge__handle polygon {
-  fill: var(--panel);
-  stroke: var(--accent);
+  fill: var(--tf-color-raised);
+  stroke: var(--tf-color-accent);
 }
 
 .at-gauge__track:hover .at-gauge__handle polygon {
-  stroke: var(--accent-hover);
+  stroke: var(--tf-color-accent-hover);
 }
 
 /* ---------- enum, and the colour list that borrows it ---------- */
@@ -153,39 +153,39 @@
   height: var(--option-h);
   padding: 0 var(--space-8);
   border: var(--rule) solid transparent;
-  border-radius: var(--radius-field);
+  border-radius: var(--tf-radius-field);
   background: none;
-  color: var(--ink-dim);
-  font-family: var(--mono);
+  color: var(--tf-color-muted);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
   text-align: left;
 }
 
 .at-option:hover {
-  background: var(--sunk);
-  color: var(--ink);
+  background: var(--tf-color-sunk);
+  color: var(--tf-color-ink);
 }
 
 /* Written after the hover so it wins the tie: a chosen row that greys out under
    the cursor reads as having switched off under it. */
 .at-option[data-on],
 .at-option[data-on]:hover {
-  border-color: var(--accent);
+  border-color: var(--tf-color-accent);
   background: var(--wash);
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 .at-option__dot {
   flex: none;
   width: var(--dot-size);
   height: var(--dot-size);
-  border-radius: var(--radius-pill);
+  border-radius: var(--tf-radius-pill);
   box-shadow: inset 0 0 0 var(--rule) var(--dot-rest);
 }
 
 .at-option[data-on] .at-option__dot,
 .at-token[data-on] .at-option__dot {
-  background: var(--accent);
+  background: var(--tf-color-accent);
   box-shadow: none;
 }
 
@@ -208,26 +208,26 @@
   gap: var(--space-8);
   height: var(--field-h);
   padding: 0 var(--space-8);
-  border: var(--rule) solid var(--line);
-  border-radius: var(--radius-field);
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--mono);
+  border: var(--rule) solid var(--tf-color-rule);
+  border-radius: var(--tf-radius-field);
+  background: var(--tf-color-ground);
+  color: var(--tf-color-ink);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
   text-align: left;
 }
 
 .at-select__trigger:hover {
-  border-color: var(--ink-faint);
+  border-color: var(--tf-color-faint);
 }
 
 .at-select__trigger[data-on] {
-  border-color: var(--accent);
+  border-color: var(--tf-color-accent);
 }
 
-.at-select__trigger .at-glyph {
+.at-select__trigger .tf-icon {
   flex: none;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-select__value {
@@ -237,7 +237,7 @@
 }
 
 .at-select__value[data-empty] {
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /*
@@ -251,9 +251,9 @@
   gap: var(--space-2);
   margin-top: var(--space-4);
   padding: var(--space-4);
-  border: var(--rule) solid var(--line);
-  border-radius: var(--radius-field);
-  background: var(--panel);
+  border: var(--rule) solid var(--tf-color-rule);
+  border-radius: var(--tf-radius-field);
+  background: var(--tf-color-raised);
   box-shadow: var(--shadow-menu);
 }
 
@@ -269,9 +269,9 @@
   grid-template-columns: 1fr 1fr;
   align-items: stretch;
   height: var(--field-h);
-  border-radius: var(--radius-field);
+  border-radius: var(--tf-radius-field);
   overflow: hidden;
-  background: var(--bg);
+  background: var(--tf-color-ground);
 }
 
 .at-bar__value {
@@ -279,9 +279,9 @@
   align-items: center;
   padding: 0 var(--space-8);
   border-left: var(--rule) solid var(--hairline);
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-2xs);
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -323,7 +323,7 @@
 }
 
 .at-bar:hover::after {
-  box-shadow: inset 0 0 0 var(--rule) var(--ink-faint);
+  box-shadow: inset 0 0 0 var(--rule) var(--tf-color-faint);
 }
 
 .at-token {
@@ -334,39 +334,39 @@
      read as one thick rule in a colour that belongs to neither. */
   padding: var(--space-2);
   border: var(--rule) solid transparent;
-  border-radius: var(--radius-field);
+  border-radius: var(--tf-radius-field);
   background: none;
-  color: var(--ink-dim);
-  font-family: var(--mono);
+  color: var(--tf-color-muted);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
 }
 
 .at-token:hover {
-  background: var(--sunk);
+  background: var(--tf-color-sunk);
 }
 
 .at-token[data-on],
 .at-token[data-on]:hover {
-  border-color: var(--accent);
+  border-color: var(--tf-color-accent);
   background: var(--wash);
-  color: var(--accent);
+  color: var(--tf-color-accent);
 }
 
 /* The closed select: the field's own border, no dot, and a chevron in the hex
    cell. It is the value, not an option in a list. */
 .at-token[data-trigger] {
   height: var(--field-h);
-  border-color: var(--line);
-  background: var(--bg);
-  color: var(--ink);
+  border-color: var(--tf-color-rule);
+  background: var(--tf-color-ground);
+  color: var(--tf-color-ink);
 }
 
 .at-token[data-trigger]:hover {
-  border-color: var(--ink-faint);
+  border-color: var(--tf-color-faint);
 }
 
 .at-select[data-open] .at-token[data-trigger] {
-  border-color: var(--accent);
+  border-color: var(--tf-color-accent);
 }
 
 .at-token .at-option__dot {
@@ -400,7 +400,7 @@
   display: grid;
   place-items: center;
   font: 400 13px/1 var(--sans);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 /* Kept in the tree so the row can open it, and out of the layout entirely. Not
@@ -438,7 +438,7 @@
   padding-right: var(--space-6);
   /* Relative to the row, which is already mono and already down a step. */
   font-size: var(--text-2xs);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-token__hex span {
@@ -461,23 +461,23 @@
   height: var(--switch-h);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--line);
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-color-rule);
   transition: background var(--tempo);
 }
 
 .at-switch:hover {
-  background: var(--ink-faint);
+  background: var(--tf-color-faint);
 }
 
 /* After the plain hover so it wins the tie, or an on switch would grey out under
    the cursor and read as having already been turned off. */
 .at-switch[data-on] {
-  background: var(--accent);
+  background: var(--tf-color-accent);
 }
 
 .at-switch[data-on]:hover {
-  background: var(--accent-hover);
+  background: var(--tf-color-accent-hover);
 }
 
 .at-switch__thumb {
@@ -486,8 +486,8 @@
   left: var(--space-2);
   width: calc(var(--switch-h) - var(--space-2) * 2);
   height: calc(var(--switch-h) - var(--space-2) * 2);
-  border-radius: var(--radius-pill);
-  background: var(--thumb);
+  border-radius: var(--tf-radius-pill);
+  background: var(--tf-color-thumb);
   box-shadow: var(--shadow-thumb);
   transition: left var(--tempo);
 }
@@ -508,10 +508,10 @@
   width: 100%;
   min-height: calc(2 * var(--leading-field) * 1em + var(--space-6) * 2 + var(--rule) * 2);
   padding: var(--space-6);
-  border: var(--rule) solid var(--line);
-  border-radius: var(--radius-field);
-  background: var(--bg);
-  color: var(--ink);
+  border: var(--rule) solid var(--tf-color-rule);
+  border-radius: var(--tf-radius-field);
+  background: var(--tf-color-ground);
+  color: var(--tf-color-ink);
   /*
    * Longhands, and deliberately not `font: inherit`.
    *
@@ -533,11 +533,11 @@
 }
 
 .at-paper::placeholder {
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-paper:hover {
-  border-color: var(--ink-faint);
+  border-color: var(--tf-color-faint);
 }
 /*
  * Not sent.
@@ -560,9 +560,9 @@
   margin-top: 1px;
   padding: 0;
   font: 400 13px/1 var(--sans);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
   background: none;
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   border-radius: var(--radius-2);
   cursor: pointer;
 }
@@ -570,12 +570,13 @@
 /*
  * Full ink on the accent, never the accent at 40%: the square sits outside the dimming
  * below, because the one thing that must stay legible while a row is quiet cannot be
- * inside the quieting. `--accent-ink` exists for this and flips in dark mode.
+ * inside the quieting. `--tf-color-on-accent` exists for this: the kit solves it against the
+ * accent in each scheme.
  */
 .at-void[data-on] {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: var(--tf-color-on-accent);
+  background: var(--tf-color-accent);
+  border-color: var(--tf-color-accent);
 }
 
 /*

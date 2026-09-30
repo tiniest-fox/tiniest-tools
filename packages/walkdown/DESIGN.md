@@ -30,6 +30,11 @@ Tailwind's default colours, faces, text sizes and radii are cleared, so only the
 compile; `text-zinc-500` or `rounded-lg` does not. Spacing, shadows and breakpoints keep
 Tailwind's defaults because the round did not settle them. Dark follows the system setting.
 
+Colours and faces are the shared design language's: `src/page/config.ts` gives the kit
+walkdown's white ground, coral and Fraunces, the kit derives every shade from them
+(`@tiniestfox/kit/ui/theme`), and `src/page/theme.css` names each for Tailwind. The values
+below are what it derives today; a derived one moves when the kit or the config does.
+
 ### Colour
 
 | token | Tailwind | light | dark | use |
@@ -41,8 +46,9 @@ Tailwind's defaults because the round did not settle them. Dark follows the syst
 | rule-strong | `border-rule-strong` | `#b6b6b6` | `#6a6a6b` | hairline between sections |
 | raised | `bg-raised` | `#f9f9f9` | `#161617` | a cell set off from the ground |
 | coral | `bg-coral` | `#ff8a65` | `#ff8a65` | the brand colour, as a fill or mark |
-| coral-text | `text-coral-text` | `#ad5e45` | `#ff8a65` | coral when it has to be text |
-| on-coral | `text-on-coral` | `#0a0a0a` | `#0a0a0a` | text on a coral fill |
+| coral-hover | `bg-coral-hover` | `#d17153` | `#ff9f81` | a coral fill under the pointer: coral 18% toward the ink |
+| coral-text | `text-coral-text` | `#a85b43` | `#ff8a65` | coral when it has to be text; solved to clear 4.5:1 |
+| on-coral | `text-on-coral` | `#000000` | `#000000` | text on a coral fill |
 | added | `text-added` | `#116329` | `#56d364` | added diff line |
 | added-bg | `bg-added-bg` | `#e9f7ec` | `#12261a` | behind an added line |
 | removed | `text-removed` | `#a40e26` | `#f47067` | removed diff line |
@@ -55,7 +61,7 @@ Tailwind's defaults because the round did not settle them. Dark follows the syst
 | syntax-call | `text-syntax-call` | `#7f4edb` | `#d2a8ff` | a function's name where it is called or declared |
 | syntax-comment | `text-syntax-comment` | `#656d77` | `#8b949e` | comments, set italic |
 | code-tint | `bg-code-tint` | 12% `tradeoff` over ground | the same | inline code in titles, descriptions and claims |
-| code-ink | `text-code-ink` | `#6443af` | `#c0acfa` | text of that inline code; 6.1:1 on its tint |
+| code-ink | `text-code-ink` | `#754dcf` | `#a78bfa` | text of that inline code: the tradeoff hue's text shade, solved to clear 4.5:1 on its tint |
 | sand | — | `#d97706` | the same | the hue of a `shift`'s After panel; never text, never anywhere else |
 | shift-tint | `bg-shift-tint` | 6% `sand` over ground | the same | a `shift`'s After panel; muted clears 4.8:1 on it |
 | sheet | `bg-sheet` | `#0a0a0b` | the same | a gallery's full-screen view, in light and dark alike |
@@ -69,11 +75,13 @@ The claim-kind hues and tints are under [Claim kinds](#claim-kinds).
 |---|---|---|---|
 | serif | `font-serif` | Fraunces, weight 500 | the headline and a claim page's title |
 | sans | `font-sans` | Instrument Sans | body text; the page default |
-| mono | `font-mono` | JetBrains Mono | labels, tags, section headers, counts, code |
+| mono | `font-mono` | Monaspace Neon, weights 400 and 500 | labels, tags, section headers, counts, code; emphasis is 500, never semibold |
 
-`build` embeds the faces as woff2, latin subsets of the variable fonts, so every weight is
-one file: Fraunces with its optical-size axis, Instrument Sans upright and italic,
-JetBrains Mono upright. Georgia, system-ui and ui-monospace are the fallbacks.
+Sans and mono are the faces every tool shares, from the kit; the serif is walkdown's own.
+`build` embeds all three as woff2: Fraunces as its variable latin subset with the
+optical-size axis, and the kit's files for the other two, Instrument Sans upright and italic
+in latin and latin-ext and Monaspace Neon upright. Georgia, system-ui and ui-monospace are
+the fallbacks.
 
 | size | Tailwind | value | settled? |
 |---|---|---|---|
@@ -109,7 +117,8 @@ text.
   the `here` marker, and, once the reader has scrolled into a lens's second pass, the
   loop hop it came round by at 3px, the `pass 2` tag on the station being read, and the
   pass on the phone stop bar's caption.
-- **Must not appear:** as text in `coral` (use `coral-text`, 4.7:1); on links, which stay
+- **Under the pointer:** a coral fill that can be pressed darkens to `coral-hover`.
+- **Must not appear:** as text in `coral` (use `coral-text`); on links, which stay
   ink; as the mark of something that opens, which is a chevron.
 
 ## Claim kinds
@@ -138,15 +147,15 @@ use `list` only in a row's evidence.
 - A tint is 4% of the hue over the ground. Under the pointer, and while a link has it
   lit, a typed row deepens to 7% rather than taking `raised`. `muted` was darkened to
   `#6e6e6e` so it clears 4.5:1 on the deepest of those, breaking's hover (4.6:1).
-  `test/theme.test.ts` checks every kind at both. Tints recompute from the hue in dark
-  through `color-mix`.
+  `test/theme.test.ts` checks every kind at both. The kit derives both shades from the hue
+  in each scheme.
 - Risk is told apart from grey counts by amber and its triangle, not colour alone.
 
 ## Icons
 
 Every icon on the page is [Lucide](https://lucide.dev)'s (`lucide-react`), at its own 2px
-stroke on its 24px grid, in `currentColor`. `src/page/glyphs.tsx` maps each name below to
-its Lucide icon; nothing else on the page draws an icon.
+stroke on its 24px grid, in `currentColor`, taken by name from the kit's icon map
+(`@tiniestfox/kit/ui/icons`), which every tool shares; nothing else on the page draws an icon.
 
 | name | Lucide icon | where | size |
 |---|---|---|---|

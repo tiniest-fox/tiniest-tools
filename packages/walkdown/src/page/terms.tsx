@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Terms } from '../record/glossary.ts'
 import type { TermView } from '../view/model.ts'
-import { Icon } from './glyphs.tsx'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 
 /*
  * The record's terms, marked where the page draws prose, as the orientation round settled

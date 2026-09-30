@@ -20,7 +20,7 @@ import { exported } from '../lib/exported'
 import { saveValues } from '../lib/save'
 import { encodeValues } from '../lib/state'
 import { Field } from './Field'
-import { Chevron } from './Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import './tweaks.css'
 
 type Props = {
@@ -322,7 +322,7 @@ export function Tweaks({
                   onClick={() => setChosen(on ? null : id)}
                 >
                   <span className="at-tweaks__caret" data-open={on || undefined}>
-                    <Chevron size={10} />
+                    <Icon name="dropdown" size={10} />
                   </span>
                   <span className="at-tweaks__scope">{name}</span>
                   {!on && (

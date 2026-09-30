@@ -1,4 +1,4 @@
-import { Glyph } from '../Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import './menu.css'
 import type { MenuOption } from './Cell'
 
@@ -26,7 +26,7 @@ export function Dropdown<T extends string | number>({
         const inside = (
           <>
             <span className="at-menu__tick">{on ? '›' : ''}</span>
-            {option.icon && <Glyph name={option.icon} size={13} />}
+            {option.icon && <Icon name={option.icon} size={13} />}
             <span className="at-menu__label">{option.label}</span>
             {option.note && <span className="at-menu__note">{option.note}</span>}
             {/* Its own `title`, which overrides the row's on hover: the glyph and a
@@ -34,7 +34,7 @@ export function Dropdown<T extends string | number>({
                 two is which. */}
             {option.tag && (
               <span className="at-menu__tag" title={option.tag.title}>
-                <Glyph name={option.tag.icon} size={13} />
+                <Icon name={option.tag.icon} size={13} />
                 {option.tag.text}
               </span>
             )}

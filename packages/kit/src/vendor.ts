@@ -6,8 +6,8 @@ import { isObject } from './json.ts'
 /*
  * A published tool carries the kit inside its own `dist/`: the kit is never published, so a
  * tool installed from npm has no `@tiniestfox/kit` to import. The kit is compiled into
- * `dist/kit/` and every `@tiniestfox/kit/<name>` specifier in `dist/` is rewritten to a
- * relative path to it.
+ * `dist/kit/`, with its stylesheets and fonts copied to where they sat in `src/`, and every
+ * `@tiniestfox/kit/<name>` specifier in `dist/` is rewritten to a relative path to it.
  *
  * Not a bundle: every file of the tool keeps its place under `dist/`, because a tool may
  * find its own files by where they sit (atelier forks `bin/atelier.js` from beside
@@ -17,19 +17,56 @@ import { isObject } from './json.ts'
 
 const SCOPE = '@tiniestfox/kit/'
 
-/** `./args` → `args.js`, for every export that is a module of `src/`. */
-function modulesOf(kitRoot: string): Map<string, string> {
+/** Where a file of `src/` lands in the compiled kit: TypeScript as `.js`, the rest as it is. */
+function emitted(target: string): string {
+  return target.slice('./src/'.length).replace(/\.tsx?$/, '.js')
+}
+
+/**
+ * Resolves `ui/button` (what follows `@tiniestfox/kit/`) through the kit's `exports` to the
+ * file it names under `dist/kit/`, or `null` when no export under `src/` matches. A subpath
+ * pattern (`./ui/*`) is matched the way Node matches it — one `*`, substituted into the
+ * target — and only counts when the file it names exists, because a pattern matches names
+ * nobody wrote.
+ */
+function resolverOf(kitRoot: string): (name: string) => string | null {
   const pkg: unknown = JSON.parse(fs.readFileSync(path.join(kitRoot, 'package.json'), 'utf8'))
   const exports = isObject(pkg) ? pkg['exports'] : undefined
   if (!isObject(exports)) throw new Error(`${kitRoot}/package.json has no exports`)
-  const modules = new Map<string, string>()
-  for (const [key, target] of Object.entries(exports)) {
-    if (typeof target !== 'string' || !target.startsWith('./src/') || !target.endsWith('.ts')) {
-      continue
+  const entries = Object.entries(exports).flatMap(([key, target]): [string, string][] =>
+    typeof target === 'string' && target.startsWith('./src/') ? [[key.slice(2), target]] : [],
+  )
+  return (name) => {
+    for (const [key, target] of entries) {
+      const star = key.indexOf('*')
+      if (star === -1) {
+        if (key === name) return emitted(target)
+        continue
+      }
+      const [prefix, suffix] = [key.slice(0, star), key.slice(star + 1)]
+      if (!name.startsWith(prefix) || !name.endsWith(suffix)) continue
+      if (name.length < prefix.length + suffix.length) continue
+      const file = target.replace('*', name.slice(prefix.length, name.length - suffix.length))
+      if (fs.existsSync(path.join(kitRoot, file))) return emitted(file)
     }
-    modules.set(key.slice(2), target.slice('./src/'.length).replace(/\.ts$/, '.js'))
+    return null
   }
-  return modules
+}
+
+/**
+ * Copies every file under `src/` that `tsc` does not emit — stylesheets, fonts — to the
+ * same place under `out`, so a stylesheet's `url(./fonts/…)` still finds its font.
+ */
+function copyAssets(src: string, out: string): string[] {
+  return fs.readdirSync(src, { withFileTypes: true }).flatMap((entry) => {
+    const from = path.join(src, entry.name)
+    const to = path.join(out, entry.name)
+    if (entry.isDirectory()) return copyAssets(from, to)
+    if (!entry.isFile() || /\.tsx?$/.test(entry.name)) return []
+    fs.mkdirSync(out, { recursive: true })
+    fs.copyFileSync(from, to)
+    return [to]
+  })
 }
 
 function jsFilesUnder(dir: string): string[] {
@@ -49,10 +86,13 @@ function specifier(from: string, to: string): string {
 export interface Vendored {
   /** Files of the tool's `dist/` whose imports were rewritten. */
   readonly rewritten: readonly string[]
+  /** Files of the kit's `src/` that are not TypeScript, copied into `dist/kit/` as they are. */
+  readonly copied: readonly string[]
 }
 
 /**
- * Compiles the kit at `kitRoot` into `<dist>/kit/` and points `dist/`'s imports at it.
+ * Compiles the kit at `kitRoot` into `<dist>/kit/`, copies its stylesheets and fonts beside
+ * what was compiled, and points `dist/`'s imports at it.
  * Fails on a kit import that names no module, rather than shipping one that cannot load.
  */
 export function vendorKit(kitRoot: string, dist: string): Vendored {
@@ -61,7 +101,8 @@ export function vendorKit(kitRoot: string, dist: string): Vendored {
   execFileSync(tsc, ['-p', path.join(kitRoot, 'tsconfig.build.json'), '--outDir', out], {
     stdio: 'inherit',
   })
-  const modules = modulesOf(kitRoot)
+  const copied = copyAssets(path.join(kitRoot, 'src'), out).map((file) => path.relative(dist, file))
+  const resolve = resolverOf(kitRoot)
   const pattern = /(['"])@tiniestfox\/kit\/([^'"]+)\1/g
   const rewritten: string[] = []
   for (const file of jsFilesUnder(dist)) {
@@ -69,13 +110,13 @@ export function vendorKit(kitRoot: string, dist: string): Vendored {
     const text = fs.readFileSync(file, 'utf8')
     if (!text.includes(SCOPE)) continue
     const next = text.replace(pattern, (_whole, quote: string, name: string) => {
-      const target = modules.get(name)
-      if (target === undefined)
+      const target = resolve(name)
+      if (target === null)
         throw new Error(`${file} imports ${SCOPE}${name}, which the kit does not export`)
       return `${quote}${specifier(file, path.join(out, target))}${quote}`
     })
     fs.writeFileSync(file, next)
     rewritten.push(path.relative(dist, file))
   }
-  return { rewritten }
+  return { rewritten, copied }
 }

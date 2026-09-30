@@ -27,6 +27,7 @@ import {
 import {
   currentDay,
   discover,
+  CHROME_CSS,
   findDesign,
   notesFile,
   withProof,
@@ -41,6 +42,7 @@ import {
   type Design,
   type Round,
 } from '../lib/paths.ts'
+import { THEME_CSS } from '../lib/theme.ts'
 import { listWorktrees, liveWorktrees } from '../lib/worktrees.ts'
 import { mountExportRoutes } from './exportRoutes.ts'
 import { readBody, refuseForeign, sendJson, sendText } from './http.ts'
@@ -1539,6 +1541,14 @@ export function atelierPlugin({
         return shouldShim(importer, options) ? normalizeId(JSX_SHIM) : undefined
       }
       return undefined
+    },
+
+    // The chrome's colours and faces are derived from atelier's config by the kit, so
+    // they are written here rather than into the file. Appended, because an `@import`
+    // has to stay first, and custom properties do not care where they are declared.
+    transform(code, id) {
+      if (normalizeId(id.split('?')[0] ?? id) !== normalizeId(CHROME_CSS)) return undefined
+      return { code: `${code}\n${THEME_CSS}`, map: null }
     },
 
     async load(id) {

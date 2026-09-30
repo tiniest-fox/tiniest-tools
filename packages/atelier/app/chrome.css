@@ -1,4 +1,6 @@
 /* Must come first: an @import is only honoured at the top of a stylesheet. */
+@import '@tiniestfox/kit/ui/base.css';
+@import '@tiniestfox/kit/ui/fonts.css';
 @import './faces.css';
 
 /*
@@ -6,8 +8,12 @@
  * the design work happens inside iframes, so nothing here can leak into a
  * variant and nothing a variant does can disturb the tool.
  *
- * Geometry and palette come from the design saved at
- * .atelier/2026-07/scaffold-chrome-v2/saved/press.json.
+ * Geometry comes from the design saved at
+ * .atelier/2026-07/scaffold-chrome-v2/saved/press.json. Colour and the three faces
+ * come from the kit's shared layer, which every tiniestfox tool draws in: the
+ * `--tf-*` properties below are written by the kit's `themeCss()` from atelier's
+ * config in `src/lib/theme.ts`, and the Vite plugin appends them to this file as
+ * it serves it. Settled in `.atelier/2026-09/design-language/2026-09-29-final/`.
  *
  * The chrome follows the OS, and nothing else does. There is no theme control
  * here: a design is drawn the way it declared, so a light design stays light
@@ -30,29 +36,16 @@
  * the names need no prefix: there is nothing on the other side to collide with.
  */
 :root {
-  /* ---- palette ---- */
-  --bg: #f7f6f3;
-  --panel: #ffffff;
-  --sunk: #efeee9;
-  --line: #dcdad3;
-  --ink: #1f1e1b;
-  --ink-dim: #5f5d56;
-  --ink-faint: #96938a;
-  --accent: #6d2f56;
-  --accent-hover: #501f3e;
-  --accent-ink: #ffffff;
-  /* The one colour here that is a warning rather than a brand. Held back from a signal
-     red — it names work outstanding, not something on fire — and kept off the accent's
-     hue so the two never read as the same statement in different weights. */
-  --warn: #8c3323;
-  --danger: #b3261e;
-  /* The mark's two halves — the only part of it that is not geometry, and the
-     only pair of colours here that is not also used for something else. Rose is
-     a pigment rather than a tint of the plum: half-opacity plum is the same hue
-     at lower contrast, which reads as a disabled state instead of a second
-     colour. Chosen in .atelier/2026-08/atelier-icon/2026-08-01-v3. */
-  --mark-solid: var(--accent);
-  --mark-tint: #c9a1b4;
+  /* ---- palette ----
+   * The colours are the kit's, not this file's: ground, raised, sunk, rule, ink,
+   * muted, faint, the accent and its hover, and the warning, as `--tf-color-*`.
+   * What is left here is what only the chrome needs, made from those.
+   */
+  /* The mark's two halves. The tint is a pigment rather than a tint of the plum —
+     half-opacity plum is the same hue at lower contrast, which reads as a disabled
+     state instead of a second colour — so it is one of atelier's additions to the
+     shared palette. Chosen in .atelier/2026-08/atelier-icon/2026-08-01-v3. */
+  --mark-solid: var(--tf-color-accent);
   /* The ground a design paints on — the design's page, not ours, so it does not
      move with the chrome's palette. Defined in `surface.css`, which the frame
      loads too: the paper here and the frame's own root have to be the same
@@ -63,12 +56,12 @@
    * Derived: a chosen option's ground; the hairline over a swatch, so a white one
    * is a block rather than a hole; the ring on an unchosen dot. Each is a
    * fraction of a colour the theme already sets, so they follow it rather than
-   * needing a second set of numbers. The thumb cannot be — see the dark block.
+   * needing a second set of numbers. The switch's thumb cannot be, which is why
+   * it is an addition in `src/lib/theme.ts` rather than a line here.
    */
-  --wash: color-mix(in srgb, var(--accent) 8%, transparent);
-  --hairline: color-mix(in srgb, var(--ink) 14%, transparent);
-  --dot-rest: color-mix(in srgb, var(--ink) 25%, transparent);
-  --thumb: #ffffff;
+  --wash: color-mix(in srgb, var(--tf-color-accent) 8%, transparent);
+  --hairline: color-mix(in srgb, var(--tf-color-ink) 14%, transparent);
+  --dot-rest: color-mix(in srgb, var(--tf-color-ink) 25%, transparent);
 
   /*
    * ---- type ----
@@ -88,23 +81,21 @@
    * was in, and --value-drop existed to shim it back down by 2px. All of that
    * was one face's defect wearing the costume of a layout bug.
    *
-   * So the first two are bundled now, in faces.css, and only the mono is still
-   * a hope. Monaspace ships with nothing at all, which means every machine but
-   * the one this was designed on already renders the labels in SF Mono — the
-   * same open question as before, moved to the one face nobody has looked at.
+   * So all three are bundled now. The slab is atelier's own, in faces.css, and
+   * is `--tf-font-serif` because the config in `src/lib/theme.ts` names it. The reading
+   * face and the mono are the ones every tiniestfox tool shares — Instrument Sans,
+   * which replaced IBM Plex Sans, and Monaspace Neon, which used to be a hope
+   * nothing shipped — and are `--tf-font-body` and `--tf-font-mono`, carried by
+   * the kit's fonts.css. Settled in `.atelier/2026-09/design-language/`.
    */
-  --font: 'Zilla Slab', Rockwell, Georgia, serif;
-  --mono: 'Monaspace Neon NF', 'Monaspace Neon', ui-monospace, 'SF Mono', Menlo, monospace;
-  --reading: 'IBM Plex Sans', Verdana, Geneva, sans-serif;
 
   /*
    * Normalise x-height across whatever actually loads. The browser scales the
    * face until its x-height is half the font size, so 12px means the same amount
-   * of visible letter in Zilla Slab, in IBM Plex Sans, and in the Georgia a
+   * of visible letter in Zilla Slab, in Instrument Sans, and in the Georgia a
    * machine that somehow fetched neither falls back to. It is also what makes
    * the numbers below hold when a fallback happens rather than only when it does
-   * not — which matters much less now that the faces are bundled, and is kept
-   * because the mono is still not.
+   * not, which matters much less now that every face is bundled.
    */
   --x-adjust: 0.5;
 
@@ -186,21 +177,20 @@
   --focus: 2px;
   --focus-offset: 1px;
   /*
-   * The one rounded thing in a square chrome, and deliberately so: the panel is
-   * ruled, and 2px is the least that says a knob is a thing you reach into rather
-   * than another cell of the grid. Buttons, cells and the card itself stay square
-   * — this is for what you type and pick in.
+   * The one rounded thing in a square chrome is `--tf-radius-field`, and
+   * deliberately so: the panel is ruled, and 2px is the least that says a knob is
+   * a thing you reach into rather than another cell of the grid. Buttons, cells and
+   * the card itself stay square — it is for what you type and pick in. The value
+   * is the kit's, shared by every tool.
    */
-  --radius-field: 2px;
-  --radius-pill: 999px;
 
   /* ---- shadow ---- */
-  --shadow-menu: 0 6px 19px rgb(31 30 27 / 0.16);
-  --shadow-card: 0 10px 34px rgb(31 30 27 / 0.09);
-  --shadow-float: 0 18px 46px rgb(31 30 27 / 0.17);
-  --shadow-drag: 0 24px 60px rgb(31 30 27 / 0.24);
-  --shadow-thumb: 0 1px 2px color-mix(in srgb, var(--ink) 30%, transparent);
-  --shadow-pointer: drop-shadow(0 1px 1px color-mix(in srgb, var(--ink) 18%, transparent));
+  --shadow-menu: 0 6px 19px rgb(10 10 10 / 0.16);
+  --shadow-card: 0 10px 34px rgb(10 10 10 / 0.09);
+  --shadow-float: 0 18px 46px rgb(10 10 10 / 0.17);
+  --shadow-drag: 0 24px 60px rgb(10 10 10 / 0.24);
+  --shadow-thumb: 0 1px 2px color-mix(in srgb, var(--tf-color-ink) 30%, transparent);
+  --shadow-pointer: drop-shadow(0 1px 1px color-mix(in srgb, var(--tf-color-ink) 18%, transparent));
 
   /* ---- motion ---- */
   --tempo: 120ms;
@@ -280,28 +270,12 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #131312;
-    --panel: #1a1a18;
-    --sunk: #211f1d;
-    --line: #2e2d2a;
-    --ink: #ecebe5;
-    --ink-dim: #9c988f;
-    --ink-faint: #6c6a63;
-    /* Plum at its light-mode value reads as a bruise on a dark ground; the
-       filled cells survive it but plum-as-text does not. Lifted, not swapped. */
-    --accent: #a9548a;
-    --warn: #d98a76;
     /* The mark does not take the lifted plum. On a dark ground the design's
        rule is to re-solve *both* halves against it rather than recolour one, so
        the solid half becomes the page's ink — light, here — and the other is
        the plum mixed most of the way to paper. Plum against rose on near-black
        is two dark colours on a dark ground. */
-    --mark-solid: var(--ink);
-    --mark-tint: #b89aab;
-    /* Hover goes *away* from the ground, so on a dark ground it lifts rather
-       than darkens — darkening here would sink the button toward the page. */
-    --accent-hover: #c26ea2;
-    --accent-ink: #16100f;
+    --mark-solid: var(--tf-color-ink);
     /* A shadow tinted with the page's own ink vanishes on a dark ground; it has
        to be black, and heavier, to read as lift at all. All four, not only the
        menu — the card and the stage were carrying a light-mode grey into the
@@ -312,10 +286,7 @@
     --shadow-drag: 0 24px 60px rgb(0 0 0 / 0.66);
     /* Eight per cent of a colour is a tint on white and nothing at all on near
        black, so the chosen option's ground is doubled rather than inherited. */
-    --wash: color-mix(in srgb, var(--accent) 18%, transparent);
-    /* The panel is the darkest thing here, so a thumb cut from it would vanish
-       into its own track. The switch reads by being the lighter of the two. */
-    --thumb: #d9d6ce;
+    --wash: color-mix(in srgb, var(--tf-color-accent) 18%, transparent);
   }
 }
 
@@ -331,10 +302,10 @@ body,
 
 body {
   margin: 0;
-  font-family: var(--font);
+  font-family: var(--tf-font-serif);
   font-size: var(--ui-size);
-  color: var(--ink);
-  background: var(--bg);
+  color: var(--tf-color-ink);
+  background: var(--tf-color-ground);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -397,7 +368,7 @@ button {
 .at-tab__secondary,
 .at-field__note,
 .at-paper {
-  font-family: var(--reading);
+  font-family: var(--tf-font-body);
 }
 
 /* ---------- a design's name, claim and argument ---------- */
@@ -422,18 +393,18 @@ button {
  */
 .at-design__name,
 .at-sheet__name {
-  font-family: var(--font);
+  font-family: var(--tf-font-serif);
   font-size: var(--text-name);
   font-weight: var(--weight-face-strong);
   line-height: var(--leading-display);
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }
 
 /* Quieter than the argument beneath it, and deliberately so: the claim is a
    pithy line summarising a position, and the reasoning is what anyone reads. */
 .at-design__claim,
 .at-sheet__claim {
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
   line-height: var(--leading);
 }
 
@@ -443,7 +414,7 @@ button {
 .at-design__why,
 .at-sheet__why {
   font-size: var(--text-read);
-  color: var(--ink);
+  color: var(--tf-color-ink);
   line-height: var(--leading-reading);
 }
 
@@ -455,7 +426,7 @@ button {
 .at-design__missing,
 .at-sheet__missing {
   font-style: italic;
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 /* ---------- shell ---------- */
 
@@ -531,15 +502,15 @@ button {
  */
 .at-btn {
   padding: var(--space-6) var(--space-12);
-  border: var(--rule) solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
+  border: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-ground);
+  color: var(--tf-color-ink);
   font-size: var(--text-md);
   white-space: nowrap;
 }
 
 .at-btn:not(:disabled):hover {
-  background: var(--sunk);
+  background: var(--tf-color-sunk);
 }
 
 /*
@@ -553,9 +524,9 @@ button {
 .at-btn--primary {
   width: 128px;
   border-color: transparent;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-family: var(--mono);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+  font-family: var(--tf-font-mono);
   font-size-adjust: none;
   font-weight: var(--weight-face-strong);
   letter-spacing: var(--track);
@@ -566,7 +537,7 @@ button {
 /* Written after the plain hover so it wins the tie: otherwise Save loses its
    fill to the grey and reads as if it had switched off. */
 .at-btn--primary:not(:disabled):hover {
-  background: var(--accent-hover);
+  background: var(--tf-color-accent-hover);
 }
 
 /* A verb as a word. Reached once a session, and three more filled rectangles
@@ -575,8 +546,8 @@ button {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ink-dim);
-  font-family: var(--mono);
+  color: var(--tf-color-muted);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
   letter-spacing: var(--track-wide);
   text-transform: uppercase;
@@ -584,7 +555,7 @@ button {
 
 .at-btn--word:hover {
   background: none;
-  color: var(--ink);
+  color: var(--tf-color-ink);
   text-decoration: underline;
 }
 
@@ -593,7 +564,7 @@ button {
 .at-canvas {
   min-width: 0;
   overflow: auto;
-  background: var(--bg);
+  background: var(--tf-color-ground);
 }
 /* ---------- focus stage ---------- */
 
@@ -614,7 +585,7 @@ button {
      canvas, and the canvas should scroll rather than crop it. */
   flex-shrink: 0;
   overflow: hidden;
-  border: var(--rule) solid var(--line);
+  border: var(--rule) solid var(--tf-color-rule);
   background: var(--frame-bg);
   box-shadow: var(--shadow-card);
 }
@@ -651,16 +622,16 @@ button {
   justify-content: center;
   gap: var(--space-4);
   padding: var(--space-12);
-  background: var(--sunk);
+  background: var(--tf-color-sunk);
   text-align: center;
-  font-family: var(--mono);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-xs);
-  color: var(--ink-faint);
+  color: var(--tf-color-muted);
 }
 
 .at-frame__down b {
   font-weight: 600;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
 }
 
 /* One dropped pin. The teardrop's tip is its point, so the glyph hangs above and
@@ -687,13 +658,13 @@ button {
 }
 
 .at-pin__mark svg path {
-  fill: var(--accent);
-  stroke: var(--accent-ink);
+  fill: var(--tf-color-accent);
+  stroke: var(--tf-color-on-accent);
   stroke-width: 1.4;
 }
 
 .at-pin__mark svg circle {
-  fill: var(--accent-ink);
+  fill: var(--tf-color-on-accent);
   stroke: none;
 }
 
@@ -701,14 +672,14 @@ button {
   max-width: 460px;
   margin: 72px auto;
   text-align: center;
-  color: var(--ink-dim);
+  color: var(--tf-color-muted);
   line-height: var(--leading-loose);
 }
 
 .at-empty code {
   padding: var(--space-2) var(--space-6);
-  background: var(--sunk);
-  font-family: var(--mono);
+  background: var(--tf-color-sunk);
+  font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
-  color: var(--ink);
+  color: var(--tf-color-ink);
 }

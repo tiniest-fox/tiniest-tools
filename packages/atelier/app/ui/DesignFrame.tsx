@@ -3,7 +3,7 @@ import type { Values } from '../lib/controls'
 import { frameUrl } from '../lib/frameUrl'
 import { parseMessage } from '../lib/messages'
 import type { Anchor, Placed, PinRead } from '../lib/pin'
-import { Glyph } from './Glyph'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 
 type Props = {
   designId: string
@@ -354,7 +354,7 @@ export function DesignFrame({
         if (!found) return null
         return (
           <span className="at-pin__mark" key={pin.key} style={place(found.at)}>
-            <Glyph name="pin" size={16} />
+            <Icon name="pin" size={16} />
           </span>
         )
       })}
