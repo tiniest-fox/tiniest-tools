@@ -42,6 +42,15 @@ Export cell included, is proved by driving the live gallery and doing the thing 
 cell, exporting from it. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 
+**The chrome's colours, faces and radius come from the kit.** `src/lib/theme.ts` is
+atelier's config — paper, plum and Zilla Slab — and the Vite plugin appends what the kit
+derives from it to `app/chrome.css`, in a checkout and a packed install alike. A chrome
+colour reads a `--tf-*` property, or is an addition in that config; the sealed export's
+gate reads the same config. Zilla Slab, `--tf-font-serif`, is atelier's own; Instrument
+Sans, the reading face, and Monaspace Neon, the mono, are shared with walkdown. Icons come by
+name from the kit's map, and only `Mark` is drawn here. The type and spacing scales
+(`--text-*`, `--space-*`) are atelier's own, not the kit's.
+
 **`pnpm verify` here covers formatting, types across both halves, lint, dead code, the
 build and the tests under `test/`**, which are `node:test` over the CLI's logic — refs,
 `--set`, `init` — and never render anything; rendering is what `check:examples` is for. `bin/atelier.ts dev` works straight
