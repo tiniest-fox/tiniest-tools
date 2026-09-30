@@ -414,21 +414,22 @@ describe('lenses and payloads in the view model', () => {
   })
 
   it('diffs a fan’s readers against the input, since no reader hands the value on', () => {
-    const folder = path.join(FIXTURE_INVENTED)
-    const checked = checkRecord(folder)
-    assert.ok(checked.ok)
-    const view = buildView(checked.record, null, Object.fromEntries(checked.payloads))
-    const block = page(view, 'readers').body.find((b) => b.kind === 'flow')
-    assert.ok(block?.kind === 'flow')
-    const fan = block.flow
+    const fan = flowOf(fanLensed())
     assert.equal(fan.shape, 'fan')
     assert.equal(at(fan.lenses, 0).start, null)
     assert.deepEqual(
       payloadOf(fan).stages.map((s) => s.from),
-      ['in', 'in', 'in', 'in'],
+      ['in', 'in'],
     )
-    // A fan's start is lit under every lens, even one that names a single reader.
-    assert.deepEqual(at(fan.lenses, 1).steps, ["envelope.type = 'stuck'", 'readers.notify'])
+  })
+
+  it('lights a fan’s start under every lens, even one that names a single reader', () => {
+    const checked = checkRecord(FIXTURE_INVENTED)
+    assert.ok(checked.ok)
+    const view = buildView(checked.record, null, Object.fromEntries(checked.payloads))
+    const block = page(view, 'readers').body.find((b) => b.kind === 'flow')
+    assert.ok(block?.kind === 'flow')
+    assert.deepEqual(at(block.flow.lenses, 1).steps, ["envelope.type = 'stuck'", 'readers.notify'])
   })
 })
 

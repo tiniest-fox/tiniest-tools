@@ -799,3 +799,104 @@ describe('check, on a flow', () => {
     ])
   })
 })
+
+describe('check, on how much a flow carries', () => {
+  const crowded = {
+    steps: ['a', 'b', 'c', 'd'],
+    hops: [
+      { from: 'a', to: 'b' },
+      { from: 'a', to: 'c' },
+      { from: 'b', to: 'd' },
+      { from: 'c', to: 'd' },
+      { from: 'd', to: 'a', label: 'again' },
+      { from: 'b', to: 'a', label: 'twice' },
+    ],
+    lenses: [{ name: 'one side', steps: ['a', 'b', 'd'] }],
+  }
+
+  it('warns once, at the fence’s line, about a flow carrying three complications, and still passes', () => {
+    const folder = withRecord((r) => r.claims.push(flowing(crowded)))
+    const checked = checkRecord(folder)
+    assert.equal(checked.ok, true)
+    assert.deepEqual(messages(folder), [])
+    // Two loops and a fork still count once each.
+    assert.deepEqual(warnings(folder), [
+      "f/index.md:13  this flow carries forks, a loop and lenses, and a flow reads best with two of those at most: move the rest to a supporting claim's flow, a step's own page or an annotated snippet",
+    ])
+  })
+
+  it('names all six, in a flow that carries every one', () => {
+    const folder = withRecord((r) =>
+      r.claims.push(
+        flowing({
+          ...crowded,
+          spans: [{ name: 's', steps: ['a'] }],
+          lenses: [{ name: 'one side', steps: ['a', 'b', 'd'], payload: 'payloads/p.yaml' }],
+          code: { a: { lines: ['a.txt#1'] } },
+        }),
+      ),
+    )
+    rewrite(folder, 'f/payloads/p.yaml', 'stages:\n  - step: a\n  - step: b\n')
+    assert.deepEqual(messages(folder), [])
+    assert.deepEqual(
+      warnings(folder).map((w) => w.replace(/, and a flow reads best.*/, '')),
+      ['f/index.md:13  this flow carries forks, a loop, spans, lenses, a payload and step code'],
+    )
+  })
+
+  it('counts a payload on the flow as one on a lens, and a fan’s start as a fork', () => {
+    const fan = {
+      steps: ['a', 'b', 'c'],
+      hops: [
+        { from: 'a', to: 'b' },
+        { from: 'a', to: 'c' },
+      ],
+    }
+    const folder = withRecord((r) =>
+      r.claims.push(
+        flowing({ ...fan, payload: 'payloads/p.yaml', code: { b: { lines: ['a.txt#1'] } } }),
+      ),
+    )
+    rewrite(folder, 'f/payloads/p.yaml', 'stages:\n  - step: b\n')
+    assert.deepEqual(messages(folder), [])
+    assert.deepEqual(
+      warnings(folder).map((w) => w.replace(/, and a flow reads best.*/, '')),
+      ['f/index.md:13  this flow carries forks, a payload and step code'],
+    )
+  })
+
+  it('says nothing of a flow carrying two, or of a fan with one lens and no payload', () => {
+    const quiet = [
+      { steps: ['a', 'b', 'c'] },
+      { ...crowded, lenses: undefined },
+      {
+        steps: ['a', 'b', 'c'],
+        spans: [{ name: 's', steps: ['a', 'b'] }],
+        lenses: [{ name: 'l', steps: ['a', 'b'] }],
+      },
+      {
+        steps: ['a', 'b', 'c'],
+        hops: [
+          { from: 'a', to: 'b' },
+          { from: 'a', to: 'c' },
+        ],
+        lenses: [{ name: 'l', steps: ['b'] }],
+      },
+    ]
+    for (const flow of quiet) {
+      const folder = withRecord((r) => r.claims.push(flowing(flow)))
+      assert.deepEqual(messages(folder), [], JSON.stringify(flow))
+      assert.deepEqual(warnings(folder), [], JSON.stringify(flow))
+    }
+  })
+
+  it('holds the central claim’s flow to the same limit', () => {
+    const folder = withRecord((r) => {
+      r.body = [{ type: 'flow', ...crowded }]
+      r.claims.push(...['a', 'b', 'c', 'd'].map((id) => ({ id, title: id, line: id })))
+    })
+    assert.deepEqual(messages(folder), [])
+    assert.equal(warnings(folder).length, 1)
+    assert.match(at(warnings(folder), 0), /^index\.md:\d+ {2}this flow carries forks/)
+  })
+})

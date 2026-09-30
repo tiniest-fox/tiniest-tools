@@ -310,8 +310,46 @@ function flows(claim: Claim, place: PlaceIn, loaded: Loaded): Problem[] {
     }
     first = i
     out.push(...flowProblems(claim, block, (fields) => place(['body', i, ...fields]), loaded))
+    const crowded = crowding(block)
+    if (crowded !== null) out.push(warning(place(['body', i]), crowded))
   }
   return out
+}
+
+/** How many complications a flow may carry before `check` says it is crowded: two, as the warning says. */
+const MOST_COMPLICATIONS = 2
+
+/**
+ * What a flow carries beyond steps and hops, each named once however often it appears.
+ * A fork is a step with two or more forward hops out, a fan's start included: a loop hop
+ * is not a way forward, so counting every hop out would call each loop a fork too.
+ */
+function complications(flow: Flow): string[] {
+  const graph = flowGraph(flow)
+  const forward = graph.hops.filter((h) => !h.back)
+  const fork = graph.order.some((id) => forward.filter((h) => h.from === id).length >= 2)
+  const payload =
+    flow.payload !== undefined || (flow.lenses ?? []).some((l) => l.payload !== undefined)
+  const found: [boolean, string][] = [
+    [fork, 'forks'],
+    [graph.hops.some((h) => h.back), 'a loop'],
+    [(flow.spans ?? []).length > 0, 'spans'],
+    [(flow.lenses ?? []).length > 0, 'lenses'],
+    [payload, 'a payload'],
+    [Object.keys(flow.code ?? {}).length > 0, 'step code'],
+  ]
+  return found.filter(([has]) => has).map(([, name]) => name)
+}
+
+/*
+ * A flow carrying many complications at once is hard to read, however right each one is.
+ * A warning rather than an error: a flow that genuinely needs a third still builds.
+ */
+function crowding(flow: Flow): string | null {
+  const found = complications(flow)
+  if (found.length <= MOST_COMPLICATIONS) return null
+  const list = `${found.slice(0, -1).join(', ')} and ${found.at(-1) ?? ''}`
+  return `this flow carries ${list}, and a flow reads best with two of those at most: move the rest to a supporting claim's flow, a step's own page or an annotated snippet`
 }
 
 function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Problem[] {

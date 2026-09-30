@@ -229,12 +229,12 @@ describe('a leaf opened by its address, wherever the page draws it', { skip }, (
     })
   })
 
-  it('opens #91’s route on the lens that draws route.stuck, and lights it', async () => {
-    await at({ record: FIXTURE_INVENTED, repo: PKG_ROOT }, 'route.stuck', async (tab) => {
-      await tab.locator('[data-page="route"]').waitFor()
-      await lit(tab, 'route.stuck')
+  it('opens #91’s gate on the lens that draws gate.back, and lights it', async () => {
+    await at({ record: FIXTURE_INVENTED, repo: PKG_ROOT }, 'gate.back', async (tab) => {
+      await tab.locator('[data-page="route.gate"]').waitFor()
+      await lit(tab, 'gate.back')
       const picked = tab.locator('[data-lenses] > button[aria-pressed="true"]')
-      assert.match(await picked.innerText(), /stuck, then skipped/)
+      assert.match(await picked.innerText(), /sent back/)
     })
   })
 
@@ -247,27 +247,27 @@ describe('a leaf opened by its address, wherever the page draws it', { skip }, (
   })
 
   it('re-picks the lens for a leaf reached from its own page, after the reader picked another', async () => {
-    await at({ record: FIXTURE_INVENTED, repo: PKG_ROOT }, 'route', async (tab) => {
-      await tab.locator('[data-page="route"]').waitFor()
+    await at({ record: FIXTURE_INVENTED, repo: PKG_ROOT }, 'route.gate', async (tab) => {
+      await tab.locator('[data-page="route.gate"]').waitFor()
       const lenses = tab.locator('[data-lenses] > button')
       const pressed = tab.locator('[data-lenses] > button[aria-pressed="true"]')
-      const stuck = tab.locator('[data-row="route.stuck"]')
-      assert.match(await pressed.innerText(), /asks, then files/)
-      assert.equal(await stuck.count(), 0)
+      const back = tab.locator('[data-row="gate.back"]')
+      assert.match(await pressed.innerText(), /approved/)
+      assert.equal(await back.count(), 0)
       // A link on the same page: the page stays mounted, and the flow re-picks its lens.
-      await tab.evaluate('location.hash = "route.stuck"')
-      await lit(tab, 'route.stuck')
-      assert.match(await pressed.innerText(), /stuck, then skipped/)
+      await tab.evaluate('location.hash = "gate.back"')
+      await lit(tab, 'gate.back')
+      assert.match(await pressed.innerText(), /sent back/)
       // The reader picks the lens that hides it; the address does not move, so it stays hidden.
       await lenses.nth(0).dispatchEvent('click')
-      await stuck.waitFor({ state: 'detached' })
-      // Back to `#route` keeps the reader's pick; forward to the leaf again re-picks.
+      await back.waitFor({ state: 'detached' })
+      // Back to `#route.gate` keeps the reader's pick; forward to the leaf again re-picks.
       await tab.goBack()
-      await tab.waitForFunction('location.hash === "#route"')
-      assert.match(await pressed.innerText(), /asks, then files/)
+      await tab.waitForFunction('location.hash === "#route.gate"')
+      assert.match(await pressed.innerText(), /approved/)
       await tab.goForward()
-      await lit(tab, 'route.stuck')
-      assert.match(await pressed.innerText(), /stuck, then skipped/)
+      await lit(tab, 'gate.back')
+      assert.match(await pressed.innerText(), /sent back/)
     })
   })
 })

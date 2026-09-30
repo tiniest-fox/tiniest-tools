@@ -33,7 +33,7 @@
     Claims · 4
       · envelope  Every turn ends in one of three envelopes — The agent’s last fenced block is read as the envelope, and nothing else in the output is.  (⇄ 1 tradeoff · 2 plain claims)  → opens [envelope]
         preview: flow
-      · route  The envelope routes the step: to the gate, to a person, or to a hold — Three ways out of a turn, and two of them come back. Questions return to the same step as a new turn; a hold that is skipped joins the gate with the artifact.  (⇄ 2 tradeoffs · ○ 1 open · ▲ 1 risk · ✕ 1 breaking · 17 plain claims)  → opens [route]
+      · route  The envelope routes the step: to the gate, to a person, or to a hold — Three ways out of a turn, and two of them come back. Questions return to the same step as a new turn; a hold that is skipped joins the gate with the artifact.  (⇄ 2 tradeoffs · ○ 1 open · ▲ 1 risk · ✕ 1 breaking · 20 plain claims)  → opens [route]
         where: a step finishing a turn › choosing where the step goes next
         preview: flow
     ── What stays and what breaks
@@ -107,165 +107,35 @@
     The step runs a turn, the envelope is checked, and what it holds decides the way on.
     Two claims sit outside the flow because they happen on every hop, not at one.
 
-    Flow · 9 steps · 2 spans · 2 lenses · branching, drawn as Split
-      Lens asks, then files (picked on open) · steps 1, 2, 3, 4, 6, 8, 9 · hops 1 → 2, 2 → 3, 2 → 4, 4 → 6, 6 → 1, 3 → 8, 8 → 9 · START step 1 · END step 9 · payload
-      Lens stuck, then skipped · steps 1, 2, 5, 7, 8, 9 · hops 1 → 2, 2 → 5, 5 → 7, 7 → 8, 8 → 9 · START step 1 · END step 9
+    Flow · 9 steps · branching, drawn as Split
+      START → step 1
       Step 1 of 9  route.turn  The step runs a turn — One session per step. A turn that follows answers resumes it, so the agent keeps what it read before it asked.  (1 plain claim)  → opens [route.turn]
         → step 2  route.parse
-      ┌ span the envelope · checked, then routed
-      │ Step 2 of 9  route.parse  The envelope is checked against the step’s contract — Every required section present, every question with options, every `stuck` with its four fields. A failed check is a refusal the agent sees, not a crash.
-      │   → step 3  route.artifact  (artifact)
-      │   → step 4  route.questions  (questions)
-      │   → step 5  route.stuck  (stuck)
-      │ Step 3 of 9  via artifact  route.artifact  An artifact is filed as the step’s document — Sections by title, with requirements and corrections riding beside them.
-      │   → step 8  route.gate
-      │ Step 4 of 9  via questions  route.questions  Questions stop the step in front of a person — Each question with its options drawn as choices, the recommended one marked.
-      │   → step 6  route.answer
-      │ Step 5 of 9  via stuck  ⇄ TRADEOFF · route.stuck  Stuck holds the trak, and nothing is planned from it — Chosen over retrying on its own, which would loop on a step that cannot finish.  ⌄ shows in place
-      │       **Chosen.** Stop in front of a person, with what was tried, what happened and the agent’s guess.
-      │
-      │       **Set aside.** An automatic retry with a fresh session.
-      │
-      │       **Costs.** A stuck step waits until somebody reads it, overnight if nobody is watching.
-      │   → step 7  route.decide
-      │ ┌ span a person · waits on an answer or a decision
-      │ │ Step 6 of 9  ✕ BREAKING · route.answer  The answers go back to the same session as the next turn — A client that started a fresh turn on every answer now resumes one instead.  (▲ 1 risk)  → opens [route.answer]
-      │ │   ↺ back to step 1  route.turn  (next turn)
-      │ │ Step 7 of 9  route.decide  A person reads the stuck account and decides: retry, skip or abandon — Retry and abandon are not drawn here; skip files the step with no document and joins the gate.  (⇄ 1 tradeoff · ○ 1 open)  → opens [route.decide]
-      │ │   → step 8  route.gate  (skip)
-      │ └ end of a person
-      └ end of the envelope
+      Step 2 of 9  route.parse  The envelope is checked against the step’s contract — Every required section present, every question with options, every `stuck` with its four fields. A failed check is a refusal the agent sees, not a crash.
+        → step 3  route.artifact  (artifact)
+        → step 4  route.questions  (questions)
+        → step 5  route.stuck  (stuck)
+      Step 3 of 9  via artifact  route.artifact  An artifact is filed as the step’s document — Sections by title, with requirements and corrections riding beside them.
+        → step 8  route.gate
+      Step 4 of 9  via questions  route.questions  Questions stop the step in front of a person — Each question with its options drawn as choices, the recommended one marked.
+        → step 6  route.answer
+      Step 5 of 9  via stuck  ⇄ TRADEOFF · route.stuck  Stuck holds the trak, and nothing is planned from it — Chosen over retrying on its own, which would loop on a step that cannot finish.  ⌄ shows in place
+            **Chosen.** Stop in front of a person, with what was tried, what happened and the agent’s guess.
+
+            **Set aside.** An automatic retry with a fresh session.
+
+            **Costs.** A stuck step waits until somebody reads it, overnight if nobody is watching.
+        → step 7  route.decide
+      Step 6 of 9  ✕ BREAKING · route.answer  The answers go back to the same session as the next turn — A client that started a fresh turn on every answer now resumes one instead.  (▲ 1 risk · 3 plain claims)  → opens [route.answer]
+        preview: flow
+        ↺ back to step 1  route.turn  (next turn)
+      Step 7 of 9  route.decide  A person reads the stuck account and decides: retry, skip or abandon — Retry and abandon are not drawn here; skip files the step with no document and joins the gate.  (⇄ 1 tradeoff · ○ 1 open)  → opens [route.decide]
+        → step 8  route.gate  (skip)
       Step 8 of 9  route.gate  The finishing gate decides whether the step closes — `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.  (6 plain claims)  → opens [route.gate]
         preview: flow
         → step 9  route.next
       Step 9 of 9  route.next  The next step in the plan starts — Or, after the last step, the trak finishes.
-
-    Payload · lens asks, then files · 2 passes
-      START
-      payload · in · `step: plan`, first turn
-            {
-              "step": "plan",
-              "turn": 1,
-              "session": null,
-              "envelope": null,
-              "answers": [],
-              "document": null,
-              "status": "running"
-            }
-      Step 1  route.turn
-        payload · after step 1 · `session: s-41`
-          does: opens a session for the step and runs the agent
-          ⋯ 1 unchanged line
-              "step": "plan",
-              "turn": 1,
-          -   "session": null,
-          +   "session": "s-41",
-              "envelope": null,
-              "answers": [],
-          ⋯ 3 unchanged lines
-      Step 2  route.parse
-        payload · after step 2 · `type: questions`, 2 questions
-          does: reads the last fenced block as the envelope and checks it
-          ⋯ 2 unchanged lines
-              "turn": 1,
-              "session": "s-41",
-          -   "envelope": null,
-          +   "envelope": {
-          +     "type": "questions",
-          +     "questions": [
-          +       "Which subcommands take the flag?",
-          +       "Keep the old name?"
-          +     ]
-          +   },
-              "answers": [],
-              "document": null,
-          ⋯ 2 unchanged lines
-      Step 3  route.artifact
-      Step 4  route.questions
-        payload · after step 4 · `status: waiting`
-          does: stops the step in front of a person
-          ⋯ 11 unchanged lines
-              "answers": [],
-              "document": null,
-          -   "status": "running"
-          +   "status": "waiting"
-            }
-      Step 6  route.answer
-        payload · after step 6 · `turn: 2`, 2 answers
-          does: records the answers and queues the next turn in the same session
-            {
-              "step": "plan",
-          -   "turn": 1,
-          +   "turn": 2,
-              "session": "s-41",
-          -   "envelope": {
-          -     "type": "questions",
-          -     "questions": [
-          -       "Which subcommands take the flag?",
-          -       "Keep the old name?"
-          -     ]
-          -   },
-          -   "answers": [],
-          +   "envelope": null,
-          +   "answers": [
-          +     "list only",
-          +     "no"
-          +   ],
-              "document": null,
-          -   "status": "waiting"
-          +   "status": "running"
-            }
-      Step 8  route.gate
-      Step 9  route.next
-      ↺ pass 2 · next turn
-      Step 1  route.turn · pass 1 ↑
-        payload · after step 1 · pass 2 · `session: s-41`, resumed
-          does: resumes the same session with the answers
-          payload unchanged by this step
-      Step 2  route.parse · pass 1 ↑
-        payload · after step 2 · pass 2 · `type: artifact`
-          does: reads the new envelope
-          ⋯ 2 unchanged lines
-              "turn": 2,
-              "session": "s-41",
-          -   "envelope": null,
-          +   "envelope": {
-          +     "type": "artifact",
-          +     "sections": [
-          +       "Summary",
-          +       "Changes",
-          +       "Verification"
-          +     ]
-          +   },
-              "answers": [
-                "list only",
-          ⋯ 5 unchanged lines
-      Step 3  route.artifact · pass 1 ↑
-        payload · after step 3 · pass 2 · `document: plan.md`
-          does: files the sections as the step's document
-          ⋯ 14 unchanged lines
-                "no"
-              ],
-          -   "document": null,
-          -   "status": "running"
-          +   "document": "plan.md",
-          +   "status": "filed"
-            }
-      Step 8  route.gate · pass 1 ↑
-        payload · after step 8 · pass 2 · `status: closed`
-          does: `auto`: closes it
-          ⋯ 15 unchanged lines
-              ],
-              "document": "plan.md",
-          -   "status": "filed"
-          +   "status": "closed"
-            }
-      Step 9  route.next · pass 1 ↑
-        payload · after step 9 · pass 2 · `step: build`
-          does: starts the next step in the plan
-          payload unchanged by this step
-      END
-      OUT · the plan is filed after two turns, and `build` starts
+        → END
 
     Not in the flow · 2
     ── On every hop
@@ -287,7 +157,24 @@
     The answers go back to the same session as the next turn
     A client that started a fresh turn on every answer now resumes one instead.
 
-    Claims · 1
+    Flow · 3 steps · 2 spans · a straight line, drawn as Rail
+      START → step 1
+      ┌ span the answer · written, then taken up by the next turn
+      │ ┌ span one transaction · both or neither
+      │ │ Step 1 of 3  w.record  The answers are written to the step — One row per question, beside the questions they answer.
+      │ │   → step 2  w.queue
+      │ │ Step 2 of 3  w.queue  The next turn is queued with them — In the same write, so an answer is never recorded with no turn to read it.  ⌄ shows in place
+      │ │       **Why one write.** An answer recorded with no turn queued would sit on the step until
+      │ │       somebody noticed.
+      │ │
+      │ │       **What it costs.** The write holds the step's row a little longer.
+      │ │   → step 3  w.resume
+      │ └ end of one transaction
+      │ Step 3 of 3  w.resume  The next turn resumes the session and reads the answers first — The agent keeps what it read before it asked.
+      │   → END
+      └ end of the answer
+
+    Not in the flow · 1
       · ▲ RISK · w.loop  A step that keeps asking never reaches the gate — Nothing counts the rounds between questions and answers.  ⌄ shows in place
             **Where it hides.** Between questions and answers: nothing counts the rounds.
 
@@ -312,8 +199,9 @@
     The finishing gate decides whether the step closes
     `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.
 
-    Flow · 4 steps · 1 label · branching, drawn as Split
-      START → the filed document
+    Flow · 4 steps · 1 label · 2 lenses · branching, drawn as Split
+      Lens approved (picked on open) · steps the filed document, 1, 2, 4 · hops the filed document → 1, 1 → 2, 2 → 4 · START the filed document · END step 4
+      Lens sent back · steps the filed document, 1, 3, 4 · hops the filed document → 1, 1 → 3, 3 → 4 · START the filed document · END step 4
       Label  the filed document
         → step 1  gate.checks
       Step 1 of 4  gate.checks  The gate’s checks run over what was filed — `pnpm verify`, then the contract’s own checks.
@@ -321,10 +209,11 @@
         → step 3  gate.back  (send back)
       Step 2 of 4  via approve  gate.approve  Approve closes the step — Nothing more is asked of the step once a person approves it.
         → step 4  gate.close
-      Step 3 of 4  via send back  gate.back  Send it back reopens the step with the reason as a correction — The correction is read by the next turn before anything else.
+      Step 3 of 4  via send back  gate.back  Send it back reopens the step with the reason as a correction — The correction is read by the next turn before anything else.  ⌄ shows in place
+            The reason is filed as a correction on the step's document rather than an edit to it, so the
+            document stays what the step filed and the next turn reads both.
         → step 4  gate.close
       Step 4 of 4  gate.close  The step closes and its document is final — Nothing later edits it; a correction arrives as a new document.
-        → END
 
     Not in the flow · 2
       · gate.audit  Every gate decision is kept with who made it — Approve and Send it back both name the person, whichever way the flow went.
@@ -348,7 +237,7 @@
     The hold, the view, the notifier and the log each look at the envelope’s type; only the notifier compared it to the old name.
 
     Flow · a fan from one step to 4 readers · 2 lenses, drawn as Fan
-      Lens every reader (picked on open) · readers readers.hold, readers.view, readers.notify, readers.log · END at the foot of the stem · payload
+      Lens every reader (picked on open) · readers readers.hold, readers.view, readers.notify, readers.log · END at the foot of the stem
       Lens what broke · readers readers.notify · END at the foot of the stem
       From  envelope.type = 'stuck' · src/envelope.ts:40
       · readers.hold  The hold stops the trak — It reads the type to choose the hold over the gate, as it did before.
@@ -356,45 +245,6 @@
             **Where it hides.** The view assumes all four fields are present.
       · ✕ BREAKING · readers.notify  The notifier no longer pages anyone — It matched on `'blocked'`, the old name, so a stuck step now waits silently.
       · readers.log  The log writes the type as it is — Nothing compares it.
-
-    Payload · lens every reader
-      payload · in · `type: 'stuck'`
-            {
-              "type": "stuck",
-              "tried": "ran the migration twice",
-              "happened": "the lock was held",
-              "diagnosis": "another trak holds it"
-            }
-      · envelope.type = 'stuck'
-      · readers.hold
-        payload · after readers.hold · `hold: true`
-          does: holds the trak, as it did before
-          ⋯ 2 unchanged lines
-              "tried": "ran the migration twice",
-              "happened": "the lock was held",
-          -   "diagnosis": "another trak holds it"
-          +   "diagnosis": "another trak holds it",
-          +   "hold": true
-            }
-      · readers.view
-        payload · after readers.view · four fields drawn
-          does: draws the stuck account
-          payload unchanged by this step
-      · readers.notify
-        payload · after readers.notify · `paged: []`
-          does: matches on `'blocked'`, so it pages nobody
-          ⋯ 2 unchanged lines
-              "tried": "ran the migration twice",
-              "happened": "the lock was held",
-          -   "diagnosis": "another trak holds it"
-          +   "diagnosis": "another trak holds it",
-          +   "paged": []
-            }
-      · readers.log
-        payload · after readers.log · `StepStuck` logged
-          does: writes the type as it is
-          payload unchanged by this step
-      OUT · the trak is held, and nobody is told
 
   GLOSSARY  ·  [glossary] · 4 terms
     envelope · also envelopes

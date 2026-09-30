@@ -30,4 +30,9 @@ hops:
     to: gate.close
   - from: gate.back
     to: gate.close
+lenses:
+  - name: approved
+    steps: [the filed document, gate.checks, gate.approve, gate.close]
+  - name: sent back
+    steps: [the filed document, gate.checks, gate.back, gate.close]
 ```

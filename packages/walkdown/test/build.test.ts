@@ -61,6 +61,26 @@ describe('build', () => {
     assert.ok(all.length > payload.hunks.length)
   })
 
+  it('builds a record whose flow carries too much, since that is a warning', () => {
+    const { repo, file, out } = built((r) => {
+      r.body = [
+        {
+          type: 'flow',
+          steps: ['one', 'two'],
+          hops: [
+            { from: 'one', to: 'two' },
+            { from: 'two', to: 'one', label: 'again' },
+          ],
+          spans: [{ name: 's', steps: ['one', 'two'] }],
+          lenses: [{ name: 'l', steps: ['one', 'two'] }],
+        },
+      ]
+    })
+    quietly(() => build([file, '--repo', repo, '--out', out]))
+    assert.ok(fs.existsSync(out))
+    assert.equal(process.exitCode ?? 0, 0)
+  })
+
   it('inlines the script and stylesheet, and links nothing', () => {
     const { repo, file, out } = built()
     quietly(() => build([file, '--repo', repo, '--out', out]))

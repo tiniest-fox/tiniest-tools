@@ -54,11 +54,11 @@ uses that a reader new to it would not know, not the codebase’s everyday words
 orkestra-ts-78/glossary.yaml
 orkestra-ts-78/index.md
 orkestra-ts-78/route/index.md
-orkestra-ts-78/route/payloads/asks.yaml
 orkestra-ts-78/route/route.artifact.md
 orkestra-ts-78/route/route.parse.md
 orkestra-ts-78/route/route.questions.md
 orkestra-ts-78/step/index.md
+orkestra-ts-78/step/payloads/prompt.yaml
 orkestra-ts-78/step/shots/narrow.svg
 orkestra-ts-78/step/shots/wide.svg
 orkestra-ts-78/step/step.lead/card.svg
@@ -124,6 +124,7 @@ code: # the code a step runs, by the step's name: drawn in full under its row
   step.lead:
     lines: [src/prompts/templates/step.md#1]
     key: [src/prompts/templates/step.md#1:4] # the lines a map's station shows: one to three
+payload: payloads/prompt.yaml # a YAML file beside this one: the data the flow carries
 ```
 
 A plain `yaml` fence, or one in any other language, is prose:
@@ -236,22 +237,23 @@ line: The smallest change that puts the step's job first.
 ````markdown
 ---
 title: 'The envelope routes the step: to the gate or to a person'
-line: Two ways out of a turn, and questions come back.
+line: Two ways out of a turn, and each is a case a reader can pick.
 claims: [route.parse, route.artifact, route.questions]
 ---
 
 ```yaml flow
-# A fork and a loop: drawn as a map.
+# A fork: drawn as a map. A hop back to an earlier step would be a loop. A flow reads best
+# carrying two of forks, loops, spans, lenses, payloads and step code at most; `check` warns
+# past that, and the rest goes to a supporting claim's flow, a step's page or a snippet.
 steps: [route.parse, route.artifact, route.questions]
 hops:
   - { from: route.parse, to: route.artifact, label: artifact }
   - { from: route.parse, to: route.questions, label: questions }
-  - { from: route.questions, to: route.parse, label: next turn }
 # Lenses: the cases a reader can pick, each lighting its steps. The first is picked on open.
+# A lens may carry a payload, as a flow with none may; `step/` shows one.
 lenses:
   - name: asks first
     steps: [route.parse, route.questions]
-    payload: payloads/asks.yaml # a YAML file beside this one: the data this case carries
   # A lens lights the hops its payload takes; one with no payload lights every hop between
   # its steps, unless it lists them as `hops: [{ from: route.parse, to: route.artifact }]`.
   - name: files at once
@@ -286,27 +288,24 @@ line: Each question with its options drawn as choices.
 ---
 ```
 
-### `orkestra-ts-78/route/payloads/asks.yaml`
+### `orkestra-ts-78/step/payloads/prompt.yaml`
 
 ```yaml
 # A payload file: not a claim, so no header. Its stages are the payload after each step,
 # in the order it passes them; each is diffed against the stage whose step handed it on.
 input:
-  value: '`type: questions`, turn 1' # one mono line, drawn as IN beside START
-  data: { turn: 1, envelope: { type: questions, questions: 1 }, answers: [] }
+  value: '`instruction: null`' # one mono line, drawn as IN beside START
+  data: { instruction: null, first: '# The request' }
 stages:
-  - step: route.parse
-    does: finds questions, so the step stops for a person
-    value: '`status: waiting`'
-    data: { turn: 1, envelope: { type: questions, questions: 1 }, answers: [], status: waiting }
-  - step: route.questions
-    does: records the answer and runs the next turn
-    value: '`turn: 2`'
-    data: { turn: 2, envelope: null, answers: [list only], status: running }
-  - step: route.parse # the same step round the loop: a second pass, a stage of its own
-    does: reads the new envelope
-    # No `data`: this step changes nothing, and the page says so.
-outcome: the step asks once, then runs again with the answer
+  - step: step.plan
+    does: writes the step's instruction into the plan
+    value: '`instruction: Prototype the pitch card…`'
+    data: { instruction: Prototype the pitch card…, first: '# The request' }
+  - step: step.lead
+    does: opens the prompt on the instruction
+    value: '`first: # This step`'
+    data: { instruction: Prototype the pitch card…, first: '# This step' }
+outcome: the prompt opens on the step's own instruction
 ```
 
 ### `orkestra-ts-78/glossary.yaml`
