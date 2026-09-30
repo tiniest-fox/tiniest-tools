@@ -2,7 +2,8 @@
 # INVENTED. Not the walkdown of a real change. Written for the flow round
 # (.atelier/2026-09/flow/) in #78's voice, so a flow that forks, joins and loops can be
 # built, read and looked at, and since extended with a fan (`readers`), label steps
-# (`envelope`, `route.gate`) and two nested spans (`route`). None of it describes real code.
+# (`envelope`, `route.gate`), lenses (`route.gate`, `readers`) and two nested spans
+# (`route.answer`), each flow carrying two of those at most. None of it describes real code.
 #
 # The top page's rows are split by a section, and three claims say where they run
 # (`context`), so the outline's section labels and the breadcrumbs have a record to be seen in.

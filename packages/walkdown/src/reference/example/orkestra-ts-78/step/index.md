@@ -13,6 +13,7 @@ code: # the code a step runs, by the step's name: drawn in full under its row
   step.lead:
     lines: [src/prompts/templates/step.md#1]
     key: [src/prompts/templates/step.md#1:4] # the lines a map's station shows: one to three
+payload: payloads/prompt.yaml # a YAML file beside this one: the data the flow carries
 ```
 
 A plain `yaml` fence, or one in any other language, is prose:

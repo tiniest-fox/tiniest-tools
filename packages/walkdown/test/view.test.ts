@@ -495,15 +495,15 @@ describe('the view model, on a fan and label steps', () => {
 
 describe('the view model, on spans', () => {
   it('gives each span its steps in reading order and its depth, outermost first', () => {
-    const flow = flowOn(invented(), 'route')
+    const flow = flowOn(invented(), 'route.answer')
     assert.deepEqual(
       flow.spans.map((sp) => [sp.name, sp.line, sp.depth, sp.steps.length]),
       [
-        ['the envelope', 'checked, then routed', 0, 6],
-        ['a person', 'waits on an answer or a decision', 1, 2],
+        ['the answer', 'written, then taken up by the next turn', 0, 3],
+        ['one transaction', 'both or neither', 1, 2],
       ],
     )
-    assert.deepEqual(flow.spans[1]?.steps, ['route.answer', 'route.decide'])
+    assert.deepEqual(flow.spans[1]?.steps, ['w.record', 'w.queue'])
   })
 
   it('draws a fan with spans as Split, and makes the first of two spans over the same steps the outer', () => {
@@ -637,17 +637,18 @@ describe('read', () => {
     const text = read(invented())
     assert.ok(
       text.includes(
-        '    → step 2  route.parse\n  ┌ span the envelope · checked, then routed\n  │ Step 2 of 9  route.parse  ',
+        '  START → step 1\n  ┌ span the answer · written, then taken up by the next turn\n  │ ┌ span one transaction · both or neither\n  │ │ Step 1 of 3  w.record  ',
       ),
       text,
     )
-    // A blank line of a leaf's markdown inside a box keeps its bar and no trailing space.
-    assert.ok(text.includes('\n  │\n  │       **Set aside.**'))
     assert.ok(
       text.includes(
-        '  │ │   → step 8  route.gate  (skip)\n  │ └ end of a person\n  └ end of the envelope\n  Step 8 of 9  route.gate',
+        '  │ │   → step 3  w.resume\n  │ └ end of one transaction\n  │ Step 3 of 3  w.resume',
       ),
     )
+    assert.ok(text.includes('  │   → END\n  └ end of the answer\n'))
+    // A blank line of a leaf's markdown inside a box keeps its bar and no trailing space.
+    assert.ok(text.includes('\n  │ │\n  │ │       **What it costs.**'))
   })
 
   it('prints every page with its level, its neighbours and its trail down the claim tree', () => {
@@ -714,7 +715,7 @@ describe('read', () => {
     const text = read(invented())
     assert.ok(
       text.includes(
-        "Flow · a fan from one step to 4 readers · 2 lenses, drawn as Fan\n  Lens every reader (picked on open) · readers readers.hold, readers.view, readers.notify, readers.log · END at the foot of the stem · payload\n  Lens what broke · readers readers.notify · END at the foot of the stem\n  From  envelope.type = 'stuck' · src/envelope.ts:40\n  · readers.hold  The hold stops the trak",
+        "Flow · a fan from one step to 4 readers · 2 lenses, drawn as Fan\n  Lens every reader (picked on open) · readers readers.hold, readers.view, readers.notify, readers.log · END at the foot of the stem\n  Lens what broke · readers readers.notify · END at the foot of the stem\n  From  envelope.type = 'stuck' · src/envelope.ts:40\n  · readers.hold  The hold stops the trak",
       ),
       text,
     )
@@ -729,10 +730,10 @@ describe('read', () => {
 
   it('prints a Split flow’s order, branches and loops as the page draws them', () => {
     const text = read(invented())
-    assert.ok(text.includes('Flow · 9 steps · 2 spans · 2 lenses · branching, drawn as Split'))
-    assert.ok(text.includes('  │ Step 4 of 9  via questions  route.questions  Questions stop'))
-    assert.ok(text.includes('  │ │   ↺ back to step 1  route.turn  (next turn)\n'))
-    assert.ok(text.includes('  │ │   → step 8  route.gate  (skip)\n'))
+    assert.ok(text.includes('Flow · 9 steps · branching, drawn as Split'))
+    assert.ok(text.includes('  Step 4 of 9  via questions  route.questions  Questions stop'))
+    assert.ok(text.includes('    ↺ back to step 1  route.turn  (next turn)\n'))
+    assert.ok(text.includes('    → step 8  route.gate  (skip)\n'))
     assert.ok(text.includes('Not in the flow · 2\n── On every hop\n  · route.log  '))
   })
 

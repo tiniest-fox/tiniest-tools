@@ -18,4 +18,5 @@ again. The story is a cause and a correction.
   - What is not covered: a `risk` for a nearby case the fix does not reach, an `open` for
     what is still unknown about the cause.
 - **Not a row of its own.** The steps to reproduce: a concrete example belongs inside the
-  claim it illustrates, often as a lens's payload.
+  claim it illustrates, often as a lens's payload on a supporting claim's flow: the
+  telling figure's fork and lenses already make two complications.

@@ -57,17 +57,4 @@ hops:
     label: skip
   - from: route.gate
     to: route.next
-spans:
-  - name: the envelope
-    line: checked, then routed
-    steps: [route.parse, route.artifact, route.questions, route.stuck, route.answer, route.decide]
-  - name: a person
-    line: waits on an answer or a decision
-    steps: [route.answer, route.decide]
-lenses:
-  - name: asks, then files
-    steps: [route.turn, route.parse, route.questions, route.answer, route.artifact, route.gate, route.next]
-    payload: payloads/asks.yaml
-  - name: stuck, then skipped
-    steps: [route.turn, route.parse, route.stuck, route.decide, route.gate, route.next]
 ```

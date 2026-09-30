@@ -28,7 +28,6 @@ hops:
 lenses:
   - name: every reader
     steps: [readers.hold, readers.view, readers.notify, readers.log]
-    payload: payloads/stuck.yaml
   - name: what broke
     steps: [readers.notify]
 ```

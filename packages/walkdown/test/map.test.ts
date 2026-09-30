@@ -81,8 +81,8 @@ describe('Split’s map', () => {
     const mid = at.get('route.questions')?.x
     for (const id of ['route.turn', 'route.parse', 'route.next'])
       assert.equal(at.get(id)?.x, mid, id)
-    // Six ranks, with 18px over the two where a span opens and 10px under the one where two close.
-    assert.equal(map.h, 6 * STATION.h + 5 * 30 + 2 * 18 + 2 * 10)
+    // Six ranks and no span, so nothing but the gaps between them.
+    assert.equal(map.h, 6 * STATION.h + 5 * 30)
   })
 
   it('draws a label step as a station with no number, titled by its words', () => {
