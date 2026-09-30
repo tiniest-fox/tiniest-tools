@@ -54,7 +54,7 @@
     "@types/react-dom": "catalog:",
     "esbuild": "^0.28.2",
     "knip": "catalog:",
-    "lucide-react": "1.48.0",
+    "lucide-react": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
