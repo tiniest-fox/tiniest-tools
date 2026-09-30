@@ -204,4 +204,10 @@ Build the page with `walkdown build <record> --repo <dir> --out <file.html>` and
 person the file to open. `build` refuses a record `check` reports errors for. Take their
 feedback in chat, change the record, check it and build it again.
 
+When they want a link instead of a file, `walkdown publish <record> --repo <dir>` puts the
+page on Cloudflare R2 and prints it. The page is sealed: it opens with the merged commit's
+full SHA, which anyone who can read the repository can find, so tell the person that and
+nothing needs sending. Pass `--unsealed` only when they ask for an open page — anyone with
+the link can read one. Publishing again replaces the page at the same link.
+
 The tool assumes nothing about where anything lives. Every path is yours to give.

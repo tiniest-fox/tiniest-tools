@@ -2,7 +2,7 @@ import { r2 } from './r2.ts'
 import type { Target } from './target.ts'
 
 /**
- * Everywhere a round can be sent.
+ * Everywhere a page can be sent.
  *
  * One entry, and the seam is built for a second — `--s3` over a signed
  * `PutObject`, which would reach S3, B2, Spaces and anything else speaking that
@@ -12,8 +12,8 @@ import type { Target } from './target.ts'
  * design against an imagined caller.
  *
  * What the seam does already guarantee is the part worth guaranteeing: every
- * target puts a round at the same key, so a link differs between providers only
- * in its host.
+ * target puts a page at the key its tool names, so a link differs between
+ * providers only in its host.
  */
 export const TARGETS: Target[] = [r2]
 

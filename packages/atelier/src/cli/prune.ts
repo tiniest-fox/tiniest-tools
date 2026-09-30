@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from '@tiniestfox/kit/args'
-import { git } from '../lib/git.ts'
+import { git } from '@tiniestfox/kit/git'
 import {
   type Design,
   DIR,

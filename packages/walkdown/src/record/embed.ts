@@ -6,17 +6,21 @@ import { isObject } from '@tiniestfox/kit/json'
 /*
  * What a built page embeds: the checked record, the hunks it names and the payload files
  * its flows name, in one JSON element. `build` writes it and the page reads it back, so
- * both take its shape from here. It is one element on purpose: a later `republish` swaps
- * everything around it, and sealing encrypts it, without either reading the record.
+ * both take its shape from here. It is one element on purpose: sealing encrypts it and
+ * nothing else, so a sealed page's script and stylesheet are the same as an open one's.
  *
  * A payload file stays beside the record, keyed by the path the flow names, rather than
  * being read into the flow as an image is read into its `src`: the record stays as the
  * schema types it.
  */
 
-/** The id of the JSON element, and the attribute that carries the format version. */
+/**
+ * The id of the JSON element, the attribute that carries the format version, and the one
+ * that marks it sealed: its text is then the ciphertext of what it would otherwise hold.
+ */
 export const EMBED_ID = 'walkdown-record'
 export const EMBED_FORMAT = 'data-walkdown-format'
+export const EMBED_SEALED = 'data-walkdown-sealed'
 
 /**
  * Syntax colour for each hunk a built page embeds whose language is known, by hunk id: for

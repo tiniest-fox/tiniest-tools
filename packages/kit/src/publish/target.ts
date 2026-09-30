@@ -1,5 +1,5 @@
 /**
- * What a place to publish has to know how to do.
+ * What a place to publish has to know how to do, for every tool that publishes.
  *
  * Three functions, deliberately. The seam is this small because it is currently
  * holding one target up: an interface designed around a second implementation
@@ -8,10 +8,10 @@
  * this covers what every target provably needs — say whether it can run, put one
  * object somewhere, and hand back the address — and nothing speculative.
  *
- * The naming is *not* here. Where a round lands is the same everywhere by
+ * The naming is *not* here. Where a page lands is the same on every target by
  * design, and a target that could answer it differently would be a target that
  * could break the one property worth having: that a link is a link wherever it
- * came from. See `naming.ts`.
+ * came from. The shared half of that is `naming.ts`; the key itself is each tool's.
  */
 export type Target = {
   /** The flag that selects it, without dashes: `r2` for `--r2`. */
@@ -42,8 +42,8 @@ export type Target = {
      * The MIME type to serve it as.
      *
      * Said by the caller rather than sniffed from the extension, because a
-     * bucket serves whatever it was told and there is no second chance: an
-     * export sent as `application/octet-stream` downloads instead of opening,
+     * bucket serves whatever it was told and there is no second chance: a page
+     * sent as `application/octet-stream` downloads instead of opening,
      * and a PNG sent as `text/html` does the same. The command knows what it
      * built, so it is the one that says.
      */
@@ -51,8 +51,8 @@ export type Target = {
     /**
      * Somewhere to say what is taking so long.
      *
-     * A target does not print — `.oxlintrc.json` keeps `no-console` on outside
-     * `src/cli` precisely so that everything here hands its result back and lets
+     * A target does not print — the kit's lint keeps `no-console` on outside its
+     * command line precisely so that everything here hands its result back and lets
      * the command decide what is worth showing. But publishing can stall on
      * something only the target knows about, and silence for twenty seconds is
      * its own kind of failure, so this is the one thing it may report before it
@@ -63,7 +63,7 @@ export type Target = {
 }
 
 /**
- * A target's own file declares it; `index.ts` lists them. Registration by
+ * A target's own file declares it; `targets.ts` lists them. Registration by
  * side-effecting a shared array would make the set of targets depend on which
  * modules happened to be imported, which is a thing that goes wrong quietly.
  */

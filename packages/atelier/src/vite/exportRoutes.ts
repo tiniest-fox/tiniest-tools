@@ -31,7 +31,7 @@ import {
 } from '../lib/paths.ts'
 import { savedValues } from '../lib/saved.ts'
 import { keyFor, repoName } from '../publish/naming.ts'
-import { r2 } from '../publish/r2.ts'
+import { r2 } from '@tiniestfox/kit/publish/r2'
 import { knownBucket } from '../publish/remember.ts'
 import { readBody, refuseForeign, sendJson } from './http.ts'
 import type { RunExport } from './plugin.ts'

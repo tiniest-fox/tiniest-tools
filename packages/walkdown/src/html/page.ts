@@ -1,10 +1,11 @@
 import fs from 'node:fs'
 import { dataUrl, mimeOf } from '@tiniestfox/kit/data-url'
+import type { Sealed } from '@tiniestfox/kit/ui/sealed'
 import path from 'node:path'
 import type { Hunk } from '../git/resolve.ts'
 import { PKG_ROOT } from '../lib/paths.ts'
 import type { Embedded } from '../record/embed.ts'
-import { EMBED_FORMAT, EMBED_ID } from '../record/embed.ts'
+import { EMBED_FORMAT, EMBED_ID, EMBED_SEALED } from '../record/embed.ts'
 import type { Block, Claim, Walkdown } from '../record/schema.ts'
 import { FORMAT_VERSION } from '../record/vocabulary.ts'
 import { everyClaim, hunkRefsOf, parseHunkRef } from '../record/walk.ts'
@@ -88,21 +89,65 @@ const escapeText = (s: string): string =>
 
 /** The page, as one string of HTML. */
 export function renderPage(embedded: Embedded, assets: PageAssets): string {
+  return documentOf(
+    {
+      title: escapeText(embedded.record.title),
+      head: '',
+      sealed: false,
+      json: embedJson(embedded),
+    },
+    assets,
+  )
+}
+
+/**
+ * The page with its record sealed: the same script and stylesheet, and in place of the
+ * record the ciphertext the page's gate opens with the merged commit's SHA.
+ *
+ * Only the record is sealed, so the page's own code stays readable and a reader can see
+ * what it runs before they unlock it. Everything naming the change is in the record, and
+ * the title is the tool's name until it is open — a tab or a link unfurler reading
+ * the change's headline would hand back for free what the seal was put there to withhold.
+ * `noindex` for the same reason: an index of a sealed page is an index of its address.
+ */
+export function renderSealedPage(sealed: Sealed, assets: PageAssets): string {
+  return documentOf(
+    {
+      title: 'walkdown',
+      head: '<meta name="robots" content="noindex, nofollow">\n',
+      sealed: true,
+      // Base64 and JSON punctuation only: nothing in it can end the element.
+      json: JSON.stringify(sealed),
+    },
+    assets,
+  )
+}
+
+interface Parts {
+  /** Already escaped. */
+  readonly title: string
+  readonly head: string
+  readonly sealed: boolean
+  readonly json: string
+}
+
+function documentOf({ title, head, sealed, json }: Parts, assets: PageAssets): string {
   // A bundler already escapes `</script` in strings; this keeps it true of any bundle.
   const script = assets.script.replaceAll('</script', '<\\/script')
   const style = assets.style.replaceAll('</style', '<\\/style')
+  const attrs = `${EMBED_FORMAT}="${FORMAT_VERSION}"${sealed ? ` ${EMBED_SEALED}` : ''}`
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="walkdown">
-<title>${escapeText(embedded.record.title)}</title>
+${head}<title>${title}</title>
 <style>${style}</style>
 </head>
 <body>
 <div id="walkdown"></div>
-<script type="application/json" id="${EMBED_ID}" ${EMBED_FORMAT}="${FORMAT_VERSION}">${embedJson(embedded)}</script>
+<script type="application/json" id="${EMBED_ID}" ${attrs}>${json}</script>
 <script>${script}</script>
 </body>
 </html>

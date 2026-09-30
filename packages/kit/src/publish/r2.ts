@@ -76,7 +76,7 @@ export const r2: Target = {
 
     // **`wrangler whoami` exits 0 when nobody is logged in.** It prints "You are
     // not authenticated" and returns success, so an exit code alone says ready
-    // when it is not — and the cost of believing it is a round bundled in full
+    // when it is not — and the cost of believing it is a page built in full
     // before the upload fails. What it says has to be read, not just whether it
     // ran. Measured against wrangler 4.119.
     const who = await wrangler(['whoami'])
@@ -142,7 +142,7 @@ const LIVE_GAP = 2_000
  * propagates, not the object, so afterwards this returns on its first look.
  *
  * A timeout is not a failure. The upload is done and the URL is right — it is
- * the edge that is slow, and a round that is genuinely published should not be
+ * the edge that is slow, and a page that is genuinely published should not be
  * reported as an error because Cloudflare took longer than a minute.
  */
 async function waitForLive(url: string, note: (text: string) => void): Promise<void> {
