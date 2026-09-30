@@ -225,6 +225,30 @@ describe('the view, on code', () => {
     assert.equal(c.flowed, false)
   })
 
+  it('draws and reads a snippet’s annotations in the order of their lines, not the order written', () => {
+    const claim = coded([
+      snippet({
+        code: ['a.txt#1:1-3,5'],
+        annotations: [
+          { lines: 5, claim: 'z' },
+          { lines: '1-2', claim: 'y' },
+        ],
+      }),
+    ])
+    // Code gives each a page of its own, so the reading order shows in prev and next.
+    for (const c of claim.claims ?? []) c.code = ['a.txt#2']
+    const view = viewWith(claim)
+    assert.deepEqual(
+      snippetOn(view).annotations.map((a) => [a.row.id, a.from]),
+      [
+        ['y', 1],
+        ['z', 5],
+      ],
+    )
+    assert.equal(page(view, 'y').next?.page, 'z')
+    assert.equal(page(view, 'z').next?.page, 'x')
+  })
+
   it('reads the annotated claims before the rows, when each has a page', () => {
     const claim = coded([snippet({ code: ['a.txt#1'], annotations: [{ lines: 1, claim: 'z' }] })])
     // Code makes each a claim with a page of its own, not a leaf.
