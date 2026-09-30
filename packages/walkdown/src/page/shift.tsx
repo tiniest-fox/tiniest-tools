@@ -1,4 +1,4 @@
-import { Icon } from './glyphs.tsx'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import { MarkdownView } from './markdown.tsx'
 
 /*

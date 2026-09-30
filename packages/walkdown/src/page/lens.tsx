@@ -4,7 +4,7 @@ import type { FlowView, LensView, PayloadView, Stage, Step } from '../view/model
 import { stageWhere } from '../view/model.ts'
 import type { JsonLine, PayloadDiff } from '../view/payload.ts'
 import { foldedText, foldLines } from '../view/payload.ts'
-import { Icon } from './glyphs.tsx'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import { MarkdownView } from './markdown.tsx'
 import { Rich } from './rich.tsx'
 
