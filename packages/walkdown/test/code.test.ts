@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { checkRecord } from '../src/cli/check.ts'
-import { hunksOf } from '../src/git/hunks.ts'
+import { checkRecord, codeOf } from '../src/cli/check.ts'
 import { namedHunks } from '../src/html/page.ts'
 import { CODE_STATION_W, layoutMap, STATION, stationHeight } from '../src/page/map.ts'
 import { coverage } from '../src/record/coverage.ts'
@@ -57,7 +56,7 @@ function viewWith(claim: LooseClaim): View {
   const { repo, commit } = fixtureRepo()
   const loaded = loadRecord(withClaim(claim, commit))
   assert.ok(loaded.ok)
-  return buildView(loaded.record, hunksOf(repo, commit).hunks, {})
+  return buildView(loaded.record, codeOf(repo, loaded.record).hunks, {})
 }
 
 const snippetOn = (view: View): Extract<BodyBlock, { kind: 'snippet' }> => {
@@ -167,14 +166,14 @@ describe('check, on code', () => {
     )
     const loaded = loadRecord(folder)
     assert.ok(loaded.ok)
-    const problems = coverage(loaded.record, loaded.sources, hunksOf(repo, commit))
+    const problems = coverage(loaded.record, loaded.sources, codeOf(repo, loaded.record))
     assert.deepEqual(
       problems
         .filter((p) => p.level === 'error')
         .map((p) => formatProblem(p).replace(/^\S+\s+/, '')),
       [
         'code[1]: a.txt#1 has 8 lines; the slice 1-99 is outside them',
-        'code.x.lines[0]: no hunk gone.txt#7 in this commit',
+        'code.x.lines[0]: no hunk gone.txt#7 in this diff',
         'annotations[0].lines: src/b.txt#1 has 4 lines; 40 is outside them',
       ],
     )
@@ -420,7 +419,7 @@ describe('build, on code', () => {
     const loaded = loadRecord(withClaim(claim, commit))
     assert.ok(loaded.ok)
     assert.deepEqual(
-      namedHunks(loaded.record, hunksOf(repo, commit).hunks).map((h) => h.id),
+      namedHunks(loaded.record, codeOf(repo, loaded.record).hunks).map((h) => h.id),
       ['a.txt#1', 'a.txt#2', 'gone.txt#1', 'new.txt#1', 'src/b.txt#1'],
     )
   })

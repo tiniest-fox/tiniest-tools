@@ -8,7 +8,6 @@ import { fields, formatReport, heading } from '@tiniestfox/kit/report'
 import { seal } from '@tiniestfox/kit/seal'
 import fs from 'node:fs'
 import { renderPage, renderSealedPage } from '../html/page.ts'
-import { prNumberOf } from '../view/model.ts'
 import { type BuildOptions, preparePage, writePage } from './build.ts'
 
 const USAGE =
@@ -34,18 +33,18 @@ function bucketOf(flag: string | undefined, repo: string): string {
 
 export interface Published {
   readonly html: string
-  /** The pull request's number, which names the page in its bucket. */
-  readonly number: string
-  /** The password it opens with: the merged commit's full SHA, or null for an open page. */
+  /** The record's slug, which names the page in its bucket. */
+  readonly slug: string
+  /** The password it opens with: the record's `head`, a full SHA, or null for an open page. */
   readonly password: string | null
 }
 
 /**
- * The page as it is published: sealed behind the merged commit's full SHA, or, `unsealed`,
- * exactly the page `build` writes.
+ * The page as it is published: sealed behind the full SHA of the record's `head`, or,
+ * `unsealed`, exactly the page `build` writes.
  *
  * The SHA because access then follows access to the repository: anyone who can read the
- * change can open its record, and nobody has to be sent a password. It is 160 random bits,
+ * code can open its record, and nobody has to be sent a password. It is 160 random bits,
  * so nobody without the repository guesses it — and anyone with it can, which for a public
  * repository is everyone. That is a gate, not access control.
  */
@@ -53,23 +52,22 @@ export async function publishedPage(
   options: Omit<BuildOptions, 'out'> & { readonly unsealed: boolean },
 ): Promise<Published> {
   const { embedded, bundle } = preparePage(options)
-  const number = prNumberOf(embedded.record.pr)
-  if (number === null) {
-    throw new Error(`the record's pr, ${embedded.record.pr}, carries no number to name the page by`)
-  }
-  if (options.unsealed) return { html: renderPage(embedded, bundle), number, password: null }
-  const password = embedded.record.commit
+  const { slug } = embedded.record
+  if (options.unsealed) return { html: renderPage(embedded, bundle), slug, password: null }
+  const password = embedded.record.head
   const sealed = await seal(JSON.stringify(embedded), password)
-  return { html: renderSealedPage(sealed, bundle), number, password }
+  return { html: renderSealedPage(sealed, bundle), slug, password }
 }
 
 /**
  * Builds the page, seals it unless asked not to, and puts it on R2 at
- * `<repository>/<pull request>.html` in the owner's bucket.
+ * `<repository>/<slug>.html` in the owner's bucket.
  *
- * The address names neither the commit nor the title: the commit is the password, and the
- * title is what a sealed page hides, and an address is never sealed. Publishing the same
- * record again replaces the page at the same address, which is how a page is updated.
+ * The address names the slug the author chose, not a pull request or a commit: a record
+ * written before its pull request, or across several, has no one number, and the commit is
+ * the password, which an address is never sealed over. Publishing the same record again
+ * replaces the page at the same address, which is how a page is updated — so the address
+ * stays put when the record is pointed at new commits.
  */
 export async function publish(argv: string[]): Promise<void> {
   const { flags, positional } = parseArgs(argv, { booleans: ['unsealed'] })
@@ -86,10 +84,10 @@ export async function publish(argv: string[]): Promise<void> {
   if (why !== null) throw new Error(`cannot publish to R2: ${why}`)
 
   const page = await publishedPage({ record, repo, unsealed })
-  const key = `${repoName(dir, 'walkdown')}/${page.number}.html`
+  const key = `${repoName(dir, 'walkdown')}/${page.slug}.html`
   const out =
     asString(flags['out']) ??
-    path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'walkdown-publish-')), `${page.number}.html`)
+    path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'walkdown-publish-')), `${page.slug}.html`)
   writePage(out, page.html)
 
   const url = await r2.send({
@@ -111,7 +109,7 @@ export async function publish(argv: string[]): Promise<void> {
         'opens with',
         page.password === null
           ? 'nothing: anyone with the link can read it. Drop --unsealed to seal it'
-          : `the merged commit's full SHA, ${page.password}`,
+          : `the full SHA of the record's head, ${page.password}`,
       ],
     ]),
   ]

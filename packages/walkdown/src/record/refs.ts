@@ -161,8 +161,8 @@ export function markdownOfTable(table: WalkTable): { fields: Segment[]; text: st
 
 /** The markdown the top page's header draws: the motivation and the change before and after. */
 export function markdownOfHeader(record: Walkdown): { fields: Segment[]; text: string }[] {
-  return (['motivation', 'before', 'after'] as const).map((field) => ({
-    fields: [field],
-    text: record[field],
-  }))
+  return (['motivation', 'before', 'after'] as const).flatMap((field) => {
+    const text = record[field]
+    return text === undefined ? [] : [{ fields: [field], text }]
+  })
 }

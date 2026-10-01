@@ -244,6 +244,11 @@ function ViewSwitch({
  * One block: the directory muted, the base name in ink and the new file's `Ln–m`, then the
  * switch; then its lines. The directory gives way where the block is narrow. A hunk that
  * was not read draws its reference, and why, as the files at a page's foot do.
+ *
+ * A source block is the same block with the change taken out, as the source-block round
+ * settled it (`.atelier/2026-10/source-block/2026-10-01-final/quiet-twin.tsx`): every line
+ * is context, so nothing is tinted, and where the switch would sit the head says the commit
+ * the lines are at, `@ 879ac22`. A whole file is drawn uncut under its path alone.
  */
 export function CodeBlock({
   hunk,
@@ -266,7 +271,8 @@ export function CodeBlock({
   const set = fixed?.set ?? setOwn
   const path = parseHunkRef(hunk.ref).file
   const slash = path.lastIndexOf('/')
-  const tag = lineTag(linesOf(hunk))
+  const source = hunk.state === 'read' ? hunk.source : null
+  const tag = source?.whole === true ? null : lineTag(linesOf(hunk))
   return (
     <div data-code={hunk.ref} className="@container min-w-0 border border-rule-strong bg-ground">
       <div className="flex h-8 items-center gap-2 border-b border-rule px-3 font-mono text-tag">
@@ -275,10 +281,16 @@ export function CodeBlock({
           <span className="text-ink">{path.slice(slash + 1)}</span>
           {tag !== null && <span className="text-muted"> {tag}</span>}
         </span>
-        {hunk.state === 'read' && (
-          <span className="ml-auto shrink-0">
-            <ViewSwitch view={view} set={set} hunk={hunk} />
+        {source !== null ? (
+          <span data-at={source.sha} className="ml-auto shrink-0 text-muted">
+            @ {source.sha.slice(0, 7)}
           </span>
+        ) : (
+          hunk.state === 'read' && (
+            <span className="ml-auto shrink-0">
+              <ViewSwitch view={view} set={set} hunk={hunk} />
+            </span>
+          )
         )}
       </div>
       {hunk.state === 'read' ? (

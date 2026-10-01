@@ -68,6 +68,7 @@ export function structural(loaded: Loaded): Problem[] {
   }
 
   problems.push(...deadRefs(markdownOfHeader(root), ids, (fields) => placeOf(sources, '', fields)))
+  problems.push(...anchor(root, (fields) => placeOf(sources, '', fields)))
 
   // Each payload file once, however many lenses name it: its problems are its own.
   for (const [file, payload] of loaded.payloads) {
@@ -88,6 +89,40 @@ export function structural(loaded: Loaded): Problem[] {
   problems.push(...glossary(loaded, ids))
 
   return problems
+}
+
+/**
+ * A record with a `base` is a diff, and says what it changed before and after; one without
+ * is a snapshot of the code at `head`, which changed nothing, so it has no before, after or
+ * kind of change. The schema takes each field alone, so the pairing is said here.
+ */
+function anchor(root: Walkdown, place: PlaceIn): Problem[] {
+  if (root.base === undefined) {
+    return (['before', 'after', 'change'] as const).flatMap((field) =>
+      root[field] === undefined
+        ? []
+        : [
+            error(
+              place([field]),
+              'only a record with a `base` has one: a snapshot describes code, not a change',
+            ),
+          ],
+    )
+  }
+  const out = (['before', 'after'] as const).flatMap((field) =>
+    root[field] === undefined
+      ? [error(place([]), `a record with a \`base\` says what was so \`${field}\` the change`)]
+      : [],
+  )
+  if (root.base === root.head) {
+    out.push(
+      error(
+        place(['base']),
+        'the same commit as `head`, so the diff is empty: leave it out for a snapshot',
+      ),
+    )
+  }
+  return out
 }
 
 /**

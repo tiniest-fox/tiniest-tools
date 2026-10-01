@@ -36,9 +36,9 @@ export function readAssets(dir: string = PAGE_ASSETS): PageAssets {
 }
 
 /**
- * The hunks the record names, in the commit's order, each whole: a slice is applied in
- * the browser. A claim's code, a snippet and a flow step's code all name hunks. Code
- * nobody points at stays out of the page.
+ * The hunks and source files the record names, in the diff's order, each whole: a slice
+ * is applied in the browser. A claim's code, a snippet and a flow step's code all name
+ * them. Code nobody points at stays out of the page.
  */
 export function namedHunks(record: Walkdown, hunks: readonly Hunk[]): Hunk[] {
   const named = new Set(
@@ -102,7 +102,7 @@ export function renderPage(embedded: Embedded, assets: PageAssets): string {
 
 /**
  * The page with its record sealed: the same script and stylesheet, and in place of the
- * record the ciphertext the page's gate opens with the merged commit's SHA.
+ * record the ciphertext the page's gate opens with the record's `head` SHA.
  *
  * Only the record is sealed, so the page's own code stays readable and a reader can see
  * what it runs before they unlock it. Everything naming the change is in the record, and

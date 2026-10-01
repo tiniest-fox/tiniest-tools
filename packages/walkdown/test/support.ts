@@ -31,8 +31,10 @@ export function writeRecord(dir: string, record: LooseRecord, comment = ''): str
 // Record fields first, then a claim's in the order the reference lists them.
 const HEADER_ORDER = [
   'walkdown',
-  'commit',
-  'pr',
+  'slug',
+  'base',
+  'head',
+  'prs',
   'change',
   'motivation',
   'before',
@@ -113,6 +115,13 @@ export function git(repo: string, args: readonly string[]): string {
 const lines = (n: number, tag: string): string =>
   `${Array.from({ length: n }, (_, i) => `${tag} line ${i + 1}`).join('\n')}\n`
 
+/**
+ * The fixture repository's first commit, which every record `minimalRecord` writes names as
+ * its `base`. The commits are made with a fixed author and date, so its SHA is the same on
+ * every machine; `fixtureRepo` fails rather than let a record silently miss it.
+ */
+export const FIXTURE_BASE = '0c710ad0ffb81b8ac6ab2bb3caa9744ca5fc10f8'
+
 export function fixtureRepo(): { repo: string; commit: string } {
   const repo = tmpDir('repo')
   git(repo, ['init', '-q', '-b', 'main'])
@@ -122,6 +131,10 @@ export function fixtureRepo(): { repo: string; commit: string } {
   fs.writeFileSync(path.join(repo, 'src', 'b.txt'), lines(5, 'b'))
   git(repo, ['add', '.'])
   git(repo, ['commit', '-q', '-m', 'first'])
+  const first = git(repo, ['rev-parse', 'HEAD']).trim()
+  if (first !== FIXTURE_BASE) {
+    throw new Error(`the fixture repository's first commit is ${first}; update FIXTURE_BASE`)
+  }
 
   const a = lines(40, 'a').split('\n')
   a[4] = 'a line 5 changed'
@@ -155,8 +168,10 @@ export interface LooseClaim {
 
 export interface LooseRecord extends LooseClaim {
   walkdown: number
-  commit: string
-  pr?: string
+  slug?: string
+  base?: string
+  head: string
+  prs?: string[]
   change?: string
   motivation?: string
   before?: string
@@ -166,13 +181,18 @@ export interface LooseRecord extends LooseClaim {
   notes?: unknown
 }
 
-/** The smallest record `check` accepts, with room to break it. */
-export function minimalRecord(commit: string): LooseRecord {
+/**
+ * The smallest diff record `check` accepts, with room to break it: `base..head`, where
+ * `head` is the fixture repository's second commit and `base` its first.
+ */
+export function minimalRecord(head: string, base: string = FIXTURE_BASE): LooseRecord {
   return {
     walkdown: 1,
     id: 'r',
-    commit,
-    pr: 'https://github.com/owner/repo/pull/1',
+    slug: 'r',
+    base,
+    head,
+    prs: ['https://github.com/owner/repo/pull/1'],
     motivation: 'Why it was made.',
     before: 'How it was.',
     after: 'How it is.',

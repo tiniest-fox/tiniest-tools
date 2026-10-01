@@ -602,7 +602,7 @@ function ClaimView({
         <>
           <div className="flex max-w-measure items-start">
             <div className="min-w-0 flex-1">
-              <HeaderStrip address={page.address} header={view.header} />
+              <HeaderStrip address={view.header?.slug ?? page.address} />
             </div>
             {menu}
           </div>

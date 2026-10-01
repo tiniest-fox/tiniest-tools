@@ -99,6 +99,11 @@ export type FoldedHunk =
       readonly ref: string
       readonly header: string
       readonly runs: readonly (readonly HunkLine[])[]
+      /**
+       * For a source reference, the commit its file was read at and whether the reference
+       * names the whole file; null for a hunk of the diff. A source block draws no diff.
+       */
+      readonly source: { readonly sha: string; readonly whole: boolean } | null
     }
 
 /** Every line a hunk's runs keep, in order. */
@@ -705,17 +710,32 @@ export interface Page {
 export const rowsHeading = (p: Page): string =>
   p.walked ? 'Not in the walkthrough' : p.flowed ? 'Not in the flow' : 'Claims'
 
-/** The top page's header: what kind of change this is, where it was merged, and why. */
+/** A commit as the header writes it: cut to 7 characters, a link where a pull request's host gives one. */
+export interface CommitLink {
+  readonly sha: string
+  readonly short: string
+  readonly url: string | null
+}
+
+/**
+ * The top page's header: the record's slug, a row of facts — a diff or a snapshot, the kind
+ * of change, the commits, the pull requests — and why, with a diff's before and after.
+ */
 export interface Header {
+  readonly slug: string
+  /** `diff` for a record with a `base`, `snapshot` for one commit's code. */
+  readonly kind: 'diff' | 'snapshot'
   /** The change's kind in words, `bug fix`. Null when the record gives none. */
   readonly change: string | null
-  /** The pull request, and what the header writes for it: `#5043`, or the link itself. */
-  readonly pr: { readonly url: string; readonly label: string }
-  /** The commit, cut to 7 characters, and a link to it where the pull request's host has one. */
-  readonly commit: { readonly sha: string; readonly short: string; readonly url: string | null }
+  /** Null for a snapshot. */
+  readonly base: CommitLink | null
+  readonly head: CommitLink
+  /** Each pull request, and what the header writes for it: `#5043`, or the link itself. */
+  readonly prs: readonly { readonly url: string; readonly label: string }[]
   readonly motivation: string
-  readonly before: string
-  readonly after: string
+  /** Both null for a snapshot, which changed nothing. */
+  readonly before: string | null
+  readonly after: string | null
 }
 
 /**
@@ -739,17 +759,17 @@ export interface TermView {
   readonly usedIn: readonly Link[]
 }
 
-/** A file the commit changed, and the claims whose code shows it. */
+/** A file the diff changed or a source reference names, and the claims whose code shows it. */
 export interface ChangedFile {
   readonly path: string
   /** Claim ids, in the record's order; empty for a file no claim shows. */
   readonly claims: readonly string[]
 }
 
-/** The files page: every file the commit changed, by path. */
+/** The files page: every file the diff changed, and every one a source reference names, by path. */
 export interface FilesView {
   /**
-   * Whether these are all the commit's files. Without the commit, as `read` without
+   * Whether these are all the diff's files. Without the repository, as `read` without
    * `--repo` is, they are only the files the record's hunk ids name.
    */
   readonly complete: boolean
@@ -806,7 +826,8 @@ function foldDir(d: OpenDir, top: boolean): FileDir {
 
 export interface View {
   readonly title: string
-  readonly commit: string
+  /** The commit the record describes: where its diff ends, or a snapshot's. */
+  readonly head: string
   /** Null for a page built before records had a header: it still opens, without one. */
   readonly header: Header | null
   readonly questions: readonly string[]
@@ -851,9 +872,9 @@ interface Build {
 /**
  * The view of a checked record, with its hunk refs resolved against `hunks` when given,
  * its flows' payload files read from `payloads`, and its walkthroughs' table files from
- * `tables`. `changed` is every file the commit changed, for a caller whose `hunks` are only
+ * `tables`. `changed` is every file the diff changed, for a caller whose `hunks` are only
  * those the record names, as a built page's are; left out, the files are the ones `hunks`
- * touch.
+ * of the diff touch, a source file being one no diff changed.
  */
 export function buildView(
   record: Walkdown,
@@ -881,7 +902,7 @@ export function buildView(
   })
   return {
     title: record.title,
-    commit: record.commit,
+    head: record.head,
     header: headerOf(record),
     questions: record.questions ?? [],
     pages: build.pages,
@@ -889,7 +910,10 @@ export function buildView(
     outlineStands: build.pages.length - 1 > FEW_PAGES,
     refs: refTargets(record),
     glossary: glossaryOf(record, payloads),
-    files: filesView(record, changed ?? hunks?.map((h) => h.file)),
+    files: filesView(
+      record,
+      changed ?? hunks?.filter((h) => h.at === undefined).map((h) => h.file),
+    ),
   }
 }
 
@@ -938,26 +962,38 @@ const GITHUB_PR = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+/
  * The page reads records it did not check (`embed.ts`), so one built before the header
  * lacks its fields, whatever `Walkdown` says: typed as optional here so the check stays.
  */
-type HeaderFields = Pick<Walkdown, 'commit' | 'change'> &
-  Partial<Pick<Walkdown, 'pr' | 'motivation' | 'before' | 'after'>>
+type HeaderFields = Pick<Walkdown, 'change' | 'base' | 'prs' | 'before' | 'after'> &
+  Partial<Pick<Walkdown, 'slug' | 'head' | 'motivation'>>
 
+/*
+ * Built from the prose, with the pull requests an extra: a record written before its pull
+ * request has none and still has its why, before and after.
+ */
 function headerOf(record: HeaderFields): Header | null {
-  const { pr, motivation, before, after } = record
-  if (pr === undefined || motivation === undefined || before === undefined || after === undefined)
-    return null
-  const number = prNumberOf(pr)
-  const repo = GITHUB_PR.exec(pr)?.[1]
+  const { slug, head, motivation, base, before, after } = record
+  if (slug === undefined || head === undefined || motivation === undefined) return null
+  const prs = record.prs ?? []
+  // The commits link to the first GitHub repository a pull request names; nothing else says where they live.
+  const repo = prs.map((pr) => GITHUB_PR.exec(pr)?.[1]).find((r) => r !== undefined)
+  const link = (sha: string): CommitLink => ({
+    sha,
+    short: sha.slice(0, 7),
+    url: repo === undefined ? null : `https://github.com/${repo}/commit/${sha}`,
+  })
+  const diff = base !== undefined
   return {
-    change: record.change === undefined ? null : CHANGE_WORD[record.change],
-    pr: { url: pr, label: number === null ? pr.replace(/^https?:\/\//, '') : `#${number}` },
-    commit: {
-      sha: record.commit,
-      short: record.commit.slice(0, 7),
-      url: repo === undefined ? null : `https://github.com/${repo}/commit/${record.commit}`,
-    },
+    slug,
+    kind: diff ? 'diff' : 'snapshot',
+    change: !diff || record.change === undefined ? null : CHANGE_WORD[record.change],
+    base: diff ? link(base) : null,
+    head: link(head),
+    prs: prs.map((url) => {
+      const number = prNumberOf(url)
+      return { url, label: number === null ? url.replace(/^https?:\/\//, '') : `#${number}` }
+    }),
     motivation,
-    before,
-    after,
+    before: diff ? (before ?? null) : null,
+    after: diff ? (after ?? null) : null,
   }
 }
 
@@ -1064,6 +1100,7 @@ function fold(b: Build, raw: string): FoldedHunk {
     ref: raw,
     header: hunk.header,
     runs: runs.map((r) => numbered(hunk, r.from, r.lines)),
+    source: hunk.at === undefined ? null : { sha: hunk.at, whole: ref.ranges === null },
   }
 }
 

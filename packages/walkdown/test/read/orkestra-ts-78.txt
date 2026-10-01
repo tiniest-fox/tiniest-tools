@@ -40,9 +40,14 @@
     files · 10
 
   TOP PAGE orkestra-ts-78  ·  [orkestra-ts-78] · level 0
-    BUG FIX · PR #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78> · commit 291b2ff (291b2ffe9919e661da2b06ae1240ef0555499e7d)
+    orkestra-ts-78
     Open each step's prompt on its own instruction, not the trak's opening message
     Two related but independent changes, shipped together because both answer one run: the reordering puts the step's job first, and the renamed heading makes the message read as where the work started rather than as the question on the table.
+
+    Kind           diff
+    Change         bug fix
+    Commits        17fa58df4bba015d4eb5a03a710c8cb39464051a..291b2ffe9919e661da2b06ae1240ef0555499e7d
+    Pull requests  #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78>
 
     Why     In quiet-emerald-capybara the trak opened on a question, and the ui-prototype step answered the question instead of doing its own job.
     Before  A step's prompt opened on the trak's opening message; its instruction sat about 1,900 words down.

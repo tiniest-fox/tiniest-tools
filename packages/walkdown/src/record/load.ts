@@ -156,12 +156,14 @@ class Loader {
     const h: RecordHeader = parsed.data
     return {
       walkdown: h.walkdown,
-      commit: h.commit,
-      pr: h.pr,
+      slug: h.slug,
+      ...(h.base === undefined ? {} : { base: h.base }),
+      head: h.head,
+      ...(h.prs === undefined ? {} : { prs: h.prs }),
       ...(h.change === undefined ? {} : { change: h.change }),
       motivation: h.motivation,
-      before: h.before,
-      after: h.after,
+      ...(h.before === undefined ? {} : { before: h.before }),
+      ...(h.after === undefined ? {} : { after: h.after }),
       ...(h.questions === undefined ? {} : { questions: h.questions }),
       id: path.basename(this.dir),
       ...(h.context === undefined ? {} : { context: h.context }),

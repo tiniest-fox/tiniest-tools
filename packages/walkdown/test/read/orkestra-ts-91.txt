@@ -17,10 +17,15 @@
     glossary · 4 terms
 
   TOP PAGE orkestra-ts-91  ·  [orkestra-ts-91] · level 0
-    PR #91 <https://example.invalid/walkdown/pull/91> · commit 5520618 (5520618d3cfde4dc26acec1659fb995bb9d44568)
+    orkestra-ts-91
     where: a step finishing a turn
     A turn’s envelope decides where the step goes next
     Invented, in #78’s voice, so a flow that forks, joins and loops can be seen. None of it is a real change.
+
+    Kind           diff
+    Commits        1fe57f9eefd0e81553141f292bddaa94fc837f61..ca4c39716da3806e8127cec87519735a9be4b55f
+    Pull requests  #91 <https://example.invalid/walkdown/pull/91>
+                   #93 <https://example.invalid/walkdown/pull/93>
 
     Why     A flow that forks, joins and loops needs a record to be seen in.
     Before  No record had a flow with a fork, a join or a loop.

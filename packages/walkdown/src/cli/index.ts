@@ -10,14 +10,16 @@ import { reference } from './reference.ts'
 
 export const WALKDOWN: Tool = {
   name: 'walkdown',
-  summary: 'walk a merged change from its headline down to the hunks it touched',
+  summary: 'walk a change, or a snapshot of code, from its headline down to the lines it is about',
   commands: {
     hunks: {
       run: hunks,
       forms: [
         {
-          usage: 'hunks <commit> --repo <dir> [--ids | --json]',
-          says: ["the commit's hunks, each with the id a record names"],
+          usage: 'hunks <base>..<head> --repo <dir> [--ids | --json]',
+          says: [
+            "the diff's hunks, each with the id a record names. One commit alone is diffed against its first parent",
+          ],
         },
       ],
     },
@@ -27,7 +29,7 @@ export const WALKDOWN: Tool = {
         {
           usage: 'check <record> [--repo <dir>]',
           says: [
-            'is the record valid? with --repo, do its hunk ids resolve, and which hunks does nothing name (a warning)',
+            'is the record valid? with --repo, do its hunk ids and source references resolve, and which hunks does nothing name (a warning)',
           ],
         },
       ],
@@ -60,7 +62,7 @@ export const WALKDOWN: Tool = {
         {
           usage: 'publish <record> --repo <dir> [--unsealed] [--bucket <name>] [--out <file.html>]',
           says: [
-            "build the page and put it on Cloudflare R2 through wrangler, at <repo>/<pr number>.html in walkdown-exports--<owner>, and print its link. Sealed by default: it opens with the merged commit's full SHA. --unsealed publishes the page build writes. With no git remote, --bucket names the bucket",
+            "build the page and put it on Cloudflare R2 through wrangler, at <repo>/<slug>.html in walkdown-exports--<owner>, and print its link. Sealed by default: it opens with the full SHA of the record's head. --unsealed publishes the page build writes. With no git remote, --bucket names the bucket",
           ],
         },
       ],
