@@ -8,12 +8,13 @@ import { readEmbedded } from '../src/record/embed.ts'
 import { termsOf } from '../src/record/glossary.ts'
 import { loadRecord } from '../src/record/load.ts'
 import type { BodyBlock, FlowView, OutlineNode, View } from '../src/view/model.ts'
-import { buildView, FEW_PAGES, fileTree } from '../src/view/model.ts'
+import { buildView, FEW_PAGES, fileTree, lensPasses } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseClaim } from './support.ts'
 import {
   at,
   FIXTURE_78,
+  FIXTURE_DECISION,
   FIXTURE_GALLERY,
   FIXTURE_INVENTED,
   fixtureRepo,
@@ -29,7 +30,8 @@ import {
 const viewOf = (file: string): View => {
   const loaded = loadRecord(file)
   assert.ok(loaded.ok)
-  return buildView(loaded.record, null, Object.fromEntries(loaded.payloads))
+  const tables = Object.fromEntries(loaded.tables)
+  return buildView(loaded.record, null, Object.fromEntries(loaded.payloads), undefined, tables)
 }
 
 const view78 = () => viewOf(FIXTURE_78)
@@ -62,10 +64,10 @@ const read = (view: View): string => flat(renderText(view))
 
 describe('the fixtures', () => {
   // Captured from each fixture's single YAML file before it became a folder; #78's three
-  // bold Before./After. pairs have since moved into `shift` figures. The gallery fixture
-  // was written as a folder.
+  // bold Before./After. pairs have since moved into `shift` figures. The gallery and
+  // decision fixtures were written as folders.
   it('read the same as a folder as they did as one YAML file', () => {
-    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY]) {
+    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY, FIXTURE_DECISION]) {
       const golden = path.join(PKG_ROOT, 'test', 'read', `${path.basename(folder)}.txt`)
       assert.equal(renderText(viewOf(folder)), fs.readFileSync(golden, 'utf8'), folder)
     }
@@ -354,48 +356,100 @@ describe('the view model', () => {
 })
 
 describe('the view model, on a branching flow', () => {
-  it('puts steps in reading order by rank, ties in the order written, and numbers them', () => {
+  it('puts steps in reading order by rank, the branch that ends soonest first, and numbers them', () => {
     const flow = flowOn(invented(), 'route')
     assert.equal(flow.shape, 'split')
+    // `questions` only loops back, so its branch never ends and is read after the others.
     assert.deepEqual(
       flow.steps.map((s) => [s.n, s.id, s.rank]),
       [
         [1, 'route.turn', 0],
         [2, 'route.parse', 1],
         [3, 'route.artifact', 2],
-        [4, 'route.questions', 2],
-        [5, 'route.stuck', 2],
-        [6, 'route.answer', 3],
-        [7, 'route.decide', 3],
+        [4, 'route.stuck', 2],
+        [5, 'route.questions', 2],
+        [6, 'route.decide', 3],
+        [7, 'route.answer', 3],
         [8, 'route.gate', 4],
         [9, 'route.next', 5],
       ],
     )
   })
 
-  it('marks the hop back to an earlier step as a loop, and labels each branch', () => {
+  it('reads an outcome a fork reaches at once before the branch that goes on', () => {
+    const view = viewOf(
+      writeRecord(tmpDir('soonest'), {
+        ...minimalRecord(ZERO_SHA),
+        body: [
+          {
+            type: 'flow',
+            steps: ['a', { label: 'q1' }, { label: 'q2' }, { label: 'out1' }, { label: 'out2' }],
+            hops: [
+              { from: 'a', to: 'q1' },
+              { from: 'q1', to: 'q2', label: 'no' },
+              { from: 'q1', to: 'out1', label: 'yes' },
+              { from: 'q2', to: 'out2' },
+            ],
+          },
+        ],
+        claims: [...minimalRecord(ZERO_SHA).claims, { id: 'a', title: 'A', line: 'A.' }],
+      }),
+    )
+    const block = topPage(view).body.find((b) => b.kind === 'flow')
+    assert.ok(block?.kind === 'flow')
+    assert.deepEqual(
+      block.flow.steps.map((s) => s.id),
+      ['a', 'q1', 'out1', 'q2', 'out2'],
+    )
+  })
+
+  it('marks the hop back to an earlier step as a loop, and gives the steps no hops', () => {
     const flow = flowOn(invented(), 'route')
     assert.deepEqual(
       flow.hops.filter((h) => h.back).map((h) => [h.from, h.to, h.label]),
       [['route.answer', 'route.turn', 'next turn']],
     )
-    const step = (id: string) => flow.steps.find((s) => s.id === id)
-    assert.deepEqual(step('route.answer')?.next, [
-      { to: 'route.turn', n: 1, label: 'next turn', back: true },
-    ])
+    // Hop labels are the map's: a step carries neither its hops out nor the branch into it.
+    for (const s of flow.steps) assert.ok(!('next' in s) && !('branch' in s), s.id)
+  })
+
+  it('reads a looping lens as one list: steps it reaches again are back-lines, with notes', () => {
+    const flow = flowOn(invented(), 'route')
+    const questions = flow.lenses.find((l) => l.name === 'questions')
+    assert.ok(questions !== undefined)
+    const runs = lensPasses(flow, questions)
+    // The first run is only what it reaches: `route.artifact` waits for the second.
     assert.deepEqual(
-      step('route.parse')?.next.map((h) => [h.n, h.label]),
+      runs.map((r) => r.steps.map((x) => [x.step.id, x.again])),
       [
-        [3, 'artifact'],
-        [4, 'questions'],
-        [5, 'stuck'],
+        [
+          ['route.turn', false],
+          ['route.parse', false],
+          ['route.questions', false],
+          ['route.answer', false],
+        ],
+        [
+          ['route.turn', true],
+          ['route.parse', true],
+          ['route.artifact', false],
+          ['route.gate', false],
+          ['route.next', false],
+        ],
       ],
     )
-    assert.equal(step('route.questions')?.branch, 'questions')
-    // A join has two ways in, so no one label names it.
-    assert.equal(step('route.gate')?.branch, null)
-    // The start is reached only by the loop, which is not a way in.
-    assert.equal(step('route.turn')?.branch, null)
+    assert.equal(
+      questions.again.get('route.turn'),
+      'Resumes `s-41a` with the two answers as its prompt, instead of starting a session.',
+    )
+    // A lens that never loops is one run of every step it lights, none of them again.
+    const artifact = flow.lenses.find((l) => l.name === 'artifact')
+    assert.ok(artifact !== undefined)
+    const one = lensPasses(flow, artifact)
+    assert.equal(one.length, 1)
+    assert.deepEqual(
+      one[0]?.steps.filter((x) => x.again),
+      [],
+    )
   })
 
   it('draws a fork that joins again as Split, with the claim outside it after', () => {
@@ -421,8 +475,8 @@ describe('the view model, on a branching flow', () => {
 
   it('walks prev and next in reading order, past the loop and the leaves, then through the rows outside', () => {
     const view = invented()
-    assert.equal(page(view, 'route.answer').prev?.page, 'route.turn')
-    assert.equal(page(view, 'route.answer').next?.page, 'route.decide')
+    assert.equal(page(view, 'route.answer').prev?.page, 'route.decide')
+    assert.equal(page(view, 'route.answer').next?.page, 'route.gate')
     assert.equal(page(view, 'route.gate').next?.page, 'route.log')
     assert.equal(page(view, 'route.log').next, null)
   })
@@ -558,8 +612,8 @@ describe('the outline, sections and context', () => {
       '2:envelope.read',
       '1:route',
       '2:route.turn',
-      '2:route.answer',
       '2:route.decide',
+      '2:route.answer',
       '2:route.gate',
       '2:route.log',
       // `stored`, the first row under it, is a leaf; the heading labels the next with a page.
@@ -641,11 +695,7 @@ describe('read', () => {
       ),
       text,
     )
-    assert.ok(
-      text.includes(
-        '  │ │   → step 3  w.resume\n  │ └ end of one transaction\n  │ Step 3 of 3  w.resume',
-      ),
-    )
+    assert.ok(text.includes('  │ └ end of one transaction\n  │ Step 3 of 3  w.resume'))
     assert.ok(text.includes('  │   → END\n  └ end of the answer\n'))
     // A blank line of a leaf's markdown inside a box keeps its bar and no trailing space.
     assert.ok(text.includes('\n  │ │\n  │ │       **What it costs.**'))
@@ -722,19 +772,54 @@ describe('read', () => {
     assert.ok(text.includes('  · ✕ BREAKING · readers.notify  The notifier'))
     assert.ok(
       text.includes(
-        'Flow · 1 step · 1 label · a straight line, drawn as Rail\n  START → the agent’s output\n  Label  the agent’s output  → opens [envelope.read]\n    → step 1  envelope.none\n',
+        'Flow · 1 step · 1 label · a straight line, drawn as Rail\n  START → the agent’s output\n  Label  the agent’s output  → opens [envelope.read]\n  Step 1 of 1  envelope.none',
       ),
     )
-    assert.ok(text.includes('  Label  the filed document\n    → step 1  gate.checks\n'))
+    assert.ok(text.includes('  Label  the filed document\n  Step 1 of 4  gate.checks'), text)
   })
 
-  it('prints a Split flow’s order, branches and loops as the page draws them', () => {
+  it('prints a Split flow’s order, then its hops and labels as the map draws them', () => {
     const text = read(invented())
-    assert.ok(text.includes('Flow · 9 steps · branching, drawn as Split'))
-    assert.ok(text.includes('  Step 4 of 9  via questions  route.questions  Questions stop'))
-    assert.ok(text.includes('    ↺ back to step 1  route.turn  (next turn)\n'))
-    assert.ok(text.includes('    → step 8  route.gate  (skip)\n'))
+    assert.ok(text.includes('Flow · 9 steps · 1 span · 3 lenses · branching, drawn as Split'))
+    // The steps carry no hops and no branch: those are the map's.
+    assert.ok(text.includes('  │ Step 2 of 9  route.parse  The envelope is checked'))
+    assert.ok(text.includes('  Step 5 of 9  route.questions  Questions stop'))
+    assert.ok(!text.includes('via questions') && !text.includes('back to step'))
+    assert.ok(
+      text.includes(
+        '  Map · its hops\n    step 1 → step 2\n    step 2 → step 3  artifact\n    step 2 → step 5  questions\n',
+      ),
+      text,
+    )
+    assert.ok(text.includes('    step 7 ↺ step 1  next turn\n'))
+    assert.ok(text.includes('    step 6 → step 8  skip\n'))
     assert.ok(text.includes('Not in the flow · 2\n── On every hop\n  · route.log  '))
+  })
+
+  it('prints a looping lens’s payload as one list, a step reached again a back-line with its note', () => {
+    const text = read(invented())
+    const questions = text.slice(text.indexOf('Payload · lens questions'))
+    const lines = questions.split('\n').filter((l) => /^ {2}(Step|START|END|OUT)/.test(l))
+    assert.deepEqual(lines.slice(0, 11), [
+      '  START',
+      '  Step 1  route.turn',
+      '  Step 2  route.parse',
+      '  Step 5  route.questions',
+      '  Step 7  route.answer',
+      '  Step 1  route.turn  ↑',
+      '  Step 2  route.parse  ↑',
+      '  Step 3  route.artifact',
+      '  Step 8  route.gate',
+      '  Step 9  route.next',
+      '  END',
+    ])
+    assert.ok(
+      questions.includes(
+        '  Step 1  route.turn  ↑\n    note: Resumes `s-41a` with the two answers as its prompt, instead of starting a session.\n    payload · after step 1 · `resumed`\n',
+      ),
+    )
+    // No pass is named anywhere.
+    assert.ok(!/pass \d/.test(text) && !text.includes('passes'))
   })
 
   it('prints a typed claim’s kind on its row and over its page', () => {

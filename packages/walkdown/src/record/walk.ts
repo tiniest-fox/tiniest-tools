@@ -1,4 +1,4 @@
-import type { Claim, Flow, Walkdown } from './schema.ts'
+import type { Claim, Flow, Walkdown, Walkthrough } from './schema.ts'
 import type { Segment } from './source.ts'
 import { HUNK_REF, LINE_RANGE } from './vocabulary.ts'
 
@@ -42,6 +42,17 @@ export function flowOf(claim: Claim): { flow: Flow; index: number } | null {
   const block = claim.body?.[index]
   return block !== undefined && typeof block !== 'string' && block.type === 'flow'
     ? { flow: block, index }
+    : null
+}
+
+/** A claim's walkthrough block, if its body has one, with where it sits. */
+export function walkthroughOf(claim: Claim): { walk: Walkthrough; index: number } | null {
+  const index = (claim.body ?? []).findIndex(
+    (b) => typeof b !== 'string' && b.type === 'walkthrough',
+  )
+  const block = claim.body?.[index]
+  return block !== undefined && typeof block !== 'string' && block.type === 'walkthrough'
+    ? { walk: block, index }
     : null
 }
 
@@ -104,8 +115,8 @@ export function sliceProblem(ref: HunkRef): string | null {
 }
 
 /**
- * Every hunk reference a claim holds, with the path to it: its `code`, each snippet's, and
- * each flow step's lines and key lines. `check`, coverage and `build` go through all of
+ * Every hunk reference a claim holds, with the path to it: its `code`, each snippet's, each
+ * flow step's lines and key lines, and each walkthrough step's key lines. `check`, coverage and `build` go through all of
  * them, so a reference in a figure resolves as one in a header does.
  */
 export function hunkRefsOf(claim: Claim): { fields: Segment[]; raw: string }[] {
@@ -117,6 +128,11 @@ export function hunkRefsOf(claim: Claim): { fields: Segment[]; raw: string }[] {
     if (typeof block === 'string') continue
     if (block.type === 'snippet') {
       block.code.forEach((raw, i) => out.push({ fields: ['body', b, 'code', i], raw }))
+    }
+    if (block.type === 'walkthrough') {
+      for (const [step, code] of Object.entries(block.code ?? {})) {
+        code.key.forEach((raw, i) => out.push({ fields: ['body', b, 'code', step, 'key', i], raw }))
+      }
     }
     if (block.type !== 'flow') continue
     const steps = Object.entries(block.code ?? {}).flatMap(([step, code]) =>

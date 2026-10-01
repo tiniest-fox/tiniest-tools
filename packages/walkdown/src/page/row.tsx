@@ -106,16 +106,18 @@ export function KindWord({ kind }: { kind: ClaimKind }) {
   )
 }
 
-/** Where a row stands in Split's reading column: `Step n of N`, and the branch into it. */
+/**
+ * Where a row stands in Split's reading column: `Step n of N`. The hop it is reached by is
+ * the map's to label, not the row's.
+ */
 export interface StepAt {
   readonly n: number | null
   readonly of: number
-  readonly branch: string | null
 }
 
 /**
- * The line over a title: Split's `Step n of N`, the kind when the claim has one, the
- * address, and the branch the step is reached by.
+ * The line over a title: Split's `Step n of N`, the kind when the claim has one, and the
+ * address.
  */
 function Address({ row, step }: { row: Row; step: StepAt | null }) {
   return (
@@ -135,12 +137,6 @@ function Address({ row, step }: { row: Row; step: StepAt | null }) {
         </>
       )}
       <span>{row.id}</span>
-      {step !== null && step.branch !== null && (
-        <span className="inline-flex items-center gap-1">
-          <Icon name="branch" size={11} />
-          {step.branch}
-        </span>
-      )}
     </div>
   )
 }

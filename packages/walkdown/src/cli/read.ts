@@ -19,7 +19,13 @@ export function read(argv: string[]): void {
     throw new Error(`${file} does not check; nothing to read`)
   }
   const hunks = repo === undefined ? null : hunksOf(path.resolve(repo), checked.record.commit).hunks
-  const view = buildView(checked.record, hunks, Object.fromEntries(checked.payloads))
+  const view = buildView(
+    checked.record,
+    hunks,
+    Object.fromEntries(checked.payloads),
+    undefined,
+    Object.fromEntries(checked.tables),
+  )
   // The view model is what the text and the page are both drawn from, so it is the data.
   console.log(asBoolean(flags['json']) ? json(view) : renderText(view))
 }

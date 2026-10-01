@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  fitScale,
+  LEAST_STATION,
   labelWidth,
   layoutMap,
   PAN_BUFFER,
@@ -63,8 +65,6 @@ function invented(
       },
       n: i + 1,
       rank: graph.rank.get(id) ?? 0,
-      branch: null,
-      next: [],
       code: null,
     })),
   }
@@ -75,14 +75,18 @@ describe('Split’s map', () => {
     const map = layoutMap(flowOf('route'))
     const at = new Map(map.stations.map((s) => [s.id, s]))
     assert.deepEqual(
-      ['route.artifact', 'route.questions', 'route.stuck'].map((id) => at.get(id)?.lane),
+      // In reading order, as the column reads them: `questions` only loops, so it is last.
+      ['route.artifact', 'route.stuck', 'route.questions'].map((id) => at.get(id)?.lane),
       [0, 1, 2],
     )
-    const mid = at.get('route.questions')?.x
+    const mid = at.get('route.stuck')?.x
     for (const id of ['route.turn', 'route.parse', 'route.next'])
       assert.equal(at.get(id)?.x, mid, id)
-    // Six ranks and no span, so nothing but the gaps between them.
-    assert.equal(map.h, 6 * STATION.h + 5 * 30)
+    // The one span frames the first two ranks, the turn and the check of its envelope.
+    assert.deepEqual(
+      map.frames.map((f) => f.name),
+      ['one turn'],
+    )
   })
 
   it('draws a label step as a station with no number, titled by its words', () => {
@@ -146,7 +150,7 @@ describe('Split’s map', () => {
   it('routes a hop that skips a step clear of it, with its label beside the step', () => {
     const map = layoutMap(
       invented(
-        ['size', 'compare', 'lf', 'drop'],
+        ['size', 'compare', 'drop', 'lf'],
         [
           ['size', 'compare', 'fits'],
           ['size', 'lf', 'too big'],
@@ -307,5 +311,70 @@ describe('Split’s map', () => {
     const roomy = panBounds(gate, 800, 800)
     assert.ok(roomy.fitsX && roomy.fitsY)
     assert.deepEqual(roomy.bound({ x: 0, y: 0 }), roomy.bound({ x: 300, y: -300 }))
+  })
+
+  /** A question with four answers, each an outcome, and long thresholds on the hops. */
+  const fourWay = () =>
+    invented(
+      ['score', 'which?', 'exact', 'near', 'insufficient', 'no_match'],
+      [
+        ['score', 'which?'],
+        ['which?', 'exact', 'applicability ≥ 0.45'],
+        ['which?', 'near', 'answerable ≥ 0.70'],
+        ['which?', 'insufficient', 'partially_answerable ≥ 0.30'],
+        ['which?', 'no_match', 'partially_answerable < 0.30'],
+      ],
+    )
+
+  it('holds a plain station at full size, and pans a tree wider than its window', () => {
+    const map = layoutMap(fourWay())
+    // A plain station is already the least a station draws at, so the map is not shrunk.
+    assert.equal(STATION.w, LEAST_STATION)
+    assert.equal(fitScale(map, 420), 1)
+    assert.equal(panBounds(map, 420, 800, 1).fitsX, false)
+    // A map that fits is drawn at full size, and the window holds it at that scale.
+    const gate = layoutMap(flowOf('route.gate'))
+    assert.equal(fitScale(gate, 800), 1)
+    assert.equal(pinnedHeight(map, 2000, 1), map.h + 2 * PAN_BUFFER)
+  })
+
+  it('draws a map of wider stations smaller to fit, but never a station under 168px', () => {
+    const plain = layoutMap(fourWay())
+    // Stations as wide as a map with code draws them.
+    const wide = { ...plain, stations: plain.stations.map((st) => ({ ...st, w: 232 })) }
+    const k = fitScale(wide, 420)
+    assert.equal(k, LEAST_STATION / 232)
+    assert.equal(fitScale(wide, plain.w + plain.loops + 2 * PAN_BUFFER), 1)
+    // Room for all but a little of it: shrunk to fit, above the least.
+    const near = fitScale(wide, plain.w * 0.9 + plain.loops + 2 * PAN_BUFFER)
+    assert.ok(near < 1 && near > LEAST_STATION / 232, `${near}`)
+  })
+
+  it('sets sibling labels apart where they would run into each other', () => {
+    const map = layoutMap(fourWay())
+    const labels = map.wires.flatMap((w) =>
+      w.label === null || w.anchor !== 'middle'
+        ? []
+        : [{ ly: w.ly, x0: w.lx - labelWidth(w.label) / 2, x1: w.lx + labelWidth(w.label) / 2 }],
+    )
+    assert.equal(labels.length, 4)
+    for (const [i, a] of labels.entries()) {
+      for (const b of labels.slice(i + 1)) {
+        if (Math.abs(a.ly - b.ly) > 1) continue
+        assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0, `${JSON.stringify(a)} ${JSON.stringify(b)}`)
+      }
+    }
+    // The map is wide enough to hold the labels it moved, and none runs off its left edge.
+    assert.ok(Math.max(...labels.map((l) => l.x1)) <= map.w)
+    assert.ok(Math.min(...labels.map((l) => l.x0)) >= 0)
+  })
+
+  it('leaves labels that do not collide over their targets', () => {
+    const map = layoutMap(flowOf('route'))
+    const at = new Map(map.stations.map((s) => [s.id, s]))
+    const artifact = map.wires.find((w) => w.label === 'artifact')
+    const target = at.get('route.artifact')
+    assert.ok(artifact !== undefined && target !== undefined)
+    assert.equal(artifact.lx, target.x + target.w / 2)
   })
 })

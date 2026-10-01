@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import type { Page as Tab } from 'playwright'
 import { PAGE_ASSETS } from '../html/page.ts'
 import type { Page, View } from '../view/model.ts'
+import { outcomeWalks } from '../view/model.ts'
 import type { DefectKind, Found } from './defects.ts'
 import { readFound } from './defects.ts'
 import { launch } from './launch.ts'
@@ -31,7 +32,10 @@ export interface Defect {
   readonly page: string
   /** 1-based among the page's figures, with its type; null outside a figure. */
   readonly figure: { readonly n: number; readonly type: string } | null
-  /** The lens picked, `lens edited`; null for the figure as the page opens it. */
+  /**
+   * The lens picked, `lens edited`, or the outcome a walkthrough was walked to, `walk to
+   * exact`; null for the figure as the page opens it.
+   */
   readonly state: string | null
   readonly detail: string
   /** The figure's PNG, or null outside a figure. */
@@ -209,7 +213,10 @@ export async function auditPage(html: string, view: View, out: string): Promise<
       await settle(tab)
       const found = await probe(tab, root)
       const shots = await shoot(tab, root, n, page, out)
-      const states = await flowStates(tab, root, n, page, out)
+      const states = [
+        ...(await flowStates(tab, root, n, page, out)),
+        ...(await walkStates(tab, root, n, page, out)),
+      ]
       return {
         shots: [...shots, ...states.flatMap((s) => s.shots)],
         defects: once([
@@ -293,6 +300,50 @@ async function flowStates(tab: Tab, root: string, n: number, page: Page, out: st
     })
     if (names.length > 1) await buttons.nth(0).dispatchEvent('click')
     await settle(tab)
+    return taken
+  })
+  return each.flat()
+}
+
+/**
+ * Every walkthrough on the page walked to each of its outcomes, by the first way there
+ * (`outcomeWalks`), and probed and shot there: each outcome draws its own step, example and
+ * pinned table. The walk starts again from the start for each, from the trail, and is left
+ * at the start for the walk to go on from. Clicks are dispatched, as a lens's are.
+ */
+async function walkStates(tab: Tab, root: string, n: number, page: Page, out: string) {
+  const figures = tab.locator(root).locator('[data-figure]')
+  const types = await inTurn(upTo(await figures.count()), (i) =>
+    figures.nth(i).getAttribute('data-figure'),
+  )
+  const at = upTo(types.length).filter((i) => types[i] === 'walkthrough')
+  const walks = page.body.flatMap((b) => (b.kind === 'walkthrough' ? [b.walk] : []))
+  const each = await inTurn(at, async (i, k): Promise<Taken[]> => {
+    const walk = walks[k]
+    if (walk === undefined) return []
+    const figure = figures.nth(i)
+    const restart = async () => {
+      const start = figure.locator('[data-trail-step]').first()
+      if ((await start.count()) > 0) await start.dispatchEvent('click')
+      await settle(tab)
+    }
+    const taken = await inTurn(outcomeWalks(walk), async ({ outcome, path: route }) => {
+      await restart()
+      await inTurn(route.slice(1), async (to) => {
+        await figure.locator(`[data-option=${JSON.stringify(to)}]`).dispatchEvent('click')
+        await settle(tab)
+      })
+      const state = `walk to ${outcome}`
+      const found = (await probe(tab, root)).filter((f) => f.figure === i)
+      const file = path.join(
+        out,
+        `${String(n).padStart(2, '0')}-${slug(page.address)}-${i + 1}-walkthrough-${slug(state)}.png`,
+      )
+      const shot = await shootOne(tab, root, i, 'walkthrough', file)
+      const shots = shot ? [{ page: page.address, n: i + 1, type: 'walkthrough', state, file }] : []
+      return { shots, defects: found.map((f) => place(f, page, shots)) }
+    })
+    await restart()
     return taken
   })
   return each.flat()

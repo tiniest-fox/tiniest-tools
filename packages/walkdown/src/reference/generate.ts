@@ -6,6 +6,7 @@ import {
   PayloadFile,
   RecordHeader,
   Walkdown,
+  WalkTableFile,
 } from '../record/schema.ts'
 
 /*
@@ -120,6 +121,8 @@ export function fieldSections(level: string): string {
   for (const { type, schema } of FIGURES) enqueue(schema, type)
   // Not in any header or fence: a flow names it by path, so it is listed after the figures.
   enqueue(PayloadFile)
+  // A walkthrough names its table file by path in the same way.
+  enqueue(WalkTableFile)
   // Nor this: `glossary.yaml` is a list of them beside the root `index.md`.
   enqueue(GlossaryEntry)
   const out: string[] = []

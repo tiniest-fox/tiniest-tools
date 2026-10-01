@@ -18,9 +18,13 @@ import type {
   Picture,
   PayloadView,
   Row,
+  StageTable,
   Step,
   TermView,
   View,
+  WalkStep,
+  WalkTableView,
+  WalkView,
 } from './model.ts'
 import {
   countsOf,
@@ -30,6 +34,7 @@ import {
   previewName,
   previewTiles,
   lensPasses,
+  rowsHeading,
   stageWhere,
 } from './model.ts'
 import type { PayloadDiff } from './payload.ts'
@@ -215,7 +220,7 @@ function renderPage(p: Page, md: Refs, header: Header | null): string[] {
   if (header !== null) out.push('', ...headerRows(header, md))
   for (const block of p.body) out.push('', ...renderBlock(block, md))
   if (p.rows.length > 0) {
-    out.push('', `${p.flowed ? 'Not in the flow' : 'Claims'} · ${p.rows.length}`)
+    out.push('', `${rowsHeading(p)} · ${p.rows.length}`)
     out.push(
       ...p.rows.flatMap((r) => {
         const opens = p.sections.find((s) => s.first === r.id)
@@ -290,14 +295,16 @@ function previewLine(r: Row): string[] {
 function renderBlock(b: BodyBlock, md: Refs): string[] {
   if (b.kind === 'markdown') return [md(b.text).trim()]
   if (b.kind === 'flow') return renderFlow(b.flow, md)
+  if (b.kind === 'walkthrough') return renderWalk(b.walk, md)
   if (b.kind === 'snippet') return renderSnippet(b, md)
   return renderFigure(b.figure, b.shown, md)
 }
 
 /**
- * A flow's steps in reading order, each with its number, the branch it is reached by and
- * where it goes next. Rail, Split or Fan is said once, at the top, because the page draws
- * one of them from the same steps. A fan is its start, then its readers, unnumbered as
+ * A flow's steps in reading order, each with its number, then Split's map: its hops, with
+ * their labels, since the page writes those on the map and nowhere in the steps. Rail,
+ * Split or Fan is said once, at the top, because the page draws one of them from the same
+ * steps. A fan is its start, then its readers, unnumbered as
  * the page draws them; its hops all leave the start, so they are not listed. A fan with
  * spans is drawn as Split, so a fan here has none.
  */
@@ -348,7 +355,108 @@ function renderFlow(f: FlowView, md: Refs): string[] {
       out.push(`  ${bars()}└ end of ${sp.name}`)
     }
   }
-  return [...out, ...payloadLines(f, md)]
+  return [...out, ...mapLines(f), ...payloadLines(f, md)]
+}
+
+/**
+ * Split's map as its hops: each with its label, and a loop's hop back as `↺`. A rail's
+ * hops are its steps in order, so it has none to list.
+ */
+function mapLines(f: FlowView): string[] {
+  if (f.shape !== 'split') return []
+  return [
+    '  Map · its hops',
+    ...f.hops.map(
+      (h) =>
+        `    ${stepRef(f, h.from)} ${h.back ? '↺' : '→'} ${stepRef(f, h.to)}${h.label === null ? '' : `  ${h.label}`}`,
+    ),
+  ]
+}
+
+/** A cell's or a field's key as an address writes it: `answer 1.applicability`, `route`. */
+const addressOf = (key: string): string => key.replace('\n', '.')
+
+/**
+ * A walkthrough: its table as the page pins it, every cell its placeholder, then its steps in
+ * reading order, each with its text, its key lines, what it reads and writes, and its options
+ * as their cards draw them — label, rule, what it means, what it pins down and where it leads.
+ * An outcome ends with its example. The page shows one step at a time; `read` prints them all.
+ */
+function renderWalk(w: WalkView, md: Refs): string[] {
+  const questions = w.steps.filter((s) => s.row === null && s.options.length > 0).length
+  const outcomes = w.steps.filter((s) => s.options.length === 0).length
+  const out = [
+    `Walkthrough · ${count(w.numbered, 'step')} · ${count(questions, 'question')} · ${count(outcomes, 'outcome')}, walked one step at a time`,
+  ]
+  if (w.table !== null) out.push(...nested(tableLines(w.table)))
+  for (const s of w.steps) out.push('', ...nested(walkStepLines(w, s, md)))
+  return out
+}
+
+/** A placeholder as `read` writes it: a range as itself, what a cell holds in `<…>`. */
+const holder = (p: { kind: string; text: string }): string =>
+  p.kind === 'range' ? p.text : `<${p.text}>`
+
+function tableLines(t: WalkTableView): string[] {
+  const fields = (list: WalkTableView['input']) =>
+    list.map((f) => `${f.name}  ${holder(f.placeholder)}`)
+  return [
+    `Table · ${t.file} · pinned beside the step`,
+    ...nested([
+      ...fields(t.input),
+      `${t.heading ?? ''} | ${t.columns.map((c) => c.head).join(' | ')}`.trim(),
+      ...t.rows.map(
+        (r) =>
+          `${r.name} | ${r.cells.map((c) => (c === null ? '—' : holder(c.placeholder))).join(' | ')}`,
+      ),
+      ...fields(t.fields),
+    ]),
+  ]
+}
+
+function walkStepLines(w: WalkView, s: WalkStep, md: Refs): string[] {
+  const kind =
+    s.options.length === 0
+      ? 'Outcome'
+      : s.row === null
+        ? 'Question'
+        : `Step ${s.n} of ${w.numbered}`
+  // A step draws its heading, then its claim's line and body, or those of the claim a label
+  // opens, and opens its page: none of a row's evidence.
+  const r = s.row
+  const out =
+    r === null
+      ? labelLine({ label: s.label }, `${kind}  `)
+      : [`${kind}  ${r.id}  ${r.title}${r.opens === null ? '' : `  → opens [${r.opens}]`}`]
+  if (s.line !== null) out.push(...hung('  ', md(s.line).trimEnd()))
+  for (const text of s.body) out.push(...indent(md(text).trim(), '  '))
+  if (s.code.length > 0)
+    out.push(...nested(['code, key lines only', ...s.code.flatMap((h) => nested(codeBlock(h)))]))
+  const marks = [
+    s.reads.length > 0 ? `reads ${s.reads.map(addressOf).join(', ')}` : null,
+    s.writes.length > 0 ? `writes ${s.writes.map(addressOf).join(', ')}` : null,
+  ].filter((x) => x !== null)
+  if (marks.length > 0) out.push(`  ${marks.join(' · ')}`)
+  const several = s.options.length > 1
+  for (const o of s.options) {
+    const to = w.steps.find((t) => t.id === o.to)
+    const where = to?.n == null ? o.to : `step ${to.n}  ${o.to}`
+    const head = [several ? (o.label ?? '') : 'continue', o.rule].filter(
+      (x) => x !== null && x !== '',
+    )
+    out.push(`  ▸ ${head.join(' · ')}  → ${where}`)
+    if (o.means !== null) out.push(...hung('      means: ', md(o.means)))
+    if (o.narrows.length > 0) {
+      out.push(`      pins ${o.narrows.map((n) => `${addressOf(n.key)} ${n.text}`).join(', ')}`)
+    }
+  }
+  // The page shows the one for the way the walk came in, or else the outcome's own.
+  for (const e of s.examples) {
+    out.push(`  for example${e.from === null ? '' : `, from ${e.from}`}: “${e.input}”`)
+    if (e.values !== null) out.push(`      ${e.values}`)
+    if (e.outcome !== null) out.push(...hung('      ', md(e.outcome)))
+  }
+  return out
 }
 
 /** A step as a lens names it: `step 2`, or a label's or a fan reader's address. */
@@ -391,8 +499,10 @@ function lensLines(f: FlowView): string[] {
 
 /**
  * Each lens's payload, after the steps, as the lens's column reads it: `START` and the
- * input, each step the lens shows with its stage under it, a `pass 2` band round a loop
- * with a line back to each step and its stage there, then `END` and the outcome.
+ * input, each step the lens shows with its stage under it, then `END` and the outcome.
+ * Round a loop it reads on as one list: a step an earlier run reached is a back-line, `↑`,
+ * with the lens's note for it and its stage, and one first reached on a later run is a
+ * step like any other. No pass is named, as the page names none.
  */
 function payloadLines(f: FlowView, md: Refs): string[] {
   return f.lenses.flatMap((l) =>
@@ -402,8 +512,7 @@ function payloadLines(f: FlowView, md: Refs): string[] {
 
 function renderPayload(f: FlowView, l: LensView, p: PayloadView, md: Refs): string[] {
   const runs = lensPasses(f, l)
-  const passes = runs.length > 1 ? ` · ${runs.length} passes` : ''
-  const out = [`Payload · ${l.name === null ? 'whole flow' : `lens ${l.name}`}${passes}`]
+  const out = [`Payload · ${l.name === null ? 'whole flow' : `lens ${l.name}`}`]
   if (l.start !== null) out.push('  START')
   if (p.input !== null) {
     out.push(`  payload · in${p.input.value === null ? '' : ` · ${p.input.value}`}`)
@@ -411,22 +520,40 @@ function renderPayload(f: FlowView, l: LensView, p: PayloadView, md: Refs): stri
   }
   const fan = f.shape === 'fan'
   for (const run of runs) {
-    if (run.pass > 1) out.push(`  ↺ pass ${run.pass}${run.via === null ? '' : ` · ${run.via}`}`)
-    for (const { step, stage } of run.steps) {
+    for (const { step, stage, again } of run.steps) {
       const at =
         step.n === null || fan ? `· ${step.label?.text ?? step.id}` : `Step ${step.n}  ${step.id}`
-      out.push(`  ${at}${run.pass > 1 ? ' · pass 1 ↑' : ''}`)
+      out.push(`  ${at}${again ? '  ↑' : ''}`)
+      const note = again ? l.again.get(step.id) : undefined
+      if (note !== undefined) out.push(...hung('    note: ', md(note)))
       if (stage === null) continue
       out.push(
         `    payload · ${stageWhere(stage)}${stage.value === null ? '' : ` · ${stage.value}`}`,
       )
       if (stage.does !== null) out.push(...hung('      does: ', md(stage.does)))
       out.push(...diffText(stage.diff))
+      if (stage.table !== null) out.push(...stageTableLines(stage.table))
     }
   }
   if (l.ends.length > 0) out.push('  END')
   if (p.outcome !== null) out.push(...hung('  OUT · ', md(p.outcome)))
   return out
+}
+
+/**
+ * A stage's table as the page draws it, a row per candidate. A cell that differs from the
+ * table the step received is in `⟦ ⟧`, where the page tints it.
+ */
+function stageTableLines(t: StageTable): string[] {
+  const said = t.rows.some((r) => r.cells.some((c) => c.changed)) ? ', what changed in ⟦ ⟧' : ''
+  return [
+    `      table${said}`,
+    `        | ${[t.heading, ...t.columns.map((c) => c.name)].join(' | ')} |`,
+    ...t.rows.map(
+      (r) =>
+        `        | ${[r.name, ...r.cells.map((c) => (c.changed ? `⟦${c.text}⟧` : c.text))].join(' | ')} |`,
+    ),
+  ]
 }
 
 /**
@@ -447,7 +574,7 @@ function diffText(d: PayloadDiff): string[] {
 }
 
 /** A label step: its words, where they are from, and the page it opens, if any. */
-function labelLine(s: Step, lead: string): string[] {
+function labelLine(s: Pick<Step, 'label'>, lead: string): string[] {
   const l = s.label
   if (l === null) return []
   const where = l.where === null ? '' : ` · ${l.where}`
@@ -460,14 +587,20 @@ const stepLines = (s: Step, lead: string, tag: string, md: Refs): string[] => [
   ...nested(stepCode(s)),
 ]
 
+const refsOf = (hs: readonly FoldedHunk[]): string => hs.map((h) => h.ref).join('\n')
+
 /**
  * A step's code, each block whole as Rail and the reading column draw it. The key lines a
  * map's station draws are marked `▸`.
  */
 function stepCode(s: Step): string[] {
   if (s.code === null) return []
+  // Key lines written alone are the whole code, and marking every line would say nothing.
+  const alone = refsOf(s.code.key) === refsOf(s.code.lines)
   const key = new Set(
-    s.code.key.flatMap((h) => linesOf(h).map((l) => `${parseHunkRef(h.ref).id}\n${l.at}`)),
+    alone
+      ? []
+      : s.code.key.flatMap((h) => linesOf(h).map((l) => `${parseHunkRef(h.ref).id}\n${l.at}`)),
   )
   const said = key.size > 0 ? ', the station’s key lines marked ▸' : ''
   return [
@@ -524,17 +657,9 @@ function renderSnippet(b: Extract<BodyBlock, { kind: 'snippet' }>, md: Refs): st
 }
 
 function renderStep(s: Step, of: number, md: Refs): string[] {
-  const via = s.branch === null ? '' : `  via ${s.branch}`
   const out =
-    s.row === null
-      ? labelLine(s, `Label${via}  `)
-      : rowLines(s.row, `Step ${s.n} of ${of}${via}  `, md)
+    s.row === null ? labelLine(s, 'Label  ') : rowLines(s.row, `Step ${s.n} of ${of}  `, md)
   out.push(...nested(stepCode(s)))
-  for (const h of s.next) {
-    const label = h.label === null ? '' : `  (${h.label})`
-    const to = h.n === null ? 'label' : `step ${h.n}`
-    out.push(`  ${h.back ? `↺ back to ${to}` : `→ ${to}`}  ${h.to}${label}`)
-  }
   return out
 }
 

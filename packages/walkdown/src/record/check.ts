@@ -1,10 +1,10 @@
-import type { FlowGraph } from './flow.ts'
+import type { FlowGraph, FlowHop } from './flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from './flow.ts'
 import { GLOSSARY_FILE, proseOf, termsOf, usesOf, wordsOf } from './glossary.ts'
 import type { Problem } from './problems.ts'
 import { error, warning } from './problems.ts'
-import { markdownOf, markdownOfHeader, markdownOfPayload, refsIn } from './refs.ts'
-import type { Claim, Flow, Payload, Walkdown } from './schema.ts'
+import { markdownOf, markdownOfHeader, markdownOfPayload, markdownOfTable, refsIn } from './refs.ts'
+import type { Claim, Flow, FlowStep, Payload, Walkdown, WalkTable, Walkthrough } from './schema.ts'
 import type { PayloadSources, Segment, Sources, YamlSource } from './source.ts'
 import { placeIn, placeOf } from './source.ts'
 import type { HunkRef } from './walk.ts'
@@ -16,7 +16,9 @@ import {
   parseHunkRef,
   parseRange,
   sliceProblem,
+  walkthroughOf,
 } from './walk.ts'
+import { cellsAt, exampleKey, walkGraph } from './walkthrough.ts'
 
 /** A loaded record: the tree, where each part was written, and the payload files its flows name. */
 export interface Loaded {
@@ -24,6 +26,8 @@ export interface Loaded {
   readonly sources: Sources
   readonly payloads: ReadonlyMap<string, Payload>
   readonly payloadSources: PayloadSources
+  readonly tables: ReadonlyMap<string, WalkTable>
+  readonly tableSources: PayloadSources
   /** `glossary.yaml` as parsed; null for a record without one. */
   readonly glossarySource: YamlSource | null
 }
@@ -69,9 +73,16 @@ export function structural(loaded: Loaded): Problem[] {
   for (const [file, payload] of loaded.payloads) {
     const src = loaded.payloadSources.get(file)
     if (src === undefined) continue
-    problems.push(
-      ...deadRefs(markdownOfPayload(payload), ids, (fields) => placeIn(file, src, fields)),
-    )
+    const place = (fields: readonly Segment[]) => placeIn(file, src, fields)
+    problems.push(...deadRefs(markdownOfPayload(payload), ids, place))
+    problems.push(...stageTables(payload, place))
+  }
+
+  for (const [file, table] of loaded.tables) {
+    const src = loaded.tableSources.get(file)
+    if (src === undefined) continue
+    const place = (fields: readonly Segment[]) => placeIn(file, src, fields)
+    problems.push(...deadRefs(markdownOfTable(table), ids, place), ...tableProblems(table, place))
   }
 
   problems.push(...glossary(loaded, ids))
@@ -173,12 +184,13 @@ function keeps(ref: HunkRef, from: number, to: number): boolean {
   return true
 }
 
-/** The claims a claim's flow draws: its claim steps, and the claims its labels open. */
+/**
+ * The claims a claim's flow or walkthrough draws: its claim steps, and the claims its labels
+ * open.
+ */
 function flowClaims(claim: Claim): Set<string> {
-  const flow = flowOf(claim)?.flow
-  return new Set(
-    (flow?.steps ?? []).flatMap((s) => (typeof s === 'string' ? [s] : (s.claim ?? []))),
-  )
+  const steps = [...(flowOf(claim)?.flow.steps ?? []), ...(walkthroughOf(claim)?.walk.steps ?? [])]
+  return new Set(steps.flatMap((s) => (typeof s === 'string' ? [s] : (s.claim ?? []))))
 }
 
 /**
@@ -271,6 +283,13 @@ function codeProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Prob
       out.push(error(at(['code', step]), `"${step}" is not a step of this flow`))
       continue
     }
+    if (code.lines === undefined) {
+      if (code.key === undefined) {
+        out.push(error(at(['code', step]), 'step code names its `lines`, its `key` lines or both'))
+      }
+      // Key lines alone are the step's whole code, so there is no slice for them to be inside.
+      continue
+    }
     const lines = code.lines.map(parseHunkRef)
     for (const [i, raw] of (code.key ?? []).entries()) {
       const key = parseHunkRef(raw)
@@ -292,73 +311,52 @@ function codeProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Prob
   return out
 }
 
-/** At most one flow per claim, and each one a graph the page can draw. */
+/**
+ * At most one flow or walkthrough per claim, and each one a graph the page can draw. Both
+ * take the claim's supporting claims as steps, and the claim's reading order comes from one.
+ */
 function flows(claim: Claim, place: PlaceIn, loaded: Loaded): Problem[] {
   const out: Problem[] = []
-  let first: number | null = null
+  let first: { at: number; type: string } | null = null
   for (const [i, block] of (claim.body ?? []).entries()) {
-    if (typeof block === 'string' || block.type !== 'flow') continue
+    if (typeof block === 'string' || (block.type !== 'flow' && block.type !== 'walkthrough'))
+      continue
     if (first !== null) {
-      const line = place(['body', first])?.line
+      const line = place(['body', first.at])?.line
       out.push(
         error(
           place(['body', i]),
-          `a claim has at most one flow, and the one at line ${line} is this one's`,
+          `a claim has at most one flow or walkthrough, and the ${first.type} at line ${line} is this one's`,
         ),
       )
       continue
     }
-    first = i
-    out.push(...flowProblems(claim, block, (fields) => place(['body', i, ...fields]), loaded))
-    const crowded = crowding(block)
-    if (crowded !== null) out.push(warning(place(['body', i]), crowded))
+    first = { at: i, type: block.type }
+    const at = (fields: readonly Segment[]) => place(['body', i, ...fields])
+    if (block.type === 'walkthrough') {
+      out.push(...walkthroughProblems(claim, block, at, loaded))
+      continue
+    }
+    out.push(...flowProblems(claim, block, at, loaded))
   }
   return out
 }
 
-/** How many complications a flow may carry before `check` says it is crowded: two, as the warning says. */
-const MOST_COMPLICATIONS = 2
-
 /**
- * What a flow carries beyond steps and hops, each named once however often it appears.
- * A fork is a step with two or more forward hops out, a fan's start included: a loop hop
- * is not a way forward, so counting every hop out would call each loop a fork too.
+ * A flow's or a walkthrough's steps: each a supporting claim of this one, or a label, once;
+ * and a label's claim one that has a page, named nowhere else in the figure.
  */
-function complications(flow: Flow): string[] {
-  const graph = flowGraph(flow)
-  const forward = graph.hops.filter((h) => !h.back)
-  const fork = graph.order.some((id) => forward.filter((h) => h.from === id).length >= 2)
-  const payload =
-    flow.payload !== undefined || (flow.lenses ?? []).some((l) => l.payload !== undefined)
-  const found: [boolean, string][] = [
-    [fork, 'forks'],
-    [graph.hops.some((h) => h.back), 'a loop'],
-    [(flow.spans ?? []).length > 0, 'spans'],
-    [(flow.lenses ?? []).length > 0, 'lenses'],
-    [payload, 'a payload'],
-    [Object.keys(flow.code ?? {}).length > 0, 'step code'],
-  ]
-  return found.filter(([has]) => has).map(([, name]) => name)
-}
-
-/*
- * A flow carrying many complications at once is hard to read, however right each one is.
- * A warning rather than an error: a flow that genuinely needs a third still builds.
- */
-function crowding(flow: Flow): string | null {
-  const found = complications(flow)
-  if (found.length <= MOST_COMPLICATIONS) return null
-  const list = `${found.slice(0, -1).join(', ')} and ${found.at(-1) ?? ''}`
-  return `this flow carries ${list}, and a flow reads best with two of those at most: move the rest to a supporting claim's flow, a step's own page or an annotated snippet`
-}
-
-function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Problem[] {
+function stepProblems(
+  claim: Claim,
+  written: readonly FlowStep[],
+  at: PlaceIn,
+): { problems: Problem[]; steps: Set<string> } {
   const own = new Map((claim.claims ?? []).map((c) => [c.id, c]))
   const out: Problem[] = []
   const steps = new Set<string>()
-  // A label's claim is in the flow too, so no claim is named twice between them.
-  const named = new Set(flow.steps.filter((s) => typeof s === 'string'))
-  for (const [i, step] of flow.steps.entries()) {
+  // A label's claim is in the figure too, so no claim is named twice between them.
+  const named = new Set(written.filter((s) => typeof s === 'string'))
+  for (const [i, step] of written.entries()) {
     const key = stepKey(step)
     if (typeof step === 'string' && !own.has(step)) {
       out.push(error(at(['steps', i]), `"${step}" is not one of this claim's supporting claims`))
@@ -378,8 +376,18 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Pr
     }
     named.add(step.claim)
   }
+  return { problems: out, steps }
+}
+
+/** Hops between the figure's own steps, none to itself and none written twice. */
+function hopProblems(
+  hops: readonly { from: string; to: string }[],
+  steps: ReadonlySet<string>,
+  at: PlaceIn,
+): Problem[] {
+  const out: Problem[] = []
   const written = new Set<string>()
-  for (const [i, hop] of (flow.hops ?? []).entries()) {
+  for (const [i, hop] of hops.entries()) {
     for (const end of ['from', 'to'] as const) {
       if (!steps.has(hop[end])) {
         out.push(error(at(['hops', i, end]), `"${hop[end]}" is not a step of this flow`))
@@ -394,6 +402,12 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Pr
     }
     written.add(key)
   }
+  return out
+}
+
+function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Problem[] {
+  const { problems: out, steps } = stepProblems(claim, flow.steps, at)
+  out.push(...hopProblems(flow.hops ?? [], steps, at))
   const names = new Set<string>()
   for (const [i, span] of (flow.spans ?? []).entries()) {
     if (names.has(span.name)) {
@@ -410,7 +424,7 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Pr
       held.add(id)
     }
   }
-  out.push(...lensProblems(flow, steps, at))
+  out.push(...lensProblems(flow, steps, at, loaded))
   out.push(...codeProblems(flow, steps, at))
   // Reachability means something only once every step and hop end is real.
   if (out.length > 0) return out
@@ -425,7 +439,69 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Pr
       ),
     )
   }
-  return [...out, ...spanProblems(flow, graph, at), ...payloadProblems(flow, graph, loaded)]
+  return [
+    ...out,
+    ...shapeProblems(flow, graph, at),
+    ...spanProblems(flow, graph, at),
+    ...payloadProblems(flow, graph, loaded),
+  ]
+}
+
+/** A fork: a step with two or more forward hops out. A loop's hop back is not a way forward. */
+const forwardOuts = (hops: readonly FlowHop[], id: string): FlowHop[] =>
+  hops.filter((h) => h.from === id && !h.back)
+
+/*
+ * The forms a flow may not take, as errors: each one is a flow the column cannot read one
+ * path at a time. A flow that forks has lenses, since a column reading every branch in turn
+ * reads alternatives as a sequence. A fan is the exception: it is one value and everything
+ * that reads it, all of it read at once. And a flow carries code or payloads, never both: the
+ * two are two stories about each step, and the column cannot tell them as one.
+ */
+function shapeProblems(flow: Flow, graph: FlowGraph, at: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  const fork = graph.order.find((id) => forwardOuts(graph.hops, id).length >= 2)
+  if (fork !== undefined && graph.shape !== 'fan' && flow.lenses === undefined) {
+    out.push(
+      error(
+        at(['hops']),
+        `"${fork}" forks, and a flow that forks has \`lenses\`: one for each way through, so the column reads one path at a time`,
+      ),
+    )
+  }
+  const payload =
+    flow.payload !== undefined || (flow.lenses ?? []).some((l) => l.payload !== undefined)
+  if (Object.keys(flow.code ?? {}).length > 0 && payload) {
+    out.push(
+      error(
+        at(['code']),
+        'this flow has step code and a payload: a flow carries one or the other, never both. Keep the payload and move the code to the steps’ own pages, or keep the code and drop the payload',
+      ),
+    )
+  }
+  if (graph.shape === 'fan') return out
+  for (const [i, lens] of (flow.lenses ?? []).entries()) {
+    // A payload says which way each run went, and its stages are checked run by run.
+    if (lens.payload !== undefined) continue
+    const lit = (id: string) => lens.steps.includes(id)
+    const taken = graph.hops.filter((h) =>
+      lens.hops === undefined
+        ? lit(h.from) && lit(h.to)
+        : lens.hops.some((t) => t.from === h.from && t.to === h.to),
+    )
+    // Round a loop the lens may go another way on a later run, and nothing says which.
+    if (taken.some((h) => h.back)) continue
+    const both = graph.order.find((id) => forwardOuts(taken, id).length >= 2)
+    if (both === undefined) continue
+    const ways = forwardOuts(taken, both).map((h) => `"${h.to}"`)
+    out.push(
+      error(
+        at(['lenses', i, lens.hops === undefined ? 'steps' : 'hops']),
+        `the lens "${lens.name}" takes ${ways.join(' and ')} out of "${both}": a lens takes one way out of a fork, so give each its own lens${lens.hops === undefined ? ', or list the hops it takes as `hops` where a fork rejoins' : ''}`,
+      ),
+    )
+  }
+  return out
 }
 
 /**
@@ -433,7 +509,12 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Pr
  * its own: the whole flow is a lens only when none is written, and a payload follows the
  * lens it belongs to.
  */
-function lensProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Problem[] {
+function lensProblems(
+  flow: Flow,
+  steps: ReadonlySet<string>,
+  at: PlaceIn,
+  loaded: Loaded,
+): Problem[] {
   const out: Problem[] = []
   const graph = flowGraph(flow)
   const flowHops = graph.hops
@@ -468,8 +549,44 @@ function lensProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Prob
     out.push(
       ...lensHopProblems(lens.hops ?? [], flowHops, lit, (j) => at(['lenses', i, 'hops', j])),
     )
+    out.push(...noteProblems(lens, loaded, (fields) => at(['lenses', i, 'again', ...fields])))
   }
   return out
+}
+
+/**
+ * A lens's notes, each on a step its payload comes round a loop to again: a note is drawn
+ * under that step's back-line, and a step reached once has none. A payload file that is
+ * missing is the loader's to name, so its notes are not checked against it.
+ */
+function noteProblems(
+  lens: NonNullable<Flow['lenses']>[number],
+  loaded: Loaded,
+  at: (fields: readonly Segment[]) => ReturnType<PlaceIn>,
+): Problem[] {
+  const notes = Object.keys(lens.again ?? {})
+  if (notes.length === 0) return []
+  if (lens.payload === undefined) {
+    return [
+      error(
+        at([]),
+        `the lens "${lens.name}" has no payload, so no run comes round to a step again: a note is for a step its payload reaches again round a loop`,
+      ),
+    ]
+  }
+  const payload = loaded.payloads.get(lens.payload)
+  if (payload === undefined) return []
+  const visits = (id: string) => payload.stages.filter((st) => st.step === id).length
+  return notes.flatMap((id) =>
+    visits(id) > 1
+      ? []
+      : [
+          error(
+            at([id]),
+            `the payload of "${lens.name}" reaches "${id}" ${visits(id) === 0 ? 'never' : 'once'}: a note is for a step its payload reaches again round a loop`,
+          ),
+        ],
+  )
 }
 
 /**
@@ -501,6 +618,47 @@ function lensHopProblems(
 }
 
 /**
+ * Stage tables the page can draw: a stage is `data` or a table, not both, since the column
+ * draws one payload per stage; and each table a grid, a cell per column, whose rows and
+ * columns a changed cell can be found by in the table the step received.
+ */
+function stageTables(payload: Payload, place: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  for (const [k, stage] of payload.stages.entries()) {
+    const table = stage.table
+    if (table === undefined) continue
+    if (stage.data !== undefined) {
+      out.push(error(place(['stages', k, 'table']), 'a stage has `data` or a `table`, not both'))
+    }
+    const heads = new Set<string>()
+    for (const [j, c] of table.columns.entries()) {
+      if (heads.has(c)) {
+        out.push(
+          error(place(['stages', k, 'table', 'columns', j]), `column "${c}" is written twice`),
+        )
+      }
+      heads.add(c)
+    }
+    const names = new Set<string>()
+    for (const [i, row] of table.rows.entries()) {
+      const at = place(['stages', k, 'table', 'rows', i])
+      if (row.length !== table.columns.length) {
+        out.push(
+          error(
+            at,
+            `this row has ${row.length} cells, and the table has ${table.columns.length} columns`,
+          ),
+        )
+      }
+      const name = String(row[0] ?? '')
+      if (names.has(name)) out.push(error(at, `row "${name}" is written twice`))
+      names.add(name)
+    }
+  }
+  return out
+}
+
+/**
  * Each payload's stages on its lens, in an order the flow can carry it: every stage's step
  * is lit, and a hop from an earlier stage's step reaches it. Problems are placed in the
  * payload file, at the stage.
@@ -526,6 +684,8 @@ function payloadProblems(flow: Flow, graph: FlowGraph, loaded: Loaded): Problem[
     ])
     const ids = payload.stages.map((st) => st.step)
     const bases = stageBases(ids, graph, start)
+    const back = (from: string | undefined, to: string | undefined) =>
+      graph.hops.some((h) => h.back && h.from === from && h.to === to)
     const arrivals = stageHops(ids, graph, start)
     const carries = `the lens "${lens.name ?? ''}", which carries this payload`
     const why = (id: string, k: number): string | null => {
@@ -541,8 +701,23 @@ function payloadProblems(flow: Flow, graph: FlowGraph, loaded: Loaded): Problem[
       const listed = lens.hops.some((h) => h.from === hop.from && h.to === hop.to)
       return listed ? null : `"${hop.from}" → "${id}" is not a hop of ${carries}`
     }
+    /*
+     * A run takes one way out of a fork: two stages handed on by the same stage are both
+     * sides of it at once. A loop's second run reaches the fork as a stage of its own, so
+     * it may go the other way. A fan is no fork: its readers all take the start's value,
+     * from its stage when the payload has one there, so they share a base by design.
+     */
+    const both = (k: number): string | null => {
+      const base = bases[k]
+      if (graph.shape === 'fan' || typeof base !== 'number' || back(ids[base], ids[k])) return null
+      const other = ids.findIndex(
+        (id, j) => j < k && bases[j] === base && id !== ids[k] && !back(ids[base], id),
+      )
+      if (other < 0) return null
+      return `"${ids[other]}" and "${ids[k]}" both follow the same stage at "${ids[base] ?? ''}": a payload takes one way out of a fork on each run, so give the other way its own lens`
+    }
     for (const [k, id] of ids.entries()) {
-      const problem = why(id, k)
+      const problem = why(id, k) ?? both(k)
       if (problem !== null) out.push(error(placeIn(file, src, ['stages', k, 'step']), problem))
     }
   }
@@ -596,6 +771,154 @@ function spanProblems(flow: Flow, graph: FlowGraph, at: PlaceIn): Problem[] {
         ),
       )
     }
+  }
+  return out
+}
+
+/** The most options a walkthrough step draws: the cards the round drew sit three across. */
+const MOST_OPTIONS = 3
+
+/**
+ * A walkthrough the page can walk: its steps and options as a flow's are checked, every step
+ * reached from the start, no option leading back, at most three options a step and a label on
+ * each option of a step with several, key lines on its own steps, and every address its
+ * options narrow a cell or a field of its table.
+ */
+function walkthroughProblems(
+  claim: Claim,
+  walk: Walkthrough,
+  at: PlaceIn,
+  loaded: Loaded,
+): Problem[] {
+  const { problems: out, steps } = stepProblems(claim, walk.steps, at)
+  out.push(...hopProblems(walk.hops, steps, at))
+  const outs = (id: string) => walk.hops.filter((h) => h.from === id)
+  for (const [i, hop] of walk.hops.entries()) {
+    const siblings = outs(hop.from)
+    if (siblings.length > 1 && hop.label === undefined) {
+      out.push(
+        error(
+          at(['hops', i]),
+          `"${hop.from}" has ${siblings.length} options, so this one needs a \`label\` to name its card`,
+        ),
+      )
+    }
+    if (siblings.length > MOST_OPTIONS && siblings[MOST_OPTIONS] === hop) {
+      out.push(
+        error(
+          at(['hops', i]),
+          `"${hop.from}" has ${siblings.length} options, and a walkthrough step draws ${MOST_OPTIONS} at most: split the question in two`,
+        ),
+      )
+    }
+  }
+  for (const step of Object.keys(walk.code ?? {})) {
+    // Each key line's slice is checked with every other hunk id (`hunkRefsOf`).
+    if (!steps.has(step))
+      out.push(error(at(['code', step]), `"${step}" is not a step of this walkthrough`))
+  }
+  const file = walk.table
+  const table = file === undefined ? undefined : loaded.tables.get(file)
+  const src = file === undefined ? undefined : loaded.tableSources.get(file)
+  for (const [i, hop] of walk.hops.entries()) {
+    for (const address of Object.keys(hop.narrows ?? {})) {
+      const where = at(['hops', i, 'narrows', address])
+      if (file === undefined) {
+        out.push(error(where, 'a walkthrough with no `table` has no cell to narrow'))
+        continue
+      }
+      const found = table === undefined ? null : cellsAt(table, address)
+      if (found !== null && !found.ok) out.push(error(where, found.why))
+    }
+  }
+  if (out.length > 0) return out
+  const graph = walkGraph(walk)
+  const start = walk.steps[0]
+  if (graph.unreachable.length > 0) {
+    out.push(
+      error(
+        at(['hops']),
+        `no option from the start, "${start === undefined ? '' : stepKey(start)}", reaches ${graph.unreachable.map((id) => `"${id}"`).join(', ')}`,
+      ),
+    )
+  }
+  for (const [i, hop] of walk.hops.entries()) {
+    if (graph.hops.some((h) => h.back && h.from === hop.from && h.to === hop.to)) {
+      out.push(
+        error(
+          at(['hops', i]),
+          `"${hop.from}" → "${hop.to}" goes back to a step on the way to "${hop.from}": a walkthrough never goes back, so draw a loop as a flow`,
+        ),
+      )
+    }
+  }
+  if (table === undefined || file === undefined || src === undefined) return out
+  // The table's own steps and outcomes, placed in its file.
+  const inTable = (fields: readonly Segment[]) => placeIn(file, src, fields)
+  const ends = new Set([...steps].filter((id) => outs(id).length === 0))
+  for (const [step, marks] of Object.entries(table.steps ?? {})) {
+    if (!steps.has(step)) {
+      out.push(
+        error(
+          inTable(['steps', step]),
+          `"${step}" is not a step of the walkthrough that names this table`,
+        ),
+      )
+      continue
+    }
+    const marked = (['reads', 'writes'] as const).flatMap((side) =>
+      (marks[side] ?? []).map((address, k) => ({ side, k, found: cellsAt(table, address) })),
+    )
+    for (const { side, k, found } of marked) {
+      if (!found.ok) out.push(error(inTable(['steps', step, side, k]), found.why))
+    }
+  }
+  for (const key of Object.keys(table.examples ?? {})) {
+    const { from, outcome } = exampleKey(key)
+    const why = !ends.has(outcome)
+      ? `"${outcome}" is not an outcome of the walkthrough that names this table: an example belongs to a step with no option out`
+      : from !== null && !outs(from).some((h) => h.to === outcome)
+        ? `"${from}" has no option to "${outcome}"`
+        : null
+    if (why !== null) out.push(error(inTable(['examples', key]), why))
+  }
+  return out
+}
+
+/**
+ * A table whose names each mean one thing: an address may be a bare name, so no two rows,
+ * columns or fields share one, and a column's name holds no `.`, which joins a row to it.
+ */
+function tableProblems(table: WalkTable, place: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  const seen = new Map<string, string>()
+  const name = (what: string, n: string, fields: readonly Segment[]) => {
+    const other = seen.get(n)
+    if (other !== undefined)
+      out.push(error(place(fields), `"${n}" is already the name of a ${other}`))
+    else seen.set(n, what)
+  }
+  for (const [i, c] of table.columns.entries()) {
+    if (c.name.includes('.')) {
+      out.push(
+        error(
+          place(['columns', i, 'name']),
+          `"${c.name}" has a \`.\`, which joins a row to a column in an address`,
+        ),
+      )
+    }
+    name('column', c.name, ['columns', i, 'name'])
+  }
+  for (const [i, r] of table.rows.entries()) {
+    name('row', r.name, ['rows', i, 'name'])
+    for (const [j, c] of (r.cells ?? []).entries()) {
+      if (!table.columns.some((col) => col.name === c)) {
+        out.push(error(place(['rows', i, 'cells', j]), `"${c}" is not a column of this table`))
+      }
+    }
+  }
+  for (const key of ['input', 'fields'] as const) {
+    for (const [i, f] of (table[key] ?? []).entries()) name('field', f.name, [key, i, 'name'])
   }
   return out
 }

@@ -61,7 +61,7 @@ describe('build', () => {
     assert.ok(all.length > payload.hunks.length)
   })
 
-  it('builds a record whose flow carries too much, since that is a warning', () => {
+  it('builds a record whose flow loops, inside a span, under a lens', () => {
     const { repo, file, out } = built((r) => {
       r.body = [
         {

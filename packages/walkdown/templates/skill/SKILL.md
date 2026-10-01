@@ -34,22 +34,35 @@ what someone who had been hands-on would know.
   text with its provenance, a `snippet` for the code doing the work, by hunk id and with
   claims beside its lines, a `table` for things to compare, an `image` for a screenshot
   or a drawing, a `gallery` for several screenshots of one change in named groups (widths,
-  states), a `flow` for a value followed through steps, with each step's code.
+  states), a `flow` for a value followed through steps, with each step's code, a
+  `walkthrough` for a decision the reader answers one question at a time.
 - **About three figures in a record.** The header on the top page does not count. A
   record with many figures shows off the format rather than explaining the change: the
   reader cannot tell which one matters. Lenses, payloads, spans and the rest stay unused
   unless the explanation needs them. Past three, each figure has to earn its place.
-- **One complication to a flow, two at most.** Forks, loops, spans, lenses, payloads and
-  step code each make a flow harder to read, and a flow carrying several at once becomes
-  near indecipherable, however right each one is. This is best practice, not a rule:
-  `check` warns about a flow with more than two, counting each kind once, and the record
-  still builds. Move the rest to a supporting claim's flow, a step's own page or an
-  annotated snippet.
+- **A flow that forks has lenses, one way out of each fork per run.** A lens takes one
+  way out of every fork it passes; round a loop, a later run may take another. A fan's
+  readers are not a fork, so a fan needs no lenses. Repetition is a back hop that a lens
+  takes, never a second lens for the second run; where a step does something different
+  when the lens comes round to it, say so in that lens's `again`. A flow carries step code
+  or payloads, never both. `check` refuses a flow that breaks any of these.
 - **Code as an annotated snippet.** Wherever code is a key part of a claim, show it as a
   `snippet` with claims beside the lines that do the work, rather than as a flow's step
-  code or in prose.
+  code or in prose. Step code, on a flow or a walkthrough, is a line or two the reader
+  takes in beside the step: write it as `key` lines alone. A paragraph of code beside a
+  step is hard to parse; it belongs in a snippet on the step's own page.
 - **The telling figure goes on the top page.** One figure explains the change better
-  than any other, often a flow with `before` and `after` lenses. A flow there is
+  than any other. Pick it by the shape of the change's core idea, not by its kind. These
+  are likely defaults, not a lookup table:
+  - a decision: a `walkthrough`;
+  - a new flow through the system: a `flow` with `before` and `after` lenses;
+  - a pipeline: a rail `flow`;
+  - UI work: a `gallery`.
+
+  A walkthrough or a flow is decided by the reader's question, not by the graph's shape.
+  "Which way does this go, and why?", with steps that are questions with thresholds,
+  is a walkthrough. "What happens to it, in what order?", with steps that transform a
+  thing, is a flow. A flow there is
   explanatory, high level and easy to parse: the shape of the change, with the detail left
   to the pages below. It goes in full in the central claim's body, so it is on the first screen with nothing to click. The header
   already carries the motivation and a sentence each of before and after, as a pull
@@ -123,16 +136,32 @@ are easier to agree as a picture.
   claims, or labels for a point no claim is about. One value read in many places is a
   flow too, from a label such as `manual_edit = true` to each reader, and draws as a fan;
   a reader it breaks is a `breaking` claim.
+- A flow step's claim is written as part of the flow. Its title says, concisely, what
+  happens to the thing going through at that step: supporting evidence for the flow. The
+  bigger story of that step goes in the claim's body or its supporting claims. The step
+  list draws no hop labels, so a step whose claim is about a choice explains that choice
+  in its own prose.
+- Draw the decision, not the call graph. A figure follows what the reader asks, not the
+  control flow of the code: a retry, or a sub-question asked once, is detail on the step's
+  own page rather than a loop on the figure. A rare side exit, such as a failure, stays off
+  the figure as a claim below it.
+- A decision is a walkthrough. Its steps are its claim's supporting claims or label
+  steps, and each option out of a step carries its `label`, its `rule`, what taking it
+  `means`, and the table cells it `narrows`. Write each option's narrowing yourself; the
+  page never works it out from the rule. Under a step's heading the page draws its claim's
+  line and body, so write that body as a short bulleted list of how the step works. The
+  table the decision reads is a YAML file beside the claim, with one real example per
+  outcome.
 - Inputs traced through a flow are lenses and payloads on the flow, not a table beside
   it. A lens names the steps one case takes (`CRLF edit`, `what broke`) and the reader
   picks it above the flow. Where a fork rejoins and the case took one side, give the lens
   its `hops` too, or a payload, whose stages say which hops it took. A payload is the data that case carries, stage by stage, in a
   YAML file beside the claim that the lens names; the page diffs each stage against the
-  one before it. Lenses and payloads each count toward a flow's two complications, so a
-  flow that forks and takes lenses has no room for a payload. Under a lens the page draws only that lens's steps, each with its stage
+  one before it. A stage that scores several things at once can be a `table` in place of
+  `data`, a row per candidate. Under a lens the page draws only that lens's steps, each with its stage
   under its row, so a step one case never reaches belongs to another lens. Keep a stage
-  at every lit step the payload passes, a second pass round a loop included: the reader
-  scrolls on into it.
+  at every lit step the payload passes, a second pass round a loop included, where the
+  flow has one: the reader scrolls on into it.
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a
   claim with that `kind`, placed in the tree where it applies.
 - Everything else is claims under claims.
@@ -187,7 +216,7 @@ the date stays out of it.
 ### 4. Draft and check
 
 Write the record, then run `walkdown check <record> --repo <dir>`. Fix every error; each
-is named by file and line. `check` also warns about hunks no claim names, and about a flow that carries more than two complications. Leaving
+is named by file and line. `check` also warns about hunks no claim names. Leaving
 mechanical hunks unnamed is fine: lockfiles, generated files, formatting churn. Any other
 unnamed hunk is a part of the change the record does not account for.
 
