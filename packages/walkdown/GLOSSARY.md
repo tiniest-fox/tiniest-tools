@@ -89,7 +89,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | START, END | where a lens begins, at its first step in reading order, and where it ends, after each lit step no lit hop leaves. A fan has no START |
 | flow's bar | the flow's heading, its lens strip and, on a phone, Split's stop bar, pinned while the flow scrolls under it |
 | stage | the payload after one step, drawn under the step's row and before its code: only what changed, the rest folded |
-| pass | one run of a lens: the payload starts the next each time it comes round a loop's hop back. Pass 2 reads on under its band, each step a line back to its first pass and its stage |
+| pass | one run of a lens: the payload starts the next each time it comes round a loop's hop back. The column reads on into the next with no band or name: a step reached again is a back-line with its stage. Passes light the map; the page never names one |
 | last pick | the line over a walkthrough's step once a fork is passed: the question, the pick as a chip that goes back to it, and its rule |
 | walk | the steps a reader has taken through a walkthrough, from the start, drawn as its trail |
 | placeholder | what a walkthrough table's cell shows before a pick pins it: its range, or what it holds in italics |

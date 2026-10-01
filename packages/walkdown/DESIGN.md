@@ -115,8 +115,7 @@ text.
 
 - **May appear:** the brand square, the corner tab over the headline, the current hop,
   the `here` marker, and, once the reader has scrolled into a lens's second pass, the
-  loop hop it came round by at 3px, the `pass 2` tag on the station being read, and the
-  pass on the phone stop bar's caption; in a walkthrough's table, at 15%, the cells the
+  loop hop it came round by at 3px; in a walkthrough's table, at 15%, the cells the
   step on screen reads.
 - **Under the pointer:** a coral fill that can be pressed darkens to `coral-hover`, and
   a walkthrough's last pick, an ink chip, turns `coral-hover`.
@@ -315,9 +314,9 @@ instead, with no number. It keeps to the measure.
 **Split** draws anything else, across `max-w-wide`:
 
 - **The map** is pinned 16px under the flow's bar (see [Lenses and
-  payloads](#lenses-and-payloads)) in a 420px window as tall as the window, less
-  the bar and 32px, or as the map and its 24px buffer when that is shorter, `border-rule`; 540px
-  when its stations carry code (see [Code](#code)).
+  payloads](#lenses-and-payloads)) in a window half the flow's width, up to 480px, as tall
+  as the window, less the bar and 32px, or as the map and its 24px buffer when that is
+  shorter, `border-rule`.
   Stations are 168×64, 28px apart across and 30px down, and a rank is as tall as its
   tallest station: lanes across, ranks down, a step
   outside every fork, and outside every rank a hop skips, centred over the lanes. A
@@ -330,24 +329,21 @@ instead, with no number. It keeps to the measure.
   of it. A branch label sits on its hop in muted `text-tag` on the ground; labels that
   would run into each other in one gap are packed side by side, 4px apart, centred where
   they wanted to be. A fork's branches take lanes in reading order, left to right.
-- **A tree wider than the window** is drawn smaller to fit across it, down to 0.4, so no
-  branch is off the edge while the step beside it is read; the window's height is taken
-  at that scale. Past 0.4 it pans across at 0.4. Opened out, it is drawn to fit the
-  whole window the same way.
+- **A tree wider than the window** is drawn smaller to fit across it, but a station is
+  never drawn narrower than 168px: past that the map holds the size, pans, and follows the
+  step being read. Opened out, it is drawn to fit the whole window the same way.
 - **The step being read** is the last whose top has passed a line a third of the way down
-  the window. Its station is ink-filled with ground text, not coral; its step in the
-  column has a 2px ink rule down its left, and the other steps fade to 45%.
-- **A station click** scrolls its step to the reading line. **Drag** pans the map, up to
+  the window. Its station is ink-filled with ground text, not coral; in the column the
+  other steps fade to 45%, and no rule marks it.
+- **A station click** scrolls its step to the reading line. **Drag** and the wheel pan the map, up to
   24px past its edge on every side (the left edge also makes room for the loops); an axis
   the map fits along does not pan and sits centred. **Locate** (bottom-right, shown only
   when the map does not fit) centres the step being read. **Expand** (top-right) opens the
   map over the whole window; a station click there
   closes it and scrolls.
 - **A step** in the column is the claim row with no inset of its own, its address line
-  reading `Step n of N · kind · address` and then the branch label it is reached by,
-  then where it goes next: `to step n`, `back to step n` for a loop, with the hop's label
-  in ink, and a hop to a label step names the label. A label step in the column has no
-  `Step n of N` line, only the branch it is reached by, if any. A typed step sits on its
+  reading `Step n of N · kind · address`. The column draws no hops: a hop's label is on
+  the map only. A label step in the column has no `Step n of N` line. A typed step sits on its
   kind's tint whole. A leaf step's markdown opens under it in the column. Stations and
   the stop bar carry no kind.
 - **On a phone** — the flow's own box under 640px, not the viewport — the map gives way to
@@ -372,7 +368,7 @@ one holding one side of a fork, and two spans that partly overlap.
 - **Nesting.** A span may sit inside another, 8px in, with its own tab, and the two may
   share a first or last step: tops 24px apart, bottoms 8px apart, inner above outer.
 - **The map.** An outline box behind the span's stations, 6px further out per level so
-  two lanes and their boxes fit the 420px window. Its tab shows the name only, cut short
+  two lanes and their boxes fit a 420px window. Its tab shows the name only, cut short
   before the hops into the span's first rank. Room opens between ranks: 18px above a rank
   for each span that opens on it, 10px below one for each that closes; hops turn and put
   their labels in the plain 30px between. Loops and skip channels run outside every box.
@@ -465,16 +461,15 @@ mark: a payload is read by scrolling the column.
   with its name muted, a column per score, a column of numbers flush right, and each cell
   that differs from the table the step received on the added tint in the added hue.
   `OUT` and the outcome sit in a 2px ink box on `raised`.
-- **Passes.** A lens that loops is read by scrolling on. Pass 1 is every step of the lens,
-  unheaded. A pass is one run of the lens: the payload starts the next each time it comes
-  round a loop's hop back. Each later pass opens on an ink band, `↺ pass 2 · <loop hop
-  label>` in ground mono `text-tag`, and runs the lens's steps the payload reaches in it.
-  Each is one muted line, `Step n`, the claim's title (or the label) and `pass 1 ↑`,
-  which scrolls back to the step, then its stage there. No code is repeated. A loop's
-  `back to step n` line is shown only after the last pass. On the map, once the reader is
-  in pass 2, the loop hops the lens lights are coral at 3px, with the ink arrowhead a
-  1.5px hop has, and the station being read carries a coral `pass 2` tag on its top
-  edge; on a phone the stop bar's caption leads with `pass n`, coral past the first.
+- **Passes.** A lens that loops is read by scrolling on, as one list with no band, note
+  or divider between runs, and no pass named anywhere. A pass is one run of the lens: the
+  payload starts the next each time it comes round a loop's hop back. The first run draws
+  the steps it reaches. A step a later run reaches again is one muted line, `Step n`, the
+  claim's title (or the label) and `↑`, which scrolls back to the step, then the lens's
+  `again` note for it in body type, then its stage there. No code is repeated. A step
+  first reached on a later run is drawn in full. On the map only the run being read is
+  lit, the other run's own steps and hops faded; once the reader is past the first run,
+  the loop hops the lens lights are coral at 3px, with the ink arrowhead a 1.5px hop has.
 
 ## Walkthrough
 
@@ -731,10 +726,10 @@ line comes from git by hunk id and slice; a record never holds code text.
   left edge under a muted `Ln–m` tag, which a tap lights its lines by (dimming the others to
   40%, the edge turning ink); a tap on the row opens it.
 - **A step's code** draws in full under its claim row: on Rail inside the measure, 12px
-  in; in Split's column between the row and where it goes next; on a fan inside the
+  in; in Split's column under the row; on a fan inside the
   reader's box.
 - **A station with key lines.** A map where any step names key lines draws every station
-  232px wide, not 168, in a 540px window, not 420. A station with key lines grows down to
+  232px wide, not 168. A station with key lines grows down to
   hold them: under its title, a `rule` hairline, then the lines in 11px mono on 15px rows,
   no numbers, an added line on `added-bg`, `⋯` between runs. A long line wraps at spaces
   and hangs 2ch under itself. On the station being read, which is ink, the lines are in the

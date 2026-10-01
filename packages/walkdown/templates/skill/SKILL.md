@@ -40,13 +40,12 @@ what someone who had been hands-on would know.
   record with many figures shows off the format rather than explaining the change: the
   reader cannot tell which one matters. Lenses, payloads, spans and the rest stay unused
   unless the explanation needs them. Past three, each figure has to earn its place.
-- **One complication to a flow, two at most.** Forks, loops, spans, lenses, payloads and
-  step code each make a flow harder to read, and a flow carrying several at once becomes
-  near indecipherable, however right each one is. This is best practice, not a rule:
-  `check` warns about a flow with more than two, counting each kind once, and the record
-  still builds. Lenses that each carry a payload count as one, a worked example per case.
-  Move the rest to a supporting claim's flow, a step's own page or an annotated snippet.
-  A walkthrough has no count.
+- **A flow that forks has lenses, one way out of each fork per run.** A lens takes one
+  way out of every fork it passes; round a loop, a later run may take another. A fan's
+  readers are not a fork, so a fan needs no lenses. Repetition is a back hop that a lens
+  takes, never a second lens for the second run; where a step does something different
+  when the lens comes round to it, say so in that lens's `again`. A flow carries step code
+  or payloads, never both. `check` refuses a flow that breaks any of these.
 - **Code as an annotated snippet.** Wherever code is a key part of a claim, show it as a
   `snippet` with claims beside the lines that do the work, rather than as a flow's step
   code or in prose. Step code, on a flow or a walkthrough, is a line or two the reader
@@ -63,7 +62,7 @@ what someone who had been hands-on would know.
   A walkthrough or a flow is decided by the reader's question, not by the graph's shape.
   "Which way does this go, and why?", with steps that are questions with thresholds,
   is a walkthrough. "What happens to it, in what order?", with steps that transform a
-  thing, is a flow. `check` warns about a flow shaped like a decision. A flow there is
+  thing, is a flow. A flow there is
   explanatory, high level and easy to parse: the shape of the change, with the detail left
   to the pages below. It goes in full in the central claim's body, so it is on the first screen with nothing to click. The header
   already carries the motivation and a sentence each of before and after, as a pull
@@ -139,7 +138,9 @@ are easier to agree as a picture.
   a reader it breaks is a `breaking` claim.
 - A flow step's claim is written as part of the flow. Its title says, concisely, what
   happens to the thing going through at that step: supporting evidence for the flow. The
-  bigger story of that step goes in the claim's body or its supporting claims.
+  bigger story of that step goes in the claim's body or its supporting claims. The step
+  list draws no hop labels, so a step whose claim is about a choice explains that choice
+  in its own prose.
 - Draw the decision, not the call graph. A figure follows what the reader asks, not the
   control flow of the code: a retry, or a sub-question asked once, is detail on the step's
   own page rather than a loop on the figure. A rare side exit, such as a failure, stays off
@@ -157,9 +158,7 @@ are easier to agree as a picture.
   its `hops` too, or a payload, whose stages say which hops it took. A payload is the data that case carries, stage by stage, in a
   YAML file beside the claim that the lens names; the page diffs each stage against the
   one before it. A stage that scores several things at once can be a `table` in place of
-  `data`, a row per candidate. Lenses that each carry a payload count as one complication,
-  so a flow that forks can still take a lens per case with its example; a lens without a
-  payload counts apart from one. Under a lens the page draws only that lens's steps, each with its stage
+  `data`, a row per candidate. Under a lens the page draws only that lens's steps, each with its stage
   under its row, so a step one case never reaches belongs to another lens. Keep a stage
   at every lit step the payload passes, a second pass round a loop included, where the
   flow has one: the reader scrolls on into it.
@@ -217,7 +216,7 @@ the date stays out of it.
 ### 4. Draft and check
 
 Write the record, then run `walkdown check <record> --repo <dir>`. Fix every error; each
-is named by file and line. `check` also warns about hunks no claim names, about a flow that carries more than two complications, and about a flow shaped like a decision, which reads better as a walkthrough. Leaving
+is named by file and line. `check` also warns about hunks no claim names. Leaving
 mechanical hunks unnamed is fine: lockfiles, generated files, formatting churn. Any other
 unnamed hunk is a part of the change the record does not account for.
 
