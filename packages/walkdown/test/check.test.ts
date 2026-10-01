@@ -949,6 +949,25 @@ describe('check, on the forms a flow may not take', () => {
     assert.deepEqual(lensed('a b d a c d'), [])
   })
 
+  it('takes a fan’s payload to every reader, with or without a stage at its start', () => {
+    const fanned = (stages: string, lens: boolean) => {
+      const payload = 'payloads/p.yaml'
+      const flow = lens
+        ? { ...fan, lenses: [{ name: 'both', steps: ['b', 'c'], payload }] }
+        : { ...fan, payload }
+      const folder = withRecord((r) => r.claims.push(flowing(flow)))
+      const body = stages
+        .split(' ')
+        .map((id) => `  - step: ${id}\n`)
+        .join('')
+      return messages(rewrite(folder, 'f/payloads/p.yaml', `stages:\n${body}`))
+    }
+    for (const lens of [false, true]) {
+      assert.deepEqual(fanned('a b c', lens), [], `start staged, lens ${lens}`)
+      assert.deepEqual(fanned('b c', lens), [], `readers only, lens ${lens}`)
+    }
+  })
+
   it('takes a note on a step the payload reaches again, and refuses one anywhere else', () => {
     const noted = (again: Record<string, string>, payload: boolean) => {
       const folder = withRecord((r) =>

@@ -704,11 +704,12 @@ function payloadProblems(flow: Flow, graph: FlowGraph, loaded: Loaded): Problem[
     /*
      * A run takes one way out of a fork: two stages handed on by the same stage are both
      * sides of it at once. A loop's second run reaches the fork as a stage of its own, so
-     * it may go the other way. A fan's readers all take the input, which is no fork.
+     * it may go the other way. A fan is no fork: its readers all take the start's value,
+     * from its stage when the payload has one there, so they share a base by design.
      */
     const both = (k: number): string | null => {
       const base = bases[k]
-      if (typeof base !== 'number' || back(ids[base], ids[k])) return null
+      if (graph.shape === 'fan' || typeof base !== 'number' || back(ids[base], ids[k])) return null
       const other = ids.findIndex(
         (id, j) => j < k && bases[j] === base && id !== ids[k] && !back(ids[base], id),
       )
