@@ -77,3 +77,23 @@ export const EXPERIMENT = {
   'mite/label/take-1/runs/1/stdout.log': 'label\n',
   'mite/score/phase.yaml': 'title: Score\npurpose: score each story\n',
 }
+
+/**
+ * The sample experiment with a gold set: `label/gold-1` files one, keyed by story, and
+ * take-1's `stories.csv` joins to it with its `verdict` as the answer. `sleep` agrees, `food`
+ * disagrees, `rest` has no answer and `play` is not labelled.
+ */
+export const GOLD = {
+  ...EXPERIMENT,
+  'mite/label/take-1/exhibits/stories.csv':
+    'story,readers,verdict\nsleep,5,yes\nfood,1,yes\nplay,3,no\nrest,0,\n',
+  'mite/label/take-1/lenses.yaml':
+    'stories.csv:\n  - id: big\n    name: Big ones\n    where: [{col: readers, op: gte, value: 3}]\n    sort: {col: readers, dir: desc}\n',
+  'mite/label/take-1/gold.yaml': 'joins:\n  stories.csv: {gold: label/gold-1, answer: verdict}\n',
+  'mite/label/take-1/inputs.yaml': 'prompt.json: the template each story is sent through\n',
+  'mite/label/take-1/inputs/labels.csv': 'story,why\nsleep,asked\n',
+  'mite/label/gold-1/take.yaml': 'label: gold\ncreated: 2026-10-01T09:00:00.000Z\n',
+  'mite/label/gold-1/gold.yaml': 'files: gold.csv\nkey: story\n',
+  'mite/label/gold-1/exhibits/gold.csv':
+    'story,split,label,reason\nsleep,tune,yes,obvious\nfood,holdout,no,\nrest,tune,no,quiet\n',
+}

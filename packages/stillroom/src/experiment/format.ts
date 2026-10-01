@@ -16,6 +16,10 @@ export const FILES = {
   take: 'take.yaml',
   note: 'note.md',
   lenses: 'lenses.yaml',
+  inputs: 'inputs',
+  inputNotes: 'inputs.yaml',
+  how: 'how.md',
+  gold: 'gold.yaml',
   exhibits: 'exhibits',
   runs: 'runs',
   run: 'run.json',
@@ -33,6 +37,12 @@ export const TAKE_OWN = [FILES.take, FILES.note, FILES.exhibits, FILES.runs] as 
 export const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 const text = z.string().min(1)
+
+/** `<phase>/<take>`, as `reads`, `record` and a gold join name a take. */
+export function isTakePath(s: string): boolean {
+  const parts = s.split('/')
+  return parts.length === 2 && parts.every((p) => NAME.test(p))
+}
 
 export const experimentFile = z.strictObject({
   title: text,
@@ -81,6 +91,57 @@ export const lensFile = z.record(
     }),
   ),
 )
+
+/** The agent's one line on each input, keyed by its path under `inputs/`. */
+export const inputsFile = z.record(z.string(), text)
+
+/**
+ * A take's gold set and the tables that join to one. `files` and `key` say this take files a
+ * gold set; the exhibit they name holds the fixed columns `split`, `label` and `reason`, so
+ * the agent declares two keys rather than every column. `joins` is keyed by exhibit, and each
+ * names the gold take, never "the take of record": a join is fixed to the labels it was
+ * compared with, whichever take is marked later.
+ */
+export const goldFile = z
+  .strictObject({
+    files: text.optional(),
+    key: text.optional(),
+    joins: z
+      .record(
+        z.string(),
+        z.strictObject({
+          gold: z.string().refine((g) => isTakePath(g), {
+            message: 'gold names the take that files the gold set, as <phase>/<take>',
+          }),
+          answer: text.optional(),
+        }),
+      )
+      .optional(),
+  })
+  .refine((g) => (g.files === undefined) === (g.key === undefined), {
+    message: 'a take that files a gold set names both its exhibit (files) and its key column',
+  })
+
+/**
+ * A ```` ```yaml snippet ```` fence in `how.md`: lines of a file in the take, read from the
+ * file whenever the page is drawn and never pasted, so the explanation cannot quote code the
+ * take no longer has. One caption per range, which is why this is not walkdown's one-string
+ * slice: a slice has nowhere to put a caption.
+ */
+export const snippetFence = z.strictObject({
+  file: text,
+  ranges: z
+    .array(
+      z.strictObject({
+        lines: z.union([
+          z.number().int().positive(),
+          z.string().regex(/^\d+(-\d+)?$/, { message: 'lines is <from>-<to>, such as 13-14' }),
+        ]),
+        says: text.optional(),
+      }),
+    )
+    .min(1),
+})
 
 export const glossaryFile = z.array(
   z.strictObject({

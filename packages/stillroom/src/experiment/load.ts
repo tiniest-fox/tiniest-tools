@@ -4,24 +4,39 @@ import { wordsOf } from '@tiniestfox/kit/glossary'
 import type { Diagnostic } from '@tiniestfox/kit/report'
 import { parse as parseYaml } from 'yaml'
 import type { z } from 'zod'
-import { exhibitsIn } from '../exhibit/files.ts'
+import { filesIn, isText } from '../exhibit/files.ts'
 import {
   experimentFile,
   FILES,
   glossaryFile,
+  goldFile,
+  inputsFile,
   lensFile,
   phaseFile,
   runFile,
   takeFile,
 } from './format.ts'
-import type { ExperimentView, Lens, PhaseView, Run, TakeView, TermView } from './model.ts'
+import { readHow } from './how.ts'
+import type {
+  ExhibitFile,
+  ExperimentView,
+  GoldJoin,
+  How,
+  InputFile,
+  Lens,
+  PhaseView,
+  Run,
+  TakeView,
+  TermView,
+} from './model.ts'
 import { foldersIn } from './place.ts'
 
 /*
  * Reads one experiment folder into what the page draws, and every problem found on the way.
  * It never stops at a problem: the page and `check` both want everything that can be read,
  * and a broken lens file should not hide the take note beside it. `open` calls this on every
- * request, so it reads only the small files — never an exhibit's rows.
+ * request, so it reads only the small files — never an exhibit's or an input's rows. The
+ * code a snippet draws is read here, because it is drawn from the file as it is now.
  */
 
 export interface Loaded {
@@ -98,6 +113,7 @@ export function loadExperiment(dir: string, name: string): Loaded {
   const phases = listed.map((id) => phaseOf(r, id))
   const glossary = glossaryOf(r)
   checkReads(r, phases)
+  checkJoins(r, phases)
   const view: ExperimentView = {
     name,
     title: file?.title ?? name,
@@ -159,17 +175,25 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
       'no finish recorded: killed, or still running',
     )
   }
-  const exhibits = exhibitsIn(path.join(r.dir, ...rel, FILES.exhibits))
   const lenses = lensesOf(r, rel)
+  const exhibits = ordered(filesIn(path.join(r.dir, ...rel, FILES.exhibits)), Object.keys(lenses))
+  const gold = r.read(goldFile, [...rel, FILES.gold])
   if (runs.length > 0) {
-    for (const exhibit of Object.keys(lenses)) {
-      if (!exhibits.some((e) => e.name === exhibit)) {
-        r.say(
-          'warning',
-          r.where(...rel, FILES.lenses),
-          `${exhibit}: the latest run filed no such exhibit`,
-        )
-      }
+    const filed = (exhibit: string): boolean => exhibits.some((e) => e.name === exhibit)
+    for (const exhibit of Object.keys(lenses).filter((e) => !filed(e))) {
+      r.say(
+        'warning',
+        r.where(...rel, FILES.lenses),
+        `${exhibit}: the latest run filed no such exhibit`,
+      )
+    }
+    const named = [gold?.files ?? [], ...Object.keys(gold?.joins ?? {})].flat()
+    for (const exhibit of named.filter((e) => !filed(e))) {
+      r.say(
+        'warning',
+        r.where(...rel, FILES.gold),
+        `${exhibit}: the latest run filed no such exhibit`,
+      )
     }
   }
   return {
@@ -185,7 +209,58 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     runs,
     exhibits,
     lenses,
+    inputs: inputsOf(r, rel),
+    how: howOf(r, rel),
+    gold:
+      gold?.files === undefined || gold.key === undefined
+        ? null
+        : { files: gold.files, key: gold.key },
+    joins: Object.fromEntries(
+      Object.entries(gold?.joins ?? {}).map(([exhibit, j]): [string, GoldJoin] => [
+        exhibit,
+        { gold: j.gold, answer: j.answer ?? null },
+      ]),
+    ),
   }
+}
+
+/** Exhibits a lens names first, in `lenses.yaml`'s order: the answer before the call log. */
+function ordered(files: ExhibitFile[], first: readonly string[]): ExhibitFile[] {
+  const at = (name: string): number => {
+    const i = first.indexOf(name)
+    return i === -1 ? first.length : i
+  }
+  return files.toSorted((a, b) => at(a.name) - at(b.name) || a.name.localeCompare(b.name))
+}
+
+function inputsOf(r: Reader, rel: string[]): InputFile[] {
+  const dir = path.join(r.dir, ...rel, FILES.inputs)
+  const notes = r.read(inputsFile, [...rel, FILES.inputNotes]) ?? {}
+  const files = filesIn(dir)
+  for (const name of Object.keys(notes)) {
+    if (!files.some((f) => f.name === name)) {
+      r.say(
+        'warning',
+        r.where(...rel, FILES.inputNotes),
+        `${name}: no such file in ${FILES.inputs}/`,
+      )
+    }
+  }
+  return files.map((f) => ({
+    name: f.name,
+    size: f.size,
+    format: f.format,
+    text: isText(path.join(dir, f.name)),
+    says: notes[f.name] ?? null,
+  }))
+}
+
+function howOf(r: Reader, rel: string[]): How | null {
+  const text = r.text(...rel, FILES.how)
+  if (text === null) return null
+  const { how, problems } = readHow(path.join(r.dir, ...rel), text)
+  for (const p of problems) r.say('error', `${r.where(...rel, FILES.how)}:${p.line}`, p.message)
+  return how
 }
 
 function runsOf(r: Reader, rel: string[]): Run[] {
@@ -269,6 +344,25 @@ function checkReads(r: Reader, phases: readonly PhaseView[]): void {
           'error',
           r.where(take.phase, take.id, FILES.take),
           `reads: no take "${read}" (write <phase>/<take>)`,
+        )
+      }
+    }
+  }
+}
+
+/** Every join names a take that files a gold set. */
+function checkJoins(r: Reader, phases: readonly PhaseView[]): void {
+  const takes = phases.flatMap((p) => p.takes)
+  for (const take of takes) {
+    for (const [exhibit, join] of Object.entries(take.joins)) {
+      const gold = takes.find((t) => t.path === join.gold)
+      if (gold?.gold === null || gold === undefined) {
+        r.say(
+          'warning',
+          r.where(take.phase, take.id, FILES.gold),
+          gold === undefined
+            ? `${exhibit}: no take "${join.gold}", so its rows are not joined to gold`
+            : `${exhibit}: ${join.gold} files no gold set (its ${FILES.gold} has no files and key)`,
         )
       }
     }

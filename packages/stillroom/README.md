@@ -11,8 +11,9 @@ folder the agent keeps, `.experiments/<name>/`, and one read-only page over it.
   each attempt with `stillroom take`, and runs its own code with `stillroom run`, which
   keeps every output with the command, commit, timing, exit and output that made it.
 - **The person** runs `stillroom open <name>` and reads the Board (every phase and take),
-  the Bench (one take: its note, its runs and its outputs as tables, through the agent's
-  lenses) and the Glossary.
+  the Bench (one take: its note and runs, how its code works, its inputs, and its outputs
+  as tables, through the agent's lenses and against a hand-labelled gold set) and the
+  Glossary.
 
 The page is read-only: every change goes through the agent. The code is the agent's and
 arbitrary; the page draws only what was filed. Nothing under `.experiments/` is committed.

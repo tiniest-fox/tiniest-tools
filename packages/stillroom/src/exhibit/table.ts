@@ -22,10 +22,15 @@ export function tableOf(file: string, format: Format): Table {
   const stat = fs.statSync(file)
   const key = `${file}\0${stat.mtimeMs}\0${stat.size}`
   if (cached?.key === key) return cached.table
-  const text = fs.readFileSync(file, 'utf8')
-  const table = format === 'csv' ? fromCsv(text) : fromJsonl(text)
+  const table = readTable(file, format)
   cached = { key, table }
   return table
+}
+
+/** A file's rows, parsed now and kept by nobody: for a caller that keeps its own. */
+export function readTable(file: string, format: Format): Table {
+  const text = fs.readFileSync(file, 'utf8')
+  return format === 'csv' ? fromCsv(text) : fromJsonl(text)
 }
 
 /** Only the columns, for `check`: a CSV's header, or the keys of a JSONL file's first rows. */

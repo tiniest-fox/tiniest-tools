@@ -1,4 +1,13 @@
-import type { Cell, Lens, Rows, Where } from '../experiment/model.ts'
+import type {
+  Cell,
+  GoldCounts,
+  GoldFilter,
+  GoldMark,
+  Lens,
+  Rows,
+  Where,
+} from '../experiment/model.ts'
+import { textOf, type Label } from './gold.ts'
 import type { Table } from './table.ts'
 
 /*
@@ -6,9 +15,20 @@ import type { Table } from './table.ts'
  * never the file. Declarative on purpose — `where`, `sort`, `columns` — because the display
  * is drawn from what was filed, never from code the agent writes for the page.
  *
- * The rows a lens lets through, in its order, are kept for the last lens asked, so paging
- * through a 358,000-row file filters and sorts it once rather than once per batch.
+ * A table that joins to a gold set is filtered by it after the lens, over every row too, so
+ * a gold filter's count is exact and agrees with the rows it lets through. The counts are of
+ * the rows the lens lets through: the number beside a filter is what choosing it shows.
+ *
+ * The rows a lens and filter let through, in order, are kept for the last pair asked, so
+ * paging through a 358,000-row file filters and sorts it once rather than once per batch.
  */
+
+/** A table's join to its gold set: the labels, the key column and the column holding its answer. */
+export interface Join {
+  readonly labels: ReadonlyMap<string, Label>
+  readonly key: string
+  readonly answer: string | null
+}
 
 function num(c: Cell): number | null {
   if (typeof c === 'number') return c
@@ -79,14 +99,77 @@ function select(table: Table, lens: Lens | null): number[] {
   return picked
 }
 
-let selected: { table: Table; lens: Lens | null; key: string; picked: number[] } | null = null
+function markOf(table: Table, join: Join, row: readonly Cell[]): GoldMark | null {
+  const label = join.labels.get(textOf(row[table.columns.indexOf(join.key)]))
+  if (label === undefined) return null
+  const a = join.answer === null ? -1 : table.columns.indexOf(join.answer)
+  const answer = a === -1 ? '' : textOf(row[a])
+  // Compared as text, because a CSV cell always is one; a side left empty is not an answer.
+  const agrees = answer === '' || label.label === '' ? null : answer === label.label
+  return { ...label, agrees }
+}
 
-export function rowsOf(table: Table, lens: Lens | null, offset: number, limit: number): Rows {
-  const key = JSON.stringify(lens)
-  if (selected?.table !== table || selected.key !== key) {
-    selected = { table, lens, key, picked: select(table, lens) }
+function passes(filter: GoldFilter, mark: GoldMark | null): boolean {
+  if (filter === 'unlabelled') return mark === null
+  if (filter === 'disagrees') return mark?.agrees === false
+  return mark?.split === filter
+}
+
+interface Selected {
+  readonly table: Table
+  readonly join: Join | null
+  readonly key: string
+  readonly picked: readonly number[]
+  readonly marks: readonly (GoldMark | null)[] | null
+  readonly gold: GoldCounts | null
+}
+
+let selected: Selected | null = null
+
+function selectJoined(
+  table: Table,
+  lens: Lens | null,
+  join: Join | null,
+  filter: GoldFilter | null,
+  key: string,
+): Selected {
+  const lensed = select(table, lens)
+  if (join === null) return { table, join, key, picked: lensed, marks: null, gold: null }
+  const all = lensed.map((n) => markOf(table, join, table.rows[n] ?? []))
+  const count = (f: GoldFilter): number => all.filter((m) => passes(f, m)).length
+  const gold: GoldCounts = {
+    tune: count('tune'),
+    holdout: count('holdout'),
+    disagrees: count('disagrees'),
+    unlabelled: count('unlabelled'),
+    compares: join.answer !== null,
   }
-  const { picked } = selected
+  if (filter === null) return { table, join, key, picked: lensed, marks: all, gold }
+  const keep = lensed.flatMap((n, i) => (passes(filter, all[i] ?? null) ? [i] : []))
+  return {
+    table,
+    join,
+    key,
+    picked: keep.map((i) => lensed[i] ?? 0),
+    marks: keep.map((i) => all[i] ?? null),
+    gold,
+  }
+}
+
+export function rowsOf(
+  table: Table,
+  lens: Lens | null,
+  offset: number,
+  limit: number,
+  by: { readonly join: Join; readonly filter: GoldFilter | null } | null = null,
+): Rows {
+  const join = by?.join ?? null
+  const filter = by?.filter ?? null
+  const key = JSON.stringify([lens, join === null ? null : [join.key, join.answer], filter])
+  if (selected?.table !== table || selected.join?.labels !== join?.labels || selected.key !== key) {
+    selected = selectJoined(table, lens, join, filter, key)
+  }
+  const { picked, marks, gold } = selected
   const columns = lens?.columns ?? table.columns
   const index = columns.map((c) => table.columns.indexOf(c))
   const rows = picked.slice(offset, offset + limit).map((n) => {
@@ -100,5 +183,7 @@ export function rowsOf(table: Table, lens: Lens | null, offset: number, limit: n
     matched: picked.length,
     total: table.rows.length,
     skipped: table.skipped,
+    gold,
+    marks: marks === null ? null : marks.slice(offset, offset + limit),
   }
 }

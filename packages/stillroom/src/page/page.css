@@ -546,6 +546,87 @@ body {
   color: var(--tf-color-muted);
 }
 
+/* the bench's tabs: how it works, inputs, exhibits */
+.sr-taketabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--tf-color-rule);
+  margin-top: -4px;
+}
+.sr-taketabs .sr-tab {
+  font-size: 14px;
+  padding: 8px 14px;
+}
+.sr-pane {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.sr-says {
+  font-size: 13.5px;
+  max-width: 72ch;
+}
+.sr-inputtext {
+  max-height: 640px;
+  margin: 0;
+  white-space: pre-wrap;
+}
+.sr-howprose {
+  max-width: 80ch;
+  font-size: 14px;
+}
+.sr-howprose pre {
+  background: var(--tf-color-sunk);
+  padding: 12px 14px;
+  border-radius: var(--tf-radius-field);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+.sr-snippet {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.sr-snippet > div {
+  min-width: 0;
+}
+.sr-filehead {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.sr-snippet .sr-says {
+  font-size: 13px;
+  margin: 8px 0 4px;
+}
+.sr-code {
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0;
+  background: var(--tf-color-sunk);
+  border-radius: var(--tf-radius-field);
+  padding: 8px 12px 8px 0;
+  overflow-x: auto;
+  white-space: pre;
+}
+.sr-ln {
+  display: inline-block;
+  width: 40px;
+  padding-right: 12px;
+  text-align: right;
+  color: var(--tf-color-faint);
+  user-select: none;
+}
+.sr-gap {
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  color: var(--tf-color-faint);
+  padding: 4px 0 0 12px;
+}
+
 /* the exhibit table */
 .sr-exhibit {
   display: grid;
@@ -628,6 +709,61 @@ body {
 .sr-more {
   padding: 8px 12px;
   font-size: 12px;
+}
+
+/* gold: the filters in the lens bar, the legend, and the marks on labelled rows */
+.sr-lenses {
+  align-items: flex-end;
+}
+.sr-goldgroup {
+  display: inline-flex;
+  align-items: flex-end;
+  border-left: 1px solid var(--tf-color-rule);
+  margin-left: 10px;
+}
+.sr-lenses > .sr-goldgroup:first-child {
+  border-left: 0;
+  margin-left: 0;
+}
+.sr-goldgroup .sr-label {
+  padding: 0 4px 8px 14px;
+}
+.sr-goldcount {
+  font-weight: 400;
+}
+.sr-legend {
+  display: flex;
+  gap: 16px;
+  font-size: 11.5px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sr-legend i {
+  display: inline-block;
+  width: 4px;
+  height: 12px;
+  vertical-align: -2px;
+  border-radius: 1px;
+  background: var(--c);
+}
+.sr-legend i[data-s='tune'],
+.sr-table tr.sr-tune > td:first-child {
+  --c: var(--tf-color-measured);
+}
+.sr-legend i[data-s='holdout'],
+.sr-table tr.sr-holdout > td:first-child {
+  --c: var(--tf-color-tradeoff);
+}
+.sr-legend i[data-s='off'] {
+  --c: var(--tf-color-breaking);
+}
+.sr-table tr.sr-tune > td:first-child,
+.sr-table tr.sr-holdout > td:first-child {
+  box-shadow: inset 4px 0 0 var(--c);
+}
+/* After the even rows' shade, and as specific, so a disagreeing row is tinted on either. */
+.sr-table tbody tr.sr-off > td {
+  background: var(--tf-color-breaking-tint);
 }
 
 /* the glossary page */

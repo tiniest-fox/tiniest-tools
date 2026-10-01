@@ -14,7 +14,7 @@ import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
  * record, and `exhibits/` is emptied first, so what is there is always the latest run's.
  *
  * The command runs from the repository root, so `bin/rails runner` works unchanged, and is
- * told its take and exhibits folders by absolute path. Python buffers stdout when it is not
+ * told its take, inputs and exhibits folders by absolute path. Python buffers stdout when it is not
  * a terminal, which would hold every line until the end; `PYTHONUNBUFFERED` stops that.
  *
  * A killed stillroom forwards the signal and records how the child ended, so a run is left
@@ -94,6 +94,7 @@ export function runTake(options: RunOptions): Promise<RunResult> {
   const env = {
     ...process.env,
     STILLROOM_TAKE: takeDir,
+    STILLROOM_INPUTS: path.join(takeDir, FILES.inputs),
     STILLROOM_EXHIBITS: exhibits,
     PYTHONUNBUFFERED: '1',
   }

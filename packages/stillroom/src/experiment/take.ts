@@ -7,7 +7,7 @@ import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 
 /*
  * `take` scaffolds an attempt: a new folder in a phase, holding a copy of the source take's
- * code, inputs and lenses, and a fresh `take.yaml`. What belongs to the attempt that wrote
+ * code, inputs, lenses, `how.md` and `gold.yaml`, and a fresh `take.yaml`. What belongs to the attempt that wrote
  * it — its note, its exhibits, its runs — is left behind, so a new take starts with nothing
  * it did not do. The agent then edits the copy and runs it.
  */
@@ -64,6 +64,10 @@ function copyForward(from: string, to: string, rel = ''): string[] {
     }
     if (!e.isFile()) return []
     fs.copyFileSync(path.join(from, name), path.join(to, name))
+    // A copy is otherwise as new as the moment it was made, in whatever order the folder
+    // listed, and `check` compares `how.md`'s time with its code's to find a stale one.
+    const { atime, mtime } = fs.statSync(path.join(from, name))
+    fs.utimesSync(path.join(to, name), atime, mtime)
     return [name]
   })
 }

@@ -23,9 +23,9 @@ serves them from there, so a checkout runs `pnpm bundle` before its first `open`
 | directory | what it holds | imports |
 |---|---|---|
 | `src/cli/` | one file per command; the only place that prints | everything below |
-| `src/experiment/` | the format (`format.ts`: file names and strict schemas), what the page is sent (`model.ts`, values only, because the page imports it), the loader that reads a folder into it with every problem found, `check`, the `take` scaffold and the runner | `exhibit/` |
-| `src/exhibit/` | the files of a take's `exhibits/`, the RFC 4180 CSV parser, the one-file cache of parsed rows, and lenses applied over every row | `experiment/model.ts` |
-| `src/serve/` | the server `open` runs: the page and four read-only routes | `experiment/`, `exhibit/` |
+| `src/experiment/` | the format (`format.ts`: file names and strict schemas), what the page is sent (`model.ts`, values only, because the page imports it), the loader that reads a folder into it with every problem found, `how.md`'s reader, `check`, the `take` scaffold and the runner | `exhibit/` |
+| `src/exhibit/` | the files of a take's `exhibits/` and `inputs/`, the RFC 4180 CSV parser, the one-file cache of parsed rows, gold sets in a cache of their own, and lenses and gold filters applied over every row | `experiment/model.ts` |
+| `src/serve/` | the server `open` runs: the page and its read-only routes | `experiment/`, `exhibit/` |
 | `src/page/` | the page: Board, Bench and Glossary under one header, the exhibit table, term marks; `config.ts` is stillroom's `ToolConfig` and `tokens.css` is generated from it (`pnpm tokens`); checked by `tsconfig.page.json` | `experiment/model.ts` |
 | `src/lib/` | the package's own paths | the kit |
 | `templates/skill/` | what `stillroom init` writes | copied as text |

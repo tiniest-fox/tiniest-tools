@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import type { ExperimentView, Run, TakeView } from '../experiment/model.ts'
 import { getOutput } from './api.ts'
 import { Card, ScopeChip, StatusChip } from './card.tsx'
+import { HowTab } from './how.tsx'
+import { InputsTab } from './inputs.tsx'
 import {
   duration,
   isRecord,
@@ -11,6 +13,7 @@ import {
   readBy,
   recordOf,
   shortDate,
+  sizeOf,
   tally,
   takeAt,
 } from './lookups.ts'
@@ -20,8 +23,9 @@ import { ExhibitTable } from './table.tsx'
 /*
  * The bench: one take. The board's cards in a sidebar for moving between takes — the open
  * take's phase lists every take, the others fold to their take of record — and one main
- * column: the take, its note, its runs, and its exhibits as tables. No right-hand pane:
- * the round found a third column took too much room.
+ * column: the take, its note in full with its reads and runs, then three tabs — How it
+ * works, Inputs and Exhibits — each wanting the full width. Exhibits opens first: it is what
+ * the take found. No right-hand pane: the round found a third column took too much room.
  */
 
 function Sidebar({
@@ -232,13 +236,6 @@ function NoteBox({
   )
 }
 
-const size = (bytes: number): string =>
-  bytes < 1024
-    ? `${bytes} B`
-    : bytes < 1 << 20
-      ? `${Math.round(bytes / 1024)} KB`
-      : `${(bytes / (1 << 20)).toFixed(1)} MB`
-
 function Exhibits({ take }: { take: TakeView }) {
   const tables = take.exhibits.filter((e) => e.format !== null)
   const others = take.exhibits.filter((e) => e.format === null)
@@ -271,16 +268,55 @@ function Exhibits({ take }: { take: TakeView }) {
       ) : (
         <div style={{ display: 'grid', gap: 8 }}>
           <code className="sr-mono sr-muted" style={{ fontSize: 11.5 }}>
-            {exhibit.name} · {exhibit.format} · {size(exhibit.size)}
+            {exhibit.name} · {exhibit.format} · {sizeOf(exhibit.size)}
           </code>
           <ExhibitTable key={`${take.path}/${exhibit.name}`} take={take} exhibit={exhibit} />
         </div>
       )}
       {others.length > 0 ? (
         <div className="sr-others">
-          Other files: {others.map((e) => `${e.name} (${size(e.size)})`).join(' · ')}
+          Other files: {others.map((e) => `${e.name} (${sizeOf(e.size)})`).join(' · ')}
         </div>
       ) : null}
+    </>
+  )
+}
+
+const TABS = ['how', 'inputs', 'exhibits'] as const
+type Tab = (typeof TABS)[number]
+
+function Tabs({ take }: { take: TakeView }) {
+  const [tab, setTab] = useState<Tab>('exhibits')
+  const names: Record<Tab, string> = {
+    how: take.how === null ? 'How it works' : `How it works · ${take.how.form}`,
+    inputs: `Inputs · ${take.inputs.length}`,
+    exhibits: `Exhibits · ${take.exhibits.length}`,
+  }
+  return (
+    <>
+      <div className="sr-taketabs" role="tablist">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            className="sr-tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+          >
+            {names[t]}
+          </button>
+        ))}
+      </div>
+      {tab === 'how' ? (
+        <HowTab how={take.how} />
+      ) : tab === 'inputs' ? (
+        <InputsTab take={take} />
+      ) : (
+        <div className="sr-pane">
+          <Exhibits take={take} />
+        </div>
+      )}
     </>
   )
 }
@@ -323,7 +359,7 @@ export function Bench({
           </div>
         </div>
         <NoteBox x={x} take={take} go={go} />
-        <Exhibits key={take.path} take={take} />
+        <Tabs key={take.path} take={take} />
       </main>
     </div>
   )

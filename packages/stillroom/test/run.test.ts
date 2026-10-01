@@ -12,11 +12,12 @@ const FILE_EXHIBIT = `
 const fs = require('node:fs'), path = require('node:path')
 fs.writeFileSync(path.join(process.env.STILLROOM_EXHIBITS, 'out.csv'), 'cwd\\n' + process.cwd() + '\\n')
 console.log('take', process.env.STILLROOM_TAKE)
+console.log('inputs', fs.readdirSync(process.env.STILLROOM_INPUTS).join(','))
 console.log('unbuffered', process.env.PYTHONUNBUFFERED)
 `
 
 describe('run', () => {
-  it('runs from the repository root, files exhibits through STILLROOM_EXHIBITS, and keeps the run', async () => {
+  it('runs from the repository root, reads STILLROOM_INPUTS, files exhibits through STILLROOM_EXHIBITS, and keeps the run', async () => {
     const root = repoWith(EXPERIMENT)
     const out = sink()
     const result = await runTake({
@@ -31,6 +32,7 @@ describe('run', () => {
     assert.equal(result.record.exit, 0)
     assert.equal(fs.readFileSync(path.join(take, 'exhibits/out.csv'), 'utf8'), `cwd\n${root}\n`)
     assert.match(out.text(), new RegExp(`take ${take}`))
+    assert.match(out.text(), /inputs prompt.json/)
     assert.match(out.text(), /unbuffered 1/)
     const record: unknown = JSON.parse(fs.readFileSync(path.join(take, 'runs/2/run.json'), 'utf8'))
     assert.ok(typeof record === 'object' && record !== null)

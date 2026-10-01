@@ -3,20 +3,34 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { scaffoldTake } from '../src/experiment/take.ts'
-import { EXPERIMENT, repoWith } from './support.ts'
+import { EXPERIMENT, GOLD, repoWith } from './support.ts'
 
 const at = (take: string, phase = 'label') => ({ experiment: 'mite', phase, take })
 
 describe('take', () => {
-  it('copies code, inputs and lenses forward, and leaves the note, exhibits and runs', () => {
-    const root = repoWith(EXPERIMENT)
+  it('copies code, inputs, lenses, how.md and gold.yaml forward, and leaves the note, exhibits and runs', () => {
+    const root = repoWith({
+      ...GOLD,
+      'mite/label/take-1/how.md': 'An outline.\n',
+    })
     const made = scaffoldTake(root, at('take-2'), { trial: true })
     assert.equal(made.from, 'label/take-1')
-    assert.deepEqual(made.copied.toSorted(), ['code.py', 'inputs/prompt.json', 'lenses.yaml'])
+    assert.deepEqual(made.copied.toSorted(), [
+      'code.py',
+      'gold.yaml',
+      'how.md',
+      'inputs.yaml',
+      'inputs/labels.csv',
+      'inputs/prompt.json',
+      'lenses.yaml',
+    ])
     const dir = path.join(root, '.experiments/mite/label/take-2')
     assert.deepEqual(fs.readdirSync(dir).toSorted(), [
       'code.py',
+      'gold.yaml',
+      'how.md',
       'inputs',
+      'inputs.yaml',
       'lenses.yaml',
       'take.yaml',
     ])

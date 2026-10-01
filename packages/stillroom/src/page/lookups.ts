@@ -96,3 +96,11 @@ export function usesOf(x: ExperimentView, terms: Terms): TakeView[][] {
   }
   return uses
 }
+
+/** A file's size as a person reads it. */
+export const sizeOf = (bytes: number): string =>
+  bytes < 1024
+    ? `${bytes} B`
+    : bytes < 1 << 20
+      ? `${Math.round(bytes / 1024)} KB`
+      : `${(bytes / (1 << 20)).toFixed(1)} MB`
