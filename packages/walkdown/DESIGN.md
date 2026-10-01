@@ -210,16 +210,21 @@ line of words, not a figure, and does not count against the figure budget. Settl
 orientation round.
 
 **The header** is the top page's fixed head, the same shape on every record, so a reader
-arriving from the pull request finds what the change is, where it was merged and why in
-one place, and the body under it is free for the one figure that tells the change
+arriving from a pull request or a link finds what the record is, which commits it is
+about and why in one place, and the body under it is free for the one figure that tells the change
 (`src/page/header.tsx`). Squared and ruled like a drawing's title block, with no tint
 beyond `raised`. The strip was drawn at build; the block was settled in a design round.
 
 - **The strip** over the title, mono `text-tag` in muted on the address's `border-b`
-  hairline: the address left; right, the change kind in ink inside a 1px `rule-strong`
-  box, the PR as its number (`#5043`), and the commit's first seven characters, its full
-  SHA in the tooltip. PR and commit are ink links with a `rule-strong` underline; the
-  commit links only where the PR is on GitHub. A record with no change kind draws no box.
+  hairline, carries the address alone, which on the top page is the record's slug.
+- **The facts row** heads the block, settled in the header-anchor round
+  (`.atelier/2026-10/header-anchor/2026-10-01-final/title-block-row.tsx`): ruled cells of
+  equal width, each a muted mono label over its value in mono ink — `Kind` (`diff` or
+  `snapshot`), `Change`, `Commits` (`base..head`) or a snapshot's `Commit`, and `Pull
+  requests`, each as its number (`#5043`). A cell with nothing in it is left out. Each
+  commit is its first seven characters, its full SHA in the tooltip; commits and pull
+  requests are ink links with a `rule-strong` underline, a commit only where a pull
+  request is on GitHub.
 - **The block** under the line, `mt-6`, across the measure, settled in the header round
   (`.atelier/2026-09/top-header/2026-09-28-final/why-leads.tsx`). Three boxes, each an
   inward 1px `rule` hairline with its label (`Why`, `Before`, `After`) in muted
@@ -228,7 +233,7 @@ beyond `raised`. The strip was drawn at build; the block was settled in a design
   reason first. Under it, 8px apart, `Before` and `After` side by side on `raised` at
   `text-body`, `px-3 py-2.5`, a sentence each; they stack when the block is narrower than
   `@xl` (576px), measured on the block, not the window. `raised` and not sand, which stays
-  a `shift`'s alone.
+  a `shift`'s alone. A snapshot changed nothing, so its `Why` stands alone.
 
 **A claim row** is a button the full width of the measure on a hairline `border-t`: its
 context, then a typed claim's kind, its address, a semibold title, its line, its
@@ -599,7 +604,8 @@ Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final
   definition in `text-sentence` and `used in` with each claim's id as an ink link on a
   `rule-strong` underline. The entry a mark sent the reader to is `raised` with a 2px ink
   bar. A definition's own words are not marked.
-- **The files page.** The serif title, a muted line, then every file the commit changed as
+- **The files page.** The serif title, a muted line, then every file the diff changed, and
+  every file a source reference names, as
   `tree` draws it, in mono `text-meta`: a small house at the root, drawn connectors in
   `rule-strong` (borders, not box-drawing characters), 20px of indent a level, 12px above
   each directory and 4px between files. A directory holding only one directory folds into
@@ -672,7 +678,7 @@ pointing.
   a phone), the current one with a 2px outline and the others at 50%; a click goes to
   that shot. On a phone the arrows move to the foot, either side of the strip. Esc, the X
   or a click on the backdrop closes it, and the focus goes back to the shot.
-- **`snippet`** is code from the commit (see [Code](#code)). With `annotations` its rows
+- **`snippet`** is code from git (see [Code](#code)). With `annotations` its rows
   sit beside it, so it takes `max-w-wide`, not the measure.
 - **`flow`** is drawn as Rail, Split or Fan (see [Flow](#flow)).
 
@@ -681,13 +687,18 @@ pointing.
 Settled in the code-forms round (`.atelier/2026-09/code-forms/2026-09-27-final/
 in-the-box.tsx`) and built in `src/page/code.tsx`. Code sits inside what it belongs to: a
 snippet in a body, a step's code under its row, and its key lines in its station. Every
-line comes from git by hunk id and slice; a record never holds code text.
+line comes from git by hunk id or source reference, and slice; a record never holds
+code text.
 
 - **A code block** is a 1px `rule-strong` box on the ground. Its head, 32px on a `rule`
   hairline, holds the directory in muted mono `text-tag` (dropped under the `@md` container
   width), the base name in ink and the new file's `Ln–m` in muted; the `code | diff`
   switch sits at the right, the showing word ink and underlined, `diff` followed by
   `+n −m` in the diff's inks.
+- **A source block** is a code block with the change taken out, settled in the
+  source-block round (`.atelier/2026-10/source-block/2026-10-01-final/quiet-twin.tsx`):
+  the same box and numbers, no tint, no `code | diff` switch, and `@ <short sha>` in the
+  head where the switch would sit. A whole file is drawn uncut under its path alone.
 - **Its lines** are `text-code` mono on 20px rows: the new file's number right-aligned in
   muted, a 12px mark column, then the text, dedented by the indent every line shares.
   `code`, the view it opens on, is the code after the change: removed lines left out,

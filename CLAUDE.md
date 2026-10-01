@@ -8,7 +8,7 @@ changing anything inside a package, and follow it. This file is what holds every
 |---|---|
 | `packages/kit` | what every tool shares: its command line and help, argv, errors, the plain-object guard, data URLs, package root, skill install, the launcher each tool's `scripts/install.sh` puts on PATH, browser launch, publishing a page to R2 and sealing it behind a password, the in-page measuring both tools stand on (`dom`), the UI section every tool's screens are themed from (`ui/`: palette, faces, icons, the sealed page's gate), and the tsconfig, lint and format configs — reach for it before writing one of those again |
 | `packages/atelier` | design harness: an agent writes screen variants, a person tweaks them live |
-| `packages/walkdown` | walks a merged change from its headline down to the hunks it touched |
+| `packages/walkdown` | walks a change, or a snapshot of some code, from its headline down to the lines it is about |
 
 ## Before you finish
 
