@@ -26,5 +26,20 @@ stillroom open mite
 ```
 
 `stillroom init` installs the skill that teaches an agent the format and the rules; every
-other command keeps an installed copy current. From a checkout, `./scripts/install.sh`
-puts a `stillroom` launcher on your PATH.
+other command keeps an installed copy current.
+
+## Running it
+
+To run it in another repository, put it on your PATH from a checkout, so one copy serves
+every repo on the machine, and write the skill into the repository that wants it:
+
+```sh
+pnpm install
+./scripts/install.sh /opt/homebrew/bin
+cd <another repository> && stillroom init
+```
+
+That writes a `stillroom` launcher and bundles the page once. The launcher resolves Node
+through mise when it isn't already on PATH, so an agent's non-interactive shell can run
+it. Re-run the script if you move this repository, and `pnpm bundle` after changing the
+page, which the launcher otherwise serves as it was last bundled.
