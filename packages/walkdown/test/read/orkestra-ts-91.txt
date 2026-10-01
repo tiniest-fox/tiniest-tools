@@ -50,7 +50,6 @@
     Flow · 1 step · 1 label · a straight line, drawn as Rail
       START → the agent’s output
       Label  the agent’s output  → opens [envelope.read]
-        → step 1  envelope.none
       Step 1 of 1  envelope.none  An output with no envelope is refused, not filed empty — Before, a turn that forgot its envelope filed an artifact with no sections, and the next step read nothing.
         → END
 
@@ -107,35 +106,264 @@
     The step runs a turn, the envelope is checked, and what it holds decides the way on.
     Two claims sit outside the flow because they happen on every hop, not at one.
 
-    Flow · 9 steps · branching, drawn as Split
-      START → step 1
-      Step 1 of 9  route.turn  The step runs a turn — One session per step. A turn that follows answers resumes it, so the agent keeps what it read before it asked.  (1 plain claim)  → opens [route.turn]
-        → step 2  route.parse
-      Step 2 of 9  route.parse  The envelope is checked against the step’s contract — Every required section present, every question with options, every `stuck` with its four fields. A failed check is a refusal the agent sees, not a crash.
-        → step 3  route.artifact  (artifact)
-        → step 4  route.stuck  (stuck)
-        → step 5  route.questions  (questions)
-      Step 3 of 9  via artifact  route.artifact  An artifact is filed as the step’s document — Sections by title, with requirements and corrections riding beside them.
-        → step 8  route.gate
-      Step 4 of 9  via stuck  ⇄ TRADEOFF · route.stuck  Stuck holds the trak, and nothing is planned from it — Chosen over retrying on its own, which would loop on a step that cannot finish.  ⌄ shows in place
+    Flow · 9 steps · 1 span · 3 lenses · branching, drawn as Split
+      Lens artifact (picked on open) · steps 1, 2, 3, 8, 9 · hops 1 → 2, 2 → 3, 3 → 8, 8 → 9 · START step 1 · END step 9 · payload
+      Lens questions · steps 1, 2, 3, 5, 7, 8, 9 · hops 1 → 2, 2 → 3, 2 → 5, 5 → 7, 7 → 1, 3 → 8, 8 → 9 · START step 1 · END step 9 · payload
+      Lens stuck · steps 1, 2, 4, 6, 8, 9 · hops 1 → 2, 2 → 4, 4 → 6, 6 → 8, 8 → 9 · START step 1 · END step 9 · payload
+      ┌ span one turn · the agent runs, and its last block is read
+      │ Step 1 of 9  route.turn  The step runs a turn — One session per step. A turn that follows answers resumes it, so the agent keeps what it read before it asked.  (1 plain claim)  → opens [route.turn]
+      │ Step 2 of 9  route.parse  The envelope is checked against the step’s contract — Every required section present, every question with options, every `stuck` with its four fields. A failed check is a refusal the agent sees, not a crash.
+      └ end of one turn
+      Step 3 of 9  route.artifact  An artifact is filed as the step’s document — Sections by title, with requirements and corrections riding beside them.
+      Step 4 of 9  ⇄ TRADEOFF · route.stuck  Stuck holds the trak, and nothing is planned from it — Chosen over retrying on its own, which would loop on a step that cannot finish.  ⌄ shows in place
             **Chosen.** Stop in front of a person, with what was tried, what happened and the agent’s guess.
 
             **Set aside.** An automatic retry with a fresh session.
 
             **Costs.** A stuck step waits until somebody reads it, overnight if nobody is watching.
-        → step 6  route.decide
-      Step 5 of 9  via questions  route.questions  Questions stop the step in front of a person — Each question with its options drawn as choices, the recommended one marked.
-        → step 7  route.answer
+      Step 5 of 9  route.questions  Questions stop the step in front of a person — Each question with its options drawn as choices, the recommended one marked.
       Step 6 of 9  route.decide  A person reads the stuck account and decides: retry, skip or abandon — Retry and abandon are not drawn here; skip files the step with no document and joins the gate.  (⇄ 1 tradeoff · ○ 1 open)  → opens [route.decide]
-        → step 8  route.gate  (skip)
       Step 7 of 9  ✕ BREAKING · route.answer  The answers go back to the same session as the next turn — A client that started a fresh turn on every answer now resumes one instead.  (▲ 1 risk · 3 plain claims)  → opens [route.answer]
         preview: flow
-        ↺ back to step 1  route.turn  (next turn)
       Step 8 of 9  route.gate  The finishing gate decides whether the step closes — `auto` closes it, `smart` and `manual` stop on it with Approve and Send it back.  (6 plain claims)  → opens [route.gate]
         preview: flow
-        → step 9  route.next
       Step 9 of 9  route.next  The next step in the plan starts — Or, after the last step, the trak finishes.
-        → END
+      Map · its hops
+        step 1 → step 2
+        step 2 → step 3  artifact
+        step 2 → step 5  questions
+        step 2 → step 4  stuck
+        step 5 → step 7
+        step 7 ↺ step 1  next turn
+        step 4 → step 6
+        step 3 → step 8
+        step 6 → step 8  skip
+        step 8 → step 9
+
+    Payload · lens artifact
+      START
+      payload · in · `3-build`, turn 1
+            {
+              "step": "3-build",
+              "turn": 1,
+              "session": null
+            }
+      Step 1  route.turn
+        payload · after step 1 · `session: s-41a`
+          does: starts a session and runs the agent
+          ⋯ 1 unchanged line
+              "step": "3-build",
+              "turn": 1,
+          -   "session": null
+          +   "session": "s-41a",
+          +   "ends": "artifact fence"
+            }
+      Step 2  route.parse
+        payload · after step 2 · `envelope: artifact`
+          ⋯ 2 unchanged lines
+              "turn": 1,
+              "session": "s-41a",
+          -   "ends": "artifact fence"
+          +   "envelope": "artifact",
+          +   "sections": 3
+            }
+      Step 3  route.artifact
+        payload · after step 3 · `filed: 3-build.md`
+          does: files the sections as the step’s document
+            {
+          -   "step": "3-build",
+              "turn": 1,
+              "session": "s-41a",
+          -   "envelope": "artifact",
+          -   "sections": 3
+          +   "filed": "3-build.md"
+            }
+      Step 8  route.gate
+        payload · after step 8 · `approved`
+          does: `smart` stops for a person, who approves
+          ⋯ 1 unchanged line
+              "turn": 1,
+              "session": "s-41a",
+          -   "filed": "3-build.md"
+          +   "filed": "3-build.md",
+          +   "gate": "approved"
+            }
+      Step 9  route.next
+        payload · after step 9 · `4-review`
+            {
+              "next": "4-review"
+            }
+      END
+      OUT · The step closes on its first turn and `4-review` starts.
+
+    Payload · lens questions
+      START
+      payload · in · `3-build`, turn 1
+            {
+              "step": "3-build",
+              "turn": 1,
+              "session": null
+            }
+      Step 1  route.turn
+        payload · after step 1 · `session: s-41a`
+          does: starts a session and runs the agent
+          ⋯ 1 unchanged line
+              "step": "3-build",
+              "turn": 1,
+          -   "session": null
+          +   "session": "s-41a",
+          +   "ends": "questions fence"
+            }
+      Step 2  route.parse
+        payload · after step 2 · `envelope: questions`
+          ⋯ 2 unchanged lines
+              "turn": 1,
+              "session": "s-41a",
+          -   "ends": "questions fence"
+          +   "envelope": "questions",
+          +   "questions": 2
+            }
+      Step 5  route.questions
+        payload · after step 5 · `2 asked`
+          does: draws both as choices and stops the step
+            {
+          -   "step": "3-build",
+          -   "turn": 1,
+              "session": "s-41a",
+          -   "envelope": "questions",
+          -   "questions": 2
+          +   "asked": 2,
+          +   "answered": 0
+            }
+      Step 7  route.answer
+        payload · after step 7 · `answers queued`
+          does: writes the picks into the session’s queue
+          ⋯ 1 unchanged line
+              "session": "s-41a",
+              "asked": 2,
+          -   "answered": 0
+          +   "answered": 2,
+          +   "queued": [
+          +     "list only",
+          +     "keep the flag"
+          +   ]
+            }
+      Step 1  route.turn  ↑
+        note: Resumes `s-41a` with the two answers as its prompt, instead of starting a session.
+        payload · after step 1 · `resumed`
+            {
+          +   "step": "3-build",
+          +   "turn": 2,
+              "session": "s-41a",
+          -   "asked": 2,
+          -   "answered": 2,
+          -   "queued": [
+          -     "list only",
+          -     "keep the flag"
+          -   ]
+          +   "queued": [],
+          +   "ends": "artifact fence"
+            }
+      Step 2  route.parse  ↑
+        payload · after step 2 · `envelope: artifact`
+          ⋯ 2 unchanged lines
+              "turn": 2,
+              "session": "s-41a",
+          -   "queued": [],
+          -   "ends": "artifact fence"
+          +   "envelope": "artifact",
+          +   "sections": 3
+            }
+      Step 3  route.artifact
+        payload · after step 3 · `filed: 3-build.md`
+          does: files the sections as the step’s document
+            {
+          -   "step": "3-build",
+              "turn": 2,
+              "session": "s-41a",
+          -   "envelope": "artifact",
+          -   "sections": 3
+          +   "filed": "3-build.md"
+            }
+      Step 8  route.gate
+        payload · after step 8 · `approved`
+          does: `smart` stops for a person, who approves
+          ⋯ 1 unchanged line
+              "turn": 2,
+              "session": "s-41a",
+          -   "filed": "3-build.md"
+          +   "filed": "3-build.md",
+          +   "gate": "approved"
+            }
+      Step 9  route.next
+        payload · after step 9 · `4-review`
+            {
+              "next": "4-review"
+            }
+      END
+      OUT · The step closes on its second turn and `4-review` starts.
+
+    Payload · lens stuck
+      START
+      payload · in · `3-build`, turn 1
+            {
+              "step": "3-build",
+              "turn": 1,
+              "session": null
+            }
+      Step 1  route.turn
+        payload · after step 1 · `session: s-41a`
+          does: starts a session and runs the agent
+          ⋯ 1 unchanged line
+              "step": "3-build",
+              "turn": 1,
+          -   "session": null
+          +   "session": "s-41a",
+          +   "ends": "stuck fence"
+            }
+      Step 2  route.parse
+        payload · after step 2 · `envelope: stuck`
+          ⋯ 2 unchanged lines
+              "turn": 1,
+              "session": "s-41a",
+          -   "ends": "stuck fence"
+          +   "envelope": "stuck"
+            }
+      Step 4  route.stuck
+        payload · after step 4 · `trak held`
+          does: holds the trak and plans nothing
+            {
+          -   "step": "3-build",
+          -   "turn": 1,
+              "session": "s-41a",
+          -   "envelope": "stuck"
+          +   "held": true
+            }
+      Step 6  route.decide
+        payload · after step 6 · `skip`
+          does: the person reads the account and skips
+            {
+          -   "session": "s-41a",
+          -   "held": true
+          +   "held": false,
+          +   "decision": "skip"
+            }
+      Step 8  route.gate
+        payload · after step 8 · `closed, no document`
+            {
+          -   "held": false,
+          -   "decision": "skip"
+          +   "decision": "skip",
+          +   "filed": null,
+          +   "gate": "closed"
+            }
+      Step 9  route.next
+        payload · after step 9 · `4-review`
+            {
+              "next": "4-review"
+            }
+      END
+      OUT · The step closes with no document and `4-review` starts.
 
     Not in the flow · 2
     ── On every hop
@@ -174,13 +402,11 @@
       ┌ span the answer · written, then taken up by the next turn
       │ ┌ span one transaction · both or neither
       │ │ Step 1 of 3  w.record  The answers are written to the step — One row per question, beside the questions they answer.
-      │ │   → step 2  w.queue
       │ │ Step 2 of 3  w.queue  The next turn is queued with them — In the same write, so an answer is never recorded with no turn to read it.  ⌄ shows in place
       │ │       **Why one write.** An answer recorded with no turn queued would sit on the step until
       │ │       somebody noticed.
       │ │
       │ │       **What it costs.** The write holds the step's row a little longer.
-      │ │   → step 3  w.resume
       │ └ end of one transaction
       │ Step 3 of 3  w.resume  The next turn resumes the session and reads the answers first — The agent keeps what it read before it asked.
       │   → END
@@ -203,17 +429,18 @@
       Lens approved (picked on open) · steps the filed document, 1, 2, 4 · hops the filed document → 1, 1 → 2, 2 → 4 · START the filed document · END step 4
       Lens sent back · steps the filed document, 1, 3, 4 · hops the filed document → 1, 1 → 3, 3 → 4 · START the filed document · END step 4
       Label  the filed document
-        → step 1  gate.checks
       Step 1 of 4  gate.checks  The gate’s checks run over what was filed — `pnpm verify`, then the contract’s own checks.
-        → step 2  gate.approve  (approve)
-        → step 3  gate.back  (send back)
-      Step 2 of 4  via approve  gate.approve  Approve closes the step — Nothing more is asked of the step once a person approves it.
-        → step 4  gate.close
-      Step 3 of 4  via send back  gate.back  Send it back reopens the step with the reason as a correction — The correction is read by the next turn before anything else.  ⌄ shows in place
+      Step 2 of 4  gate.approve  Approve closes the step — Nothing more is asked of the step once a person approves it.
+      Step 3 of 4  gate.back  Send it back reopens the step with the reason as a correction — The correction is read by the next turn before anything else.  ⌄ shows in place
             The reason is filed as a correction on the step's document rather than an edit to it, so the
             document stays what the step filed and the next turn reads both.
-        → step 4  gate.close
       Step 4 of 4  gate.close  The step closes and its document is final — Nothing later edits it; a correction arrives as a new document.
+      Map · its hops
+        the filed document → step 1
+        step 1 → step 2  approve
+        step 1 → step 3  send back
+        step 2 → step 4
+        step 3 → step 4
 
     Not in the flow · 2
       · gate.audit  Every gate decision is kept with who made it — Approve and Send it back both name the person, whichever way the flow went.

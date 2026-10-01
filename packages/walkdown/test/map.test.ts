@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   fitScale,
-  LEAST_FIT,
+  LEAST_STATION,
   labelWidth,
   layoutMap,
   PAN_BUFFER,
@@ -65,8 +65,6 @@ function invented(
       },
       n: i + 1,
       rank: graph.rank.get(id) ?? 0,
-      branch: null,
-      next: [],
       code: null,
     })),
   }
@@ -84,8 +82,11 @@ describe('Split’s map', () => {
     const mid = at.get('route.stuck')?.x
     for (const id of ['route.turn', 'route.parse', 'route.next'])
       assert.equal(at.get(id)?.x, mid, id)
-    // Six ranks and no span, so nothing but the gaps between them.
-    assert.equal(map.h, 6 * STATION.h + 5 * 30)
+    // The one span frames the first two ranks, the turn and the check of its envelope.
+    assert.deepEqual(
+      map.frames.map((f) => f.name),
+      ['one turn'],
+    )
   })
 
   it('draws a label step as a station with no number, titled by its words', () => {
@@ -325,30 +326,28 @@ describe('Split’s map', () => {
       ],
     )
 
-  it('draws a tree wider than its window smaller, so every branch is in view', () => {
+  it('holds a plain station at full size, and pans a tree wider than its window', () => {
     const map = layoutMap(fourWay())
-    const k = fitScale(map, 420)
-    assert.ok(k < 1 && k >= LEAST_FIT, `${k}`)
-    // At that scale it fits across, with its buffer either side, and does not pan across.
-    assert.ok(map.w * k + map.loops * k + 2 * PAN_BUFFER <= 420 + 0.5)
-    assert.equal(panBounds(map, 420, 800, k).fitsX, true)
+    // A plain station is already the least a station draws at, so the map is not shrunk.
+    assert.equal(STATION.w, LEAST_STATION)
+    assert.equal(fitScale(map, 420), 1)
+    assert.equal(panBounds(map, 420, 800, 1).fitsX, false)
     // A map that fits is drawn at full size, and the window holds it at that scale.
     const gate = layoutMap(flowOf('route.gate'))
     assert.equal(fitScale(gate, 800), 1)
-    assert.equal(pinnedHeight(map, 2000, k), map.h * k + 2 * PAN_BUFFER)
+    assert.equal(pinnedHeight(map, 2000, 1), map.h + 2 * PAN_BUFFER)
   })
 
-  it('pans a tree too wide to fit even at its least scale', () => {
-    const steps = ['s', ...Array.from({ length: 8 }, (_, i) => `o${i}`)]
-    const map = layoutMap(
-      invented(
-        steps,
-        steps.slice(1).map((to) => ['s', to, 'label']),
-      ),
-    )
-    const k = fitScale(map, 420)
-    assert.equal(k, LEAST_FIT)
-    assert.equal(panBounds(map, 420, 800, k).fitsX, false)
+  it('draws a map of wider stations smaller to fit, but never a station under 168px', () => {
+    const plain = layoutMap(fourWay())
+    // Stations as wide as a map with code draws them.
+    const wide = { ...plain, stations: plain.stations.map((st) => ({ ...st, w: 232 })) }
+    const k = fitScale(wide, 420)
+    assert.equal(k, LEAST_STATION / 232)
+    assert.equal(fitScale(wide, plain.w + plain.loops + 2 * PAN_BUFFER), 1)
+    // Room for all but a little of it: shrunk to fit, above the least.
+    const near = fitScale(wide, plain.w * 0.9 + plain.loops + 2 * PAN_BUFFER)
+    assert.ok(near < 1 && near > LEAST_STATION / 232, `${near}`)
   })
 
   it('sets sibling labels apart where they would run into each other', () => {

@@ -14,7 +14,7 @@ export const STATION = { w: 168, h: 64 } as const
  * A map with code is drawn wider, as the code-forms round settled it
  * (`.atelier/2026-09/code-forms/2026-09-27-final/in-the-box.tsx`): every station is 232px,
  * so a key line of about 30 characters fits one row, and a station with key lines grows
- * down to hold them. Its window widens from 420px to 540px.
+ * down to hold them.
  */
 export const CODE_STATION_W = 232
 
@@ -603,20 +603,24 @@ export interface Offset {
 }
 
 /**
- * The least a map is scaled to fit its window's width. A tree wider than the window is
- * drawn smaller rather than panned: panning follows the step being read, so the branches
- * beside it are off the edge exactly when the reader wants to see where the fork goes.
- * Scaled down, the map is the tree's shape, and the reading column beside it carries the
- * words; opened out, it fits the whole window, full size unless wider still. The shape still reads at 0.4, where a
- * four-way fork of plain stations fits the 420px window. A map wider still pans at 0.4.
+ * The narrowest a station is drawn, as the second-run round settled it: a map wider than
+ * its window is drawn smaller to fit, but never past this. Below it a station's title stops
+ * reading, so past it the map holds the size and pans instead, following the step being read.
+ * A plain station is this wide already, so only a map with code, whose stations are wider,
+ * is ever drawn smaller.
  */
-export const LEAST_FIT = 0.4
+export const LEAST_STATION = 168
 
-/** The scale a map is drawn at in a window `vw` wide: 1 if it fits, else what fits it. */
+/**
+ * The scale a map is drawn at in a window `vw` wide: 1 if it fits, else what fits it, but
+ * never so small that a station is narrower than `LEAST_STATION`.
+ */
 export function fitScale(map: MapLayout, vw: number): number {
   const need = map.w + map.loops
   const room = vw - 2 * PAN_BUFFER
-  return need <= room ? 1 : Math.max(LEAST_FIT, room / need)
+  if (need <= room) return 1
+  const station = map.stations[0]?.w ?? STATION.w
+  return Math.min(1, Math.max(LEAST_STATION / station, room / need))
 }
 
 /**

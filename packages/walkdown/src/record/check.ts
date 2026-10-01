@@ -1,4 +1,4 @@
-import type { FlowGraph } from './flow.ts'
+import type { FlowGraph, FlowHop } from './flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from './flow.ts'
 import { GLOSSARY_FILE, proseOf, termsOf, usesOf, wordsOf } from './glossary.ts'
 import type { Problem } from './problems.ts'
@@ -337,132 +337,9 @@ function flows(claim: Claim, place: PlaceIn, loaded: Loaded): Problem[] {
       out.push(...walkthroughProblems(claim, block, at, loaded))
       continue
     }
-    const problems = flowProblems(claim, block, at, loaded)
-    out.push(...problems)
-    const crowded = crowding(block)
-    if (crowded !== null) out.push(warning(place(['body', i]), crowded))
-    const decision = problems.length === 0 ? decisionShape(block, loaded) : null
-    if (decision !== null) out.push(warning(place(['body', i]), decision))
+    out.push(...flowProblems(claim, block, at, loaded))
   }
   return out
-}
-
-/** A comparison in a hop's label: what makes a fork read as a question with a threshold. */
-const COMPARISON = /[≥≤<>=]/
-
-/**
- * Whether a flow reads as a decision: two forks on comparisons, one leading to the other,
- * with no step between them that transforms anything — no step code, and no payload stage
- * whose data differs from the payload it received. A flow like that is a walkthrough drawn
- * as a map. A fork on a size with work between is a pipeline, and is not warned about.
- */
-function decisionShape(flow: Flow, loaded: Loaded): string | null {
-  const graph = flowGraph(flow)
-  const forward = graph.hops.filter((h) => !h.back)
-  const outs = (id: string) => forward.filter((h) => h.from === id)
-  const forks = graph.order.filter(
-    (id) => outs(id).length >= 2 && outs(id).some((h) => COMPARISON.test(h.label ?? '')),
-  )
-  const reach = (from: string): Set<string> => {
-    const seen = new Set<string>()
-    const go = (id: string): void => {
-      for (const h of outs(id)) {
-        if (seen.has(h.to)) continue
-        seen.add(h.to)
-        go(h.to)
-      }
-    }
-    go(from)
-    return seen
-  }
-  const works = transforming(flow, graph, loaded)
-  for (const a of forks) {
-    const after = reach(a)
-    for (const b of forks) {
-      if (a === b || !after.has(b)) continue
-      // The steps on a way from `a` to `b`: reached from `a`, and reaching `b`.
-      const between = [...after].filter((id) => id !== b && reach(id).has(b))
-      if (between.some((id) => works.has(id))) continue
-      return `this flow reads as a decision: "${a}" and "${b}" fork on comparisons with nothing transformed between them. A decision reads best as a walkthrough (\`\`\`\` \`\`\`yaml walkthrough \`\`\`\`), which the reader answers one question at a time`
-    }
-  }
-  return null
-}
-
-/** Whether a stage wrote `now`, and it is not what the step received. */
-const differs = (now: unknown, was: unknown): boolean =>
-  now !== undefined && JSON.stringify(now) !== JSON.stringify(was)
-
-/** The steps that transform something: those with code, or a payload stage that changes it. */
-function transforming(flow: Flow, graph: FlowGraph, loaded: Loaded): Set<string> {
-  const out = new Set(Object.keys(flow.code ?? {}))
-  const start = graph.order[0]
-  const files = [flow.payload, ...(flow.lenses ?? []).map((l) => l.payload)]
-  for (const file of files) {
-    const payload = file === undefined ? undefined : loaded.payloads.get(file)
-    if (payload === undefined) continue
-    const ids = payload.stages.map((st) => st.step)
-    const bases = stageBases(ids, graph, start)
-    /*
-     * `data` and tables are two chains, as the view model keeps them: a stage's `data` is
-     * against the last `data` on its way, and its table against the last table. Comparing
-     * `data` with a table before it would call every such step a change.
-     */
-    const data: unknown[] = []
-    const tables: unknown[] = []
-    for (const [k, stage] of payload.stages.entries()) {
-      const base = bases[k] ?? 'in'
-      const before = base === 'in' ? payload.input?.data : data[base]
-      const table = base === 'in' ? undefined : tables[base]
-      data.push(stage.data === undefined ? before : stage.data)
-      tables.push(stage.table ?? table)
-      if (differs(stage.data, before) || differs(stage.table, table)) out.add(stage.step)
-    }
-  }
-  return out
-}
-
-/** How many complications a flow may carry before `check` says it is crowded: two, as the warning says. */
-const MOST_COMPLICATIONS = 2
-
-/**
- * What a flow carries beyond steps and hops, each named once however often it appears.
- * A fork is a step with two or more forward hops out, a fan's start included: a loop hop
- * is not a way forward, so counting every hop out would call each loop a fork too.
- *
- * Lenses that each carry a payload are one complication with it, a worked example per
- * case: the reader picks a case and reads its data, one thing to learn. Counting them as
- * two would warn on a decision with one example per outcome, the shape a decision is
- * meant to take. A lens with no payload is there for its own sake, and both count.
- */
-function complications(flow: Flow): string[] {
-  const graph = flowGraph(flow)
-  const forward = graph.hops.filter((h) => !h.back)
-  const fork = graph.order.some((id) => forward.filter((h) => h.from === id).length >= 2)
-  const lenses = flow.lenses ?? []
-  const payload = flow.payload !== undefined || lenses.some((l) => l.payload !== undefined)
-  const examples = lenses.length > 0 && lenses.every((l) => l.payload !== undefined)
-  const found: [boolean, string][] = [
-    [fork, 'forks'],
-    [graph.hops.some((h) => h.back), 'a loop'],
-    [(flow.spans ?? []).length > 0, 'spans'],
-    [examples, 'a payload per lens'],
-    [lenses.length > 0 && !examples, 'lenses'],
-    [payload && !examples, 'a payload'],
-    [Object.keys(flow.code ?? {}).length > 0, 'step code'],
-  ]
-  return found.filter(([has]) => has).map(([, name]) => name)
-}
-
-/*
- * A flow carrying many complications at once is hard to read, however right each one is.
- * A warning rather than an error: a flow that genuinely needs a third still builds.
- */
-function crowding(flow: Flow): string | null {
-  const found = complications(flow)
-  if (found.length <= MOST_COMPLICATIONS) return null
-  const list = `${found.slice(0, -1).join(', ')} and ${found.at(-1) ?? ''}`
-  return `this flow carries ${list}, and a flow reads best with two of those at most: move the rest to a supporting claim's flow, a step's own page or an annotated snippet`
 }
 
 /**
@@ -547,7 +424,7 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Pr
       held.add(id)
     }
   }
-  out.push(...lensProblems(flow, steps, at))
+  out.push(...lensProblems(flow, steps, at, loaded))
   out.push(...codeProblems(flow, steps, at))
   // Reachability means something only once every step and hop end is real.
   if (out.length > 0) return out
@@ -562,7 +439,69 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Pr
       ),
     )
   }
-  return [...out, ...spanProblems(flow, graph, at), ...payloadProblems(flow, graph, loaded)]
+  return [
+    ...out,
+    ...shapeProblems(flow, graph, at),
+    ...spanProblems(flow, graph, at),
+    ...payloadProblems(flow, graph, loaded),
+  ]
+}
+
+/** A fork: a step with two or more forward hops out. A loop's hop back is not a way forward. */
+const forwardOuts = (hops: readonly FlowHop[], id: string): FlowHop[] =>
+  hops.filter((h) => h.from === id && !h.back)
+
+/*
+ * The forms a flow may not take, as errors: each one is a flow the column cannot read one
+ * path at a time. A flow that forks has lenses, since a column reading every branch in turn
+ * reads alternatives as a sequence. A fan is the exception: it is one value and everything
+ * that reads it, all of it read at once. And a flow carries code or payloads, never both: the
+ * two are two stories about each step, and the column cannot tell them as one.
+ */
+function shapeProblems(flow: Flow, graph: FlowGraph, at: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  const fork = graph.order.find((id) => forwardOuts(graph.hops, id).length >= 2)
+  if (fork !== undefined && graph.shape !== 'fan' && flow.lenses === undefined) {
+    out.push(
+      error(
+        at(['hops']),
+        `"${fork}" forks, and a flow that forks has \`lenses\`: one for each way through, so the column reads one path at a time`,
+      ),
+    )
+  }
+  const payload =
+    flow.payload !== undefined || (flow.lenses ?? []).some((l) => l.payload !== undefined)
+  if (Object.keys(flow.code ?? {}).length > 0 && payload) {
+    out.push(
+      error(
+        at(['code']),
+        'this flow has step code and a payload: a flow carries one or the other, never both. Keep the payload and move the code to the steps’ own pages, or keep the code and drop the payload',
+      ),
+    )
+  }
+  if (graph.shape === 'fan') return out
+  for (const [i, lens] of (flow.lenses ?? []).entries()) {
+    // A payload says which way each run went, and its stages are checked run by run.
+    if (lens.payload !== undefined) continue
+    const lit = (id: string) => lens.steps.includes(id)
+    const taken = graph.hops.filter((h) =>
+      lens.hops === undefined
+        ? lit(h.from) && lit(h.to)
+        : lens.hops.some((t) => t.from === h.from && t.to === h.to),
+    )
+    // Round a loop the lens may go another way on a later run, and nothing says which.
+    if (taken.some((h) => h.back)) continue
+    const both = graph.order.find((id) => forwardOuts(taken, id).length >= 2)
+    if (both === undefined) continue
+    const ways = forwardOuts(taken, both).map((h) => `"${h.to}"`)
+    out.push(
+      error(
+        at(['lenses', i, lens.hops === undefined ? 'steps' : 'hops']),
+        `the lens "${lens.name}" takes ${ways.join(' and ')} out of "${both}": a lens takes one way out of a fork, so give each its own lens${lens.hops === undefined ? ', or list the hops it takes as `hops` where a fork rejoins' : ''}`,
+      ),
+    )
+  }
+  return out
 }
 
 /**
@@ -570,7 +509,12 @@ function flowProblems(claim: Claim, flow: Flow, at: PlaceIn, loaded: Loaded): Pr
  * its own: the whole flow is a lens only when none is written, and a payload follows the
  * lens it belongs to.
  */
-function lensProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Problem[] {
+function lensProblems(
+  flow: Flow,
+  steps: ReadonlySet<string>,
+  at: PlaceIn,
+  loaded: Loaded,
+): Problem[] {
   const out: Problem[] = []
   const graph = flowGraph(flow)
   const flowHops = graph.hops
@@ -605,8 +549,44 @@ function lensProblems(flow: Flow, steps: ReadonlySet<string>, at: PlaceIn): Prob
     out.push(
       ...lensHopProblems(lens.hops ?? [], flowHops, lit, (j) => at(['lenses', i, 'hops', j])),
     )
+    out.push(...noteProblems(lens, loaded, (fields) => at(['lenses', i, 'again', ...fields])))
   }
   return out
+}
+
+/**
+ * A lens's notes, each on a step its payload comes round a loop to again: a note is drawn
+ * under that step's back-line, and a step reached once has none. A payload file that is
+ * missing is the loader's to name, so its notes are not checked against it.
+ */
+function noteProblems(
+  lens: NonNullable<Flow['lenses']>[number],
+  loaded: Loaded,
+  at: (fields: readonly Segment[]) => ReturnType<PlaceIn>,
+): Problem[] {
+  const notes = Object.keys(lens.again ?? {})
+  if (notes.length === 0) return []
+  if (lens.payload === undefined) {
+    return [
+      error(
+        at([]),
+        `the lens "${lens.name}" has no payload, so no run comes round to a step again: a note is for a step its payload reaches again round a loop`,
+      ),
+    ]
+  }
+  const payload = loaded.payloads.get(lens.payload)
+  if (payload === undefined) return []
+  const visits = (id: string) => payload.stages.filter((st) => st.step === id).length
+  return notes.flatMap((id) =>
+    visits(id) > 1
+      ? []
+      : [
+          error(
+            at([id]),
+            `the payload of "${lens.name}" reaches "${id}" ${visits(id) === 0 ? 'never' : 'once'}: a note is for a step its payload reaches again round a loop`,
+          ),
+        ],
+  )
 }
 
 /**
@@ -704,6 +684,8 @@ function payloadProblems(flow: Flow, graph: FlowGraph, loaded: Loaded): Problem[
     ])
     const ids = payload.stages.map((st) => st.step)
     const bases = stageBases(ids, graph, start)
+    const back = (from: string | undefined, to: string | undefined) =>
+      graph.hops.some((h) => h.back && h.from === from && h.to === to)
     const arrivals = stageHops(ids, graph, start)
     const carries = `the lens "${lens.name ?? ''}", which carries this payload`
     const why = (id: string, k: number): string | null => {
@@ -719,8 +701,22 @@ function payloadProblems(flow: Flow, graph: FlowGraph, loaded: Loaded): Problem[
       const listed = lens.hops.some((h) => h.from === hop.from && h.to === hop.to)
       return listed ? null : `"${hop.from}" → "${id}" is not a hop of ${carries}`
     }
+    /*
+     * A run takes one way out of a fork: two stages handed on by the same stage are both
+     * sides of it at once. A loop's second run reaches the fork as a stage of its own, so
+     * it may go the other way. A fan's readers all take the input, which is no fork.
+     */
+    const both = (k: number): string | null => {
+      const base = bases[k]
+      if (typeof base !== 'number' || back(ids[base], ids[k])) return null
+      const other = ids.findIndex(
+        (id, j) => j < k && bases[j] === base && id !== ids[k] && !back(ids[base], id),
+      )
+      if (other < 0) return null
+      return `"${ids[other]}" and "${ids[k]}" both follow the same stage at "${ids[base] ?? ''}": a payload takes one way out of a fork on each run, so give the other way its own lens`
+    }
     for (const [k, id] of ids.entries()) {
-      const problem = why(id, k)
+      const problem = why(id, k) ?? both(k)
       if (problem !== null) out.push(error(placeIn(file, src, ['stages', k, 'step']), problem))
     }
   }
@@ -785,8 +781,7 @@ const MOST_OPTIONS = 3
  * A walkthrough the page can walk: its steps and options as a flow's are checked, every step
  * reached from the start, no option leading back, at most three options a step and a label on
  * each option of a step with several, key lines on its own steps, and every address its
- * options narrow a cell or a field of its table. There is no complication count: a
- * walkthrough's parts are fixed.
+ * options narrow a cell or a field of its table.
  */
 function walkthroughProblems(
   claim: Claim,

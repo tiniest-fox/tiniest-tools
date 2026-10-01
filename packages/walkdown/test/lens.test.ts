@@ -53,6 +53,14 @@ function flowing(commit: string, flow: Record<string, unknown>): LooseRecord {
   }
 }
 
+/** `a → b → c → d` with a loop `c → a`, and no fork: a flow with no lenses may draw it. */
+const LOOPING = [
+  { from: 'a', to: 'b' },
+  { from: 'b', to: 'c' },
+  { from: 'c', to: 'a', label: 'again' },
+  { from: 'c', to: 'd' },
+]
+
 /** A top claim whose flow forks at `s` and rejoins at `e`: `s → x → e`, and `s → e`. */
 function rejoining(commit: string, flow: Record<string, unknown>): LooseRecord {
   return {
@@ -317,8 +325,9 @@ describe('lenses and payloads in check', () => {
   })
 
   it('takes a payload on a flow with no lenses, over the whole flow', () => {
-    const folder = written(flowing(ZERO_SHA, { payload: 'payloads/loop.yaml' }), {
-      'payloads/loop.yaml': { stages: [{ step: 'a' }, { step: 'd' }] },
+    // No fork: a flow that forks has lenses.
+    const folder = written(flowing(ZERO_SHA, { hops: LOOPING, payload: 'payloads/loop.yaml' }), {
+      'payloads/loop.yaml': { stages: [{ step: 'a' }, { step: 'b' }] },
     })
     assert.deepEqual(errors(folder), [])
     const flow = flowOf(folder)
@@ -350,7 +359,9 @@ describe('lenses and payloads in the view model', () => {
         lenses: [
           { name: 'listed', steps: ['s', 'x', 'e'], hops: [{ from: 's', to: 'x' }] },
           { name: 'carried', steps: ['s', 'x', 'e'], payload: 'payloads/p.yaml' },
-          { name: 'both ends', steps: ['s', 'x', 'e'] },
+          // Lighting `s`, `x` and `e` by their ends would take both ways out of `s`, which
+          // `check` refuses; the side not through `x` lights by its ends alone.
+          { name: 'both ends', steps: ['s', 'e'] },
         ],
       }),
       { 'payloads/p.yaml': { stages: [{ step: 's' }, { step: 'x' }, { step: 'e' }] } },
@@ -361,7 +372,7 @@ describe('lenses and payloads in the view model', () => {
     // A step no lit hop leaves ends the lens, so the listed lens ends at `x` and at `e`.
     assert.deepEqual(listed?.ends, ['x', 'e'])
     assert.deepEqual([...(carried?.hops ?? [])], ['s\nx', 'x\ne'])
-    assert.deepEqual([...(both?.hops ?? [])], ['s\nx', 'x\ne', 's\ne'])
+    assert.deepEqual([...(both?.hops ?? [])], ['s\ne'])
   })
 
   it('takes no hop in from the start for a lens past it: its payload enters at its first stage', () => {
@@ -393,10 +404,10 @@ describe('lenses and payloads in the view model', () => {
   })
 
   it('lights every hop of the whole flow’s lens, whatever its payload takes', () => {
-    const folder = written(rejoining(ZERO_SHA, { payload: 'payloads/p.yaml' }), {
-      'payloads/p.yaml': { stages: [{ step: 's' }, { step: 'e' }] },
+    const folder = written(flowing(ZERO_SHA, { hops: LOOPING, payload: 'payloads/p.yaml' }), {
+      'payloads/p.yaml': { stages: [{ step: 'a' }, { step: 'b' }] },
     })
-    assert.equal(at(flowOf(folder).lenses, 0).hops.size, 3)
+    assert.equal(at(flowOf(folder).lenses, 0).hops.size, 4)
   })
 
   it('diffs each stage against the one it came from, and counts passes round a loop', () => {
@@ -549,6 +560,7 @@ const lens = (steps: string[]) => ({
   start: null,
   ends: [],
   payload: null,
+  again: new Map(),
 })
 
 describe('switching lenses', () => {
@@ -587,10 +599,12 @@ describe('lenses and payloads in read', () => {
       text.includes('  Lens straight out · steps 1, 2 · hops 1 → 2 · START step 1 · END step 2'),
       text,
     )
-    // The lens's column: START and the input, each step with its stage, pass 2, then OUT.
-    assert.ok(text.includes(inPage('Payload · lens round the loop · 2 passes\n  START\n')), text)
-    assert.ok(text.includes(inPage('  ↺ pass 2 · again\n  Step 1  a · pass 1 ↑\n')), text)
-    assert.ok(text.includes('    payload · after step 1 · pass 2'), text)
+    // The lens's column as one list: START and the input, each step with its stage, the step
+    // the loop comes round to as a back-line with its stage, then OUT. No pass is named.
+    assert.ok(text.includes(inPage('Payload · lens round the loop\n  START\n')), text)
+    assert.ok(text.includes(inPage('  Step 4  c\n    payload · after step 4\n')), text)
+    assert.ok(text.includes(inPage('  Step 1  a  ↑\n    payload · after step 1\n')), text)
+    assert.ok(!/pass \d/.test(text), text)
     assert.ok(text.includes('      payload unchanged by this step'), text)
     assert.ok(text.includes('  OUT · two passes'), text)
     // The lines `read` prints for a stage are the view model's own fold of its diff.
@@ -606,12 +620,11 @@ describe('lenses and payloads in read', () => {
   })
 
   it('prints START and END among the steps of a flow with no lenses', () => {
-    const checked = checkRecord(written(flowing(ZERO_SHA, {})))
-    assert.ok(checked.ok)
+    const checked = checkRecord(written(flowing(ZERO_SHA, { hops: LOOPING })))
+    assert.ok(checked.ok, JSON.stringify(checked.problems))
     const text = renderText(buildView(checked.record, null, {}))
     assert.ok(text.includes('  START → step 1\n'), text)
-    // `d` ends at once and `b` only loops back, so `d` is read first.
-    assert.ok(/Step 2 of 4 {2}d[^\n]*\n {8}→ END\n/.test(text), text)
+    assert.ok(/Step 4 of 4 {2}d[^\n]*\n {8}→ END\n/.test(text), text)
   })
 
   it('folds a long run of unchanged lines into its count, keeping two either side', () => {
@@ -659,7 +672,7 @@ function builtLensed(under: string[] = []): string {
 
 describe('lenses and payloads on the page', () => {
   it(
-    'draws only the picked lens’s steps, each stage under its row, and pass 2 under its band',
+    'draws only the picked lens’s steps, each stage under its row, and the loop as one list',
     { skip },
     async () => {
       if (browser === null) throw new Error('unreachable: the test is skipped')
@@ -687,18 +700,29 @@ describe('lenses and payloads on the page', () => {
           await tab.locator('article[data-step="c"]').innerText(),
           /payload unchanged by this step/,
         )
-        const band = tab.locator('[data-pass-head="2"]')
-        assert.match(await band.innerText(), /pass 2\s*· again/)
+        // Round the loop the column reads on with nothing between the runs: `a` again is a
+        // back-line, and no pass is named anywhere.
         assert.equal(await tab.locator('[data-back-ref="a"]').count(), 1)
+        assert.equal(await tab.locator('[data-pass-head], [data-pass-tag]').count(), 0)
+        assert.doesNotMatch(await tab.locator('[data-flow]').innerText(), /pass \d/)
         assert.match(await tab.locator('[data-outcome]').innerText(), /two passes/)
-        // Read into pass 2, the map tags the station being read with its pass.
+        // Read into the second run, the map lights only it: `b` fades, and the hop back is coral.
         await tab.evaluate(
-          `window.scrollBy({ top: document.querySelector('[data-pass-head="2"]').getBoundingClientRect().top - innerHeight * 0.33 + 120 })`,
+          `window.scrollBy({ top: document.querySelector('[data-back-ref="a"]').getBoundingClientRect().top - innerHeight * 0.33 + 4 })`,
         )
-        await tab.locator('[data-map] [data-pass-tag="2"]').waitFor()
+        await tab.waitForFunction(
+          `Number(getComputedStyle(document.querySelector('[data-map] [data-station="b"]')).opacity) < 0.5`,
+        )
+        assert.equal(await opacity('a'), 1)
+        assert.equal(
+          await tab
+            .locator('[data-map] [data-hop][data-from="c"][data-to="a"].stroke-coral')
+            .count(),
+          1,
+        )
         await tab.getByRole('button', { name: 'straight out' }).click()
         assert.equal(await column(), 'a d')
-        assert.equal(await tab.locator('[data-stage], [data-pass-head]').count(), 0)
+        assert.equal(await tab.locator('[data-stage], [data-back-ref]').count(), 0)
         assert.ok((await opacity('b')) < 0.5)
         assert.equal(await opacity('d'), 1)
       } finally {

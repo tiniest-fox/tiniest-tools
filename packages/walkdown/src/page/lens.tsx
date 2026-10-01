@@ -16,7 +16,8 @@ import { TableGrid } from './typed.tsx'
  * fade; in the column the steps it leaves out are not drawn at all. Its payload is read by
  * scrolling: `START` and the input head the column, each lit step's stage sits under its
  * row before its code, and `END` and the outcome close it. A payload that goes round a loop
- * reads on under a `pass 2` band. Rail, Split and Fan each place these; the parts are here.
+ * reads on as one list, a step it reaches again a back-line (`second-run` round). Rail, Split
+ * and Fan each place these; the parts are here.
  */
 
 /** A lens as a flow draws it, and whether the lenses were written, so the rest fades. */
@@ -283,23 +284,10 @@ export function LensFoot({ lens, end }: { lens: LensView; end: boolean }) {
   )
 }
 
-/** The ink band a second run of the lens opens on: `↺ pass 2 · next save`. */
-export function PassBand({ pass, via }: { pass: number; via: string | null }) {
-  return (
-    <div
-      data-pass-head={pass}
-      className="flex items-center gap-2 bg-ink px-3 py-1.5 font-mono text-tag text-ground"
-    >
-      <Icon name="loop" size={12} />
-      pass {pass}
-      {via !== null && <span className="opacity-70">· {via}</span>}
-    </div>
-  )
-}
-
 /**
- * A step in a later pass: one muted line, its number and title or its label, then
- * `pass 1 ↑`, which scrolls back to the step. Its code is not drawn again.
+ * A step a later run reaches again: one muted line, its number and title or its label, then
+ * `↑`, which scrolls back to the step. The arrow alone says where it goes: no pass is named.
+ * Its code is not drawn again.
  */
 export function BackRef({ step, onGo }: { step: Step; onGo: (id: string) => void }) {
   return (
@@ -319,7 +307,7 @@ export function BackRef({ step, onGo }: { step: Step; onGo: (id: string) => void
           <code className="font-mono text-code text-ink">{step.label?.text ?? step.id}</code>
         )}
       </span>
-      <span className="ml-auto shrink-0 font-mono text-tag text-muted">pass 1 ↑</span>
+      <span className="ml-auto shrink-0 font-mono text-tag text-muted">↑</span>
     </button>
   )
 }

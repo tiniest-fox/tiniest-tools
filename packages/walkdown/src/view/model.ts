@@ -238,16 +238,6 @@ export function previewTiles(preview: readonly Preview[]): {
   return { lead, tiles, more: rest.length - tiles.length }
 }
 
-/** A hop out of a step, as the step lists it. */
-export interface StepHop {
-  /** The target's key: its claim's id, or a label step's words. */
-  readonly to: string
-  /** The target's number in reading order. Null for a label step, which has none. */
-  readonly n: number | null
-  readonly label: string | null
-  readonly back: boolean
-}
-
 /** A label step: words, not a claim, with the page it opens if it names a claim. */
 export interface StepLabel {
   readonly text: string
@@ -267,8 +257,9 @@ export interface StepCode {
 }
 
 /**
- * A step of a flow: a claim's row or a label, where it falls in reading order, and where
- * it goes next.
+ * A step of a flow: a claim's row or a label, and where it falls in reading order. Where it
+ * goes next is the map's: the steps carry no hops, so a step about a choice says it in its
+ * own words.
  */
 export interface Step {
   /** What hops name the step by: its claim's id, or its label's words. */
@@ -280,9 +271,6 @@ export interface Step {
   /** 1-based among the claim steps, in reading order: "Step n of N". Null for a label. */
   readonly n: number | null
   readonly rank: number
-  /** The label on the one forward hop into this step, if it has exactly one. */
-  readonly branch: string | null
-  readonly next: readonly StepHop[]
   /** Null for a step the flow gives no code. */
   readonly code: StepCode | null
 }
@@ -395,38 +383,42 @@ export interface LensView {
   /** The lit steps with no lit hop out, each followed by `END`. Empty on a fan, whose one END ends its stem. */
   readonly ends: readonly string[]
   readonly payload: PayloadView | null
+  /** What a step does differently when the payload comes round to it again, by its key. */
+  readonly again: ReadonlyMap<string, string>
 }
 
 /**
- * Where a stage is, as its head under its row and `read` say it: `after step 2`, and
- * `pass 2` round a loop. A label step or a fan's reader goes by its address.
+ * Where a stage is, as its head under its row and `read` say it: `after step 2`. A label
+ * step or a fan's reader goes by its address. No pass is named: passes stay internal.
  */
 export function stageWhere(stage: Stage): string {
-  const at = stage.n === null ? stage.step : `step ${stage.n}`
-  return `after ${at}${stage.pass > 1 ? ` · pass ${stage.pass}` : ''}`
+  return `after ${stage.n === null ? stage.step : `step ${stage.n}`}`
 }
 
-/** A step as one run of a lens's column shows it, with its payload's stage there, if any. */
+/**
+ * A step as one run of a lens's column shows it, with its payload's stage there, if any.
+ * `again` for a step an earlier run reached: it is a back-line, not the step in full.
+ */
 export interface PassStep {
   readonly step: Step
   readonly stage: Stage | null
+  readonly again: boolean
 }
 
 /**
- * One run of a lens's column. Pass 1 is every lit step in reading order. A payload that
- * goes round a loop reaches steps again, and each later pass is a run of the lit steps it
- * reaches that time, headed by the loop hop it came round by.
+ * One run of a lens's column. A lens that never loops is one run of every lit step in
+ * reading order. Round a loop, each run is the lit steps its payload reaches that time.
  */
 export interface LensPass {
   readonly pass: number
-  /** The label of the hop the pass came round by; null on pass 1 or an unlabelled hop. */
-  readonly via: string | null
   readonly steps: readonly PassStep[]
 }
 
 /**
- * A lens as its column reads it, pass by pass. Worked out here rather than in the page so
- * `read` prints the same runs. A lens with no payload, or one that never loops, is one pass.
+ * A lens as its column reads it, run by run, one list with nothing between them. Worked out
+ * here rather than in the page so `read` prints the same runs. A lens with no payload, or
+ * one that never loops, is one run. Round a loop the first run is only the steps it reaches:
+ * a step first reached on a later run waits for it, and is drawn in full there.
  */
 export function lensPasses(flow: FlowView, lens: LensView): LensPass[] {
   const lit = flow.steps.filter((s) => lens.steps.includes(s.id))
@@ -434,18 +426,15 @@ export function lensPasses(flow: FlowView, lens: LensView): LensPass[] {
   const passes = Math.max(1, ...stages.map((st) => st.pass))
   const stageAt = (id: string, pass: number): Stage | null =>
     stages.find((st) => st.step === id && st.pass === pass) ?? null
+  const seen = new Set<string>()
   return Array.from({ length: passes }, (_, i): LensPass => {
     const pass = i + 1
-    // The pass starts at its first stage, and the hop it came by is from the stage before.
-    const first = stages.find((st) => st.pass === pass)
-    const from = first === undefined || first.from === 'in' ? undefined : stages[first.from]
-    const hop = flow.hops.find((h) => h.from === from?.step && h.to === first?.step)
     const run = lit.map((step) => ({ step, stage: stageAt(step.id, pass) }))
-    return {
-      pass,
-      via: pass === 1 ? null : (hop?.label ?? null),
-      steps: pass === 1 ? run : run.filter((s) => s.stage !== null),
-    }
+    const steps = (passes === 1 ? run : run.filter((s) => s.stage !== null)).map(
+      ({ step, stage }): PassStep => ({ step, stage, again: seen.has(step.id) }),
+    )
+    for (const s of steps) seen.add(s.step.id)
+    return { pass, steps }
   })
 }
 
@@ -1176,14 +1165,11 @@ function resolveFlow(b: Build, claim: Claim): FlowView | null {
   const graph = flowGraph({ ...found.flow, steps: known })
   const claims = graph.order.filter((id) => typeof byKey.get(id) === 'string')
   const n = new Map(claims.map((id, i) => [id, i + 1]))
-  const place = new Map(graph.order.map((id, i) => [id, i]))
-  const at = (id: string) => place.get(id) ?? 0
   const steps = graph.order.flatMap((id): Step[] => {
     const step = byKey.get(id)
     if (step === undefined) return []
     const c = typeof step === 'string' ? byId.get(step) : undefined
     const opens = typeof step === 'string' ? undefined : byId.get(step.claim ?? '')
-    const into = graph.hops.filter((h) => h.to === id && !h.back)
     const code = found.flow.code?.[id]
     return [
       {
@@ -1200,12 +1186,6 @@ function resolveFlow(b: Build, claim: Claim): FlowView | null {
               },
         n: n.get(id) ?? null,
         rank: graph.rank.get(id) ?? 0,
-        branch: into.length === 1 ? (into[0]?.label ?? null) : null,
-        // In reading order, as the column reads the branches, with a loop back after them.
-        next: graph.hops
-          .filter((h) => h.from === id)
-          .toSorted((x, y) => Number(x.back) - Number(y.back) || at(x.to) - at(y.to))
-          .map((h) => ({ to: h.to, n: n.get(h.to) ?? null, label: h.label, back: h.back })),
         code:
           code === undefined
             ? null
@@ -1238,7 +1218,7 @@ function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[
   const start = order[0]
   const fan = graph.shape === 'fan'
   const written = flow.lenses ?? [
-    { name: null, steps: order, hops: undefined, payload: flow.payload },
+    { name: null, steps: order, hops: undefined, payload: flow.payload, again: undefined },
   ]
   return written.map((lens): LensView => {
     const named = new Set([...lens.steps, ...(fan && start !== undefined ? [start] : [])])
@@ -1281,6 +1261,7 @@ function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[
         file === undefined || payload === undefined
           ? null
           : payloadView(file, payload, graph, steps),
+      again: new Map(Object.entries(lens.again ?? {})),
     }
   })
 }

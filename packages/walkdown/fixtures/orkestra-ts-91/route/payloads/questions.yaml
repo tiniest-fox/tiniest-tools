@@ -1,0 +1,38 @@
+# Invented, as the rest of this record is. The loop's second run resumes the same session.
+input:
+  value: "`3-build`, turn 1"
+  data: { step: 3-build, turn: 1, session: null }
+stages:
+  - step: route.turn
+    does: starts a session and runs the agent
+    value: "`session: s-41a`"
+    data: { step: 3-build, turn: 1, session: s-41a, ends: questions fence }
+  - step: route.parse
+    value: "`envelope: questions`"
+    data: { step: 3-build, turn: 1, session: s-41a, envelope: questions, questions: 2 }
+  - step: route.questions
+    does: draws both as choices and stops the step
+    value: "`2 asked`"
+    data: { session: s-41a, asked: 2, answered: 0 }
+  - step: route.answer
+    does: writes the picks into the session’s queue
+    value: "`answers queued`"
+    data: { session: s-41a, asked: 2, answered: 2, queued: [list only, keep the flag] }
+  - step: route.turn
+    value: "`resumed`"
+    data: { step: 3-build, turn: 2, session: s-41a, queued: [], ends: artifact fence }
+  - step: route.parse
+    value: "`envelope: artifact`"
+    data: { step: 3-build, turn: 2, session: s-41a, envelope: artifact, sections: 3 }
+  - step: route.artifact
+    does: files the sections as the step’s document
+    value: "`filed: 3-build.md`"
+    data: { turn: 2, session: s-41a, filed: 3-build.md }
+  - step: route.gate
+    does: "`smart` stops for a person, who approves"
+    value: "`approved`"
+    data: { turn: 2, session: s-41a, filed: 3-build.md, gate: approved }
+  - step: route.next
+    value: "`4-review`"
+    data: { next: 4-review }
+outcome: The step closes on its second turn and `4-review` starts.

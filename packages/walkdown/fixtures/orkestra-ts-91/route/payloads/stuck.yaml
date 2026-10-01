@@ -1,0 +1,27 @@
+# Invented, as the rest of this record is.
+input:
+  value: "`3-build`, turn 1"
+  data: { step: 3-build, turn: 1, session: null }
+stages:
+  - step: route.turn
+    does: starts a session and runs the agent
+    value: "`session: s-41a`"
+    data: { step: 3-build, turn: 1, session: s-41a, ends: stuck fence }
+  - step: route.parse
+    value: "`envelope: stuck`"
+    data: { step: 3-build, turn: 1, session: s-41a, envelope: stuck }
+  - step: route.stuck
+    does: holds the trak and plans nothing
+    value: "`trak held`"
+    data: { session: s-41a, held: true }
+  - step: route.decide
+    does: the person reads the account and skips
+    value: "`skip`"
+    data: { held: false, decision: skip }
+  - step: route.gate
+    value: "`closed, no document`"
+    data: { decision: skip, filed: null, gate: closed }
+  - step: route.next
+    value: "`4-review`"
+    data: { next: 4-review }
+outcome: The step closes with no document and `4-review` starts.

@@ -301,9 +301,10 @@ function renderBlock(b: BodyBlock, md: Refs): string[] {
 }
 
 /**
- * A flow's steps in reading order, each with its number, the branch it is reached by and
- * where it goes next. Rail, Split or Fan is said once, at the top, because the page draws
- * one of them from the same steps. A fan is its start, then its readers, unnumbered as
+ * A flow's steps in reading order, each with its number, then Split's map: its hops, with
+ * their labels, since the page writes those on the map and nowhere in the steps. Rail,
+ * Split or Fan is said once, at the top, because the page draws one of them from the same
+ * steps. A fan is its start, then its readers, unnumbered as
  * the page draws them; its hops all leave the start, so they are not listed. A fan with
  * spans is drawn as Split, so a fan here has none.
  */
@@ -354,7 +355,22 @@ function renderFlow(f: FlowView, md: Refs): string[] {
       out.push(`  ${bars()}└ end of ${sp.name}`)
     }
   }
-  return [...out, ...payloadLines(f, md)]
+  return [...out, ...mapLines(f), ...payloadLines(f, md)]
+}
+
+/**
+ * Split's map as its hops: each with its label, and a loop's hop back as `↺`. A rail's
+ * hops are its steps in order, so it has none to list.
+ */
+function mapLines(f: FlowView): string[] {
+  if (f.shape !== 'split') return []
+  return [
+    '  Map · its hops',
+    ...f.hops.map(
+      (h) =>
+        `    ${stepRef(f, h.from)} ${h.back ? '↺' : '→'} ${stepRef(f, h.to)}${h.label === null ? '' : `  ${h.label}`}`,
+    ),
+  ]
 }
 
 /** A cell's or a field's key as an address writes it: `answer 1.applicability`, `route`. */
@@ -483,8 +499,10 @@ function lensLines(f: FlowView): string[] {
 
 /**
  * Each lens's payload, after the steps, as the lens's column reads it: `START` and the
- * input, each step the lens shows with its stage under it, a `pass 2` band round a loop
- * with a line back to each step and its stage there, then `END` and the outcome.
+ * input, each step the lens shows with its stage under it, then `END` and the outcome.
+ * Round a loop it reads on as one list: a step an earlier run reached is a back-line, `↑`,
+ * with the lens's note for it and its stage, and one first reached on a later run is a
+ * step like any other. No pass is named, as the page names none.
  */
 function payloadLines(f: FlowView, md: Refs): string[] {
   return f.lenses.flatMap((l) =>
@@ -494,8 +512,7 @@ function payloadLines(f: FlowView, md: Refs): string[] {
 
 function renderPayload(f: FlowView, l: LensView, p: PayloadView, md: Refs): string[] {
   const runs = lensPasses(f, l)
-  const passes = runs.length > 1 ? ` · ${runs.length} passes` : ''
-  const out = [`Payload · ${l.name === null ? 'whole flow' : `lens ${l.name}`}${passes}`]
+  const out = [`Payload · ${l.name === null ? 'whole flow' : `lens ${l.name}`}`]
   if (l.start !== null) out.push('  START')
   if (p.input !== null) {
     out.push(`  payload · in${p.input.value === null ? '' : ` · ${p.input.value}`}`)
@@ -503,11 +520,12 @@ function renderPayload(f: FlowView, l: LensView, p: PayloadView, md: Refs): stri
   }
   const fan = f.shape === 'fan'
   for (const run of runs) {
-    if (run.pass > 1) out.push(`  ↺ pass ${run.pass}${run.via === null ? '' : ` · ${run.via}`}`)
-    for (const { step, stage } of run.steps) {
+    for (const { step, stage, again } of run.steps) {
       const at =
         step.n === null || fan ? `· ${step.label?.text ?? step.id}` : `Step ${step.n}  ${step.id}`
-      out.push(`  ${at}${run.pass > 1 ? ' · pass 1 ↑' : ''}`)
+      out.push(`  ${at}${again ? '  ↑' : ''}`)
+      const note = again ? l.again.get(step.id) : undefined
+      if (note !== undefined) out.push(...hung('    note: ', md(note)))
       if (stage === null) continue
       out.push(
         `    payload · ${stageWhere(stage)}${stage.value === null ? '' : ` · ${stage.value}`}`,
@@ -639,17 +657,9 @@ function renderSnippet(b: Extract<BodyBlock, { kind: 'snippet' }>, md: Refs): st
 }
 
 function renderStep(s: Step, of: number, md: Refs): string[] {
-  const via = s.branch === null ? '' : `  via ${s.branch}`
   const out =
-    s.row === null
-      ? labelLine(s, `Label${via}  `)
-      : rowLines(s.row, `Step ${s.n} of ${of}${via}  `, md)
+    s.row === null ? labelLine(s, 'Label  ') : rowLines(s.row, `Step ${s.n} of ${of}  `, md)
   out.push(...nested(stepCode(s)))
-  for (const h of s.next) {
-    const label = h.label === null ? '' : `  (${h.label})`
-    const to = h.n === null ? 'label' : `step ${h.n}`
-    out.push(`  ${h.back ? `↺ back to ${to}` : `→ ${to}`}  ${h.to}${label}`)
-  }
   return out
 }
 

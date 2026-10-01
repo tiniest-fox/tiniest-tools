@@ -112,6 +112,11 @@ export function markdownOf(claim: Claim): { fields: Segment[]; text: string }[] 
       block.hops.forEach((hop, h) => {
         if (hop.means !== undefined) out.push({ fields: at('hops', h, 'means'), text: hop.means })
       })
+    } else if (block.type === 'flow') {
+      block.lenses?.forEach((lens, l) => {
+        for (const [step, note] of Object.entries(lens.again ?? {}))
+          out.push({ fields: at('lenses', l, 'again', step), text: note })
+      })
     } else if (block.type === 'image') {
       if (block.caption !== undefined) out.push({ fields: at('caption'), text: block.caption })
     } else if (block.type === 'gallery') {
