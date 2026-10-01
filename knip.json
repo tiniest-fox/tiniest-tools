@@ -52,6 +52,23 @@
         "src/**/*.css",
         "test/**/*.ts"
       ]
+    },
+    "packages/stillroom": {
+      "entry": [
+        "bin/stillroom.ts",
+        "scripts/*.ts",
+        "test/**/*.test.ts",
+        "src/page/main.tsx",
+        "src/page/page.css"
+      ],
+      "project": [
+        "bin/**/*.ts",
+        "scripts/**/*.ts",
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "src/**/*.css",
+        "test/**/*.ts"
+      ]
     }
   }
 }

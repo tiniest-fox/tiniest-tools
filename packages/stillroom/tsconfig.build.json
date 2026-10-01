@@ -1,0 +1,8 @@
+// Emit, for the published package only: the options are the kit's build base. Only `bin/`
+// and `src/` are compiled: `templates/` ship as text and `test/` is not shipped. The page's
+// components stay excluded, by `tsconfig.json`: `pnpm bundle` builds them for the browser.
+{
+  "extends": ["./tsconfig.json", "@tiniestfox/kit/tsconfig.build.base.json"],
+  "compilerOptions": { "outDir": "dist" },
+  "include": ["bin", "src"]
+}

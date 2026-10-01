@@ -1,0 +1,213 @@
+/*
+ * An experiment as the page draws it, and the rows it asks for: the contract between the
+ * server, which reads the folder, and the page, which only renders what it is sent. Values
+ * only — no zod, no Node — because the page imports this file.
+ *
+ * `null` is "the file was read and holds nothing here"; a field the format calls optional
+ * arrives as `null` rather than missing, so the page never has to tell the two apart.
+ */
+
+export type Cell = string | number | boolean | null
+
+export const OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'empty', 'nonempty'] as const
+export type Op = (typeof OPS)[number]
+
+export interface Where {
+  readonly col: string
+  readonly op: Op
+  readonly value: Cell
+}
+
+/** A view over one exhibit the agent prepared: which rows, in which order, which columns. */
+export interface Lens {
+  readonly id: string
+  readonly name: string
+  readonly description: string | null
+  /** The person's words that asked for it, verbatim. */
+  readonly question: string | null
+  readonly where: readonly Where[]
+  readonly sort: { readonly col: string; readonly dir: 'asc' | 'desc' } | null
+  /** Columns shown, in order; `null` shows every column. */
+  readonly columns: readonly string[] | null
+}
+
+/** One execution under `stillroom run`, from its `run.json`. */
+export interface Run {
+  readonly n: number
+  readonly command: string
+  readonly commit: string | null
+  readonly dirty: boolean | null
+  readonly started: string
+  /** `null` when the run has no finish recorded: killed, or still going. */
+  readonly finished: string | null
+  readonly exit: number | null
+  readonly signal: string | null
+}
+
+/** Table formats the page draws; anything else is listed by name and size. */
+export type Format = 'csv' | 'jsonl'
+
+export interface ExhibitFile {
+  /** Its path under the take's `exhibits/`. */
+  readonly name: string
+  readonly size: number
+  readonly format: Format | null
+}
+
+/** A file in the take's `inputs/`: a table when CSV or JSONL, otherwise text unless it is not. */
+export interface InputFile {
+  /** Its path under the take's `inputs/`. */
+  readonly name: string
+  readonly size: number
+  readonly format: Format | null
+  /** Whether it reads as text; a file that does not is listed by name and size only. */
+  readonly text: boolean
+  /** The agent's one line on it, from `inputs.yaml`. */
+  readonly says: string | null
+}
+
+/** One range of a snippet, with its lines as the file has them now. */
+export interface SnippetRange {
+  readonly from: number
+  readonly to: number
+  readonly says: string | null
+  readonly lines: readonly string[]
+}
+
+/** A part of `how.md`: prose (pseudocode in plain code blocks among it) or a snippet. */
+export type HowPart =
+  | { readonly kind: 'prose'; readonly text: string }
+  | {
+      readonly kind: 'snippet'
+      /** Its path in the take. */
+      readonly file: string
+      /** How many lines the file has; `null` when it could not be read. */
+      readonly total: number | null
+      readonly ranges: readonly SnippetRange[]
+    }
+
+/** How the take's code works, from its `how.md`. */
+export interface How {
+  /** `snippet` when it draws any of the take's code, `pseudocode` when it only describes it. */
+  readonly form: 'snippet' | 'pseudocode'
+  readonly parts: readonly HowPart[]
+}
+
+/** A table's join to a gold set, as `gold.yaml` declares it. */
+export interface GoldJoin {
+  /** The take that files the gold set, `<phase>/<take>`. */
+  readonly gold: string
+  /** The column holding this take's own answer, compared with the label. */
+  readonly answer: string | null
+}
+
+export interface TakeView {
+  /** The take's folder name. */
+  readonly id: string
+  readonly phase: string
+  /** `<phase>/<take>`, as `reads` and `record` name it. */
+  readonly path: string
+  readonly label: string
+  readonly created: string | null
+  readonly scope: 'full' | 'trial'
+  readonly scopeNote: string | null
+  readonly reads: readonly string[]
+  readonly note: string | null
+  /** Oldest first. */
+  readonly runs: readonly Run[]
+  /** Those named in `lenses.yaml` first, in its order, then the rest by name. */
+  readonly exhibits: readonly ExhibitFile[]
+  /** By exhibit name. */
+  readonly lenses: Readonly<Record<string, readonly Lens[]>>
+  readonly inputs: readonly InputFile[]
+  /** `null` when the take has no `how.md`. */
+  readonly how: How | null
+  /** The gold set this take files: its exhibit and key column. */
+  readonly gold: { readonly files: string; readonly key: string } | null
+  /** By exhibit name. */
+  readonly joins: Readonly<Record<string, GoldJoin>>
+}
+
+export interface PhaseView {
+  readonly id: string
+  readonly title: string
+  readonly purpose: string | null
+  /** The take of record's folder name. */
+  readonly record: string | null
+  readonly noRecordBecause: string | null
+  /** Oldest first. */
+  readonly takes: readonly TakeView[]
+}
+
+export interface TermView {
+  readonly term: string
+  readonly aliases: readonly string[]
+  readonly definition: string
+  /** What it is not the same as. */
+  readonly not: string | null
+}
+
+export interface ExperimentView {
+  readonly name: string
+  readonly title: string
+  /** The person's request, verbatim. */
+  readonly asked: string | null
+  readonly aim: string | null
+  readonly phases: readonly PhaseView[]
+  readonly glossary: readonly TermView[]
+  /** How many problems `stillroom check` would report; the page only says that there are some. */
+  readonly problems: number
+}
+
+/** The fixed columns of a gold set's exhibit, beside the key column its `gold.yaml` names. */
+export const GOLD_COLUMNS = { split: 'split', label: 'label', reason: 'reason' } as const
+
+/** What the gold set says about one row of a joined table. */
+export interface GoldMark {
+  /** As the gold set has it: `tune` or `holdout`, or whatever else the agent wrote. */
+  readonly split: string
+  readonly label: string
+  readonly reason: string | null
+  /** Whether this take's answer matches the label; `null` when either side is empty or nothing is compared. */
+  readonly agrees: boolean | null
+}
+
+export const GOLD_FILTERS = ['tune', 'holdout', 'disagrees', 'unlabelled'] as const
+export type GoldFilter = (typeof GOLD_FILTERS)[number]
+
+/** How many rows through the lens each gold filter lets through. */
+export interface GoldCounts {
+  readonly tune: number
+  readonly holdout: number
+  readonly disagrees: number
+  readonly unlabelled: number
+  /** Whether the table has an answer column, so that disagreeing means anything. */
+  readonly compares: boolean
+}
+
+/** One batch of a table's rows, through a lens or none. */
+export interface Rows {
+  readonly columns: readonly string[]
+  readonly rows: readonly (readonly Cell[])[]
+  readonly offset: number
+  /** Rows the lens lets through. */
+  readonly matched: number
+  /** Rows in the file. */
+  readonly total: number
+  /** JSONL lines that were not a JSON object, left out of every count. */
+  readonly skipped: number
+  /** `null` when the table joins to no gold set. */
+  readonly gold: GoldCounts | null
+  /** One for each row sent, `null` for a row with no label; `null` when nothing joins. */
+  readonly marks: readonly (GoldMark | null)[] | null
+}
+
+/** What a take's latest run says about it. */
+export type Status = 'ok' | 'not run' | 'failed' | 'no finish recorded'
+
+export function statusOf(take: TakeView): Status {
+  const last = take.runs.at(-1)
+  if (last === undefined) return 'not run'
+  if (last.finished === null) return 'no finish recorded'
+  return last.exit === 0 ? 'ok' : 'failed'
+}

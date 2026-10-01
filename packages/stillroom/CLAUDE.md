@@ -1,0 +1,44 @@
+# CLAUDE.md
+
+The workspace's `CLAUDE.md` holds what is true everywhere — style, docs and notes, git,
+working here. This file is what is particular to stillroom.
+
+`README.md` says what stillroom is. The skill (`templates/skill/SKILL.md`) is the format and
+the rules an agent works by; it is the format's only description, so a change to the format
+changes the skill with it.
+
+## Before you finish
+
+**`pnpm verify` must pass with zero warnings.** It is `fmt:check → check → lint → knip →
+build → test`. `build` bundles the page into `dist/page/`, which the server tests serve.
+
+## The code
+
+Node runs `bin/stillroom.ts` and everything under `src/` directly, stripping the types, so
+relative imports end in `.ts`. `tsconfig.build.json` emits `dist/` for the published
+package only. `scripts/bundle-page.ts` (`pnpm bundle`, and part of `pnpm build`) bundles
+the page's script and stylesheet into `dist/page/`, with the typefaces inlined; `open`
+serves them from there, so a checkout runs `pnpm bundle` before its first `open`.
+
+| directory | what it holds | imports |
+|---|---|---|
+| `src/cli/` | one file per command; the only place that prints | everything below |
+| `src/experiment/` | the format (`format.ts`: file names and strict schemas), what the page is sent (`model.ts`, values only, because the page imports it), the loader that reads a folder into it with every problem found, `how.md`'s reader, `check`, the `take` scaffold and the runner | `exhibit/` |
+| `src/exhibit/` | the files of a take's `exhibits/` and `inputs/`, the RFC 4180 CSV parser, the one-file cache of parsed rows, gold sets in a cache of their own, and lenses and gold filters applied over every row | `experiment/model.ts` |
+| `src/serve/` | the server `open` runs: the page and its read-only routes | `experiment/`, `exhibit/` |
+| `src/page/` | the page: Board, Bench and Glossary under one header, the exhibit table, term marks; `config.ts` is stillroom's `ToolConfig` and `tokens.css` is generated from it (`pnpm tokens`); checked by `tsconfig.page.json` | `experiment/model.ts` |
+| `src/lib/` | the package's own paths | the kit |
+| `templates/skill/` | what `stillroom init` writes | copied as text |
+
+**A command imports the library, never the reverse.** Lint enforces it.
+
+**The server only reads.** Every route is a GET, and a test holds the experiment folder
+unchanged across all of them. The page is read-only for the person; a route that wrote
+would be a second way to change the experiment that is not the agent.
+
+**The page draws only what was filed.** Lenses are declarative and applied on the server;
+nothing an agent writes is ever run by the page.
+
+**The design is the review round's** (`.atelier/2026-10/stillroom-review/2026-10-01-final/`).
+A colour or face comes from the kit through `config.ts`; `page.css` reads `--tf-*` and
+writes none out. Change the config and run `pnpm tokens`; a test fails until you do.

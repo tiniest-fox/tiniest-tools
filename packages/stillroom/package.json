@@ -1,0 +1,59 @@
+{
+  "name": "@tiniestfox/stillroom",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A local place where an agent's data experiment lives and a person reads it. The agent writes the aim, phases, takes and notes as files and runs its own code through stillroom, which keeps the outputs with their provenance; the person opens one read-only page over all of it.",
+  "license": "MIT",
+  "bin": {
+    "stillroom": "dist/bin/stillroom.js"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "bin",
+    "src",
+    "dist",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && kit-vendor dist && pnpm bundle",
+    "bundle": "node scripts/bundle-page.ts",
+    "tokens": "node scripts/tokens.ts",
+    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.page.json",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin scripts src test",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin scripts src test",
+    "fmt": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --write bin scripts src test",
+    "fmt:check": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --check bin scripts src test",
+    "knip": "knip --directory ../.. --workspace packages/stillroom",
+    "test": "node --test 'test/**/*.test.ts'",
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build && pnpm test",
+    "prepack": "pnpm build",
+    "prepublishOnly": "pnpm verify"
+  },
+  "dependencies": {
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@fontsource-variable/literata": "^5.3.0",
+    "@tiniestfox/kit": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "esbuild": "catalog:",
+    "knip": "catalog:",
+    "lucide-react": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-markdown": "catalog:",
+    "remark-gfm": "catalog:",
+    "typescript": "catalog:"
+  }
+}

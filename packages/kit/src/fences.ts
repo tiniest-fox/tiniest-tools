@@ -1,14 +1,15 @@
 /*
- * A claim file's body, split into prose and figure fences. A figure is a fenced block
- * opened at the very start of its line with `yaml` and a second word, ```` ```yaml flow ````;
- * everything else, other fences included, is prose. Fences are followed as CommonMark
- * does, so a figure only closes on a fence of its own character at least as long as the
- * one that opened it: an excerpt quoting markdown opens with four backticks. A fence
- * indented at all, or inside a list item or a blockquote, is prose — a quoted example
- * of a figure must not become one.
+ * A markdown body, split into prose and figure fences. A figure is a fenced block opened at
+ * the very start of its line with `yaml` and a second word, ```` ```yaml flow ````; everything
+ * else, other fences included, is prose. Fences are followed as CommonMark does, so a figure
+ * only closes on a fence of its own character at least as long as the one that opened it: an
+ * excerpt quoting markdown opens with four backticks. A fence indented at all, or inside a
+ * list item or a blockquote, is prose — a quoted example of a figure must not become one.
  *
- * A line scanner rather than a markdown parser, because only fence boundaries matter
- * here and the runtime's dependencies are `yaml` and `zod`.
+ * Shared because more than one tool embeds figures in markdown this way, and a tool must not
+ * import another tool. Which second words mean something is each tool's to say. A line
+ * scanner rather than a markdown parser, because only fence boundaries matter here; no Node
+ * and no DOM.
  */
 
 export type Part =
