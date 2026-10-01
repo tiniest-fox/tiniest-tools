@@ -1,0 +1,73 @@
+import type { Tool } from '@tiniestfox/kit/cli'
+import { check } from './check.ts'
+import { init, refreshSkill } from './init.ts'
+import { open } from './open.ts'
+import { run } from './run.ts'
+import { take } from './take.ts'
+
+export const STILLROOM: Tool = {
+  name: 'stillroom',
+  summary: "a local place where an agent's data experiment lives and a person reads it",
+  commands: {
+    take: {
+      run: take,
+      forms: [
+        {
+          usage: 'take <experiment>/<phase>/<take> [--from <take>] [--trial]',
+          says: [
+            "scaffold a take: copy the source take's code, inputs and lenses, leave its note, exhibits and runs behind, and write a fresh take.yaml. The source is the phase's newest take unless --from names one (<take>, or <phase>/<take>); --trial marks it a trial on a subset",
+          ],
+        },
+      ],
+    },
+    run: {
+      run,
+      forms: [
+        {
+          usage: 'run <experiment>/<phase>/<take> -- <command…>',
+          says: [
+            "empty the take's exhibits/, run the command from the repository root with STILLROOM_TAKE and STILLROOM_EXHIBITS set, pass its output through, and keep the run in runs/<n>/: command, commit, dirty, timing, exit, stdout, stderr. Exits as the command did",
+          ],
+        },
+      ],
+    },
+    check: {
+      run: check,
+      forms: [
+        {
+          usage: 'check <experiment> [--json]',
+          says: ['what is wrong with the files: errors fail it, warnings and notes do not'],
+        },
+      ],
+    },
+    open: {
+      run: open,
+      forms: [
+        {
+          usage: 'open <experiment> [--port <n>]',
+          says: [
+            'serve the read-only page in the foreground, reading the folder on every request. Ctrl-C stops it',
+          ],
+        },
+        { usage: 'open', says: ['list the experiments'] },
+      ],
+    },
+    init: {
+      run: init,
+      forms: [
+        {
+          usage: 'init [<dir>]',
+          says: [
+            'write the skill into <dir>, .claude/skills/stillroom by default. Every other command keeps a copy at the default place current',
+          ],
+        },
+      ],
+    },
+  },
+  before: (command, _argv, cwd) => {
+    if (command !== 'init') refreshSkill(cwd)
+  },
+  footer: `
+  An experiment is a folder, .experiments/<name>/ at the repository root, which git
+  ignores. The agent writes its words and structure as files; the skill says which.`,
+}

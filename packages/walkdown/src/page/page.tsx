@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { termsOf } from '../record/glossary.ts'
+import { termsOf } from '@tiniestfox/kit/glossary'
 import type { Link, OutlineNode, Page, Row, View } from '../view/model.ts'
 import { FilesPage, GlossaryPage } from './auto.tsx'
 import { Body } from './body.tsx'

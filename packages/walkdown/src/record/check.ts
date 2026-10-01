@@ -1,6 +1,7 @@
 import type { FlowGraph } from './flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from './flow.ts'
-import { GLOSSARY_FILE, proseOf, termsOf, usesOf, wordsOf } from './glossary.ts'
+import { termsOf, wordsOf } from '@tiniestfox/kit/glossary'
+import { GLOSSARY_FILE, proseOf, usesOf } from './glossary.ts'
 import type { Problem } from './problems.ts'
 import { error, warning } from './problems.ts'
 import { markdownOf, markdownOfHeader, markdownOfPayload, refsIn } from './refs.ts'
