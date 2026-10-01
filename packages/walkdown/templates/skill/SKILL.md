@@ -32,9 +32,13 @@ what someone who had been hands-on would know.
 - **Figures over prose, and few of them.** Draw what prose would carry worse, in the
   simplest figure that carries it: everything that needs conveying and nothing extra. A
   `shift` for what the change
-  moved, a `before-after` for one text as it was and as it is, an `excerpt` for source
-  text with its provenance, a `snippet` for the code doing the work, by hunk id and with
-  claims beside its lines, a `table` for things to compare, an `image` for a screenshot
+  moved, a `before-after` for one text as it was and as it is, side by side, an `excerpt`
+  for source text with its provenance, or two versions of it drawn as one diff, with claims
+  beside its lines where it needs pointing at, a `cases` figure for named examples that go
+  different ways, a `sketch` for the whole change in pseudo-code on the top page, a
+  `snippet` for the code doing the work, by hunk id and with claims beside its lines, a
+  `table` for things to compare, or for measurements read from a CSV with a bar or line
+  chart drawn into it, an `image` for a screenshot
   or a drawing, a `gallery` for several screenshots of one change in named groups (widths,
   states), a `flow` for a value followed through steps, with each step's code, a
   `walkthrough` for a decision the reader answers one question at a time.
@@ -69,6 +73,15 @@ what someone who had been hands-on would know.
   to the pages below. It goes in full in the central claim's body, so it is on the first screen with nothing to click. The header
   already carries the motivation and a sentence each of before and after, as a pull
   request does (a snapshot's, the motivation alone), so the body is for what goes deeper.
+- **A sketch where the code is spread out.** When the change's code runs across files and
+  the reader needs its shape before its lines, put a `sketch` in the top page's body, the
+  one place it may go. Each group of its lines is a supporting claim of the top page with
+  `code`, so its row links to the real code it stands for. Write it to the textbook
+  convention, so it cannot be mistaken for real code: the keywords `for each`, `in`,
+  `if … then`, `else`, `repeat … until`, `while`, `return`, `on` and `raise`; `←` for
+  assignment; indentation for blocks; a name called with its arguments, `decide(results)`;
+  a real identifier in backticks; everything else plain words. Keep it to a screen. A
+  sketch that says as much as the code is the code again, and a snippet does that better.
 - **Lists as lists.** Where a paragraph lists things, such as the surfaces a change
   touches or the cases a guard covers, write them as a bulleted list, one to a line. This
   holds in any markdown: a body, a claim's `line`, a caption, a table cell. `check` does
@@ -78,6 +91,22 @@ what someone who had been hands-on would know.
   it is reasonable to get; a subagent can fetch it while you write. A synthetic example
   is fine and often clearer, because full realism can bury the point. An example sits
   inside the claim it illustrates, not in a claim of its own.
+- **Show the evidence a claim rests on.** A claim the reader would otherwise take on
+  trust, that a query got faster, that a request hits the cache, that a plan uses the
+  index, is stronger with what shows it, and this is where a figure most clearly earns
+  its place:
+  - measurements: a `table` reading a CSV in the record folder, under a `measured` claim,
+    with a bar chart to compare numbers or a line chart for counts over time. The CSV is
+    the whole data or a sample, and its `note` says which and how it was sampled;
+  - a tool's output, such as a query plan, a log or a response: an `excerpt` with
+    `annotations` on the lines that bear on the claim, given a `before` and an `after`
+    where the change moved it;
+  - behaviour that differs by input: a `cases` figure, one case for each way it goes, a
+    cache hit and a miss, a high score and a low one. Different inputs, never one input
+    drawn several ways.
+
+  Capture these from a real run where it is reasonable to; a subagent can run it while
+  you write.
 - **Don't overstate what you don't know.** Where a source states the reason for the
   change (a task, the PR description), give that reason. Otherwise infer it from the old
   behaviour against the new, and claim no more certainty than you have. `measured` is only
