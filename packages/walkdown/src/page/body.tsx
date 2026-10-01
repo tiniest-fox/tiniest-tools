@@ -1,7 +1,8 @@
 import { Fragment } from 'react'
-import type { BodyBlock, Picture } from '../view/model.ts'
+import type { BodyBlock, Drawn } from '../view/model.ts'
 import type { ShownText } from '../view/whitespace.ts'
 import { SnippetView } from './code.tsx'
+import { DataTableView } from './data.tsx'
 import { bytesLabel, FigureView, hang, ShownRuns } from './figure.tsx'
 import { FlowBlock } from './flow.tsx'
 import { GalleryView } from './gallery.tsx'
@@ -9,6 +10,7 @@ import { MarkdownView } from './markdown.tsx'
 import type { OpenPage } from './row.tsx'
 import { ShiftView } from './shift.tsx'
 import { TableView } from './table.tsx'
+import { CasesView, ExcerptView, SketchView } from './text.tsx'
 import { WalkBlock } from './walk.tsx'
 
 /*
@@ -19,10 +21,22 @@ import { WalkBlock } from './walk.tsx'
  */
 
 /** A figure other than a flow, drawn as the record holds it or with its whitespace shown. */
-function FigureBlock({ figure, shown }: { figure: Picture; shown: readonly ShownText[] | null }) {
+function FigureBlock({
+  figure,
+  shown,
+  colour,
+}: {
+  figure: Drawn
+  shown: readonly ShownText[] | null
+  colour: readonly [string, string] | null
+}) {
   if (figure.type === 'table') {
     return (
-      <TableView columns={figure.columns} rows={figure.rows} caption={figure.caption ?? null} />
+      <TableView
+        columns={figure.columns ?? []}
+        rows={figure.rows ?? []}
+        caption={figure.caption ?? null}
+      />
     )
   }
   if (figure.type === 'image') {
@@ -44,8 +58,18 @@ function FigureBlock({ figure, shown }: { figure: Picture; shown: readonly Shown
       <div>
         <FigureView
           sides={[
-            { label: 'before', ...figure.before, shown: shown?.[0] ?? null },
-            { label: 'after', ...figure.after, shown: shown?.[1] ?? null },
+            {
+              label: 'before',
+              ...figure.before,
+              shown: shown?.[0] ?? null,
+              colour: colour?.[0] ?? null,
+            },
+            {
+              label: 'after',
+              ...figure.after,
+              shown: shown?.[1] ?? null,
+              colour: colour?.[1] ?? null,
+            },
           ]}
         />
         {figure.how !== undefined && (
@@ -56,7 +80,17 @@ function FigureBlock({ figure, shown }: { figure: Picture; shown: readonly Shown
       </div>
     )
   }
-  const text = shown?.[0]
+  return <ExcerptFigure figure={figure} shown={shown?.[0]} />
+}
+
+/** A plain excerpt, as written or with its whitespace shown: one with more is a text block. */
+function ExcerptFigure({
+  figure,
+  shown: text,
+}: {
+  figure: Extract<Drawn, { type: 'excerpt' }>
+  shown: ShownText | undefined
+}) {
   return (
     <figure className="border border-rule">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-rule px-3 py-1.5">
@@ -71,7 +105,7 @@ function FigureBlock({ figure, shown }: { figure: Picture; shown: readonly Shown
           {/* Line by line, so a long line wraps under its own start, as a before-after's does. */}
           <div className="max-h-72 overflow-auto bg-raised py-2.5 pr-3 font-mono text-code">
             {/* A block scalar's closing newline is not a line the author wrote. */}
-            {figure.text
+            {(figure.text ?? '')
               .replace(/\n$/, '')
               .split('\n')
               .map((line, i) => (
@@ -145,6 +179,31 @@ export function Body({
             </div>
           )
         }
+        if (b.kind === 'excerpt' || b.kind === 'cases' || b.kind === 'sketch') {
+          // An annotated text's claims sit beside it, past the measure, as a snippet's do.
+          const annotated =
+            b.kind === 'cases'
+              ? b.cases.some((c) => c.blocks.some((t) => t.annotations.length > 0))
+              : b.block.annotations.length > 0
+          return (
+            <div
+              key={i}
+              data-figure={b.kind}
+              className={annotated ? 'max-w-wide' : 'max-w-measure'}
+            >
+              {b.kind === 'excerpt' && <ExcerptView b={b} current={current} onOpen={onOpen} />}
+              {b.kind === 'cases' && <CasesView b={b} current={current} onOpen={onOpen} />}
+              {b.kind === 'sketch' && <SketchView b={b} current={current} onOpen={onOpen} />}
+            </div>
+          )
+        }
+        if (b.kind === 'data') {
+          return (
+            <div key={i} data-figure="table" className="max-w-measure">
+              <DataTableView data={b.data} />
+            </div>
+          )
+        }
         if (b.kind === 'snippet') {
           return (
             <div
@@ -171,7 +230,7 @@ export function Body({
             {b.kind === 'markdown' ? (
               <MarkdownView text={b.text} size="body" />
             ) : (
-              <FigureBlock figure={b.figure} shown={b.shown} />
+              <FigureBlock figure={b.figure} shown={b.shown} colour={b.colour} />
             )}
           </div>
         )

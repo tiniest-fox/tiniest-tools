@@ -76,6 +76,32 @@ export function FlowBar({
   )
 }
 
+/**
+ * One bordered mono button per name, the picked one ink-filled: the lens strip, which a
+ * cases figure picks its examples with too, so the page has one way to pick one of several.
+ */
+export function PickButtons({
+  names,
+  picked,
+  onPick,
+}: {
+  names: readonly string[]
+  picked: number
+  onPick: (i: number) => void
+}) {
+  return names.map((name, i) => (
+    <button
+      key={name}
+      type="button"
+      aria-pressed={i === picked}
+      onClick={() => onPick(i)}
+      className={`cursor-pointer border px-2 py-1 font-mono text-tag ${i === picked ? 'border-ink bg-ink text-ground [&_code]:bg-transparent [&_code]:text-ground' : 'border-rule-strong text-ink hover:bg-raised'}`}
+    >
+      <Rich text={name} />
+    </button>
+  ))
+}
+
 /** The lens strip over a flow: one bordered button per lens, the picked one ink-filled. */
 export function LensPicker({
   flow,
@@ -89,17 +115,7 @@ export function LensPicker({
   if (!flow.named) return null
   return (
     <div data-lenses className="flex flex-wrap gap-1.5">
-      {flow.lenses.map((l, i) => (
-        <button
-          key={l.name}
-          type="button"
-          aria-pressed={i === picked}
-          onClick={() => onPick(i)}
-          className={`cursor-pointer border px-2 py-1 font-mono text-tag ${i === picked ? 'border-ink bg-ink text-ground [&_code]:bg-transparent [&_code]:text-ground' : 'border-rule-strong text-ink hover:bg-raised'}`}
-        >
-          <Rich text={l.name ?? ''} />
-        </button>
-      ))}
+      <PickButtons names={flow.lenses.map((l) => l.name ?? '')} picked={picked} onPick={onPick} />
     </div>
   )
 }

@@ -1,14 +1,27 @@
+import { languageAliasNames, languageNames } from '@shikijs/langs'
+import type { DataTable } from './csv.ts'
+import { isNumeric } from './csv.ts'
 import type { FlowGraph, FlowHop } from './flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from './flow.ts'
 import { GLOSSARY_FILE, proseOf, termsOf, usesOf, wordsOf } from './glossary.ts'
 import type { Problem } from './problems.ts'
 import { error, warning } from './problems.ts'
 import { markdownOf, markdownOfHeader, markdownOfPayload, markdownOfTable, refsIn } from './refs.ts'
-import type { Claim, Flow, FlowStep, Payload, Walkdown, WalkTable, Walkthrough } from './schema.ts'
+import type {
+  Claim,
+  Figure,
+  Flow,
+  FlowStep,
+  Payload,
+  Walkdown,
+  WalkTable,
+  Walkthrough,
+} from './schema.ts'
 import type { PayloadSources, Segment, Sources, YamlSource } from './source.ts'
 import { placeIn, placeOf } from './source.ts'
 import type { HunkRef } from './walk.ts'
 import {
+  annotationSets,
   everyClaim,
   flowOf,
   hunkRefsOf,
@@ -28,6 +41,8 @@ export interface Loaded {
   readonly payloadSources: PayloadSources
   readonly tables: ReadonlyMap<string, WalkTable>
   readonly tableSources: PayloadSources
+  /** Each data file a table names, by its path relative to the record folder. */
+  readonly data: ReadonlyMap<string, DataTable>
   /** `glossary.yaml` as parsed; null for a record without one. */
   readonly glossarySource: YamlSource | null
 }
@@ -64,6 +79,9 @@ export function structural(loaded: Loaded): Problem[] {
       if (problem !== null) problems.push(error(place(fields), problem))
     }
     problems.push(...snippets(claim, place))
+    problems.push(...annotations(claim, place))
+    problems.push(...textForms(claim, place, at === ''))
+    problems.push(...dataTables(claim, place, loaded.data))
     problems.push(...sections(claim, place))
   }
 
@@ -229,15 +247,11 @@ function flowClaims(claim: Claim): Set<string> {
 }
 
 /**
- * A snippet's annotations: on one hunk id, each over lines its slice keeps, and each naming one
- * of this claim's own supporting claims that nothing else on the page draws. An annotation's claim
- * is drawn beside the code in place of its row, as a flow's steps are.
+ * A snippet's annotations are on one hunk id, each over lines its slice keeps. Whose claims
+ * they name is checked with every other figure's annotations (`annotations`).
  */
 function snippets(claim: Claim, place: PlaceIn): Problem[] {
   const out: Problem[] = []
-  const own = new Set((claim.claims ?? []).map((c) => c.id))
-  const inFlow = flowClaims(claim)
-  const annotated = new Set<string>()
   for (const [b, block] of (claim.body ?? []).entries()) {
     if (typeof block === 'string' || block.type !== 'snippet' || block.annotations === undefined)
       continue
@@ -250,12 +264,15 @@ function snippets(claim: Claim, place: PlaceIn): Problem[] {
           'a snippet with `annotations` shows one hunk id, so each annotation’s lines are in it',
         ),
       )
+      continue
     }
     for (const [i, annotation] of block.annotations.entries()) {
       const range = parseRange(String(annotation.lines))
-      if (range === null || range.from > range.to) {
-        out.push(error(at('annotations', i, 'lines'), `${annotation.lines} runs backwards`))
-      } else if (only !== undefined && !keeps(parseHunkRef(only), range.from, range.to)) {
+      if (
+        range !== null &&
+        range.from <= range.to &&
+        !keeps(parseHunkRef(only), range.from, range.to)
+      ) {
         out.push(
           error(
             at('annotations', i, 'lines'),
@@ -263,16 +280,254 @@ function snippets(claim: Claim, place: PlaceIn): Problem[] {
           ),
         )
       }
-      const where = at('annotations', i, 'claim')
+    }
+  }
+  return out
+}
+
+/**
+ * Every figure's annotations: each over lines its text draws, and each naming one of this
+ * claim's own supporting claims that nothing else on the page draws. An annotation's claim is
+ * drawn beside the lines in place of its row, as a flow's steps are, so one claim is drawn
+ * beside one range, once. A snippet's lines are its hunk's, read with the repository
+ * (`coverage.ts`).
+ */
+function annotations(claim: Claim, place: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  const own = new Set((claim.claims ?? []).map((c) => c.id))
+  const inFlow = flowClaims(claim)
+  const annotated = new Set<string>()
+  for (const set of annotationSets(claim)) {
+    for (const [i, annotation] of set.annotations.entries()) {
+      const at = (field: string) => place([...set.fields, i, field])
+      const range = parseRange(String(annotation.lines))
+      if (range === null || range.from > range.to) {
+        out.push(error(at('lines'), `${annotation.lines} runs backwards`))
+      } else if (set.lines !== null && range.to > set.lines) {
+        out.push(
+          error(
+            at('lines'),
+            `the text draws ${set.lines} line${set.lines === 1 ? '' : 's'}; ${annotation.lines} is outside them`,
+          ),
+        )
+      }
       if (!own.has(annotation.claim)) {
-        out.push(error(where, `"${annotation.claim}" is not one of this claim's supporting claims`))
+        out.push(
+          error(at('claim'), `"${annotation.claim}" is not one of this claim's supporting claims`),
+        )
       } else if (inFlow.has(annotation.claim)) {
-        out.push(error(where, `"${annotation.claim}" is already in this claim's flow`))
+        out.push(error(at('claim'), `"${annotation.claim}" is already in this claim's flow`))
       } else if (annotated.has(annotation.claim)) {
-        out.push(error(where, `"${annotation.claim}" is already an annotation`))
+        out.push(error(at('claim'), `"${annotation.claim}" is already an annotation`))
       }
       annotated.add(annotation.claim)
     }
+  }
+  return out
+}
+
+const LANGUAGES: ReadonlySet<string> = new Set([...languageNames, ...languageAliasNames])
+
+/** A language `build` can colour, or a problem at the field naming one it cannot. */
+function langProblem(value: string | undefined, at: Place): Problem[] {
+  if (value === undefined || LANGUAGES.has(value)) return []
+  return [
+    error(
+      at,
+      `"${value}" is not a language shiki knows: name it as shiki does, \`sql\`, \`json\`, \`ruby\`, or leave \`lang\` out for plain text`,
+    ),
+  ]
+}
+
+type Place = ReturnType<PlaceIn>
+
+/**
+ * An excerpt is one text or a before and an after, never both, and its whitespace is shown
+ * only on one plain text, where nothing else is drawn over it.
+ */
+function excerptForm(e: Extract<Figure, { type: 'excerpt' }>, at: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  const pair = e.before !== undefined || e.after !== undefined
+  if (e.text !== undefined && pair) {
+    out.push(
+      error(
+        at(['text']),
+        'an excerpt is one `text`, or a `before` and an `after` drawn as a diff, never both',
+      ),
+    )
+  } else if (e.text === undefined && !pair) {
+    out.push(error(at([]), 'an excerpt has a `text`, or a `before` and an `after`'))
+  } else if (pair && (e.before === undefined || e.after === undefined)) {
+    const [has, lacks] =
+      e.before === undefined ? ['an `after`', 'a `before`'] : ['a `before`', 'an `after`']
+    out.push(
+      error(at([]), `an excerpt with ${has} has ${lacks} too: the two are drawn as one diff`),
+    )
+  }
+  const over = [
+    ...(pair ? ['a `before` and an `after`'] : []),
+    ...(e.lang === undefined ? [] : ['a `lang`']),
+    ...(e.annotations === undefined ? [] : ['`annotations`']),
+  ]
+  if (e.whitespace !== undefined && over.length > 0) {
+    out.push(
+      error(
+        at(['whitespace']),
+        `whitespace is shown on one plain text, and this excerpt has ${over.join(' and ')}: for two texts with their whitespace shown, use \`before-after\``,
+      ),
+    )
+  }
+  return [...out, ...langProblem(e.lang, at(['lang']))]
+}
+
+/** Each case named once, and each block's language one `build` can colour. */
+function casesForm(f: Extract<Figure, { type: 'cases' }>, at: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  const names = new Set<string>()
+  for (const [c, one] of f.cases.entries()) {
+    if (names.has(one.name)) {
+      out.push(error(at(['cases', c, 'name']), `"${one.name}" is already a case of this figure`))
+    }
+    names.add(one.name)
+    one.blocks.forEach((text, k) =>
+      out.push(...langProblem(text.lang, at(['cases', c, 'blocks', k, 'lang']))),
+    )
+  }
+  return out
+}
+
+/**
+ * A sketch outlines the whole change, so it sits on the top page, and each group links to
+ * the code it stands for, which is its claim's `code`.
+ */
+function sketchForm(
+  f: Extract<Figure, { type: 'sketch' }>,
+  claim: Claim,
+  top: boolean,
+  at: PlaceIn,
+): Problem[] {
+  const out: Problem[] = []
+  if (!top) {
+    out.push(
+      error(
+        at([]),
+        'a sketch outlines the whole change, so it goes in the root index.md’s body, not a supporting claim’s',
+      ),
+    )
+  }
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  for (const [i, annotation] of f.annotations.entries()) {
+    const group = byId.get(annotation.claim)
+    if (group === undefined || (group.code ?? []).length > 0) continue
+    out.push(
+      error(
+        at(['annotations', i, 'claim']),
+        `"${annotation.claim}" has no \`code\`: a sketch’s group links to the real code it stands for, so give its claim the hunk ids or source references`,
+      ),
+    )
+  }
+  return out
+}
+
+/** The text figures' forms: an excerpt's, a before-after's language, cases, a sketch. */
+function textForms(claim: Claim, place: PlaceIn, top: boolean): Problem[] {
+  const out: Problem[] = []
+  for (const [b, block] of (claim.body ?? []).entries()) {
+    if (typeof block === 'string') continue
+    const at: PlaceIn = (fields) => place(['body', b, ...fields])
+    if (block.type === 'excerpt') out.push(...excerptForm(block, at))
+    if (block.type === 'cases') out.push(...casesForm(block, at))
+    if (block.type === 'sketch') out.push(...sketchForm(block, claim, top, at))
+    if (block.type !== 'before-after') continue
+    out.push(...langProblem(block.lang, at(['lang'])))
+    if (block.lang !== undefined && block.whitespace !== undefined) {
+      out.push(
+        error(
+          at(['whitespace']),
+          'whitespace is shown on plain text: leave out `lang` or `whitespace`',
+        ),
+      )
+    }
+  }
+  return out
+}
+
+/**
+ * A table is written out or read from a data file, never both; a data file carries its
+ * one-line note, and only it does; and a chart is drawn from the file's numeric columns.
+ * A file the loader could not read is the loader's to name.
+ */
+function dataTables(claim: Claim, place: PlaceIn, data: ReadonlyMap<string, DataTable>): Problem[] {
+  const out: Problem[] = []
+  for (const [b, block] of (claim.body ?? []).entries()) {
+    if (typeof block === 'string' || block.type !== 'table') continue
+    const at: PlaceIn = (fields) => place(['body', b, ...fields])
+    out.push(...tableForm(block, at))
+    const table = block.data === undefined ? undefined : data.get(block.data)
+    if (table === undefined || block.data === undefined || block.chart === undefined) continue
+    out.push(...chartProblems(block.chart, block.data, table, at))
+  }
+  return out
+}
+
+/** A table's fields, as one written out or one read from a data file has them. */
+function tableForm(table: Extract<Figure, { type: 'table' }>, at: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  if (table.data === undefined) {
+    if (table.columns === undefined || table.rows === undefined) {
+      out.push(error(at([]), 'a table has its `columns` and `rows`, or reads them from `data`'))
+    }
+    for (const field of ['note', 'chart'] as const) {
+      if (table[field] !== undefined) {
+        out.push(error(at([field]), `only a table with \`data\` has a \`${field}\``))
+      }
+    }
+    return out
+  }
+  for (const field of ['columns', 'rows'] as const) {
+    if (table[field] !== undefined) {
+      out.push(
+        error(
+          at([field]),
+          `a table with \`data\` reads its ${field} from the file: leave this out`,
+        ),
+      )
+    }
+  }
+  if (table.note === undefined) {
+    out.push(
+      error(
+        at(['data']),
+        'a table with `data` has a `note`: one line saying what the file holds, and how it was sampled if it is a sample',
+      ),
+    )
+  } else if (table.note.includes('\n')) {
+    out.push(error(at(['note']), 'a note is one line'))
+  }
+  return out
+}
+
+/** A chart's series, each a numeric column of its file, once; and a line drawn linear. */
+function chartProblems(
+  chart: NonNullable<Extract<Figure, { type: 'table' }>['chart']>,
+  file: string,
+  table: DataTable,
+  at: PlaceIn,
+): Problem[] {
+  const out = chart.series.flatMap((name, i): Problem[] => {
+    const col = table.columns.indexOf(name)
+    const why =
+      col < 0
+        ? `"${name}" is not a heading of ${file}: its headings are ${table.columns.map((c) => `"${c}"`).join(', ')}`
+        : !isNumeric(table, col)
+          ? `"${name}" is not a column of numbers, so there is nothing to chart`
+          : chart.series.indexOf(name) < i
+            ? `"${name}" is already a series of this chart`
+            : null
+    return why === null ? [] : [error(at(['chart', 'series', i]), why)]
+  })
+  if (chart.kind === 'line' && chart.scale === 'log') {
+    out.push(error(at(['chart', 'scale']), 'a line is drawn linear: `scale` is for bars'))
   }
   return out
 }
@@ -298,13 +553,9 @@ function sections(claim: Claim, place: PlaceIn): Problem[] {
   })
 }
 
-/** The claims a claim's snippets annotate, drawn beside the code rather than as rows. */
+/** The claims a claim's figures annotate, drawn beside their lines rather than as rows. */
 function annotatedClaims(claim: Claim): string[] {
-  return (claim.body ?? []).flatMap((block) =>
-    typeof block === 'string' || block.type !== 'snippet'
-      ? []
-      : (block.annotations ?? []).map((n) => n.claim),
-  )
+  return annotationSets(claim).flatMap((set) => set.annotations.map((n) => n.claim))
 }
 
 /**

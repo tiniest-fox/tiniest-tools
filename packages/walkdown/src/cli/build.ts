@@ -8,7 +8,7 @@ import {
   readAssets,
   renderPage,
 } from '../html/page.ts'
-import { syntaxOf } from '../html/syntax.ts'
+import { syntaxOf, textSyntaxOf } from '../html/syntax.ts'
 import { asString, parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { formatReport } from '@tiniestfox/kit/report'
@@ -62,6 +62,8 @@ export function preparePage({
     tables: Object.fromEntries(checked.tables),
     files: [...new Set(code.hunks.map((h) => h.file))],
     syntax: syntaxOf(hunks),
+    data: Object.fromEntries(checked.data),
+    texts: textSyntaxOf(checked.record),
   }
   return { embedded, bundle }
 }

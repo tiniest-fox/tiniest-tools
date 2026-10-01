@@ -23,7 +23,7 @@ export function read(argv: string[]): void {
     code === null ? null : [...code.hunks, ...code.sources],
     Object.fromEntries(checked.payloads),
     undefined,
-    Object.fromEntries(checked.tables),
+    { tables: Object.fromEntries(checked.tables), data: Object.fromEntries(checked.data) },
   )
   // The view model is what the text and the page are both drawn from, so it is the data.
   console.log(asBoolean(flags['json']) ? json(view) : renderText(view))

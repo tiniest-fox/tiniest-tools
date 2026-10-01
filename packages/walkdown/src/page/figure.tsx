@@ -1,4 +1,7 @@
+import { useContext } from 'react'
 import type { Run, ShownText } from '../view/whitespace.ts'
+import { linesOf } from '../record/texts.ts'
+import { coloured, TextRuns } from './code.tsx'
 import type { SourceLine, Span } from './source.ts'
 import { hangOf, sourceLines } from './source.ts'
 
@@ -25,6 +28,8 @@ interface FigureSide {
   readonly text: string
   /** The side as `whitespace: shown` draws it, or null to draw it as source. */
   readonly shown: ShownText | null
+  /** Its syntax colour's key, for a figure with a `lang`; null to draw it as source. */
+  readonly colour: string | null
 }
 
 const LABEL: Readonly<Record<FigureSide['label'], string>> = {
@@ -137,6 +142,7 @@ export const bytesLabel = (shown: ShownText): string => `${shown.bytes} B`
 function Side({ side, index }: { side: FigureSide; index: number }) {
   // `sourceLines` splits the same way, so each line keeps its raw text for its indent.
   const raw = side.text.split('\n')
+  const colours = useContext(TextRuns)[side.colour ?? '']
   return (
     <>
       <div className={`flex min-w-0 flex-col gap-0.5 ${index > 0 ? 'mt-2.5 @xl:mt-0' : ''}`}>
@@ -150,13 +156,22 @@ function Side({ side, index }: { side: FigureSide; index: number }) {
         data-figure-side={side.label}
         className="min-w-0 self-stretch border border-rule-strong bg-ground py-2.5 font-mono text-code"
       >
-        {side.shown === null
-          ? sourceLines(side.text).map((line, i) => <Line key={i} line={line} raw={raw[i] ?? ''} />)
-          : side.shown.lines.map((runs, i) => (
-              <div key={i} className={`${BOX} min-h-[1.25rem] pl-2`}>
-                <ShownRuns runs={runs} side={side.label} />
+        {side.colour !== null
+          ? // A language colours the text as code, so its markdown-like marks are left as written.
+            linesOf(side.text).map((line, i) => (
+              <div key={i} className={`${BOX} min-h-[1lh]`} style={hang(line)}>
+                {coloured(line, colours?.[i], 0)}
               </div>
-            ))}
+            ))
+          : side.shown === null
+            ? sourceLines(side.text).map((line, i) => (
+                <Line key={i} line={line} raw={raw[i] ?? ''} />
+              ))
+            : side.shown.lines.map((runs, i) => (
+                <div key={i} className={`${BOX} min-h-[1.25rem] pl-2`}>
+                  <ShownRuns runs={runs} side={side.label} />
+                </div>
+              ))}
       </div>
     </>
   )

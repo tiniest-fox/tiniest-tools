@@ -1,4 +1,5 @@
 import type { Hunk } from '../git/resolve.ts'
+import type { DataTable } from './csv.ts'
 import type { Payload, Walkdown, WalkTable } from './schema.ts'
 import { FORMAT_VERSION } from './vocabulary.ts'
 import { isObject } from '@tiniestfox/kit/json'
@@ -35,6 +36,9 @@ export type Payloads = Readonly<Record<string, Payload>>
 /** Each table file a walkthrough names, by its path relative to the record folder. */
 export type Tables = Readonly<Record<string, WalkTable>>
 
+/** Each data file a table names, parsed, by its path relative to the record folder. */
+export type DataFiles = Readonly<Record<string, DataTable>>
+
 export interface Embedded {
   readonly record: Walkdown
   readonly hunks: readonly Hunk[]
@@ -48,7 +52,21 @@ export interface Embedded {
   readonly files?: readonly string[]
   /** Undefined in a page built before syntax colour, whose code draws in ink. */
   readonly syntax?: Syntax
+  /** Undefined in a page built before data tables, which has none. */
+  readonly data?: DataFiles
+  /**
+   * Syntax colour for each quoted text with a `lang`, by its key (`textKey`), as `syntax`
+   * colours a hunk. Undefined in a page built before it, whose texts draw in ink.
+   */
+  readonly texts?: Syntax
 }
+
+/**
+ * Where a quoted text sits, as its colour is keyed: the claim, the body block, and the text
+ * within the figure, `text`, `before`, `after`, or a case block's `cases.1.0`.
+ */
+export const textKey = (claim: string, block: number, part: string): string =>
+  `${claim}\n${block}\n${part}`
 
 const isRecord = (v: unknown): v is Walkdown =>
   isObject(v) &&
@@ -77,6 +95,15 @@ const isSyntax = (v: unknown): v is Syntax =>
   )
 
 const isPayloads = (v: unknown): v is Payloads => isObject(v) && Object.values(v).every(isPayload)
+const isData = (v: unknown): v is DataFiles =>
+  isObject(v) &&
+  Object.values(v).every(
+    (t) =>
+      isObject(t) &&
+      Array.isArray(t['columns']) &&
+      Array.isArray(t['rows']) &&
+      t['rows'].every((r) => Array.isArray(r) && r.every((c) => typeof c === 'string')),
+  )
 const isTables = (v: unknown): v is Tables => isObject(v) && Object.values(v).every(isTable)
 
 /**
@@ -87,12 +114,14 @@ const isTables = (v: unknown): v is Tables => isObject(v) && Object.values(v).ev
  */
 export function readEmbedded(raw: unknown): Embedded | null {
   if (!isObject(raw)) return null
-  const { record, hunks, payloads = {}, tables = {}, files, syntax } = raw
+  const { record, hunks, payloads = {}, tables = {}, files, syntax, data, texts } = raw
   if (!isRecord(record) || !Array.isArray(hunks) || !hunks.every(isHunk)) return null
   if (!isPayloads(payloads) || !isTables(tables)) return null
   if (files !== undefined && !(Array.isArray(files) && files.every((f) => typeof f === 'string')))
     return null
   if (syntax !== undefined && !isSyntax(syntax)) return null
+  if (data !== undefined && !isData(data)) return null
+  if (texts !== undefined && !isSyntax(texts)) return null
   return {
     record,
     hunks,
@@ -100,5 +129,7 @@ export function readEmbedded(raw: unknown): Embedded | null {
     tables,
     ...(files === undefined ? {} : { files }),
     ...(syntax === undefined ? {} : { syntax }),
+    ...(data === undefined ? {} : { data }),
+    ...(texts === undefined ? {} : { texts }),
   }
 }

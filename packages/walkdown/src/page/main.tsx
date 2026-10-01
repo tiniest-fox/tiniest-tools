@@ -3,7 +3,7 @@ import { isSealed } from '@tiniestfox/kit/ui/sealed'
 import { createRoot } from 'react-dom/client'
 import { EMBED_ID, EMBED_SEALED, type Embedded, readEmbedded } from '../record/embed.ts'
 import { buildView } from '../view/model.ts'
-import { SyntaxRuns } from './code.tsx'
+import { SyntaxRuns, TextRuns } from './code.tsx'
 import { MARK } from './mark.ts'
 import { WalkdownPage } from './page.tsx'
 
@@ -22,15 +22,17 @@ const NOT_A_RECORD = 'the record embedded in this page is not one this page read
 function mount(root: HTMLElement, embedded: Embedded): void {
   createRoot(root).render(
     <SyntaxRuns value={embedded.syntax ?? {}}>
-      <WalkdownPage
-        view={buildView(
-          embedded.record,
-          embedded.hunks,
-          embedded.payloads,
-          embedded.files,
-          embedded.tables,
-        )}
-      />
+      <TextRuns value={embedded.texts ?? {}}>
+        <WalkdownPage
+          view={buildView(
+            embedded.record,
+            embedded.hunks,
+            embedded.payloads,
+            embedded.files,
+            embedded,
+          )}
+        />
+      </TextRuns>
     </SyntaxRuns>,
   )
 }

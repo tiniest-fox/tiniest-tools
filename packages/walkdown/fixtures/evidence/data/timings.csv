@@ -1,0 +1,5 @@
+query,before_ms,after_ms,measured_on
+"Orders, dated: does page 2 exist",41870,241,production
+"Orders, dated: page of 20",8846,318,production
+"Orders, dated: exact count",3205,274,production
+Tickets priority: count,344,1.4,probe database

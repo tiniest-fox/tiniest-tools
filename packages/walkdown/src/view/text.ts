@@ -5,6 +5,8 @@ import type { ClaimKind } from '../record/schema.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type {
   BodyBlock,
+  DataView,
+  Drawn,
   FileChange,
   FileDir,
   FilesView,
@@ -15,12 +17,12 @@ import type {
   LensView,
   OutlineNode,
   Page,
-  Picture,
   PayloadView,
   Row,
   StageTable,
   Step,
   TermView,
+  TextBlock,
   View,
   WalkStep,
   WalkTableView,
@@ -299,7 +301,92 @@ function renderBlock(b: BodyBlock, md: Refs): string[] {
   if (b.kind === 'flow') return renderFlow(b.flow, md)
   if (b.kind === 'walkthrough') return renderWalk(b.walk, md)
   if (b.kind === 'snippet') return renderSnippet(b, md)
+  if (b.kind === 'excerpt') {
+    return [
+      ...textLines(b.block, 'Excerpt', md),
+      ...(b.how === null ? [] : hung('  how: ', md(b.how))),
+    ]
+  }
+  if (b.kind === 'cases') return renderCases(b, md)
+  if (b.kind === 'sketch') return renderSketch(b, md)
+  if (b.kind === 'data') return renderData(b.data, md)
   return renderFigure(b.figure, b.shown, md)
+}
+
+const SRC_WORD = { captured: 'as written', derived: 'derived' } as const
+
+/**
+ * A quoted text as the page draws it, its head and then its lines, numbered as an
+ * annotation counts them: the page draws no numbers, but an author annotating a diff needs
+ * them. A diff's lines are signed `−` and `+`. Each annotation's claim follows as its row,
+ * led by its lines, where the page draws it beside them.
+ */
+function textLines(t: TextBlock, name: string, md: Refs): string[] {
+  const n = t.annotations.length
+  const head = [
+    name,
+    ...(t.src === null ? [] : [SRC_WORD[t.src]]),
+    t.where,
+    ...(t.text.diff ? ['diff'] : []),
+    ...(n === 0 ? [] : [`annotated, ${count(n, 'annotation')} beside the text`]),
+  ].join(' · ')
+  const width = String(t.text.rows.length).length
+  const sign = { context: ' ', added: '+', removed: '−' } as const
+  return [
+    head,
+    ...t.text.rows.map((r, i) =>
+      `  ${String(i + 1).padStart(width)} ${t.text.diff ? `${sign[r.kind]} ` : ' '}${r.text}`.trimEnd(),
+    ),
+    ...t.annotations.flatMap((a) => nested(rowLines(a.row, `${a.tag ?? ''}  `, md))),
+  ]
+}
+
+/** Every case in the order written, the first being the one the page opens on. */
+function renderCases(b: Extract<BodyBlock, { kind: 'cases' }>, md: Refs): string[] {
+  return [
+    `Cases · ${count(b.cases.length, 'case')}, picked from buttons, the first open`,
+    ...(b.how === null ? [] : hung('  how: ', md(b.how))),
+    ...b.cases.flatMap((c, i) => [
+      `  case ${i + 1} · ${c.name}`,
+      ...c.blocks.flatMap((t) => nested(textLines(t, 'Text', md), '    ')),
+    ]),
+  ]
+}
+
+/** A sketch, with each group's claim and the code it links to. */
+function renderSketch(b: Extract<BodyBlock, { kind: 'sketch' }>, md: Refs): string[] {
+  const t = b.block
+  const width = String(t.text.rows.length).length
+  return [
+    `Sketch · ${t.where} · pseudo-code, ${count(t.annotations.length, 'group')} beside it`,
+    ...t.text.rows.map((r, i) => `  ${String(i + 1).padStart(width)}  ${r.text}`.trimEnd()),
+    ...t.annotations.flatMap((a, i) =>
+      nested(rowLines(a.row, `${a.tag ?? ''}  `, md)).concat(
+        (b.links[i] ?? []).map((ref) => `      → ${ref}`),
+      ),
+    ),
+  ]
+}
+
+/**
+ * A data table whole, every row, with its numbers right-aligned as GFM marks a column,
+ * and the chart drawn into it said in its head: the chart holds nothing the table does not.
+ */
+function renderData(d: DataView, md: Refs): string[] {
+  const chart =
+    d.chart === null
+      ? null
+      : `${d.chart.kind} chart of ${d.chart.series.map((i) => d.columns[i]?.name ?? '').join(', ')}${d.chart.kind === 'bar' ? `, ${d.chart.scale} scale` : `, per ${d.columns[0]?.name ?? 'row'}`}`
+  return [
+    ['Table', d.file, count(d.rows.length, 'row'), ...(chart === null ? [] : [chart])].join(' · '),
+    `  note: ${d.note}`,
+    ...nested([
+      `| ${d.columns.map((c) => c.name).join(' | ')} |`,
+      `|${d.columns.map((c) => (c.numeric ? '---:' : '---')).join('|')}|`,
+      ...d.rows.map((r) => `| ${r.map((c) => c.replaceAll('|', '\\|')).join(' | ')} |`),
+    ]),
+    ...(d.caption === null ? [] : hung('  ', md(d.caption))),
+  ]
 }
 
 /**
@@ -717,23 +804,24 @@ function shownLines(t: ShownText): string[] {
 const SHOWN = 'whitespace shown'
 
 /** A figure as the page draws it: each side's label and where-from line, then the text whole. */
-function renderFigure(f: Picture, shown: readonly ShownText[] | null, md: Refs): string[] {
+function renderFigure(f: Drawn, shown: readonly ShownText[] | null, md: Refs): string[] {
   if (f.type === 'excerpt') {
     const text = shown?.[0]
     const out = [
       `Excerpt · ${f.src === 'derived' ? 'derived' : 'as written'} · ${f.where}${text === undefined ? '' : ` · ${SHOWN} · ${text.bytes} B`}`,
     ]
     if (f.how !== undefined) out.push(...hung('  how: ', md(f.how)))
-    return [...out, ...(text === undefined ? indent(f.text.trimEnd()) : shownLines(text))]
+    return [...out, ...(text === undefined ? indent((f.text ?? '').trimEnd()) : shownLines(text))]
   }
   if (f.type === 'table') {
+    const columns = f.columns ?? []
     return [
       'Table',
       ...nested([
-        `| ${f.columns.join(' | ')} |`,
-        `|${f.columns.map(() => '---').join('|')}|`,
+        `| ${columns.join(' | ')} |`,
+        `|${columns.map(() => '---').join('|')}|`,
         // A cell's own line breaks would end its row, so they are written as GFM writes them.
-        ...f.rows.map(
+        ...(f.rows ?? []).map(
           (r) => `| ${r.map((c) => md(c).trimEnd().replaceAll('\n', '<br>')).join(' | ')} |`,
         ),
       ]),
@@ -784,7 +872,7 @@ const srcOf = (src: string): string => (src.startsWith('data:') ? 'embedded' : s
  * its shots by label and alt. A shot's caption is drawn only once the shot is opened full
  * screen, so it is printed after `opened:`.
  */
-function renderGallery(f: Extract<Picture, { type: 'gallery' }>, md: Refs): string[] {
+function renderGallery(f: Extract<Drawn, { type: 'gallery' }>, md: Refs): string[] {
   const shots = f.groups.reduce((n, g) => n + g.shots.length, 0)
   return [
     `Gallery · ${count(f.groups.length, 'group')} · ${count(shots, 'shot')}`,
