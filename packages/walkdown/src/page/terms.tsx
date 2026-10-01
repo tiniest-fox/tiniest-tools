@@ -1,7 +1,7 @@
 import { Children, createContext, use, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { Terms } from '../record/glossary.ts'
+import type { Terms } from '@tiniestfox/kit/glossary'
 import type { TermView } from '../view/model.ts'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 

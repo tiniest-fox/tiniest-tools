@@ -6,7 +6,8 @@ import type { DataFiles, Payloads, Tables } from '../record/embed.ts'
 import { textKey } from '../record/embed.ts'
 import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from '../record/flow.ts'
-import { proseOf, termsOf, usesOf } from '../record/glossary.ts'
+import { termsOf } from '@tiniestfox/kit/glossary'
+import { proseOf, usesOf } from '../record/glossary.ts'
 import type {
   Claim,
   ClaimKind,

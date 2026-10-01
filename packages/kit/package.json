@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "What every tiniestfox tool shares: its command line, argv, errors, package root, skill install, browser launch, publishing and sealing, the design language its UI is drawn in, and the configs it is checked by.",
+  "description": "What every tiniestfox tool shares: its command line, argv, errors, package root, skill install, browser launch, publishing and sealing, a glossary's matcher, markdown's figure fences, the design language its UI is drawn in, and the configs it is checked by.",
   "license": "MIT",
   "engines": {
     "node": ">=22.18"
@@ -20,6 +20,8 @@
     "./browser": "./src/browser.ts",
     "./cli": "./src/cli.ts",
     "./git": "./src/git.ts",
+    "./glossary": "./src/glossary.ts",
+    "./fences": "./src/fences.ts",
     "./seal": "./src/seal.ts",
     "./publish/naming": "./src/publish/naming.ts",
     "./publish/r2": "./src/publish/r2.ts",

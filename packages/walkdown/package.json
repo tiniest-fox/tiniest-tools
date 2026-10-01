@@ -41,8 +41,8 @@
     "@shikijs/langs": "^4.4.3",
     "@shikijs/themes": "^4.4.3",
     "playwright": "catalog:",
-    "yaml": "^2.8.0",
-    "zod": "^4.1.0"
+    "yaml": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",
@@ -51,7 +51,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "esbuild": "^0.28.2",
+    "esbuild": "catalog:",
     "knip": "catalog:",
     "lucide-react": "catalog:",
     "oxfmt": "catalog:",
@@ -59,8 +59,8 @@
     "oxlint-tsgolint": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1",
+    "react-markdown": "catalog:",
+    "remark-gfm": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:"
   }

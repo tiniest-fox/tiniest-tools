@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { it } from 'node:test'
+import { checkExperiment } from '../src/experiment/check.ts'
+import { EXPERIMENT, GOLD, repoWith } from './support.ts'
+
+const check = (files: Record<string, string>) => {
+  const root = repoWith(files)
+  return checkExperiment(path.join(root, '.experiments/mite'), 'mite')
+}
+
+it('reads the sample experiment with nothing to say but the empty phase', () => {
+  const { view, problems } = check(EXPERIMENT)
+  assert.deepEqual(problems, [])
+  assert.equal(view.phases.at(0)?.record, 'take-1')
+  assert.equal(view.phases.at(0)?.takes.at(0)?.exhibits.at(0)?.format, 'csv')
+  assert.equal(view.phases.at(0)?.takes.at(0)?.lenses['stories.csv']?.at(0)?.sort?.dir, 'desc')
+})
+
+it('names every problem by file, and keeps reading past each', () => {
+  const { view, problems } = check({
+    ...EXPERIMENT,
+    'mite/label/phase.yaml': 'title: Label\nrecord: take-9\nextra: 1\n',
+    'mite/label/take-1/take.yaml': 'reads: [score/none]\n',
+    'mite/label/take-1/note.md': '',
+    'mite/label/take-1/lenses.yaml':
+      'stories.csv:\n  - {id: a, name: A, where: [{col: readres, op: gt, value: 1}]}\n  - {id: a, name: B, where: [{col: readers, op: eq}]}\nother.csv: []\n',
+    'mite/glossary.yaml':
+      '- {term: story, definition: x}\n- {term: tale, aliases: [Story], definition: y}\n',
+    'mite/stray/phase.yaml': 'title: Stray\n',
+  })
+  const said = problems.map((p) => `${p.level} ${p.where ?? ''} ${p.message}`)
+  const has = (re: RegExp): void =>
+    assert.ok(
+      said.some((s) => re.test(s)),
+      `${re} in\n${said.join('\n')}`,
+    )
+  has(/^error mite\/label\/phase.yaml .*extra/)
+  has(/^warning mite\/stray .*not in experiment.yaml/)
+  has(/^error mite\/label\/take-1\/take.yaml reads: no take "score\/none"/)
+  has(/^error mite\/label\/take-1\/lenses.yaml .*compares against a value/)
+  has(/^error mite\/glossary.yaml "Story" is claimed/)
+  // The phase file failed, so its record is not read; the take note beside it still is.
+  assert.equal(view.phases.at(0)?.takes.at(0)?.note, '')
+})
+
+it('warns about a lens naming a column its exhibit lacks, and an exhibit the run did not file', () => {
+  const { problems } = check({
+    ...EXPERIMENT,
+    'mite/label/take-1/lenses.yaml':
+      'stories.csv:\n  - {id: a, name: A, where: [{col: readres, op: gt, value: 1}]}\nother.csv: []\n',
+  })
+  assert.deepEqual(
+    problems.map((p) => [p.level, p.message]),
+    [
+      ['warning', 'other.csv: the latest run filed no such exhibit'],
+      ['warning', 'stories.csv: lens a names column "readres", which the file does not have'],
+    ],
+  )
+})
+
+it('says a run with no finish recorded is one, never that it is running', () => {
+  const { problems } = check({
+    ...EXPERIMENT,
+    'mite/label/take-1/runs/2/run.json':
+      '{"command":"x","commit":null,"dirty":null,"started":"2026-10-01T11:00:00Z"}',
+  })
+  assert.deepEqual(
+    problems.map((p) => [p.level, p.where, p.message]),
+    [['note', 'mite/label/take-1/runs/2', 'no finish recorded: killed, or still running']],
+  )
+})
+
+it('reads a gold set and its join with nothing to say, and warns about a join it cannot make', () => {
+  assert.deepEqual(check(GOLD).problems, [])
+  const { problems } = check({
+    ...GOLD,
+    'mite/label/take-1/gold.yaml':
+      'joins:\n  stories.csv: {gold: label/gold-1, answer: verdit}\n  other.csv: {gold: label/none}\n',
+    'mite/label/gold-1/exhibits/gold.csv': 'story,label\nsleep,yes\n',
+  })
+  assert.deepEqual(
+    problems.map((p) => [p.level, p.where, p.message]),
+    [
+      ['warning', 'mite/label/take-1/gold.yaml', 'other.csv: the latest run filed no such exhibit'],
+      [
+        'warning',
+        'mite/label/take-1/gold.yaml',
+        'other.csv: no take "label/none", so its rows are not joined to gold',
+      ],
+      ['warning', 'mite/label/gold-1/gold.yaml', 'gold.csv: a gold set needs a "split" column'],
+      [
+        'warning',
+        'mite/label/take-1/gold.yaml',
+        'stories.csv: answer "verdit" names a column the file does not have',
+      ],
+    ],
+  )
+})
+
+it('refuses a gold.yaml with a key and no exhibit', () => {
+  const { problems } = check({ ...GOLD, 'mite/label/gold-1/gold.yaml': 'key: story\n' })
+  assert.deepEqual(
+    problems.map((p) => [p.level, p.message]),
+    [
+      ['error', 'a take that files a gold set names both its exhibit (files) and its key column'],
+      [
+        'warning',
+        'stories.csv: label/gold-1 files no gold set (its gold.yaml has no files and key)',
+      ],
+    ],
+  )
+})

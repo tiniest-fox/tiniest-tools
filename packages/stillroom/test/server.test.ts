@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict'
+import type { AddressInfo } from 'node:net'
+import path from 'node:path'
+import { after, before, describe, it } from 'node:test'
+import { PAGE_DIST } from '../src/lib/paths.ts'
+import { createServer } from '../src/serve/server.ts'
+import { EXPERIMENT, GOLD, repoWith, snapshot } from './support.ts'
+
+describe('open', () => {
+  const root = repoWith(EXPERIMENT)
+  const dir = path.join(root, '.experiments/mite')
+  const server = createServer({ dir, name: 'mite', pageDir: PAGE_DIST })
+  let base = ''
+  before(async () => {
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const address: AddressInfo | string | null = server.address()
+    base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
+  })
+  after(() => server.close())
+
+  const json = async (url: string): Promise<unknown> => (await fetch(base + url)).json()
+
+  it('changes nothing: every route only reads, and a write is refused', async () => {
+    const was = snapshot(root)
+    const routes = [
+      '/',
+      '/page.js',
+      '/page.css',
+      '/api/experiment',
+      '/api/rows?take=label/take-1&exhibit=stories.csv',
+      '/api/rows?take=label/take-1&exhibit=stories.csv&lens=big&offset=1',
+      '/api/rows?take=label/take-1&exhibit=../take.yaml',
+      '/api/output?take=label/take-1&run=1',
+      '/api/output?take=../../x&run=1',
+      '/nothing',
+    ]
+    const statuses = await Promise.all(routes.map(async (r) => (await fetch(base + r)).status))
+    assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 404, 200, 400, 404])
+    const writes = await Promise.all(
+      ['POST', 'PUT', 'PATCH', 'DELETE'].map(async (method) => {
+        const res = await fetch(`${base}/api/experiment`, { method })
+        return res.status
+      }),
+    )
+    assert.deepEqual(writes, [405, 405, 405, 405])
+    assert.deepEqual(snapshot(root), was)
+  })
+
+  it('sends the experiment as the page draws it', async () => {
+    const x = await json('/api/experiment')
+    assert.ok(typeof x === 'object' && x !== null && 'title' in x && 'problems' in x)
+    assert.equal(x.title, 'Reader interest')
+    assert.equal(x.problems, 0)
+  })
+
+  it('applies a lens over every row, and says how many match of how many', async () => {
+    const all = await json('/api/rows?take=label/take-1&exhibit=stories.csv')
+    assert.deepEqual(all, {
+      columns: ['story', 'readers', 'note'],
+      rows: [
+        ['sleep', '5', 'two\nlines'],
+        ['food', '1', ''],
+        ['play', '3', 'has "quotes"'],
+      ],
+      offset: 0,
+      matched: 3,
+      total: 3,
+      skipped: 0,
+      gold: null,
+      marks: null,
+    })
+    const big = await json('/api/rows?take=label/take-1&exhibit=stories.csv&lens=big')
+    assert.ok(typeof big === 'object' && big !== null && 'rows' in big && 'matched' in big)
+    assert.equal(big.matched, 2)
+    assert.deepEqual(big.rows, [
+      ['sleep', '5', 'two\nlines'],
+      ['play', '3', 'has "quotes"'],
+    ])
+    assert.equal(
+      (await fetch(`${base}/api/rows?take=label/take-1&exhibit=stories.csv&lens=nope`)).status,
+      404,
+    )
+  })
+
+  it("serves a run's stdout as text", async () => {
+    assert.equal(
+      await (await fetch(`${base}/api/output?take=label/take-1&run=1`)).text(),
+      'label\n',
+    )
+  })
+})
+
+describe('open, over a gold set and inputs', () => {
+  const root = repoWith(GOLD)
+  const dir = path.join(root, '.experiments/mite')
+  const server = createServer({ dir, name: 'mite', pageDir: PAGE_DIST })
+  let base = ''
+  before(async () => {
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const address: AddressInfo | string | null = server.address()
+    base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
+  })
+  after(() => server.close())
+
+  const rows = async (q: string): Promise<Record<string, unknown>> => {
+    const body: unknown = await (await fetch(`${base}/api/rows?take=label/take-1&${q}`)).json()
+    assert.ok(typeof body === 'object' && body !== null)
+    return Object.fromEntries(Object.entries(body))
+  }
+
+  it('changes nothing across every new route', async () => {
+    const was = snapshot(root)
+    const routes = [
+      '/api/rows?take=label/take-1&exhibit=stories.csv&gold=tune',
+      '/api/rows?take=label/take-1&exhibit=stories.csv&lens=big&gold=unlabelled',
+      '/api/rows?take=label/gold-1&exhibit=gold.csv&gold=holdout',
+      '/api/rows?take=label/take-1&exhibit=stories.csv&gold=nope',
+      '/api/rows?take=label/take-1&input=labels.csv',
+      '/api/rows?take=label/take-1&input=../gold.yaml',
+      '/api/input?take=label/take-1&input=prompt.json',
+      '/api/input?take=label/take-1&input=../take.yaml',
+    ]
+    const statuses = await Promise.all(routes.map(async (r) => (await fetch(base + r)).status))
+    assert.deepEqual(statuses, [200, 200, 200, 400, 200, 404, 200, 404])
+    assert.deepEqual(snapshot(root), was)
+  })
+
+  it('counts every gold filter over every row, and marks each row with its label', async () => {
+    const all = await rows('exhibit=stories.csv')
+    assert.deepEqual(all['gold'], {
+      tune: 2,
+      holdout: 1,
+      disagrees: 1,
+      unlabelled: 1,
+      compares: true,
+    })
+    assert.deepEqual(all['marks'], [
+      { split: 'tune', label: 'yes', reason: 'obvious', agrees: true },
+      { split: 'holdout', label: 'no', reason: null, agrees: false },
+      null,
+      // No answer is not a disagreement.
+      { split: 'tune', label: 'no', reason: 'quiet', agrees: null },
+    ])
+    const off = await rows('exhibit=stories.csv&gold=disagrees')
+    assert.equal(off['matched'], 1)
+    assert.deepEqual(off['rows'], [['food', '1', 'yes']])
+  })
+
+  it('applies the lens first, then the gold filter, and counts what passes both', async () => {
+    const big = await rows('exhibit=stories.csv&lens=big')
+    assert.deepEqual(big['gold'], {
+      tune: 1,
+      holdout: 0,
+      disagrees: 0,
+      unlabelled: 1,
+      compares: true,
+    })
+    const both = await rows('exhibit=stories.csv&lens=big&gold=tune')
+    assert.equal(both['matched'], 1)
+    assert.equal(both['total'], 4)
+    assert.deepEqual(both['rows'], [['sleep', '5', 'yes']])
+  })
+
+  it("marks the gold take's own exhibit by split, with nothing to compare", async () => {
+    const body: unknown = await (
+      await fetch(`${base}/api/rows?take=label/gold-1&exhibit=gold.csv`)
+    ).json()
+    assert.ok(typeof body === 'object' && body !== null && 'gold' in body)
+    assert.deepEqual(body.gold, {
+      tune: 2,
+      holdout: 1,
+      disagrees: 0,
+      unlabelled: 0,
+      compares: false,
+    })
+  })
+
+  it('serves an input as a table when it is CSV, and as text otherwise', async () => {
+    const table = await rows('input=labels.csv')
+    assert.deepEqual(table['rows'], [['sleep', 'asked']])
+    assert.equal(table['gold'], null)
+    assert.equal(
+      await (await fetch(`${base}/api/input?take=label/take-1&input=prompt.json`)).text(),
+      '{"template": "{{story}}"}\n',
+    )
+  })
+})
