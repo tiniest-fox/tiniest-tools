@@ -197,6 +197,10 @@ it was compared with. Choose with the tuning split; report the hold-out separate
 
 ## Commands
 
+When `stillroom` is not on PATH, do not install it yourself: ask the person to run
+`./scripts/install.sh <a directory on PATH>` from `packages/stillroom` in a tiniestfox
+checkout, which puts one `stillroom` command on the machine for every repository.
+
 - `stillroom take <experiment>/<phase>/<take> [--from <take>] [--trial]` — start a take. It
   copies the phase's newest take (or `--from`, a take in this phase or `<phase>/<take>`):
   code, `inputs/`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml`, never the note,
