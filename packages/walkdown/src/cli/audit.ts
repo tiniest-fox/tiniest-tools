@@ -64,7 +64,7 @@ export async function audit(argv: string[]): Promise<void> {
   const embedded = buildPage({ record, repo, out: html })
   const audited = await auditPage(
     html,
-    buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files, embedded.tables),
+    buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files, embedded),
     path.resolve(out),
   )
   if (asBoolean(flags['json'])) {

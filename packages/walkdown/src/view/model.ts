@@ -1,22 +1,31 @@
 import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
-import type { Payloads, Tables } from '../record/embed.ts'
+import type { DataTable } from '../record/csv.ts'
+import { isNumeric, placesOf } from '../record/csv.ts'
+import type { DataFiles, Payloads, Tables } from '../record/embed.ts'
+import { textKey } from '../record/embed.ts'
 import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from '../record/flow.ts'
 import { proseOf, termsOf, usesOf } from '../record/glossary.ts'
 import type {
   Claim,
   ClaimKind,
+  Excerpt,
   Figure,
   Flow,
-  Snippet,
+  Table,
+  TextAnnotation,
   Walkdown,
   WalkTable,
   Walkthrough,
 } from '../record/schema.ts'
+import type { TextRow } from '../record/texts.ts'
+import { plainRows } from '../record/texts.ts'
 import { CHANGE_WORD, CLAIM_KINDS } from '../record/vocabulary.ts'
 import {
+  annotationSets,
   everyClaim,
+  excerptRows,
   flowOf,
   hunkRefsOf,
   isLeaf,
@@ -196,6 +205,9 @@ export type Preview =
  */
 export type Picture = Exclude<Figure, { type: 'flow' | 'walkthrough' | 'snippet' }>
 
+/** A figure a body draws as the record holds it: cases and a sketch are resolved, as a snippet is. */
+export type Drawn = Exclude<Picture, { type: 'cases' | 'sketch' }>
+
 /** What a preview is called: its figure's type, `flow` or `code`. */
 export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figure.type : p.type)
 
@@ -206,6 +218,8 @@ export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figu
 const LEAD_RANK: readonly string[] = [
   'flow',
   'walkthrough',
+  'sketch',
+  'cases',
   'before-after',
   'shift',
   'code',
@@ -631,14 +645,69 @@ export function narrowedBy(walk: WalkView, path: readonly string[]): ReadonlyMap
   return out
 }
 
-/** A snippet's annotation: the lines it is about, and the claim drawn beside them. */
+/** An annotation: the lines it is about, and the claim drawn beside them. */
 export interface Annotation {
-  /** The hunk's printed lines, as the record names them. */
+  /** A hunk's printed lines, or a text's drawn lines, as the record names them. */
   readonly from: number
   readonly to: number
-  /** `L91–92`, over those lines as the file numbers them. Null before the hunk is read. */
+  /**
+   * `L91–92`, over a snippet's lines as the file numbers them, or a text's as it is drawn.
+   * Null before a snippet's hunk is read.
+   */
   readonly tag: string | null
   readonly row: Row
+}
+
+/**
+ * A quoted text as the page draws it: one text whole, or a before and an after as one diff,
+ * with the keys its syntax colour is found by in a built page (`textKey`): a removed line's
+ * under `before`, every other line's under `after`.
+ */
+export interface TextView {
+  readonly rows: readonly TextRow[]
+  readonly diff: boolean
+  readonly before: string | null
+  readonly after: string
+}
+
+/** An excerpt's, a case block's or a sketch's text, with its head and the claims beside it. */
+export interface TextBlock {
+  /** Null for a sketch, which is neither captured nor derived but written. */
+  readonly src: 'captured' | 'derived' | null
+  /** Where it came from, or what a sketch outlines: drawn in the head. */
+  readonly where: string
+  readonly text: TextView
+  /** In the order of their lines. */
+  readonly annotations: readonly Annotation[]
+}
+
+/** A column of a data table: its heading, and how its cells are set. */
+export interface DataColumn {
+  readonly name: string
+  /** A column of numbers, set flush right with its decimal points lined up. */
+  readonly numeric: boolean
+}
+
+/** A chart drawn into a data table, its series by column. */
+export interface ChartView {
+  readonly kind: 'bar' | 'line'
+  /** Indexes into the table's columns, in the order written: the first blue, the second amber. */
+  readonly series: readonly number[]
+  readonly scale: 'linear' | 'log'
+}
+
+/** A table read from a data file: its rows as the page sets them, and the chart drawn into it. */
+export interface DataView {
+  /** The file, relative to the record folder. */
+  readonly file: string
+  readonly note: string
+  readonly columns: readonly DataColumn[]
+  /** Each cell as the page sets it: a number padded to its column's decimal places. */
+  readonly rows: readonly (readonly string[])[]
+  /** Each cell as a number, for a chart; null for a cell that is not one. */
+  readonly values: readonly (readonly (number | null)[])[]
+  readonly chart: ChartView | null
+  readonly caption: string | null
 }
 
 /**
@@ -658,12 +727,36 @@ export type BodyBlock =
     }
   | {
       readonly kind: 'figure'
-      readonly figure: Picture
+      readonly figure: Drawn
       /** An excerpt's one text, or a before-after's before then after. Null when not shown. */
       readonly shown: readonly ShownText[] | null
+      /**
+       * A before-after's sides' syntax keys (`textKey`), before then after, when it has a
+       * `lang`; null when it is drawn in ink.
+       */
+      readonly colour: readonly [string, string] | null
     }
   | { readonly kind: 'flow'; readonly flow: FlowView }
   | { readonly kind: 'walkthrough'; readonly walk: WalkView }
+  | {
+      /** An excerpt with a language, annotations or a before and an after: the rest are figures. */
+      readonly kind: 'excerpt'
+      readonly block: TextBlock
+      readonly how: string | null
+    }
+  | {
+      readonly kind: 'cases'
+      /** In the order written; the first is picked when the page opens. */
+      readonly cases: readonly { readonly name: string; readonly blocks: readonly TextBlock[] }[]
+      readonly how: string | null
+    }
+  | {
+      readonly kind: 'sketch'
+      readonly block: TextBlock
+      /** Each annotation's claim's code, drawn under its row as links to its page. */
+      readonly links: readonly (readonly string[])[]
+    }
+  | { readonly kind: 'data'; readonly data: DataView }
 
 /** A heading over some of a page's rows: drawn before the row `first`, and the rows after it. */
 export interface SectionView {
@@ -859,6 +952,8 @@ interface Build {
   readonly payloads: Payloads
   /** The table files the walkthroughs name, by path. */
   readonly tables: Tables
+  /** The data files the tables name, by path. */
+  readonly data: DataFiles
   readonly pages: Page[]
   /**
    * Each claim's row and flow, worked out once: a row's preview draws its claim's flow,
@@ -869,10 +964,16 @@ interface Build {
   readonly walks: WeakMap<Claim, WalkView | null>
 }
 
+/** The files beside a record the view reads: walkthroughs' tables, and tables' data. */
+export interface Attached {
+  readonly tables?: Tables | undefined
+  readonly data?: DataFiles | undefined
+}
+
 /**
  * The view of a checked record, with its hunk refs resolved against `hunks` when given,
  * its flows' payload files read from `payloads`, and its walkthroughs' table files from
- * `tables`. `changed` is every file the diff changed, for a caller whose `hunks` are only
+ * `tables`, and its tables' data files from `data`. `changed` is every file the diff changed, for a caller whose `hunks` are only
  * those the record names, as a built page's are; left out, the files are the ones `hunks`
  * of the diff touch, a source file being one no diff changed.
  */
@@ -881,12 +982,13 @@ export function buildView(
   hunks: readonly Hunk[] | null,
   payloads: Payloads,
   changed?: readonly string[],
-  tables: Tables = {},
+  { tables = {}, data = {} }: Attached = {},
 ): View {
   const build: Build = {
     hunks: hunks === null ? null : indexHunks(hunks),
     payloads,
     tables,
+    data,
     pages: [],
     rows: new WeakMap(),
     flows: new WeakMap(),
@@ -1146,6 +1248,7 @@ function previewOf(b: Build, claim: Claim): Preview[] {
       const walk = walkView(b, claim)
       return walk === null ? [] : [{ type: 'walkthrough', walk }]
     }
+    if (block.type === 'table') return [{ type: 'figure', figure: tableOf(b, block), shown: null }]
     if (block.type !== 'flow') return [{ type: 'figure', figure: block, shown: shownOf(block) }]
     const flow = flowView(b, claim)
     return flow === null ? [] : [{ type: 'flow', flow }]
@@ -1488,16 +1591,14 @@ function tableView(file: string, table: WalkTable): WalkTableView {
   }
 }
 
-type SnippetAnnotation = NonNullable<Snippet['annotations']>[number]
-
 /**
- * A snippet's annotations in the order of their lines, whatever order they were written in: a
- * reader goes down the code, so rows drawn out of that order point up and down it. The sort is
+ * Annotations in the order of their lines, whatever order they were written in: a reader
+ * goes down the lines, so rows drawn out of that order point up and down them. The sort is
  * stable, so annotations on the same lines keep the order written, and one whose lines do not
  * parse, which nothing draws, goes last rather than moving the reading order of the rest.
  */
-function inLineOrder(snippet: Snippet): SnippetAnnotation[] {
-  const keyed = (snippet.annotations ?? []).map((n) => ({ n, range: parseRange(String(n.lines)) }))
+function inLineOrder<A extends { readonly lines: number | string }>(written: readonly A[]): A[] {
+  const keyed = written.map((n) => ({ n, range: parseRange(String(n.lines)) }))
   keyed.sort((a, b) =>
     a.range === null || b.range === null
       ? Number(a.range === null) - Number(b.range === null)
@@ -1507,35 +1608,196 @@ function inLineOrder(snippet: Snippet): SnippetAnnotation[] {
 }
 
 /**
- * The claims a snippet's annotations name, in the order of their lines: drawn beside the code, so
- * not again as rows. Annotations naming no supporting claim are dropped, for a record nothing
- * checked.
+ * The claims a claim's figures annotate, figure by figure and each in the order of its lines:
+ * drawn beside the lines, so not again as rows. Every case's claims count, picked or not.
+ * Annotations naming no supporting claim are dropped, for a record nothing checked.
  */
 function annotatedIn(claim: Claim): string[] {
   const own = new Set((claim.claims ?? []).map((c) => c.id))
-  return (claim.body ?? []).flatMap((block) =>
-    typeof block === 'string' || block.type !== 'snippet'
-      ? []
-      : inLineOrder(block).flatMap((n) => (own.has(n.claim) ? [n.claim] : [])),
+  return annotationSets(claim).flatMap((set) =>
+    inLineOrder(set.annotations).flatMap((n) => (own.has(n.claim) ? [n.claim] : [])),
   )
 }
 
-function snippetBlock(b: Build, claim: Claim, snippet: Snippet): BodyBlock {
-  const code = snippet.code.map((r) => fold(b, r))
-  const lines = code.length === 1 ? linesOf(code[0] ?? { state: 'unread', ref: '' }) : []
+/** Annotations as rows beside their lines, tagged by `tagOf`, those naming nothing dropped. */
+function annotationsOf(
+  b: Build,
+  claim: Claim,
+  written: readonly { readonly lines: number | string; readonly claim: string }[],
+  tagOf: (from: number, to: number) => string | null,
+): Annotation[] {
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  const annotations = inLineOrder(snippet).flatMap((annotation): Annotation[] => {
+  return inLineOrder(written).flatMap((annotation): Annotation[] => {
     const c = byId.get(annotation.claim)
     const range = parseRange(String(annotation.lines))
     if (c === undefined || range === null) return []
-    const over = lines.filter((l) => l.at >= range.from && l.at <= range.to)
-    return [{ ...range, tag: lineTag(over), row: rowOf(b, c) }]
+    return [{ ...range, tag: tagOf(range.from, range.to), row: rowOf(b, c) }]
   })
+}
+
+function snippetBlock(
+  b: Build,
+  claim: Claim,
+  snippet: Extract<Figure, { type: 'snippet' }>,
+): BodyBlock {
+  const code = snippet.code.map((r) => fold(b, r))
+  const lines = code.length === 1 ? linesOf(code[0] ?? { state: 'unread', ref: '' }) : []
+  const annotations = annotationsOf(b, claim, snippet.annotations ?? [], (from, to) =>
+    lineTag(lines.filter((l) => l.at >= from && l.at <= to)),
+  )
   return { kind: 'snippet', code, annotations }
 }
 
-function shownOf(figure: Picture): readonly ShownText[] | null {
-  if (figure.type === 'excerpt' && figure.whitespace === 'shown') return [showText(figure.text)]
+/** A text's tag: the lines as the text draws them, `L3–5`. */
+const textTag = (from: number, to: number): string => (from === to ? `L${from}` : `L${from}–${to}`)
+
+/** A quoted text, where it sits and what it is drawn from, before its claims are resolved. */
+interface Quoted {
+  readonly src: TextBlock['src']
+  readonly where: string
+  readonly rows: readonly TextRow[]
+  /** Its colour's key within the figure, for one text: `text`, or a case block's `cases.1.0`. */
+  readonly part: string
+  readonly annotations: readonly TextAnnotation[] | undefined
+}
+
+/** A quoted text and the claims beside it. `at` is its figure's place in the body. */
+function textBlock(b: Build, claim: Claim, at: number, q: Quoted): TextBlock {
+  const diff = q.rows.some((r) => r.kind !== 'context')
+  return {
+    src: q.src,
+    where: q.where,
+    text: {
+      rows: q.rows,
+      diff,
+      before: diff ? textKey(claim.id, at, 'before') : null,
+      after: textKey(claim.id, at, diff ? 'after' : q.part),
+    },
+    annotations: annotationsOf(b, claim, q.annotations ?? [], textTag),
+  }
+}
+
+/**
+ * An excerpt the page draws as an annotated text: one with a language, annotations, or a
+ * before and an after. A plain one, or one with its whitespace shown, stays a figure, drawn
+ * as it always was. Null for one that stays a figure.
+ */
+function excerptBlock(b: Build, claim: Claim, at: number, e: Excerpt): BodyBlock | null {
+  const pair = e.text === undefined
+  if (e.whitespace === 'shown' || (!pair && e.lang === undefined && e.annotations === undefined)) {
+    return null
+  }
+  return {
+    kind: 'excerpt',
+    block: textBlock(b, claim, at, {
+      src: e.src,
+      where: e.where,
+      rows: excerptRows(e),
+      part: 'text',
+      annotations: e.annotations,
+    }),
+    how: e.how ?? null,
+  }
+}
+
+function casesBlock(
+  b: Build,
+  claim: Claim,
+  at: number,
+  f: Extract<Figure, { type: 'cases' }>,
+): BodyBlock {
+  return {
+    kind: 'cases',
+    cases: f.cases.map((c, i) => ({
+      name: c.name,
+      blocks: c.blocks.map((t, k) =>
+        textBlock(b, claim, at, {
+          src: t.src,
+          where: t.where,
+          rows: plainRows(t.text),
+          part: `cases.${i}.${k}`,
+          annotations: t.annotations,
+        }),
+      ),
+    })),
+    how: f.how ?? null,
+  }
+}
+
+function sketchBlock(
+  b: Build,
+  claim: Claim,
+  at: number,
+  f: Extract<Figure, { type: 'sketch' }>,
+): BodyBlock {
+  const block = textBlock(b, claim, at, {
+    src: null,
+    where: f.outlines,
+    rows: plainRows(f.text),
+    part: 'text',
+    annotations: f.annotations,
+  })
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  return {
+    kind: 'sketch',
+    block,
+    links: block.annotations.map((n) => byId.get(n.row.id)?.code ?? []),
+  }
+}
+
+/** A table, with a data file's headings and rows read into it, as its thumbnail draws it. */
+function tableOf(b: Build, table: Table): Table {
+  const data = table.data === undefined ? undefined : b.data[table.data]
+  return data === undefined
+    ? table
+    : { ...table, columns: Array.from(data.columns), rows: data.rows.map((r) => Array.from(r)) }
+}
+
+/** A number written to `places` decimals, so a column's points line up; anything else as written. */
+export function setCell(cell: string, numeric: boolean, places: number): string {
+  const n = Number(cell)
+  return numeric && cell.trim() !== '' && Number.isFinite(n) && !/[eE]/.test(cell)
+    ? n.toFixed(places)
+    : cell
+}
+
+/** A table read from its data file, or null for one written out, or whose file is not here. */
+function dataView(b: Build, table: Table): DataView | null {
+  const file = table.data
+  const data: DataTable | undefined = file === undefined ? undefined : b.data[file]
+  if (file === undefined || data === undefined) return null
+  const columns = data.columns.map((name, i) => ({ name, numeric: isNumeric(data, i) }))
+  const places = columns.map((_, i) => placesOf(data, i))
+  const chart = table.chart
+  const series = (chart?.series ?? [])
+    .map((name) => data.columns.indexOf(name))
+    .filter((i) => i >= 0)
+  return {
+    file,
+    note: table.note ?? '',
+    columns,
+    rows: data.rows.map((r) =>
+      columns.map((c, i) => setCell(r[i] ?? '', c.numeric, places[i] ?? 0)),
+    ),
+    values: data.rows.map((r) =>
+      columns.map((_, i) => {
+        const cell = (r[i] ?? '').trim()
+        const n = Number(cell)
+        return cell === '' || !Number.isFinite(n) ? null : n
+      }),
+    ),
+    chart:
+      chart === undefined || series.length === 0
+        ? null
+        : { kind: chart.kind, series, scale: chart.scale ?? 'linear' },
+    caption: table.caption ?? null,
+  }
+}
+
+function shownOf(figure: Picture | Drawn): readonly ShownText[] | null {
+  if (figure.type === 'excerpt' && figure.whitespace === 'shown') {
+    return [showText(figure.text ?? '')]
+  }
   if (figure.type === 'before-after' && figure.whitespace === 'shown') {
     return showPair(figure.before.text, figure.after.text)
   }
@@ -1565,14 +1827,30 @@ function buildPage(b: Build, claim: Claim, at: At): void {
   ]
   const outside = (claim.claims ?? []).filter((c) => !drawn.includes(c.id))
   const rows = outside.map((c) => rowOf(b, c))
-  const body = (claim.body ?? []).map((block): BodyBlock => {
+  const body = (claim.body ?? []).map((block, n): BodyBlock => {
     if (typeof block === 'string') return { kind: 'markdown', text: block }
     if (block.type === 'snippet') return snippetBlock(b, claim, block)
+    if (block.type === 'cases') return casesBlock(b, claim, n, block)
+    if (block.type === 'sketch') return sketchBlock(b, claim, n, block)
+    if (block.type === 'excerpt') {
+      const text = excerptBlock(b, claim, n, block)
+      if (text !== null) return text
+    }
+    if (block.type === 'table') {
+      const data = dataView(b, block)
+      if (data !== null) return { kind: 'data', data }
+    }
     // A second one is refused by `check`; unchecked, every walkthrough block draws the first.
     if (block.type === 'walkthrough') {
       return { kind: 'walkthrough', walk: walk ?? { steps: [], numbered: 0, table: null } }
     }
-    if (block.type !== 'flow') return { kind: 'figure', figure: block, shown: shownOf(block) }
+    if (block.type !== 'flow') {
+      const colour: readonly [string, string] | null =
+        block.type === 'before-after' && block.lang !== undefined
+          ? [textKey(claim.id, n, 'before'), textKey(claim.id, n, 'after')]
+          : null
+      return { kind: 'figure', figure: block, shown: shownOf(block), colour }
+    }
     // A second flow is refused by `check`; unchecked, every flow block draws the first.
     return {
       kind: 'flow',

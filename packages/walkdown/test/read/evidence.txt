@@ -1,0 +1,529 @@
+
+  Sufficiency is decided from the judge's typed judgments, and the slow admin queries start from an index  ·  walkdown
+
+  OUTLINE  ·  in the INDEX menu only
+    evidence
+      group.tasks
+      group.run
+      group.decide
+      plan
+      criteria
+      cached
+      config
+      ── Measured
+      timings
+      sentry
+      picking
+    ────
+    files · 3
+
+  TOP PAGE evidence  ·  [evidence] · level 0
+    evidence
+    Sufficiency is decided from the judge's typed judgments, and the slow admin queries start from an index
+    Each judgment is a probability with a fixed threshold, every request is recorded, and the queries that read too much now read what they need.
+
+    Kind    snapshot
+    Commit  b42d74b1c550d491c6ea73646fb60aa13b3d369f
+
+    Why     One LLM call decided whether search results, a cached answer or client context answered a query, and nobody could say why a turn went the way it did.
+
+    Sketch · EvaluateWithJudge, in outline · pseudo-code, 3 groups beside it
+       1  each kind in {the candidate kinds present in the retrieval}
+       2    tasks = tasks + judge(kind)
+       3  if CategoryCache::Lookup misses
+       4    tasks = tasks + classify(query)
+       5  parallel
+       6    results = run(tasks)  # every result, kept past a failure
+       7  if any task failed
+       8    return {the first failure, raised again}
+       9  while no route is reached
+      10    route = decide(results)
+      11    if route serves a cached answer that cannot be served
+      12      exclude that answer
+      13  return build(route)
+      L1–4  group.tasks  One task per candidate kind present — Cached answers, chunks and client context each get a judgment only when there is one to judge.  (1 file)  → opens [group.tasks]
+        preview: code
+          → packages/walkdown/src/cli/hunks.ts:10-20
+      L5–8  group.run  Run together, every result kept — Every result is collected before an error is raised again, so the audit is whole.  (1 file)  → opens [group.run]
+        preview: code
+          → packages/walkdown/src/cli/check.ts:1-12
+      L9–13  group.decide  Decide until a route is reached — Fixed thresholds, cached answer 0.45 and mismatch 0.50, whatever the organization's risk posture.  (2 files)  → opens [group.decide]
+        preview: code
+          → packages/walkdown/src/cli/check.ts:20-30
+          → packages/walkdown/src/cli/read.ts
+
+    Claims · 7
+      · ≡ MEASURED · plan  The priority count reads 8 rows from the new index, in 1.4 ms cold — On the probe database with the page cache evicted, it reads 31 buffers and touches no heap.  (3 plain claims)  → opens [plan]
+        preview: excerpt
+      · criteria  Answerability accepts a single settling fact and rejects near misses — Both criteria were tuned against 36 hand-labelled turns; the tuned judgment matches the reviewer on 23.  (2 plain claims)  → opens [criteria]
+        preview: excerpt
+      · cached  A cached answer is served only when the judge rates it 0.45 or more and finds no mismatch — One request per cached candidate, two judgments in it; below 0.45, or on a mismatch, the answer is excluded and the route decided again.  (6 plain claims)  → opens [cached]
+        preview: cases
+      · config  The thresholds moved from code to the organization's config — The same two numbers, now read per organization, with the old values as the default.  → opens [config]
+        preview: before-after
+    ── Measured
+      · ≡ MEASURED · timings  The dated Orders filter and the priority count now start from an index — Each slow query was timed before and after on the database named in its row.  → opens [timings]
+        preview: table
+      · ≡ MEASURED · sentry  One unreachable host became one Sentry event per document per night — The first issue stopped when its host recovered; the next day a different host went down and the second took over.  → opens [sentry]
+        preview: table
+      · ≡ MEASURED · picking  Picked candidates cluster above 0.8 — A sample of the experiment's rows; the picker took the top-scored candidate in every query sampled.  → opens [picking]
+        preview: table
+
+  PAGE group.tasks  ·  [group.tasks] · level 1 · next → [group.run]
+    trail: evidence › group.tasks
+    One task per candidate kind present
+    Cached answers, chunks and client context each get a judgment only when there is one to judge.
+
+    Files · 1, folded
+      packages/walkdown/src/cli/hunks.ts
+        packages/walkdown/src/cli/hunks.ts:10-20
+
+  PAGE group.run  ·  [group.run] · level 1 · ← previous [group.tasks] · next → [group.decide]
+    trail: evidence › group.run
+    Run together, every result kept
+    Every result is collected before an error is raised again, so the audit is whole.
+
+    The tasks run at once, and an error waits until every result is in:
+
+    ```ts
+    const results = await Promise.allSettled(tasks.map(run))
+    const failed = results.find((r) => r.status === 'rejected')
+    ```
+
+    So a failed judgment still leaves the others in the audit:
+
+    ```pseudo
+    parallel
+      each task in tasks
+        record(run(task))
+        when: error
+          keep {the error, to raise once every task is done}
+    ```
+
+    Files · 1, folded
+      packages/walkdown/src/cli/check.ts
+        packages/walkdown/src/cli/check.ts:1-12
+
+  PAGE group.decide  ·  [group.decide] · level 1 · ← previous [group.run] · next → [plan]
+    trail: evidence › group.decide
+    Decide until a route is reached
+    Fixed thresholds, cached answer 0.45 and mismatch 0.50, whatever the organization's risk posture.
+
+    Files · 2, folded
+      packages/walkdown/src/cli/check.ts
+        packages/walkdown/src/cli/check.ts:20-30
+      packages/walkdown/src/cli/read.ts
+        packages/walkdown/src/cli/read.ts
+
+  PAGE plan  ·  [plan] · level 1 · ← previous [group.decide] · next → [criteria]
+    trail: evidence › plan
+    ≡ MEASURED
+    The priority count reads 8 rows from the new index, in 1.4 ms cold
+    On the probe database with the page cache evicted, it reads 31 buffers and touches no heap.
+
+    The plan, as `EXPLAIN` printed it.
+
+    Excerpt · as written · probe database · EXPLAIN (ANALYZE, BUFFERS, COSTS OFF) · page cache evicted · annotated, 3 annotations beside the text
+       1  Aggregate (actual time=1.402..1.404 rows=1 loops=1)
+       2    Buffers: shared read=31
+       3    ->  Nested Loop (actual time=1.188..1.398 rows=8 loops=1)
+       4          ->  Index Scan using index_tickets_on_org_priority on tickets (actual time=1.102..1.141 rows=8 loops=1)
+       5                Index Cond: (organization_id = '5f0c2a17-…'::uuid)
+       6                Buffers: shared read=7
+       7          ->  Index Only Scan using ticket_sources_pkey on ticket_sources (actual time=0.030..0.031 rows=1 loops=8)
+       8                Index Cond: (id = tickets.ticket_source_id)
+       9                Heap Fetches: 0
+      10                Buffers: shared read=24
+      11  Planning Time: 0.188 ms
+      12  Execution Time: 1.448 ms
+      L4–6  plan.index  Eight rows from the partial index — It holds only priority tickets, so nothing else in the organization is read.
+      L7–10  plan.origins  Eight primary-key lookups on origins — Index-only, with no heap fetches.
+      L12  plan.time  1.4 ms cold
+      how: One of six cold runs at 0%, 67% and 100% all-visible; the others ran 1.1–1.6 ms.
+
+  PAGE criteria  ·  [criteria] · level 1 · ← previous [plan] · next → [cached]
+    trail: evidence › criteria
+    Answerability accepts a single settling fact and rejects near misses
+    Both criteria were tuned against 36 hand-labelled turns; the tuned judgment matches the reviewer on 23.
+
+    Excerpt · as written · answerability_prompt.rb · prompt · 7a10c3e → e94b2d1 · diff · annotated, 2 annotations beside the text
+       1   Judge whether the evidence answers the member's question.
+       2
+       3 − answerable: the evidence fully answers the question.
+       4 + answerable: the evidence fully answers the question. A single fact
+       5 +   that settles it counts as a full answer.
+       6   partially_answerable: the evidence answers some of the question.
+       7
+       8 + Evidence about a different event, date, place, product or person does
+       9 + not answer the question, however close its wording.
+      10 +
+      11   Answer with a probability for each, between 0 and 1.
+      L3–5  criteria.fact  A single fact counts as a full answer — Closed most of the gap where the judgment said no match too often.
+      L8–9  criteria.near  Near misses are named and ruled out
+
+  PAGE cached  ·  [cached] · level 1 · ← previous [criteria] · next → [config]
+    trail: evidence › cached
+    A cached answer is served only when the judge rates it 0.45 or more and finds no mismatch
+    One request per cached candidate, two judgments in it; below 0.45, or on a mismatch, the answer is excluded and the route decided again.
+
+    Three turns from a dry run with `judge_sufficiency` on. The pool's weekend hours are cached; whether they answer the question depends on what was asked.
+
+    Cases · 3 cases, picked from buttons, the first open
+      how: Captured from a dry run on staging, request and response as the judge logged them; the no-match request is rebuilt from the audit's ids.
+      case 1 · Cache hit
+        Text · as written · Judge::Request · cached_answer · turn t_91c4 · annotated, 1 annotation beside the text
+          1  {
+          2    "component": "cached_answer",
+          3    "candidate_id": "q_4f81c2",
+          4    "query": "What time does the pool open on Saturdays?",
+          5    "candidate": {
+          6      "question": "When does the pool open on weekends?",
+          7      "answer": "The pool opens at 7 a.m. on Saturdays and 8 a.m. on Sundays."
+          8    }
+          9  }
+          L4  hit.query  The query as the member asked it
+        Text · as written · Judge::Response · 212 ms · annotated, 1 annotation beside the text
+          1  {
+          2    "candidate_id": "q_4f81c2",
+          3    "probabilities": { "cached_answer": 0.91, "cached_answer_mismatch": 0.04 }
+          4  }
+          L3  hit.score  0.91 clears the 0.45 threshold, and nothing says it is about something else
+      case 2 · Miss: a different date
+        Text · as written · Judge::Request · cached_answer · turn t_92a0 · annotated, 1 annotation beside the text
+          1  {
+          2    "component": "cached_answer",
+          3    "candidate_id": "q_4f81c2",
+          4    "query": "Is the pool open on Labor Day?"
+          5  }
+          L4  miss.query  A holiday, not a weekend
+        Text · as written · Judge::Response · 198 ms · annotated, 1 annotation beside the text
+          1  {
+          2    "candidate_id": "q_4f81c2",
+          3    "probabilities": { "cached_answer": 0.38, "cached_answer_mismatch": 0.71 }
+          4  }
+          L3  miss.mismatch  Mismatch 0.71: a different date, so the answer is excluded
+      case 3 · No match
+        Text · derived · Judge::Request · answerability · turn t_93f7 · annotated, 1 annotation beside the text
+          1  {
+          2    "component": "answerability",
+          3    "query": "Can I bring my dog to the lap pool?",
+          4    "evidence": ["chunk_88104", "chunk_88112", "chunk_90377"]
+          5  }
+          L4  none.chunks  Three kept chunks, by id
+        Text · as written · Judge::Response · 241 ms · annotated, 1 annotation beside the text
+          1  {
+          2    "probabilities": { "answerable": 0.06, "partially_answerable": 0.11 }
+          3  }
+          L2  none.route  Neither clears its threshold, so the route is no_match
+
+  PAGE config  ·  [config] · level 1 · ← previous [cached] · next → [timings]
+    trail: evidence › config
+    The thresholds moved from code to the organization's config
+    The same two numbers, now read per organization, with the old values as the default.
+
+    Before and after
+      before · config/judge.yml · 7a10c3e
+        cached_answer:
+          threshold: 0.45
+      after · config/judge.yml · e94b2d1
+        cached_answer:
+          threshold: 0.45
+          mismatch: 0.50
+          per_organization: true
+
+  PAGE timings  ·  [timings] · level 1 · ← previous [config] · next → [sentry]
+    trail: evidence › timings
+    ≡ MEASURED
+    The dated Orders filter and the priority count now start from an index
+    Each slow query was timed before and after on the database named in its row.
+
+    Table · data/timings.csv · 4 rows · bar chart of before_ms, after_ms, log scale
+      note: full data: every query measured on this branch
+      | query | before_ms | after_ms | measured_on |
+      |---|---:|---:|---|
+      | Orders, dated: does page 2 exist | 41870 | 241.0 | production |
+      | Orders, dated: page of 20 | 8846 | 318.0 | production |
+      | Orders, dated: exact count | 3205 | 274.0 | production |
+      | Tickets priority: count | 344 | 1.4 | probe database |
+      Tickets is the probe database; its production time is unmeasured until the index exists there.
+
+  PAGE sentry  ·  [sentry] · level 1 · ← previous [timings] · next → [picking]
+    trail: evidence › sentry
+    ≡ MEASURED
+    One unreachable host became one Sentry event per document per night
+    The first issue stopped when its host recovered; the next day a different host went down and the second took over.
+
+    Table · data/sentry-daily.csv · 12 rows · line chart of APP-1F3, APP-1F9, per day
+      note: full data: Sentry event counts per day, 09-17 to 09-28
+      | day | APP-1F3 | APP-1F9 |
+      |---|---:|---:|
+      | 09-17 | 97 | 0 |
+      | 09-18 | 97 | 0 |
+      | 09-19 | 97 | 0 |
+      | 09-20 | 97 | 0 |
+      | 09-21 | 97 | 0 |
+      | 09-22 | 97 | 0 |
+      | 09-23 | 97 | 0 |
+      | 09-24 | 97 | 0 |
+      | 09-25 | 1 | 640 |
+      | 09-26 | 1 | 212 |
+      | 09-27 | 1 | 583 |
+      | 09-28 | 1 | 74 |
+
+  PAGE picking  ·  [picking] · level 1 · ← previous [sentry]
+    trail: evidence › picking
+    ≡ MEASURED
+    Picked candidates cluster above 0.8
+    A sample of the experiment's rows; the picker took the top-scored candidate in every query sampled.
+
+    Table · data/candidates.csv · 240 rows
+      note: sample: every 16th query by id, 240 of 3,912 rows
+      | query_id | candidate | score | rank | picked | latency_ms |
+      |---|---|---:|---:|---|---:|
+      | q_1004 | pool hours | 0.950 | 1 | yes | 567 |
+      | q_1004 | weekend schedule | 0.712 | 2 | no | 268 |
+      | q_1004 | holiday closures | 0.444 | 3 | no | 404 |
+      | q_1004 | membership fees | 0.344 | 4 | no | 496 |
+      | q_1014 | weekend schedule | 0.799 | 1 | yes | 408 |
+      | q_1014 | holiday closures | 0.633 | 2 | no | 447 |
+      | q_1014 | membership fees | 0.427 | 3 | no | 282 |
+      | q_1014 | swim lessons | 0.335 | 4 | no | 477 |
+      | q_1024 | holiday closures | 0.810 | 1 | yes | 203 |
+      | q_1024 | membership fees | 0.633 | 2 | no | 377 |
+      | q_1024 | swim lessons | 0.406 | 3 | no | 519 |
+      | q_1024 | lap lanes | 0.385 | 4 | no | 395 |
+      | q_1034 | membership fees | 0.765 | 1 | yes | 469 |
+      | q_1034 | swim lessons | 0.641 | 2 | no | 423 |
+      | q_1034 | lap lanes | 0.408 | 3 | no | 562 |
+      | q_1034 | pool hours | 0.336 | 4 | no | 321 |
+      | q_1044 | swim lessons | 0.783 | 1 | yes | 320 |
+      | q_1044 | lap lanes | 0.739 | 2 | no | 305 |
+      | q_1044 | pool hours | 0.504 | 3 | no | 304 |
+      | q_1044 | weekend schedule | 0.223 | 4 | no | 414 |
+      | q_1054 | lap lanes | 0.804 | 1 | yes | 549 |
+      | q_1054 | pool hours | 0.758 | 2 | no | 295 |
+      | q_1054 | weekend schedule | 0.478 | 3 | no | 394 |
+      | q_1054 | holiday closures | 0.326 | 4 | no | 261 |
+      | q_1064 | pool hours | 0.768 | 1 | yes | 203 |
+      | q_1064 | weekend schedule | 0.697 | 2 | no | 325 |
+      | q_1064 | holiday closures | 0.457 | 3 | no | 568 |
+      | q_1064 | membership fees | 0.307 | 4 | no | 250 |
+      | q_1074 | weekend schedule | 0.869 | 1 | yes | 299 |
+      | q_1074 | holiday closures | 0.697 | 2 | no | 358 |
+      | q_1074 | membership fees | 0.523 | 3 | no | 403 |
+      | q_1074 | swim lessons | 0.287 | 4 | no | 278 |
+      | q_1084 | holiday closures | 0.769 | 1 | yes | 372 |
+      | q_1084 | membership fees | 0.597 | 2 | no | 447 |
+      | q_1084 | swim lessons | 0.463 | 3 | no | 397 |
+      | q_1084 | lap lanes | 0.309 | 4 | no | 469 |
+      | q_1094 | membership fees | 0.762 | 1 | yes | 347 |
+      | q_1094 | swim lessons | 0.628 | 2 | no | 285 |
+      | q_1094 | lap lanes | 0.473 | 3 | no | 327 |
+      | q_1094 | pool hours | 0.344 | 4 | no | 344 |
+      | q_10a4 | swim lessons | 0.791 | 1 | yes | 549 |
+      | q_10a4 | lap lanes | 0.748 | 2 | no | 524 |
+      | q_10a4 | pool hours | 0.574 | 3 | no | 351 |
+      | q_10a4 | weekend schedule | 0.379 | 4 | no | 213 |
+      | q_10b4 | lap lanes | 0.751 | 1 | yes | 272 |
+      | q_10b4 | pool hours | 0.644 | 2 | no | 241 |
+      | q_10b4 | weekend schedule | 0.499 | 3 | no | 429 |
+      | q_10b4 | holiday closures | 0.382 | 4 | no | 567 |
+      | q_10c4 | pool hours | 0.773 | 1 | yes | 554 |
+      | q_10c4 | weekend schedule | 0.593 | 2 | no | 561 |
+      | q_10c4 | holiday closures | 0.438 | 3 | no | 296 |
+      | q_10c4 | membership fees | 0.408 | 4 | no | 284 |
+      | q_10d4 | weekend schedule | 0.935 | 1 | yes | 181 |
+      | q_10d4 | holiday closures | 0.647 | 2 | no | 277 |
+      | q_10d4 | membership fees | 0.442 | 3 | no | 386 |
+      | q_10d4 | swim lessons | 0.272 | 4 | no | 280 |
+      | q_10e4 | holiday closures | 0.774 | 1 | yes | 279 |
+      | q_10e4 | membership fees | 0.695 | 2 | no | 556 |
+      | q_10e4 | swim lessons | 0.566 | 3 | no | 385 |
+      | q_10e4 | lap lanes | 0.409 | 4 | no | 563 |
+      | q_10f4 | membership fees | 0.823 | 1 | yes | 567 |
+      | q_10f4 | swim lessons | 0.766 | 2 | no | 558 |
+      | q_10f4 | lap lanes | 0.552 | 3 | no | 587 |
+      | q_10f4 | pool hours | 0.297 | 4 | no | 465 |
+      | q_1104 | swim lessons | 0.897 | 1 | yes | 274 |
+      | q_1104 | lap lanes | 0.728 | 2 | no | 417 |
+      | q_1104 | pool hours | 0.580 | 3 | no | 503 |
+      | q_1104 | weekend schedule | 0.270 | 4 | no | 480 |
+      | q_1114 | lap lanes | 0.850 | 1 | yes | 194 |
+      | q_1114 | pool hours | 0.748 | 2 | no | 566 |
+      | q_1114 | weekend schedule | 0.564 | 3 | no | 469 |
+      | q_1114 | holiday closures | 0.231 | 4 | no | 196 |
+      | q_1124 | pool hours | 0.773 | 1 | yes | 542 |
+      | q_1124 | weekend schedule | 0.571 | 2 | no | 581 |
+      | q_1124 | holiday closures | 0.437 | 3 | no | 356 |
+      | q_1124 | membership fees | 0.360 | 4 | no | 486 |
+      | q_1134 | weekend schedule | 0.774 | 1 | yes | 347 |
+      | q_1134 | holiday closures | 0.723 | 2 | no | 350 |
+      | q_1134 | membership fees | 0.413 | 3 | no | 415 |
+      | q_1134 | swim lessons | 0.340 | 4 | no | 441 |
+      | q_1144 | holiday closures | 0.803 | 1 | yes | 321 |
+      | q_1144 | membership fees | 0.625 | 2 | no | 358 |
+      | q_1144 | swim lessons | 0.550 | 3 | no | 311 |
+      | q_1144 | lap lanes | 0.213 | 4 | no | 598 |
+      | q_1154 | membership fees | 0.824 | 1 | yes | 546 |
+      | q_1154 | swim lessons | 0.586 | 2 | no | 264 |
+      | q_1154 | lap lanes | 0.461 | 3 | no | 237 |
+      | q_1154 | pool hours | 0.311 | 4 | no | 414 |
+      | q_1164 | swim lessons | 0.796 | 1 | yes | 577 |
+      | q_1164 | lap lanes | 0.674 | 2 | no | 259 |
+      | q_1164 | pool hours | 0.501 | 3 | no | 250 |
+      | q_1164 | weekend schedule | 0.277 | 4 | no | 399 |
+      | q_1174 | lap lanes | 0.838 | 1 | yes | 393 |
+      | q_1174 | pool hours | 0.619 | 2 | no | 332 |
+      | q_1174 | weekend schedule | 0.440 | 3 | no | 191 |
+      | q_1174 | holiday closures | 0.350 | 4 | no | 408 |
+      | q_1184 | pool hours | 0.909 | 1 | yes | 484 |
+      | q_1184 | weekend schedule | 0.712 | 2 | no | 279 |
+      | q_1184 | holiday closures | 0.458 | 3 | no | 360 |
+      | q_1184 | membership fees | 0.395 | 4 | no | 505 |
+      | q_1194 | weekend schedule | 0.785 | 1 | yes | 564 |
+      | q_1194 | holiday closures | 0.588 | 2 | no | 466 |
+      | q_1194 | membership fees | 0.398 | 3 | no | 191 |
+      | q_1194 | swim lessons | 0.258 | 4 | no | 432 |
+      | q_11a4 | holiday closures | 0.805 | 1 | yes | 557 |
+      | q_11a4 | membership fees | 0.763 | 2 | no | 237 |
+      | q_11a4 | swim lessons | 0.574 | 3 | no | 225 |
+      | q_11a4 | lap lanes | 0.393 | 4 | no | 184 |
+      | q_11b4 | membership fees | 0.829 | 1 | yes | 577 |
+      | q_11b4 | swim lessons | 0.732 | 2 | no | 236 |
+      | q_11b4 | lap lanes | 0.550 | 3 | no | 463 |
+      | q_11b4 | pool hours | 0.361 | 4 | no | 372 |
+      | q_11c4 | swim lessons | 0.751 | 1 | yes | 357 |
+      | q_11c4 | lap lanes | 0.635 | 2 | no | 505 |
+      | q_11c4 | pool hours | 0.511 | 3 | no | 355 |
+      | q_11c4 | weekend schedule | 0.398 | 4 | no | 277 |
+      | q_11d4 | lap lanes | 0.788 | 1 | yes | 589 |
+      | q_11d4 | pool hours | 0.740 | 2 | no | 569 |
+      | q_11d4 | weekend schedule | 0.488 | 3 | no | 231 |
+      | q_11d4 | holiday closures | 0.368 | 4 | no | 433 |
+      | q_11e4 | pool hours | 0.916 | 1 | yes | 213 |
+      | q_11e4 | weekend schedule | 0.715 | 2 | no | 452 |
+      | q_11e4 | holiday closures | 0.479 | 3 | no | 382 |
+      | q_11e4 | membership fees | 0.211 | 4 | no | 212 |
+      | q_11f4 | weekend schedule | 0.867 | 1 | yes | 312 |
+      | q_11f4 | holiday closures | 0.769 | 2 | no | 183 |
+      | q_11f4 | membership fees | 0.507 | 3 | no | 218 |
+      | q_11f4 | swim lessons | 0.363 | 4 | no | 568 |
+      | q_1204 | holiday closures | 0.795 | 1 | yes | 501 |
+      | q_1204 | membership fees | 0.683 | 2 | no | 539 |
+      | q_1204 | swim lessons | 0.398 | 3 | no | 516 |
+      | q_1204 | lap lanes | 0.278 | 4 | no | 420 |
+      | q_1214 | membership fees | 0.880 | 1 | yes | 351 |
+      | q_1214 | swim lessons | 0.671 | 2 | no | 388 |
+      | q_1214 | lap lanes | 0.477 | 3 | no | 483 |
+      | q_1214 | pool hours | 0.277 | 4 | no | 446 |
+      | q_1224 | swim lessons | 0.804 | 1 | yes | 551 |
+      | q_1224 | lap lanes | 0.601 | 2 | no | 595 |
+      | q_1224 | pool hours | 0.502 | 3 | no | 385 |
+      | q_1224 | weekend schedule | 0.219 | 4 | no | 590 |
+      | q_1234 | lap lanes | 0.878 | 1 | yes | 213 |
+      | q_1234 | pool hours | 0.701 | 2 | no | 551 |
+      | q_1234 | weekend schedule | 0.448 | 3 | no | 490 |
+      | q_1234 | holiday closures | 0.219 | 4 | no | 511 |
+      | q_1244 | pool hours | 0.909 | 1 | yes | 280 |
+      | q_1244 | weekend schedule | 0.610 | 2 | no | 224 |
+      | q_1244 | holiday closures | 0.407 | 3 | no | 516 |
+      | q_1244 | membership fees | 0.283 | 4 | no | 479 |
+      | q_1254 | weekend schedule | 0.843 | 1 | yes | 366 |
+      | q_1254 | holiday closures | 0.596 | 2 | no | 417 |
+      | q_1254 | membership fees | 0.415 | 3 | no | 294 |
+      | q_1254 | swim lessons | 0.273 | 4 | no | 362 |
+      | q_1264 | holiday closures | 0.871 | 1 | yes | 259 |
+      | q_1264 | membership fees | 0.652 | 2 | no | 277 |
+      | q_1264 | swim lessons | 0.410 | 3 | no | 525 |
+      | q_1264 | lap lanes | 0.342 | 4 | no | 467 |
+      | q_1274 | membership fees | 0.775 | 1 | yes | 229 |
+      | q_1274 | swim lessons | 0.708 | 2 | no | 567 |
+      | q_1274 | lap lanes | 0.590 | 3 | no | 235 |
+      | q_1274 | pool hours | 0.331 | 4 | no | 189 |
+      | q_1284 | swim lessons | 0.811 | 1 | yes | 557 |
+      | q_1284 | lap lanes | 0.735 | 2 | no | 269 |
+      | q_1284 | pool hours | 0.401 | 3 | no | 474 |
+      | q_1284 | weekend schedule | 0.375 | 4 | no | 229 |
+      | q_1294 | lap lanes | 0.825 | 1 | yes | 187 |
+      | q_1294 | pool hours | 0.608 | 2 | no | 428 |
+      | q_1294 | weekend schedule | 0.440 | 3 | no | 234 |
+      | q_1294 | holiday closures | 0.344 | 4 | no | 480 |
+      | q_12a4 | pool hours | 0.759 | 1 | yes | 410 |
+      | q_12a4 | weekend schedule | 0.652 | 2 | no | 507 |
+      | q_12a4 | holiday closures | 0.450 | 3 | no | 488 |
+      | q_12a4 | membership fees | 0.290 | 4 | no | 222 |
+      | q_12b4 | weekend schedule | 0.941 | 1 | yes | 438 |
+      | q_12b4 | holiday closures | 0.725 | 2 | no | 424 |
+      | q_12b4 | membership fees | 0.540 | 3 | no | 274 |
+      | q_12b4 | swim lessons | 0.286 | 4 | no | 444 |
+      | q_12c4 | holiday closures | 0.787 | 1 | yes | 281 |
+      | q_12c4 | membership fees | 0.589 | 2 | no | 202 |
+      | q_12c4 | swim lessons | 0.452 | 3 | no | 351 |
+      | q_12c4 | lap lanes | 0.252 | 4 | no | 457 |
+      | q_12d4 | membership fees | 0.789 | 1 | yes | 224 |
+      | q_12d4 | swim lessons | 0.586 | 2 | no | 390 |
+      | q_12d4 | lap lanes | 0.425 | 3 | no | 358 |
+      | q_12d4 | pool hours | 0.237 | 4 | no | 512 |
+      | q_12e4 | swim lessons | 0.805 | 1 | yes | 561 |
+      | q_12e4 | lap lanes | 0.598 | 2 | no | 260 |
+      | q_12e4 | pool hours | 0.446 | 3 | no | 245 |
+      | q_12e4 | weekend schedule | 0.385 | 4 | no | 578 |
+      | q_12f4 | lap lanes | 0.759 | 1 | yes | 204 |
+      | q_12f4 | pool hours | 0.755 | 2 | no | 290 |
+      | q_12f4 | weekend schedule | 0.402 | 3 | no | 545 |
+      | q_12f4 | holiday closures | 0.219 | 4 | no | 296 |
+      | q_1304 | pool hours | 0.910 | 1 | yes | 193 |
+      | q_1304 | weekend schedule | 0.676 | 2 | no | 415 |
+      | q_1304 | holiday closures | 0.562 | 3 | no | 316 |
+      | q_1304 | membership fees | 0.314 | 4 | no | 275 |
+      | q_1314 | weekend schedule | 0.939 | 1 | yes | 199 |
+      | q_1314 | holiday closures | 0.751 | 2 | no | 444 |
+      | q_1314 | membership fees | 0.496 | 3 | no | 519 |
+      | q_1314 | swim lessons | 0.264 | 4 | no | 395 |
+      | q_1324 | holiday closures | 0.810 | 1 | yes | 343 |
+      | q_1324 | membership fees | 0.647 | 2 | no | 585 |
+      | q_1324 | swim lessons | 0.436 | 3 | no | 584 |
+      | q_1324 | lap lanes | 0.268 | 4 | no | 433 |
+      | q_1334 | membership fees | 0.789 | 1 | yes | 252 |
+      | q_1334 | swim lessons | 0.757 | 2 | no | 485 |
+      | q_1334 | lap lanes | 0.461 | 3 | no | 361 |
+      | q_1334 | pool hours | 0.301 | 4 | no | 343 |
+      | q_1344 | swim lessons | 0.851 | 1 | yes | 231 |
+      | q_1344 | lap lanes | 0.757 | 2 | no | 213 |
+      | q_1344 | pool hours | 0.519 | 3 | no | 325 |
+      | q_1344 | weekend schedule | 0.370 | 4 | no | 449 |
+      | q_1354 | lap lanes | 0.925 | 1 | yes | 202 |
+      | q_1354 | pool hours | 0.770 | 2 | no | 531 |
+      | q_1354 | weekend schedule | 0.416 | 3 | no | 199 |
+      | q_1354 | holiday closures | 0.256 | 4 | no | 314 |
+      | q_1364 | pool hours | 0.870 | 1 | yes | 561 |
+      | q_1364 | weekend schedule | 0.611 | 2 | no | 185 |
+      | q_1364 | holiday closures | 0.391 | 3 | no | 266 |
+      | q_1364 | membership fees | 0.281 | 4 | no | 360 |
+      | q_1374 | weekend schedule | 0.943 | 1 | yes | 253 |
+      | q_1374 | holiday closures | 0.619 | 2 | no | 497 |
+      | q_1374 | membership fees | 0.540 | 3 | no | 540 |
+      | q_1374 | swim lessons | 0.247 | 4 | no | 314 |
+      | q_1384 | holiday closures | 0.858 | 1 | yes | 306 |
+      | q_1384 | membership fees | 0.719 | 2 | no | 550 |
+      | q_1384 | swim lessons | 0.416 | 3 | no | 465 |
+      | q_1384 | lap lanes | 0.310 | 4 | no | 544 |
+      | q_1394 | membership fees | 0.786 | 1 | yes | 522 |
+      | q_1394 | swim lessons | 0.618 | 2 | no | 588 |
+      | q_1394 | lap lanes | 0.452 | 3 | no | 300 |
+      | q_1394 | pool hours | 0.268 | 4 | no | 316 |
+      | q_13a4 | swim lessons | 0.777 | 1 | yes | 248 |
+      | q_13a4 | lap lanes | 0.601 | 2 | no | 457 |
+      | q_13a4 | pool hours | 0.427 | 3 | no | 376 |
+      | q_13a4 | weekend schedule | 0.251 | 4 | no | 528 |
+      | q_13b4 | lap lanes | 0.941 | 1 | yes | 277 |
+      | q_13b4 | pool hours | 0.731 | 2 | no | 190 |
+      | q_13b4 | weekend schedule | 0.474 | 3 | no | 521 |
+      | q_13b4 | holiday closures | 0.285 | 4 | no | 538 |
+
+  FILES  ·  [files] · 3 files · only the files the record’s hunk ids name: pass --repo for every file the commit changed
+    ⌂
+    └── packages/walkdown/src/cli/
+        ├── check.ts  → group.run, group.decide
+        ├── hunks.ts  → group.tasks
+        └── read.ts  → group.decide

@@ -38,6 +38,11 @@ checkout unless the request names another. A walkdown of this trak's own branch 
 before the branch merges: choose its `base` and `head` as the skill says for a record
 before its pull request, and never name the record's own commit as its `head`.
 
+**Evidence you can run, run.** The skill asks for measurements, tool output and contrasting
+cases where a claim rests on them; this checkout, and any repository the request names, is
+where to capture them. A figure is `captured` only from a run you made or a file you read,
+and a CSV you made goes in the record folder, never the repository.
+
 **The two waits in the skill are `questions`.** Stage 2's questions and stage 3's
 shape are the person's to agree, so ask each with `questions` when this step is
 conversational, and carry on without asking when it is not — saying in `Walkdown`

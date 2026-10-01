@@ -31,7 +31,11 @@ const viewOf = (file: string): View => {
   const loaded = loadRecord(file)
   assert.ok(loaded.ok)
   const tables = Object.fromEntries(loaded.tables)
-  return buildView(loaded.record, null, Object.fromEntries(loaded.payloads), undefined, tables)
+  const data = Object.fromEntries(loaded.data)
+  return buildView(loaded.record, null, Object.fromEntries(loaded.payloads), undefined, {
+    tables,
+    data,
+  })
 }
 
 const view78 = () => viewOf(FIXTURE_78)

@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML, { LineCounter } from 'yaml'
 import type { z } from 'zod'
+import type { DataTable } from './csv.ts'
+import { parseCsv } from './csv.ts'
 import { splitBody } from './fences.ts'
 import { GLOSSARY_FILE } from './glossary.ts'
 import type { Place, Problem } from './problems.ts'
@@ -62,6 +64,8 @@ export type Loaded =
       /** Each table file a walkthrough names, by its path relative to the record folder. */
       tables: ReadonlyMap<string, WalkTable>
       tableSources: PayloadSources
+      /** Each data file a table names, by its path relative to the record folder. */
+      data: ReadonlyMap<string, DataTable>
       /** `glossary.yaml` as parsed, for placing a problem in it; null for a record without one. */
       glossarySource: YamlSource | null
     }
@@ -94,6 +98,7 @@ export function loadRecord(folder: string): Loaded {
         payloadSources: loader.payloadSources,
         tables: loader.tables,
         tableSources: loader.tableSources,
+        data: loader.data,
         glossarySource: loader.glossarySource,
       }
 }
@@ -125,10 +130,12 @@ class Loader {
   readonly payloadSources = new Map<string, YamlSource>()
   readonly tables = new Map<string, WalkTable>()
   readonly tableSources = new Map<string, YamlSource>()
+  readonly data = new Map<string, DataTable>()
   glossarySource: YamlSource | null = null
   /** Payload files already read, so two lenses naming one file report its problems once. */
   private readonly payloadsRead = new Set<string>()
   private readonly tablesRead = new Set<string>()
+  private readonly dataRead = new Set<string>()
   private readonly dir: string
 
   constructor(dir: string) {
@@ -363,55 +370,76 @@ class Loader {
         this.issues(parsed.error, rel, yaml.src, null)
         continue
       }
-      let figure = parsed.data
-      if (figure.type === 'image') {
-        // `src` is written relative to this file; the page and `build` read it from the
-        // record folder, so it is rewritten here, where both directories are known.
-        const image = path.resolve(path.dirname(file), figure.src)
-        if (!fs.existsSync(image)) {
-          this.problems.push(
-            error(
-              placeIn(rel, yaml.src, ['src']),
-              `no file at ${figure.src} (relative to this file)`,
-            ),
-          )
-          continue
-        }
-        figure = { ...figure, src: this.rel(image) }
-      }
-      if (figure.type === 'gallery') {
-        const gallery = this.shotsOf(figure, file, rel, yaml.src)
-        if (gallery === null) continue
-        figure = gallery
-      }
-      if (figure.type === 'flow') {
-        const flow = this.payloadsOf(figure, file, rel, yaml.src)
-        if (flow === null) continue
-        figure = flow
-      }
-      if (figure.type === 'walkthrough' && figure.table !== undefined) {
-        const found = path.resolve(path.dirname(file), figure.table)
-        if (!isFile(found)) {
-          this.problems.push(
-            error(
-              placeIn(rel, yaml.src, ['table']),
-              `no file at ${figure.table} (relative to this file)`,
-            ),
-          )
-          continue
-        }
-        const key = this.rel(found)
-        if (!this.tablesRead.has(key)) {
-          this.tablesRead.add(key)
-          this.table(found, key)
-        }
-        figure = { ...figure, table: key }
-      }
+      const figure = this.files(parsed.data, file, rel, yaml.src)
+      if (figure === null) continue
       body.push(figure)
       blocks.push({ line: part.line, yaml: yaml.src })
     }
     // A figure that failed is left out; the problem it left fails the record.
     return { rel, header: header.src, raw: header.raw, body, blocks }
+  }
+
+  /**
+   * A figure with every file it names found and read, and its path rewritten relative to
+   * the record folder: an image's, a gallery's shots, a flow's payloads, a walkthrough's
+   * table, a table's data. Null when one is missing; each missing file is a problem at the
+   * field that names it.
+   */
+  private files(parsed: Figure, file: string, rel: string, src: YamlSource): Figure | null {
+    let figure = parsed
+    if (figure.type === 'image') {
+      // `src` is written relative to this file; the page and `build` read it from the
+      // record folder, so it is rewritten here, where both directories are known.
+      const image = path.resolve(path.dirname(file), figure.src)
+      if (!fs.existsSync(image)) {
+        this.problems.push(
+          error(placeIn(rel, src, ['src']), `no file at ${figure.src} (relative to this file)`),
+        )
+        return null
+      }
+      figure = { ...figure, src: this.rel(image) }
+    }
+    if (figure.type === 'gallery') {
+      const gallery = this.shotsOf(figure, file, rel, src)
+      if (gallery === null) return null
+      figure = gallery
+    }
+    if (figure.type === 'flow') {
+      const flow = this.payloadsOf(figure, file, rel, src)
+      if (flow === null) return null
+      figure = flow
+    }
+    if (figure.type === 'table' && figure.data !== undefined) {
+      const found = path.resolve(path.dirname(file), figure.data)
+      if (!isFile(found)) {
+        this.problems.push(
+          error(placeIn(rel, src, ['data']), `no file at ${figure.data} (relative to this file)`),
+        )
+        return null
+      }
+      const key = this.rel(found)
+      if (!this.dataRead.has(key)) {
+        this.dataRead.add(key)
+        this.csv(found, key)
+      }
+      figure = { ...figure, data: key }
+    }
+    if (figure.type === 'walkthrough' && figure.table !== undefined) {
+      const found = path.resolve(path.dirname(file), figure.table)
+      if (!isFile(found)) {
+        this.problems.push(
+          error(placeIn(rel, src, ['table']), `no file at ${figure.table} (relative to this file)`),
+        )
+        return null
+      }
+      const key = this.rel(found)
+      if (!this.tablesRead.has(key)) {
+        this.tablesRead.add(key)
+        this.table(found, key)
+      }
+      figure = { ...figure, table: key }
+    }
+    return figure
   }
 
   /**
@@ -513,6 +541,16 @@ class Loader {
       return
     }
     this.tables.set(rel, parsed.data)
+  }
+
+  /** A table's data file, parsed, its problems at its own lines. */
+  private csv(file: string, rel: string): void {
+    const parsed = parseCsv(fs.readFileSync(file, 'utf8'))
+    if (!parsed.ok) {
+      this.problems.push(error({ file: rel, line: parsed.line, path: '' }, parsed.why))
+      return
+    }
+    this.data.set(rel, parsed.table)
   }
 
   /** A YAML text at `offset` lines into its file, or null with the parse error named. */

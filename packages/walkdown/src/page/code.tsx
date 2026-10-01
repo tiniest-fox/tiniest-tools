@@ -49,8 +49,8 @@ export function useWidth(ref: RefObject<HTMLElement | null>): number {
   return w
 }
 
-/** A range of a hunk's printed lines to set off, the rest dimmed. */
-interface Lit {
+/** A range of a hunk's printed lines, or a text's drawn lines, to set off, the rest dimmed. */
+export interface Lit {
   readonly from: number
   readonly to: number
 }
@@ -81,6 +81,13 @@ const SIGN: Readonly<Record<HunkLine['kind'], string>> = { context: '', added: '
  */
 export const SyntaxRuns = createContext<Syntax>({})
 
+/**
+ * The same for the record's quoted texts with a `lang`, by `textKey`: an excerpt's, a case
+ * block's, a before-after's sides. Empty where the page was built before it, and the text is
+ * drawn in ink.
+ */
+export const TextRuns = createContext<Syntax>({})
+
 const HUE: Readonly<Record<(typeof SYNTAX_HUES)[number], string>> = {
   keyword: 'text-syntax-keyword',
   string: 'text-syntax-string',
@@ -95,7 +102,11 @@ const HUE: Readonly<Record<(typeof SYNTAX_HUES)[number], string>> = {
  * A line's text in its syntax runs, less the `cut` of indent every line of the block
  * loses. Runs are over the line as written, so the cut is taken off the front of them.
  */
-function coloured(text: string, runs: readonly number[] | undefined, cut: number): ReactNode {
+export function coloured(
+  text: string,
+  runs: readonly number[] | undefined,
+  cut: number,
+): ReactNode {
   if (runs === undefined || runs.length === 0) return text.slice(cut)
   const out: ReactNode[] = []
   let at = 0
@@ -264,7 +275,7 @@ export function CodeBlock({
   /** An annotated snippet keeps its view itself, since its annotations light it. */
   view?: { readonly view: CodeView; readonly set: (v: CodeView) => void }
   /** Blank height to open before a line, by its place in the hunk, so a row beside it sits level. */
-  gaps?: ReadonlyMap<number, number>
+  gaps?: ReadonlyMap<number, number> | undefined
 }) {
   const [own, setOwn] = useState<CodeView>('code')
   const view = fixed?.view ?? own
@@ -360,7 +371,7 @@ export function StationLines({ code, reading }: { code: StepCode | null; reading
   )
 }
 
-/** The code's width beside its annotations, and the gutter its connectors cross. */
+/** The code's or text's width beside its annotations, and the gutter its connectors cross. */
 const CODE_W = 560
 const GUTTER = 24
 /** Narrower than this, the annotations stack under the code. */
@@ -557,6 +568,27 @@ function wirePath(w: { a: number; b: number; y: number; one: boolean }): string 
 }
 
 /**
+ * What an annotated figure draws on its left: its lines, the range a pointed row names
+ * lit and the rest faded by `dim`, and side by side, opened by `gaps` so each row sits level.
+ * The lines carry `data-line` with their place, and a gap `data-gap`, which is what the
+ * layout measures.
+ */
+export type DrawLines = (p: {
+  readonly lit: Lit | null
+  readonly dim: number
+  readonly gaps: ReadonlyMap<number, number> | undefined
+}) => ReactNode
+
+interface AnnotatedProps {
+  readonly draw: DrawLines
+  readonly annotations: readonly Annotation[]
+  readonly current: string | null
+  readonly onOpen: OpenPage
+  /** Drawn under an annotation's row: a sketch's links to its code. */
+  readonly under?: ((i: number) => ReactNode) | undefined
+}
+
+/**
  * The code on the left, scrolling with the page, and each annotation's claim row beside it
  * with its title level with its range's first line, tied to it by a bracket and a line
  * (`.atelier/2026-09/annotated-code/2026-09-28-final/bracket-pin.tsx`). Rows are taller than
@@ -568,18 +600,7 @@ function wirePath(w: { a: number; b: number; y: number; one: boolean }): string 
  * that rows pushed ever further below their lines stayed tied to them. Opening gaps in the
  * code keeps every row level instead, and the person picked that over pinning.
  */
-function SideBySide({
-  hunk,
-  annotations,
-  current,
-  onOpen,
-}: {
-  hunk: FoldedHunk
-  annotations: readonly Annotation[]
-  current: string | null
-  onOpen: OpenPage
-}) {
-  const [view, setView] = useState<CodeView>('code')
+function SideBySide({ draw, annotations, current, onOpen, under }: AnnotatedProps) {
   const { pointed, point, leave } = usePointed()
   const litNote = pointed === null ? null : (annotations[pointed] ?? null)
   const box = useRef<HTMLDivElement>(null)
@@ -612,13 +633,7 @@ function SideBySide({
       style={{ minHeight: Math.max(foot, 0) }}
     >
       <div className="shrink-0" style={{ width: CODE_W }}>
-        <CodeBlock
-          hunk={hunk}
-          lit={litNote}
-          dim={SIDE_DIM}
-          gaps={gaps}
-          view={{ view, set: setView }}
-        />
+        {draw({ lit: litNote, dim: SIDE_DIM, gaps })}
       </div>
       <svg
         className="absolute top-0 overflow-visible"
@@ -651,10 +666,13 @@ function SideBySide({
             data-lit={pointed === i ? '' : undefined}
             onPointerMove={(e) => point(i, e.clientX, e.clientY)}
             onPointerLeave={leave}
-            className="absolute right-0 left-0 flex"
+            className="absolute right-0 left-0 flex flex-col"
             style={{ top: tops[i] ?? 0 }}
           >
-            <ClaimRow row={n.row} current={n.row.id === current} onOpen={onOpen} rule={false} />
+            <div className="flex">
+              <ClaimRow row={n.row} current={n.row.id === current} onOpen={onOpen} rule={false} />
+            </div>
+            {under?.(i)}
           </div>
         ))}
       </div>
@@ -666,22 +684,12 @@ function SideBySide({
  * Where there is no room beside the code, as on a phone: the rows stack under it, each
  * with its range tag, which a tap lights its lines by. A tap on the row opens it.
  */
-function Stacked({
-  hunk,
-  annotations,
-  current,
-  onOpen,
-}: {
-  hunk: FoldedHunk
-  annotations: readonly Annotation[]
-  current: string | null
-  onOpen: OpenPage
-}) {
+function Stacked({ draw, annotations, current, onOpen, under }: AnnotatedProps) {
   const [lit, setLit] = useState<number | null>(null)
   const litNote = lit === null ? null : (annotations[lit] ?? null)
   return (
     <div data-annotated>
-      <CodeBlock hunk={hunk} lit={litNote} />
+      {draw({ lit: litNote, dim: DIM, gaps: undefined })}
       <div className="mt-3 flex flex-col gap-2">
         {annotations.map((n, i) => (
           <div
@@ -700,9 +708,25 @@ function Stacked({
             <div className="flex">
               <ClaimRow row={n.row} current={n.row.id === current} onOpen={onOpen} rule={false} />
             </div>
+            {under?.(i)}
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Lines with claims beside them, as the annotated snippet lays them out, whatever the lines
+ * are: code, a quoted text, a sketch. Side by side where there is room, the rows stacked
+ * under the lines where there is not, as on a phone.
+ */
+export function Annotated(props: AnnotatedProps) {
+  const box = useRef<HTMLDivElement>(null)
+  const w = useWidth(box)
+  return (
+    <div ref={box}>
+      {w === 0 ? null : w < SIDE_BY_SIDE ? <Stacked {...props} /> : <SideBySide {...props} />}
     </div>
   )
 }
@@ -719,8 +743,8 @@ export function SnippetView({
   current: string | null
   onOpen: OpenPage
 }) {
-  const box = useRef<HTMLDivElement>(null)
-  const w = useWidth(box)
+  // The annotated block keeps its view, since its annotations light it in either.
+  const [view, setView] = useState<CodeView>('code')
   const only = code.at(0)
   if (annotations.length === 0 || only === undefined) {
     return (
@@ -732,12 +756,13 @@ export function SnippetView({
     )
   }
   return (
-    <div ref={box}>
-      {w === 0 ? null : w < SIDE_BY_SIDE ? (
-        <Stacked hunk={only} annotations={annotations} current={current} onOpen={onOpen} />
-      ) : (
-        <SideBySide hunk={only} annotations={annotations} current={current} onOpen={onOpen} />
+    <Annotated
+      draw={({ lit, dim, gaps }) => (
+        <CodeBlock hunk={only} lit={lit} dim={dim} gaps={gaps} view={{ view, set: setView }} />
       )}
-    </div>
+      annotations={annotations}
+      current={current}
+      onOpen={onOpen}
+    />
   )
 }

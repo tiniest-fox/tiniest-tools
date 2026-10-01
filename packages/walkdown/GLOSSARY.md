@@ -24,7 +24,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | line | the one-sentence blurb under a title. Optional: a claim without one draws its title alone |
 | body | an ordered list of blocks: the markdown under a claim file's header |
 | block | a markdown chunk, or a figure |
-| figure | a block to look at: `before-after`, `shift`, `excerpt`, `snippet`, `table`, `image`, `gallery`, `flow` or `walkthrough`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
+| figure | a block to look at: `before-after`, `shift`, `excerpt`, `cases`, `sketch`, `snippet`, `table`, `image`, `gallery`, `flow` or `walkthrough`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one flow or walkthrough |
 | walkthrough | a figure of a decision: steps as a flow's are, and options out of each, walked one at a time. It never goes back. A claim has at most one flow or walkthrough |
 | option | a hop of a walkthrough, drawn as a card: a label, a rule, what taking it means, and what it narrows |
@@ -52,6 +52,11 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | gallery | a figure of screenshots in named groups, each shot a label over its picture. A click opens a shot full screen, where the arrows page through every shot |
 | shot | one screenshot in a gallery: a label, a file, an alt and a caption drawn only full screen |
 | annotation | a supporting claim tied to a range of a snippet's lines, drawn as its row beside the pinned code, lighting them while it is read. A snippet with annotations is an annotated snippet |
+| annotated text | an `excerpt`, a case block or a `sketch` with annotations: the text laid out as an annotated snippet's code is, its annotations counting the lines as drawn, a diff's removed and added lines alike |
+| cases | a figure of named examples that go different ways, picked from a strip as a flow's lenses are, each one or more annotated texts stacked. Not to be confused with a walkthrough's example |
+| sketch | a figure of the whole change or snapshot in pseudo-code, in the top page's body only: a dashed box with no line numbers, each group of lines an annotation whose claim has the real code |
+| data table | a `table` read from a CSV in the record folder, with a one-line note saying whether it is the whole data or a sample |
+| chart | a bar or line chart drawn into a data table from one or two of its numeric columns. It holds no data of its own |
 | step code | the code a flow step runs, named in the flow's `code` by step: its `lines`, drawn whole under the step's row, and its key lines; or its key lines alone, drawn wherever its `lines` would be |
 | key lines | the one to three lines of a step's code that do the work, drawn in its station on a map |
 | glossary | the record's terms: `glossary.yaml` beside the root `index.md`, a list of entries, each a `term`, its `aliases` and a `definition`. Not this file |

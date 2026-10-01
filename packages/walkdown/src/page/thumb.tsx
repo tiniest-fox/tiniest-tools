@@ -625,18 +625,36 @@ function FigureThumb({
 }) {
   const pad = 4
   if (figure.type === 'table') return <TableThumb figure={figure} w={w} h={h} />
-  if (figure.type === 'excerpt') {
+  if (figure.type === 'excerpt' || figure.type === 'cases' || figure.type === 'sketch') {
+    // A diff is drawn as its after, and cases as the first case's first text: a tile has room for one.
     const text = shown?.[0]
+    const first = figure.type === 'cases' ? figure.cases[0]?.blocks[0] : undefined
+    const raw =
+      figure.type === 'cases'
+        ? (first?.text ?? '')
+        : figure.type === 'sketch'
+          ? figure.text
+          : (figure.text ?? figure.after ?? '')
+    const src = figure.type === 'sketch' ? null : figure.type === 'cases' ? first?.src : figure.src
     return (
       <Pane
         x={pad}
         y={pad}
         w={w - 2 * pad}
         h={h - 2 * pad}
-        lines={text === undefined ? plainLines(figure.text) : text.lines}
-        head={bytes(text) ?? (figure.src === 'derived' ? 'DERIVED' : 'AS WRITTEN')}
+        lines={text === undefined ? plainLines(raw) : text.lines}
+        head={
+          bytes(text) ??
+          (figure.type === 'sketch'
+            ? 'SKETCH'
+            : figure.type === 'cases'
+              ? `EXAMPLE · ${figure.cases.length}`
+              : src === 'derived'
+                ? 'DERIVED'
+                : 'AS WRITTEN')
+        }
         side={null}
-        ground="fill-raised"
+        ground={figure.type === 'excerpt' ? 'fill-raised' : 'fill-none'}
         edge
       />
     )
@@ -708,9 +726,10 @@ function TableThumb({
 }) {
   const pad = 4
   const len = (s: string): number => textOf(s).length
-  const longest = figure.columns.map((c, i) =>
-    Math.max(len(c), ...figure.rows.map((r) => len(r[i] ?? ''))),
-  )
+  // A data table's preview has its file's headings and rows read in (`model.ts`).
+  const columns = figure.columns ?? []
+  const rows = figure.rows ?? []
+  const longest = columns.map((c, i) => Math.max(len(c), ...rows.map((r) => len(r[i] ?? ''))))
   const sum = longest.reduce((a, b) => a + Math.min(b, LONGEST), 0) || 1
   const share = longest.map((m) => Math.max(0.12, Math.min(m, LONGEST) / sum))
   const k = share.reduce((a, b) => a + b, 0)
@@ -721,12 +740,12 @@ function TableThumb({
   const says = h >= 40 && widths.every((cw) => cw >= PX * 1.8)
   const headH = says ? PX + 4 : 5
   const avail = h - 2 * pad - headH - 2
-  const rh = Math.min(6, avail / Math.max(1, figure.rows.length))
-  const used = headH + 2 + figure.rows.length * rh
+  const rh = Math.min(6, avail / Math.max(1, rows.length))
+  const used = headH + 2 + rows.length * rh
   const dy = Math.max(0, (h - 2 * pad - used) / 2)
   return (
     <g transform={`translate(0 ${dy})`}>
-      {figure.columns.map((c, i) => {
+      {columns.map((c, i) => {
         const x = xs[i] ?? pad
         const cw = widths[i] ?? 0
         const word = textOf(c)
@@ -753,7 +772,7 @@ function TableThumb({
         strokeWidth={1}
         className="stroke-rule-strong"
       />
-      {figure.rows.map((r, j) => {
+      {rows.map((r, j) => {
         const y = pad + headH + 2 + j * rh
         return (
           <g key={j}>

@@ -98,15 +98,20 @@ export function markdownOf(claim: Claim): { fields: Segment[]; text: string }[] 
     const at = (...rest: Segment[]) => ['body', i, ...rest]
     if (typeof block === 'string') {
       out.push({ fields: at(), text: block })
-    } else if (block.type === 'excerpt' || block.type === 'before-after') {
+    } else if (
+      block.type === 'excerpt' ||
+      block.type === 'before-after' ||
+      block.type === 'cases'
+    ) {
       if (block.how !== undefined) out.push({ fields: at('how'), text: block.how })
     } else if (block.type === 'shift') {
       out.push({ fields: at('before'), text: block.before })
       out.push({ fields: at('after'), text: block.after })
     } else if (block.type === 'table') {
-      block.rows.forEach((row, r) =>
-        row.forEach((cell, c) => out.push({ fields: at('rows', r, c), text: cell })),
-      )
+      // A data file's cells are drawn as written, never as markdown.
+      for (const [r, row] of (block.rows ?? []).entries()) {
+        row.forEach((cell, c) => out.push({ fields: at('rows', r, c), text: cell }))
+      }
       if (block.caption !== undefined) out.push({ fields: at('caption'), text: block.caption })
     } else if (block.type === 'walkthrough') {
       block.hops.forEach((hop, h) => {

@@ -35,6 +35,14 @@ export const WALKDOWN: ToolConfig = {
     'syntax-name': { light: '#953800', dark: '#ffa657' },
     'syntax-call': { light: '#7f4edb', dark: '#d2a8ff' },
     'syntax-comment': { light: '#656d77', dark: '#8b949e' },
+    /*
+     * A chart's series, first then second, from the data-chart round
+     * (`.atelier/2026-10/data-chart/2026-10-01-final/`): a categorical pair, each clearing 3:1
+     * on white as a mark, so a series is never ink, muted or coral, which already mean
+     * something on the page. Dark is each hue's 400; nobody has looked at it.
+     */
+    'series-blue': { light: '#0b6bcb', dark: '#60a5fa' },
+    'series-amber': { light: '#d97706', dark: '#fbbf24' },
   },
 }
 

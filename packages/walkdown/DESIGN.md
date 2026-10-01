@@ -66,6 +66,8 @@ below are what it derives today; a derived one moves when the kit or the config 
 | shift-tint | `bg-shift-tint` | 6% `sand` over ground | the same | a `shift`'s After panel; muted clears 4.8:1 on it |
 | sheet | `bg-sheet` | `#0a0a0b` | the same | a gallery's full-screen view, in light and dark alike |
 | on-sheet | `text-on-sheet` | `#fafafa` | the same | text and marks on the sheet; quieter text is it at 60–80% |
+| series-blue | `bg-series-blue`, `stroke-series-blue` | `#0b6bcb` | `#60a5fa` | a data table's first chart series, as a bar or a line; a mark, never text |
+| series-amber | `bg-series-amber`, `stroke-series-amber` | `#d97706` | `#fbbf24` | its second series |
 
 The claim-kind hues and tints are under [Claim kinds](#claim-kinds).
 

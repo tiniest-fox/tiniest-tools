@@ -7,6 +7,10 @@ import { languageAliasNames, languageNames } from '@shikijs/langs'
 import githubLight from '@shikijs/themes/github-light-default'
 import type { Hunk } from '../git/resolve.ts'
 import type { Syntax } from '../record/embed.ts'
+import { textKey } from '../record/embed.ts'
+import type { Walkdown } from '../record/schema.ts'
+import { linesOf } from '../record/texts.ts'
+import { everyClaim } from '../record/walk.ts'
 import { SYNTAX_HUES } from '../record/vocabulary.ts'
 
 /*
@@ -135,6 +139,48 @@ export function syntaxOf(hunks: readonly Hunk[]): Syntax {
     const ext = languageOf(h.file)
     const lang = ext === null ? null : load(ext)
     if (lang !== null) out[h.id] = hunkSyntax(h, lang)
+  }
+  return out
+}
+
+/** A whole text's runs, line by line, so a string open across lines stays one. */
+function textRuns(text: string, lang: string): (readonly number[])[] {
+  const tokens =
+    highlighter?.codeToTokensBase(linesOf(text).join('\n'), { lang, theme: THEME }) ?? []
+  return tokens.map(runsOf)
+}
+
+/**
+ * The runs of every quoted text a record gives a `lang`, by `textKey`: an excerpt's text or
+ * its before and after, a before-after's sides, a case block's text. Each side of a pair is
+ * coloured whole, as a hunk's sides are; the page picks a diff row's runs from its side.
+ * `check` has refused a language shiki does not know.
+ */
+export function textSyntaxOf(record: Walkdown): Syntax {
+  const out: Record<string, readonly (readonly number[])[]> = {}
+  const add = (key: string, text: string | undefined, named: string | undefined): void => {
+    const lang = named === undefined || text === undefined || !KNOWN.has(named) ? null : load(named)
+    if (lang !== null && text !== undefined) out[key] = textRuns(text, lang)
+  }
+  for (const { claim } of everyClaim(record)) {
+    for (const [b, block] of (claim.body ?? []).entries()) {
+      if (typeof block === 'string') continue
+      const key = (part: string) => textKey(claim.id, b, part)
+      if (block.type === 'excerpt') {
+        add(key('text'), block.text, block.lang)
+        add(key('before'), block.before, block.lang)
+        add(key('after'), block.after, block.lang)
+      }
+      if (block.type === 'before-after') {
+        add(key('before'), block.before.text, block.lang)
+        add(key('after'), block.after.text, block.lang)
+      }
+      if (block.type === 'cases') {
+        block.cases.forEach((c, i) =>
+          c.blocks.forEach((t, k) => add(key(`cases.${i}.${k}`), t.text, t.lang)),
+        )
+      }
+    }
   }
   return out
 }

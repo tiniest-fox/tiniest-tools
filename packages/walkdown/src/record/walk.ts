@@ -1,5 +1,7 @@
-import type { Claim, Flow, Walkdown, Walkthrough } from './schema.ts'
+import type { Claim, Excerpt, Flow, Walkdown, Walkthrough } from './schema.ts'
 import type { Segment } from './source.ts'
+import { diffRows, linesOf, plainRows } from './texts.ts'
+import type { TextRow } from './texts.ts'
 import { HUNK_REF, LINE_RANGE, SOURCE_REF } from './vocabulary.ts'
 
 /** One claim with the path that reaches it in the tree, which keys its source (`source.ts`). */
@@ -171,6 +173,59 @@ export function hunkRefsOf(claim: Claim): { fields: Segment[]; raw: string }[] {
       ),
     )
     out.push(...steps)
+  }
+  return out
+}
+
+/** An excerpt's rows: its one text, or its before and after as one diff. */
+export const excerptRows = (e: Excerpt): TextRow[] =>
+  e.text !== undefined ? plainRows(e.text) : diffRows(e.before ?? '', e.after ?? '')
+
+/** One figure's annotations, wherever in the body they are written. */
+export interface AnnotationSet {
+  /** The path to the `annotations` list, from the claim. */
+  readonly fields: readonly Segment[]
+  readonly annotations: readonly { readonly lines: number | string; readonly claim: string }[]
+  /** The rows the annotated text draws; null for a snippet, whose lines are its hunk's. */
+  readonly lines: number | null
+}
+
+/**
+ * Every set of annotations a claim's body holds, in the order written: a snippet's, an
+ * excerpt's, each case block's and a sketch's. Each ties lines to the claim's own supporting
+ * claims, which are drawn beside the lines rather than as rows.
+ */
+export function annotationSets(claim: Claim): AnnotationSet[] {
+  const out: AnnotationSet[] = []
+  for (const [b, block] of (claim.body ?? []).entries()) {
+    if (typeof block === 'string') continue
+    if (block.type === 'snippet' && block.annotations !== undefined) {
+      out.push({ fields: ['body', b, 'annotations'], annotations: block.annotations, lines: null })
+    }
+    if (block.type === 'excerpt' && block.annotations !== undefined) {
+      const lines = excerptRows(block).length
+      out.push({ fields: ['body', b, 'annotations'], annotations: block.annotations, lines })
+    }
+    if (block.type === 'sketch') {
+      const lines = linesOf(block.text).length
+      out.push({ fields: ['body', b, 'annotations'], annotations: block.annotations, lines })
+    }
+    if (block.type === 'cases') {
+      const sets = block.cases.flatMap((one, c) =>
+        one.blocks.flatMap((text, k): AnnotationSet[] =>
+          text.annotations === undefined
+            ? []
+            : [
+                {
+                  fields: ['body', b, 'cases', c, 'blocks', k, 'annotations'],
+                  annotations: text.annotations,
+                  lines: linesOf(text.text).length,
+                },
+              ],
+        ),
+      )
+      out.push(...sets)
+    }
   }
   return out
 }
