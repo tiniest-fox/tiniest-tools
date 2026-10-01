@@ -1,12 +1,13 @@
 import type { ReactNode, RefObject } from 'react'
 import { useEffect, useState } from 'react'
-import type { FlowView, LensView, PayloadView, Stage, Step } from '../view/model.ts'
+import type { FlowView, LensView, PayloadView, Stage, StageTable, Step } from '../view/model.ts'
 import { stageWhere } from '../view/model.ts'
 import type { JsonLine, PayloadDiff } from '../view/payload.ts'
 import { foldedText, foldLines } from '../view/payload.ts'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import { MarkdownView } from './markdown.tsx'
 import { Rich } from './rich.tsx'
+import { TableGrid } from './typed.tsx'
 
 /*
  * A flow's lenses and payloads, as the lens-scroll round picked them (`.atelier/2026-09/
@@ -15,7 +16,8 @@ import { Rich } from './rich.tsx'
  * fade; in the column the steps it leaves out are not drawn at all. Its payload is read by
  * scrolling: `START` and the input head the column, each lit step's stage sits under its
  * row before its code, and `END` and the outcome close it. A payload that goes round a loop
- * reads on under a `pass 2` band. Rail, Split and Fan each place these; the parts are here.
+ * reads on as one list, a step it reaches again a back-line (`second-run` round). Rail, Split
+ * and Fan each place these; the parts are here.
  */
 
 /** A lens as a flow draws it, and whether the lenses were written, so the rest fades. */
@@ -159,17 +161,42 @@ function Data({ diff }: { diff: PayloadDiff }) {
   )
 }
 
+/**
+ * A stage written as a table, on the ground as the JSON is: a row per candidate, and each
+ * cell the step changed tinted as an added line is.
+ */
+function StageGrid({ table }: { table: StageTable }) {
+  return (
+    <div data-stage-table className="mt-2 bg-ground font-mono text-meta">
+      <TableGrid
+        heading={table.heading}
+        columns={table.columns.map((c) => ({ name: c.name, head: c.name, flush: c.numeric }))}
+        rows={table.rows.map((r) => ({
+          name: r.name,
+          cells: r.cells.map((c, i) => ({
+            key: `${r.name}.${table.columns[i]?.name ?? ''}`,
+            tint: c.changed ? 'bg-added-bg' : '',
+            text: <span className={c.changed ? 'text-added' : 'text-ink'}>{c.text}</span>,
+          })),
+        }))}
+      />
+    </div>
+  )
+}
+
 /** The light raised box a stage or the input is drawn in, headed `{ } payload · …`. */
 function StageBox({
   where,
   value,
   does,
   diff,
+  table = null,
 }: {
   where: string
   value: string | null
   does: string | null
   diff: PayloadDiff
+  table?: StageTable | null
 }) {
   return (
     <div data-stage className="border border-rule bg-raised px-3 py-2.5">
@@ -188,6 +215,7 @@ function StageBox({
         </div>
       )}
       <Data diff={diff} />
+      {table !== null && <StageGrid table={table} />}
     </div>
   )
 }
@@ -195,7 +223,13 @@ function StageBox({
 /** One stage under its step's row: where it is, the value it lets go, what the step does, the data. */
 export function StageBlock({ stage }: { stage: Stage }) {
   return (
-    <StageBox where={stageWhere(stage)} value={stage.value} does={stage.does} diff={stage.diff} />
+    <StageBox
+      where={stageWhere(stage)}
+      value={stage.value}
+      does={stage.does}
+      diff={stage.diff}
+      table={stage.table}
+    />
   )
 }
 
@@ -250,23 +284,10 @@ export function LensFoot({ lens, end }: { lens: LensView; end: boolean }) {
   )
 }
 
-/** The ink band a second run of the lens opens on: `↺ pass 2 · next save`. */
-export function PassBand({ pass, via }: { pass: number; via: string | null }) {
-  return (
-    <div
-      data-pass-head={pass}
-      className="flex items-center gap-2 bg-ink px-3 py-1.5 font-mono text-tag text-ground"
-    >
-      <Icon name="loop" size={12} />
-      pass {pass}
-      {via !== null && <span className="opacity-70">· {via}</span>}
-    </div>
-  )
-}
-
 /**
- * A step in a later pass: one muted line, its number and title or its label, then
- * `pass 1 ↑`, which scrolls back to the step. Its code is not drawn again.
+ * A step a later run reaches again: one muted line, its number and title or its label, then
+ * `↑`, which scrolls back to the step. The arrow alone says where it goes: no pass is named.
+ * Its code is not drawn again.
  */
 export function BackRef({ step, onGo }: { step: Step; onGo: (id: string) => void }) {
   return (
@@ -286,7 +307,7 @@ export function BackRef({ step, onGo }: { step: Step; onGo: (id: string) => void
           <code className="font-mono text-code text-ink">{step.label?.text ?? step.id}</code>
         )}
       </span>
-      <span className="ml-auto shrink-0 font-mono text-tag text-muted">pass 1 ↑</span>
+      <span className="ml-auto shrink-0 font-mono text-tag text-muted">↑</span>
     </button>
   )
 }

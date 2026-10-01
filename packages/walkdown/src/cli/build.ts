@@ -1,6 +1,5 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { hunksOf } from '../git/hunks.ts'
 import {
   embedImages,
   namedHunks,
@@ -15,7 +14,7 @@ import { UsageError } from '@tiniestfox/kit/errors'
 import { formatReport } from '@tiniestfox/kit/report'
 import { coverage } from '../record/coverage.ts'
 import type { Embedded } from '../record/embed.ts'
-import { checkRecord, printProblems } from './check.ts'
+import { checkRecord, codeOf, printProblems } from './check.ts'
 
 const USAGE = 'walkdown build <record> --repo <dir> --out <file.html>'
 
@@ -45,22 +44,23 @@ export function preparePage({
 }: Omit<BuildOptions, 'out'>): Prepared {
   const bundle = readAssets(assets)
   const checked = checkRecord(path.resolve(record))
-  const commit = checked.ok ? hunksOf(path.resolve(repo), checked.record.commit) : null
+  const code = checked.ok ? codeOf(repo, checked.record) : null
   const problems = [
     ...checked.problems,
-    ...(checked.ok && commit !== null ? coverage(checked.record, checked.sources, commit) : []),
+    ...(checked.ok && code !== null ? coverage(checked.record, checked.sources, code) : []),
   ]
   printProblems(problems)
   // A published page with holes in it is worse than no page; a warning is not a hole.
-  if (!checked.ok || commit === null || problems.some((p) => p.level === 'error')) {
+  if (!checked.ok || code === null || problems.some((p) => p.level === 'error')) {
     throw new Error(`${record} does not check; nothing built`)
   }
-  const hunks = namedHunks(checked.record, commit.hunks)
+  const hunks = namedHunks(checked.record, [...code.hunks, ...code.sources])
   const embedded: Embedded = {
     record: embedImages(checked.record, path.resolve(record)),
     hunks,
     payloads: Object.fromEntries(checked.payloads),
-    files: [...new Set(commit.hunks.map((h) => h.file))],
+    tables: Object.fromEntries(checked.tables),
+    files: [...new Set(code.hunks.map((h) => h.file))],
     syntax: syntaxOf(hunks),
   }
   return { embedded, bundle }

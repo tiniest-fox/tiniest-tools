@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { checkRecord } from '../src/cli/check.ts'
-import { hunksOf } from '../src/git/hunks.ts'
+import { checkRecord, codeOf } from '../src/cli/check.ts'
 import { namedHunks } from '../src/html/page.ts'
 import { CODE_STATION_W, layoutMap, STATION, stationHeight } from '../src/page/map.ts'
 import { coverage } from '../src/record/coverage.ts'
@@ -57,7 +56,7 @@ function viewWith(claim: LooseClaim): View {
   const { repo, commit } = fixtureRepo()
   const loaded = loadRecord(withClaim(claim, commit))
   assert.ok(loaded.ok)
-  return buildView(loaded.record, hunksOf(repo, commit).hunks, {})
+  return buildView(loaded.record, codeOf(repo, loaded.record).hunks, {})
 }
 
 const snippetOn = (view: View): Extract<BodyBlock, { kind: 'snippet' }> => {
@@ -147,6 +146,14 @@ describe('check, on code', () => {
     )
   })
 
+  it('accepts step code of key lines alone, and refuses step code that names neither', () => {
+    const folder = withClaim(coded([flow({ code: { x: { key: ['a.txt#1:5'] }, y: {} } })]))
+    assert.deepEqual(
+      errors(folder).map((e) => e.replace(/^\S+\s+/, '')),
+      ['code.y: step code names its `lines`, its `key` lines or both'],
+    )
+  })
+
   it('resolves every code form against the commit, and counts it as naming its hunk', () => {
     const { repo, commit } = fixtureRepo()
     const folder = withClaim(
@@ -159,14 +166,14 @@ describe('check, on code', () => {
     )
     const loaded = loadRecord(folder)
     assert.ok(loaded.ok)
-    const problems = coverage(loaded.record, loaded.sources, hunksOf(repo, commit))
+    const problems = coverage(loaded.record, loaded.sources, codeOf(repo, loaded.record))
     assert.deepEqual(
       problems
         .filter((p) => p.level === 'error')
         .map((p) => formatProblem(p).replace(/^\S+\s+/, '')),
       [
         'code[1]: a.txt#1 has 8 lines; the slice 1-99 is outside them',
-        'code.x.lines[0]: no hunk gone.txt#7 in this commit',
+        'code.x.lines[0]: no hunk gone.txt#7 in this diff',
         'annotations[0].lines: src/b.txt#1 has 4 lines; 40 is outside them',
       ],
     )
@@ -293,6 +300,19 @@ describe('the view, on code', () => {
       ['a line 5 changed'],
     )
   })
+
+  it('draws key lines written alone wherever the whole code would be', () => {
+    const f = flowOn(viewWith(coded([flow({ code: { y: { key: ['a.txt#1:5'] } } })])))
+    const code = at(f.steps, 1).code
+    assert.ok(code !== null)
+    assert.deepEqual(code.lines, code.key)
+    const line = at(code.lines, 0)
+    assert.ok(line.state === 'read')
+    assert.deepEqual(
+      line.runs.flat().map((l) => l.text),
+      ['a line 5 changed'],
+    )
+  })
 })
 
 describe('read, on code', () => {
@@ -341,6 +361,22 @@ describe('read, on code', () => {
   })
 })
 
+describe('read, on key lines alone', () => {
+  it('prints them as the step’s code, with nothing marked', () => {
+    const text = renderText(viewWith(coded([flow({ code: { y: { key: ['a.txt#1:5'] } } })])))
+    assert.ok(
+      text.includes(
+        inPage(
+          ['    code', '      Code · a.txt L5 · diff +1 −0', '        5 + a line 5 changed'].join(
+            '\n',
+          ),
+        ),
+      ),
+      text,
+    )
+  })
+})
+
 describe('the map, with code', () => {
   it('widens every station and grows the ones with key lines to hold them', () => {
     const claim = coded([
@@ -378,13 +414,13 @@ describe('build, on code', () => {
     const { repo, commit } = fixtureRepo()
     const claim = coded([
       snippet({ code: ['new.txt#1'] }),
-      flow({ code: { x: { lines: ['src/b.txt#1'] } } }),
+      flow({ code: { x: { lines: ['src/b.txt#1'] }, y: { key: ['gone.txt#1'] } } }),
     ])
     const loaded = loadRecord(withClaim(claim, commit))
     assert.ok(loaded.ok)
     assert.deepEqual(
-      namedHunks(loaded.record, hunksOf(repo, commit).hunks).map((h) => h.id),
-      ['a.txt#1', 'a.txt#2', 'new.txt#1', 'src/b.txt#1'],
+      namedHunks(loaded.record, codeOf(repo, loaded.record).hunks).map((h) => h.id),
+      ['a.txt#1', 'a.txt#2', 'gone.txt#1', 'new.txt#1', 'src/b.txt#1'],
     )
   })
 })

@@ -1,6 +1,9 @@
 node_modules
 .DS_Store
 
+# ENV
+.env**
+
 # built for consumers only; a checkout runs each tool's bin/*.ts directly
 dist/
 

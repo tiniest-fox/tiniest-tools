@@ -143,6 +143,46 @@ function hiddenLabels(map: Element, root: Element): Found[] {
   })
 }
 
+/** Hop labels whose boxes overlap: sibling thresholds drawn into each other read as one. */
+function overlappingLabels(map: Element, root: Element): Found[] {
+  const labels = [...map.querySelectorAll<HTMLElement>('[data-hop-label]')].map((label) => ({
+    label,
+    r: label.getBoundingClientRect(),
+  }))
+  return labels.flatMap((a, i) =>
+    labels
+      .slice(i + 1)
+      .filter(
+        ({ r }) =>
+          a.r.left < r.right && r.left < a.r.right && a.r.top < r.bottom && r.top < a.r.bottom,
+      )
+      .map((b) =>
+        found(
+          'overlapping-labels',
+          a.label,
+          root,
+          `the labels "${short(a.label.textContent)}" on ${hopName(a.label)} and "${short(b.label.textContent)}" on ${hopName(b.label)} overlap`,
+        ),
+      ),
+  )
+}
+
+/**
+ * Step boxes cut off at the left or right of a map drawn to fit its window's width. A map
+ * too wide even at its least scale pans across, `data-pans`, and there a box past the edge
+ * is only panned away. Up and down a map always pans, to follow the step being read.
+ */
+function croppedSteps(map: Element, root: Element): Found[] {
+  if (map.hasAttribute('data-pans')) return []
+  const w = map.getBoundingClientRect()
+  return [...map.querySelectorAll('[data-station]')].flatMap((station) => {
+    const r = station.getBoundingClientRect()
+    if (r.left >= w.left - 0.5 && r.right <= w.right + 0.5) return []
+    const id = station.getAttribute('data-station') ?? '?'
+    return [found('cropped-step', station, root, `step ${id} is cut off at the side of the map`)]
+  })
+}
+
 /** Points along a path in page coordinates, `step` apart, leaving its two ends alone. */
 function along(path: SVGPathElement, step: number, margin: number): DOMPoint[] {
   const ctm = path.getScreenCTM()
@@ -387,6 +427,8 @@ window.walkdownAudit = {
     if (map === undefined) return []
     return [
       ...hiddenLabels(map, root),
+      ...overlappingLabels(map, root),
+      ...croppedSteps(map, root),
       ...hiddenEdges(map, root),
       ...crossedLabels(map, root),
       ...stackedArrowheads(map, root),

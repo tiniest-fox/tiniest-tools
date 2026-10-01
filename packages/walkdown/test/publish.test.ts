@@ -61,11 +61,11 @@ describe('publish', () => {
       return publishedPage({ record: file, repo, unsealed: true })
     })
     assert.equal(page.html, fs.readFileSync(out, 'utf8'))
-    assert.equal(page.number, '1')
+    assert.equal(page.slug, 'r')
     assert.equal(page.password, null)
   })
 
-  it('seals with the merged commit, and leaves the record out of the page', async () => {
+  it('seals with the head commit, and leaves the record out of the page', async () => {
     const { repo, commit, file } = record()
     const page = await quietly(() => publishedPage({ record: file, repo, unsealed: false }))
     assert.equal(page.password, commit)

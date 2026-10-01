@@ -57,4 +57,21 @@ hops:
     label: skip
   - from: route.gate
     to: route.next
+spans:
+  - name: one turn
+    line: the agent runs, and its last block is read
+    steps: [route.turn, route.parse]
+lenses:
+  - name: artifact
+    steps: [route.turn, route.parse, route.artifact, route.gate, route.next]
+    payload: payloads/artifact.yaml
+  - name: questions
+    steps:
+      [route.turn, route.parse, route.questions, route.answer, route.artifact, route.gate, route.next]
+    payload: payloads/questions.yaml
+    again:
+      route.turn: Resumes `s-41a` with the two answers as its prompt, instead of starting a session.
+  - name: stuck
+    steps: [route.turn, route.parse, route.stuck, route.decide, route.gate, route.next]
+    payload: payloads/stuck.yaml
 ```

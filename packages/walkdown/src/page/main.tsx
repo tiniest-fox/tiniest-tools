@@ -23,7 +23,13 @@ function mount(root: HTMLElement, embedded: Embedded): void {
   createRoot(root).render(
     <SyntaxRuns value={embedded.syntax ?? {}}>
       <WalkdownPage
-        view={buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files)}
+        view={buildView(
+          embedded.record,
+          embedded.hunks,
+          embedded.payloads,
+          embedded.files,
+          embedded.tables,
+        )}
       />
     </SyntaxRuns>,
   )

@@ -1,15 +1,16 @@
 ---
 name: walkdown
-description: Author a walkdown — an interactive record of a merged change that walks from its headline down to the hunks it touched, with its tradeoffs, open questions, risks, breaking changes and measurements as claims in the tree where they apply. Use when asked to record, explain or document a merged change, a pull request or a commit so that someone can walk through what was built and why.
+description: Author a walkdown — an interactive record of a change, or a snapshot of some code, that walks from its headline down to the lines it is about, with its tradeoffs, open questions, risks, breaking changes and measurements as claims in the tree where they apply. Use when asked to record, explain or document a change, a pull request, a commit or a part of the codebase so that someone can walk through what was built and why, before its pull request or after it merged.
 ---
 
 # walkdown
 
-A walkdown is one record of one merged change, checked and built by the `walkdown`
-command. A record is a folder of markdown files, one claim in each: the folder's
+A walkdown is one record of one change, the diff from a `base` commit to a `head` commit,
+or a snapshot of the code at one commit, checked and built by the `walkdown` command. A record is a folder of markdown files, one claim in each: the folder's
 `index.md` is the central claim, drawn as the top page, and every other claim is a
 supporting claim under it, drawn as a row that opens its own page. Code is never pasted into
-it: the record names hunks by id, and the tool takes the code from git.
+it: the record names hunks and source references by id, and the tool takes the code from
+git.
 
 Every field, every figure and an annotated example record folder are in
 `references/format.md`, beside this file. `walkdown reference` prints the same fields
@@ -19,7 +20,8 @@ of change is beside it too: `references/fix.md`, `references/feature.md` and
 
 ## Why a walkdown exists
 
-A walkdown answers a reader's questions about a merged change. It has two readers: a
+A walkdown answers a reader's questions about a change, or about a part of the code as it
+stands. It has two readers: a
 reviewer meeting a feature they do not know, and an implementer checking an agent's work
 who may have been hands-off while it was done. One record serves both, and it teaches them
 what someone who had been hands-on would know.
@@ -34,26 +36,39 @@ what someone who had been hands-on would know.
   text with its provenance, a `snippet` for the code doing the work, by hunk id and with
   claims beside its lines, a `table` for things to compare, an `image` for a screenshot
   or a drawing, a `gallery` for several screenshots of one change in named groups (widths,
-  states), a `flow` for a value followed through steps, with each step's code.
+  states), a `flow` for a value followed through steps, with each step's code, a
+  `walkthrough` for a decision the reader answers one question at a time.
 - **About three figures in a record.** The header on the top page does not count. A
   record with many figures shows off the format rather than explaining the change: the
   reader cannot tell which one matters. Lenses, payloads, spans and the rest stay unused
   unless the explanation needs them. Past three, each figure has to earn its place.
-- **One complication to a flow, two at most.** Forks, loops, spans, lenses, payloads and
-  step code each make a flow harder to read, and a flow carrying several at once becomes
-  near indecipherable, however right each one is. This is best practice, not a rule:
-  `check` warns about a flow with more than two, counting each kind once, and the record
-  still builds. Move the rest to a supporting claim's flow, a step's own page or an
-  annotated snippet.
+- **A flow that forks has lenses, one way out of each fork per run.** A lens takes one
+  way out of every fork it passes; round a loop, a later run may take another. A fan's
+  readers are not a fork, so a fan needs no lenses. Repetition is a back hop that a lens
+  takes, never a second lens for the second run; where a step does something different
+  when the lens comes round to it, say so in that lens's `again`. A flow carries step code
+  or payloads, never both. `check` refuses a flow that breaks any of these.
 - **Code as an annotated snippet.** Wherever code is a key part of a claim, show it as a
   `snippet` with claims beside the lines that do the work, rather than as a flow's step
-  code or in prose.
+  code or in prose. Step code, on a flow or a walkthrough, is a line or two the reader
+  takes in beside the step: write it as `key` lines alone. A paragraph of code beside a
+  step is hard to parse; it belongs in a snippet on the step's own page.
 - **The telling figure goes on the top page.** One figure explains the change better
-  than any other, often a flow with `before` and `after` lenses. A flow there is
+  than any other. Pick it by the shape of the change's core idea, not by its kind. These
+  are likely defaults, not a lookup table:
+  - a decision: a `walkthrough`;
+  - a new flow through the system: a `flow` with `before` and `after` lenses;
+  - a pipeline: a rail `flow`;
+  - UI work: a `gallery`.
+
+  A walkthrough or a flow is decided by the reader's question, not by the graph's shape.
+  "Which way does this go, and why?", with steps that are questions with thresholds,
+  is a walkthrough. "What happens to it, in what order?", with steps that transform a
+  thing, is a flow. A flow there is
   explanatory, high level and easy to parse: the shape of the change, with the detail left
   to the pages below. It goes in full in the central claim's body, so it is on the first screen with nothing to click. The header
   already carries the motivation and a sentence each of before and after, as a pull
-  request does, so the body is for what goes deeper.
+  request does (a snapshot's, the motivation alone), so the body is for what goes deeper.
 - **Lists as lists.** Where a paragraph lists things, such as the surfaces a change
   touches or the cases a guard covers, write them as a bulleted list, one to a line. This
   holds in any markdown: a body, a claim's `line`, a caption, a table cell. `check` does
@@ -78,9 +93,29 @@ that you did.
 ### 1. Gather
 
 The default source is a pull request: its diff, through
-`walkdown hunks <commit> --repo <dir>`, which lists every hunk with the id a record names,
-and its description. Read the issue or task behind it, an agent session's history or a
-run log too, when there is one.
+`walkdown hunks <base>..<head> --repo <dir>`, which lists every hunk with the id a record
+names, and its description. Read the issue or task behind it, an agent session's history
+or a run log too, when there is one.
+
+First settle what the record walks, because every hunk id is numbered within that diff,
+and moving `base` or `head` renumbers them. The record names both as full SHAs:
+
+- **One commit:** `head` is the commit and `base` its first parent, the diff
+  `walkdown hunks <commit>` lists for a commit alone.
+- **One pull request, or several merged in a row:** `base` is the commit before the
+  first, `head` the last. List each pull request in `prs`, in order.
+- **Before its pull request**, so the record can ship in it: `base` is where the branch
+  left the branch it merges into, and `head` the last commit before the record's own. A
+  record cannot name the commit that holds it, so its own files sit in the pull request's
+  diff and not in the record's. Leave `prs` out until there is one. A squash merge
+  replaces the branch's commits: build the page before the merge, and point `base` and
+  `head` at the new commits by hand if the record has to resolve after it.
+- **A part of the codebase, tied to no change:** a snapshot. Name `head` alone, usually
+  the full SHA of `HEAD`, and leave out `base`, `prs`, `change`, `before` and `after`.
+  Its code is all source references.
+
+`base..head` is a direct diff of the two trees. It is never `base...head`, the diff from
+their merge base, which moves when `base`'s branch does; `hunks` refuses three dots.
 
 ### 2. Questions
 
@@ -93,18 +128,21 @@ particular to the change:
   alternatives?
 - If something breaks in a week, where do I start looking?
 
-Wait for the person to agree them, if they are present. The agreed list goes in the
+For a snapshot, ask them of the code rather than of a change. Wait for the person to
+agree them, if they are present. The agreed list goes in the
 central claim's `questions:`. The page never shows it; the crit reads it.
 
 ### 3. Shape
 
-Propose the tree of claims, with the same wait. One record covers one merged commit.
+Propose the tree of claims, with the same wait. One record covers one diff or one
+snapshot.
 
 Start from the reference for the change's kind: `references/fix.md`,
 `references/feature.md` or `references/refactor.md`, the same kind as the central claim's
 `change`. Each proposes a shape; bend it to the change. A change that is none of the three,
 or that one of them fits badly, takes its own shape from the agreed questions and leaves
-`change` out if it is none of them.
+`change` out if it is none of them. A snapshot is no change, so it takes its shape from
+the questions and has no `change`.
 
 First work out what the reader already knows of the area and what they do not: the
 grounding the rest of the shape is written against. It decides which claims need
@@ -117,22 +155,41 @@ type and `context` where it has one, the hunks and line ranges each code form dr
 the terms the glossary will define. Add a mermaid sketch where a flow's steps and forks
 are easier to agree as a picture.
 
-- Each independent change in the commit is a top-level claim, and the central claim says
+- Code outside the diff, and all of a snapshot's code, is a source reference, accepted
+  wherever a hunk id is: a path alone for the whole file at `head`, or a slice over the
+  file's own line numbers, `src/a.ts:82-92`. It draws as plain code with no diff.
+- Each independent change in the diff is a top-level claim, and the central claim says
   why they shipped together.
 - A value followed through steps is a flow: its steps are its claim's own supporting
   claims, or labels for a point no claim is about. One value read in many places is a
   flow too, from a label such as `manual_edit = true` to each reader, and draws as a fan;
   a reader it breaks is a `breaking` claim.
+- A flow step's claim is written as part of the flow. Its title says, concisely, what
+  happens to the thing going through at that step: supporting evidence for the flow. The
+  bigger story of that step goes in the claim's body or its supporting claims. The step
+  list draws no hop labels, so a step whose claim is about a choice explains that choice
+  in its own prose.
+- Draw the decision, not the call graph. A figure follows what the reader asks, not the
+  control flow of the code: a retry, or a sub-question asked once, is detail on the step's
+  own page rather than a loop on the figure. A rare side exit, such as a failure, stays off
+  the figure as a claim below it.
+- A decision is a walkthrough. Its steps are its claim's supporting claims or label
+  steps, and each option out of a step carries its `label`, its `rule`, what taking it
+  `means`, and the table cells it `narrows`. Write each option's narrowing yourself; the
+  page never works it out from the rule. Under a step's heading the page draws its claim's
+  line and body, so write that body as a short bulleted list of how the step works. The
+  table the decision reads is a YAML file beside the claim, with one real example per
+  outcome.
 - Inputs traced through a flow are lenses and payloads on the flow, not a table beside
   it. A lens names the steps one case takes (`CRLF edit`, `what broke`) and the reader
   picks it above the flow. Where a fork rejoins and the case took one side, give the lens
   its `hops` too, or a payload, whose stages say which hops it took. A payload is the data that case carries, stage by stage, in a
   YAML file beside the claim that the lens names; the page diffs each stage against the
-  one before it. Lenses and payloads each count toward a flow's two complications, so a
-  flow that forks and takes lenses has no room for a payload. Under a lens the page draws only that lens's steps, each with its stage
+  one before it. A stage that scores several things at once can be a `table` in place of
+  `data`, a row per candidate. Under a lens the page draws only that lens's steps, each with its stage
   under its row, so a step one case never reaches belongs to another lens. Keep a stage
-  at every lit step the payload passes, a second pass round a loop included: the reader
-  scrolls on into it.
+  at every lit step the payload passes, a second pass round a loop included, where the
+  flow has one: the reader scrolls on into it.
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a
   claim with that `kind`, placed in the tree where it applies.
 - Everything else is claims under claims.
@@ -180,14 +237,20 @@ looser form, so list each inflection the prose uses (`envelope`, `envelopes`). `
 refuses a word two terms claim and warns about a term the prose never uses. Define the
 words of this change, not the codebase's everyday ones.
 
-Put a record at `walkdowns/YYYY-MM-DD/<id>/`, dated by the merge, unless the person or
-your other instructions say otherwise. The folder's name is the central claim's id, so
-the date stays out of it.
+Put a record at `walkdowns/YYYY-MM-DD/<id>/`, dated by the merge, or by the day it is
+written for a record before its merge or a snapshot, unless the person or your other
+instructions say otherwise. The folder's name is the central claim's id, so the date
+stays out of it.
+
+Give the record a `slug`, lowercase words joined by `-`: the header strip draws it, and
+`publish` puts the page at `<repository>/<slug>.html`. Keep it when the record changes,
+so a published page stays at its link. Two records of one repository with one slug
+publish over each other.
 
 ### 4. Draft and check
 
 Write the record, then run `walkdown check <record> --repo <dir>`. Fix every error; each
-is named by file and line. `check` also warns about hunks no claim names, and about a flow that carries more than two complications. Leaving
+is named by file and line. `check` also warns about hunks no claim names. Leaving
 mechanical hunks unnamed is fine: lockfiles, generated files, formatting churn. Any other
 unnamed hunk is a part of the change the record does not account for.
 
@@ -216,8 +279,8 @@ person the file to open. `build` refuses a record `check` reports errors for. Ta
 feedback in chat, change the record, check it and build it again.
 
 When they want a link instead of a file, `walkdown publish <record> --repo <dir>` puts the
-page on Cloudflare R2 and prints it. The page is sealed: it opens with the merged commit's
-full SHA, which anyone who can read the repository can find, so tell the person that and
+page on Cloudflare R2 and prints it. The page is sealed: it opens with the full SHA of the
+record's `head`, which anyone who can read the repository can find, so tell the person that and
 nothing needs sending. Pass `--unsealed` only when they ask for an open page — anyone with
 the link can read one. Publishing again replaces the page at the same link.
 

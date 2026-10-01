@@ -1,11 +1,14 @@
 /*
- * A commit's hunks, and what a reference to one resolves to. Pure, apart from `hunks.ts`
+ * A diff's hunks, and what a reference to one resolves to. Pure, apart from `hunks.ts`
  * and its `git diff` call, so the view model can resolve references wherever it is built.
  */
 
-/** One hunk of the commit's diff against its first parent, with the id a record names. */
+/**
+ * One hunk of the record's diff, with the id a record names; or a file a source reference
+ * names, read whole at a commit as a hunk whose every line is context.
+ */
 export interface Hunk {
-  /** `path#n`: the file, then the hunk's 1-based number within that file's diff. */
+  /** `path#n`: the file, then the hunk's 1-based number within that file's diff; or the path. */
   readonly id: string
   readonly file: string
   readonly index: number
@@ -15,6 +18,8 @@ export interface Hunk {
   readonly newStart: number
   /** The body lines with their ` `, `+` or `-` prefix. A slice `:a-b` counts these from 1. */
   readonly lines: readonly string[]
+  /** The full SHA a source file was read at. Absent on a hunk of the diff. */
+  readonly at?: string
 }
 
 /** A run of lines a slice keeps: where it starts in the hunk, counted from 1, and its lines. */
@@ -38,7 +43,13 @@ export function resolveRef(
   ranges: readonly { readonly from: number; readonly to: number }[] | null,
 ): Resolution {
   const hunk = byId.get(id)
-  if (hunk === undefined) return { ok: false, reason: `no hunk ${id} in this commit` }
+  if (hunk === undefined) {
+    // A hunk id ends `#n`; anything else is a source reference's path.
+    const reason = /#\d+$/.test(id)
+      ? `no hunk ${id} in this diff`
+      : `no text file ${id} at this commit`
+    return { ok: false, reason }
+  }
   const n = hunk.lines.length
   const kept = ranges ?? [{ from: 1, to: n }]
   const outside = kept.find((r) => r.from < 1 || r.to > n || r.from > r.to)

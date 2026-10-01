@@ -1,0 +1,24 @@
+# Invented, as the rest of this record is.
+input:
+  value: "`3-build`, turn 1"
+  data: { step: 3-build, turn: 1, session: null }
+stages:
+  - step: route.turn
+    does: starts a session and runs the agent
+    value: "`session: s-41a`"
+    data: { step: 3-build, turn: 1, session: s-41a, ends: artifact fence }
+  - step: route.parse
+    value: "`envelope: artifact`"
+    data: { step: 3-build, turn: 1, session: s-41a, envelope: artifact, sections: 3 }
+  - step: route.artifact
+    does: files the sections as the step’s document
+    value: "`filed: 3-build.md`"
+    data: { turn: 1, session: s-41a, filed: 3-build.md }
+  - step: route.gate
+    does: "`smart` stops for a person, who approves"
+    value: "`approved`"
+    data: { turn: 1, session: s-41a, filed: 3-build.md, gate: approved }
+  - step: route.next
+    value: "`4-review`"
+    data: { next: 4-review }
+outcome: The step closes on its first turn and `4-review` starts.

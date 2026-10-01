@@ -1,11 +1,14 @@
 import path from 'node:path'
-import { hunksOf } from '../git/hunks.ts'
+import type { RecordCode } from '../git/hunks.ts'
+import { recordCode } from '../git/hunks.ts'
 import { asString, parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
 import type { Loaded } from '../record/check.ts'
 import { structural } from '../record/check.ts'
 import { coverage } from '../record/coverage.ts'
 import { loadRecord } from '../record/load.ts'
+import type { Walkdown } from '../record/schema.ts'
+import { sourceFiles } from '../record/walk.ts'
 import type { Problem } from '../record/problems.ts'
 import { toDiagnostic } from '../record/problems.ts'
 import { asBoolean } from '@tiniestfox/kit/args'
@@ -28,6 +31,10 @@ export function checkRecord(folder: string): Checked {
     : { ...loaded, problems }
 }
 
+/** The code a record resolves against in `repo`: `check --repo`, `read --repo` and `build` share it. */
+export const codeOf = (repo: string, record: Walkdown): RecordCode =>
+  recordCode(path.resolve(repo), record, sourceFiles(record))
+
 /** Errors first, then warnings, one line each. `build` and `read` print the same lines as `check`. */
 export function printProblems(problems: readonly Problem[]): void {
   if (problems.length > 0) console.log(formatReport(diagnostics(problems.map(toDiagnostic))))
@@ -42,13 +49,7 @@ export function check(argv: string[]): void {
   const checked = checkRecord(path.resolve(file))
   const problems = [...checked.problems]
   if (checked.ok && repo !== undefined) {
-    problems.push(
-      ...coverage(
-        checked.record,
-        checked.sources,
-        hunksOf(path.resolve(repo), checked.record.commit),
-      ),
-    )
+    problems.push(...coverage(checked.record, checked.sources, codeOf(repo, checked.record)))
   }
   const found = problems.map(toDiagnostic)
   if (failed(found)) process.exitCode = 1

@@ -1,9 +1,10 @@
 ---
 description: >
-  Authors a walkdown of a merged change: a record folder of claim files that
-  `walkdown check` passes, and the page `walkdown build` makes from it. Use when
-  the request is to record, explain or document a merged commit or pull request
-  so someone can walk through what was built and why. Changing walkdown itself —
+  Authors a walkdown of a change or a snapshot of some code: a record folder of
+  claim files that `walkdown check` passes, and the page `walkdown build` makes
+  from it. Use when the request is to record, explain or document a commit, one
+  or several pull requests, a branch before its pull request, or a part of the
+  codebase, so someone can walk through what was built and why. Changing walkdown itself —
   the schema, the renderer, the skill — is `build` or `write-docs`.
 model: opus
 permission: write
@@ -11,7 +12,8 @@ icon: footprints
 start: true
 output:
   Walkdown: >
-    The record folder and the built page, by path, and the commit it records.
+    The record folder and the built page, by path, its slug, and what it walks:
+    `base..head` and why those two commits, or a snapshot's commit.
     Then the agreed questions, one bullet each, and whether a person agreed them
     and the shape or you carried on without one. Last, the output of the final
     `walkdown check`, verbatim in a fenced block.
@@ -32,7 +34,9 @@ what running here changes.
 **The command is `node packages/walkdown/bin/walkdown.ts`** in this checkout, wherever the
 skill says `walkdown`, and it needs `pnpm --filter @tiniestfox/walkdown bundle` once before
 the first `build`. Every `--repo` is the repository that holds the change, which is this
-checkout unless the request names another.
+checkout unless the request names another. A walkdown of this trak's own branch is written
+before the branch merges: choose its `base` and `head` as the skill says for a record
+before its pull request, and never name the record's own commit as its `head`.
 
 **The two waits in the skill are `questions`.** Stage 2's questions and stage 3's
 shape are the person's to agree, so ask each with `questions` when this step is

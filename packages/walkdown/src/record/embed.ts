@@ -1,11 +1,11 @@
 import type { Hunk } from '../git/resolve.ts'
-import type { Payload, Walkdown } from './schema.ts'
+import type { Payload, Walkdown, WalkTable } from './schema.ts'
 import { FORMAT_VERSION } from './vocabulary.ts'
 import { isObject } from '@tiniestfox/kit/json'
 
 /*
- * What a built page embeds: the checked record, the hunks it names and the payload files
- * its flows name, in one JSON element. `build` writes it and the page reads it back, so
+ * What a built page embeds: the checked record, the hunks it names, the payload files its
+ * flows name and the table files its walkthroughs name, in one JSON element. `build` writes it and the page reads it back, so
  * both take its shape from here. It is one element on purpose: sealing encrypts it and
  * nothing else, so a sealed page's script and stylesheet are the same as an open one's.
  *
@@ -32,10 +32,15 @@ export type Syntax = Readonly<Partial<Record<string, readonly (readonly number[]
 /** Each payload file a flow names, by its path relative to the record folder. */
 export type Payloads = Readonly<Record<string, Payload>>
 
+/** Each table file a walkthrough names, by its path relative to the record folder. */
+export type Tables = Readonly<Record<string, WalkTable>>
+
 export interface Embedded {
   readonly record: Walkdown
   readonly hunks: readonly Hunk[]
   readonly payloads: Payloads
+  /** Empty in a page built before walkthroughs. */
+  readonly tables: Tables
   /**
    * Every file the commit changed, for the files page: `hunks` holds only those the record
    * names. Undefined in a page built before the files page, which lists the named ones.
@@ -60,6 +65,9 @@ const isHunk = (v: unknown): v is Hunk =>
 
 const isPayload = (v: unknown): v is Payload => isObject(v) && Array.isArray(v['stages'])
 
+const isTable = (v: unknown): v is WalkTable =>
+  isObject(v) && Array.isArray(v['columns']) && Array.isArray(v['rows'])
+
 const isSyntax = (v: unknown): v is Syntax =>
   isObject(v) &&
   Object.values(v).every(
@@ -69,6 +77,7 @@ const isSyntax = (v: unknown): v is Syntax =>
   )
 
 const isPayloads = (v: unknown): v is Payloads => isObject(v) && Object.values(v).every(isPayload)
+const isTables = (v: unknown): v is Tables => isObject(v) && Object.values(v).every(isTable)
 
 /**
  * What the page embeds, or null when it is not one. This checks the envelope and the
@@ -78,9 +87,9 @@ const isPayloads = (v: unknown): v is Payloads => isObject(v) && Object.values(v
  */
 export function readEmbedded(raw: unknown): Embedded | null {
   if (!isObject(raw)) return null
-  const { record, hunks, payloads = {}, files, syntax } = raw
+  const { record, hunks, payloads = {}, tables = {}, files, syntax } = raw
   if (!isRecord(record) || !Array.isArray(hunks) || !hunks.every(isHunk)) return null
-  if (!isPayloads(payloads)) return null
+  if (!isPayloads(payloads) || !isTables(tables)) return null
   if (files !== undefined && !(Array.isArray(files) && files.every((f) => typeof f === 'string')))
     return null
   if (syntax !== undefined && !isSyntax(syntax)) return null
@@ -88,6 +97,7 @@ export function readEmbedded(raw: unknown): Embedded | null {
     record,
     hunks,
     payloads,
+    tables,
     ...(files === undefined ? {} : { files }),
     ...(syntax === undefined ? {} : { syntax }),
   }

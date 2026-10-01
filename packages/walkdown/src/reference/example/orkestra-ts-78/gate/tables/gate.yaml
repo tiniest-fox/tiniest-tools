@@ -1,0 +1,25 @@
+# The table a walkthrough decides on: rows and typed columns, what each step reads and
+# writes, and one real example per outcome.
+input:
+  - { name: step, holds: string } # a line over the table
+heading: check
+columns:
+  - { name: exit, holds: exit code } # drawn in italics until a pick pins it
+  - { name: took, holds: seconds, range: 0 – 600 } # or its range, when it has one
+rows:
+  - { name: verify }
+  - { name: lint, cells: [exit] } # the columns this row has; the rest draw —
+fields:
+  - { name: route, holds: route } # a line under the table
+steps: # what each step reads and writes, tinted while it is on screen
+  gate.checks: { reads: [step], writes: [exit, took] }
+  every check passed?: { reads: [exit], writes: [route] }
+examples: # one real case per outcome, drawn when the walk reaches it
+  advance:
+    input: 3-build
+    values: 'verify 0, lint 0'
+    outcome: The trak moves on to its review.
+  send back:
+    input: 3-build
+    values: 'verify 1, lint 0'
+    outcome: The build step runs again with the failing output in its prompt.

@@ -115,9 +115,10 @@ text.
 
 - **May appear:** the brand square, the corner tab over the headline, the current hop,
   the `here` marker, and, once the reader has scrolled into a lens's second pass, the
-  loop hop it came round by at 3px, the `pass 2` tag on the station being read, and the
-  pass on the phone stop bar's caption.
-- **Under the pointer:** a coral fill that can be pressed darkens to `coral-hover`.
+  loop hop it came round by at 3px; in a walkthrough's table, at 15%, the cells the
+  step on screen reads.
+- **Under the pointer:** a coral fill that can be pressed darkens to `coral-hover`, and
+  a walkthrough's last pick, an ink chip, turns `coral-hover`.
 - **Must not appear:** as text in `coral` (use `coral-text`); on links, which stay
   ink; as the mark of something that opens, which is a chevron.
 
@@ -209,16 +210,21 @@ line of words, not a figure, and does not count against the figure budget. Settl
 orientation round.
 
 **The header** is the top page's fixed head, the same shape on every record, so a reader
-arriving from the pull request finds what the change is, where it was merged and why in
-one place, and the body under it is free for the one figure that tells the change
+arriving from a pull request or a link finds what the record is, which commits it is
+about and why in one place, and the body under it is free for the one figure that tells the change
 (`src/page/header.tsx`). Squared and ruled like a drawing's title block, with no tint
 beyond `raised`. The strip was drawn at build; the block was settled in a design round.
 
 - **The strip** over the title, mono `text-tag` in muted on the address's `border-b`
-  hairline: the address left; right, the change kind in ink inside a 1px `rule-strong`
-  box, the PR as its number (`#5043`), and the commit's first seven characters, its full
-  SHA in the tooltip. PR and commit are ink links with a `rule-strong` underline; the
-  commit links only where the PR is on GitHub. A record with no change kind draws no box.
+  hairline, carries the address alone, which on the top page is the record's slug.
+- **The facts row** heads the block, settled in the header-anchor round
+  (`.atelier/2026-10/header-anchor/2026-10-01-final/title-block-row.tsx`): ruled cells of
+  equal width, each a muted mono label over its value in mono ink — `Kind` (`diff` or
+  `snapshot`), `Change`, `Commits` (`base..head`) or a snapshot's `Commit`, and `Pull
+  requests`, each as its number (`#5043`). A cell with nothing in it is left out. Each
+  commit is its first seven characters, its full SHA in the tooltip; commits and pull
+  requests are ink links with a `rule-strong` underline, a commit only where a pull
+  request is on GitHub.
 - **The block** under the line, `mt-6`, across the measure, settled in the header round
   (`.atelier/2026-09/top-header/2026-09-28-final/why-leads.tsx`). Three boxes, each an
   inward 1px `rule` hairline with its label (`Why`, `Before`, `After`) in muted
@@ -227,7 +233,7 @@ beyond `raised`. The strip was drawn at build; the block was settled in a design
   reason first. Under it, 8px apart, `Before` and `After` side by side on `raised` at
   `text-body`, `px-3 py-2.5`, a sentence each; they stack when the block is narrower than
   `@xl` (576px), measured on the block, not the window. `raised` and not sand, which stays
-  a `shift`'s alone.
+  a `shift`'s alone. A snapshot changed nothing, so its `Why` stands alone.
 
 **A claim row** is a button the full width of the measure on a hairline `border-t`: its
 context, then a typed claim's kind, its address, a semibold title, its line, its
@@ -295,7 +301,8 @@ page. Prev and next skip leaves, and so does the outline.
 
 A flow figure draws its steps as claim rows inside the flow, under `FLOW · n steps`
 (`· n labels` after it when it has label steps), numbered in reading order: rank, then the
-order `steps` lists them. A **label step** is words, not a claim: mono `text-code` in ink,
+branch that ends soonest, then the order `steps` lists them. A branch that only loops back
+never ends, so it is read after those that do. A **label step** is words, not a claim: mono `text-code` in ink,
 its where-from line under it in muted `text-where`, and no number, address, kind or
 evidence. It opens nothing unless it names a claim; then it is a button with the claim's
 id in muted `text-tag` under it and a chevron, and takes `raised` under the pointer as a
@@ -312,9 +319,9 @@ instead, with no number. It keeps to the measure.
 **Split** draws anything else, across `max-w-wide`:
 
 - **The map** is pinned 16px under the flow's bar (see [Lenses and
-  payloads](#lenses-and-payloads)) in a 420px window as tall as the window, less
-  the bar and 32px, or as the map and its 24px buffer when that is shorter, `border-rule`; 540px
-  when its stations carry code (see [Code](#code)).
+  payloads](#lenses-and-payloads)) in a window half the flow's width, up to 480px, as tall
+  as the window, less the bar and 32px, or as the map and its 24px buffer when that is
+  shorter, `border-rule`.
   Stations are 168×64, 28px apart across and 30px down, and a rank is as tall as its
   tallest station: lanes across, ranks down, a step
   outside every fork, and outside every rank a hop skips, centred over the lanes. A
@@ -324,21 +331,24 @@ instead, with no number. It keeps to the measure.
   hops touching the step being read are 1.5px ink. A hop that skips a rank runs down a
   lane clear of the steps it passes, or a channel right of them all, never behind a
   station. A loop is dashed and runs up the left edge outside the lanes, its label left
-  of it. A branch label sits on its hop in muted `text-tag` on the ground.
+  of it. A branch label sits on its hop in muted `text-tag` on the ground; labels that
+  would run into each other in one gap are packed side by side, 4px apart, centred where
+  they wanted to be. A fork's branches take lanes in reading order, left to right.
+- **A tree wider than the window** is drawn smaller to fit across it, but a station is
+  never drawn narrower than 168px: past that the map holds the size, pans, and follows the
+  step being read. Opened out, it is drawn to fit the whole window the same way.
 - **The step being read** is the last whose top has passed a line a third of the way down
-  the window. Its station is ink-filled with ground text, not coral; its step in the
-  column has a 2px ink rule down its left, and the other steps fade to 45%.
-- **A station click** scrolls its step to the reading line. **Drag** pans the map, up to
+  the window. Its station is ink-filled with ground text, not coral; in the column the
+  other steps fade to 45%, and no rule marks it.
+- **A station click** scrolls its step to the reading line. **Drag** and the wheel pan the map, up to
   24px past its edge on every side (the left edge also makes room for the loops); an axis
   the map fits along does not pan and sits centred. **Locate** (bottom-right, shown only
   when the map does not fit) centres the step being read. **Expand** (top-right) opens the
   map over the whole window; a station click there
   closes it and scrolls.
 - **A step** in the column is the claim row with no inset of its own, its address line
-  reading `Step n of N · kind · address` and then the branch label it is reached by,
-  then where it goes next: `to step n`, `back to step n` for a loop, with the hop's label
-  in ink, and a hop to a label step names the label. A label step in the column has no
-  `Step n of N` line, only the branch it is reached by, if any. A typed step sits on its
+  reading `Step n of N · kind · address`. The column draws no hops: a hop's label is on
+  the map only. A label step in the column has no `Step n of N` line. A typed step sits on its
   kind's tint whole. A leaf step's markdown opens under it in the column. Stations and
   the stop bar carry no kind.
 - **On a phone** — the flow's own box under 640px, not the viewport — the map gives way to
@@ -363,7 +373,7 @@ one holding one side of a fork, and two spans that partly overlap.
 - **Nesting.** A span may sit inside another, 8px in, with its own tab, and the two may
   share a first or last step: tops 24px apart, bottoms 8px apart, inner above outer.
 - **The map.** An outline box behind the span's stations, 6px further out per level so
-  two lanes and their boxes fit the 420px window. Its tab shows the name only, cut short
+  two lanes and their boxes fit a 420px window. Its tab shows the name only, cut short
   before the hops into the span's first rank. Room opens between ranks: 18px above a rank
   for each span that opens on it, 10px below one for each that closes; hops turn and put
   their labels in the plain 30px between. Loops and skip channels run outside every box.
@@ -418,8 +428,10 @@ mark: a payload is read by scrolling the column.
   lens (`border-rule-strong`), wrapping; the picked one is ink-filled with ground text.
   The first is picked on open, and there is no whole-flow button. A flow with no lenses
   draws no strip: the whole flow is its one lens. `FLOW · n steps` adds `· n lenses`.
-  Picking a lens brings the flow's top back under the bar, and only when the reader is
-  below it.
+  Picking a lens leaves a reader past the steps the two lenses share at the step where
+  they part, on the reading line, so the shared steps are not read again; a reader still
+  among the shared steps stays where they are. Lenses that share no first step bring the
+  flow's top back under the bar, and only when the reader is below it.
 - **What a lens shows.** The column — Rail's rows, Split's reading column, a fan's
   readers — draws only the lens's steps; the rest are not drawn. A span's box holds the
   lens's steps it holds, and a span holding none is not drawn in the column. On the map
@@ -449,17 +461,64 @@ mark: a payload is read by scrolling the column.
   `raised` row, `⋯ n unchanged lines`. There is no switch to the whole payload. A step
   that changed nothing draws one muted mono line, `payload unchanged by this step`, and
   no JSON; a payload with nothing to diff against (the input, or one that changed shape)
-  is drawn whole. `OUT` and the outcome sit in a 2px ink box on `raised`.
-- **Passes.** A lens that loops is read by scrolling on. Pass 1 is every step of the lens,
-  unheaded. A pass is one run of the lens: the payload starts the next each time it comes
-  round a loop's hop back. Each later pass opens on an ink band, `↺ pass 2 · <loop hop
-  label>` in ground mono `text-tag`, and runs the lens's steps the payload reaches in it.
-  Each is one muted line, `Step n`, the claim's title (or the label) and `pass 1 ↑`,
-  which scrolls back to the step, then its stage there. No code is repeated. A loop's
-  `back to step n` line is shown only after the last pass. On the map, once the reader is
-  in pass 2, the loop hops the lens lights are coral at 3px, with the ink arrowhead a
-  1.5px hop has, and the station being read carries a coral `pass 2` tag on its top
-  edge; on a phone the stop bar's caption leads with `pass n`, coral past the first.
+  is drawn whole. A stage written as a table draws the typed table's grid in place of the
+  JSON (see [Walkthrough](#walkthrough)): mono `text-meta` on ground, a row per candidate
+  with its name muted, a column per score, a column of numbers flush right, and each cell
+  that differs from the table the step received on the added tint in the added hue.
+  `OUT` and the outcome sit in a 2px ink box on `raised`.
+- **Passes.** A lens that loops is read by scrolling on, as one list with no band, note
+  or divider between runs, and no pass named anywhere. A pass is one run of the lens: the
+  payload starts the next each time it comes round a loop's hop back. The first run draws
+  the steps it reaches. A step a later run reaches again is one muted line, `Step n`, the
+  claim's title (or the label) and `↑`, which scrolls back to the step, then the lens's
+  `again` note for it in body type, then its stage there. No code is repeated. A step
+  first reached on a later run is drawn in full. On the map only the run being read is
+  lit, the other run's own steps and hops faded; once the reader is past the first run,
+  the loop hops the lens lights are coral at 3px, with the ink arrowhead a 1.5px hop has.
+
+## Walkthrough
+
+A walkthrough is a decision drawn one step at a time, as the decision-figure round picked
+it (`.atelier/2026-09/decision-figure/2026-09-30-final/one-step-v2.tsx`), built in
+`src/page/walk.tsx`, its table in `src/page/typed.tsx`. It is a figure of its own across
+`max-w-wide`, in a `rule-strong` frame.
+
+- **The bar** is pinned at the top of the window while the figure scrolls under it, a
+  `rule` line under it: `WALKTHROUGH` in muted mono `text-label` capitals, then the trail.
+  The trail is the steps walked, joined by muted `→`, each a mono `text-tag` button in a
+  `rule` border, the step on screen in an ink border; an outcome ends it in semibold, not
+  a button. A click on a step goes back to it and forgets every pick after it. It is the
+  only way back.
+- **The step** takes three fifths of the width, the table two. Over the step, once a
+  fork has been passed, one muted mono `text-tag` line: `after <question> → <pick>
+  <rule>`, the pick an ink chip that goes back to the question, the rule in sans
+  `text-small`. The heading is a muted mono `text-tag` tag (`step n of N · id`,
+  `question · claim` or `outcome`) over the title in the serif at `text-title`; an
+  outcome's label step is mono semibold at the same size. A claim's line follows in
+  `text-lead`, then `open <id> ›` in muted mono `text-tag`, which opens its page, then its
+  body's markdown and its key lines as code blocks. The body is meant as a short list of
+  how the step works.
+- **The options** sit under `WHICH WAY?`, or `NEXT` for one, as cards in a grid, three,
+  two or one across: a 1px ink border, `raised` under the pointer. A card holds the label
+  in mono semibold `text-body` (`continue` when there is one option), the rule in mono
+  `text-meta` on the code tint, what it means in `text-sentence`, and `→ <step>` in
+  muted mono `text-tag` at its foot. A pick moves the walk on, and brings the step's top
+  under the bar when it had scrolled above it.
+- **An outcome** draws its example in a `rule` box on `raised`: `for example` in muted
+  mono `text-tag`, the input quoted in `text-sentence`, the values in muted mono
+  `text-meta`, what came of it in `text-sentence`. Under it, `walk again from the start`
+  in muted mono underlined.
+- **The table** is pinned 20px under the bar in a 2px ink frame. Its head is `{ } table ·
+  after <step>` in muted mono `text-tag`, with a `reads` and a `writes` legend in 10px
+  mono on their tints. The input's lines sit over the table and the fields' under it,
+  name in muted mono and value beside it; the table is `rule`-lined mono `text-meta`, the
+  rows' names muted, a ranged column flush right. A cell a row does not have is a muted
+  `—`. Every other cell shows its range in muted, or what it holds in muted italics, until
+  a pick pins it; a pinned cell is its text in semibold ink, from the next step on. What
+  the step on screen reads is on coral at 15%, what it writes on `added-bg`. The table
+  changes when the walk moves, never on scroll.
+- **On a phone**, under 640px of figure, it stacks: the table under the step, not pinned,
+  the cards one under another, the trail wrapping.
 
 ## The outline
 
@@ -545,7 +604,8 @@ Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final
   definition in `text-sentence` and `used in` with each claim's id as an ink link on a
   `rule-strong` underline. The entry a mark sent the reader to is `raised` with a 2px ink
   bar. A definition's own words are not marked.
-- **The files page.** The serif title, a muted line, then every file the commit changed as
+- **The files page.** The serif title, a muted line, then every file the diff changed, and
+  every file a source reference names, as
   `tree` draws it, in mono `text-meta`: a small house at the root, drawn connectors in
   `rule-strong` (borders, not box-drawing characters), 20px of indent a level, 12px above
   each directory and 4px between files. A directory holding only one directory folds into
@@ -618,7 +678,7 @@ pointing.
   a phone), the current one with a 2px outline and the others at 50%; a click goes to
   that shot. On a phone the arrows move to the foot, either side of the strip. Esc, the X
   or a click on the backdrop closes it, and the focus goes back to the shot.
-- **`snippet`** is code from the commit (see [Code](#code)). With `annotations` its rows
+- **`snippet`** is code from git (see [Code](#code)). With `annotations` its rows
   sit beside it, so it takes `max-w-wide`, not the measure.
 - **`flow`** is drawn as Rail, Split or Fan (see [Flow](#flow)).
 
@@ -627,13 +687,18 @@ pointing.
 Settled in the code-forms round (`.atelier/2026-09/code-forms/2026-09-27-final/
 in-the-box.tsx`) and built in `src/page/code.tsx`. Code sits inside what it belongs to: a
 snippet in a body, a step's code under its row, and its key lines in its station. Every
-line comes from git by hunk id and slice; a record never holds code text.
+line comes from git by hunk id or source reference, and slice; a record never holds
+code text.
 
 - **A code block** is a 1px `rule-strong` box on the ground. Its head, 32px on a `rule`
   hairline, holds the directory in muted mono `text-tag` (dropped under the `@md` container
   width), the base name in ink and the new file's `Ln–m` in muted; the `code | diff`
   switch sits at the right, the showing word ink and underlined, `diff` followed by
   `+n −m` in the diff's inks.
+- **A source block** is a code block with the change taken out, settled in the
+  source-block round (`.atelier/2026-10/source-block/2026-10-01-final/quiet-twin.tsx`):
+  the same box and numbers, no tint, no `code | diff` switch, and `@ <short sha>` in the
+  head where the switch would sit. A whole file is drawn uncut under its path alone.
 - **Its lines** are `text-code` mono on 20px rows: the new file's number right-aligned in
   muted, a 12px mark column, then the text, dedented by the indent every line shares.
   `code`, the view it opens on, is the code after the change: removed lines left out,
@@ -672,10 +737,10 @@ line comes from git by hunk id and slice; a record never holds code text.
   left edge under a muted `Ln–m` tag, which a tap lights its lines by (dimming the others to
   40%, the edge turning ink); a tap on the row opens it.
 - **A step's code** draws in full under its claim row: on Rail inside the measure, 12px
-  in; in Split's column between the row and where it goes next; on a fan inside the
+  in; in Split's column under the row; on a fan inside the
   reader's box.
 - **A station with key lines.** A map where any step names key lines draws every station
-  232px wide, not 168, in a 540px window, not 420. A station with key lines grows down to
+  232px wide, not 168. A station with key lines grows down to
   hold them: under its title, a `rule` hairline, then the lines in 11px mono on 15px rows,
   no numbers, an added line on `added-bg`, `⋯` between runs. A long line wraps at spaces
   and hangs 2ch under itself. On the station being read, which is ink, the lines are in the

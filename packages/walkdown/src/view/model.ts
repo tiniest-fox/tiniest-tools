@@ -1,11 +1,20 @@
 import type { Hunk } from '../git/resolve.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
-import type { Payloads } from '../record/embed.ts'
+import type { Payloads, Tables } from '../record/embed.ts'
 import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
 import { flowGraph, hopKey, stageBases, stageHops, stepKey } from '../record/flow.ts'
 import { termsOf } from '@tiniestfox/kit/glossary'
 import { proseOf, usesOf } from '../record/glossary.ts'
-import type { Claim, ClaimKind, Figure, Flow, Snippet, Walkdown } from '../record/schema.ts'
+import type {
+  Claim,
+  ClaimKind,
+  Figure,
+  Flow,
+  Snippet,
+  Walkdown,
+  WalkTable,
+  Walkthrough,
+} from '../record/schema.ts'
 import { CHANGE_WORD, CLAIM_KINDS } from '../record/vocabulary.ts'
 import {
   everyClaim,
@@ -15,7 +24,9 @@ import {
   leafText,
   parseHunkRef,
   parseRange,
+  walkthroughOf,
 } from '../record/walk.ts'
+import { cellKey, cellsAt, cellsOf, exampleKey, walkGraph } from '../record/walkthrough.ts'
 import { fileLetters } from './letters.ts'
 import type { PayloadDiff } from './payload.ts'
 import { diffPayload } from './payload.ts'
@@ -89,6 +100,11 @@ export type FoldedHunk =
       readonly ref: string
       readonly header: string
       readonly runs: readonly (readonly HunkLine[])[]
+      /**
+       * For a source reference, the commit its file was read at and whether the reference
+       * names the whole file; null for a hunk of the diff. A source block draws no diff.
+       */
+      readonly source: { readonly sha: string; readonly whole: boolean } | null
     }
 
 /** Every line a hunk's runs keep, in order. */
@@ -167,6 +183,7 @@ export interface CodeBar {
  */
 export type Preview =
   | { readonly type: 'flow'; readonly flow: FlowView }
+  | { readonly type: 'walkthrough'; readonly walk: WalkView }
   | { readonly type: 'code'; readonly files: readonly CodeBar[] }
   | {
       readonly type: 'figure'
@@ -174,8 +191,11 @@ export type Preview =
       readonly shown: readonly ShownText[] | null
     }
 
-/** A figure the page draws as the record holds it: not a flow or a snippet, which are resolved. */
-export type Picture = Exclude<Figure, { type: 'flow' | 'snippet' }>
+/**
+ * A figure the page draws as the record holds it: not a flow, a walkthrough or a snippet,
+ * which are resolved.
+ */
+export type Picture = Exclude<Figure, { type: 'flow' | 'walkthrough' | 'snippet' }>
 
 /** What a preview is called: its figure's type, `flow` or `code`. */
 export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figure.type : p.type)
@@ -186,6 +206,7 @@ export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figu
  */
 const LEAD_RANK: readonly string[] = [
   'flow',
+  'walkthrough',
   'before-after',
   'shift',
   'code',
@@ -223,16 +244,6 @@ export function previewTiles(preview: readonly Preview[]): {
   return { lead, tiles, more: rest.length - tiles.length }
 }
 
-/** A hop out of a step, as the step lists it. */
-export interface StepHop {
-  /** The target's key: its claim's id, or a label step's words. */
-  readonly to: string
-  /** The target's number in reading order. Null for a label step, which has none. */
-  readonly n: number | null
-  readonly label: string | null
-  readonly back: boolean
-}
-
 /** A label step: words, not a claim, with the page it opens if it names a claim. */
 export interface StepLabel {
   readonly text: string
@@ -245,14 +256,16 @@ export interface StepLabel {
 
 /** A step's code: all of it, drawn under its row, and the key lines its station draws. */
 export interface StepCode {
+  /** The key lines again when the flow names only those. */
   readonly lines: readonly FoldedHunk[]
   /** Empty when none were named: the station then draws no code. */
   readonly key: readonly FoldedHunk[]
 }
 
 /**
- * A step of a flow: a claim's row or a label, where it falls in reading order, and where
- * it goes next.
+ * A step of a flow: a claim's row or a label, and where it falls in reading order. Where it
+ * goes next is the map's: the steps carry no hops, so a step about a choice says it in its
+ * own words.
  */
 export interface Step {
   /** What hops name the step by: its claim's id, or its label's words. */
@@ -264,9 +277,6 @@ export interface Step {
   /** 1-based among the claim steps, in reading order: "Step n of N". Null for a label. */
   readonly n: number | null
   readonly rank: number
-  /** The label on the one forward hop into this step, if it has exactly one. */
-  readonly branch: string | null
-  readonly next: readonly StepHop[]
   /** Null for a step the flow gives no code. */
   readonly code: StepCode | null
 }
@@ -296,8 +306,58 @@ export interface Stage {
   readonly value: string | null
   /** The data against the payload the step received: the input's, or `from`'s. */
   readonly diff: PayloadDiff
+  /** The payload as a table, in place of `diff`'s data. Null for a stage written as `data`. */
+  readonly table: StageTable | null
   /** The stage the payload came from, by its index; `in` for the input. */
   readonly from: number | 'in'
+}
+
+/** A table cell: its text, and whether it differs from the table the step received. */
+export interface StageCell {
+  readonly text: string
+  readonly changed: boolean
+}
+
+/** A stage drawn as a table: a row per candidate, its name first, and a column per score. */
+export interface StageTable {
+  /** Over the rows' names. */
+  readonly heading: string
+  /** `numeric` for a column of numbers, which the page sets flush right. */
+  readonly columns: readonly { readonly name: string; readonly numeric: boolean }[]
+  readonly rows: readonly { readonly name: string; readonly cells: readonly StageCell[] }[]
+}
+
+type StageTableFile = NonNullable<Payloads[string]['stages'][number]['table']>
+
+/**
+ * A stage's table, each cell against the same row and column of `before`, the last table
+ * on the way the payload came. With none before, nothing is marked changed: a table with
+ * nothing to compare to is drawn whole, as `data` is.
+ */
+function stageTable(table: StageTableFile, before: StageTableFile | undefined): StageTable {
+  const [heading = '', ...columns] = table.columns
+  const was = new Map((before?.rows ?? []).map((r) => [String(r[0] ?? ''), r]))
+  const at = new Map((before?.columns ?? []).map((c, i) => [c, i]))
+  return {
+    heading,
+    columns: columns.map((name, i) => ({
+      name,
+      numeric: table.rows.every((r) => typeof r[i + 1] === 'number'),
+    })),
+    rows: table.rows.map((r) => {
+      const name = String(r[0] ?? '')
+      const old = was.get(name)
+      return {
+        name,
+        cells: columns.map((c, i) => {
+          const text = String(r[i + 1] ?? '')
+          const j = at.get(c)
+          const prior = old === undefined || j === undefined ? undefined : old[j]
+          return { text, changed: before !== undefined && String(prior ?? '') !== text }
+        }),
+      }
+    }),
+  }
 }
 
 /** Example data followed through a lens, stage by stage. */
@@ -329,38 +389,42 @@ export interface LensView {
   /** The lit steps with no lit hop out, each followed by `END`. Empty on a fan, whose one END ends its stem. */
   readonly ends: readonly string[]
   readonly payload: PayloadView | null
+  /** What a step does differently when the payload comes round to it again, by its key. */
+  readonly again: ReadonlyMap<string, string>
 }
 
 /**
- * Where a stage is, as its head under its row and `read` say it: `after step 2`, and
- * `pass 2` round a loop. A label step or a fan's reader goes by its address.
+ * Where a stage is, as its head under its row and `read` say it: `after step 2`. A label
+ * step or a fan's reader goes by its address. No pass is named: passes stay internal.
  */
 export function stageWhere(stage: Stage): string {
-  const at = stage.n === null ? stage.step : `step ${stage.n}`
-  return `after ${at}${stage.pass > 1 ? ` · pass ${stage.pass}` : ''}`
+  return `after ${stage.n === null ? stage.step : `step ${stage.n}`}`
 }
 
-/** A step as one run of a lens's column shows it, with its payload's stage there, if any. */
+/**
+ * A step as one run of a lens's column shows it, with its payload's stage there, if any.
+ * `again` for a step an earlier run reached: it is a back-line, not the step in full.
+ */
 export interface PassStep {
   readonly step: Step
   readonly stage: Stage | null
+  readonly again: boolean
 }
 
 /**
- * One run of a lens's column. Pass 1 is every lit step in reading order. A payload that
- * goes round a loop reaches steps again, and each later pass is a run of the lit steps it
- * reaches that time, headed by the loop hop it came round by.
+ * One run of a lens's column. A lens that never loops is one run of every lit step in
+ * reading order. Round a loop, each run is the lit steps its payload reaches that time.
  */
 export interface LensPass {
   readonly pass: number
-  /** The label of the hop the pass came round by; null on pass 1 or an unlabelled hop. */
-  readonly via: string | null
   readonly steps: readonly PassStep[]
 }
 
 /**
- * A lens as its column reads it, pass by pass. Worked out here rather than in the page so
- * `read` prints the same runs. A lens with no payload, or one that never loops, is one pass.
+ * A lens as its column reads it, run by run, one list with nothing between them. Worked out
+ * here rather than in the page so `read` prints the same runs. A lens with no payload, or
+ * one that never loops, is one run. Round a loop the first run is only the steps it reaches:
+ * a step first reached on a later run waits for it, and is drawn in full there.
  */
 export function lensPasses(flow: FlowView, lens: LensView): LensPass[] {
   const lit = flow.steps.filter((s) => lens.steps.includes(s.id))
@@ -368,19 +432,31 @@ export function lensPasses(flow: FlowView, lens: LensView): LensPass[] {
   const passes = Math.max(1, ...stages.map((st) => st.pass))
   const stageAt = (id: string, pass: number): Stage | null =>
     stages.find((st) => st.step === id && st.pass === pass) ?? null
+  const seen = new Set<string>()
   return Array.from({ length: passes }, (_, i): LensPass => {
     const pass = i + 1
-    // The pass starts at its first stage, and the hop it came by is from the stage before.
-    const first = stages.find((st) => st.pass === pass)
-    const from = first === undefined || first.from === 'in' ? undefined : stages[first.from]
-    const hop = flow.hops.find((h) => h.from === from?.step && h.to === first?.step)
     const run = lit.map((step) => ({ step, stage: stageAt(step.id, pass) }))
-    return {
-      pass,
-      via: pass === 1 ? null : (hop?.label ?? null),
-      steps: pass === 1 ? run : run.filter((s) => s.stage !== null),
-    }
+    const steps = (passes === 1 ? run : run.filter((s) => s.stage !== null)).map(
+      ({ step, stage }): PassStep => ({ step, stage, again: seen.has(step.id) }),
+    )
+    for (const s of steps) seen.add(s.step.id)
+    return { pass, steps }
   })
+}
+
+/**
+ * Where a reader switching from lens `from` to lens `to` is left, reading `at`: the step
+ * of `to` where the two part, so the steps they share are not read again, or `at` itself
+ * while the reader is still among those shared steps. Null when the lenses share no first
+ * step, or the reader is on none, and the column starts over at the top.
+ */
+export function keptPlace(from: LensView, to: LensView, at: string | null): string | null {
+  if (at === null) return null
+  let shared = 0
+  while (shared < from.steps.length && from.steps[shared] === to.steps[shared]) shared++
+  if (shared === 0) return null
+  if (to.steps.slice(0, shared).includes(at)) return at
+  return to.steps[shared] ?? to.steps.at(-1) ?? null
 }
 
 export interface FlowView {
@@ -400,6 +476,160 @@ export interface FlowView {
   readonly lenses: readonly LensView[]
   /** Whether the lenses were written, so the page draws a button for each. */
   readonly named: boolean
+}
+
+/** What a table cell or field shows before a pick pins it: its range, or what it holds in italics. */
+export interface Placeholder {
+  readonly kind: 'range' | 'holds'
+  readonly text: string
+}
+
+/** A field of a walkthrough's table: one value on a line of its own, over or under the table. */
+export interface WalkField {
+  /** Its name, which is also its key. */
+  readonly name: string
+  readonly placeholder: Placeholder
+}
+
+/** A row of a walkthrough's table: a cell per column, null where the row has none. */
+export interface WalkRow {
+  readonly name: string
+  readonly cells: readonly ({ readonly key: string; readonly placeholder: Placeholder } | null)[]
+}
+
+/** A walkthrough's table, as the page pins it beside the step. */
+export interface WalkTableView {
+  /** The file, relative to the record folder. */
+  readonly file: string
+  readonly input: readonly WalkField[]
+  /** Over the rows' names; null for none. */
+  readonly heading: string | null
+  /** `ranged` for a column with a range, whose cells the page sets flush right, as numbers. */
+  readonly columns: readonly {
+    readonly name: string
+    readonly head: string
+    readonly ranged: boolean
+  }[]
+  readonly rows: readonly WalkRow[]
+  readonly fields: readonly WalkField[]
+}
+
+/** What taking an option pins down in the table: a cell's or a field's key, and its text. */
+export interface Narrowing {
+  readonly key: string
+  readonly text: string
+}
+
+/** One way out of a walkthrough step, as its card draws it. */
+export interface WalkOption {
+  /** The step it leads to, by key. */
+  readonly to: string
+  readonly label: string | null
+  readonly rule: string | null
+  readonly means: string | null
+  /** In the order written, each address resolved to the cells it names. */
+  readonly narrows: readonly Narrowing[]
+}
+
+/** One real case that reaches an outcome, drawn under it. */
+export interface WalkExample {
+  /** The step whose option it came by, for an example of one way in; null for the outcome's own. */
+  readonly from: string | null
+  readonly input: string
+  readonly values: string | null
+  readonly outcome: string | null
+}
+
+/** A walkthrough step: a question, a claim, or an outcome, which has no option out. */
+export interface WalkStep {
+  /** What options name the step by: its claim's id, or its label's words. */
+  readonly id: string
+  /** Null for a label step. */
+  readonly row: Row | null
+  /** Null for a claim step. */
+  readonly label: StepLabel | null
+  /** 1-based among the claim steps, in reading order: "step n of N". Null for a label. */
+  readonly n: number | null
+  /**
+   * The line of its claim, or of the claim a label opens, drawn under its heading; null for
+   * a step with neither, or a claim with no line.
+   */
+  readonly line: string | null
+  /** The markdown of its claim's body, or of the claim a label opens, drawn under its heading. */
+  readonly body: readonly string[]
+  /** Its key lines; empty when it names none. */
+  readonly code: readonly FoldedHunk[]
+  /** In the order written. Empty for an outcome. */
+  readonly options: readonly WalkOption[]
+  /** An outcome's examples, in the order written: its own, and one for each way in. */
+  readonly examples: readonly WalkExample[]
+  /** The keys of the cells and fields it reads and writes, tinted while it is on screen. */
+  readonly reads: readonly string[]
+  readonly writes: readonly string[]
+}
+
+/** A walkthrough: a decision the reader walks one step at a time. */
+export interface WalkView {
+  /** In reading order: by rank from the start, ties in the order written. */
+  readonly steps: readonly WalkStep[]
+  /** How many steps are claims: the N of "step n of N". */
+  readonly numbered: number
+  readonly table: WalkTableView | null
+}
+
+/** A walkthrough step by its key. */
+export const walkStep = (walk: WalkView, id: string): WalkStep | undefined =>
+  walk.steps.find((s) => s.id === id)
+
+/**
+ * The first walk from the start to a step: at each step, the earliest option written that
+ * still reaches it. Null for a step no walk reaches.
+ */
+export function walkTo(walk: WalkView, to: string): string[] | null {
+  const find = (id: string, seen: ReadonlySet<string>): string[] | null => {
+    if (id === to) return [id]
+    for (const o of walkStep(walk, id)?.options ?? []) {
+      if (seen.has(o.to)) continue
+      const rest = find(o.to, new Set([...seen, o.to]))
+      if (rest !== null) return [id, ...rest]
+    }
+    return null
+  }
+  const start = walk.steps[0]
+  return start === undefined ? null : find(start.id, new Set([start.id]))
+}
+
+/** A walk to each outcome, in reading order: `walkdown audit` walks each to shoot it. */
+export function outcomeWalks(walk: WalkView): { outcome: string; path: string[] }[] {
+  return walk.steps
+    .filter((s) => s.options.length === 0)
+    .flatMap((s) => {
+      const path = walkTo(walk, s.id)
+      return path === null ? [] : [{ outcome: s.id, path }]
+    })
+}
+
+/**
+ * The example a walk ending at an outcome shows: the one for the option it came by, or else
+ * the outcome's own.
+ */
+export function exampleOn(walk: WalkView, path: readonly string[]): WalkExample | null {
+  const examples = walkStep(walk, path.at(-1) ?? '')?.examples ?? []
+  const from = path.at(-2) ?? null
+  return examples.find((e) => e.from === from) ?? examples.find((e) => e.from === null) ?? null
+}
+
+/**
+ * What the picks on a walk have pinned down, by cell or field key: each pick's narrowing in
+ * the order walked, so a later pick pinning the same cell wins.
+ */
+export function narrowedBy(walk: WalkView, path: readonly string[]): ReadonlyMap<string, string> {
+  const out = new Map<string, string>()
+  for (const [i, id] of path.slice(0, -1).entries()) {
+    const option = walkStep(walk, id)?.options.find((o) => o.to === path[i + 1])
+    for (const n of option?.narrows ?? []) out.set(n.key, n.text)
+  }
+  return out
 }
 
 /** A snippet's annotation: the lines it is about, and the claim drawn beside them. */
@@ -434,6 +664,7 @@ export type BodyBlock =
       readonly shown: readonly ShownText[] | null
     }
   | { readonly kind: 'flow'; readonly flow: FlowView }
+  | { readonly kind: 'walkthrough'; readonly walk: WalkView }
 
 /** A heading over some of a page's rows: drawn before the row `first`, and the rows after it. */
 export interface SectionView {
@@ -468,23 +699,44 @@ export interface Page {
   readonly sections: readonly SectionView[]
   /** Whether the body has a flow, so `rows` are the ones outside it. */
   readonly flowed: boolean
+  /** Whether the body has a walkthrough, so `rows` are the ones outside it. */
+  readonly walked: boolean
   readonly files: readonly FileChange[]
   /** The neighbours in the parent page's reading order, leaves skipped: they have no page. */
   readonly prev: Link | null
   readonly next: Link | null
 }
 
-/** The top page's header: what kind of change this is, where it was merged, and why. */
+/** What the rows outside a flow or a walkthrough are headed: `read` and the page both say it. */
+export const rowsHeading = (p: Page): string =>
+  p.walked ? 'Not in the walkthrough' : p.flowed ? 'Not in the flow' : 'Claims'
+
+/** A commit as the header writes it: cut to 7 characters, a link where a pull request's host gives one. */
+export interface CommitLink {
+  readonly sha: string
+  readonly short: string
+  readonly url: string | null
+}
+
+/**
+ * The top page's header: the record's slug, a row of facts — a diff or a snapshot, the kind
+ * of change, the commits, the pull requests — and why, with a diff's before and after.
+ */
 export interface Header {
+  readonly slug: string
+  /** `diff` for a record with a `base`, `snapshot` for one commit's code. */
+  readonly kind: 'diff' | 'snapshot'
   /** The change's kind in words, `bug fix`. Null when the record gives none. */
   readonly change: string | null
-  /** The pull request, and what the header writes for it: `#5043`, or the link itself. */
-  readonly pr: { readonly url: string; readonly label: string }
-  /** The commit, cut to 7 characters, and a link to it where the pull request's host has one. */
-  readonly commit: { readonly sha: string; readonly short: string; readonly url: string | null }
+  /** Null for a snapshot. */
+  readonly base: CommitLink | null
+  readonly head: CommitLink
+  /** Each pull request, and what the header writes for it: `#5043`, or the link itself. */
+  readonly prs: readonly { readonly url: string; readonly label: string }[]
   readonly motivation: string
-  readonly before: string
-  readonly after: string
+  /** Both null for a snapshot, which changed nothing. */
+  readonly before: string | null
+  readonly after: string | null
 }
 
 /**
@@ -508,17 +760,17 @@ export interface TermView {
   readonly usedIn: readonly Link[]
 }
 
-/** A file the commit changed, and the claims whose code shows it. */
+/** A file the diff changed or a source reference names, and the claims whose code shows it. */
 export interface ChangedFile {
   readonly path: string
   /** Claim ids, in the record's order; empty for a file no claim shows. */
   readonly claims: readonly string[]
 }
 
-/** The files page: every file the commit changed, by path. */
+/** The files page: every file the diff changed, and every one a source reference names, by path. */
 export interface FilesView {
   /**
-   * Whether these are all the commit's files. Without the commit, as `read` without
+   * Whether these are all the diff's files. Without the repository, as `read` without
    * `--repo` is, they are only the files the record's hunk ids name.
    */
   readonly complete: boolean
@@ -575,7 +827,8 @@ function foldDir(d: OpenDir, top: boolean): FileDir {
 
 export interface View {
   readonly title: string
-  readonly commit: string
+  /** The commit the record describes: where its diff ends, or a snapshot's. */
+  readonly head: string
   /** Null for a page built before records had a header: it still opens, without one. */
   readonly header: Header | null
   readonly questions: readonly string[]
@@ -605,6 +858,8 @@ interface Build {
   readonly hunks: ReadonlyMap<string, Hunk> | null
   /** The payload files the flows name, by path. */
   readonly payloads: Payloads
+  /** The table files the walkthroughs name, by path. */
+  readonly tables: Tables
   readonly pages: Page[]
   /**
    * Each claim's row and flow, worked out once: a row's preview draws its claim's flow,
@@ -612,26 +867,31 @@ interface Build {
    */
   readonly rows: WeakMap<Claim, Row>
   readonly flows: WeakMap<Claim, FlowView | null>
+  readonly walks: WeakMap<Claim, WalkView | null>
 }
 
 /**
  * The view of a checked record, with its hunk refs resolved against `hunks` when given,
- * and its flows' payload files read from `payloads`. `changed` is every file the commit
- * changed, for a caller whose `hunks` are only those the record names, as a built page's
- * are; left out, the files are the ones `hunks` touch.
+ * its flows' payload files read from `payloads`, and its walkthroughs' table files from
+ * `tables`. `changed` is every file the diff changed, for a caller whose `hunks` are only
+ * those the record names, as a built page's are; left out, the files are the ones `hunks`
+ * of the diff touch, a source file being one no diff changed.
  */
 export function buildView(
   record: Walkdown,
   hunks: readonly Hunk[] | null,
   payloads: Payloads,
   changed?: readonly string[],
+  tables: Tables = {},
 ): View {
   const build: Build = {
     hunks: hunks === null ? null : indexHunks(hunks),
     payloads,
+    tables,
     pages: [],
     rows: new WeakMap(),
     flows: new WeakMap(),
+    walks: new WeakMap(),
   }
   buildPage(build, record, {
     kind: 'top',
@@ -643,7 +903,7 @@ export function buildView(
   })
   return {
     title: record.title,
-    commit: record.commit,
+    head: record.head,
     header: headerOf(record),
     questions: record.questions ?? [],
     pages: build.pages,
@@ -651,7 +911,10 @@ export function buildView(
     outlineStands: build.pages.length - 1 > FEW_PAGES,
     refs: refTargets(record),
     glossary: glossaryOf(record, payloads),
-    files: filesView(record, changed ?? hunks?.map((h) => h.file)),
+    files: filesView(
+      record,
+      changed ?? hunks?.filter((h) => h.at === undefined).map((h) => h.file),
+    ),
   }
 }
 
@@ -700,26 +963,38 @@ const GITHUB_PR = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+/
  * The page reads records it did not check (`embed.ts`), so one built before the header
  * lacks its fields, whatever `Walkdown` says: typed as optional here so the check stays.
  */
-type HeaderFields = Pick<Walkdown, 'commit' | 'change'> &
-  Partial<Pick<Walkdown, 'pr' | 'motivation' | 'before' | 'after'>>
+type HeaderFields = Pick<Walkdown, 'change' | 'base' | 'prs' | 'before' | 'after'> &
+  Partial<Pick<Walkdown, 'slug' | 'head' | 'motivation'>>
 
+/*
+ * Built from the prose, with the pull requests an extra: a record written before its pull
+ * request has none and still has its why, before and after.
+ */
 function headerOf(record: HeaderFields): Header | null {
-  const { pr, motivation, before, after } = record
-  if (pr === undefined || motivation === undefined || before === undefined || after === undefined)
-    return null
-  const number = prNumberOf(pr)
-  const repo = GITHUB_PR.exec(pr)?.[1]
+  const { slug, head, motivation, base, before, after } = record
+  if (slug === undefined || head === undefined || motivation === undefined) return null
+  const prs = record.prs ?? []
+  // The commits link to the first GitHub repository a pull request names; nothing else says where they live.
+  const repo = prs.map((pr) => GITHUB_PR.exec(pr)?.[1]).find((r) => r !== undefined)
+  const link = (sha: string): CommitLink => ({
+    sha,
+    short: sha.slice(0, 7),
+    url: repo === undefined ? null : `https://github.com/${repo}/commit/${sha}`,
+  })
+  const diff = base !== undefined
   return {
-    change: record.change === undefined ? null : CHANGE_WORD[record.change],
-    pr: { url: pr, label: number === null ? pr.replace(/^https?:\/\//, '') : `#${number}` },
-    commit: {
-      sha: record.commit,
-      short: record.commit.slice(0, 7),
-      url: repo === undefined ? null : `https://github.com/${repo}/commit/${record.commit}`,
-    },
+    slug,
+    kind: diff ? 'diff' : 'snapshot',
+    change: !diff || record.change === undefined ? null : CHANGE_WORD[record.change],
+    base: diff ? link(base) : null,
+    head: link(head),
+    prs: prs.map((url) => {
+      const number = prNumberOf(url)
+      return { url, label: number === null ? url.replace(/^https?:\/\//, '') : `#${number}` }
+    }),
     motivation,
-    before,
-    after,
+    before: diff ? (before ?? null) : null,
+    after: diff ? (after ?? null) : null,
   }
 }
 
@@ -826,6 +1101,7 @@ function fold(b: Build, raw: string): FoldedHunk {
     ref: raw,
     header: hunk.header,
     runs: runs.map((r) => numbered(hunk, r.from, r.lines)),
+    source: hunk.at === undefined ? null : { sha: hunk.at, whole: ref.ranges === null },
   }
 }
 
@@ -867,6 +1143,10 @@ function previewOf(b: Build, claim: Claim): Preview[] {
   const figures = (claim.body ?? []).flatMap((block): Preview[] => {
     if (typeof block === 'string') return []
     if (block.type === 'snippet') return codePreview(filesOf(b, block.code))
+    if (block.type === 'walkthrough') {
+      const walk = walkView(b, claim)
+      return walk === null ? [] : [{ type: 'walkthrough', walk }]
+    }
     if (block.type !== 'flow') return [{ type: 'figure', figure: block, shown: shownOf(block) }]
     const flow = flowView(b, claim)
     return flow === null ? [] : [{ type: 'flow', flow }]
@@ -928,7 +1208,6 @@ function resolveFlow(b: Build, claim: Claim): FlowView | null {
     if (step === undefined) return []
     const c = typeof step === 'string' ? byId.get(step) : undefined
     const opens = typeof step === 'string' ? undefined : byId.get(step.claim ?? '')
-    const into = graph.hops.filter((h) => h.to === id && !h.back)
     const code = found.flow.code?.[id]
     return [
       {
@@ -945,15 +1224,12 @@ function resolveFlow(b: Build, claim: Claim): FlowView | null {
               },
         n: n.get(id) ?? null,
         rank: graph.rank.get(id) ?? 0,
-        branch: into.length === 1 ? (into[0]?.label ?? null) : null,
-        next: graph.hops
-          .filter((h) => h.from === id)
-          .map((h) => ({ to: h.to, n: n.get(h.to) ?? null, label: h.label, back: h.back })),
         code:
           code === undefined
             ? null
             : {
-                lines: code.lines.map((r) => fold(b, r)),
+                // Key lines alone are the whole code, drawn wherever `lines` would be.
+                lines: (code.lines ?? code.key ?? []).map((r) => fold(b, r)),
                 key: (code.key ?? []).map((r) => fold(b, r)),
               },
       },
@@ -980,7 +1256,7 @@ function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[
   const start = order[0]
   const fan = graph.shape === 'fan'
   const written = flow.lenses ?? [
-    { name: null, steps: order, hops: undefined, payload: flow.payload },
+    { name: null, steps: order, hops: undefined, payload: flow.payload, again: undefined },
   ]
   return written.map((lens): LensView => {
     const named = new Set([...lens.steps, ...(fan && start !== undefined ? [start] : [])])
@@ -1023,6 +1299,7 @@ function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[
         file === undefined || payload === undefined
           ? null
           : payloadView(file, payload, graph, steps),
+      again: new Map(Object.entries(lens.again ?? {})),
     }
   })
 }
@@ -1039,6 +1316,8 @@ function payloadView(
   const input = payload.input?.data
   // A stage that leaves `data` out changed nothing: it carries what it received.
   const data: unknown[] = []
+  // The last table on the way to each stage, which a table stage's cells are against.
+  const tables: (StageTableFile | undefined)[] = []
   /*
    * A pass is a run of the lens: it goes up by one each time the payload comes round a
    * loop's hop back. Counting a step's own visits instead would put a step first reached
@@ -1049,6 +1328,8 @@ function payloadView(
     const from = bases[k] ?? 'in'
     const before = from === 'in' ? input : data[from]
     data.push(st.data === undefined ? before : st.data)
+    const was = from === 'in' ? undefined : tables[from]
+    tables.push(st.table ?? was)
     const back =
       from !== 'in' && graph.hops.some((h) => h.back && h.from === ids[from] && h.to === st.step)
     const pass = (from === 'in' ? 1 : (passes[from] ?? 1)) + (back ? 1 : 0)
@@ -1060,7 +1341,9 @@ function payloadView(
       pass,
       does: st.does ?? null,
       value: st.value ?? null,
-      diff: diffPayload(before, st.data),
+      // A table is the stage's payload, so there is no data beside it to diff or call unchanged.
+      diff: st.table === undefined ? diffPayload(before, st.data) : { kind: 'none' },
+      table: st.table === undefined ? null : stageTable(st.table, was),
       from,
     }
   })
@@ -1075,9 +1358,136 @@ function payloadView(
   }
 }
 
-/** The claims a flow's steps and labels name, in reading order. */
-const claimsIn = (flow: FlowView | null): string[] =>
-  (flow?.steps ?? []).flatMap((s) => s.row?.id ?? s.label?.claim ?? [])
+/** The claims a flow's or a walkthrough's steps and labels name, in reading order. */
+const claimsIn = (steps: readonly { row: Row | null; label: StepLabel | null }[]): string[] =>
+  steps.flatMap((s) => s.row?.id ?? s.label?.claim ?? [])
+
+function walkView(b: Build, claim: Claim): WalkView | null {
+  const known = b.walks.get(claim)
+  if (known !== undefined) return known
+  const walk = resolveWalk(b, claim)
+  b.walks.set(claim, walk)
+  return walk
+}
+
+/** A claim body's markdown blocks: what a walkthrough step draws under its heading. */
+const markdownIn = (claim: Claim | undefined): string[] =>
+  (claim?.body ?? []).filter((block) => typeof block === 'string')
+
+/**
+ * A claim's walkthrough resolved against its supporting claims and its table, or null without
+ * one. Steps, options and addresses that name nothing are dropped: `check` refuses them, and
+ * the view is also built from records nothing checked.
+ */
+function resolveWalk(b: Build, claim: Claim): WalkView | null {
+  const found = walkthroughOf(claim)
+  if (found === null) return null
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  const seen = new Set<string>()
+  const known = found.walk.steps.filter((step) => {
+    const key = stepKey(step)
+    const keep = (typeof step !== 'string' || byId.has(step)) && !seen.has(key)
+    seen.add(key)
+    return keep
+  })
+  const walk: Walkthrough = { ...found.walk, steps: known }
+  const byKey = new Map(known.map((step) => [stepKey(step), step]))
+  const graph = walkGraph(walk)
+  const file = walk.table
+  const table = file === undefined ? undefined : b.tables[file]
+  const keysAt = (address: string): string[] => {
+    const at = table === undefined ? null : cellsAt(table, address)
+    return at?.ok === true ? at.keys : []
+  }
+  const claims = graph.order.filter((id) => typeof byKey.get(id) === 'string')
+  const n = new Map(claims.map((id, i) => [id, i + 1]))
+  const steps = graph.order.flatMap((id): WalkStep[] => {
+    const step = byKey.get(id)
+    if (step === undefined) return []
+    const c = typeof step === 'string' ? byId.get(step) : undefined
+    const opens = typeof step === 'string' ? undefined : byId.get(step.claim ?? '')
+    // Loops are refused by `check`; unchecked, an option back is not a way forward.
+    const options = walk.hops
+      .filter((h) => h.from === id && byKey.has(h.to))
+      .filter((h) => !graph.hops.some((g) => g.back && g.from === h.from && g.to === h.to))
+    const marks = table?.steps?.[id]
+    const examples = Object.entries(options.length === 0 ? (table?.examples ?? {}) : {}).flatMap(
+      ([key, e]): WalkExample[] => {
+        const { from, outcome } = exampleKey(key)
+        if (outcome !== id) return []
+        return [{ from, input: e.input, values: e.values ?? null, outcome: e.outcome ?? null }]
+      },
+    )
+    return [
+      {
+        id,
+        row: c === undefined ? null : rowOf(b, c),
+        label:
+          typeof step === 'string'
+            ? null
+            : {
+                text: step.label,
+                where: step.where ?? null,
+                claim: opens?.id ?? null,
+                opens: opens === undefined || isLeaf(opens) ? null : opens.id,
+              },
+        n: n.get(id) ?? null,
+        line: (c ?? opens)?.line ?? null,
+        body: markdownIn(c ?? opens),
+        code: (walk.code?.[id]?.key ?? []).map((r) => fold(b, r)),
+        options: options.map((h) => ({
+          to: h.to,
+          label: h.label ?? null,
+          rule: h.rule ?? null,
+          means: h.means ?? null,
+          narrows: Object.entries(h.narrows ?? {}).flatMap(([address, text]) =>
+            keysAt(address).map((key) => ({ key, text })),
+          ),
+        })),
+        examples,
+        reads: (marks?.reads ?? []).flatMap(keysAt),
+        writes: (marks?.writes ?? []).flatMap(keysAt),
+      },
+    ]
+  })
+  return {
+    steps,
+    numbered: claims.length,
+    table: file === undefined || table === undefined ? null : tableView(file, table),
+  }
+}
+
+const placeholderOf = (f: { holds: string; range?: string | undefined }): Placeholder =>
+  f.range === undefined ? { kind: 'holds', text: f.holds } : { kind: 'range', text: f.range }
+
+function tableView(file: string, table: WalkTable): WalkTableView {
+  const field = (f: WalkTable['columns'][number]): WalkField => ({
+    name: f.name,
+    placeholder: placeholderOf(f),
+  })
+  return {
+    file,
+    input: (table.input ?? []).map(field),
+    heading: table.heading ?? null,
+    columns: table.columns.map((c) => ({
+      name: c.name,
+      head: c.head ?? c.name,
+      ranged: c.range !== undefined,
+    })),
+    rows: table.rows.map((r) => {
+      const has = cellsOf(table, r)
+      return {
+        name: r.name,
+        cells: table.columns.map((c) =>
+          has.includes(c.name)
+            ? { key: cellKey(r.name, c.name), placeholder: placeholderOf(c) }
+            : null,
+        ),
+      }
+    }),
+    fields: (table.fields ?? []).map(field),
+  }
+}
 
 type SnippetAnnotation = NonNullable<Snippet['annotations']>[number]
 
@@ -1148,12 +1558,21 @@ interface At {
 
 function buildPage(b: Build, claim: Claim, at: At): void {
   const flow = flowView(b, claim)
-  const drawn = [...claimsIn(flow), ...annotatedIn(claim)]
+  const walk = walkView(b, claim)
+  const drawn = [
+    ...claimsIn(flow?.steps ?? []),
+    ...claimsIn(walk?.steps ?? []),
+    ...annotatedIn(claim),
+  ]
   const outside = (claim.claims ?? []).filter((c) => !drawn.includes(c.id))
   const rows = outside.map((c) => rowOf(b, c))
   const body = (claim.body ?? []).map((block): BodyBlock => {
     if (typeof block === 'string') return { kind: 'markdown', text: block }
     if (block.type === 'snippet') return snippetBlock(b, claim, block)
+    // A second one is refused by `check`; unchecked, every walkthrough block draws the first.
+    if (block.type === 'walkthrough') {
+      return { kind: 'walkthrough', walk: walk ?? { steps: [], numbered: 0, table: null } }
+    }
     if (block.type !== 'flow') return { kind: 'figure', figure: block, shown: shownOf(block) }
     // A second flow is refused by `check`; unchecked, every flow block draws the first.
     return {
@@ -1182,11 +1601,13 @@ function buildPage(b: Build, claim: Claim, at: At): void {
     rows,
     sections: sectionsOf(claim, rows),
     flowed: flow !== null,
+    walked: walk !== null,
     files: filesOf(b, claim.code ?? []),
   })
 
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  // The flow's steps, then the annotations' claims, then the rows: the order the page draws them.
+  // The flow's or walkthrough's steps, then the annotations' claims, then the rows: the order
+  // the page draws them.
   const reading = [...drawn.flatMap((id) => byId.get(id) ?? []), ...outside].filter(
     (c) => !isLeaf(c),
   )

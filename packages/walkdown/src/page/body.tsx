@@ -9,11 +9,13 @@ import { MarkdownView } from './markdown.tsx'
 import type { OpenPage } from './row.tsx'
 import { ShiftView } from './shift.tsx'
 import { TableView } from './table.tsx'
+import { WalkBlock } from './walk.tsx'
 
 /*
  * A claim's body, block by block in the order written: markdown, and the figures. Every
- * block keeps to the measure except a Split flow, whose map sits beside its steps, and an
- * annotated snippet, whose rows sit beside its code: those need the page's full width.
+ * block keeps to the measure except a Split flow, whose map sits beside its steps, an
+ * annotated snippet, whose rows sit beside its code, and a walkthrough, whose table sits
+ * beside its step: those need the page's full width.
  */
 
 /** A figure other than a flow, drawn as the record holds it or with its whitespace shown. */
@@ -132,6 +134,14 @@ export function Body({
               className={b.flow.shape === 'split' ? '' : 'max-w-measure'}
             >
               <FlowBlock flow={b.flow} current={current} arrival={arrival} onOpen={onOpen} />
+            </div>
+          )
+        }
+        if (b.kind === 'walkthrough') {
+          return (
+            // The step and its table sit side by side, past the measure.
+            <div key={i} data-figure="walkthrough" className="max-w-wide">
+              <WalkBlock walk={b.walk} current={current} arrival={arrival} onOpen={onOpen} />
             </div>
           )
         }

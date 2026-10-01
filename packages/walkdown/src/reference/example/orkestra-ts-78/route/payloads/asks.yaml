@@ -1,0 +1,15 @@
+# A payload file: not a claim, so no header. Its stages are the payload after each step,
+# in the order it passes them; each is diffed against the stage whose step handed it on.
+input:
+  value: '`envelope: null`' # one mono line, drawn as IN beside START
+  data: { envelope: null, asked: 0 }
+stages:
+  - step: route.parse
+    does: reads the turn's last block as its envelope
+    value: '`envelope: questions`'
+    data: { envelope: questions, asked: 0 }
+  - step: route.questions
+    does: draws each question as choices and stops the step
+    value: '`asked: 2`'
+    data: { envelope: questions, asked: 2 }
+outcome: the step waits for a person to answer

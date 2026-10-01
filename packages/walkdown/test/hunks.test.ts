@@ -5,6 +5,7 @@ import { indexHunks, resolveRef } from '../src/git/resolve.ts'
 import { coverage } from '../src/record/coverage.ts'
 import { loadRecord } from '../src/record/load.ts'
 import { formatProblem } from '../src/record/problems.ts'
+import { codeOf } from '../src/cli/check.ts'
 import { at, fixtureRepo, git, minimalRecord, tmpDir, writeRecord } from './support.ts'
 
 describe('hunks', () => {
@@ -57,7 +58,7 @@ describe('hunks', () => {
   it('diffs a root commit against the empty tree', () => {
     const root = git(repo, ['rev-list', '--max-parents=0', 'HEAD']).trim()
     const result = hunksOf(repo, root)
-    assert.equal(result.parent, null)
+    assert.equal(result.base, null)
     assert.deepEqual(
       result.hunks.map((h) => h.id),
       ['a.txt#1', 'gone.txt#1', 'src/b.txt#1'],
@@ -98,23 +99,19 @@ describe('hunks', () => {
     at(at(record.claims, 1).claims ?? [], 0).code = ['a.txt#2:1-99', 'src/b.txt#4']
     const loaded = loadRecord(writeRecord(tmpDir('coverage'), record))
     assert.ok(loaded.ok)
-    const problems = coverage(loaded.record, loaded.sources, hunksOf(repo, commit))
+    const problems = coverage(loaded.record, loaded.sources, codeOf(repo, loaded.record))
     assert.deepEqual(problems.filter((p) => p.level === 'error').map(formatProblem), [
       'two/two.a.md:5  code[0]: a.txt#2 has 8 lines; the slice 1-99 is outside them',
-      'two/two.a.md:6  code[1]: no hunk src/b.txt#4 in this commit',
+      'two/two.a.md:6  code[1]: no hunk src/b.txt#4 in this diff',
     ])
     const warnings = problems.filter((p) => p.level === 'warning').map(formatProblem)
     assert.equal(warnings.at(-1), '3 of 5 hunks uncovered, in 3 files')
     assert.ok(warnings.some((w) => w.startsWith('no claim names gone.txt#1')))
   })
 
-  it('fails a record written against a different commit', () => {
+  it('names a head the repository does not have', () => {
     const loaded = loadRecord(writeRecord(tmpDir('commit'), minimalRecord('f'.repeat(40))))
     assert.ok(loaded.ok)
-    assert.deepEqual(at(coverage(loaded.record, loaded.sources, hunksOf(repo, commit)), 0).at, {
-      file: 'index.md',
-      line: 3,
-      path: 'commit',
-    })
+    assert.throws(() => codeOf(repo, loaded.record), /f{40} is not a commit/)
   })
 })

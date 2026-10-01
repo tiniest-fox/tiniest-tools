@@ -9,6 +9,7 @@ import type { LooseClaim, LooseRecord } from './support.ts'
 import {
   at,
   FIXTURE_78,
+  FIXTURE_DECISION,
   FIXTURE_GALLERY,
   FIXTURE_INVENTED,
   minimalRecord,
@@ -61,8 +62,8 @@ const withFlow = (flow: Record<string, unknown>): string[] =>
 const shot = (src: string, label: string) => ({ label, src, alt: `${label}, drawn` })
 
 describe('check', () => {
-  it('accepts the #78 fixture, the invented branching record and the gallery', () => {
-    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY]) {
+  it('accepts the #78 fixture, the invented branching record, the gallery and the decision', () => {
+    for (const folder of [FIXTURE_78, FIXTURE_INVENTED, FIXTURE_GALLERY, FIXTURE_DECISION]) {
       const checked = checkRecord(folder)
       assert.equal(checked.ok, true, folder)
       assert.deepEqual(checked.problems, [], folder)
@@ -103,8 +104,8 @@ describe('check', () => {
       )
     })
     assert.deepEqual(messages(folder).toSorted(), [
-      'index.md:11  axes: not a field here',
-      'index.md:8  kind: not a field here',
+      'index.md:11  kind: not a field here',
+      'index.md:14  axes: not a field here',
       'one.md:12  hunks: not a field here',
       'one.md:14  edges: not a field here',
       'one.md:17  when: not a field here',
@@ -131,7 +132,7 @@ describe('check', () => {
 
   it('refuses a fence whose second word names no figure, and one that says its own `type`', () => {
     assert.deepEqual(messages(withBody('Words.\n\n```yaml tabel\ncolumns: [a]\nrows: []\n```\n')), [
-      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, snippet, table, image, gallery, flow; a fence of plain `yaml` is prose',
+      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, snippet, table, image, gallery, flow, walkthrough; a fence of plain `yaml` is prose',
     ])
     assert.deepEqual(
       messages(withBody('```yaml table\ntype: table\ncolumns: [a]\nrows: []\n```\n')),
@@ -227,8 +228,8 @@ describe('check', () => {
       Object.assign(r, { kind: 'risk' })
     })
     assert.deepEqual(messages(folder).toSorted(), [
-      'index.md:11  notes: not a field here',
-      'index.md:8  kind: not a field here',
+      'index.md:11  kind: not a field here',
+      'index.md:14  notes: not a field here',
       'two/index.md:2  kind: Invalid option: expected one of "tradeoff"|"open"|"risk"|"breaking"|"measured"',
     ])
   })
@@ -348,21 +349,79 @@ describe('check', () => {
 })
 
 describe('check, on the header', () => {
-  it('refuses a record with no motivation or after, a PR that is not a link, and a kind that is not one', () => {
+  it('refuses a record with no motivation, a PR that is not a link, and a kind that is not one', () => {
     assert.deepEqual(
       messages(
         withRecord((r) => {
           delete r.motivation
-          delete r.after
-          r.pr = '#5043'
+          r.prs = ['#5043']
           r.change = 'bugfix'
         }),
       ),
       [
-        'index.md:4  pr: a link, `https://github.com/owner/repo/pull/5043`',
-        'index.md:5  change: Invalid option: expected one of "fix"|"feature"|"refactor"',
+        'index.md:7  prs[0]: a link, `https://github.com/owner/repo/pull/5043`',
+        'index.md:8  change: Invalid option: expected one of "fix"|"feature"|"refactor"',
         'index.md:2  motivation: Invalid input: expected string, received undefined',
-        'index.md:2  after: Invalid input: expected string, received undefined',
+      ],
+    )
+  })
+
+  it('refuses a diff record without its before or after, and a snapshot with either', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          delete r.after
+        }),
+      ),
+      ['index.md:1  a record with a `base` says what was so `after` the change'],
+    )
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          delete r.base
+          r.change = 'fix'
+        }),
+      ),
+      [
+        'index.md:9  before: only a record with a `base` has one: a snapshot describes code, not a change',
+        'index.md:10  after: only a record with a `base` has one: a snapshot describes code, not a change',
+        'index.md:7  change: only a record with a `base` has one: a snapshot describes code, not a change',
+      ],
+    )
+  })
+
+  it('takes a snapshot with its motivation alone, and no pull request', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          delete r.base
+          delete r.before
+          delete r.after
+          delete r.prs
+        }),
+      ),
+      [],
+    )
+  })
+
+  it('refuses a slug that is not lowercase words, and a base that is its head', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          r.slug = 'My Record'
+          r.base = r.head
+        }),
+      ),
+      ['index.md:3  slug: lowercase words joined by `-`, `walkdown-anchors`'],
+    )
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          r.base = r.head
+        }),
+      ),
+      [
+        'index.md:4  base: the same commit as `head`, so the diff is empty: leave it out for a snapshot',
       ],
     )
   })
@@ -376,7 +435,7 @@ describe('check, on the header', () => {
         }),
       ),
       [
-        'index.md:6  before: "[nothing](#gone)" names no claim in this record: "gone" is not a claim\'s id',
+        'index.md:9  before: "[nothing](#gone)" names no claim in this record: "gone" is not a claim\'s id',
       ],
     )
   })
@@ -426,7 +485,7 @@ describe('check, on the folder', () => {
     const folder = withRecord(() => {})
     rewrite(folder, 'one.md', '---\ntitle: s\nline: s\n---\n')
     assert.deepEqual(messages(folder), [
-      'index.md:11  claims[0]: both one.md and one/ are here: a claim is a file or a folder, not both',
+      'index.md:14  claims[0]: both one.md and one/ are here: a claim is a file or a folder, not both',
     ])
   })
 
@@ -446,9 +505,9 @@ describe('check, on the folder', () => {
 
   it('refuses a record’s own field, or an `id`, outside the root index.md', () => {
     const folder = withRecord(() => {})
-    rewrite(folder, 'one/one.a.md', '---\ncommit: abc\nid: one.a\ntitle: t\nline: t\n---\n')
+    rewrite(folder, 'one/one.a.md', '---\nhead: abc\nid: one.a\ntitle: t\nline: t\n---\n')
     assert.deepEqual(messages(folder), [
-      "one/one.a.md:2  commit: the record's own field: it goes in the root index.md",
+      "one/one.a.md:2  head: the record's own field: it goes in the root index.md",
       'one/one.a.md:3  id: not a field here: the file or folder name is the id',
     ])
   })
@@ -514,8 +573,8 @@ describe('check, on sections and context', () => {
       })
     })
     assert.deepEqual(messages(folder), [
-      'index.md:11  claims[0]: section "Empty" heads no row: no claim is listed under it',
-      'index.md:16  claims[5]: section "Last" heads no row: no claim is listed under it',
+      'index.md:14  claims[0]: section "Empty" heads no row: no claim is listed under it',
+      'index.md:19  claims[5]: section "Last" heads no row: no claim is listed under it',
       'f/index.md:5  claims[0]: section "Steps" heads no row: the claims under it are drawn in the body, as flow steps or annotations, not as rows',
     ])
   })
@@ -615,6 +674,10 @@ describe('check, on a flow', () => {
           { from: 'b', to: 'd' },
           { from: 'c', to: 'd' },
           { from: 'd', to: 'a', label: 'again' },
+        ],
+        lenses: [
+          { name: 'yes', steps: ['a', 'b', 'd'] },
+          { name: 'no', steps: ['a', 'c', 'd'] },
         ],
       }),
       [],
@@ -741,6 +804,7 @@ describe('check, on a flow', () => {
           { from: 'c', to: 'd' },
         ],
         spans: [{ name: 'yes', steps: ['a', 'b'] }],
+        lenses: [{ name: 'yes', steps: ['a', 'b', 'd'] }],
       }),
       [
         'f/index.md:32  spans[0].steps: "c" is drawn beside the steps of the span "yes" on the map, so the span has to hold it too',
@@ -770,7 +834,7 @@ describe('check, on a flow', () => {
       r.claims.push(f)
     })
     assert.deepEqual(messages(folder), [
-      "f/index.md:19  a claim has at most one flow, and the one at line 13 is this one's",
+      "f/index.md:19  a claim has at most one flow or walkthrough, and the flow at line 13 is this one's",
     ])
   })
 
@@ -800,103 +864,198 @@ describe('check, on a flow', () => {
   })
 })
 
-describe('check, on how much a flow carries', () => {
-  const crowded = {
+describe('check, on the forms a flow may not take', () => {
+  /** A fork at `a` that rejoins at `d`, and a loop back from `d`. */
+  const forked = {
     steps: ['a', 'b', 'c', 'd'],
     hops: [
-      { from: 'a', to: 'b' },
-      { from: 'a', to: 'c' },
+      { from: 'a', to: 'b', label: 'yes' },
+      { from: 'a', to: 'c', label: 'no' },
       { from: 'b', to: 'd' },
       { from: 'c', to: 'd' },
       { from: 'd', to: 'a', label: 'again' },
-      { from: 'b', to: 'a', label: 'twice' },
     ],
-    lenses: [{ name: 'one side', steps: ['a', 'b', 'd'] }],
+  }
+  const sides = [
+    { name: 'yes', steps: ['a', 'b', 'd'] },
+    { name: 'no', steps: ['a', 'c', 'd'] },
+  ]
+  const fan = {
+    steps: ['a', 'b', 'c'],
+    hops: [
+      { from: 'a', to: 'b' },
+      { from: 'a', to: 'c' },
+    ],
   }
 
-  it('warns once, at the fence’s line, about a flow carrying three complications, and still passes', () => {
-    const folder = withRecord((r) => r.claims.push(flowing(crowded)))
-    const checked = checkRecord(folder)
-    assert.equal(checked.ok, true)
-    assert.deepEqual(messages(folder), [])
-    // Two loops and a fork still count once each.
-    assert.deepEqual(warnings(folder), [
-      "f/index.md:13  this flow carries forks, a loop and lenses, and a flow reads best with two of those at most: move the rest to a supporting claim's flow, a step's own page or an annotated snippet",
-    ])
+  it('refuses a flow that forks with no lenses, as an error at its hops', () => {
+    const got = withFlow({ ...forked })
+    assert.equal(got.length, 1)
+    assert.match(
+      at(got, 0),
+      /^f\/index\.md:\d+ {2}hops: "a" forks, and a flow that forks has `lenses`/,
+    )
+    // The central claim's flow is held to the same rule.
+    const folder = withRecord((r) => {
+      r.body = [{ type: 'flow', ...forked }]
+      r.claims.push(...['a', 'b', 'c', 'd'].map((id) => ({ id, title: id, line: id })))
+    })
+    assert.match(at(messages(folder), 0), /^index\.md:\d+ {2}hops: "a" forks/)
   })
 
-  it('names all six, in a flow that carries every one', () => {
-    const folder = withRecord((r) =>
-      r.claims.push(
-        flowing({
-          ...crowded,
-          spans: [{ name: 's', steps: ['a'] }],
-          lenses: [{ name: 'one side', steps: ['a', 'b', 'd'], payload: 'payloads/p.yaml' }],
-          code: { a: { lines: ['a.txt#1'] } },
-        }),
-      ),
-    )
-    rewrite(folder, 'f/payloads/p.yaml', 'stages:\n  - step: a\n  - step: b\n')
-    assert.deepEqual(messages(folder), [])
-    assert.deepEqual(
-      warnings(folder).map((w) => w.replace(/, and a flow reads best.*/, '')),
-      ['f/index.md:13  this flow carries forks, a loop, spans, lenses, a payload and step code'],
-    )
-  })
-
-  it('counts a payload on the flow as one on a lens, and a fan’s start as a fork', () => {
-    const fan = {
+  it('accepts a fan, a loop and a straight line with no lenses, and warns of nothing', () => {
+    const loop = {
       steps: ['a', 'b', 'c'],
       hops: [
         { from: 'a', to: 'b' },
-        { from: 'a', to: 'c' },
+        { from: 'b', to: 'c' },
+        { from: 'c', to: 'a', label: 'again' },
       ],
     }
-    const folder = withRecord((r) =>
-      r.claims.push(
-        flowing({ ...fan, payload: 'payloads/p.yaml', code: { b: { lines: ['a.txt#1'] } } }),
-      ),
-    )
-    rewrite(folder, 'f/payloads/p.yaml', 'stages:\n  - step: b\n')
-    assert.deepEqual(messages(folder), [])
-    assert.deepEqual(
-      warnings(folder).map((w) => w.replace(/, and a flow reads best.*/, '')),
-      ['f/index.md:13  this flow carries forks, a payload and step code'],
-    )
-  })
-
-  it('says nothing of a flow carrying two, or of a fan with one lens and no payload', () => {
-    const quiet = [
-      { steps: ['a', 'b', 'c'] },
-      { ...crowded, lenses: undefined },
-      {
-        steps: ['a', 'b', 'c'],
-        spans: [{ name: 's', steps: ['a', 'b'] }],
-        lenses: [{ name: 'l', steps: ['a', 'b'] }],
-      },
-      {
-        steps: ['a', 'b', 'c'],
-        hops: [
-          { from: 'a', to: 'b' },
-          { from: 'a', to: 'c' },
-        ],
-        lenses: [{ name: 'l', steps: ['b'] }],
-      },
-    ]
-    for (const flow of quiet) {
+    for (const flow of [fan, loop, { steps: ['a', 'b', 'c'] }, { ...forked, lenses: sides }]) {
       const folder = withRecord((r) => r.claims.push(flowing(flow)))
       assert.deepEqual(messages(folder), [], JSON.stringify(flow))
       assert.deepEqual(warnings(folder), [], JSON.stringify(flow))
     }
   })
 
-  it('holds the central claim’s flow to the same limit', () => {
-    const folder = withRecord((r) => {
-      r.body = [{ type: 'flow', ...crowded }]
-      r.claims.push(...['a', 'b', 'c', 'd'].map((id) => ({ id, title: id, line: id })))
+  it('refuses step code beside a payload, on the flow or on any lens', () => {
+    const code = { a: { lines: ['a.txt#1'] } }
+    const payload = 'stages:\n  - step: a\n  - step: b\n'
+    const own = withRecord((r) =>
+      r.claims.push(flowing({ steps: ['a', 'b'], payload: 'payloads/p.yaml', code })),
+    )
+    rewrite(own, 'f/payloads/p.yaml', payload)
+    const lensed = withRecord((r) =>
+      r.claims.push(
+        flowing({
+          ...forked,
+          lenses: [{ ...sides[0], payload: 'payloads/p.yaml' }, sides[1]],
+          code,
+        }),
+      ),
+    )
+    rewrite(lensed, 'f/payloads/p.yaml', payload)
+    for (const folder of [own, lensed]) {
+      const got = messages(folder)
+      assert.equal(got.length, 1)
+      assert.match(at(got, 0), /^f\/index\.md:\d+ {2}code: this flow has step code and a payload/)
+    }
+    // Code alone, or a payload alone, is a flow.
+    assert.deepEqual(withFlow({ steps: ['a', 'b'], code }), [])
+  })
+
+  it('refuses a lens that takes both ways out of a fork', () => {
+    const got = withFlow({
+      ...forked,
+      hops: forked.hops.slice(0, 4),
+      lenses: [{ name: 'all', steps: ['a', 'b', 'c', 'd'] }],
     })
-    assert.deepEqual(messages(folder), [])
-    assert.equal(warnings(folder).length, 1)
-    assert.match(at(warnings(folder), 0), /^index\.md:\d+ {2}this flow carries forks/)
+    assert.deepEqual(got.length, 1)
+    assert.match(
+      at(got, 0),
+      /lenses\[0\]\.steps: the lens "all" takes "b" and "c" out of "a": a lens takes one way out of a fork/,
+    )
+    // Listed as hops, the two ways are refused there.
+    const listed = withFlow({
+      ...forked,
+      hops: forked.hops.slice(0, 4),
+      lenses: [
+        {
+          name: 'all',
+          steps: ['a', 'b', 'c', 'd'],
+          hops: [
+            { from: 'a', to: 'b' },
+            { from: 'a', to: 'c' },
+          ],
+        },
+      ],
+    })
+    assert.match(at(listed, 0), /lenses\[0\]\.hops: the lens "all" takes "b" and "c"/)
+    // A lens round a loop may go the other way on its next run, and a fan's lens is no fork.
+    assert.deepEqual(
+      withFlow({ ...forked, lenses: [{ name: 'all', steps: ['a', 'b', 'c', 'd'] }] }),
+      [],
+    )
+    assert.deepEqual(withFlow({ ...fan, lenses: [{ name: 'both', steps: ['b', 'c'] }] }), [])
+  })
+
+  it('refuses a payload taking both ways out of a fork on one run, and takes one per run', () => {
+    const lensed = (stages: string) => {
+      const folder = withRecord((r) =>
+        r.claims.push(
+          flowing({
+            ...forked,
+            lenses: [{ name: 'round', steps: ['a', 'b', 'c', 'd'], payload: 'payloads/p.yaml' }],
+          }),
+        ),
+      )
+      return messages(
+        rewrite(
+          folder,
+          'f/payloads/p.yaml',
+          `stages:\n${stages
+            .split(' ')
+            .map((id) => `  - step: ${id}\n`)
+            .join('')}`,
+        ),
+      )
+    }
+    assert.deepEqual(lensed('a b c'), [
+      'f/payloads/p.yaml:4  stages[2].step: "b" and "c" both follow the same stage at "a": a payload takes one way out of a fork on each run, so give the other way its own lens',
+    ])
+    assert.deepEqual(lensed('a b d a c d'), [])
+  })
+
+  it('takes a fan’s payload to every reader, with or without a stage at its start', () => {
+    const fanned = (stages: string, lens: boolean) => {
+      const payload = 'payloads/p.yaml'
+      const flow = lens
+        ? { ...fan, lenses: [{ name: 'both', steps: ['b', 'c'], payload }] }
+        : { ...fan, payload }
+      const folder = withRecord((r) => r.claims.push(flowing(flow)))
+      const body = stages
+        .split(' ')
+        .map((id) => `  - step: ${id}\n`)
+        .join('')
+      return messages(rewrite(folder, 'f/payloads/p.yaml', `stages:\n${body}`))
+    }
+    for (const lens of [false, true]) {
+      assert.deepEqual(fanned('a b c', lens), [], `start staged, lens ${lens}`)
+      assert.deepEqual(fanned('b c', lens), [], `readers only, lens ${lens}`)
+    }
+  })
+
+  it('takes a note on a step the payload reaches again, and refuses one anywhere else', () => {
+    const noted = (again: Record<string, string>, payload: boolean) => {
+      const folder = withRecord((r) =>
+        r.claims.push(
+          flowing({
+            ...forked,
+            lenses: [
+              {
+                name: 'round',
+                steps: ['a', 'b', 'c', 'd'],
+                ...(payload ? { payload: 'payloads/p.yaml' } : {}),
+                again,
+              },
+            ],
+          }),
+        ),
+      )
+      const stages = ['a', 'b', 'd', 'a', 'c', 'd'].map((id) => `  - step: ${id}\n`).join('')
+      return messages(rewrite(folder, 'f/payloads/p.yaml', `stages:\n${stages}`))
+    }
+    assert.deepEqual(noted({ a: 'Reads the answers this time.' }, true), [])
+    const got = noted({ b: 'Only once.', a: 'Again.' }, true)
+    assert.equal(got.length, 1)
+    assert.match(
+      at(got, 0),
+      /lenses\[0\]\.again\.b: the payload of "round" reaches "b" once: a note is for a step its payload reaches again round a loop/,
+    )
+    assert.match(
+      at(noted({ a: 'Again.' }, false), 0),
+      /lenses\[0\]\.again: the lens "round" has no payload/,
+    )
   })
 })

@@ -40,9 +40,14 @@
     files · 10
 
   TOP PAGE orkestra-ts-78  ·  [orkestra-ts-78] · level 0
-    BUG FIX · PR #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78> · commit 291b2ff (291b2ffe9919e661da2b06ae1240ef0555499e7d)
+    orkestra-ts-78
     Open each step's prompt on its own instruction, not the trak's opening message
     Two related but independent changes, shipped together because both answer one run: the reordering puts the step's job first, and the renamed heading makes the message read as where the work started rather than as the question on the table.
+
+    Kind           diff
+    Change         bug fix
+    Commits        17fa58df4bba015d4eb5a03a710c8cb39464051a..291b2ffe9919e661da2b06ae1240ef0555499e7d
+    Pull requests  #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78>
 
     Why     In quiet-emerald-capybara the trak opened on a question, and the ui-prototype step answered the question instead of doing its own job.
     Before  A step's prompt opened on the trak's opening message; its instruction sat about 1,900 words down.
@@ -73,7 +78,6 @@
       START → step 1
       Step 1 of 2  plan  The instruction is written into the plan — The composer writes one instruction per step. Nothing here changed; this is where the sentence the rest of this change follows comes from.  (1 plain claim)  → opens [plan]
         preview: excerpt
-        → step 2  step
       Step 2 of 2  step  The step prompt opens on the instruction — The instruction moves from the end of the prompt to its first line, and the notes about how the turn came to run move with it.  (⇄ 1 tradeoff · ○ 1 open · ▲ 1 risk · 5 plain claims)  → opens [step]
         preview: before-after
         → END
@@ -239,12 +243,9 @@
     Flow · 4 steps · a straight line, drawn as Rail
       START → step 1
       Step 1 of 4  created  The opening message is set once, when the trak is created — Nothing here changed. This is the text the rest of this change puts under a new heading, and it can be a question rather than a job.  (1 plain claim)  → opens [created]
-        → step 2  intent
       Step 2 of 4  intent  The opening message and the requirements become one section — Both prompts include `intent.md`. It now carries the message and the requirements under one heading, and dates the message when something was filed after it.  (⇄ 2 tradeoffs · 3 plain claims)  → opens [intent]
-        → step 3  names
       Step 3 of 4  names  The composer prompt and trak.md use the same heading — The composer reads the message under the same heading as a step, and the file on disk matches both.  (▲ 1 risk · 4 plain claims)  → opens [names]
         preview: table
-        → step 4  names.break
       Step 4 of 4  ✕ BREAKING · names.break  Anything that reads `## The request` out of `trak.md` stops finding it — The heading is renamed with no alias, so a script or prompt matching the old one gets nothing back and says nothing.  ⌄ shows in place
             **Who sees it.** Anything outside Orkestra that parses `trak.md` by heading. Nothing inside does: `recordText` keeps its own copy.
 
@@ -542,13 +543,10 @@
       START → step 1
       Step 1 of 4  m.first  The first step, where the question is also the instruction — The trak was created with one conversational step whose instruction is the opening message itself. Before, the prompt opened on the message and ended on it again, 954 words later, as the instruction. After, the instruction leads and the message follows under its new heading, so the same sentence appears twice, a few lines apart.  → opens [m.first]
         preview: before-after · excerpt
-        → step 2  m.composer
       Step 2 of 4  m.composer  The composer replans, after 2-think-through filed two requirements — The composer's prompt kept the message at the same place, word 282, and only its heading changed. What change 2 does here is fold `## Request` and `## Requirements` into one section, and date the message with "It started as:". Change 1 does not touch the composer.  → opens [m.composer]
         preview: before-after · excerpt
-        → step 3  m.later
       Step 3 of 4  m.later  A later step: the ui-prototype step, four entries in — This is the turn that went wrong. Its own instruction sat at word 1,501, after the guidance, the plan and the previous step's document; the question was the first thing in the prompt, under `# The request`. After #78 the instruction is the first thing, and the question follows it, dated by "It started as:".  → opens [m.later]
         preview: before-after · excerpt · excerpt
-        → step 4  m.words
       Step 4 of 4  ≡ MEASURED · m.words  The instruction moved to word 1 in all three prompts — Each prompt rendered at the parent commit and at this one, counting the words before the step’s own instruction.  → opens [m.words]
         preview: table
         → END

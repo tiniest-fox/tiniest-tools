@@ -1,6 +1,6 @@
-import type { Claim, Flow, Walkdown } from './schema.ts'
+import type { Claim, Flow, Walkdown, Walkthrough } from './schema.ts'
 import type { Segment } from './source.ts'
-import { HUNK_REF, LINE_RANGE } from './vocabulary.ts'
+import { HUNK_REF, LINE_RANGE, SOURCE_REF } from './vocabulary.ts'
 
 /** One claim with the path that reaches it in the tree, which keys its source (`source.ts`). */
 export interface Located {
@@ -45,20 +45,39 @@ export function flowOf(claim: Claim): { flow: Flow; index: number } | null {
     : null
 }
 
+/** A claim's walkthrough block, if its body has one, with where it sits. */
+export function walkthroughOf(claim: Claim): { walk: Walkthrough; index: number } | null {
+  const index = (claim.body ?? []).findIndex(
+    (b) => typeof b !== 'string' && b.type === 'walkthrough',
+  )
+  const block = claim.body?.[index]
+  return block !== undefined && typeof block !== 'string' && block.type === 'walkthrough'
+    ? { walk: block, index }
+    : null
+}
+
 /** A run of a hunk's printed lines, counted from 1, both ends kept. */
 export interface LineRange {
   readonly from: number
   readonly to: number
 }
 
+/**
+ * A hunk id or a source reference, taken apart. A source reference reads as a hunk of the
+ * whole file at `head`, every line context, so its id is the path and its slice counts the
+ * file's own lines: everything that resolves a hunk id resolves one unchanged.
+ */
 export interface HunkRef {
   readonly raw: string
   readonly file: string
+  /** The hunk's number within its file; 0 for a source reference. */
   readonly index: number
-  /** The hunk id without the slice: what `walkdown hunks` prints. */
+  /** The hunk id without the slice: what `walkdown hunks` prints, or the source's path. */
   readonly id: string
-  /** The ranges the slice keeps, in the order written; null for the whole hunk. */
+  /** The ranges the slice keeps, in the order written; null for the whole hunk or file. */
   readonly ranges: readonly LineRange[] | null
+  /** Whether it names a file at `head` rather than a hunk of the diff. */
+  readonly source: boolean
 }
 
 /** `a-b`, or `a` for one line. */
@@ -69,21 +88,43 @@ export function parseRange(text: string): LineRange | null {
   return { from, to: m['to'] === undefined ? from : Number(m['to']) }
 }
 
-/** A hunk reference taken apart. The schema has already checked the shape. */
+const rangesOf = (text: string | undefined): LineRange[] | null =>
+  text === undefined ? null : text.split(',').flatMap((r) => parseRange(r) ?? [])
+
+/** A hunk id or a source reference taken apart. The schema has already checked the shape. */
 export function parseHunkRef(raw: string): HunkRef {
-  const m = HUNK_REF.exec(raw)
-  const g = m?.groups
-  if (g === undefined || g['file'] === undefined || g['index'] === undefined) {
-    throw new Error(`not a hunk id: ${raw}`)
+  const g = HUNK_REF.exec(raw)?.groups
+  if (g !== undefined && g['file'] !== undefined && g['index'] !== undefined) {
+    return {
+      raw,
+      file: g['file'],
+      index: Number(g['index']),
+      id: `${g['file']}#${g['index']}`,
+      ranges: rangesOf(g['ranges']),
+      source: false,
+    }
   }
+  const s = SOURCE_REF.exec(raw)?.groups
+  if (s === undefined || s['file'] === undefined) throw new Error(`not a hunk id: ${raw}`)
   return {
     raw,
-    file: g['file'],
-    index: Number(g['index']),
-    id: `${g['file']}#${g['index']}`,
-    ranges:
-      g['ranges'] === undefined ? null : g['ranges'].split(',').flatMap((r) => parseRange(r) ?? []),
+    file: s['file'],
+    index: 0,
+    id: s['file'],
+    ranges: rangesOf(s['ranges']),
+    source: true,
   }
+}
+
+/** Every file a source reference in the record names, once each, in the order first named. */
+export function sourceFiles(root: Walkdown): string[] {
+  const files = everyClaim(root).flatMap(({ claim }) =>
+    hunkRefsOf(claim).flatMap(({ raw }) => {
+      const ref = parseHunkRef(raw)
+      return ref.source ? [ref.file] : []
+    }),
+  )
+  return [...new Set(files)]
 }
 
 /**
@@ -104,8 +145,8 @@ export function sliceProblem(ref: HunkRef): string | null {
 }
 
 /**
- * Every hunk reference a claim holds, with the path to it: its `code`, each snippet's, and
- * each flow step's lines and key lines. `check`, coverage and `build` go through all of
+ * Every hunk reference a claim holds, with the path to it: its `code`, each snippet's, each
+ * flow step's lines and key lines, and each walkthrough step's key lines. `check`, coverage and `build` go through all of
  * them, so a reference in a figure resolves as one in a header does.
  */
 export function hunkRefsOf(claim: Claim): { fields: Segment[]; raw: string }[] {
@@ -117,6 +158,11 @@ export function hunkRefsOf(claim: Claim): { fields: Segment[]; raw: string }[] {
     if (typeof block === 'string') continue
     if (block.type === 'snippet') {
       block.code.forEach((raw, i) => out.push({ fields: ['body', b, 'code', i], raw }))
+    }
+    if (block.type === 'walkthrough') {
+      for (const [step, code] of Object.entries(block.code ?? {})) {
+        code.key.forEach((raw, i) => out.push({ fields: ['body', b, 'code', step, 'key', i], raw }))
+      }
     }
     if (block.type !== 'flow') continue
     const steps = Object.entries(block.code ?? {}).flatMap(([step, code]) =>

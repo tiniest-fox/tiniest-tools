@@ -15,6 +15,14 @@ export const FORMAT_VERSION = 1
 export const HUNK_REF =
   /^(?<file>[^#\s]+)#(?<index>\d+)(?::(?<ranges>\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*))?$/
 
+/**
+ * A source reference: a file at the record's `head`, whole, `src/a.ts`, or sliced over its
+ * own line numbers with the same ranges a hunk id takes, `src/a.ts:82-92`. Told apart from
+ * a hunk id by having no `#n`, so `HUNK_REF` is tried first: a path may hold a `#`, but
+ * not one followed by digits and the end, and never a `:` or a space.
+ */
+export const SOURCE_REF = /^(?<file>[^\s:]+)(?::(?<ranges>\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*))?$/
+
 /** A line range an annotation names: `a-b`, or one line, `a`. */
 export const LINE_RANGE = /^(?<from>\d+)(?:-(?<to>\d+))?$/
 

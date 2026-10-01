@@ -1,4 +1,4 @@
-import type { Claim, Payload, Walkdown } from './schema.ts'
+import type { Claim, Payload, Walkdown, WalkTable } from './schema.ts'
 import type { Segment } from './source.ts'
 
 /*
@@ -108,6 +108,15 @@ export function markdownOf(claim: Claim): { fields: Segment[]; text: string }[] 
         row.forEach((cell, c) => out.push({ fields: at('rows', r, c), text: cell })),
       )
       if (block.caption !== undefined) out.push({ fields: at('caption'), text: block.caption })
+    } else if (block.type === 'walkthrough') {
+      block.hops.forEach((hop, h) => {
+        if (hop.means !== undefined) out.push({ fields: at('hops', h, 'means'), text: hop.means })
+      })
+    } else if (block.type === 'flow') {
+      block.lenses?.forEach((lens, l) => {
+        for (const [step, note] of Object.entries(lens.again ?? {}))
+          out.push({ fields: at('lenses', l, 'again', step), text: note })
+      })
     } else if (block.type === 'image') {
       if (block.caption !== undefined) out.push({ fields: at('caption'), text: block.caption })
     } else if (block.type === 'gallery') {
@@ -141,10 +150,19 @@ export function markdownOfPayload(payload: Payload): { fields: Segment[]; text: 
   return out
 }
 
+/** The markdown a walkthrough's table file holds: each example's outcome. */
+export function markdownOfTable(table: WalkTable): { fields: Segment[]; text: string }[] {
+  return Object.entries(table.examples ?? {}).flatMap(([outcome, ex]) =>
+    ex.outcome === undefined
+      ? []
+      : [{ fields: ['examples', outcome, 'outcome'], text: ex.outcome }],
+  )
+}
+
 /** The markdown the top page's header draws: the motivation and the change before and after. */
 export function markdownOfHeader(record: Walkdown): { fields: Segment[]; text: string }[] {
-  return (['motivation', 'before', 'after'] as const).map((field) => ({
-    fields: [field],
-    text: record[field],
-  }))
+  return (['motivation', 'before', 'after'] as const).flatMap((field) => {
+    const text = record[field]
+    return text === undefined ? [] : [{ fields: [field], text }]
+  })
 }

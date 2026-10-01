@@ -2,19 +2,23 @@
 # INVENTED. Not the walkdown of a real change. Written for the flow round
 # (.atelier/2026-09/flow/) in #78's voice, so a flow that forks, joins and loops can be
 # built, read and looked at, and since extended with a fan (`readers`), label steps
-# (`envelope`, `route.gate`), lenses (`route.gate`, `readers`) and two nested spans
-# (`route.answer`), each flow carrying two of those at most. None of it describes real code.
+# (`envelope`, `route.gate`), lenses (`route`, `route.gate`, `readers`), a payload per lens
+# round a loop (`route`) and spans (`route`, `route.answer`). None of it describes real code.
 #
 # The top page's rows are split by a section, and three claims say where they run
 # (`context`), so the outline's section labels and the breadcrumbs have a record to be seen in.
 #
-# `commit` is a real commit of this repository (walkdown's first) only so that
-# `check --repo .` and `build --repo .` resolve it. The record names no code, so every hunk
-# of that commit is reported uncovered, as a warning.
+# `base..head` is a real diff of this repository only so that `check --repo .` and
+# `build --repo .` resolve it. The record names no code, so every hunk of that diff is
+# reported uncovered, as a warning.
 walkdown: 1
-commit: 5520618d3cfde4dc26acec1659fb995bb9d44568
-# Invented too: there is no such pull request.
-pr: https://example.invalid/walkdown/pull/91
+slug: orkestra-ts-91
+base: 1fe57f9eefd0e81553141f292bddaa94fc837f61
+head: ca4c39716da3806e8127cec87519735a9be4b55f
+# Invented too: there are no such pull requests. Two, so the header has several to draw.
+prs:
+  - https://example.invalid/walkdown/pull/91
+  - https://example.invalid/walkdown/pull/93
 motivation: A flow that forks, joins and loops needs a record to be seen in.
 before: No record had a flow with a fork, a join or a loop.
 after: This one has all three, and a fan, label steps and nested spans.

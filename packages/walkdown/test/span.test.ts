@@ -31,7 +31,10 @@ const SPANS = [
 
 const IDS = ['open', 'check', 'flag', 'skip', 'save', 'commit']
 
-/** A page whose top claim's body is the flow, forked at `check` unless `rail`. */
+/**
+ * A page whose top claim's body is the flow, forked at `check` unless `rail`, with a lens
+ * for each way out of the fork: the `changed` one is picked on open.
+ */
 function spanPage(rail: boolean): string {
   const steps = rail ? ['open', 'check', 'save', 'commit'] : IDS
   const hops = rail
@@ -52,7 +55,22 @@ function spanPage(rail: boolean): string {
   const { repo, commit } = fixtureRepo()
   const record = {
     ...minimalRecord(commit),
-    body: [{ type: 'flow', steps, ...(hops === undefined ? {} : { hops }), spans }],
+    body: [
+      {
+        type: 'flow',
+        steps,
+        ...(hops === undefined
+          ? {}
+          : {
+              hops,
+              lenses: [
+                { name: 'changed', steps: ['open', 'check', 'flag', 'save', 'commit'] },
+                { name: 'same', steps: ['open', 'check', 'skip', 'save', 'commit'] },
+              ],
+            }),
+        spans,
+      },
+    ],
     claims: steps.map((id) => ({ id, title: `Step ${id}`, line: 'Does its part.' })),
   }
   const dir = tmpDir('span')
@@ -125,9 +143,10 @@ describe('spans on the page', () => {
     { skip },
     async () => {
       await open(spanPage(false), 1280, async (tab) => {
+        // The column reads the picked lens's way only: `skip` is the other lens's.
         assert.deepEqual(await held(tab, '[data-flow="split"] .max-w-measure'), {
-          transaction: ['open', 'check', 'flag', 'skip', 'save'],
-          'Document#save': ['check', 'flag', 'skip', 'save'],
+          transaction: ['open', 'check', 'flag', 'save'],
+          'Document#save': ['check', 'flag', 'save'],
         })
         assert.equal(await edges(tab, '[data-flow="split"] .max-w-measure'), 1)
         const frames = await run(

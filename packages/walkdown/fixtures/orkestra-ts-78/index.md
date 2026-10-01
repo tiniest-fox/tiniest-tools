@@ -12,8 +12,11 @@
 # Two claims are invented, in #78's voice, so the fixture has a kind #78 never needed:
 # `m.words` (measured, its figures made up) and `names.break` (breaking).
 walkdown: 1
-commit: 291b2ffe9919e661da2b06ae1240ef0555499e7d
-pr: https://github.com/tiniest-fox/orkestra-ts/pull/78
+slug: orkestra-ts-78
+base: 17fa58df4bba015d4eb5a03a710c8cb39464051a
+head: 291b2ffe9919e661da2b06ae1240ef0555499e7d
+prs:
+  - https://github.com/tiniest-fox/orkestra-ts/pull/78
 change: fix
 motivation: >-
   In quiet-emerald-capybara the trak opened on a question, and the ui-prototype step

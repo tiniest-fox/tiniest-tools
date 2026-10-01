@@ -1,0 +1,57 @@
+# INVENTED, as the record is: the table the route decides on.
+input:
+  - { name: query, holds: string }
+heading: candidate
+columns:
+  - { name: applicability, head: applic., holds: probability, range: 0 – 1 }
+  - { name: mismatch, holds: probability, range: 0 – 1 }
+  - { name: relevance, head: relev., holds: probability, range: 0 – 1 }
+  - { name: verdict, head: "", holds: verdict }
+rows:
+  - { name: answer 1, cells: [applicability, mismatch, verdict] }
+  - { name: answer 2, cells: [applicability, mismatch, verdict] }
+  - { name: chunk 1, cells: [relevance, verdict] }
+  - { name: chunk 2, cells: [relevance, verdict] }
+fields:
+  - { name: answerable, holds: probability, range: 0 – 1 }
+  - { name: partially_answerable, holds: probability, range: 0 – 1 }
+  - { name: route, holds: route }
+steps:
+  score:
+    reads: [query]
+    writes: [applicability, mismatch, relevance]
+  a cached answer applies?:
+    reads: [answer 1.applicability, answer 1.mismatch, answer 2.applicability, answer 2.mismatch]
+    writes: [answer 1.verdict, answer 2.verdict]
+  any evidence kept?:
+    reads: [relevance]
+    writes: [chunk 1.verdict, chunk 2.verdict]
+  answerability:
+    reads: [chunk 1, chunk 2]
+    writes: [answerable, partially_answerable]
+  exact: { writes: [route] }
+  no_match: { writes: [route] }
+  near: { reads: [answerable], writes: [route] }
+  insufficient: { reads: [answerable, partially_answerable], writes: [route] }
+examples:
+  exact:
+    input: When does the pool close?
+    values: "A301: applicability 0.88, mismatch 0.10"
+    outcome: The turn serves cached answer A301.
+  # no_match is reached two ways, so each way has its own case.
+  any evidence kept? → no_match:
+    input: Can I bring my dog to the gym?
+    values: "A220 applicability 0.20; best chunk C5001 relevance 0.31"
+    outcome: The finishing model says it has no answer.
+  answerability → no_match:
+    input: Is there a sauna in the east building?
+    values: "kept C6001; answerable 0.09, partially_answerable 0.14"
+    outcome: The finishing model says it has no answer, though C6001 was kept.
+  near:
+    input: What are the pool hours on weekends?
+    values: "kept C8001, C8002; answerable 0.86"
+    outcome: The finishing model answers from C8001 and C8002.
+  insufficient:
+    input: Is the pool open on Labor Day, and does the lifeguard schedule change for the holiday weekend?
+    values: "kept C9001; answerable 0.41, partially_answerable 0.77"
+    outcome: The finishing model answers from C9001 alone, told the evidence is partial.
