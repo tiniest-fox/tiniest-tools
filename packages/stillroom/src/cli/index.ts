@@ -15,7 +15,7 @@ export const STILLROOM: Tool = {
         {
           usage: 'take <experiment>/<phase>/<take> [--from <take>] [--trial]',
           says: [
-            "scaffold a take: copy the source take's code, inputs and lenses, leave its note, exhibits and runs behind, and write a fresh take.yaml. The source is the phase's newest take unless --from names one (<take>, or <phase>/<take>); --trial marks it a trial on a subset",
+            "scaffold a take: copy the source take's code, inputs, lenses, how.md and gold.yaml, leave its note, exhibits and runs behind, and write a fresh take.yaml. The source is the phase's newest take unless --from names one (<take>, or <phase>/<take>); --trial marks it a trial on a subset",
           ],
         },
       ],
@@ -26,7 +26,7 @@ export const STILLROOM: Tool = {
         {
           usage: 'run <experiment>/<phase>/<take> -- <command…>',
           says: [
-            "empty the take's exhibits/, run the command from the repository root with STILLROOM_TAKE and STILLROOM_EXHIBITS set, pass its output through, and keep the run in runs/<n>/: command, commit, dirty, timing, exit, stdout, stderr. Exits as the command did",
+            "empty the take's exhibits/, run the command from the repository root with STILLROOM_TAKE, STILLROOM_INPUTS and STILLROOM_EXHIBITS set, pass its output through, and keep the run in runs/<n>/: command, commit, dirty, timing, exit, stdout, stderr. Exits as the command did",
           ],
         },
       ],
