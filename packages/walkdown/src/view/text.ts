@@ -1,4 +1,4 @@
-import { formatReport, heading, section } from '@tiniestfox/kit/report'
+import { fields, formatReport, heading, section } from '@tiniestfox/kit/report'
 import { replaceRefs } from '../record/refs.ts'
 import { hopKey } from '../record/flow.ts'
 import type { ClaimKind } from '../record/schema.ts'
@@ -75,9 +75,9 @@ export function renderText(view: View): string {
       const to = view.refs.get(ref.id)
       return to === undefined ? ref.words : `${ref.words} [→ ${to}]`
     })
-  // With a header the commit is in it, on the top page, as the page draws it.
+  // With a header the commits are in it, on the top page, as the page draws them.
   const out: string[] = [
-    heading(view.title, 'walkdown', view.header === null ? `commit ${view.commit}` : null),
+    heading(view.title, 'walkdown', view.header === null ? `head ${view.head}` : null),
   ]
   if (view.questions.length > 0) {
     out.push(
@@ -114,23 +114,24 @@ function hung(lead: string, text: string): string[] {
   return [`${lead}${first}`, ...rest.map((l) => (l === '' ? '' : `${' '.repeat(lead.length)}${l}`))]
 }
 
-/** The header's strip: the change's kind, the pull request and the commit, one line. */
-function headerStrip(h: Header): string {
-  return [
-    h.change === null ? null : h.change.toUpperCase(),
-    `PR ${h.pr.label} <${h.pr.url}>`,
-    `commit ${h.commit.short} (${h.commit.sha})`,
-  ]
-    .filter((x) => x !== null)
-    .join(' · ')
-}
-
-/** The header's three rows under the title and line, each label hanging its markdown. */
+/**
+ * The header under the title and line, as the page draws it: the facts row a cell a line,
+ * a cell with nothing in it left out, then why, and a diff's before and after, each label
+ * hanging its markdown.
+ */
 function headerRows(h: Header, md: Refs): string[] {
+  const facts: [string, string][] = [['Kind', h.kind]]
+  if (h.change !== null) facts.push(['Change', h.change])
+  facts.push(h.base === null ? ['Commit', h.head.sha] : ['Commits', `${h.base.sha}..${h.head.sha}`])
+  if (h.prs.length > 0) {
+    facts.push(['Pull requests', h.prs.map((pr) => `${pr.label} <${pr.url}>`).join('\n')])
+  }
   return [
+    ...fields(facts),
+    '',
     ...hung('Why     ', md(h.motivation)),
-    ...hung('Before  ', md(h.before)),
-    ...hung('After   ', md(h.after)),
+    ...(h.before === null ? [] : hung('Before  ', md(h.before))),
+    ...(h.after === null ? [] : hung('After   ', md(h.after))),
   ]
 }
 
@@ -213,7 +214,8 @@ function renderPage(p: Page, md: Refs, header: Header | null): string[] {
   if (p.trail.length > 0) {
     out.push(`trail: ${[...p.trail.map((l) => l.page), p.id].join(' › ')}`)
   }
-  if (header !== null) out.push(headerStrip(header))
+  // The strip over the title carries the record's slug and nothing else.
+  if (header !== null) out.push(header.slug)
   out.push(...whereLine(p.context))
   if (p.claimKind !== null) out.push(`${GLYPH[p.claimKind]} ${p.claimKind.toUpperCase()}`)
   out.push(p.title, ...(p.line === null ? [] : [md(p.line).trimEnd()]))
@@ -398,18 +400,18 @@ const holder = (p: { kind: string; text: string }): string =>
   p.kind === 'range' ? p.text : `<${p.text}>`
 
 function tableLines(t: WalkTableView): string[] {
-  const fields = (list: WalkTableView['input']) =>
+  const named = (list: WalkTableView['input']) =>
     list.map((f) => `${f.name}  ${holder(f.placeholder)}`)
   return [
     `Table · ${t.file} · pinned beside the step`,
     ...nested([
-      ...fields(t.input),
+      ...named(t.input),
       `${t.heading ?? ''} | ${t.columns.map((c) => c.head).join(' | ')}`.trim(),
       ...t.rows.map(
         (r) =>
           `${r.name} | ${r.cells.map((c) => (c === null ? '—' : holder(c.placeholder))).join(' | ')}`,
       ),
-      ...fields(t.fields),
+      ...named(t.fields),
     ]),
   ]
 }
@@ -623,10 +625,11 @@ function codeBlock(h: FoldedHunk, marked: (l: HunkLine) => boolean = () => false
   const width = Math.max(1, ...shown.flat().map((l) => String(l.new ?? 0).length))
   const gutter = shown.flat().some(marked)
   const n = countsOf([h])
-  const tag = lineTag(linesOf(h))
-  const out = [
-    `Code · ${parseHunkRef(h.ref).file}${tag === null ? '' : ` ${tag}`} · diff +${n.added} −${n.removed}`,
-  ]
+  // A whole file is drawn with its path alone; where the page has its switch, a source block says its commit.
+  const tag = h.source?.whole === true ? null : lineTag(linesOf(h))
+  const tail =
+    h.source === null ? `diff +${n.added} −${n.removed}` : `@ ${h.source.sha.slice(0, 7)}`
+  const out = [`Code · ${parseHunkRef(h.ref).file}${tag === null ? '' : ` ${tag}`} · ${tail}`]
   const mark = (l: HunkLine) => (gutter ? (marked(l) ? '▸ ' : '  ') : '')
   for (const [i, run] of shown.entries()) {
     if (i > 0) out.push(`  ${' '.repeat(width + (gutter ? 2 : 0))}   ⋯`)
@@ -687,7 +690,7 @@ function renderHunk(h: FoldedHunk): string[] {
   const col = (n: number | null): string => (n === null ? '' : String(n)).padStart(width)
   const mark = { context: ' ', added: '+', removed: '-' } as const
   return [
-    `${h.ref}  ${h.header}`,
+    h.source === null ? `${h.ref}  ${h.header}` : `${h.ref}  @ ${h.source.sha.slice(0, 7)}`,
     ...h.runs.flatMap((run, i) => [
       ...(i > 0 ? [`  ${' '.repeat(2 * width + 1)}  ⋯`] : []),
       ...run.map((l) => `  ${col(l.old)} ${col(l.new)}  ${mark[l.kind]}${l.text}`.trimEnd()),

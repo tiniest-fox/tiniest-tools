@@ -75,15 +75,23 @@ describe('the fixtures', () => {
 })
 
 describe('the view model', () => {
-  it('builds the header from the record, linking the commit where the PR is on GitHub', () => {
+  it('builds the header from the record, linking the commits where a PR is on GitHub', () => {
+    const repo = 'https://github.com/tiniest-fox/orkestra-ts/commit/'
     assert.deepEqual(view78().header, {
+      slug: 'orkestra-ts-78',
+      kind: 'diff',
       change: 'bug fix',
-      pr: { url: 'https://github.com/tiniest-fox/orkestra-ts/pull/78', label: '#78' },
-      commit: {
+      base: {
+        sha: '17fa58df4bba015d4eb5a03a710c8cb39464051a',
+        short: '17fa58d',
+        url: `${repo}17fa58df4bba015d4eb5a03a710c8cb39464051a`,
+      },
+      head: {
         sha: '291b2ffe9919e661da2b06ae1240ef0555499e7d',
         short: '291b2ff',
-        url: 'https://github.com/tiniest-fox/orkestra-ts/commit/291b2ffe9919e661da2b06ae1240ef0555499e7d',
+        url: `${repo}291b2ffe9919e661da2b06ae1240ef0555499e7d`,
       },
+      prs: [{ url: 'https://github.com/tiniest-fox/orkestra-ts/pull/78', label: '#78' }],
       motivation:
         'In quiet-emerald-capybara the trak opened on a question, and the ui-prototype step answered the question instead of doing its own job.',
       before:
@@ -94,21 +102,61 @@ describe('the view model', () => {
     const header = invented().header
     assert.ok(header !== null)
     assert.equal(header.change, null)
-    assert.equal(header.pr.label, '#91')
-    assert.equal(header.commit.url, null)
+    assert.deepEqual(
+      header.prs.map((p) => p.label),
+      ['#91', '#93'],
+    )
+    assert.equal(header.head.url, null)
+  })
+
+  it('keeps a diff record’s why, before and after with no pull request', () => {
+    const loaded = loadRecord(writeRecord(tmpDir('no-pr'), { ...minimalRecord(ZERO_SHA), prs: [] }))
+    assert.ok(loaded.ok)
+    const header = buildView(loaded.record, null, {}).header
+    assert.ok(header !== null)
+    assert.deepEqual(
+      [header.kind, header.prs, header.before, header.after, header.head.url],
+      ['diff', [], 'How it was.', 'How it is.', null],
+    )
+  })
+
+  it('heads a snapshot with its commit and its why alone', () => {
+    const { base: _b, before: _be, after: _a, ...snapshot } = minimalRecord(ZERO_SHA)
+    const loaded = loadRecord(writeRecord(tmpDir('snapshot'), snapshot))
+    assert.ok(loaded.ok)
+    const view = buildView(loaded.record, null, {})
+    assert.deepEqual(view.header, {
+      slug: 'r',
+      kind: 'snapshot',
+      change: null,
+      base: null,
+      head: {
+        sha: ZERO_SHA,
+        short: '0000000',
+        url: `https://github.com/owner/repo/commit/${ZERO_SHA}`,
+      },
+      prs: [{ url: 'https://github.com/owner/repo/pull/1', label: '#1' }],
+      motivation: 'Why it was made.',
+      before: null,
+      after: null,
+    })
+    const text = read(view)
+    assert.ok(text.includes(`Kind           snapshot\nCommit         ${ZERO_SHA}\n`), text)
+    assert.ok(text.includes('Why     Why it was made.\n'))
+    assert.ok(!text.includes('Before'))
   })
 
   it('has no header for a page built before records had one, and still builds', () => {
     const loaded = loadRecord(writeRecord(tmpDir('old'), minimalRecord(ZERO_SHA)))
     assert.ok(loaded.ok)
-    const { pr: _pr, motivation: _m, before: _b, after: _a, ...old } = loaded.record
+    const { slug: _s, motivation: _m, before: _b, after: _a, ...old } = loaded.record
     // What `build` embedded before the header: the page reads it without the schema.
     const embedded = readEmbedded(JSON.parse(JSON.stringify({ record: old, hunks: [] })))
     assert.ok(embedded !== null)
     const view = buildView(embedded.record, embedded.hunks, embedded.payloads)
     assert.equal(view.header, null)
     // With no header the commit rides on the report's first line.
-    assert.ok(read(view).includes(`walkdown · commit ${ZERO_SHA}\n`))
+    assert.ok(read(view).includes(`walkdown · head ${ZERO_SHA}\n`))
   })
 
   it('draws #78’s top page as the headline shift, three rows that open pages and a leaf', () => {
@@ -672,15 +720,20 @@ describe('the outline, sections and context', () => {
 })
 
 describe('read', () => {
-  it('prints the header on the top page: the strip over the title, the rows under its line', () => {
+  it('prints the header on the top page: the slug over the title, the facts and rows under its line', () => {
     const text = read(view78())
     assert.ok(
       text.includes(
-        `TOP PAGE orkestra-ts-78  ·  [orkestra-ts-78] · level 0\nBUG FIX · PR #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78> · commit 291b2ff (291b2ffe9919e661da2b06ae1240ef0555499e7d)\n${TITLE_78}\n`,
+        `TOP PAGE orkestra-ts-78  ·  [orkestra-ts-78] · level 0\norkestra-ts-78\n${TITLE_78}\n`,
       ),
       text,
     )
-    assert.ok(text.includes('\n\nWhy     In quiet-emerald-capybara'))
+    assert.ok(
+      text.includes(
+        '\n\nKind           diff\nChange         bug fix\nCommits        17fa58df4bba015d4eb5a03a710c8cb39464051a..291b2ffe9919e661da2b06ae1240ef0555499e7d\nPull requests  #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78>\n\nWhy     In quiet-emerald-capybara',
+      ),
+      text,
+    )
     assert.ok(text.includes('\nBefore  A step'))
     assert.ok(text.includes('\nAfter   A step'))
     // The commit is printed once, in the header, not again over the questions.

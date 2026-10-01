@@ -1,11 +1,10 @@
 import path from 'node:path'
-import { hunksOf } from '../git/hunks.ts'
 import { asBoolean, asString, parseArgs } from '@tiniestfox/kit/args'
 import { json } from '@tiniestfox/kit/report'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { buildView } from '../view/model.ts'
 import { renderText } from '../view/text.ts'
-import { checkRecord, printProblems } from './check.ts'
+import { checkRecord, codeOf, printProblems } from './check.ts'
 
 export function read(argv: string[]): void {
   const { flags, positional } = parseArgs(argv, { booleans: ['json'] })
@@ -18,10 +17,10 @@ export function read(argv: string[]): void {
     printProblems(checked.problems)
     throw new Error(`${file} does not check; nothing to read`)
   }
-  const hunks = repo === undefined ? null : hunksOf(path.resolve(repo), checked.record.commit).hunks
+  const code = repo === undefined ? null : codeOf(repo, checked.record)
   const view = buildView(
     checked.record,
-    hunks,
+    code === null ? null : [...code.hunks, ...code.sources],
     Object.fromEntries(checked.payloads),
     undefined,
     Object.fromEntries(checked.tables),

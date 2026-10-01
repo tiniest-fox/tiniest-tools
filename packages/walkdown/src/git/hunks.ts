@@ -1,11 +1,21 @@
 import { execFileSync } from 'node:child_process'
 import type { Hunk } from './resolve.ts'
 
-export interface CommitHunks {
-  readonly commit: string
-  /** `null` for a root commit, which is diffed against the empty tree. */
-  readonly parent: string | null
+/** A diff from `base` to `head`, both full SHAs. */
+export interface DiffHunks {
+  readonly head: string
+  /** `null` for a root commit's own diff, which is against the empty tree. */
+  readonly base: string | null
   readonly hunks: readonly Hunk[]
+}
+
+/**
+ * The code a record resolves against: its diff's hunks, none for a snapshot, and each file
+ * its source references name, read whole at `head`. A file missing there, or not text, is
+ * left out, and a reference to it does not resolve.
+ */
+export interface RecordCode extends DiffHunks {
+  readonly sources: readonly Hunk[]
 }
 
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
@@ -79,16 +89,72 @@ export function resolveCommit(repo: string, ref: string): string {
   }
 }
 
-/** The commit's hunks against its first parent, with stable ids. */
-export function hunksOf(repo: string, ref: string): CommitHunks {
-  const commit = resolveCommit(repo, ref)
-  const parents = git(repo, ['rev-list', '--parents', '-n', '1', commit])
-    .trim()
-    .split(/\s+/)
-    .slice(1)
-  const parent = parents[0] ?? null
-  const patch = git(repo, ['diff', ...DIFF_FLAGS, parent ?? EMPTY_TREE, commit, '--'])
-  return { commit, parent, hunks: parseUnified(patch) }
+/**
+ * The hunks of `base..head`, with stable ids: a direct diff of the two trees, never from
+ * their merge base, which `base...head` would take and which moves when `base`'s branch
+ * does. A ref with no `..` is one commit, diffed against its first parent, or against the
+ * empty tree for a root commit.
+ */
+export function hunksOf(repo: string, range: string): DiffHunks {
+  if (range.includes('...')) {
+    throw new Error(`${range} diffs from a merge base; write base..head, with two dots`)
+  }
+  const dots = range.indexOf('..')
+  const head = resolveCommit(repo, dots < 0 ? range : range.slice(dots + 2))
+  const base = dots < 0 ? firstParent(repo, head) : resolveCommit(repo, range.slice(0, dots))
+  return { head, base, hunks: diffHunks(repo, base, head) }
+}
+
+function firstParent(repo: string, commit: string): string | null {
+  const parents = git(repo, ['rev-list', '--parents', '-n', '1', commit]).trim().split(/\s+/)
+  return parents[1] ?? null
+}
+
+function diffHunks(repo: string, base: string | null, head: string): Hunk[] {
+  return parseUnified(git(repo, ['diff', ...DIFF_FLAGS, base ?? EMPTY_TREE, head, '--']))
+}
+
+/**
+ * What a record resolves against: `base..head`'s hunks, or for a snapshot, which names no
+ * `base`, none; and each of `files` read at `head`.
+ */
+export function recordCode(
+  repo: string,
+  anchor: { readonly base?: string | undefined; readonly head: string },
+  files: readonly string[],
+): RecordCode {
+  const head = resolveCommit(repo, anchor.head)
+  const base = anchor.base === undefined ? null : resolveCommit(repo, anchor.base)
+  const hunks = base === null ? [] : diffHunks(repo, base, head)
+  return { head, base, hunks, sources: files.flatMap((f) => sourceAt(repo, head, f) ?? []) }
+}
+
+/**
+ * A file at a commit as a hunk of context lines numbered from 1, or null when the commit
+ * has no file there or it is not text. `cat-file blob` refuses a directory, which `show`
+ * would list. Read as it is stored, so no textconv or filter changes a line number.
+ */
+function sourceAt(repo: string, commit: string, file: string): Hunk | null {
+  let text: string
+  try {
+    text = git(repo, ['cat-file', 'blob', `${commit}:${file}`])
+  } catch {
+    return null
+  }
+  if (text.includes('\0')) return null
+  const lines = text.split('\n')
+  // The split leaves an empty string after a final newline, which is not a line.
+  if (lines.at(-1) === '') lines.pop()
+  return {
+    id: file,
+    file,
+    index: 0,
+    header: '',
+    oldStart: 1,
+    newStart: 1,
+    lines: lines.map((l) => ` ${l}`),
+    at: commit,
+  }
 }
 
 /*

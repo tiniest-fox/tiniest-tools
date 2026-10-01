@@ -1,4 +1,4 @@
-import type { CommitHunks } from '../git/hunks.ts'
+import type { RecordCode } from '../git/hunks.ts'
 import { indexHunks, resolveRef } from '../git/resolve.ts'
 import type { Problem } from './problems.ts'
 import { error, warning } from './problems.ts'
@@ -9,22 +9,15 @@ import { placeOf } from './source.ts'
 import { everyClaim, hunkRefsOf, parseHunkRef, parseRange } from './walk.ts'
 
 /*
- * The half of `check` that needs the repository: every hunk id resolves, every slice fits,
- * every annotation's lines are in the hunk its snippet names,
- * and each hunk the commit has that no claim names is a warning — never a failure. The
- * skill leaves what to do about an uncovered hunk to the author's judgement.
+ * The half of `check` that needs the repository: every hunk id and source reference
+ * resolves, every slice fits, every annotation's lines are in the hunk or file its snippet
+ * names, and each hunk of the diff that no claim names is a warning — never a failure. The
+ * skill leaves what to do about an uncovered hunk to the author's judgement. A snapshot has
+ * no diff, so nothing in it is uncovered.
  */
-export function coverage(root: Walkdown, sources: Sources, commit: CommitHunks): Problem[] {
+export function coverage(root: Walkdown, sources: Sources, code: RecordCode): Problem[] {
   const problems: Problem[] = []
-  if (commit.commit !== root.commit) {
-    problems.push(
-      error(
-        placeOf(sources, '', ['commit']),
-        `the record names ${root.commit}; the repository resolved ${commit.commit}`,
-      ),
-    )
-  }
-  const byId = indexHunks(commit.hunks)
+  const byId = indexHunks([...code.hunks, ...code.sources])
   const named = new Set<string>()
 
   for (const { claim, path } of everyClaim(root)) {
@@ -37,7 +30,7 @@ export function coverage(root: Walkdown, sources: Sources, commit: CommitHunks):
     problems.push(...annotationProblems(claim, byId, (fields) => placeOf(sources, path, fields)))
   }
 
-  const uncovered = commit.hunks.filter((h) => !named.has(h.id))
+  const uncovered = code.hunks.filter((h) => !named.has(h.id))
   if (uncovered.length > 0) {
     const files = [...new Set(uncovered.map((h) => h.file))]
     for (const file of files) {
@@ -52,7 +45,7 @@ export function coverage(root: Walkdown, sources: Sources, commit: CommitHunks):
     problems.push(
       warning(
         null,
-        `${uncovered.length} of ${commit.hunks.length} hunks uncovered, in ${files.length} file${files.length === 1 ? '' : 's'}`,
+        `${uncovered.length} of ${code.hunks.length} hunks uncovered, in ${files.length} file${files.length === 1 ? '' : 's'}`,
       ),
     )
   }
@@ -60,7 +53,7 @@ export function coverage(root: Walkdown, sources: Sources, commit: CommitHunks):
 }
 
 /**
- * An annotation on a snippet of a whole hunk has no slice to be checked against until the hunk
+ * An annotation on a snippet of a whole hunk, or a whole file, has no slice to be checked against until the hunk
  * is read: its lines have to be ones the hunk has. One on a sliced snippet was checked
  * against the slice already.
  */

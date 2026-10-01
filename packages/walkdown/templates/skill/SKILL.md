@@ -1,15 +1,16 @@
 ---
 name: walkdown
-description: Author a walkdown — an interactive record of a merged change that walks from its headline down to the hunks it touched, with its tradeoffs, open questions, risks, breaking changes and measurements as claims in the tree where they apply. Use when asked to record, explain or document a merged change, a pull request or a commit so that someone can walk through what was built and why.
+description: Author a walkdown — an interactive record of a change, or a snapshot of some code, that walks from its headline down to the lines it is about, with its tradeoffs, open questions, risks, breaking changes and measurements as claims in the tree where they apply. Use when asked to record, explain or document a change, a pull request, a commit or a part of the codebase so that someone can walk through what was built and why, before its pull request or after it merged.
 ---
 
 # walkdown
 
-A walkdown is one record of one merged change, checked and built by the `walkdown`
-command. A record is a folder of markdown files, one claim in each: the folder's
+A walkdown is one record of one change, the diff from a `base` commit to a `head` commit,
+or a snapshot of the code at one commit, checked and built by the `walkdown` command. A record is a folder of markdown files, one claim in each: the folder's
 `index.md` is the central claim, drawn as the top page, and every other claim is a
 supporting claim under it, drawn as a row that opens its own page. Code is never pasted into
-it: the record names hunks by id, and the tool takes the code from git.
+it: the record names hunks and source references by id, and the tool takes the code from
+git.
 
 Every field, every figure and an annotated example record folder are in
 `references/format.md`, beside this file. `walkdown reference` prints the same fields
@@ -19,7 +20,8 @@ of change is beside it too: `references/fix.md`, `references/feature.md` and
 
 ## Why a walkdown exists
 
-A walkdown answers a reader's questions about a merged change. It has two readers: a
+A walkdown answers a reader's questions about a change, or about a part of the code as it
+stands. It has two readers: a
 reviewer meeting a feature they do not know, and an implementer checking an agent's work
 who may have been hands-off while it was done. One record serves both, and it teaches them
 what someone who had been hands-on would know.
@@ -66,7 +68,7 @@ what someone who had been hands-on would know.
   explanatory, high level and easy to parse: the shape of the change, with the detail left
   to the pages below. It goes in full in the central claim's body, so it is on the first screen with nothing to click. The header
   already carries the motivation and a sentence each of before and after, as a pull
-  request does, so the body is for what goes deeper.
+  request does (a snapshot's, the motivation alone), so the body is for what goes deeper.
 - **Lists as lists.** Where a paragraph lists things, such as the surfaces a change
   touches or the cases a guard covers, write them as a bulleted list, one to a line. This
   holds in any markdown: a body, a claim's `line`, a caption, a table cell. `check` does
@@ -91,9 +93,29 @@ that you did.
 ### 1. Gather
 
 The default source is a pull request: its diff, through
-`walkdown hunks <commit> --repo <dir>`, which lists every hunk with the id a record names,
-and its description. Read the issue or task behind it, an agent session's history or a
-run log too, when there is one.
+`walkdown hunks <base>..<head> --repo <dir>`, which lists every hunk with the id a record
+names, and its description. Read the issue or task behind it, an agent session's history
+or a run log too, when there is one.
+
+First settle what the record walks, because every hunk id is numbered within that diff,
+and moving `base` or `head` renumbers them. The record names both as full SHAs:
+
+- **One commit:** `head` is the commit and `base` its first parent, the diff
+  `walkdown hunks <commit>` lists for a commit alone.
+- **One pull request, or several merged in a row:** `base` is the commit before the
+  first, `head` the last. List each pull request in `prs`, in order.
+- **Before its pull request**, so the record can ship in it: `base` is where the branch
+  left the branch it merges into, and `head` the last commit before the record's own. A
+  record cannot name the commit that holds it, so its own files sit in the pull request's
+  diff and not in the record's. Leave `prs` out until there is one. A squash merge
+  replaces the branch's commits: build the page before the merge, and point `base` and
+  `head` at the new commits by hand if the record has to resolve after it.
+- **A part of the codebase, tied to no change:** a snapshot. Name `head` alone, usually
+  the full SHA of `HEAD`, and leave out `base`, `prs`, `change`, `before` and `after`.
+  Its code is all source references.
+
+`base..head` is a direct diff of the two trees. It is never `base...head`, the diff from
+their merge base, which moves when `base`'s branch does; `hunks` refuses three dots.
 
 ### 2. Questions
 
@@ -106,18 +128,21 @@ particular to the change:
   alternatives?
 - If something breaks in a week, where do I start looking?
 
-Wait for the person to agree them, if they are present. The agreed list goes in the
+For a snapshot, ask them of the code rather than of a change. Wait for the person to
+agree them, if they are present. The agreed list goes in the
 central claim's `questions:`. The page never shows it; the crit reads it.
 
 ### 3. Shape
 
-Propose the tree of claims, with the same wait. One record covers one merged commit.
+Propose the tree of claims, with the same wait. One record covers one diff or one
+snapshot.
 
 Start from the reference for the change's kind: `references/fix.md`,
 `references/feature.md` or `references/refactor.md`, the same kind as the central claim's
 `change`. Each proposes a shape; bend it to the change. A change that is none of the three,
 or that one of them fits badly, takes its own shape from the agreed questions and leaves
-`change` out if it is none of them.
+`change` out if it is none of them. A snapshot is no change, so it takes its shape from
+the questions and has no `change`.
 
 First work out what the reader already knows of the area and what they do not: the
 grounding the rest of the shape is written against. It decides which claims need
@@ -130,7 +155,10 @@ type and `context` where it has one, the hunks and line ranges each code form dr
 the terms the glossary will define. Add a mermaid sketch where a flow's steps and forks
 are easier to agree as a picture.
 
-- Each independent change in the commit is a top-level claim, and the central claim says
+- Code outside the diff, and all of a snapshot's code, is a source reference, accepted
+  wherever a hunk id is: a path alone for the whole file at `head`, or a slice over the
+  file's own line numbers, `src/a.ts:82-92`. It draws as plain code with no diff.
+- Each independent change in the diff is a top-level claim, and the central claim says
   why they shipped together.
 - A value followed through steps is a flow: its steps are its claim's own supporting
   claims, or labels for a point no claim is about. One value read in many places is a
@@ -209,9 +237,15 @@ looser form, so list each inflection the prose uses (`envelope`, `envelopes`). `
 refuses a word two terms claim and warns about a term the prose never uses. Define the
 words of this change, not the codebase's everyday ones.
 
-Put a record at `walkdowns/YYYY-MM-DD/<id>/`, dated by the merge, unless the person or
-your other instructions say otherwise. The folder's name is the central claim's id, so
-the date stays out of it.
+Put a record at `walkdowns/YYYY-MM-DD/<id>/`, dated by the merge, or by the day it is
+written for a record before its merge or a snapshot, unless the person or your other
+instructions say otherwise. The folder's name is the central claim's id, so the date
+stays out of it.
+
+Give the record a `slug`, lowercase words joined by `-`: the header strip draws it, and
+`publish` puts the page at `<repository>/<slug>.html`. Keep it when the record changes,
+so a published page stays at its link. Two records of one repository with one slug
+publish over each other.
 
 ### 4. Draft and check
 
@@ -245,8 +279,8 @@ person the file to open. `build` refuses a record `check` reports errors for. Ta
 feedback in chat, change the record, check it and build it again.
 
 When they want a link instead of a file, `walkdown publish <record> --repo <dir>` puts the
-page on Cloudflare R2 and prints it. The page is sealed: it opens with the merged commit's
-full SHA, which anyone who can read the repository can find, so tell the person that and
+page on Cloudflare R2 and prints it. The page is sealed: it opens with the full SHA of the
+record's `head`, which anyone who can read the repository can find, so tell the person that and
 nothing needs sending. Pass `--unsealed` only when they ask for an open page — anyone with
 the link can read one. Publishing again replaces the page at the same link.
 

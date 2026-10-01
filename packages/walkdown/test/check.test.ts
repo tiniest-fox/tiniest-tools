@@ -104,8 +104,8 @@ describe('check', () => {
       )
     })
     assert.deepEqual(messages(folder).toSorted(), [
-      'index.md:11  axes: not a field here',
-      'index.md:8  kind: not a field here',
+      'index.md:11  kind: not a field here',
+      'index.md:14  axes: not a field here',
       'one.md:12  hunks: not a field here',
       'one.md:14  edges: not a field here',
       'one.md:17  when: not a field here',
@@ -228,8 +228,8 @@ describe('check', () => {
       Object.assign(r, { kind: 'risk' })
     })
     assert.deepEqual(messages(folder).toSorted(), [
-      'index.md:11  notes: not a field here',
-      'index.md:8  kind: not a field here',
+      'index.md:11  kind: not a field here',
+      'index.md:14  notes: not a field here',
       'two/index.md:2  kind: Invalid option: expected one of "tradeoff"|"open"|"risk"|"breaking"|"measured"',
     ])
   })
@@ -349,21 +349,79 @@ describe('check', () => {
 })
 
 describe('check, on the header', () => {
-  it('refuses a record with no motivation or after, a PR that is not a link, and a kind that is not one', () => {
+  it('refuses a record with no motivation, a PR that is not a link, and a kind that is not one', () => {
     assert.deepEqual(
       messages(
         withRecord((r) => {
           delete r.motivation
-          delete r.after
-          r.pr = '#5043'
+          r.prs = ['#5043']
           r.change = 'bugfix'
         }),
       ),
       [
-        'index.md:4  pr: a link, `https://github.com/owner/repo/pull/5043`',
-        'index.md:5  change: Invalid option: expected one of "fix"|"feature"|"refactor"',
+        'index.md:7  prs[0]: a link, `https://github.com/owner/repo/pull/5043`',
+        'index.md:8  change: Invalid option: expected one of "fix"|"feature"|"refactor"',
         'index.md:2  motivation: Invalid input: expected string, received undefined',
-        'index.md:2  after: Invalid input: expected string, received undefined',
+      ],
+    )
+  })
+
+  it('refuses a diff record without its before or after, and a snapshot with either', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          delete r.after
+        }),
+      ),
+      ['index.md:1  a record with a `base` says what was so `after` the change'],
+    )
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          delete r.base
+          r.change = 'fix'
+        }),
+      ),
+      [
+        'index.md:9  before: only a record with a `base` has one: a snapshot describes code, not a change',
+        'index.md:10  after: only a record with a `base` has one: a snapshot describes code, not a change',
+        'index.md:7  change: only a record with a `base` has one: a snapshot describes code, not a change',
+      ],
+    )
+  })
+
+  it('takes a snapshot with its motivation alone, and no pull request', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          delete r.base
+          delete r.before
+          delete r.after
+          delete r.prs
+        }),
+      ),
+      [],
+    )
+  })
+
+  it('refuses a slug that is not lowercase words, and a base that is its head', () => {
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          r.slug = 'My Record'
+          r.base = r.head
+        }),
+      ),
+      ['index.md:3  slug: lowercase words joined by `-`, `walkdown-anchors`'],
+    )
+    assert.deepEqual(
+      messages(
+        withRecord((r) => {
+          r.base = r.head
+        }),
+      ),
+      [
+        'index.md:4  base: the same commit as `head`, so the diff is empty: leave it out for a snapshot',
       ],
     )
   })
@@ -377,7 +435,7 @@ describe('check, on the header', () => {
         }),
       ),
       [
-        'index.md:6  before: "[nothing](#gone)" names no claim in this record: "gone" is not a claim\'s id',
+        'index.md:9  before: "[nothing](#gone)" names no claim in this record: "gone" is not a claim\'s id',
       ],
     )
   })
@@ -427,7 +485,7 @@ describe('check, on the folder', () => {
     const folder = withRecord(() => {})
     rewrite(folder, 'one.md', '---\ntitle: s\nline: s\n---\n')
     assert.deepEqual(messages(folder), [
-      'index.md:11  claims[0]: both one.md and one/ are here: a claim is a file or a folder, not both',
+      'index.md:14  claims[0]: both one.md and one/ are here: a claim is a file or a folder, not both',
     ])
   })
 
@@ -447,9 +505,9 @@ describe('check, on the folder', () => {
 
   it('refuses a record’s own field, or an `id`, outside the root index.md', () => {
     const folder = withRecord(() => {})
-    rewrite(folder, 'one/one.a.md', '---\ncommit: abc\nid: one.a\ntitle: t\nline: t\n---\n')
+    rewrite(folder, 'one/one.a.md', '---\nhead: abc\nid: one.a\ntitle: t\nline: t\n---\n')
     assert.deepEqual(messages(folder), [
-      "one/one.a.md:2  commit: the record's own field: it goes in the root index.md",
+      "one/one.a.md:2  head: the record's own field: it goes in the root index.md",
       'one/one.a.md:3  id: not a field here: the file or folder name is the id',
     ])
   })
@@ -515,8 +573,8 @@ describe('check, on sections and context', () => {
       })
     })
     assert.deepEqual(messages(folder), [
-      'index.md:11  claims[0]: section "Empty" heads no row: no claim is listed under it',
-      'index.md:16  claims[5]: section "Last" heads no row: no claim is listed under it',
+      'index.md:14  claims[0]: section "Empty" heads no row: no claim is listed under it',
+      'index.md:19  claims[5]: section "Last" heads no row: no claim is listed under it',
       'f/index.md:5  claims[0]: section "Steps" heads no row: the claims under it are drawn in the body, as flow steps or annotations, not as rows',
     ])
   })

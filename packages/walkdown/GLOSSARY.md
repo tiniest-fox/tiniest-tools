@@ -8,7 +8,10 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 
 | word | means |
 |---|---|
-| record | one folder: the central claim in its `index.md`, whose header adds `walkdown`, `commit`, `questions` and the fields the top page's header draws: `pr`, `change`, `motivation`, `before` and `after`. The folder's name is the central claim's id |
+| record | one folder: the central claim in its `index.md`, whose header adds `walkdown`, `slug`, `base`, `head`, `questions` and the fields the top page's header draws: `prs`, `change`, `motivation`, `before` and `after`. The folder's name is the central claim's id |
+| diff | what a record with a `base` walks: `base..head`, a direct diff of the two trees, in which every hunk id is numbered. Drawn in the header's Kind cell as `diff` |
+| snapshot | a record of the code at one commit, `head`, with no `base` and so no diff: its header carries `motivation` alone, and its code is source references |
+| slug | the record's name in its repository: the header strip draws it, and `publish` puts the page at `<repo>/<slug>.html` |
 | change kind | what the whole change is, when it is one of three: `fix`, `feature` or `refactor`, drawn as `bug fix`, `new functionality` or `refactor`. Not a claim's kind |
 | claim file | one claim on disk: a YAML header between `---` lines, then its body as markdown. `<id>.md` for a claim with no supporting claims, `<id>/index.md` for one with them |
 | claim | `id`, `kind`, `title`, `line`, `body`, `code` and `claims`. The only node in the record. Its id is its file or folder name |
@@ -41,10 +44,11 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | payload | example data followed through a flow: a YAML file beside the claim, named by a lens's `payload`, or the flow's when it has no lenses. At most one per lens |
 | stage | the payload after one step, in the order it passes them. A step taken twice round a loop is two stages, each a pass |
 | stage table | a stage written as a `table` in place of `data`: a row per candidate, its name first, and a column per score. A cell that differs from the table the step received is drawn as changed |
-| code | a claim's hunk ids (`path#n`), drawn as folded files |
-| hunk | a piece of the commit's diff |
+| code | a claim's hunk ids (`path#n`) and source references, drawn as folded files |
+| hunk | a piece of the record's diff |
+| source reference | code named by path rather than by hunk: `path` for the whole file at `head`, or `path:82-92` over the file's own line numbers. Accepted wherever a hunk id is, in a diff or a snapshot; drawn as a source block |
 | slice | the part of a hunk an id keeps, over its printed lines: `path#n:12-30`, or ranges in order, `:4-6,9`. Lines left out between ranges are elided, drawn as `⋯` |
-| snippet | a figure of code from the commit, by hunk id: the code after the change, one block per id. Code is never pasted |
+| snippet | a figure of code from git, by hunk id or source reference: the code after the change, or at `head`, one block per id. Code is never pasted |
 | gallery | a figure of screenshots in named groups, each shot a label over its picture. A click opens a shot full screen, where the arrows page through every shot |
 | shot | one screenshot in a gallery: a label, a file, an alt and a caption drawn only full screen |
 | annotation | a supporting claim tied to a range of a snippet's lines, drawn as its row beside the pinned code, lighting them while it is read. A snippet with annotations is an annotated snippet |
@@ -58,7 +62,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | word | means |
 |---|---|
 | claim page | an opened claim: the top page, or the page of a claim under it, drawn in place of the page before |
-| header | the top page's fixed head, the same shape on every record: a strip of the change kind, the PR and the commit over the title, then under the line why the change was made and what was so before and after it, a sentence each. Not a claim file's YAML header |
+| header | the top page's fixed head, the same shape on every record: a strip of the slug over the title, then under the line a facts row (Kind, Change, Commits or Commit, Pull requests, an empty cell left out), why the change was made, and for a diff what was so before and after it, a sentence each. Not a claim file's YAML header |
 | claim row | a claim drawn closed, which opens its claim page. A leaf's row shows its markdown in place instead, and a leaf has no page |
 | evidence | the icons and counts on a row: every claim beneath it by kind, then the files its code touches |
 | preview | a row's page's figures drawn small, right of its text; the claim's code counts as one figure, `code` |
@@ -74,7 +78,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | mark | a term's faint dotted underline, on every occurrence in the page's prose. Hover shows its card, a tap does on a phone |
 | card | a term's word, aliases and definition, over the page by a mark, with a link to its entry |
 | glossary page | the auto-page at `#glossary`: each term, its aliases, its definition and the claims that use it |
-| files page | the auto-page at `#files`: every file the commit changed as a drawn tree under a house, each file tagged with the claims that show it |
+| files page | the auto-page at `#files`: every file the diff changed, and every file a source reference names, as a drawn tree under a house, each file tagged with the claims that show it |
 | auto-page | a page the outline lists under the claim tree, after a rule, that no claim is: the glossary page and the files page |
 | address | a claim's `id`, printed small; on a built page, also what follows `#` in the page's URL |
 | reading order | a flow's or a walkthrough's steps by rank, then the branch that ends soonest (the fewest hops to a step with none out; one that only loops back never ends), then the order written, then the claims its snippets' annotations name, then the supporting claims outside both in the order written. "Step n of N", prev and next, and `read` follow it |
@@ -85,6 +89,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | reader | a step of a fan other than its start. Unnumbered, in the order written; a `breaking` reader is one the value damages |
 | station | a step's box on Split's map; 232px wide on a map with code, and as tall as its key lines need |
 | code block | a snippet's or a step's code drawn from one hunk id: the file and its `Ln–m` over the lines, and a `code \| diff` switch |
+| source block | a code block drawn from a source reference: no tint and no switch, `@ <short sha>` where the switch would sit; a whole file shows its path alone |
 | lens strip | the buttons over a flow with lenses, one per lens, the picked one ink-filled |
 | START, END | where a lens begins, at its first step in reading order, and where it ends, after each lit step no lit hop leaves. A fan has no START |
 | flow's bar | the flow's heading, its lens strip and, on a phone, Split's stop bar, pinned while the flow scrolls under it |

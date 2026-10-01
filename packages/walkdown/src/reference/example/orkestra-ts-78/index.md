@@ -3,9 +3,13 @@
 # orkestra-ts-78, is its id. Cut down from fixtures/orkestra-ts-78 and fixtures/orkestra-ts-91;
 # `pnpm test` checks it.
 walkdown: 1 # the format version
-commit: 291b2ffe9919e661da2b06ae1240ef0555499e7d # the merged commit, full SHA
+slug: orkestra-ts-78 # the page's name: publish puts it at <repository>/<slug>.html
+# The diff the record walks, base..head, as full SHAs. Leave base out for a snapshot.
+base: 17fa58df4bba015d4eb5a03a710c8cb39464051a
+head: 291b2ffe9919e661da2b06ae1240ef0555499e7d
 # The header, drawn at the head of the top page, the same on every record
-pr: https://github.com/tiniest-fox/orkestra-ts/pull/78 # drawn as #78
+prs: # optional: the pull requests, each drawn as its number
+  - https://github.com/tiniest-fox/orkestra-ts/pull/78
 change: fix # optional: fix, feature or refactor
 motivation: >- # why it was made, in a sentence or two
   A trak that opened on a question had its steps answer the question instead of doing
