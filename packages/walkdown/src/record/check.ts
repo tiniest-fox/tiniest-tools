@@ -494,10 +494,11 @@ function tableForm(table: Extract<Figure, { type: 'table' }>, at: PlaceIn): Prob
       )
     }
   }
-  if (table.note === undefined) {
+  // A blank note says nothing about the file, so it is no note: placed at it, since it is written.
+  if (table.note === undefined || table.note.trim() === '') {
     out.push(
       error(
-        at(['data']),
+        at([table.note === undefined ? 'data' : 'note']),
         'a table with `data` has a `note`: one line saying what the file holds, and how it was sampled if it is a sample',
       ),
     )

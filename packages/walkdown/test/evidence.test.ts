@@ -203,6 +203,18 @@ describe('check, on the evidence figures', () => {
     ])
   })
 
+  it('refuses an empty or whitespace-only note as it refuses a missing one', () => {
+    const csv = 'name,count\nx,1\n'
+    const empty = fence('table', 'data: d.csv\nnote: ""')
+    const blank = fence('table', 'data: d.csv\nnote: "   "')
+    const message =
+      'a table with `data` has a `note`: one line saying what the file holds, and how it was sampled if it is a sample'
+    assert.deepEqual(problemsOf(snapshot([empty, blank]), { 'd.csv': csv }), [
+      `index.md:14  note: ${message}`,
+      `index.md:19  note: ${message}`,
+    ])
+  })
+
   it('names a missing data file at its field, and a ragged one at its line', () => {
     const table = fence('table', 'data: d.csv\nnote: n')
     assert.deepEqual(problemsOf(snapshot([table])), [
