@@ -101,6 +101,19 @@ export interface GoldJoin {
   readonly answer: string | null
 }
 
+export const MEASURE_TYPES = ['count', 'ratio', 'percentage', 'number'] as const
+export type MeasureType = (typeof MEASURE_TYPES)[number]
+
+/** The one number a take files, so a stage's takes can be compared down a column. */
+export interface Measure {
+  /** What it counts, such as "flagged"; the takes of one stage are meant to share it. */
+  readonly label: string
+  readonly type: MeasureType
+  readonly value: number
+  /** A ratio's total: `value` of `of`. `null` for every other type. */
+  readonly of: number | null
+}
+
 export interface TakeView {
   /** The take's folder name. */
   readonly id: string
@@ -113,6 +126,11 @@ export interface TakeView {
   readonly scopeNote: string | null
   readonly reads: readonly string[]
   readonly note: string | null
+  /** What it found, in a line, such as "flagged 6 of 128". */
+  readonly result: string | null
+  /** What it changed from the take before it, in a line. */
+  readonly changed: string | null
+  readonly measure: Measure | null
   /** Oldest first. */
   readonly runs: readonly Run[]
   /** Those named in `lenses.yaml` first, in its order, then the rest by name. */
@@ -155,7 +173,7 @@ export interface ExperimentView {
   readonly aim: string | null
   readonly phases: readonly PhaseView[]
   readonly glossary: readonly TermView[]
-  /** How many problems `stillroom check` would report; the page only says that there are some. */
+  /** How many problems the loader found; `stillroom check` lists them, and the page does not. */
   readonly problems: number
 }
 

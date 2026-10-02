@@ -1,8 +1,7 @@
 import { statusOf, type ExperimentView, type TakeView } from '../experiment/model.ts'
-import { isRecord, phaseNo, plainOf, readBy, shortDate } from './lookups.ts'
-import { Marked } from './marks.tsx'
+import { isRecord, shortDate } from './lookups.ts'
 
-/* A take as a card, in the board's size and the sidebar's: one card language, two sizes. */
+/* A take as a card in the bench's sidebar. */
 
 export function ScopeChip({ take }: { take: TakeView }) {
   return (
@@ -23,31 +22,14 @@ export function StatusChip({ take }: { take: TakeView }) {
   )
 }
 
-function Foot({ x, take }: { x: ExperimentView; take: TakeView }) {
-  const by = isRecord(x, take) ? readBy(x, take) : []
-  const tables = take.exhibits.filter((e) => e.format !== null)
-  if (take.reads.length === 0 && by.length === 0 && tables.length === 0) return null
-  return (
-    <span className="sr-foot sr-dim">
-      {take.reads.map((r) => (
-        <span key={r}>← reads P{phaseNo(x, r.split('/')[0] ?? '')}</span>
-      ))}
-      {by.length > 0 ? <span>read by {by.length}</span> : null}
-      {tables.length > 0 ? <span>▦ {tables.map((e) => e.name).join(', ')}</span> : null}
-    </span>
-  )
-}
-
 export function Card({
   x,
   take,
-  size,
   current,
   onOpen,
 }: {
   x: ExperimentView
   take: TakeView
-  size: 'board' | 'side'
   current: boolean
   onOpen: (take: TakeView) => void
 }) {
@@ -66,31 +48,11 @@ export function Card({
       }}
     >
       <span className="sr-cardlabel">{take.label}</span>
-      {size === 'board' ? (
-        <>
-          <span className="sr-meta">
-            <span className="sr-date sr-dim">{shortDate(take.created)}</span>
-            <ScopeChip take={take} />
-            <StatusChip take={take} />
-            {record ? <span className="sr-chip">● of record</span> : null}
-          </span>
-          {take.scopeNote === null ? null : (
-            <span className="sr-scope sr-dim">{take.scopeNote}</span>
-          )}
-          {take.note === null ? null : (
-            <span className="sr-gist sr-dim">
-              <Marked>{plainOf(take.note)}</Marked>
-            </span>
-          )}
-          <Foot x={x} take={take} />
-        </>
-      ) : (
-        <span className="sr-meta">
-          <span className="sr-date sr-dim">{shortDate(take.created)}</span>
-          {take.scope === 'trial' ? <ScopeChip take={take} /> : null}
-          <StatusChip take={take} />
-        </span>
-      )}
+      <span className="sr-meta">
+        <span className="sr-date sr-dim">{shortDate(take.created)}</span>
+        {take.scope === 'trial' ? <ScopeChip take={take} /> : null}
+        <StatusChip take={take} />
+      </span>
     </div>
   )
 }
