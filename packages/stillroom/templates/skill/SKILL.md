@@ -153,9 +153,12 @@ steps:
   row, several expand it), or `{"_error": "why"}`. It gets the next row only once it has
   answered, so keep it simple: read a line, answer it, repeat until stdin ends. stillroom
   writes the table in input order whichever worker finished first, and tags each row with
-  `_from`, the input row's number. A row that crashes its worker becomes an error row and a
-  new worker starts; workers crashing three times in a row with no answer between them fail
-  the step. Error rows from earlier steps are never sent to a worker: they pass through.
+  `_from`, the input row's number. A worker that exits without answering a row has crashed,
+  whatever its exit code, and a new worker starts. A row goes to the new worker again when
+  the one that crashed had answered rows before it, because that worker may have ended
+  before reading it; a row that crashes a fresh worker becomes an error row. Three crashes in
+  a row with no answer between them fail the step. Error rows from earlier steps are never
+  sent to a worker: they pass through.
 - **A step is reused when nothing it depends on changed**: all of the take's code (every file
   but stillroom's own, `inputs/` included), the step's own entry in the pipeline, and the
   contents of the tables it reads. Change any file of code and every step runs again; change

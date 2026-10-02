@@ -109,7 +109,8 @@ function parsed(line: string): unknown {
   }
 }
 
-type Answer = { readonly line: string } | { readonly exit: string }
+/** A row's line, or how the worker ended without one and whether the row was ever written to it. */
+type Answer = { readonly line: string } | { readonly exit: string; readonly sent: boolean }
 
 /** One long-lived map worker, with one row in flight: the next is sent when its line comes back. */
 class Worker {
@@ -119,6 +120,8 @@ class Worker {
   #closed: Promise<void>
   /** A line printed when no row was waiting for one. */
   stray: string | null = null
+  /** How many rows it has answered: none means the row it is sent is the first it reads. */
+  answered = 0
 
   constructor(ctx: StepContext, command: string) {
     this.#child = start(ctx, command)
@@ -127,6 +130,7 @@ class Worker {
       if (waiting === null) this.stray ??= line
       else {
         this.#waiting = null
+        this.answered++
         waiting({ line })
       }
     })
@@ -137,14 +141,14 @@ class Worker {
         this.#ended = ended(code, signal)
         const waiting = this.#waiting
         this.#waiting = null
-        waiting?.({ exit: this.#ended })
+        waiting?.({ exit: this.#ended, sent: true })
         resolve()
       })
     })
   }
 
   ask(row: Row): Promise<Answer> {
-    if (this.#ended !== null) return Promise.resolve({ exit: this.#ended })
+    if (this.#ended !== null) return Promise.resolve({ exit: this.#ended, sent: false })
     return new Promise((resolve) => {
       this.#waiting = resolve
       this.#child.stdin.write(`${JSON.stringify(row)}\n`)
@@ -180,9 +184,9 @@ function answerOf(line: string, row: Row, i: number): Row[] | string {
 }
 
 /**
- * Crashes in a row, with no row answered between them, after which the step fails: past that
- * it is the command that is broken, not a row. Fewer, and a row that crashes its worker is
- * that row's error and the worker is started again.
+ * Crashes in a row in one lane, with no row answered between them, after which the step fails: past that
+ * it is the command that is broken, not a row. A crash is any exit that leaves a row it was
+ * sent unanswered, whatever the exit code.
  */
 const CRASHES = 3
 
@@ -202,7 +206,6 @@ export async function runMap(
   const todo = rows.flatMap((r, i) => (isErrorRow(r) ? [] : [i]))
   const workers = new Set<Worker>()
   let next = 0
-  let crashes = 0
   // Read through a function: another lane sets it while this one awaits, and narrowing would
   // otherwise keep the value it had before the await.
   const state: { failure: string | null } = { failure: null }
@@ -218,30 +221,54 @@ export async function runMap(
   }
   const lane = async (): Promise<void> => {
     let worker = spawnWorker()
-    for (let i = todo[next++]; i !== undefined; i = todo[next++]) {
-      const row = rows[i]
-      if (failure() !== null || ctx.stopped() !== null || row === undefined) break
+    // Counted per lane: lanes crash at the same moment when their workers end together, and a
+    // shared count would add those up into a broken command that is not one.
+    let crashes = 0
+    const replace = (): void => {
+      workers.delete(worker)
+      worker = spawnWorker()
+    }
+    /**
+     * One row to its answer. A row is blamed only on a fresh worker, for which it was surely
+     * the first line read. A worker that has answered rows before may have ended between its
+     * last answer and this row, whatever its exit code, so the row goes to a new worker
+     * instead: blaming it would make an error row of a row nothing ever read.
+     */
+    const settle = async (row: Row, i: number): Promise<void> => {
+      const fresh = worker.answered === 0
       // One row in flight per worker is the point: sending the next before this one's line
       // comes back fills both pipes and blocks the worker and stillroom on each other.
-      // oxlint-disable-next-line eslint/no-await-in-loop
       const answer = await worker.ask(row)
       if (worker.stray !== null)
         fail(`a worker printed a line no row asked for: ${cut(worker.stray)}`)
-      if (failure() !== null || ctx.stopped() !== null) break
-      if ('exit' in answer) {
-        out[i] = [errorRow(row, i, `the worker ${answer.exit} on this row`)]
-        if (++crashes >= CRASHES)
-          fail(`${CRASHES} workers in a row ${answer.exit} without answering`)
-        workers.delete(worker)
-        worker = spawnWorker()
-        continue
+      if (failure() !== null || ctx.stopped() !== null) return
+      if ('line' in answer) {
+        crashes = 0
+        const result = answerOf(answer.line, row, i)
+        if (typeof result === 'string') fail(result)
+        else out[i] = result
+        return
       }
-      crashes = 0
-      const result = answerOf(answer.line, row, i)
-      if (typeof result === 'string') fail(result)
-      else out[i] = result
+      // Ended after answering its last row, before this one was written: not a crash.
+      const crashed = answer.sent || fresh
+      if (crashed && ++crashes >= CRASHES) {
+        fail(`${CRASHES} workers in a row ${answer.exit} without answering`)
+        return
+      }
+      replace()
+      if (fresh) out[i] = [errorRow(row, i, `the worker ${answer.exit} on this row`)]
+      else await settle(row, i)
+    }
+    for (let i = todo[next++]; i !== undefined; i = todo[next++]) {
+      const row = rows[i]
+      if (failure() !== null || ctx.stopped() !== null || row === undefined) break
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      await settle(row, i)
     }
     await worker.close()
+    // A line after the last answer is as stray as one between answers.
+    if (worker.stray !== null)
+      fail(`a worker printed a line no row asked for: ${cut(worker.stray)}`)
     workers.delete(worker)
   }
   await Promise.all(Array.from({ length: Math.min(parallel, todo.length) }, lane))

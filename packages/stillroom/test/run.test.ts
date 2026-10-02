@@ -32,6 +32,22 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
 }
 `
 
+/** A map worker that answers one row and exits 0, so every row after the first finds it gone. */
+const ONCE = `
+import readline from 'node:readline'
+const rl = readline.createInterface({ input: process.stdin })
+rl.once('line', (line) => {
+  const row = JSON.parse(line)
+  process.stdout.write(JSON.stringify([{ i: row.i, sq: row.i * row.i }]) + '\\n', () => process.exit(0))
+})
+`
+
+/** A map worker that reads its row and exits 1 without answering. */
+const DIE = `
+import readline from 'node:readline'
+readline.createInterface({ input: process.stdin }).once('line', () => process.exit(1))
+`
+
 /** A table step: counts what it was given, and says what type a CSV cell arrived as. */
 const COUNT = `
 let text = ''
@@ -186,6 +202,42 @@ describe('run', () => {
     const root = repoWith({
       ...FILES,
       [`${TAKE}/pipeline.yaml`]: PIPELINE.replace(node('square.mjs'), "'exit 1'"),
+    })
+    const result = await runTake({ root, at, ...quiet() })
+    assert.equal(result.record.exit, 1)
+    assert.deepEqual(outcomes(root, 1), ['squares failed null', 'counts not run null'])
+    assert.match(JSON.stringify(record(root, 1)['steps']), /3 workers in a row exited 1/)
+  })
+
+  it('gives every row a real answer from a worker that exits 0 after each one', async () => {
+    const once = async (parallel: number): Promise<void> => {
+      const root = repoWith({
+        ...FILES,
+        [`${TAKE}/once.mjs`]: ONCE,
+        [`${TAKE}/pipeline.yaml`]: PIPELINE.replace(node('square.mjs'), node('once.mjs')).replace(
+          'parallel: 4',
+          `parallel: ${parallel}`,
+        ),
+      })
+      const result = await runTake({ root, at, ...quiet() })
+      assert.equal(result.record.exit, 0, `parallel: ${parallel}`)
+      assert.deepEqual(
+        lines(root, 'squares.jsonl'),
+        Array.from({ length: 12 }, (_, i) => ({ i: i + 1, sq: (i + 1) ** 2, _from: i + 1 })),
+      )
+    }
+    // One lane, and four whose workers all end at once: neither may add up to a crash limit.
+    await Promise.all([once(1), once(4)])
+  })
+
+  it('fails a map step whose one worker reads each row and exits 1 three times in a row', async () => {
+    const root = repoWith({
+      ...FILES,
+      [`${TAKE}/die.mjs`]: DIE,
+      [`${TAKE}/pipeline.yaml`]: PIPELINE.replace(node('square.mjs'), node('die.mjs')).replace(
+        'parallel: 4',
+        'parallel: 1',
+      ),
     })
     const result = await runTake({ root, at, ...quiet() })
     assert.equal(result.record.exit, 1)
