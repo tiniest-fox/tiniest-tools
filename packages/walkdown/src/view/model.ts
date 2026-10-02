@@ -154,6 +154,20 @@ export interface FileChange {
   readonly hunks: readonly FoldedHunk[]
 }
 
+/**
+ * What a reference opens, and what the page's preview of it says before it is opened: the
+ * claim's kind, title and line. The page is the claim's own, or for a leaf, which has none,
+ * the page its row is on.
+ */
+export interface RefTarget {
+  readonly page: string
+  /** Null for a plain claim. */
+  readonly kind: ClaimKind | null
+  readonly title: string
+  /** Null for a claim whose title says all there is. */
+  readonly line: string | null
+}
+
 /** A claim drawn closed: what it says, what it carries, and what a click on it does. */
 export interface Row {
   /** The claim's id, which is also its address. */
@@ -980,10 +994,10 @@ export interface View {
    */
   readonly outlineStands: boolean
   /**
-   * The page a reference to each claim opens (`record/refs.ts`): its own, or for a leaf,
-   * which has none, the page its row is on. A claim not here is one no reference opens.
+   * What a reference to each claim opens (`record/refs.ts`), by the claim's id. A claim not
+   * here is one no reference opens.
    */
-  readonly refs: ReadonlyMap<string, string>
+  readonly refs: ReadonlyMap<string, RefTarget>
   /** The record's terms, in the order `glossary.yaml` lists them; empty without one. */
   readonly glossary: readonly TermView[]
   readonly files: FilesView
@@ -1144,13 +1158,20 @@ function headerOf(record: HeaderFields): Header | null {
   }
 }
 
-/** Each claim's id, and the page a reference to it opens. */
-function refTargets(record: Walkdown): Map<string, string> {
-  const out = new Map([[record.id, record.id]])
+const refTarget = (claim: Claim, page: string): RefTarget => ({
+  page,
+  kind: claim.kind ?? null,
+  title: claim.title,
+  line: claim.line ?? null,
+})
+
+/** Each claim's id, and what a reference to it opens. */
+function refTargets(record: Walkdown): Map<string, RefTarget> {
+  const out = new Map([[record.id, refTarget(record, record.id)]])
   const visit = (claim: Claim, page: string): void => {
     for (const child of claim.claims ?? []) {
       const own = isLeaf(child) ? page : child.id
-      out.set(child.id, own)
+      out.set(child.id, refTarget(child, own))
       visit(child, own)
     }
   }

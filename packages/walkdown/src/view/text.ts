@@ -78,7 +78,7 @@ export function renderText(view: View): string {
   const md: Refs = (text) =>
     replaceRefs(text, (ref) => {
       const to = view.refs.get(ref.id)
-      return to === undefined ? ref.words : `${ref.words} [→ ${to}]`
+      return to === undefined ? ref.words : `${ref.words} [→ ${to.page}]`
     })
   // With a header the commits are in it, on the top page, as the page draws them.
   const out: string[] = [
