@@ -15,7 +15,7 @@ export const STILLROOM: Tool = {
         {
           usage: 'take <experiment>/<phase>/<take> [--from <take>]',
           says: [
-            "scaffold a take: copy the source take's code, pipeline.yaml, inputs, lenses, how.md and gold.yaml, leave its note, exhibits and runs behind, and write a fresh take.yaml. The source is the phase's newest take unless --from names one (<take>, or <phase>/<take>)",
+            "scaffold a take: copy the source take's code, pipeline.yaml, inputs, lenses, how.md and gold.yaml, leave its notes, exhibits and runs behind, and write a fresh take.yaml. The source is the phase's newest take unless --from names one (<take>, or <phase>/<take>)",
           ],
         },
       ],
@@ -26,7 +26,7 @@ export const STILLROOM: Tool = {
         {
           usage: 'run <experiment>/<phase>/<take>',
           says: [
-            "run the take's pipeline.yaml: each step whose code, config or input contents changed runs, from the repository root with STILLROOM_TAKE set, and every other step reuses its exhibit. Keeps the run in runs/<n>/: commit, dirty, timing, input hashes, each step's outcome, and the steps' stderr. Exits non-zero when a step failed",
+            "run the take's pipeline.yaml: each step whose code, config or input contents changed runs, from the repository root with STILLROOM_TAKE set, and every other step reuses its exhibit. Keeps the run in runs/<n>/: commit, timing, input hashes, each step's outcome, and the steps' stderr with the repository root taken out. Prints the take's link on the page. Exits non-zero when a step failed",
           ],
         },
       ],
@@ -46,7 +46,7 @@ export const STILLROOM: Tool = {
         {
           usage: 'open <experiment> [--port <n>]',
           says: [
-            'serve the read-only page in the foreground, reading the folder on every request. Ctrl-C stops it',
+            'serve the read-only page in the foreground, on a port the experiment keeps from one open to the next, reading the folder on every request. Ctrl-C stops it',
           ],
         },
         { usage: 'open', says: ['list the experiments'] },

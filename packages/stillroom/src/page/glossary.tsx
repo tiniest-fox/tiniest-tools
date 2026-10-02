@@ -5,7 +5,7 @@ import type { Marking } from './marks.tsx'
 
 /*
  * The glossary, a page of its own behind the header: each term, the words it matches, its
- * definition, what it is not the same as, and every take whose note uses it.
+ * definition, what it is not the same as, and every take whose intent, verdict or notes use it.
  */
 
 function Entry({
@@ -44,7 +44,7 @@ function Entry({
       >
         <span className="sr-muted">
           {used.length === 0
-            ? 'No take note uses it.'
+            ? 'No take uses it.'
             : `Used in ${used.length} ${used.length === 1 ? 'take' : 'takes'}:`}
         </span>
         {used.map((u) => (

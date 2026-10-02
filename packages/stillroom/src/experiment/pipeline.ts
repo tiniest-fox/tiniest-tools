@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { parse as parseYaml } from 'yaml'
 import { z } from 'zod'
 import { formatOf } from '../exhibit/files.ts'
 import type { Format } from './model.ts'
 import { FILES, NAME } from './format.ts'
 import { readRequest, type CallRequest } from './request.ts'
+import { parseYaml, yamlProblem } from './yaml.ts'
 
 /*
  * A take's `pipeline.yaml`: the tables it reads, then the steps that make its exhibits. The
@@ -56,9 +56,16 @@ const callStep = z.strictObject({
   call: text,
   reads: table,
   writes: table,
+  keep: z.array(text).min(1).optional(),
   parallel: z.number().int().positive().optional(),
   cache,
 })
+
+/**
+ * A call log's own columns, which a `keep` column may not take: a row's `status` would
+ * silently replace the call's.
+ */
+export const CALL_COLUMNS = ['_from', 'url', 'body', 'status', 'response', 'cached', 'ms'] as const
 
 /** The seed a sample step uses when it names none: fixed, so the same rows are picked every run. */
 const DEFAULT_SEED = 1
@@ -109,6 +116,8 @@ export type Step =
       /** The request file as the step names it, under the take. */
       readonly file: string
       readonly request: CallRequest
+      /** Columns of the row read, copied into its call log: a key to join the log back on. */
+      readonly keep: readonly string[]
       readonly parallel: number
       readonly never: boolean
     }
@@ -131,14 +140,9 @@ export const exhibitOf = (writes: string): string => `${writes}.jsonl`
 export function readPipeline(takeDir: string): ReadPipeline | null {
   const file = path.join(takeDir, FILES.pipeline)
   if (!fs.existsSync(file)) return null
-  let value: unknown
-  try {
-    value = parseYaml(fs.readFileSync(file, 'utf8'))
-  } catch (err) {
-    const first = err instanceof Error ? (err.message.split('\n')[0] ?? '') : 'unreadable'
-    return { pipeline: null, problems: [first] }
-  }
-  return pipelineOf(value, takeDir)
+  const parsed = parseYaml(fs.readFileSync(file, 'utf8'))
+  if (!parsed.ok) return { pipeline: null, problems: [yamlProblem(parsed)] }
+  return pipelineOf(parsed.value, takeDir)
 }
 
 function issues(error: z.ZodError, prefix: string): string[] {
@@ -211,12 +215,20 @@ function stepOf(raw: unknown, at: string, takeDir: string): Step | string[] {
     if (!s.success) return issues(s.error, at)
     const request = readRequest(takeDir, s.data.call)
     if (Array.isArray(request)) return request.map((p) => `${at}.call: ${p}`)
+    const keep = s.data.keep ?? []
+    const taken = keep.filter((col) => CALL_COLUMNS.some((c) => c === col))
+    if (taken.length > 0) {
+      return [
+        `${at}.keep: ${taken.join(', ')} is a call log column already; rename it in the step before`,
+      ]
+    }
     return {
       kind: 'call',
       writes: s.data.writes,
       reads: [s.data.reads],
       file: s.data.call,
       request,
+      keep,
       parallel: s.data.parallel ?? DEFAULT_PARALLEL,
       never: s.data.cache === 'never',
     }
@@ -257,10 +269,18 @@ function stepOf(raw: unknown, at: string, takeDir: string): Step | string[] {
   }
 }
 
-/** Every table is named once, and a step reads only inputs and the steps before it. */
+/**
+ * Every table is named once, and a step reads only inputs and the steps before it. The one
+ * name written twice is a `sample` step's that shadows the input it reads: a trial samples
+ * `stories` into `stories`, and the full take deletes the step and changes nothing else,
+ * because every later step already reads the name the input has. Only before anything else
+ * reads the input, so one name never means two tables in one pipeline.
+ */
 function wiring(inputs: readonly Input[], steps: readonly Step[]): string[] {
   const problems: string[] = []
   const known = new Set(inputs.map((i) => i.name))
+  // Inputs no step has read or shadowed yet: the ones a sample may still shadow.
+  const untouched = new Set(known)
   for (const [i, step] of steps.entries()) {
     for (const read of step.reads) {
       if (known.has(read)) continue
@@ -271,9 +291,19 @@ function wiring(inputs: readonly Input[], steps: readonly Step[]): string[] {
           : `steps.${i}: reads ${read}, which is neither an input nor written by a step before it`,
       )
     }
-    if (known.has(step.writes)) {
-      problems.push(`steps.${i}: writes ${step.writes}, a name already taken`)
+    const shadows = step.kind === 'sample' && step.reads[0] === step.writes
+    if (shadows && !untouched.has(step.writes)) {
+      problems.push(
+        inputs.some((input) => input.name === step.writes)
+          ? `steps.${i}: samples ${step.writes} into itself after another step read it; sample it first`
+          : `steps.${i}: samples ${step.writes} into itself, and only an input may be sampled under its own name`,
+      )
+    } else if (!shadows && known.has(step.writes)) {
+      problems.push(
+        `steps.${i}: writes ${step.writes}, a name already taken; only a sample may keep the name of the input it reads`,
+      )
     }
+    for (const read of step.reads) untouched.delete(read)
     known.add(step.writes)
   }
   return problems

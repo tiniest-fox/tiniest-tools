@@ -282,6 +282,37 @@ body:
     assert.match(JSON.stringify(result.record.steps), /env.STILLROOM_TEST_UNSET is not set/)
   })
 
+  it('copies the columns a step keeps into its call log, from the cache too, and refuses one the log has', async () => {
+    const root = experiment({ 'take-1': request('/judge'), 'take-2': request('/judge') })
+    const kept = PIPELINE.replace('writes: calls\n', 'writes: calls\n    keep: [id, absent]\n')
+    for (const take of ['take-1', 'take-2']) {
+      fs.writeFileSync(path.join(root, '.experiments/mite/score', take, 'pipeline.yaml'), kept)
+    }
+    for (const take of ['take-1', 'take-2']) {
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      await runTake({ root, at: at(take), ...quiet() })
+      assert.deepEqual(
+        calls(root, take).map((c) => [c['_from'], c['id'], c['absent'], c['cached']]),
+        [
+          [1, 'a', null, take === 'take-2'],
+          [2, 'b', null, take === 'take-2'],
+        ],
+      )
+    }
+    fs.writeFileSync(
+      path.join(root, '.experiments/mite/score/take-1/pipeline.yaml'),
+      PIPELINE.replace('writes: calls\n', 'writes: calls\n    keep: [id, status]\n'),
+    )
+    const { problems } = loadExperiment(path.join(root, '.experiments/mite'), 'mite')
+    assert.ok(
+      problems.some(
+        (p) =>
+          p.message ===
+          'steps.0.keep: status is a call log column already; rename it in the step before',
+      ),
+    )
+  })
+
   it('refuses a request file check cannot use, naming the key', () => {
     const root = experiment({ 'take-1': `url: ${base}/judge\ncache: forever\nheader: {}\n` })
     const { problems } = loadExperiment(path.join(root, '.experiments/mite'), 'mite')

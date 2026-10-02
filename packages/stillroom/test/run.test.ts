@@ -299,6 +299,60 @@ steps:
     assert.equal(take.scopeNote, '4 of 12 rows of numbers')
   })
 
+  it('samples an input under its own name, so the full take only deletes the step', async () => {
+    const counted = `inputs:
+  numbers: inputs/numbers.jsonl
+steps:
+  - script: ${node('size.mjs')}
+    reads: numbers
+    writes: size
+`
+    const root = repoWith({
+      ...FILES,
+      [`${TAKE}/size.mjs`]: `let t = ''
+for await (const c of process.stdin) t += c
+console.log(JSON.stringify({ n: JSON.parse(t).inputs.numbers.rows.length }))
+`,
+      [`${TAKE}/pipeline.yaml`]: counted.replace(
+        'steps:\n',
+        'steps:\n  - {sample: numbers, limit: 4, writes: numbers}\n',
+      ),
+    })
+    const scope = () =>
+      loadExperiment(path.join(root, '.experiments/mite'), 'mite').view.phases.at(1)?.takes[0]
+    assert.equal((await runTake({ root, at, ...quiet() })).record.exit, 0)
+    assert.deepEqual(lines(root, 'size.jsonl'), [{ n: 4 }])
+    assert.equal(lines(root, 'numbers.jsonl').length, 4)
+    assert.equal(scope()?.scope, 'trial')
+    assert.equal(scope()?.scopeNote, '4 of 12 rows of numbers')
+
+    fs.writeFileSync(path.join(root, '.experiments', TAKE, 'pipeline.yaml'), counted)
+    assert.equal((await runTake({ root, at, ...quiet() })).record.exit, 0)
+    assert.deepEqual(lines(root, 'size.jsonl'), [{ n: 12 }])
+    assert.ok(!fs.existsSync(path.join(root, '.experiments', TAKE, 'exhibits/numbers.jsonl')))
+    assert.equal(scope()?.scope, 'full')
+  })
+
+  it('keeps no dirty flag, and keeps the repository root out of stderr.log', async () => {
+    const root = repoWith({
+      ...FILES,
+      [`${TAKE}/pipeline.yaml`]: `steps:\n  - script: ${node('trace.mjs')}\n    writes: traced\n`,
+      [`${TAKE}/trace.mjs`]: `console.error(new Error('boom').stack)
+console.error('cwd ' + process.cwd())
+console.log('{}')
+`,
+    })
+    const err = sink()
+    await runTake({ root, at, stdout: sink().stream, stderr: err.stream })
+    const record1 = record(root, 1)
+    assert.ok(!('dirty' in record1))
+    assert.equal(typeof record1['commit'], 'string')
+    const log = fs.readFileSync(path.join(root, '.experiments', TAKE, 'runs/1/stderr.log'), 'utf8')
+    assert.ok(!log.includes(root) && !log.includes(fs.realpathSync(root)), log)
+    assert.match(log, /^traced: +at \.experiments\/mite\/score\/take-1\/trace\.mjs:1/m)
+    assert.match(log, /^traced: cwd \.$/m)
+  })
+
   it('refuses a take with no pipeline, an input that is not there, and a take that does not exist', async () => {
     const root = repoWith({
       ...FILES,

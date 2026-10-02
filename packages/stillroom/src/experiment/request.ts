@@ -1,9 +1,9 @@
 import fs from 'node:fs'
-import { parse as parseYaml } from 'yaml'
 import { z } from 'zod'
 import { isObject } from '@tiniestfox/kit/json'
 import { pathIn } from '../exhibit/files.ts'
 import type { Row } from '../exhibit/table.ts'
+import { parseYaml, yamlProblem } from './yaml.ts'
 
 /*
  * A call step's request file: where the call goes, its headers, how long a response is
@@ -62,13 +62,9 @@ export function readRequest(takeDir: string, written: string): CallRequest | str
   const file = pathIn(takeDir, written)
   if (file === null) return ['a call step names a request file in the take']
   if (!fs.existsSync(file)) return [`no ${written} in this take`]
-  let value: unknown
-  try {
-    value = parseYaml(fs.readFileSync(file, 'utf8'))
-  } catch (err) {
-    return [err instanceof Error ? (err.message.split('\n')[0] ?? '') : 'unreadable']
-  }
-  const r = requestFile.safeParse(value)
+  const parsed = parseYaml(fs.readFileSync(file, 'utf8'))
+  if (!parsed.ok) return [`${written}: ${yamlProblem(parsed)}`]
+  const r = requestFile.safeParse(parsed.value)
   if (!r.success) {
     return r.error.issues.map((issue) => {
       const at = issue.path.map(String).join('.')

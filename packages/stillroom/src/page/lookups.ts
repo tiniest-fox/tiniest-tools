@@ -58,7 +58,7 @@ export function duration(run: Run): string {
 }
 
 /**
- * A note as one run of plain words, for a card's two-line gist: markdown's marks taken out,
+ * Markdown as one run of plain words, for finding the glossary's terms in it: markdown's marks taken out,
  * code fences dropped, a link reduced to its words.
  */
 export function plainOf(markdown: string): string {
@@ -71,11 +71,12 @@ export function plainOf(markdown: string): string {
     .trim()
 }
 
-/** Each entry, and the takes whose note uses it, in the board's order. */
+/** Each entry, and the takes whose intent, verdict or notes use it, in the board's order. */
 export function usesOf(x: ExperimentView, terms: Terms): TakeView[][] {
   const uses: TakeView[][] = x.glossary.map(() => [])
   for (const take of allTakes(x)) {
-    for (const hit of terms.find(plainOf(take.note ?? ''))) {
+    const words = [take.intent, take.verdict, take.notes].filter((w) => w !== null).join('\n\n')
+    for (const hit of terms.find(plainOf(words))) {
       const list = uses[hit.entry]
       if (list !== undefined && !list.includes(take)) list.push(take)
     }

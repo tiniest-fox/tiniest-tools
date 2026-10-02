@@ -36,7 +36,6 @@ export interface Run {
   readonly n: number
   readonly command: string
   readonly commit: string | null
-  readonly dirty: boolean | null
   readonly started: string
   /** `null` when the run has no finish recorded: killed, or still going. */
   readonly finished: string | null
@@ -142,9 +141,15 @@ export interface TakeView {
   readonly reads: readonly string[]
   /** One for each reason a read may be out of date. */
   readonly stale: readonly Stale[]
-  readonly note: string | null
-  /** What it found, in a line, such as "flagged 6 of 128". */
-  readonly result: string | null
+  /** What the take is for, in a line, written when it is created. */
+  readonly intent: string | null
+  /**
+   * What its run showed, in a line, written after it ran: how it compares with the take it was
+   * copied from and with the take of record.
+   */
+  readonly verdict: string | null
+  /** Running notes from `notes.md`, only ever added to. */
+  readonly notes: string | null
   /** What it changed from the take before it, in a line. */
   readonly changed: string | null
   readonly measure: Measure | null

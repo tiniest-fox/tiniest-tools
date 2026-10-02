@@ -24,7 +24,7 @@ it('names every problem by file, and keeps reading past each', () => {
     ...EXPERIMENT,
     'mite/label/phase.yaml': 'title: Label\nrecord: take-9\nextra: 1\n',
     'mite/label/take-1/take.yaml': 'reads: [score/none]\n',
-    'mite/label/take-1/note.md': '',
+    'mite/label/take-1/notes.md': '',
     'mite/label/take-1/lenses.yaml':
       'stories.csv:\n  - {id: a, name: A, where: [{col: readres, op: gt, value: 1}]}\n  - {id: a, name: B, where: [{col: readers, op: eq}]}\nother.csv: []\n',
     'mite/glossary.yaml':
@@ -42,8 +42,8 @@ it('names every problem by file, and keeps reading past each', () => {
   has(/^error mite\/label\/take-1\/take.yaml reads: no take "score\/none"/)
   has(/^error mite\/label\/take-1\/lenses.yaml .*compares against a value/)
   has(/^error mite\/glossary.yaml "Story" is claimed/)
-  // The phase file failed, so its record is not read; the take note beside it still is.
-  assert.equal(view.phases.at(0)?.takes.at(0)?.note, '')
+  // The phase file failed, so its record is not read; the notes beside it still are.
+  assert.equal(view.phases.at(0)?.takes.at(0)?.notes, '')
 })
 
 it('warns about a lens naming a column its exhibit lacks, and an exhibit the run did not file', () => {
@@ -117,8 +117,8 @@ it('refuses a gold.yaml with a key and no exhibit', () => {
 /** A take in `score` whose pipeline reads take-1's stories, and writes how many there were. */
 const PIPED = {
   ...EXPERIMENT,
-  'mite/score/take-1/take.yaml': 'label: count\n',
-  'mite/score/take-1/note.md': 'Counted.\n',
+  'mite/score/take-1/take.yaml': 'label: count\nintent: count them\nverdict: counted\n',
+  'mite/score/take-1/notes.md': 'Counted.\n',
   'mite/score/take-1/pipeline.yaml': `inputs:
   stories: label/take-1/stories.csv
 steps:
@@ -140,8 +140,22 @@ it('derives a pipeline take’s reads, and warns when what it read is not of rec
 
   fs.appendFileSync(path.join(dir, 'label/take-1/exhibits/stories.csv'), 'rest,0,\n')
   fs.mkdirSync(path.join(dir, 'label/take-2'))
-  fs.writeFileSync(path.join(dir, 'label/take-2/take.yaml'), 'label: second labels\n')
+  fs.writeFileSync(
+    path.join(dir, 'label/take-2/take.yaml'),
+    'label: second labels\nintent: label them again\n',
+  )
   fs.writeFileSync(path.join(dir, 'label/phase.yaml'), 'title: Label stories\nrecord: take-2\n')
+  const changed = [
+    'warning',
+    'mite/score/take-1/pipeline.yaml',
+    'inputs.stories: label/take-1/stories.csv changed after run 1 read it',
+  ]
+  // score/take-1 is not score's take of record, so reading an old take is its own business.
+  assert.deepEqual(
+    checkExperiment(dir, 'mite').problems.map((p) => [p.level, p.where, p.message]),
+    [changed],
+  )
+  fs.writeFileSync(path.join(dir, 'score/phase.yaml'), 'title: Score\nrecord: take-1\n')
   const { problems } = checkExperiment(dir, 'mite')
   assert.deepEqual(
     problems.map((p) => [p.level, p.where, p.message]),
@@ -170,7 +184,8 @@ it('derives a pipeline take’s reads, and warns when what it read is not of rec
 it('refuses reads and scope written by hand in a pipeline take, and a pipeline that does not wire up', () => {
   const { problems } = check({
     ...PIPED,
-    'mite/score/take-1/take.yaml': 'label: count\nscope: trial\nreads: [label/take-1]\n',
+    'mite/score/take-1/take.yaml':
+      'label: count\nintent: count them\nscope: trial\nreads: [label/take-1]\n',
     'mite/score/take-1/pipeline.yaml': `inputs:
   stories: label/take-1/notes.txt
 steps:
@@ -220,20 +235,21 @@ steps:
     problems.map((p) => p.message),
     [
       'steps.0: reads later, which a later step writes',
-      'steps.2: writes stories, a name already taken',
+      'steps.2: writes stories, a name already taken; only a sample may keep the name of the input it reads',
     ],
   )
 })
 
-it('reads a take’s result, change and measure, and refuses a measure its type does not allow', () => {
+it('reads a take’s intent, verdict, change and measure, and refuses a measure its type does not allow', () => {
   const { view, problems } = check({
     ...EXPERIMENT,
     'mite/label/take-1/take.yaml':
-      'label: first labels\ncreated: 2026-10-01T10:00:00.000Z\nresult: flagged 6 of 128\nchanged: threshold 0.4 → 0.3\nmeasure: {label: flagged, type: ratio, value: 6, of: 128}\n',
+      'label: first labels\ncreated: 2026-10-01T10:00:00.000Z\nintent: a lower threshold\nverdict: flagged 6 of 128\nchanged: threshold 0.4 → 0.3\nmeasure: {label: flagged, type: ratio, value: 6, of: 128}\n',
   })
   assert.deepEqual(problems, [])
   const take = view.phases.at(0)?.takes.at(0)
-  assert.equal(take?.result, 'flagged 6 of 128')
+  assert.equal(take?.intent, 'a lower threshold')
+  assert.equal(take.verdict, 'flagged 6 of 128')
   assert.equal(take.changed, 'threshold 0.4 → 0.3')
   assert.deepEqual(take.measure, { label: 'flagged', type: 'ratio', value: 6, of: 128 })
   const refused = (measure: string): string[] =>
@@ -262,11 +278,11 @@ it('warns, without failing, when the takes of one phase measure different things
   const { problems } = check({
     ...EXPERIMENT,
     'mite/label/take-1/take.yaml':
-      'label: first\ncreated: 2026-10-01T10:00:00.000Z\nmeasure: {label: flagged, type: count, value: 6}\n',
+      'label: first\nintent: x\nverdict: y\ncreated: 2026-10-01T10:00:00.000Z\nmeasure: {label: flagged, type: count, value: 6}\n',
     'mite/label/take-2/take.yaml':
-      'label: second\ncreated: 2026-10-01T11:00:00.000Z\nmeasure: {label: labels, type: count, value: 53}\n',
+      'label: second\nintent: x\ncreated: 2026-10-01T11:00:00.000Z\nmeasure: {label: labels, type: count, value: 53}\n',
     'mite/label/take-3/take.yaml':
-      'label: third\ncreated: 2026-10-01T12:00:00.000Z\nmeasure: {label: flagged, type: count, value: 4}\n',
+      'label: third\nintent: x\ncreated: 2026-10-01T12:00:00.000Z\nmeasure: {label: flagged, type: count, value: 4}\n',
   })
   assert.deepEqual(
     problems.map((p) => [p.level, p.where, p.message]),
@@ -277,5 +293,79 @@ it('warns, without failing, when the takes of one phase measure different things
         'its takes measure different things: "flagged" (count) in take-1, take-3; "labels" (count) in take-2; give them one label and type',
       ],
     ],
+  )
+})
+
+it('lets a sample keep its input’s name only before anything reads the input', () => {
+  const messages = (steps: string): string[] =>
+    check({
+      ...PIPED,
+      'mite/score/take-1/pipeline.yaml': `inputs:\n  stories: label/take-1/stories.csv\nsteps:\n${steps}`,
+    }).problems.map((p) => p.message)
+  assert.deepEqual(
+    messages(
+      '  - {sample: stories, limit: 2, writes: stories}\n  - {script: x, reads: stories, writes: n}\n',
+    ),
+    [],
+  )
+  assert.deepEqual(
+    messages(
+      '  - {script: x, reads: stories, writes: n}\n  - {sample: stories, limit: 2, writes: stories}\n',
+    ),
+    ['steps.1: samples stories into itself after another step read it; sample it first'],
+  )
+  assert.deepEqual(messages('  - {script: x, writes: n}\n  - {sample: n, limit: 2, writes: n}\n'), [
+    'steps.1: samples n into itself, and only an input may be sampled under its own name',
+  ])
+})
+
+it('says where a YAML file stopped parsing', () => {
+  const { problems } = check({
+    ...PIPED,
+    'mite/label/phase.yaml': 'title: Label\nrecord: [take-1\n',
+    'mite/score/take-1/pipeline.yaml': 'steps:\n  - a: 1\n   b: 2\n',
+  })
+  assert.deepEqual(
+    problems.map((p) => [p.where, p.message.replace(/: .*$/, '')]),
+    [
+      ['mite/label/phase.yaml', 'line 3, column 1'],
+      ['mite/score/take-1/pipeline.yaml', 'line 3, column 1'],
+    ],
+  )
+})
+
+it('warns about a retired note.md, and a take with no intent or, once run, no verdict', () => {
+  const { problems } = check({
+    ...EXPERIMENT,
+    'mite/label/take-1/take.yaml': 'label: first labels\n',
+    'mite/label/take-1/note.md': 'old\n',
+  })
+  assert.deepEqual(
+    problems.map((p) => [p.where, p.message.replace(/[:;].*$/, '')]),
+    [
+      ['mite/label/take-1/take.yaml', 'intent'],
+      ['mite/label/take-1/take.yaml', 'verdict'],
+      ['mite/label/take-1/note.md', 'retired'],
+    ],
+  )
+})
+
+it('warns about gold keys no joined row has and labels the answer never takes, except on a trial', () => {
+  const joined = (stories: string, take = {}): string[] =>
+    check({ ...GOLD, 'mite/label/take-1/exhibits/stories.csv': stories, ...take }).problems.map(
+      (p) => p.message,
+    )
+  assert.deepEqual(joined('story,readers,verdict\nsleep,5,yes\nfood,1,yes\nrest,0,yes\n'), [
+    'stories.csv: "verdict" is never "no", a label the gold set uses, so a row labelled so always disagrees',
+  ])
+  assert.deepEqual(joined('story,readers,verdict\nsleep,5,yes\nfood,1,no\n'), [
+    'stories.csv: 1 of 3 gold keys match no row\'s "story", so they are never marked: rest',
+  ])
+  assert.deepEqual(
+    joined('story,readers,verdict\nsleep,5,yes\n', {
+      'mite/label/take-1/take.yaml':
+        'label: first labels\nintent: x\nverdict: y\nscope: trial\nscope-note: one row\n',
+    }),
+    [],
   )
 })

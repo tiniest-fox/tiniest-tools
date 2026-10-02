@@ -8,7 +8,7 @@ import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 /*
  * `take` scaffolds an attempt: a new folder in a phase, holding a copy of the source take's
  * code, `pipeline.yaml`, inputs, lenses, `how.md` and `gold.yaml`, and a fresh `take.yaml`. What belongs to the attempt that wrote
- * it — its note, its exhibits, its runs — is left behind, so a new take starts with nothing
+ * it — its notes, its exhibits, its runs — is left behind, so a new take starts with nothing
  * it did not do. The agent then edits the copy and runs it.
  */
 
@@ -79,7 +79,8 @@ function takeYaml(at: TakeAddress, from: string | null, now: Date): string {
     `created: ${now.toISOString()}`,
     `# reads, scope and scope-note come from ${FILES.pipeline}`,
     ...(from === null ? [] : [`# copied from ${from}`]),
-    '# result: what it found, in a line, once it has run',
+    '# intent: what this take is for, in a line; write it now, before it runs',
+    '# verdict: once it has run, how it compares with the take it came from and the take of record',
     '# changed: what differs from the take before it',
     '# measure: {label: flagged, type: ratio, value: 6, of: 128}   # or count, percentage, number',
     '',

@@ -34,8 +34,9 @@ it('takes, runs and checks from a subdirectory, at the repository root', () => {
   )
   const check = stillroom(sub, 'check', 'mite')
   assert.equal(check.status, 0, check.stdout)
-  assert.match(check.stdout, /warning +mite\/label\/take-2 +has run and has no note.md/)
-  assert.match(check.stdout, /mite: 2 warnings$/m)
+  assert.match(check.stdout, /warning +mite\/label\/take-2\/take.yaml +intent: say what/)
+  assert.match(check.stdout, /warning +mite\/label\/take-2\/take.yaml +verdict: it has run/)
+  assert.match(check.stdout, /mite: 3 warnings$/m)
 })
 
 it('refuses run with a command, and take with --trial, saying what replaced them', () => {
