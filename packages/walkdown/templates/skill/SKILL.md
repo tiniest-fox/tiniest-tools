@@ -29,7 +29,7 @@ what someone who had been hands-on would know.
 - **Progressive disclosure.** A reader goes only as deep as they need. The top page and
   the pages that open from it carry everything important. Each level deeper adds
   specifics, and never teaches something critical that belonged higher up.
-- **Figures over prose, and few of them.** Draw what prose would carry worse, in the
+- **Figures over prose.** Draw what prose would carry worse, in the
   simplest figure that carries it: everything that needs conveying and nothing extra. A
   `shift` for what the change
   moved, a `before-after` for one text as it was and as it is, side by side, an `excerpt`
@@ -37,15 +37,20 @@ what someone who had been hands-on would know.
   beside its lines where it needs pointing at, a `cases` figure for named examples that go
   different ways, a `sketch` for the whole change in pseudo-code on the top page, a
   `snippet` for the code doing the work, by hunk id and with claims beside its lines, a
-  `table` for things to compare, or for measurements read from a CSV with a bar or line
-  chart drawn into it, an `image` for a screenshot
+  `compare` for options set against each other aspect by aspect, peers or the change's
+  choice among them with the picked one `chosen`, a `table` for anything else with
+  attributes, or for measurements read from a CSV with a bar or line chart drawn into it,
+  an `image` for a screenshot
   or a drawing, a `gallery` for several screenshots of one change in named groups (widths,
   states), a `flow` for a value followed through steps, with each step's code, a
   `walkthrough` for a decision the reader answers one question at a time.
-- **About three figures in a record.** The header on the top page does not count. A
-  record with many figures shows off the format rather than explaining the change: the
-  reader cannot tell which one matters. Lenses, payloads, spans and the rest stay unused
-  unless the explanation needs them. Past three, each figure has to earn its place.
+- **About three figures that explain the change, and as many that show as it needs.**
+  The header on the top page does not count. A record with many flows, walkthroughs,
+  sketches and shifts shows off the format rather than explaining the change: the reader
+  cannot tell which one matters. Lenses, payloads, spans and the rest stay unused unless
+  the explanation needs them. Past three, each of those has to earn its place. A figure
+  that shows a claim instead of stating it, an example or a piece of evidence, does not
+  count against the three: put one under any claim it makes plainer.
 - **A flow that forks has lenses, one way out of each fork per run.** A lens takes one
   way out of every fork it passes; round a loop, a later run may take another. A fan's
   readers are not a fork, so a fan needs no lenses. Repetition is a back hop that a lens
@@ -54,7 +59,10 @@ what someone who had been hands-on would know.
   or payloads, never both. `check` refuses a flow that breaks any of these.
 - **Code as an annotated snippet.** Wherever code is a key part of a claim, show it as a
   `snippet` with claims beside the lines that do the work, rather than as a flow's step
-  code or in prose. Step code, on a flow or a walkthrough, is a line or two the reader
+  code or in prose. The same holds for an `excerpt` and a case's text. Where a line has
+  any decent reason to be pointed at, a guard, a value it sets, a field a reader would
+  miss, annotate it; leave a snippet or a text plain only when its claim's line already
+  says everything there is to see in it. Step code, on a flow or a walkthrough, is a line or two the reader
   takes in beside the step: write it as `key` lines alone. A paragraph of code beside a
   step is hard to parse; it belongs in a snippet on the step's own page.
 - **The telling figure goes on the top page.** One figure explains the change better
@@ -87,14 +95,16 @@ what someone who had been hands-on would know.
   holds in any markdown: a body, a claim's `line`, a caption, a table cell. `check` does
   not look for it, so catch it while you draft.
 - **Concrete examples, threaded into figures.** A traced API call, the value at each step
-  of a flow, realistic rows in a table, the UI with realistic data. Gather real data when
+  of a flow, realistic rows in a table, the UI with realistic data, the input that takes
+  each branch. Be generous with them: wherever a claim describes behaviour, a value or a
+  format, an example of it is usually clearer than the sentence. Gather real data when
   it is reasonable to get; a subagent can fetch it while you write. A synthetic example
   is fine and often clearer, because full realism can bury the point. An example sits
   inside the claim it illustrates, not in a claim of its own.
 - **Show the evidence a claim rests on.** A claim the reader would otherwise take on
   trust, that a query got faster, that a request hits the cache, that a plan uses the
-  index, is stronger with what shows it, and this is where a figure most clearly earns
-  its place:
+  index, is stronger with what shows it. Give it under every such claim you can get it
+  for, not only the headline one:
   - measurements: a `table` reading a CSV in the record folder, under a `measured` claim,
     with a bar chart to compare numbers or a line chart for counts over time. The CSV is
     the whole data or a sample, and its `note` says which and how it was sampled;
@@ -295,7 +305,8 @@ glossary and the changed files — and answers the agreed questions in two passe
 
 A key question it can answer only in the second pass is buried: move what answers it
 higher up. The crit also flags every row, at any level, that does not say why it is worth
-opening and how it bears on the change, that leans on a term the reader would have to look
+opening and how it bears on the change, that states what an example or evidence could
+show, that leaves a snippet or text plain where a line wants pointing at, that leans on a term the reader would have to look
 up and the glossary does not define, that reads only to someone who already knows the mechanism, or that lacks context where its area is not obvious to someone new to it. It flags a
 top-page section whose heading does not say what a reader would look for under it.
 Rewrite each row and heading it flags. Then fix whatever the crit got wrong or could not answer, and run `check`

@@ -1,0 +1,131 @@
+
+  A rule can now belong to every source of a type instead of one source  ·  walkdown
+
+  OUTLINE  ·  in the INDEX menu only
+    compare
+      d.split
+      d.one
+      peers.three
+
+  TOP PAGE compare  ·  [compare] · level 0
+    compare
+    A rule can now belong to every source of a type instead of one source
+    A rule's logic, its steps, and its claims and withdrawal work the same for both kinds; what differs is who it belongs to, where it reaches, when it runs and who may change it.
+
+    Kind    snapshot
+    Commit  b42d74b1c550d491c6ea73646fb60aa13b3d369f
+
+    Why     A podcast episode with no `<link>` was cited with a URL nobody could open, and the rule that hid them belonged to one source.
+
+    Compare · source rule · global rule · 2 peers, Source rule on the left
+      Belongs to
+        Source rule · one source
+          one `source_id` and that source’s organization
+        Global rule · a source type
+          a `source_type`; no source, no organization
+      Runs
+        Source rule · second
+          after the global rules, by `position`
+        Global rule · first
+          before every source rule, by `position`
+      Managed from
+        Source rule · ✓ console + MCP
+          the admin console and the MCP tools
+        Global rule · ◐ MCP only
+          the MCP tools only [→ d.split]
+      Claim kept when a metadata key is missing
+        Source rule · ✕ no
+          the claim may lapse, as it always could
+        Global rule · ✓ yes
+          while the key could still change the outcome
+      Logic · same on both sides
+          conditions and `otherwise`, evaluated the same way
+      Claims · same on both sides
+          recorded in `rule_claims` with the rule’s id
+
+    Claims · 3
+      · ⇄ TRADEOFF · d.split  Hiding is a rule; the issue and the uncitable flag are code that reads the same flag — Each part sits where its machinery already exists.  → opens [d.split]
+        preview: compare
+      · ⇄ TRADEOFF · d.one  The backfill is a job, not a migration — One option set aside, so the figure faces it with no lenses.  → opens [d.one]
+        preview: compare
+      · peers.three  Three kinds of source sync each own their own schedule — Three peers and no winner, so the first stands on the left and a lens picks what faces it.  → opens [peers.three]
+        preview: compare
+
+  PAGE d.split  ·  [d.split] · level 1 · next → [d.one]
+    trail: compare › d.split
+    ⇄ TRADEOFF
+    Hiding is a rule; the issue and the uncitable flag are code that reads the same flag
+    Each part sits where its machinery already exists.
+
+    A rule may only write a fixed list of document fields, and can be undone through `otherwise`.
+
+    Compare · where each part of the feature lives · a decision: Rule hides, code flags, chosen, against 3 options set aside
+      lenses: all three · All in FeedRules · All hardcoded · A rule per podcast source, the first open
+      Can raise the issue
+        Rule hides, code flags · ✓ yes
+          `Fetcher` and `Refresh` raise it
+        All in FeedRules · ✕ no · set aside on this
+          a rule never raises a `SourceProblem`
+        All hardcoded · ✓ yes
+          the branch can do anything
+        A rule per podcast source · ✕ no
+          a rule never raises a `SourceProblem`
+      Hiding is claimed and undoable
+        Rule hides, code flags · ✓ yes
+          rule 78 claims `visible`; `otherwise` undoes it
+        All in FeedRules · ✓ yes
+          the same claim and `otherwise`
+        All hardcoded · ✕ no · set aside on this
+          no claim recorded, no `otherwise`
+        A rule per podcast source · ✓ yes
+          each copy claims its own source
+      Covers a new podcast source
+        Rule hides, code flags · ✓ yes
+          global, by `source_type`
+        All in FeedRules · ✓ yes
+        All hardcoded · ✓ yes
+        A rule per podcast source · ✕ no · set aside on this
+          only once someone copies the rule to it
+      Display URL · same for every option
+          `Item#public_url` needs code either way
+      set aside because, facing All in FeedRules: A rule is pure. It writes only fields on the engine’s allowlist and never raises a `SourceProblem`.
+      set aside because, facing All hardcoded: No claim, no `otherwise`, and a deploy for every change.
+      set aside because, facing A rule per podcast source: Every new podcast source needs its own copy.
+      cost: Two places read `link_missing` and have to agree.
+
+  PAGE d.one  ·  [d.one] · level 1 · ← previous [d.split] · next → [peers.three]
+    trail: compare › d.one
+    ⇄ TRADEOFF
+    The backfill is a job, not a migration
+    One option set aside, so the figure faces it with no lenses.
+
+    Compare · a decision: A job, chosen, against 1 option set aside
+      Resumable
+        A job · ✓ yes
+          `Resumable` keeps its cursor
+        A migration · ✕ no · set aside on this
+          starts again from the first row
+      Runs on deploy
+        A job · no
+          run by hand once
+        A migration · yes
+          with every deploy that has not run it
+      set aside because, facing A migration: A migration that stops half way leaves the schema version behind the data.
+      cost: Someone has to remember to run it.
+
+  PAGE peers.three  ·  [peers.three] · level 1 · ← previous [d.one]
+    trail: compare › peers.three
+    Three kinds of source sync each own their own schedule
+    Three peers and no winner, so the first stands on the left and a lens picks what faces it.
+
+    Compare · 3 peers, Feed on the left
+      lenses: both · Sitemap · Upload, the first open
+      Runs
+        Feed · hourly
+        Sitemap · nightly
+        Upload · on upload
+      Reads
+        Feed · the feed
+          RSS or Atom
+        Sitemap · every page
+        Upload · the file

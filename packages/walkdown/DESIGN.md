@@ -171,6 +171,9 @@ stroke on its 24px grid, in `currentColor`, taken by name from the kit's icon ma
 | `branch` | `corner-down-right` | the branch label a Split step is reached by | 11px |
 | `expand`, `collapse` | `maximize-2`, `minimize-2` | the map's corner, opening it out over the page | 14px |
 | `locate` | `locate` | the map's other corner, centring the step being read | 14px |
+| `claim` | `file-text` | a reference to a plain claim, in its box's cell | 12px |
+| `pull`, `code` | `git-pull-request`, `file-code` | a pull request's box and a sketch's code link | 11px |
+| `outside` | `arrow-up-right` | after an outside link's words | 11px |
 
 ## Addressable tags
 
@@ -250,8 +253,8 @@ only open affordance, in every place: right for a page, down for a leaf, none fo
 leaf with nothing to show.
 
 **The preview** is the page's figures drawn small, right of the text. The **lead** is
-144×92, the page's most telling figure by rank: flow, before-after, shift, code,
-excerpt, gallery, image, table. The rest follow in the order the page draws them, the claim's
+144×92, the page's most telling figure by rank: flow, walkthrough, sketch, cases, compare,
+before-after, shift, code, excerpt, gallery, image, table. The rest follow in the order the page draws them, the claim's
 code last, as 70×46 **tiles** under the lead, 4px apart. Three figures in all; from four,
 a hairline `+n` tile in muted `text-tag` takes the second tile's place. A row whose page
 has no figure has no preview, and its text takes the width. The row is its own container:
@@ -280,6 +283,9 @@ letters in 7px mono, ink or muted, wherever its box holds them, and none where i
   at 60%. A file's letters are its base name less the words every file of the claim
   starts or ends with, cut to six; files that still collide take three letters of their
   nearest differing directory (`sys/docume`), or their words' initials in one directory.
+- **Compare:** the label column on `raised`, the left option's verdicts as bars ending at
+  the line and the first option facing it starting from it, a mark a square beside its bar,
+  the `removed-bg` tint behind a cell set aside on, and a shared row one bar across both.
 - **Image:** the image itself, shrunk to fit. **Gallery:** its first shot, drawn as an
   image is.
 
@@ -565,10 +571,9 @@ the outline. There are no drawers and no spines.
   with the row lit; an id the record does not have opens the top page. Going back
   restores where the reader had scrolled; a page opened fresh starts at its top.
 - **Markdown** is CommonMark with GFM via react-markdown, with raw HTML shown as text.
-- **A reference** draws as a link does, ink on a `rule-strong` underline, and a click
-  opens its claim's page, or for a leaf the page its row is on, lit, as its address does.
-  Inside a row it opens its own claim, not the row's. No round has drawn it apart from a
-  link.
+- **A reference** is boxed (see [Links](#links)), and a click opens its claim's page, or
+  for a leaf the page its row is on, lit, as its address does. Inside a row it opens its
+  own claim, not the row's.
 - **Clicks only.** No keys beyond what a button gives, and no focus handling.
 - **Auto-pages.** Under the tree, after a `rule` hairline with 10px each side, the
   outline lists `GLOSSARY n` and `FILES n` in mono `text-tag` uppercase, the count in
@@ -615,6 +620,35 @@ Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final
   claims sit right-aligned as boxed mono `text-tag` tags on a `rule-strong` edge, each
   opening its claim; a file no claim shows has none. No line counts.
 
+## Links
+
+Settled in the link-callout round
+(`.atelier/2026-10/link-callout/2026-10-02-final/boxed-v5.tsx`) and built in
+`src/page/link.tsx`.
+
+- **Boxed:** a reference to a claim, a pull request (the header's, and any prose link to a
+  GitHub `/pull/<n>` address) and a sketch's code link. Two joined boxes on a 1px
+  `rule-strong` hairline: a square cell holding the icon, then the words in ink on
+  `ground`. A typed claim's cell sits on its kind's tint with its kind's icon in its hue;
+  a plain claim's carries `file-text`, a pull request's `git-pull-request` and code's
+  `file-code`, muted on `ground`. The kind's colour goes in the cell and nowhere else.
+- **Under the pointer** both hairlines turn ink and the words box deepens: to the kind's
+  hover on a typed claim, `raised` on anything else.
+- **The reference's card.** Hover shows what the reference opens, on the term card's
+  frame and placement, 8px from the link: the kind's icon, its word (`claim` for a plain
+  one) and `· #id` in mono `text-tag` muted; the title, semibold; the line, muted; and
+  `OPEN →`. On a phone, where nothing hovers, a tap follows the reference as a click does,
+  and no card shows.
+- **Inline and block.** A link in a line of prose is inline: each box an inline box, so
+  the words wrap with their box cloned on each line. A link standing alone in a list —
+  a markdown list item that is only a link, a sketch's code links, the header's pull
+  requests — is a block: the same two boxes, never breaking across lines, the words
+  `px-2 py-1` and the cell square, 8px between. A list whose every item is one draws
+  without markers.
+- **Everything else** — a commit, an outside address — stays its words in ink on a
+  `rule-strong` underline that turns ink under the pointer; an outside link adds
+  `arrow-up-right` after its words, since it leaves the page.
+
 ## Figures
 
 A body's figures (`src/page/body.tsx`), each drawn as the record holds it, with nothing
@@ -646,6 +680,20 @@ pointing.
   markdown cells in `text-small` on hairline rules, and an optional muted caption. A
   markdown table in a body draws the same way, full width. A table whose headings are all
   empty draws no heading row. Code in a heading keeps its own case.
+- **`compare`** (`src/page/compare.tsx`, from the comparison-figure round,
+  `.atelier/2026-10/comparison-figure/2026-10-02-final/mirror-spine-v2.tsx`) is the aspect
+  names in a 12rem `raised` column in `text-small` ink (7rem under `@2xl`), then two value
+  columns split by one `rule-strong` line that runs unbroken from the header to the last row
+  that differs: the left option right-aligned against it, the right left-aligned. The header
+  is a table's, the option names over the columns. A verdict is mono `text-small` with its
+  mark beside it on the line's side, the glyph on a 16px square of its tint with no edge
+  (`added-bg` ✓, `removed-bg` ✕, `raised` ◐), and its explanation under it in muted `meta`,
+  20rem at most. A cell an option was set aside on is on `removed-bg`. A shared row has no
+  line: one centred answer across both columns. With more than one option facing the left,
+  the flow's lens strip sits in the bar after `COMPARE` and its heading: all of them stacked
+  and each named, with no explanations, or one at a time. Under the figure, mono labels
+  lead a line each: `SET ASIDE BECAUSE` in `removed` while one set-aside option faces the
+  chosen, `COST` in `tradeoff`. Only the desk was drawn; no round has settled the phone.
 - **Captions,** and every `how` line, are markdown through `MarkdownView` in muted
   `text-small`, lists included, as a table's cells are. A title draws backtick code only.
 - **Source wraps under itself.** A long line in a `before-after` or an `excerpt` wraps
@@ -828,4 +876,9 @@ folded hunks drawn as rows that open.
   typefaces were built with no round drawing them. `walkdown audit` shoots the gallery as
   the page opens it and never opens the full-screen view.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
+- **Links, past what the link-callout round drew.** Phone and dark mode; an inline
+  reference whose cell is left at the end of a line when it wraps; the header's pull
+  requests in a cell with many of them; and the glossary's `used in` ids, the files
+  page's tags, the trail and the outline, which keep their own look. Whether the boxes
+  are the pills and filled tiles ruled out above is the person's call.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.

@@ -83,6 +83,7 @@ export function structural(loaded: Loaded): Problem[] {
     problems.push(...annotations(claim, place))
     problems.push(...textForms(claim, place, at === ''))
     problems.push(...dataTables(claim, place, loaded.data))
+    problems.push(...compares(claim, place))
     problems.push(...sections(claim, place))
   }
 
@@ -467,6 +468,98 @@ function dataTables(claim: Claim, place: PlaceIn, data: ReadonlyMap<string, Data
     const table = block.data === undefined ? undefined : data.get(block.data)
     if (table === undefined || block.data === undefined || block.chart === undefined) continue
     out.push(...chartProblems(block.chart, block.data, table, at))
+  }
+  return out
+}
+
+/**
+ * A comparison's rows each answer for every option, and every name is told from the others.
+ * A decision has one chosen option, and only an option set aside says why it was: the page
+ * draws `fails`, `because` and `cost` against the chosen one, so without one they draw nothing.
+ */
+function compares(claim: Claim, place: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  for (const [b, block] of (claim.body ?? []).entries()) {
+    if (typeof block === 'string' || block.type !== 'compare') continue
+    out.push(...compareForm(block, (fields) => place(['body', b, ...fields])))
+  }
+  return out
+}
+
+function compareForm(f: Extract<Figure, { type: 'compare' }>, at: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  const options = new Set<string>()
+  for (const [o, option] of f.options.entries()) {
+    if (options.has(option.name)) {
+      out.push(
+        error(at(['options', o, 'name']), `"${option.name}" is already an option of this figure`),
+      )
+    }
+    options.add(option.name)
+  }
+  const aspects = new Set<string>()
+  for (const [a, aspect] of f.aspects.entries()) {
+    if (aspects.has(aspect.name)) {
+      out.push(
+        error(at(['aspects', a, 'name']), `"${aspect.name}" is already an aspect of this figure`),
+      )
+    }
+    aspects.add(aspect.name)
+    if (aspect.cells.length !== f.options.length) {
+      out.push(
+        error(
+          at(['aspects', a, 'cells']),
+          `${aspect.cells.length} cells for ${f.options.length} options: write one answer per option, in the order the options are written`,
+        ),
+      )
+    }
+  }
+  for (const [i, s] of (f.shared ?? []).entries()) {
+    if (aspects.has(s.name)) {
+      out.push(error(at(['shared', i, 'name']), `"${s.name}" is already an aspect of this figure`))
+    }
+    aspects.add(s.name)
+  }
+  const picked = f.options.flatMap((o, i) => (o.chosen === true ? [i] : []))
+  for (const o of picked.slice(1)) {
+    out.push(error(at(['options', o, 'chosen']), 'a decision has one chosen option'))
+  }
+  const decision = picked.length > 0
+  for (const [o, option] of f.options.entries()) {
+    for (const field of ['fails', 'because'] as const) {
+      if (option[field] === undefined) continue
+      if (!decision) {
+        out.push(
+          error(
+            at(['options', o, field]),
+            `only an option set aside has \`${field}\`, and this figure compares peers: mark the option picked \`chosen: true\`, or leave this out`,
+          ),
+        )
+      } else if (option.chosen === true) {
+        out.push(
+          error(
+            at(['options', o, field]),
+            `the chosen option was not set aside: leave \`${field}\` out`,
+          ),
+        )
+      }
+    }
+    if (option.fails !== undefined && !f.aspects.some((a) => a.name === option.fails)) {
+      out.push(
+        error(
+          at(['options', o, 'fails']),
+          `"${option.fails}" is not an aspect of this figure: name one of ${f.aspects.map((a) => `"${a.name}"`).join(', ')}`,
+        ),
+      )
+    }
+  }
+  if (f.cost !== undefined && !decision) {
+    out.push(
+      error(
+        at(['cost']),
+        'a cost is the chosen option’s, and this figure compares peers: mark the option picked `chosen: true`, or leave `cost` out',
+      ),
+    )
   }
   return out
 }

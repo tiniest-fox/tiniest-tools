@@ -1,9 +1,11 @@
-import { Children, createContext, use, useEffect, useRef, useState } from 'react'
+import { Children, createContext, use } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Terms } from '@tiniestfox/kit/glossary'
 import type { TermView } from '../view/model.ts'
 import { Icon } from '@tiniestfox/kit/ui/icons'
+import type { At } from './card.tsx'
+import { placed, touch, useCard } from './card.tsx'
 
 /*
  * The record's terms, marked where the page draws prose, as the orientation round settled
@@ -37,16 +39,6 @@ export function Unmarked({ children }: { children: ReactNode }) {
 }
 
 const MARK = 'underline decoration-dotted decoration-rule-strong underline-offset-4'
-const CARD_W = 288
-
-// A phone, or any screen with no pointer that hovers: a tap has to do what hover does.
-const touch = (): boolean => window.matchMedia('(hover: none), (max-width: 767px)').matches
-
-interface At {
-  readonly left: number
-  readonly top: number | null
-  readonly bottom: number | null
-}
 
 /**
  * The card, fixed to the window over the page rather than set inside the text: a term may
@@ -76,12 +68,7 @@ function Card({
       // A portal's events still reach the row the term sits in, which would open its page.
       onClick={(e) => e.stopPropagation()}
       className="fixed z-40 block max-w-[calc(100vw-16px)] border border-rule-strong bg-ground p-3 text-left font-sans text-small leading-[1.45] font-normal text-ink normal-case shadow-menu"
-      style={{
-        width: CARD_W,
-        left: at.left,
-        ...(at.top === null ? {} : { top: at.top }),
-        ...(at.bottom === null ? {} : { bottom: at.bottom }),
-      }}
+      style={placed(at)}
     >
       <span className="block font-semibold">{term.term}</span>
       {term.aliases.length > 0 && (
@@ -106,53 +93,8 @@ function Card({
 
 /** One marked occurrence: the words as written, dotted, with the card on hover or tap. */
 function Term({ entry, m, children }: { entry: number; m: Marking; children: ReactNode }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  const [at, setAt] = useState<At | null>(null)
-  const leaving = useRef<number | null>(null)
+  const { ref, at, show, hide, stay, close } = useCard<HTMLSpanElement>(4, '[data-term-card]')
   const term = m.glossary.at(entry)
-
-  const stay = () => {
-    if (leaving.current !== null) window.clearTimeout(leaving.current)
-    leaving.current = null
-  }
-  const show = () => {
-    stay()
-    const r = ref.current?.getBoundingClientRect()
-    if (r === undefined) return
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - CARD_W - 8))
-    // Under the word, unless the word is low in the window, where the card would not fit.
-    const low = r.bottom > window.innerHeight * 0.6
-    setAt({
-      left,
-      top: low ? null : r.bottom + 4,
-      bottom: low ? window.innerHeight - r.top + 4 : null,
-    })
-  }
-  // A moment's grace, so the pointer can cross from the word to the card.
-  const hide = () => {
-    stay()
-    leaving.current = window.setTimeout(() => setAt(null), 120)
-  }
-
-  // The card is fixed to where the word was: it goes when the page moves or is tapped away.
-  useEffect(() => {
-    if (at === null) return undefined
-    const close = () => setAt(null)
-    const away = (e: PointerEvent) => {
-      const target = e.target
-      if (!(target instanceof Node)) return
-      if (ref.current?.contains(target) === true) return
-      if (target instanceof Element && target.closest('[data-term-card]') !== null) return
-      close()
-    }
-    window.addEventListener('scroll', close, { passive: true, capture: true })
-    document.addEventListener('pointerdown', away)
-    return () => {
-      window.removeEventListener('scroll', close, { capture: true })
-      document.removeEventListener('pointerdown', away)
-    }
-  }, [at])
-  useEffect(() => stay, [])
 
   if (term === undefined) return children
   return (
@@ -167,7 +109,7 @@ function Term({ entry, m, children }: { entry: number; m: Marking; children: Rea
         e.stopPropagation()
         if (!touch()) m.onTerm(entry)
         else if (at === null) show()
-        else setAt(null)
+        else close()
       }}
       className={`cursor-pointer ${MARK}`}
     >
@@ -178,7 +120,7 @@ function Term({ entry, m, children }: { entry: number; m: Marking; children: Rea
           term={term}
           definition={m.definition(term.definition)}
           onGlossary={() => {
-            setAt(null)
+            close()
             m.onTerm(entry)
           }}
           onEnter={stay}

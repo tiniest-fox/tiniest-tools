@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CommitLink, Header } from '../view/model.ts'
+import { Boxed, boxed, UNDERLINED } from './link.tsx'
 import { MarkdownView } from './markdown.tsx'
 
 /*
@@ -9,9 +10,6 @@ import { MarkdownView } from './markdown.tsx'
  * drawing's title block, with no tint beyond `raised`: the sand of a `shift` belongs to that
  * figure alone, and the header's before and after are a sentence each, not a figure.
  */
-
-// Links stay ink (DESIGN.md, Coral), marked by the same underline as a link in markdown.
-const LINK = 'text-ink underline decoration-rule-strong underline-offset-2 hover:decoration-ink'
 
 /**
  * The strip over the title: the claim's address, which on the top page is the record's
@@ -35,7 +33,7 @@ function Commit({ commit }: { commit: CommitLink }) {
       {commit.short}
     </span>
   ) : (
-    <a data-commit href={commit.url} title={commit.sha} className={LINK}>
+    <a data-commit href={commit.url} title={commit.sha} className={UNDERLINED}>
       {commit.short}
     </a>
   )
@@ -79,11 +77,16 @@ function Facts({ header }: { header: Header }) {
       </Fact>
       {header.prs.length > 0 && (
         <Fact label="Pull requests">
-          {header.prs.map((pr) => (
-            <a key={pr.url} data-pr href={pr.url} className={LINK}>
-              {pr.label}
-            </a>
-          ))}
+          {/* Block links, as a list of links is: they stack where the cell is narrow. */}
+          <span className="flex flex-wrap gap-2">
+            {header.prs.map((pr) => (
+              <a key={pr.url} data-pr href={pr.url} className={boxed(true)}>
+                <Boxed icon="pull" kind={null} block>
+                  {pr.label}
+                </Boxed>
+              </a>
+            ))}
+          </span>
         </Fact>
       )}
     </div>

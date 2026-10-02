@@ -11,6 +11,7 @@ export const FIXTURE_INVENTED = path.join(PKG_ROOT, 'fixtures', 'orkestra-ts-91'
 export const FIXTURE_GALLERY = path.join(PKG_ROOT, 'fixtures', 'gallery')
 export const FIXTURE_DECISION = path.join(PKG_ROOT, 'fixtures', 'decision')
 export const FIXTURE_EVIDENCE = path.join(PKG_ROOT, 'fixtures', 'evidence')
+export const FIXTURE_COMPARE = path.join(PKG_ROOT, 'fixtures', 'compare')
 
 export function tmpDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), `walkdown-${prefix}-`))

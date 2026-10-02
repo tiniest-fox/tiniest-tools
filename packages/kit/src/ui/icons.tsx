@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   Blocks,
   Braces,
   Check,
@@ -12,7 +13,10 @@ import {
   Copy,
   CornerDownRight,
   File,
+  FileCode,
+  FileText,
   GitBranch,
+  GitPullRequest,
   GripVertical,
   House,
   Laptop,
@@ -72,6 +76,11 @@ export type IconName =
   | 'payload'
   | 'home'
   | 'close'
+  // walkdown's links: a reference to a plain claim, a pull request, code, anywhere else.
+  | 'claim'
+  | 'pull'
+  | 'code'
+  | 'outside'
   // atelier's chrome: the header's cells, the options inside them, the tweaks card.
   | 'dropdown'
   | 'frame'
@@ -115,6 +124,10 @@ export const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   payload: Braces,
   home: House,
   close: X,
+  claim: FileText,
+  pull: GitPullRequest,
+  code: FileCode,
+  outside: ArrowUpRight,
   dropdown: ChevronDown,
   frame: Monitor,
   zoom: ZoomIn,

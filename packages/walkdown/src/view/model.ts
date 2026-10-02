@@ -154,6 +154,20 @@ export interface FileChange {
   readonly hunks: readonly FoldedHunk[]
 }
 
+/**
+ * What a reference opens, and what the page's preview of it says before it is opened: the
+ * claim's kind, title and line. The page is the claim's own, or for a leaf, which has none,
+ * the page its row is on.
+ */
+export interface RefTarget {
+  readonly page: string
+  /** Null for a plain claim. */
+  readonly kind: ClaimKind | null
+  readonly title: string
+  /** Null for a claim whose title says all there is. */
+  readonly line: string | null
+}
+
 /** A claim drawn closed: what it says, what it carries, and what a click on it does. */
 export interface Row {
   /** The claim's id, which is also its address. */
@@ -206,8 +220,11 @@ export type Preview =
  */
 export type Picture = Exclude<Figure, { type: 'flow' | 'walkthrough' | 'snippet' }>
 
-/** A figure a body draws as the record holds it: cases and a sketch are resolved, as a snippet is. */
-export type Drawn = Exclude<Picture, { type: 'cases' | 'sketch' }>
+/**
+ * A figure a body draws as the record holds it: cases, a sketch and a comparison are
+ * resolved, as a snippet is.
+ */
+export type Drawn = Exclude<Picture, { type: 'cases' | 'sketch' | 'compare' }>
 
 /** What a preview is called: its figure's type, `flow` or `code`. */
 export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figure.type : p.type)
@@ -221,6 +238,7 @@ const LEAD_RANK: readonly string[] = [
   'walkthrough',
   'sketch',
   'cases',
+  'compare',
   'before-after',
   'shift',
   'code',
@@ -758,6 +776,46 @@ export type BodyBlock =
       readonly links: readonly (readonly string[])[]
     }
   | { readonly kind: 'data'; readonly data: DataView }
+  | { readonly kind: 'compare'; readonly compare: CompareView }
+
+/** One option's answer on one aspect of a comparison. */
+export interface CompareAnswer {
+  /** The option's name. */
+  readonly option: string
+  readonly verdict: string
+  readonly mark: 'yes' | 'no' | 'mixed' | null
+  readonly explanation: string | null
+  /** Whether this is the aspect its option was set aside on, tinted red. */
+  readonly fails: boolean
+}
+
+/** An aspect the options differ on: the left option's answer, and the others' in order. */
+export interface CompareRow {
+  readonly name: string
+  readonly left: CompareAnswer
+  readonly others: readonly CompareAnswer[]
+}
+
+/**
+ * A comparison as the page draws it: one option on the left, and the rest facing it on the
+ * right. In a decision the left is the chosen option; among peers, the first written.
+ */
+export interface CompareView {
+  readonly heading: string | null
+  readonly decision: boolean
+  /** The left option's name. */
+  readonly left: string
+  /** The options facing it, in the order written, with why each was set aside, if it was. */
+  readonly others: readonly { readonly name: string; readonly because: string | null }[]
+  readonly rows: readonly CompareRow[]
+  readonly shared: readonly { readonly name: string; readonly explanation: string }[]
+  readonly cost: string | null
+  /**
+   * What the strip in the figure's bar picks to face the left: every other option at once,
+   * the first and open when the page opens, then each alone. Empty when one option faces it.
+   */
+  readonly lenses: readonly string[]
+}
 
 /** A heading over some of a page's rows: drawn before the row `first`, and the rows after it. */
 export interface SectionView {
@@ -936,10 +994,10 @@ export interface View {
    */
   readonly outlineStands: boolean
   /**
-   * The page a reference to each claim opens (`record/refs.ts`): its own, or for a leaf,
-   * which has none, the page its row is on. A claim not here is one no reference opens.
+   * What a reference to each claim opens (`record/refs.ts`), by the claim's id. A claim not
+   * here is one no reference opens.
    */
-  readonly refs: ReadonlyMap<string, string>
+  readonly refs: ReadonlyMap<string, RefTarget>
   /** The record's terms, in the order `glossary.yaml` lists them; empty without one. */
   readonly glossary: readonly TermView[]
   readonly files: FilesView
@@ -1100,13 +1158,20 @@ function headerOf(record: HeaderFields): Header | null {
   }
 }
 
-/** Each claim's id, and the page a reference to it opens. */
-function refTargets(record: Walkdown): Map<string, string> {
-  const out = new Map([[record.id, record.id]])
+const refTarget = (claim: Claim, page: string): RefTarget => ({
+  page,
+  kind: claim.kind ?? null,
+  title: claim.title,
+  line: claim.line ?? null,
+})
+
+/** Each claim's id, and what a reference to it opens. */
+function refTargets(record: Walkdown): Map<string, RefTarget> {
+  const out = new Map([[record.id, refTarget(record, record.id)]])
   const visit = (claim: Claim, page: string): void => {
     for (const child of claim.claims ?? []) {
       const own = isLeaf(child) ? page : child.id
-      out.set(child.id, own)
+      out.set(child.id, refTarget(child, own))
       visit(child, own)
     }
   }
@@ -1725,6 +1790,50 @@ function casesBlock(
   }
 }
 
+const NUMBER_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
+
+/** `all three`: the lens that faces every other option at once, counted as a reader would. */
+const allOf = (n: number): string => (n === 2 ? 'both' : `all ${NUMBER_WORDS[n] ?? String(n)}`)
+
+/** What a shared row says in place of a verdict, as the page and `read` both write it. */
+export const sameWords = (c: CompareView): string =>
+  c.others.length > 1 ? 'same for every option' : 'same on both sides'
+
+export function compareView(f: Extract<Figure, { type: 'compare' }>): CompareView {
+  const decision = f.options.some((o) => o.chosen === true)
+  const at = Math.max(
+    0,
+    f.options.findIndex((o) => o.chosen === true),
+  )
+  const left = f.options[at]
+  const others = f.options.filter((_, i) => i !== at)
+  const answer = (a: (typeof f.aspects)[number], i: number): CompareAnswer => {
+    const option = f.options[i]
+    const cell = a.cells[i]
+    return {
+      option: option?.name ?? '',
+      verdict: cell?.verdict ?? '',
+      mark: cell?.mark ?? null,
+      explanation: cell?.explanation ?? null,
+      fails: decision && option?.fails === a.name,
+    }
+  }
+  return {
+    heading: f.heading ?? null,
+    decision,
+    left: left?.name ?? '',
+    others: others.map((o) => ({ name: o.name, because: decision ? (o.because ?? null) : null })),
+    rows: f.aspects.map((a) => ({
+      name: a.name,
+      left: answer(a, at),
+      others: f.options.flatMap((_, i) => (i === at ? [] : [answer(a, i)])),
+    })),
+    shared: f.shared ?? [],
+    cost: decision ? (f.cost ?? null) : null,
+    lenses: others.length > 1 ? [allOf(others.length), ...others.map((o) => o.name)] : [],
+  }
+}
+
 function sketchBlock(
   b: Build,
   claim: Claim,
@@ -1833,6 +1942,7 @@ function buildPage(b: Build, claim: Claim, at: At): void {
     if (block.type === 'snippet') return snippetBlock(b, claim, block)
     if (block.type === 'cases') return casesBlock(b, claim, n, block)
     if (block.type === 'sketch') return sketchBlock(b, claim, n, block)
+    if (block.type === 'compare') return { kind: 'compare', compare: compareView(block) }
     if (block.type === 'excerpt') {
       const text = excerptBlock(b, claim, n, block)
       if (text !== null) return text

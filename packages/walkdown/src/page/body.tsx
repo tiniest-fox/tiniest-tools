@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import type { BodyBlock, Drawn } from '../view/model.ts'
 import type { ShownText } from '../view/whitespace.ts'
 import { SnippetView } from './code.tsx'
+import { CompareFigure } from './compare.tsx'
 import { DataTableView } from './data.tsx'
 import { bytesLabel, FigureView, hang, ShownRuns } from './figure.tsx'
 import { FlowBlock } from './flow.tsx'
@@ -201,6 +202,14 @@ export function Body({
           return (
             <div key={i} data-figure="table" className="max-w-measure">
               <DataTableView data={b.data} />
+            </div>
+          )
+        }
+        if (b.kind === 'compare') {
+          return (
+            // Two answers face each other beside the aspect names, past the measure.
+            <div key={i} data-figure="compare" className="max-w-wide">
+              <CompareFigure c={b.compare} />
             </div>
           )
         }

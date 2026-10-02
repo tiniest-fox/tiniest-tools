@@ -1,10 +1,12 @@
 import { createContext, use } from 'react'
 import type { ReactNode } from 'react'
 import Markdown from 'react-markdown'
-import type { Components } from 'react-markdown'
+import type { Components, ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { claimOf } from '../record/refs.ts'
-import { CODE } from './rich.tsx'
+import type { RefTarget } from '../view/model.ts'
+import { BlockContext, ClaimRef, OutsideLink } from './link.tsx'
+import { CODE, Rich } from './rich.tsx'
 import { textOf } from './source.ts'
 import { CodeTerm, Marked, Unmarked } from './terms.tsx'
 
@@ -40,45 +42,105 @@ export const TD = 'px-2 py-1.5 align-top'
  * none of them should have to pass it on.
  */
 export interface RefOpener {
-  readonly refs: ReadonlyMap<string, string>
+  readonly refs: ReadonlyMap<string, RefTarget>
   readonly onOpen: (claim: string) => void
 }
 
 export const RefContext = createContext<RefOpener | null>(null)
 
-const LINK = 'underline decoration-rule-strong underline-offset-2'
-
 /**
  * A link: to a claim when its target is `#` and an id (`record/refs.ts`), elsewhere when
- * not. A reference's target is already the claim's address on a built page, but the click
- * goes through the page so its back knows a page was opened; and it stops there, so the
- * row it may sit in does not open its own page too. One naming no claim is its words,
- * since `check` refuses it and there is nothing for it to open.
+ * not (`link.tsx` draws both). A reference's target is already the claim's address on a
+ * built page, but the click goes through the page so its back knows a page was opened; and
+ * it stops there, so the row it may sit in does not open its own page too. One naming no
+ * claim is its words, since `check` refuses it and there is nothing for it to open.
  */
 function Anchor({ href, children }: { href: string | undefined; children: ReactNode }) {
   const opener = use(RefContext)
+  const block = use(BlockContext)
   const id = href === undefined ? null : claimOf(href)
-  if (id === null) {
+  if (href === undefined || id === null) {
     return (
-      <a href={href} className={LINK}>
+      <OutsideLink href={href} block={block}>
         {children}
-      </a>
+      </OutsideLink>
     )
   }
-  if (opener === null || !opener.refs.has(id)) return <span>{children}</span>
+  const target = opener?.refs.get(id)
+  if (opener === null || target === undefined) return <span>{children}</span>
   return (
-    <a
+    <ClaimRef
       href={href}
-      data-ref={id}
-      onClick={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        opener.onOpen(id)
-      }}
-      className={`${LINK} cursor-pointer`}
+      id={id}
+      target={target}
+      block={block}
+      title={<Rich text={target.title} />}
+      // The card's line names its own references as words: a card is not a place to click on.
+      line={
+        target.line === null ? null : (
+          <RefContext value={null}>
+            <Unmarked>
+              <MarkdownView text={target.line} size="small" />
+            </Unmarked>
+          </RefContext>
+        )
+      }
+      onOpen={() => opener.onOpen(id)}
     >
       {children}
-    </a>
+    </ClaimRef>
+  )
+}
+
+type Element = NonNullable<ExtraProps['node']>
+type ElementContent = Element['children'][number]
+
+/** The hast children of a node that are not whitespace between elements. */
+const solid = (node: Element): ElementContent[] =>
+  node.children.filter((c) => c.type !== 'text' || c.value.trim() !== '')
+
+/**
+ * A list item that is only a link, as a See also list is written: the link stands alone, so
+ * it is drawn as a block. A loose list wraps the link in a paragraph.
+ */
+function alone(item: ElementContent): boolean {
+  if (item.type !== 'element') return false
+  const kids = solid(item)
+  const only = kids.at(0)
+  if (kids.length !== 1 || only?.type !== 'element') return false
+  if (only.tagName === 'a') return true
+  if (only.tagName !== 'p') return false
+  const inner = solid(only)
+  const link = inner.at(0)
+  return inner.length === 1 && link?.type === 'element' && link.tagName === 'a'
+}
+
+/**
+ * A list. One whose every item is a link standing alone is a stack of block links, 8px
+ * apart, with no markers: the boxes already say where each item starts.
+ */
+function List({
+  node,
+  ordered,
+  children,
+}: {
+  node: Element | undefined
+  ordered: boolean
+  children: ReactNode
+}) {
+  const items = node === undefined ? [] : solid(node)
+  if (items.length > 0 && items.every(alone)) {
+    const Stack = ordered ? 'ol' : 'ul'
+    return (
+      <Stack data-links className="flex flex-col items-start gap-2">
+        {children}
+      </Stack>
+    )
+  }
+  return ordered ? (
+    <ol className="flex list-decimal flex-col gap-1 pl-5">{children}</ol>
+  ) : (
+    <ul className="flex list-[square] flex-col gap-1 pl-4">{children}</ul>
   )
 }
 
@@ -104,11 +166,21 @@ const COMPONENTS: Components = {
       <Unmarked>{children}</Unmarked>
     </Anchor>
   ),
-  ul: ({ children }) => <ul className="flex list-[square] flex-col gap-1 pl-4">{children}</ul>,
-  ol: ({ children }) => <ol className="flex list-decimal flex-col gap-1 pl-5">{children}</ol>,
-  li: ({ children }) => (
+  ul: ({ node, children }) => (
+    <List node={node} ordered={false}>
+      {children}
+    </List>
+  ),
+  ol: ({ node, children }) => (
+    <List node={node} ordered>
+      {children}
+    </List>
+  ),
+  li: ({ node, children }) => (
     <li className="marker:text-muted">
-      <Marked>{children}</Marked>
+      <BlockContext value={node !== undefined && alone(node)}>
+        <Marked>{children}</Marked>
+      </BlockContext>
     </li>
   ),
   h1: ({ children }) => (
@@ -173,6 +245,7 @@ const COMPONENTS: Components = {
 }
 
 const SIZE = {
+  meta: 'text-meta',
   small: 'text-small',
   sentence: 'text-sentence',
   body: 'text-body',
