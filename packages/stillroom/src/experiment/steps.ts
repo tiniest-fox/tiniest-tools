@@ -184,9 +184,11 @@ function answerOf(line: string, row: Row, i: number): Row[] | string {
 }
 
 /**
- * Crashes in a row in one lane, with no row answered between them, after which the step fails: past that
- * it is the command that is broken, not a row. A crash is any exit that leaves a row it was
- * sent unanswered, whatever the exit code.
+ * Fresh-worker crashes in a row in one lane, with no row answered between them, after which
+ * the step fails: past that it is the command that is broken, not a row. Only a fresh worker's
+ * crash counts. A used worker has already shown the command works, and its crash is settled
+ * by resending the row to a fresh worker; counting both would let two bad rows in a row fail
+ * the step.
  */
 const CRASHES = 3
 
@@ -232,7 +234,8 @@ export async function runMap(
      * One row to its answer. A row is blamed only on a fresh worker, for which it was surely
      * the first line read. A worker that has answered rows before may have ended between its
      * last answer and this row, whatever its exit code, so the row goes to a new worker
-     * instead: blaming it would make an error row of a row nothing ever read.
+     * instead, uncounted: blaming it would make an error row of a row nothing ever read. The
+     * resend always goes to a fresh worker, so it recurses once at most.
      */
     const settle = async (row: Row, i: number): Promise<void> => {
       const fresh = worker.answered === 0
@@ -249,15 +252,13 @@ export async function runMap(
         else out[i] = result
         return
       }
-      // Ended after answering its last row, before this one was written: not a crash.
-      const crashed = answer.sent || fresh
-      if (crashed && ++crashes >= CRASHES) {
-        fail(`${CRASHES} workers in a row ${answer.exit} without answering`)
+      replace()
+      if (!fresh) {
+        await settle(row, i)
         return
       }
-      replace()
-      if (fresh) out[i] = [errorRow(row, i, `the worker ${answer.exit} on this row`)]
-      else await settle(row, i)
+      out[i] = [errorRow(row, i, `the worker ${answer.exit} on this row`)]
+      if (++crashes >= CRASHES) fail(`${CRASHES} workers in a row ${answer.exit} without answering`)
     }
     for (let i = todo[next++]; i !== undefined; i = todo[next++]) {
       const row = rows[i]

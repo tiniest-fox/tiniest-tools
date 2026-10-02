@@ -42,6 +42,16 @@ rl.once('line', (line) => {
 })
 `
 
+/** A map worker that answers every row but 5 and 6, on which it exits 7. */
+const TWO_BAD = `
+import readline from 'node:readline'
+for await (const line of readline.createInterface({ input: process.stdin })) {
+  const row = JSON.parse(line)
+  if (row.i === 5 || row.i === 6) process.exit(7)
+  console.log(JSON.stringify([{ i: row.i, sq: row.i * row.i }]))
+}
+`
+
 /** A map worker that reads its row and exits 1 without answering. */
 const DIE = `
 import readline from 'node:readline'
@@ -228,6 +238,25 @@ describe('run', () => {
     }
     // One lane, and four whose workers all end at once: neither may add up to a crash limit.
     await Promise.all([once(1), once(4)])
+  })
+
+  it('makes two adjacent rows that crash their workers two error rows, and does not fail the step', async () => {
+    const root = repoWith({
+      ...FILES,
+      [`${TAKE}/two.mjs`]: TWO_BAD,
+      [`${TAKE}/pipeline.yaml`]: PIPELINE.replace(node('square.mjs'), node('two.mjs')).replace(
+        'parallel: 4',
+        'parallel: 1',
+      ),
+    })
+    const result = await runTake({ root, at, ...quiet() })
+    assert.equal(result.record.exit, 0)
+    const squares = lines(root, 'squares.jsonl')
+    assert.deepEqual(squares.slice(4, 6), [
+      { i: 5, _error: 'the worker exited 7 on this row', _from: 5 },
+      { i: 6, _error: 'the worker exited 7 on this row', _from: 6 },
+    ])
+    assert.equal(squares.length, 12)
   })
 
   it('fails a map step whose one worker reads each row and exits 1 three times in a row', async () => {
