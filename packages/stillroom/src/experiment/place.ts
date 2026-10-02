@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { git } from '@tiniestfox/kit/git'
 import { EXPERIMENTS_DIR, NAME } from './format.ts'
+import { hashText } from './hash.ts'
 
 /*
  * Where experiments live: `.experiments/` at the repository root, found from wherever a
@@ -13,6 +14,23 @@ import { EXPERIMENTS_DIR, NAME } from './format.ts'
 export function rootOf(cwd: string): string {
   return git(cwd, ['rev-parse', '--show-toplevel']) ?? path.resolve(cwd)
 }
+
+/** Where `open` starts looking for a port, and how many ports past it an experiment may get. */
+const FIRST_PORT = 4870
+const PORTS = 1000
+
+/**
+ * The port `open` serves an experiment on first: the same for that name every time, so an
+ * agent can print a link to a take without the page being open. Two experiments may share
+ * one, and `open` moves on to the next free port, which is the one case where the link
+ * printed is not the page's.
+ */
+export const portOf = (name: string): number =>
+  FIRST_PORT + (Number.parseInt(hashText(name).slice(0, 8), 16) % PORTS)
+
+/** A take's address on its experiment's page, at the port `open` tries first. */
+export const takeUrl = (name: string, hash: string): string =>
+  `http://127.0.0.1:${portOf(name)}/${hash}`
 
 export const experimentsDir = (root: string): string => path.join(root, EXPERIMENTS_DIR)
 

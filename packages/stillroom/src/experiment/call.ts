@@ -17,8 +17,9 @@ import { errorRow, isErrorRow, StepFailed, type StepContext } from './steps.ts'
 /*
  * The call step: one request per row, sent `parallel` at a time, with no script. Its table is
  * its call log — one row per call, saying what was sent, what came back, whether the answer
- * came from the response cache, and how long it took — so the step that parses the responses
- * reads them like any other table, and the trace keeps every call.
+ * came from the response cache, and how long it took, beside the row's columns the step
+ * keeps — so the step that parses the responses reads them like any other table, and the
+ * trace keeps every call.
  *
  * The response cache is the experiment's, shared by its takes, so a trial's paid calls are
  * reused when the full take runs. It is keyed on what is actually sent: the method, the url,
@@ -170,10 +171,14 @@ const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
 
 export async function runCall(
   ctx: StepContext,
-  request: CallRequest,
-  parallel: number,
+  step: {
+    readonly request: CallRequest
+    readonly parallel: number
+    readonly keep: readonly string[]
+  },
   rows: readonly Row[],
 ): Promise<Row[]> {
+  const { request, parallel } = step
   // Refused before anything is sent: an unset key would otherwise fail every row the same way.
   const unset = request.env.filter((name) => (ctx.env[name] ?? '') === '')
   if (unset.length > 0) {
@@ -191,7 +196,10 @@ export async function runCall(
     const written = requestFor(request, filler(row, ctx.env, false))
     if (typeof sending === 'string') return errorRow(row, i, sending)
     if (typeof written === 'string') return errorRow(row, i, written)
-    const logged = { _from: i + 1, url: written.url, body: written.body ?? null }
+    // A kept column the row lacks is written empty rather than left out, so every line of the
+    // log has the same columns and a join on it sees the gap.
+    const kept = Object.fromEntries(step.keep.map((col) => [col, row[col] ?? null]))
+    const logged = { _from: i + 1, ...kept, url: written.url, body: written.body ?? null }
     const began = performance.now()
     const ms = (): number => Math.round(performance.now() - began)
     const key = Responses.key(request.method, sending)

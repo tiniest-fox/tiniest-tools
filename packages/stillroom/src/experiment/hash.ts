@@ -11,6 +11,13 @@ import { FILES } from './format.ts'
 
 export const hashText = (text: string): string => createHash('sha256').update(text).digest('hex')
 
+/**
+ * A snippet range's lines, short enough to write by hand in `how.md`: it tells two versions of
+ * a few lines apart, which is all it is asked.
+ */
+export const rangeHash = (lines: readonly string[]): string =>
+  hashText(lines.join('\n')).slice(0, 8)
+
 const hashes = new Map<string, { key: string; hash: string }>()
 
 /**
@@ -30,12 +37,14 @@ export function hashFile(file: string): string {
 
 /**
  * What a take holds that is not code: what stillroom writes and what only the page reads. A
- * note or a lens changing re-runs nothing. `pipeline.yaml` is left out too, because each
+ * take's notes or a lens changing re-runs nothing. `pipeline.yaml` is left out too, because each
  * step's own config is in its fingerprint, and editing one step should not re-run the rest.
  */
 const NOT_CODE: ReadonlySet<string> = new Set([
   FILES.take,
-  FILES.note,
+  FILES.notes,
+  // Retired, but a take moved off it should not re-run every step for the rename.
+  FILES.retiredNote,
   FILES.how,
   FILES.lenses,
   FILES.inputNotes,

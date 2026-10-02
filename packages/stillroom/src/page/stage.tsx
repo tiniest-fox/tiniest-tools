@@ -4,7 +4,7 @@ import { shortDate } from './lookups.ts'
 import { Marked } from './marks.tsx'
 import { hrefOf } from './route.ts'
 import { Status } from './board.tsx'
-import { lastTake, ledgerOf, lineOf, measureText, takesTally, type Stage } from './stages.ts'
+import { lastTake, ledgerOf, measureText, takesTally, type Stage } from './stages.ts'
 
 /*
  * A stage's page: its ledger of takes, as the stage round settled it
@@ -130,9 +130,24 @@ function Row({
           </span>
         </span>
         <span className="sr-result">
-          <span>
-            <Marked>{lineOf(t)}</Marked>
-          </span>
+          {t.intent === null ? (
+            <span className="sr-muted">—</span>
+          ) : (
+            <span>
+              <Marked>{t.intent}</Marked>
+            </span>
+          )}
+        </span>
+        <span className="sr-result">
+          {t.verdict === null ? (
+            <span className="sr-muted">
+              {statusOf(t) === 'not run' ? 'Not run yet.' : 'No verdict yet.'}
+            </span>
+          ) : (
+            <span>
+              <Marked>{t.verdict}</Marked>
+            </span>
+          )}
           {record ? (
             <span className="sr-benchlink">
               Open in Bench <Icon name="next" size={12} />
@@ -166,7 +181,7 @@ export function StagePage({ stages, at }: { stages: readonly Stage[]; at: number
   // A column only for what some take filed: without it, a column of dashes says nothing.
   const changed = p.takes.some((t) => t.changed !== null)
   const measure = p.takes.some((t) => t.measure !== null)
-  const columns = `14px minmax(0, 15rem) minmax(0, 1fr) ${changed ? 'minmax(0, 11rem) ' : ''}${measure ? '72px ' : ''}84px`
+  const columns = `14px minmax(0, 12rem) minmax(0, 1fr) minmax(0, 1fr) ${changed ? 'minmax(0, 11rem) ' : ''}${measure ? '72px ' : ''}84px`
   const state = p.takes.length === 0 ? 'Nothing run' : s.record === null ? 'No record' : 'Done'
   return (
     <main className="sr-page">
@@ -217,7 +232,8 @@ export function StagePage({ stages, at }: { stages: readonly Stage[]; at: number
             >
               <span />
               <span>take</span>
-              <span>result</span>
+              <span>intent</span>
+              <span>verdict</span>
               {changed ? <span>changed</span> : null}
               {measure ? <span className="sr-right">measure</span> : null}
               <span className="sr-right">date</span>

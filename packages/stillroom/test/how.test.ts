@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { checkExperiment } from '../src/experiment/check.ts'
+import { rangeHash } from '../src/experiment/hash.ts'
 import { scaffoldTake } from '../src/experiment/take.ts'
 import { EXPERIMENT, repoWith } from './support.ts'
 
@@ -13,8 +14,8 @@ const SNIPPET = `Reads every story.
 \`\`\`yaml snippet
 file: score.py
 ranges:
-  - {lines: 1-2, says: the first two}
-  - {lines: 5}
+  - {lines: 1-2, says: the first two, hash: "21066d10"}
+  - {lines: 5, hash: "222b0bd5"}
 \`\`\`
 
 Then writes them.
@@ -94,6 +95,48 @@ describe('how.md', () => {
     )
   })
 
+  it("warns about a range with no hash or one its lines no longer match, and says a fence's YAML error by its line in how.md", () => {
+    const { problems } = takeWith({
+      'mite/label/take-1/how.md': [
+        'Prose.',
+        '',
+        '```yaml snippet',
+        'file: score.py',
+        'ranges:',
+        '  - {lines: 1-2, hash: "222b0bd5"}',
+        '  - {lines: 3}',
+        '```',
+        '',
+        '```yaml snippet',
+        'file: score.py',
+        'ranges: [{lines: 1}',
+        '```',
+      ].join('\n'),
+    })
+    assert.deepEqual(
+      problems.map((p) => [p.level, p.where, p.message]),
+      [
+        [
+          'warning',
+          'mite/label/take-1/how.md:3',
+          'snippet: lines 1-2 of score.py changed after the range was written: point it at the lines it means, then write hash: "21066d10"',
+        ],
+        [
+          'warning',
+          'mite/label/take-1/how.md:3',
+          'snippet: no hash on line 3, so nothing notices when score.py changes there; add hash: "' +
+            rangeHash(['three']) +
+            '"',
+        ],
+        [
+          'error',
+          'mite/label/take-1/how.md:12',
+          'snippet: Flow sequence in block collection must be sufficiently indented and end with a ] (column 20)',
+        ],
+      ],
+    )
+  })
+
   it('warns when code changes after how.md, and not after a fresh take copies both', () => {
     const { root, dir } = takeWith({ 'mite/label/take-1/how.md': SNIPPET })
     const take1 = path.join(dir, 'label/take-1')
@@ -104,6 +147,7 @@ describe('how.md', () => {
     // Copied in the order the folder lists them, score.py after how.md, so without their
     // times the copy of the code would look newer than its explanation.
     scaffoldTake(root, { experiment: 'mite', phase: 'label', take: 'take-2' }, {})
+    fs.appendFileSync(path.join(dir, 'label/take-2/take.yaml'), 'intent: the same again\n')
     assert.deepEqual(checkExperiment(dir, 'mite').problems, [])
 
     fs.appendFileSync(path.join(take1, 'score.py'), 'seven\n')

@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { wordsOf } from '@tiniestfox/kit/glossary'
 import type { Diagnostic } from '@tiniestfox/kit/report'
-import { parse as parseYaml } from 'yaml'
 import type { z } from 'zod'
 import { filesIn, isText, pathIn } from '../exhibit/files.ts'
 import {
@@ -35,11 +34,12 @@ import type {
 } from './model.ts'
 import { readPipeline, type Pipeline } from './pipeline.ts'
 import { foldersIn } from './place.ts'
+import { parseYaml, yamlProblem } from './yaml.ts'
 
 /*
  * Reads one experiment folder into what the page draws, and every problem found on the way.
  * It never stops at a problem: the page and `check` both want everything that can be read,
- * and a broken lens file should not hide the take note beside it. `open` calls this on every
+ * and a broken lens file should not hide the take's notes beside it. `open` calls this on every
  * request, so it reads only the small files — never an exhibit's or an input's rows. The
  * code a snippet draws is read here, because it is drawn from the file as it is now. The one
  * large read is a pipeline input's hash, to say whether it changed since the take read it;
@@ -87,24 +87,31 @@ class Reader {
     const raw = this.text(...rel)
     if (raw === null) return null
     const where = this.where(...rel)
-    let value: unknown
-    try {
-      value = json ? JSON.parse(raw) : parseYaml(raw)
-    } catch (err) {
-      this.say(
-        'error',
-        where,
-        err instanceof Error ? (err.message.split('\n')[0] ?? '') : 'unreadable',
-      )
+    const value = json ? parsedJson(raw) : parseYaml(raw)
+    if (!value.ok) {
+      this.say('error', where, yamlProblem(value))
       return null
     }
-    const result = schema.safeParse(value)
+    const result = schema.safeParse(value.value)
     if (result.success) return result.data
     for (const issue of result.error.issues) {
       const at = issue.path.length === 0 ? '' : `${issue.path.join('.')}: `
       this.say('error', where, `${at}${issue.message}`)
     }
     return null
+  }
+}
+
+function parsedJson(raw: string): ReturnType<typeof parseYaml> {
+  try {
+    return { ok: true, value: JSON.parse(raw) }
+  } catch (err) {
+    return {
+      ok: false,
+      line: null,
+      col: null,
+      message: err instanceof Error ? err.message : 'unreadable',
+    }
   }
 }
 
@@ -200,14 +207,7 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     })
   }
   const scope = pipeline === null ? null : scopeOf(pipeline, last?.file)
-  const note = r.text(...rel, FILES.note)
-  if (runs.length > 0 && note === null) {
-    r.say(
-      'warning',
-      r.where(...rel),
-      `has run and has no ${FILES.note}: write what it was for and what happened`,
-    )
-  }
+  wordsOfTake(r, rel, file, runs.length > 0)
   if (last !== undefined && last.run.finished === null) {
     r.say(
       'note',
@@ -246,8 +246,9 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     scopeNote: scope === null ? (file?.['scope-note'] ?? null) : scope.note,
     reads: pipeline === null ? (file?.reads ?? []) : readsOf(pipeline),
     stale: [],
-    note,
-    result: file?.result ?? null,
+    intent: file?.intent ?? null,
+    verdict: file?.verdict ?? null,
+    notes: r.text(...rel, FILES.notes),
     changed: file?.changed ?? null,
     measure: measureOf(file?.measure),
     runs,
@@ -265,6 +266,32 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
         { gold: j.gold, answer: j.answer ?? null },
       ]),
     ),
+  }
+}
+
+/** What the take says of itself: what it is for, what its run showed, and a retired note. */
+function wordsOfTake(
+  r: Reader,
+  rel: readonly string[],
+  file: z.infer<typeof takeFile> | null,
+  ran: boolean,
+): void {
+  if (file !== null && file.intent === undefined) {
+    r.say('warning', r.where(...rel, FILES.take), 'intent: say what this take is for, in a line')
+  }
+  if (file !== null && ran && file.verdict === undefined) {
+    r.say(
+      'warning',
+      r.where(...rel, FILES.take),
+      'verdict: it has run; say how it compares with the take it came from and the take of record',
+    )
+  }
+  if (r.text(...rel, FILES.retiredNote) !== null) {
+    r.say(
+      'warning',
+      r.where(...rel, FILES.retiredNote),
+      `retired: the page no longer reads it. Put its first line in ${FILES.take}'s intent and verdict, and the rest in ${FILES.notes}`,
+    )
   }
 }
 
@@ -309,7 +336,7 @@ function howOf(r: Reader, rel: string[]): How | null {
   const text = r.text(...rel, FILES.how)
   if (text === null) return null
   const { how, problems } = readHow(path.join(r.dir, ...rel), text)
-  for (const p of problems) r.say('error', `${r.where(...rel, FILES.how)}:${p.line}`, p.message)
+  for (const p of problems) r.say(p.level, `${r.where(...rel, FILES.how)}:${p.line}`, p.message)
   return how
 }
 
@@ -325,7 +352,6 @@ function runsOf(r: Reader, rel: string[]): { run: Run; file: RunFile }[] {
       n,
       command: file.command,
       commit: file.commit,
-      dirty: file.dirty,
       started: file.started,
       finished: file.finished ?? null,
       exit: file.exit ?? null,
@@ -370,8 +396,9 @@ function scopeOf(
 
 /**
  * Every pipeline input that may be out of date: one from a take its phase no longer marks as
- * the take of record, or one whose contents are not what the latest run read. Said, and drawn
- * on the page; nothing is re-run. A phase with no take of record marks nothing as behind.
+ * the take of record, or one whose contents are not what the latest run read. Drawn on the
+ * page, and said by `check` — the first only of a take of record; nothing is re-run. A phase
+ * with no take of record marks nothing as behind.
  */
 function staleReads(r: Reader, phases: PhaseView[]): PhaseView[] {
   const records = new Map(phases.map((p) => [p.id, p.record]))
@@ -405,7 +432,12 @@ function staleOf(
       continue
     }
     const said = (why: Stale['why'], says: string): void => {
-      r.say('warning', where, says)
+      // A read that is not of record is a problem only in a take of record, which is what a
+      // later phase builds on: a take that is not, such as a comparison, may read an older
+      // take on purpose. The page still marks the read wherever it is.
+      if (why !== 'not of record' || records.get(take.phase) === take.id) {
+        r.say('warning', where, says)
+      }
       if (source.kind === 'take') stale.push({ read: source.take, input: input.name, why, says })
     }
     if (source.kind === 'take') {

@@ -7,19 +7,20 @@ by filename, a notebook, stdout pasted into chat. The person keeps asking what t
 this step was, which output is current, and out of how many. stillroom puts all of it in one
 folder the agent keeps, `.experiments/<name>/`, and one read-only page over it.
 
-- **The agent** writes the aim, the phases and a note for each attempt as files, starts
-  each attempt with `stillroom take`, and describes its work as steps in the take's
-  `pipeline.yaml`. `stillroom run` runs them: it reads and writes the tables, wires in
+- **The agent** writes the aim, the phases, and each attempt's intent, verdict and notes as
+  files, starts each attempt with `stillroom take`, and describes its work as steps in the
+  take's `pipeline.yaml`. `stillroom run` runs them: it reads and writes the tables, wires in
   other takes' outputs, runs rows in parallel, sends API calls from a request file and caches
   their responses, keeps failed rows as error rows, re-runs only
   the steps whose code or inputs changed, and keeps every output with the run that made it.
 - **The person** runs `stillroom open <name>` and reads the Board (every phase, one row
-  each, opening a page that lists its takes), the Bench (one take: its note and runs, how
-  its code works, its inputs, and its outputs as tables, through the agent's lenses and
+  each, opening a page that lists its takes), the Bench (one take: its intent, verdict,
+  notes and runs, how its code works, its inputs, and its outputs as tables, through the agent's lenses and
   against a hand-labelled gold set) and the Glossary.
 
 The page is read-only: every change goes through the agent. The code is the agent's and
-arbitrary; the page draws only what was filed. Nothing under `.experiments/` is committed.
+arbitrary; the page draws only what was filed. Nothing under `.experiments/` is committed
+unless the person asks for it.
 
 ```bash
 stillroom take mite/score/take-1

@@ -5,7 +5,7 @@ import {
   type PhaseView,
   type TakeView,
 } from '../experiment/model.ts'
-import { plainOf, recordOf, shortDate } from './lookups.ts'
+import { recordOf, shortDate } from './lookups.ts'
 
 /*
  * What the Board and a stage's page say about a phase: its state, read from its take of
@@ -34,17 +34,9 @@ const newestFirst = (takes: readonly TakeView[]): TakeView[] =>
 const open = (takes: readonly TakeView[]): number =>
   takes.filter((t) => statusOf(t) !== 'ok').length
 
-/** The note's first sentence, in plain words. */
-export function firstSentence(note: string | null): string | null {
-  if (note === null) return null
-  const plain = plainOf(note)
-  if (plain === '') return null
-  return /^(.+?[.!?])(\s|$)/.exec(plain)?.[1] ?? plain
-}
-
-/** A take's one line: its result, else its note's first sentence, else what it is. */
+/** A take's one line: its verdict, else what it was for, else what it is. */
 export const lineOf = (t: TakeView): string =>
-  t.result ?? firstSentence(t.note) ?? (statusOf(t) === 'not run' ? 'Not run yet.' : t.label)
+  t.verdict ?? t.intent ?? (statusOf(t) === 'not run' ? 'Not run yet.' : t.label)
 
 function stageOf(p: PhaseView, i: number): Stage {
   const record = recordOf(p) ?? null

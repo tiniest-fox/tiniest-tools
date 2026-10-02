@@ -1,7 +1,8 @@
 import { UsageError } from '@tiniestfox/kit/errors'
 import { parseAddress } from '../experiment/format.ts'
-import { rootOf } from '../experiment/place.ts'
+import { rootOf, takeUrl } from '../experiment/place.ts'
 import { runTake } from '../experiment/run.ts'
+import { hrefOf } from '../page/route.ts'
 
 export async function run(argv: string[], cwd: string): Promise<void> {
   if (argv.includes('--')) {
@@ -24,6 +25,9 @@ export async function run(argv: string[], cwd: string): Promise<void> {
   const { exit, signal } = result.record
   console.error(
     `\n  stillroom: run ${result.n} of ${address} ${signal === null || signal === undefined ? (exit === 0 ? 'done' : 'failed') : `ended by ${signal}`}`,
+  )
+  console.error(
+    `  ${takeUrl(at.experiment, hrefOf({ screen: 'bench', take: `${at.phase}/${at.take}` }))}  once \`stillroom open ${at.experiment}\` serves it`,
   )
   process.exitCode = exit ?? 1
 }

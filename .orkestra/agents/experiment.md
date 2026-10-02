@@ -36,7 +36,12 @@ from this checkout's root.
 **The document is a summary that points at the experiment.** The answers go in the
 document, one line each; the evidence for them stays in the takes. The experiment lives
 in this checkout's `.experiments/`, so it goes when the trak closes: an answer that is only
-in a take note is lost with it.
+in a take's verdict or notes is lost with it.
+
+**The skill's waits are `questions`.** Agreeing the experiment before you write a file,
+and the check-in after each take, are the person's replies to give, so ask each with
+`questions` when this step is conversational, and carry on without asking when it is not —
+saying in `The runs` which it was.
 
 **Look for the answer here first.** A previous run recorded in the repository, a test
 fixture, a comment saying what somebody already tried — citing one is a complete turn.

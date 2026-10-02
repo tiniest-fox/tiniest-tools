@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Diagnostic } from '@tiniestfox/kit/report'
 import { pathIn } from '../exhibit/files.ts'
-import { goldSetOf } from '../exhibit/gold.ts'
-import { columnsOf } from '../exhibit/table.ts'
+import { goldSetOf, textOf, type GoldSet } from '../exhibit/gold.ts'
+import { columnsOf, readTable } from '../exhibit/table.ts'
 import { FILES, TAKE_OWN } from './format.ts'
 import { loadExperiment, type Loaded } from './load.ts'
 import { GOLD_COLUMNS, type ExhibitFile, type Lens, type TakeView } from './model.ts'
@@ -12,7 +12,8 @@ import { GOLD_COLUMNS, type ExhibitFile, type Lens, type TakeView } from './mode
  * `check`: everything the loader found, and what only a look inside an exhibit can say —
  * a lens naming a column its exhibit does not have. The page would draw that column empty
  * and filter every row out, which reads as "nothing matched" rather than as a typo. The same
- * holds for a gold set's columns and a join's key and answer.
+ * holds for a gold set's columns and a join's key and answer, and for gold keys and labels the
+ * joined rows never have.
  *
  * And what only the files' times can say: code changed after `how.md` was, so the
  * explanation may describe code the take no longer has. `take` keeps file times when it
@@ -107,6 +108,63 @@ function goldProblems(
       say(`${exhibit}: joins on "${gold.key}", the gold set's key, which the file does not have`)
     if (join.answer !== null && !columns.has(join.answer))
       say(`${exhibit}: answer "${join.answer}" names a column the file does not have`)
+    const goldTake = takes.find((t) => t.path === join.gold)
+    const set = goldTake === undefined ? null : goldSetIn(dir, goldTake)
+    // A trial holds a sample of the rows, so most labels match none of them by design.
+    if (set === null || take.scope === 'trial' || !columns.has(gold.key)) continue
+    const answer = join.answer !== null && columns.has(join.answer) ? join.answer : null
+    for (const message of joinedProblems(at.full, at.file.format, gold.key, answer, set)) {
+      say(`${exhibit}: ${message}`)
+    }
+  }
+  return out
+}
+
+function goldSetIn(dir: string, take: TakeView): GoldSet | null {
+  if (take.gold === null) return null
+  const own = tableAt(dir, take, take.gold.files)
+  if (own === null || own.file.format === null) return null
+  const set = goldSetOf(own.full, own.file.format, take.gold.key)
+  return set.missing.length > 0 ? null : set
+}
+
+const some = (items: readonly string[]): string =>
+  items.length > 5 ? `${items.slice(0, 5).join(', ')}, …` : items.join(', ')
+
+/**
+ * What only the joined rows can say: labels whose key no row has, which the page would never
+ * mark, and label values the answer never takes, so every row with one reads as disagreeing
+ * — `true` beside `yes`, or `Keep` beside `keep`.
+ */
+function joinedProblems(
+  file: string,
+  format: NonNullable<ExhibitFile['format']>,
+  key: string,
+  answer: string | null,
+  set: GoldSet,
+): string[] {
+  const table = readTable(file, format)
+  const valuesOf = (col: string): Set<string> => {
+    const i = table.columns.indexOf(col)
+    return new Set(table.rows.map((row) => textOf(row[i])))
+  }
+  const out: string[] = []
+  const keys = valuesOf(key)
+  const unmatched = [...set.labels.keys()].filter((k) => !keys.has(k))
+  if (unmatched.length > 0) {
+    out.push(
+      `${unmatched.length} of ${set.labels.size} gold keys match no row's "${key}", so they are never marked: ${some(unmatched)}`,
+    )
+  }
+  if (answer !== null) {
+    const answers = valuesOf(answer)
+    const labels = [...new Set([...set.labels.values()].map((l) => l.label))]
+    const never = labels.filter((l) => !answers.has(l))
+    if (never.length > 0) {
+      out.push(
+        `"${answer}" is never ${some(never.map((l) => `"${l}"`))}, a label the gold set uses, so a row labelled so always disagrees`,
+      )
+    }
   }
   return out
 }

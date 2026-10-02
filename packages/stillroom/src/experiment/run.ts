@@ -22,8 +22,8 @@ import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 import { isErrorRow, runMap, runScript, sampleRows, StepFailed, type StepContext } from './steps.ts'
 
 /*
- * `run` runs a take's `pipeline.yaml` and keeps what it did in `runs/<n>/`: the commit and
- * whether the tree was dirty, when it started and finished, how it ended, what each input's
+ * `run` runs a take's `pipeline.yaml` and keeps what it did in `runs/<n>/`: the commit, when
+ * it started and finished, how it ended, what each input's
  * contents hashed to, and for every step whether it ran or was reused, which run made its
  * output, and how many rows and error rows that output holds.
  *
@@ -183,7 +183,7 @@ async function execute(
     return { rows: await runMap(ctx, step.command, step.parallel, read(step.reads[0])) }
   }
   if (step.kind === 'call') {
-    return { rows: await runCall(ctx, step.request, step.parallel, read(step.reads[0])) }
+    return { rows: await runCall(ctx, step, read(step.reads[0])) }
   }
   const inputs = Object.fromEntries(
     step.reads.map((name) => {
@@ -317,6 +317,21 @@ async function oneStep(
   }
 }
 
+/**
+ * A log line with the repository root taken out, for `stderr.log`: a stack trace names every
+ * file absolutely, and a committed experiment would carry the user's name and the checkout's
+ * path in every log. Paths become relative to the root, the directory steps run in. The
+ * terminal gets the line as it was, because there the absolute path is the one to open.
+ */
+function relativeTo(root: string): (text: string) => string {
+  const roots = [...new Set([fs.realpathSync(root), path.resolve(root)])]
+  const escaped = roots.map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  // The root alone is `.`, and the root and a separator are nothing; a longer name that only
+  // starts with the root's, such as a sibling checkout, is left as it is.
+  const pattern = new RegExp(`(?:file://)?(?:${escaped.join('|')})(?:/|(?![\\w.-]))`, 'g')
+  return (text) => text.replace(pattern, (m) => (m.endsWith('/') ? '' : '.'))
+}
+
 function pipelineOf(takeDir: string, address: string): Pipeline {
   const read = readPipeline(takeDir)
   if (read === null) {
@@ -339,8 +354,8 @@ export async function runTake(options: RunOptions): Promise<RunResult> {
   }
   const pipeline = pipelineOf(takeDir, address)
   const tables = inputTables(root, at, takeDir, pipeline)
-  // Before the dirty check: an experiment written by hand, never through `take`, would
-  // otherwise make every run's tree dirty with its own files.
+  // An experiment written by hand, never through `take`, would otherwise have no ignore file
+  // and show up in the host repository's status with every run's files.
   ensureIgnored(root)
   const exhibits = exhibitsOf(takeDir)
   prune(exhibits, pipeline)
@@ -348,11 +363,12 @@ export async function runTake(options: RunOptions): Promise<RunResult> {
   const dir = path.join(takeDir, FILES.runs, String(n))
   fs.mkdirSync(dir, { recursive: true })
   const commit = git(root, ['rev-parse', 'HEAD'])
+  const local = relativeTo(root)
   let record: RunFile = {
     command: `stillroom run ${address}`,
+    // No dirty flag: the tree is dirty while an experiment is worked on, and what changed in
+    // the take's own code is in every step's fingerprint already.
     commit,
-    // `.experiments/` ignores itself, so the run's own files never make the tree dirty.
-    dirty: commit === null ? null : git(root, ['status', '--porcelain']) !== '',
     started: new Date().toISOString(),
     finished: null,
     exit: null,
@@ -396,7 +412,7 @@ export async function runTake(options: RunOptions): Promise<RunResult> {
       responses: path.join(experimentsDir(root), at.experiment, RESPONSES),
       log: (line) => {
         const text = `${step.writes}: ${line}\n`
-        err.write(text)
+        err.write(local(text))
         options.stderr.write(text)
       },
     }),

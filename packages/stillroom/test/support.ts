@@ -64,8 +64,9 @@ export const EXPERIMENT = {
   'mite/glossary.yaml':
     '- term: story\n  aliases: [stories]\n  definition: a group of headlines about one event\n  not: headline\n',
   'mite/label/phase.yaml': 'title: Label stories\nrecord: take-1\n',
-  'mite/label/take-1/take.yaml': 'label: first labels\ncreated: 2026-10-01T10:00:00.000Z\n',
-  'mite/label/take-1/note.md': 'Labelled 3 stories by hand.\n',
+  'mite/label/take-1/take.yaml':
+    'label: first labels\ncreated: 2026-10-01T10:00:00.000Z\nintent: label the stories by hand\nverdict: labelled 3 stories\n',
+  'mite/label/take-1/notes.md': 'Labelled 3 stories by hand.\n',
   'mite/label/take-1/code.py': 'print("label")\n',
   'mite/label/take-1/inputs/prompt.json': '{"template": "{{story}}"}\n',
   'mite/label/take-1/lenses.yaml':
@@ -73,7 +74,7 @@ export const EXPERIMENT = {
   'mite/label/take-1/exhibits/stories.csv':
     'story,readers,note\nsleep,5,"two\nlines"\nfood,1,\nplay,3,"has ""quotes"""\n',
   'mite/label/take-1/runs/1/run.json':
-    '{"command":"python code.py","commit":"abc","dirty":false,"started":"2026-10-01T10:00:00.000Z","finished":"2026-10-01T10:00:05.000Z","exit":0,"signal":null}\n',
+    '{"command":"python code.py","commit":"abc","started":"2026-10-01T10:00:00.000Z","finished":"2026-10-01T10:00:05.000Z","exit":0,"signal":null}\n',
   'mite/label/take-1/runs/1/stdout.log': 'label\n',
   'mite/score/phase.yaml': 'title: Score\npurpose: score each story\n',
 }
@@ -92,7 +93,8 @@ export const GOLD = {
   'mite/label/take-1/gold.yaml': 'joins:\n  stories.csv: {gold: label/gold-1, answer: verdict}\n',
   'mite/label/take-1/inputs.yaml': 'prompt.json: the template each story is sent through\n',
   'mite/label/take-1/inputs/labels.csv': 'story,why\nsleep,asked\n',
-  'mite/label/gold-1/take.yaml': 'label: gold\ncreated: 2026-10-01T09:00:00.000Z\n',
+  'mite/label/gold-1/take.yaml':
+    'label: gold\ncreated: 2026-10-01T09:00:00.000Z\nintent: label stories by hand\n',
   'mite/label/gold-1/gold.yaml': 'files: gold.csv\nkey: story\n',
   'mite/label/gold-1/exhibits/gold.csv':
     'story,split,label,reason\nsleep,tune,yes,obvious\nfood,holdout,no,\nrest,tune,no,quiet\n',

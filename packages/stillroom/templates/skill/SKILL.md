@@ -13,7 +13,7 @@ rows, and re-running only what changed. It keeps every output with how it was ma
 one page: what the experiment is for, every attempt in every phase, what each found, and
 every row of every CSV or JSONL output, through views you prepared.
 
-The page is **read-only for the person**. Every change — a new take, a note, the take of
+The page is **read-only for the person**. Every change — a new take, a verdict, the take of
 record — goes through you. The code is yours and arbitrary; the page draws only what you
 filed, never code written for it.
 
@@ -27,16 +27,19 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | aim | what the experiment is for, in `aim.md`. Rarely changed |
 | phase | a top-level part you choose: a pipeline step, a question, a page covered. The page calls it a stage |
 | take | one attempt within a phase: a folder with its code, inputs, lenses and runs |
-| trial | a take on a subset, run to test an idea: a `sample` step in its pipeline keeps fewer rows than it reads |
+| trial | a take on a subset, run to test an idea: a `sample` step in its pipeline keeps fewer rows than it reads. The full take deletes the step |
 | take of record | the take, on the full data, that a later phase reads. You mark it |
-| take note | what the take was for and what happened, in `note.md`. Written after the run |
+| intent | what a take is for, in a line, in its `take.yaml`. Written when the take is made, before it runs |
+| verdict | what a take's run showed, in a line, in its `take.yaml`: how it compares with the take it was copied from and with the take of record. Written after the run |
+| notes | a take's running notes, in `notes.md`: anything longer than a line. Only ever added to |
 | pipeline | a take's `pipeline.yaml`: the tables it reads, then the steps that make its exhibits |
 | step | one entry in a pipeline: `sample`, `script` (a table at once), `map` (row by row) or `call` (one request per row). Each writes one table |
 | run | one execution of a take's pipeline under `stillroom run`. A take may have several |
 | exhibit | a table a step wrote to the take's `exhibits/` |
 | input | a file in the take's `inputs/` that the code reads, such as a prompt template with `{{story}}` in it, or hand labels |
 | error row | a row a step could not make: the input row as it was, with `_error` saying why and `_from` saying which row |
-| call log | a JSONL exhibit, one line per model or API call: what was sent, what came back, whether it was cached, the time. A `call` step's table is one |
+| `_from` | a row's position in the table its step read, from 1. A position, never a key: join on a key column you carry |
+| call log | a JSONL exhibit, one line per model or API call: what was sent, what came back, whether it was cached, the time, and the row's columns the step keeps. A `call` step's table is one |
 | response cache | the experiment's store of call responses, shared by its takes, so a repeated request is not sent again |
 | lens | a view over one exhibit you prepare: which rows, in what order, which columns |
 | how it works | how the take's code works, in `how.md`: an outline, and the lines of the real code that do it |
@@ -46,7 +49,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
 
 ```
 .experiments/
-  .gitignore              # `*`, written by stillroom: nothing here is committed
+  .gitignore              # `*`, written by stillroom once: nothing here is committed unless you except it
   <experiment>/
     experiment.yaml       # title, asked, phases
     aim.md                # what the experiment is for
@@ -54,9 +57,9 @@ Use these words, with these meanings, when you talk to the person and in what yo
     <phase>/
       phase.yaml          # title, purpose, record | no-record-because
       <take>/
-        take.yaml         # label, created, result, changed, measure
+        take.yaml         # label, created, intent, verdict, changed, measure
         pipeline.yaml     # inputs, then steps
-        note.md           # the take note
+        notes.md          # running notes, only ever added to
         how.md            # how the code works
         lenses.yaml       # views over this take's exhibits
         inputs.yaml       # one line on each input
@@ -71,7 +74,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
 Names of experiments, phases and takes are one path segment: letters, digits, `.`, `_`, `-`.
 
 You write `experiment.yaml`, `aim.md`, `glossary.yaml`, each `phase.yaml`, and each take's
-`pipeline.yaml`, `note.md`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml` by hand. `stillroom take` writes `take.yaml`; `stillroom run` writes
+`pipeline.yaml`, `notes.md`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml` by hand. `stillroom take` writes `take.yaml`; `stillroom run` writes
 `runs/`. Every YAML file is strict: a key not listed here is refused by name.
 
 ```yaml
@@ -93,7 +96,8 @@ record: take-3                       # the take of record, once there is one
 # <phase>/<take>/take.yaml — `take` writes it; you may change the label and fill in the rest
 label: embeddings, threshold 0.82
 created: 2026-10-01T09:12:00.000Z
-result: 412 stories from 2,431 headlines        # after it ran: what it found, in a line
+intent: does a higher threshold stop unrelated headlines merging?    # when you make it
+verdict: 412 stories, down from 455; the merges take-2 showed are gone, at the cost of 3 split stories   # after it ran
 changed: threshold 0.78 → 0.82                  # what differs from the take before it
 measure: {label: stories, type: count, value: 412}   # the one number to compare across the phase
 ```
@@ -105,8 +109,9 @@ take with a pipeline is refused. A take from before pipelines keeps its own.
 A measure's `type` is `count` (a whole number), `ratio` (`value` of `of`, as in
 `{label: flagged, type: ratio, value: 6, of: 128}`), `percentage` (0 to 100) or `number`.
 Give every take in a phase the same measure label and type: the phase's page lists its takes
-in one table, one measure column, and `stillroom check` warns when they differ. Without a
-`result`, the page shows the first sentence of the take note.
+in one table, one measure column, and `stillroom check` warns when they differ. The page lists each take's intent and verdict
+beside it, which is how the person compares the takes of a phase: say in the verdict what a
+reader of the list needs, and put the rest in `notes.md`.
 
 ```yaml
 # glossary.yaml
@@ -132,9 +137,9 @@ steps:
     limit: 50
     order: random                              # or first; random is the default
     seed: 7                                    # optional; a fixed default otherwise
-    writes: picked
+    writes: pairs                              # a trial: the full take deletes this step
   - script: node $STILLROOM_TAKE/gold.mjs      # a table step: one process
-    reads: [picked, labels]
+    reads: [pairs, labels]
     writes: gold
   - map: python $STILLROOM_TAKE/judge.py       # a row step: long-lived workers
     reads: gold
@@ -144,9 +149,17 @@ steps:
 ```
 
 - **An input names one exact take**, never "the phase's take of record", so a run always
-  reads what it says it read. `check` warns, and the page marks the read, when that take is
-  no longer its phase's take of record or its contents changed after your latest run read
-  them. Nothing re-runs on its own: copy the take forward and point it at the new one.
+  reads what it says it read. The page marks the read when that take is no longer its
+  phase's take of record or its contents changed after your latest run read them. `check`
+  warns about the second always, and about the first only in a take of record, because a
+  take that is not one, such as a comparison, may read an older take on purpose. Nothing
+  re-runs on its own: copy the take forward and point it at the new one.
+- **Every table has its own name, but a `sample` may keep its input's.** A trial samples
+  `pairs` into `pairs`, so the full take deletes the step and changes nothing else. It has
+  to come before any step reads that input.
+- **Carry a key column through every step**, and join tables on it: a script step's own
+  join, a gold set's, a call log's. `_from` is a row's position in the table its step read,
+  which a sample or a filter before it changes.
 - **Every table stillroom writes is JSONL.** CSV is read only as an input, such as hand
   labels from a spreadsheet, and every cell arrives as a string: convert it in your code.
 - **A command runs through `sh -c` from the repository root**, with `STILLROOM_TAKE` set to
@@ -196,6 +209,7 @@ before it prepares one row per call, and a step after it parses the responses.
   - call: request.yaml                         # a file in the take
     reads: prepared
     writes: calls
+    keep: [pair]                               # the row's columns copied into the call log
     parallel: 8                                # calls in flight; 4 by default
 ```
 
@@ -217,11 +231,13 @@ body:                                           # a YAML tree, sent as JSON
 - **Build the body as a tree, never as text.** A placeholder that is a whole value is
   replaced by the row's value, so source code full of quotes cannot break the request. A row
   without a value a placeholder names becomes an error row.
-- **Its table is the call log**: one row per call, with `_from`, the `url` and `body` sent,
-  the `status`, the `response` (parsed when it is JSON), `cached` and `ms`. Headers are never
-  written. A call that still fails after its retries, or that the server refuses with a
-  4xx, becomes an error row with the status in `_error`. Join the call log back to the rows
-  it was sent from on `_from`, their line number.
+- **Its table is the call log**: one row per call, with `_from`, the columns the step keeps,
+  the `url` and `body` sent, the `status`, the `response` (parsed when it is JSON), `cached`
+  and `ms`. Headers are never written. A call that still fails after its retries, or that
+  the server refuses with a 4xx, becomes an error row with the status in `_error`.
+- **Keep the row's key in the call log** with `keep: [id]`, and join the log back to the rows
+  it was sent from on it. A kept column a row lacks is written empty, and one the log
+  already has, such as `status`, is refused.
 - **Responses are cached for the experiment**, keyed on the method, the url, the body and the
   headers, so a request already answered is not sent again, by any take in it: try an idea
   on a sample, then run the full take and pay only for the new rows. A failure is never
@@ -276,8 +292,8 @@ labels.csv: The hand labels, one row per pair, with its split and why.
 ```
 
 A table the pipeline reads is named in its `inputs`; anything else, such as a prompt
-template, your code reads from `$STILLROOM_TAKE/inputs/`. Nothing is copied into the take
-note: the page shows the inputs beside the code.
+template, your code reads from `$STILLROOM_TAKE/inputs/`. Nothing is copied into `notes.md`: the
+page shows the inputs beside the code.
 
 ## How it works
 
@@ -296,16 +312,21 @@ file: judge.mjs                    # a path in the take
 ranges:
   - lines: 13-14                   # or one line: 13
     says: The score and the threshold.   # optional, one line above the range
+    hash: "3f2a9c01"               # what check printed for these lines, in quotes
   - lines: 36-45
     says: One call per pair.
+    hash: "b7e0d412"
 ```
 ````
 
 The lines are read from the file whenever the page is drawn, so never paste code into
 `how.md`. Ranges go in order and do not overlap. The page labels the tab `snippet` when
-`how.md` draws code and `pseudocode` when it does not. `stillroom check` warns when a file
-of the take's code changed after `how.md` did: when you change the code, say how it works
-now. `take` keeps file times when it copies, so a fresh take is not stale.
+`how.md` draws code and `pseudocode` when it does not. Each range carries the `hash` of the
+lines it was written against: write a range without one, run `check`, and copy the hash it
+prints. `check` warns when the lines no longer match, because an edit above a range moves
+other code under it; point the range at the lines it means, then write the new hash. It
+also warns when a file of the take's code changed after `how.md` did: when you change the
+code, say how it works now. `take` keeps file times when it copies, so a fresh take is not stale.
 
 ## Gold sets
 
@@ -334,6 +355,12 @@ Hold-out and Unlabelled, and, with an `answer`, by Disagrees, where the answer a
 differ as text. Name the gold take, never "the take of record": a join stays on the labels
 it was compared with. Choose with the tuning split; report the hold-out separately.
 
+`check` warns about gold keys no row of a joined table has, and about a label the answer
+column never takes, such as `yes` against an answer of `true`: either means the join
+compares less than it seems to. A trial is left out, since its sample holds only some of
+the rows. A table that holds fewer rows than the gold set on purpose keeps the warning;
+say why in `notes.md`.
+
 ## Commands
 
 When `stillroom` is not on PATH, do not install it yourself: ask the person to run
@@ -343,16 +370,20 @@ checkout, which puts one `stillroom` command on the machine for every repository
 - `stillroom take <experiment>/<phase>/<take> [--from <take>]` — start a take. It copies the
   phase's newest take (or `--from`, a take in this phase or `<phase>/<take>`): code,
   `pipeline.yaml`, `inputs/`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml`, never
-  the note, exhibits or runs. The first take of a phase starts empty: write its
-  `pipeline.yaml`. For a trial, add a `sample` step.
+  its notes, exhibits or runs. The first take of a phase starts empty: write its
+  `pipeline.yaml`. For a trial, add a `sample` step. Write the take's `intent` in its
+  `take.yaml` before you run it.
 - `stillroom run <experiment>/<phase>/<take>` — run the take's pipeline. Steps whose code,
-  entry or inputs changed run; the rest are reused. It records the commit, dirty flag,
-  timing and every step's outcome in `runs/<n>/`, and exits non-zero when a step failed.
+  entry or inputs changed run; the rest are reused. It records the commit, timing and every
+  step's outcome in `runs/<n>/`, prints the take's link on the page, and exits non-zero
+  when a step failed.
 - `stillroom check <experiment>` — what is wrong with the files. Run it after every change
   you make by hand, and fix every error.
 - `stillroom open [<experiment>]` — the person's page, served until stopped; with no name,
   the list of experiments. Tell the person to run it; do not run it yourself in the
-  background.
+  background. Each experiment has a port of its own, the same on every `open`, so the link
+  `run` prints stays good. When another experiment holds that port, `open` takes the next
+  free one: give the person the address it printed instead.
 
 A step's command finds the take through `STILLROOM_TAKE`, its absolute path:
 
@@ -370,17 +401,36 @@ For code that needs the host application, keep the script in the take and run it
 the application's own runner (`bin/rails runner <script>`), rather than writing a task
 elsewhere: the code that matters then stays in the take and is copied forward with it.
 
+## Working with the person
+
+- **Agree the experiment in chat before you write a file.** Propose the aim, the phases with
+  a line each, what each phase hands the next, the gold set, and the measure each phase is
+  judged by. Then wait: the agreement is a reply, not a silence you read as one. Write the
+  experiment only once they have answered, and in the first take of each phase, say in its
+  intent or notes what the phase hands on and how it is measured.
+- **Stop after every take.** Write its verdict, then tell the person the verdict, give them
+  the link `run` printed, and propose the next take's intent. One reply covers both: what
+  they think of this take, and whether to run that one. Re-running a take to fix a mistake
+  in it needs no stop.
+- **When the person asks for several variants at once**, propose each one's intent, run
+  them all, and check in once, with every verdict and link.
+
 ## Rules
 
-- **The aim and every take note are written once and never edited.** stillroom does not
-  enforce it; you do. A take note says what the take was for and what happened, after it
-  ran. What you learn later goes in a later take's note. How the code works goes in
-  `how.md` and its inputs in `inputs/`, never in the note: the page shows both beside it.
-- **Fill in `result` and `changed` once a take has run**, and a `measure` where the phase
-  has a number worth comparing. They are what a phase's page lists for each take; the note
-  is where you say it at length.
+- **The aim, an intent and a verdict are written once and never edited**, and `notes.md` is
+  only ever added to. stillroom does not enforce it; you do. What you learn later goes in a
+  later take. How the code works goes in `how.md` and its inputs in `inputs/`, never in the
+  notes: the page shows both beside them.
+- **Write `intent` when you make a take, and `verdict` once it has run**, with `changed` and
+  a `measure` where the phase has a number worth comparing. They are what a phase's page
+  lists for each take; `notes.md` is where you say it at length. `check` warns about a take
+  with no intent, or one that has run with no verdict.
 - **A new idea is a new take.** Re-run a take to fix a mistake in it (a typo, a crash);
   try something different in a new take, so the board shows what was tried.
+- **Try a change in the cheapest place first.** A change that could go in more than one
+  phase, such as dropping a kind of row, goes where it costs least to try, often a filter in
+  a late phase. Move it upstream only once it wins there, and then start one new take in
+  each phase after it, each reading the one before.
 - **Make every output the person should see a step's table.** A step writes only to stdout;
   `exhibits/` holds one table per step and nothing else.
 - **Mark `cache: never` on every step that reads something its inputs do not name.** A step
@@ -393,11 +443,25 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
   record or has changed, start a new take that reads the current one.
 - **Send model and API calls with a `call` step**, never with `fetch` in a script: it
   retries, caches, logs every call and keeps secrets out of what it writes. When a call
-  cannot be one, log it as a call log yourself, with at least its input, output, model, cost
-  and time.
+  cannot be one, log it as a call log yourself, with at least its input, output, model and
+  time. Where cost matters, extract it from the responses in a step, like any other value.
 - **Put every input in `inputs/`**, such as a prompt template, so a take's inputs are
   copied forward and visible beside its code.
 - **Write a `how.md` for every take you run**, and update it whenever you change the code.
 - **Define every word the person might misread** in `glossary.yaml`. Marked terms on the
-  page lead to their entries, and each entry lists the takes whose notes use it.
-- Nothing under `.experiments/` is committed, and nothing is exported or published.
+  page lead to their entries, and each entry lists the takes whose intent, verdict or notes
+  use it.
+- **Nothing under `.experiments/` is committed unless the person asks for it**, and nothing
+  is exported or published. To commit one experiment, add an exception to
+  `.experiments/.gitignore`, which stillroom writes only when it is missing, and keep the
+  response cache out:
+
+  ```
+  !.gitignore
+  !<experiment>/
+  !<experiment>/**
+  <experiment>/.responses/
+  ```
+
+  `run` keeps the repository root out of `stderr.log`, so a committed log names no one's
+  home directory.

@@ -23,7 +23,7 @@ import { ExhibitTable } from './table.tsx'
 /*
  * The bench: one take. The board's cards in a sidebar for moving between takes — the open
  * take's phase lists every take, the others fold to their take of record — and one main
- * column: the take, its note in full with its reads and runs, then three tabs — How it
+ * column: the take, its intent, verdict and notes with its reads and runs, then three tabs — How it
  * works, Inputs and Exhibits — each wanting the full width. Exhibits opens first: it is what
  * the take found. No right-hand pane: the round found a third column took too much room.
  */
@@ -83,10 +83,7 @@ function Sidebar({
 
 function RunLine({ run }: { run: Run }) {
   const exit = run.signal === null ? `exit ${run.exit ?? '—'}` : `ended by ${run.signal}`
-  const commit =
-    run.commit === null
-      ? 'no commit'
-      : `${run.commit.slice(0, 8)}${run.dirty === true ? ' dirty' : ''}`
+  const commit = run.commit === null ? 'no commit' : run.commit.slice(0, 8)
   return (
     <div className="sr-runline">
       <code title={run.command}>$ {run.command}</code>
@@ -178,7 +175,7 @@ function NoteBox({
   return (
     <div className="sr-notebox">
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
-        <span className="sr-label">Take note</span>
+        <span className="sr-label">Take</span>
         {phase !== undefined && phase.noRecordBecause !== null ? (
           <span className="sr-warn" style={{ fontSize: 12, marginLeft: 'auto' }}>
             this phase has no take of record, by decision
@@ -195,11 +192,27 @@ function NoteBox({
           </button>
         ) : null}
       </div>
-      {take.note === null ? (
-        <span className="sr-muted">No note.md yet.</span>
-      ) : (
-        <Prose text={take.note} />
-      )}
+      <dl className="sr-intent">
+        <dt className="sr-label">Intent</dt>
+        <dd>
+          {take.intent === null ? (
+            <span className="sr-muted">None written.</span>
+          ) : (
+            <Prose text={take.intent} />
+          )}
+        </dd>
+        <dt className="sr-label">Verdict</dt>
+        <dd>
+          {take.verdict === null ? (
+            <span className="sr-muted">
+              {take.runs.length === 0 ? 'Not run yet.' : 'None written.'}
+            </span>
+          ) : (
+            <Prose text={take.verdict} />
+          )}
+        </dd>
+      </dl>
+      {take.notes === null ? null : <Prose text={take.notes} />}
       {take.reads.length > 0 || by.length > 0 ? (
         <span
           className="sr-muted"
@@ -259,7 +272,7 @@ function Exhibits({ take }: { take: TakeView }) {
         <div className="sr-norecord" style={{ padding: '18px 20px', fontSize: 13 }}>
           {take.runs.length === 0
             ? 'This take has not run, so it has filed nothing yet.'
-            : 'This take filed no table. What it found is in its take note and its stdout.'}
+            : 'This take filed no table. What it found is in its verdict, its notes and its stdout.'}
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 8 }}>

@@ -15,7 +15,9 @@ export const FILES = {
   phase: 'phase.yaml',
   take: 'take.yaml',
   pipeline: 'pipeline.yaml',
-  note: 'note.md',
+  notes: 'notes.md',
+  /** Retired: what a take was for and found is `intent` and `verdict` in `take.yaml` now. */
+  retiredNote: 'note.md',
   lenses: 'lenses.yaml',
   inputs: 'inputs',
   inputNotes: 'inputs.yaml',
@@ -36,9 +38,17 @@ export const RESPONSES = '.responses'
 
 /**
  * What a take is made of that is not its code or inputs: `take` leaves these behind when
- * it copies a take forward, because each belongs to the attempt that wrote it.
+ * it copies a take forward, because each belongs to the attempt that wrote it. A retired
+ * `note.md` is among them so that a take still holding one never copies it forward, and never
+ * counts it as code.
  */
-export const TAKE_OWN = [FILES.take, FILES.note, FILES.exhibits, FILES.runs] as const
+export const TAKE_OWN = [
+  FILES.take,
+  FILES.notes,
+  FILES.retiredNote,
+  FILES.exhibits,
+  FILES.runs,
+] as const
 
 /** An experiment, phase or take's folder name: one path segment, nothing hidden. */
 export const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -103,7 +113,8 @@ export const takeFile = z.strictObject({
   scope: z.enum(['full', 'trial']).optional(),
   'scope-note': text.optional(),
   reads: z.array(z.string()).optional(),
-  result: text.optional(),
+  intent: text.optional(),
+  verdict: text.optional(),
   changed: text.optional(),
   measure: measure.optional(),
 })
@@ -177,6 +188,11 @@ export const snippetFence = z.strictObject({
           z.string().regex(/^\d+(-\d+)?$/, { message: 'lines is <from>-<to>, such as 13-14' }),
         ]),
         says: text.optional(),
+        /** What `check` printed for these lines; a string, because hex can read as a number. */
+        hash: z
+          .string({ message: 'hash is the text check printed, in quotes' })
+          .regex(/^[0-9a-f]{8}$/, { message: 'hash is the eight characters check printed' })
+          .optional(),
       }),
     )
     .min(1),
@@ -212,13 +228,13 @@ const stepRecord = z.object({
 export type StepRecord = z.infer<typeof stepRecord>
 
 /**
- * What `run` writes. Read back loosely: a run with no finish is a run that was killed, and a
- * run from before pipelines has neither `inputs` nor `steps`.
+ * What `run` writes. Read back loosely: a run with no finish is a run that was killed, a
+ * run from before pipelines has neither `inputs` nor `steps`, and one from before `dirty` was
+ * dropped still carries it, which a loose object strips rather than refuses.
  */
 export const runFile = z.object({
   command: z.string(),
   commit: z.string().nullable(),
-  dirty: z.boolean().nullable(),
   started: z.string(),
   finished: z.string().nullable().optional(),
   exit: z.number().nullable().optional(),
