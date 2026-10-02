@@ -10,6 +10,9 @@ import { EXPERIMENT, repoWith, sink } from './support.ts'
 
 const SECRET = 'sk-test-0123456789abcdef'
 const KEY = 'STILLROOM_TEST_KEY'
+/** A secret that URL-encoding changes, as a base64 key would be. */
+const PROBE = 'ab+cd/ef==:gh'
+const PROBE_KEY = 'STILLROOM_TEST_PROBE'
 
 /** What the server was sent, in order. */
 const seen: { url: string; auth: string; body: unknown }[] = []
@@ -32,6 +35,17 @@ const server = http.createServer((req, res) => {
       res.writeHead(429, { 'retry-after': '0' }).end('busy')
       return
     }
+    // The url quoted as a server would: with its percent-escapes lowered, to show case is no hiding place.
+    const quoted = url.replace(/%[0-9A-F]{2}/g, (e) => e.toLowerCase())
+    if (url.startsWith('/echo') && url.includes('busy') && flaky > 0) {
+      flaky--
+      res.writeHead(429, { 'retry-after': '0' }).end(`busy: ${quoted}`)
+      return
+    }
+    if (url.startsWith('/echo') && url.includes('refuse')) {
+      res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ quoted }))
+      return
+    }
     if (url.startsWith('/bad')) {
       res.writeHead(400, { 'content-type': 'application/json' }).end('{"error":"no"}')
       return
@@ -49,10 +63,12 @@ before(async () => {
   assert.ok(typeof address === 'object' && address !== null)
   base = `http://127.0.0.1:${address.port}`
   process.env[KEY] = SECRET
+  process.env[PROBE_KEY] = PROBE
 })
 after(() => {
   server.close()
   delete process.env[KEY]
+  delete process.env[PROBE_KEY]
 })
 
 const ROWS = [
@@ -160,6 +176,43 @@ describe('call', () => {
       [true, true],
     )
     assert.deepEqual(holding(path.join(root, '.experiments'), SECRET), [])
+  })
+
+  it('writes no form of a secret the url carries encoded, when a server echoes the url back', async () => {
+    const probe = (
+      query: string,
+    ): string => `url: ${base}/echo/{{id}}?key={{env.${PROBE_KEY}}}&${query}
+headers:
+  X-Probe: '{{env.${PROBE_KEY}}}'
+body:
+  id: '{{id}}'
+`
+    const root = experiment({ 'take-1': probe('busy=1'), 'take-2': probe('refuse=1') })
+    flaky = 1
+    seen.length = 0
+    const ok = await runTake({ root, at: at('take-1'), ...quiet() })
+    assert.equal(ok.record.exit, 0)
+    // The secret really was sent encoded, so the echo had it to give back.
+    assert.ok(seen.some((s) => s.url.includes(encodeURIComponent(PROBE))))
+    await runTake({ root, at: at('take-2'), ...quiet() })
+    const refused = calls(root, 'take-2')
+    assert.match(
+      String(refused[0]?.['_error']),
+      /HTTP 404: .*key=\{\{env\.STILLROOM_TEST_PROBE\}\}/,
+    )
+    assert.match(
+      fs.readFileSync(path.join(root, '.experiments/mite/score/take-1/runs/1/stderr.log'), 'utf8'),
+      /calls: row \d: HTTP 429: "busy: .*key=\{\{env\.STILLROOM_TEST_PROBE\}\}/,
+    )
+    const encoded = encodeURIComponent(PROBE)
+    for (const form of [
+      PROBE,
+      encoded,
+      encoded.toLowerCase(),
+      JSON.stringify(PROBE).slice(1, -1),
+    ]) {
+      assert.deepEqual(holding(path.join(root, '.experiments'), form), [], form)
+    }
   })
 
   it('retries a busy server, makes a refused call an error row, and never caches a failure', async () => {

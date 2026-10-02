@@ -152,6 +152,16 @@ class Missing {
   }
 }
 
+/** How a value is written into a url. */
+const urlEncode = encodeURIComponent
+
+/**
+ * Every form a filled value takes in a request as it is sent: as written in a header or the
+ * body, and URL-encoded in the url. The masker hides each of them, so a new encoding the
+ * filler applies goes here or a server echoing it writes the secret out.
+ */
+export const sentForms = (value: string): string[] => [value, urlEncode(value)]
+
 const textOf = (value: unknown): string =>
   typeof value === 'string' ? value : JSON.stringify(value)
 
@@ -204,7 +214,7 @@ export interface Filled {
 
 /** The request for one row, or why the row cannot be sent. */
 export function requestFor(request: CallRequest, f: Fill): Filled | string {
-  const url = fillText(request.url, f, encodeURIComponent)
+  const url = fillText(request.url, f, urlEncode)
   if (url instanceof Missing) return url.why
   const headers: Record<string, string> = {}
   for (const [k, v] of Object.entries(request.headers)) {

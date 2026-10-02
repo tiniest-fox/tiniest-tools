@@ -4,7 +4,14 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { isObject } from '@tiniestfox/kit/json'
 import type { Row } from '../exhibit/table.ts'
 import { hashText } from './hash.ts'
-import { canonical, filler, requestFor, type CallRequest, type Filled } from './request.ts'
+import {
+  canonical,
+  filler,
+  requestFor,
+  sentForms,
+  type CallRequest,
+  type Filled,
+} from './request.ts'
 import { errorRow, isErrorRow, StepFailed, type StepContext } from './steps.ts'
 
 /*
@@ -29,21 +36,39 @@ const TIMEOUT = 5 * 60_000
 /** The longest wait between attempts, whatever a `Retry-After` asks for. */
 const MAX_WAIT = 60_000
 
-/** Every secret the request uses, as it would appear in text and in JSON, with what replaces it. */
+/**
+ * A pattern for one form of a secret. Percent-escapes match in either case, because a server
+ * echoing a url may normalise `%2B` to `%2b`.
+ */
+function patternOf(form: string): RegExp {
+  const source = form
+    .split(/(%[0-9A-Fa-f]{2})/)
+    .map((part, i) =>
+      i % 2 === 1
+        ? part.replace(/[A-Fa-f]/g, (c) => `[${c.toUpperCase()}${c.toLowerCase()}]`)
+        : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    )
+    .join('')
+  return new RegExp(source, 'g')
+}
+
+/**
+ * Masks every secret the request uses, in every form the request can carry it — as written
+ * and URL-encoded — and each of those as it reads inside JSON, replaced by its placeholder.
+ */
 function masker(request: CallRequest, env: NodeJS.ProcessEnv): (text: string) => string {
   const pairs = request.env
     .flatMap((name) => {
       const value = env[name]
       if (value === undefined || value === '') return []
       const kept = `{{env.${name}}}`
-      return [
-        { find: value, kept },
-        { find: JSON.stringify(value).slice(1, -1), kept },
-      ]
+      const forms = sentForms(value).flatMap((f) => [f, JSON.stringify(f).slice(1, -1)])
+      return [...new Set(forms)].map((find) => ({ find, kept }))
     })
     // Longest first, so a secret that contains another is masked whole.
     .toSorted((a, b) => b.find.length - a.find.length)
-  return (text) => pairs.reduce((t, p) => t.split(p.find).join(p.kept), text)
+    .map((p) => ({ pattern: patternOf(p.find), kept: p.kept }))
+  return (text) => pairs.reduce((t, p) => t.replace(p.pattern, () => p.kept), text)
 }
 
 /** A value with every secret masked, read back through JSON so a nested one is reached too. */
