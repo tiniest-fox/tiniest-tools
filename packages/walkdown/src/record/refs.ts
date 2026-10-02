@@ -113,6 +113,25 @@ export function markdownOf(claim: Claim): { fields: Segment[]; text: string }[] 
         row.forEach((cell, c) => out.push({ fields: at('rows', r, c), text: cell }))
       }
       if (block.caption !== undefined) out.push({ fields: at('caption'), text: block.caption })
+    } else if (block.type === 'compare') {
+      // A verdict and a name draw backtick code alone, as a title does.
+      block.aspects.forEach((aspect, a) =>
+        aspect.cells.forEach((cell, c) => {
+          if (cell.explanation !== undefined)
+            out.push({
+              fields: at('aspects', a, 'cells', c, 'explanation'),
+              text: cell.explanation,
+            })
+        }),
+      )
+      block.shared?.forEach((s, k) =>
+        out.push({ fields: at('shared', k, 'explanation'), text: s.explanation }),
+      )
+      block.options.forEach((option, o) => {
+        if (option.because !== undefined)
+          out.push({ fields: at('options', o, 'because'), text: option.because })
+      })
+      if (block.cost !== undefined) out.push({ fields: at('cost'), text: block.cost })
     } else if (block.type === 'walkthrough') {
       block.hops.forEach((hop, h) => {
         if (hop.means !== undefined) out.push({ fields: at('hops', h, 'means'), text: hop.means })

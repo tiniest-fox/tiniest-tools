@@ -132,7 +132,7 @@ describe('check', () => {
 
   it('refuses a fence whose second word names no figure, and one that says its own `type`', () => {
     assert.deepEqual(messages(withBody('Words.\n\n```yaml tabel\ncolumns: [a]\nrows: []\n```\n')), [
-      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, cases, sketch, snippet, table, image, gallery, flow, walkthrough; a fence of plain `yaml` is prose',
+      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, cases, sketch, snippet, table, compare, image, gallery, flow, walkthrough; a fence of plain `yaml` is prose',
     ])
     assert.deepEqual(
       messages(withBody('```yaml table\ntype: table\ncolumns: [a]\nrows: []\n```\n')),

@@ -250,8 +250,8 @@ only open affordance, in every place: right for a page, down for a leaf, none fo
 leaf with nothing to show.
 
 **The preview** is the page's figures drawn small, right of the text. The **lead** is
-144×92, the page's most telling figure by rank: flow, before-after, shift, code,
-excerpt, gallery, image, table. The rest follow in the order the page draws them, the claim's
+144×92, the page's most telling figure by rank: flow, walkthrough, sketch, cases, compare,
+before-after, shift, code, excerpt, gallery, image, table. The rest follow in the order the page draws them, the claim's
 code last, as 70×46 **tiles** under the lead, 4px apart. Three figures in all; from four,
 a hairline `+n` tile in muted `text-tag` takes the second tile's place. A row whose page
 has no figure has no preview, and its text takes the width. The row is its own container:
@@ -280,6 +280,9 @@ letters in 7px mono, ink or muted, wherever its box holds them, and none where i
   at 60%. A file's letters are its base name less the words every file of the claim
   starts or ends with, cut to six; files that still collide take three letters of their
   nearest differing directory (`sys/docume`), or their words' initials in one directory.
+- **Compare:** the label column on `raised`, the left option's verdicts as bars ending at
+  the line and the first option facing it starting from it, a mark a square beside its bar,
+  the `removed-bg` tint behind a cell set aside on, and a shared row one bar across both.
 - **Image:** the image itself, shrunk to fit. **Gallery:** its first shot, drawn as an
   image is.
 
@@ -646,6 +649,20 @@ pointing.
   markdown cells in `text-small` on hairline rules, and an optional muted caption. A
   markdown table in a body draws the same way, full width. A table whose headings are all
   empty draws no heading row. Code in a heading keeps its own case.
+- **`compare`** (`src/page/compare.tsx`, from the comparison-figure round,
+  `.atelier/2026-10/comparison-figure/2026-10-02-final/mirror-spine-v2.tsx`) is the aspect
+  names in a 12rem `raised` column in `text-small` ink (7rem under `@2xl`), then two value
+  columns split by one `rule-strong` line that runs unbroken from the header to the last row
+  that differs: the left option right-aligned against it, the right left-aligned. The header
+  is a table's, the option names over the columns. A verdict is mono `text-small` with its
+  mark beside it on the line's side, the glyph on a 16px square of its tint with no edge
+  (`added-bg` ✓, `removed-bg` ✕, `raised` ◐), and its explanation under it in muted `meta`,
+  20rem at most. A cell an option was set aside on is on `removed-bg`. A shared row has no
+  line: one centred answer across both columns. With more than one option facing the left,
+  the flow's lens strip sits in the bar after `COMPARE` and its heading: all of them stacked
+  and each named, with no explanations, or one at a time. Under the figure, mono labels
+  lead a line each: `SET ASIDE BECAUSE` in `removed` while one set-aside option faces the
+  chosen, `COST` in `tradeoff`. Only the desk was drawn; no round has settled the phone.
 - **Captions,** and every `how` line, are markdown through `MarkdownView` in muted
   `text-small`, lists included, as a table's cells are. A title draws backtick code only.
 - **Source wraps under itself.** A long line in a `before-after` or an `excerpt` wraps

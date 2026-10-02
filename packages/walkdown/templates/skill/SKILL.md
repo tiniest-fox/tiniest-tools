@@ -37,8 +37,10 @@ what someone who had been hands-on would know.
   beside its lines where it needs pointing at, a `cases` figure for named examples that go
   different ways, a `sketch` for the whole change in pseudo-code on the top page, a
   `snippet` for the code doing the work, by hunk id and with claims beside its lines, a
-  `table` for things to compare, or for measurements read from a CSV with a bar or line
-  chart drawn into it, an `image` for a screenshot
+  `compare` for options set against each other aspect by aspect, peers or the change's
+  choice among them with the picked one `chosen`, a `table` for anything else with
+  attributes, or for measurements read from a CSV with a bar or line chart drawn into it,
+  an `image` for a screenshot
   or a drawing, a `gallery` for several screenshots of one change in named groups (widths,
   states), a `flow` for a value followed through steps, with each step's code, a
   `walkthrough` for a decision the reader answers one question at a time.

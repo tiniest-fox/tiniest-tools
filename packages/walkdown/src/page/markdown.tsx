@@ -173,6 +173,7 @@ const COMPONENTS: Components = {
 }
 
 const SIZE = {
+  meta: 'text-meta',
   small: 'text-small',
   sentence: 'text-sentence',
   body: 'text-body',
