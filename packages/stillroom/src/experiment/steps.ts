@@ -20,6 +20,10 @@ export interface StepContext {
   readonly children: Set<ChildProcess>
   /** The signal the run was stopped by, once it is. */
   readonly stopped: () => string | null
+  /** Aborted when the run is stopped, for the work that is not a child: a call in flight. */
+  readonly signal: AbortSignal
+  /** The experiment's response cache, which a call step reads and writes. */
+  readonly responses: string
 }
 
 /** A step that could not finish. Its message says why, and goes into the run record. */
@@ -28,7 +32,7 @@ export class StepFailed extends Error {}
 export const isErrorRow = (row: Row): boolean => '_error' in row
 
 /** A failed row: the input row as it was, so it keeps its key columns, plus why and where from. */
-const errorRow = (row: Row, i: number, error: unknown): Row => ({
+export const errorRow = (row: Row, i: number, error: unknown): Row => ({
   ...row,
   _error: typeof error === 'string' ? error : JSON.stringify(error),
   _from: i + 1,

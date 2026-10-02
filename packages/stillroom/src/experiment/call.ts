@@ -1,0 +1,218 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { isObject } from '@tiniestfox/kit/json'
+import type { Row } from '../exhibit/table.ts'
+import { hashText } from './hash.ts'
+import { canonical, filler, requestFor, type CallRequest, type Filled } from './request.ts'
+import { errorRow, isErrorRow, StepFailed, type StepContext } from './steps.ts'
+
+/*
+ * The call step: one request per row, sent `parallel` at a time, with no script. Its table is
+ * its call log — one row per call, saying what was sent, what came back, whether the answer
+ * came from the response cache, and how long it took — so the step that parses the responses
+ * reads them like any other table, and the trace keeps every call.
+ *
+ * The response cache is the experiment's, shared by its takes, so a trial's paid calls are
+ * reused when the full take runs. It is keyed on what is actually sent: the method, the url,
+ * the body as canonical JSON, and the headers. A failure is never cached, so a later run
+ * sends it again.
+ *
+ * A secret reaches a request only through `{{env.X}}`, and nothing this step writes holds
+ * one. The request it logs is filled with the placeholder kept as written, and everything
+ * else it writes — a response, an error message, a cache entry, a log line — goes through
+ * `mask`, because a server can echo a key back and a failed fetch can quote its url.
+ */
+
+/** How long one attempt may take before it counts as a network failure and is retried. */
+const TIMEOUT = 5 * 60_000
+/** The longest wait between attempts, whatever a `Retry-After` asks for. */
+const MAX_WAIT = 60_000
+
+/** Every secret the request uses, as it would appear in text and in JSON, with what replaces it. */
+function masker(request: CallRequest, env: NodeJS.ProcessEnv): (text: string) => string {
+  const pairs = request.env
+    .flatMap((name) => {
+      const value = env[name]
+      if (value === undefined || value === '') return []
+      const kept = `{{env.${name}}}`
+      return [
+        { find: value, kept },
+        { find: JSON.stringify(value).slice(1, -1), kept },
+      ]
+    })
+    // Longest first, so a secret that contains another is masked whole.
+    .toSorted((a, b) => b.find.length - a.find.length)
+  return (text) => pairs.reduce((t, p) => t.split(p.find).join(p.kept), text)
+}
+
+/** A value with every secret masked, read back through JSON so a nested one is reached too. */
+const maskedValue = (mask: (text: string) => string, value: unknown): unknown =>
+  value === undefined ? undefined : JSON.parse(mask(JSON.stringify(value)))
+
+interface Cached {
+  readonly stored: string
+  readonly status: number
+  readonly response: unknown
+}
+
+/** The response cache: one file per request, named by the hash of what was sent. */
+class Responses {
+  readonly #dir: string
+  readonly #lifetime: number | null
+
+  constructor(dir: string, lifetime: number | null) {
+    this.#dir = dir
+    this.#lifetime = lifetime
+  }
+
+  static key(method: string, sent: Filled): string {
+    return hashText(
+      canonical([method, sent.url, sent.body ?? null, hashText(canonical(sent.headers))]),
+    )
+  }
+
+  get(key: string): Cached | null {
+    if (this.#lifetime === null) return null
+    const file = path.join(this.#dir, `${key}.json`)
+    if (!fs.existsSync(file)) return null
+    let value: unknown
+    try {
+      value = JSON.parse(fs.readFileSync(file, 'utf8'))
+    } catch {
+      return null
+    }
+    if (!isObject(value)) return null
+    const { stored, status, response } = value
+    if (typeof stored !== 'string' || typeof status !== 'number') return null
+    if (Date.now() - Date.parse(stored) > this.#lifetime) return null
+    return { stored, status, response }
+  }
+
+  /** Written whole and renamed into place, so two lanes or two runs never read half a file. */
+  put(key: string, entry: Cached & { readonly url: string; readonly body: unknown }): void {
+    if (this.#lifetime === null) return
+    fs.mkdirSync(this.#dir, { recursive: true })
+    const file = path.join(this.#dir, `${key}.json`)
+    const partial = path.join(this.#dir, `.${key}.${process.pid}.partial`)
+    fs.writeFileSync(partial, `${JSON.stringify(entry)}\n`)
+    fs.renameSync(partial, file)
+  }
+}
+
+/** What one send came to: an answer to log, or a failure, and whether it may succeed later. */
+type Sent =
+  | { readonly status: number; readonly response: unknown }
+  | { readonly failed: string; readonly again: boolean; readonly wait?: number }
+
+const responseOf = (text: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
+  }
+}
+
+async function send(method: string, sent: Filled, signal: AbortSignal): Promise<Sent> {
+  const headers = new Headers(sent.headers)
+  if (sent.body !== undefined && !headers.has('content-type')) {
+    headers.set('content-type', 'application/json')
+  }
+  try {
+    const res = await fetch(sent.url, {
+      method,
+      headers,
+      ...(sent.body === undefined ? {} : { body: JSON.stringify(sent.body) }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT)]),
+    })
+    const response = responseOf(await res.text())
+    if (res.ok) return { status: res.status, response }
+    const failed = `HTTP ${res.status}: ${JSON.stringify(response).slice(0, 500)}`
+    const again = res.status === 429 || res.status >= 500
+    const after = Number(res.headers.get('retry-after') ?? Number.NaN)
+    return Number.isFinite(after) && after >= 0
+      ? { failed, again, wait: after * 1000 }
+      : { failed, again }
+  } catch (err) {
+    const cause = err instanceof Error && err.cause instanceof Error ? `: ${err.cause.message}` : ''
+    return { failed: `${err instanceof Error ? err.message : String(err)}${cause}`, again: true }
+  }
+}
+
+/** Waits, or stops waiting when the run is stopped. */
+const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
+  wait(ms, undefined, { signal }).catch(() => undefined)
+
+export async function runCall(
+  ctx: StepContext,
+  request: CallRequest,
+  parallel: number,
+  rows: readonly Row[],
+): Promise<Row[]> {
+  // Refused before anything is sent: an unset key would otherwise fail every row the same way.
+  const unset = request.env.filter((name) => (ctx.env[name] ?? '') === '')
+  if (unset.length > 0) {
+    throw new StepFailed(`${unset.map((n) => `env.${n}`).join(', ')} is not set`)
+  }
+  const mask = masker(request, ctx.env)
+  const cache = new Responses(ctx.responses, request.lifetime)
+  // Error rows from earlier steps are never sent: they stay where they stood.
+  const out: Row[] = [...rows]
+  const todo = rows.flatMap((r, i) => (isErrorRow(r) ? [] : [i]))
+  let next = 0
+
+  const one = async (row: Row, i: number): Promise<Row> => {
+    const sending = requestFor(request, filler(row, ctx.env, true))
+    const written = requestFor(request, filler(row, ctx.env, false))
+    if (typeof sending === 'string') return errorRow(row, i, sending)
+    if (typeof written === 'string') return errorRow(row, i, written)
+    const logged = { _from: i + 1, url: written.url, body: written.body ?? null }
+    const began = performance.now()
+    const ms = (): number => Math.round(performance.now() - began)
+    const key = Responses.key(request.method, sending)
+    const hit = cache.get(key)
+    if (hit !== null) {
+      return { ...logged, status: hit.status, response: hit.response, cached: true, ms: ms() }
+    }
+    for (let attempt = 0; ; attempt++) {
+      // One call at a time per lane is the point: `parallel` is how many are in flight.
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      const result = await send(request.method, sending, ctx.signal)
+      if (ctx.stopped() !== null) return row
+      if ('status' in result) {
+        const response = maskedValue(mask, result.response)
+        cache.put(key, {
+          stored: new Date().toISOString(),
+          url: written.url,
+          body: written.body ?? null,
+          status: result.status,
+          response,
+        })
+        return { ...logged, status: result.status, response, cached: false, ms: ms() }
+      }
+      const failed = mask(result.failed)
+      if (!result.again || attempt >= request.retry) return errorRow(row, i, failed)
+      const pause = Math.min(result.wait ?? 1000 * 2 ** attempt, MAX_WAIT)
+      ctx.log(`row ${i + 1}: ${failed}; sending again in ${pause / 1000}s`)
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      await sleep(pause, ctx.signal)
+    }
+  }
+
+  const lane = async (): Promise<void> => {
+    for (let i = todo[next++]; i !== undefined; i = todo[next++]) {
+      const row = rows[i]
+      if (ctx.stopped() !== null || row === undefined) break
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      out[i] = await one(row, i)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(parallel, todo.length) }, lane))
+  const stopped = ctx.stopped()
+  if (stopped !== null) throw new StepFailed(`stopped by ${stopped}`)
+  // An error row is the input row as it was, which the agent's code wrote; mask it too.
+  return out.map((r) => {
+    const value = maskedValue(mask, r)
+    return isObject(value) ? value : r
+  })
+}

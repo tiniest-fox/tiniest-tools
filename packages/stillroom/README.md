@@ -10,7 +10,8 @@ folder the agent keeps, `.experiments/<name>/`, and one read-only page over it.
 - **The agent** writes the aim, the phases and a note for each attempt as files, starts
   each attempt with `stillroom take`, and describes its work as steps in the take's
   `pipeline.yaml`. `stillroom run` runs them: it reads and writes the tables, wires in
-  other takes' outputs, runs rows in parallel, keeps failed rows as error rows, re-runs only
+  other takes' outputs, runs rows in parallel, sends API calls from a request file and caches
+  their responses, keeps failed rows as error rows, re-runs only
   the steps whose code or inputs changed, and keeps every output with the run that made it.
 - **The person** runs `stillroom open <name>` and reads the Board (every phase and take),
   the Bench (one take: its note and runs, how its code works, its inputs, and its outputs

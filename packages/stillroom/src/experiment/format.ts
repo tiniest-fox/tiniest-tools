@@ -29,6 +29,12 @@ export const FILES = {
 } as const
 
 /**
+ * The experiment's response cache, shared by its takes. Hidden, so the loader, which reads
+ * only folders a name could address, never mistakes it for a phase.
+ */
+export const RESPONSES = '.responses'
+
+/**
  * What a take is made of that is not its code or inputs: `take` leaves these behind when
  * it copies a take forward, because each belongs to the attempt that wrote it.
  */

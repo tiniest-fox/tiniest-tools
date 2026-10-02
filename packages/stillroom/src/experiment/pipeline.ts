@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { formatOf } from '../exhibit/files.ts'
 import type { Format } from './model.ts'
 import { FILES, NAME } from './format.ts'
+import { readRequest, type CallRequest } from './request.ts'
 
 /*
  * A take's `pipeline.yaml`: the tables it reads, then the steps that make its exhibits. The
@@ -50,9 +51,18 @@ const mapStep = z.strictObject({
   cache,
 })
 
+/** `cache` here is the step's reuse; how long a response is kept is the request file's own `cache`. */
+const callStep = z.strictObject({
+  call: text,
+  reads: table,
+  writes: table,
+  parallel: z.number().int().positive().optional(),
+  cache,
+})
+
 /** The seed a sample step uses when it names none: fixed, so the same rows are picked every run. */
 const DEFAULT_SEED = 1
-/** How many workers a map step starts when it says nothing. */
+/** How many workers a map step starts, or calls a call step has in flight, when it says nothing. */
 const DEFAULT_PARALLEL = 4
 
 /** Where an input is read from: another take's exhibit, or a file in this take's `inputs/`. */
@@ -92,6 +102,16 @@ export type Step =
       readonly parallel: number
       readonly never: boolean
     }
+  | {
+      readonly kind: 'call'
+      readonly writes: string
+      readonly reads: readonly [string]
+      /** The request file as the step names it, under the take. */
+      readonly file: string
+      readonly request: CallRequest
+      readonly parallel: number
+      readonly never: boolean
+    }
 
 export interface Pipeline {
   readonly inputs: readonly Input[]
@@ -118,7 +138,7 @@ export function readPipeline(takeDir: string): ReadPipeline | null {
     const first = err instanceof Error ? (err.message.split('\n')[0] ?? '') : 'unreadable'
     return { pipeline: null, problems: [first] }
   }
-  return pipelineOf(value)
+  return pipelineOf(value, takeDir)
 }
 
 function issues(error: z.ZodError, prefix: string): string[] {
@@ -128,7 +148,7 @@ function issues(error: z.ZodError, prefix: string): string[] {
   })
 }
 
-export function pipelineOf(value: unknown): ReadPipeline {
+export function pipelineOf(value: unknown, takeDir: string): ReadPipeline {
   const file = pipelineFile.safeParse(value)
   if (!file.success) return { pipeline: null, problems: issues(file.error, '') }
   const problems: string[] = []
@@ -141,7 +161,7 @@ export function pipelineOf(value: unknown): ReadPipeline {
     return [input]
   })
   const steps = file.data.steps.flatMap((raw, i): Step[] => {
-    const step = stepOf(raw, `steps.${i}`)
+    const step = stepOf(raw, `steps.${i}`, takeDir)
     if (Array.isArray(step)) {
       problems.push(...step)
       return []
@@ -180,11 +200,26 @@ function inputOf(name: string, written: string): Input | string {
   }
 }
 
-function stepOf(raw: unknown, at: string): Step | string[] {
+function stepOf(raw: unknown, at: string, takeDir: string): Step | string[] {
   if (typeof raw !== 'object' || raw === null) return [`${at}: a step is a mapping`]
-  const kinds = ['sample', 'script', 'map'].filter((k) => k in raw)
+  const kinds = ['sample', 'script', 'map', 'call'].filter((k) => k in raw)
   if (kinds.length !== 1) {
-    return [`${at}: a step has exactly one of sample, script or map`]
+    return [`${at}: a step has exactly one of sample, script, map or call`]
+  }
+  if ('call' in raw) {
+    const s = callStep.safeParse(raw)
+    if (!s.success) return issues(s.error, at)
+    const request = readRequest(takeDir, s.data.call)
+    if (Array.isArray(request)) return request.map((p) => `${at}.call: ${p}`)
+    return {
+      kind: 'call',
+      writes: s.data.writes,
+      reads: [s.data.reads],
+      file: s.data.call,
+      request,
+      parallel: s.data.parallel ?? DEFAULT_PARALLEL,
+      never: s.data.cache === 'never',
+    }
   }
   if ('sample' in raw) {
     const s = sampleStep.safeParse(raw)

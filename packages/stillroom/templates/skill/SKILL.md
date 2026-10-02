@@ -8,8 +8,8 @@ description: Keep a data experiment in stillroom — a folder the agent writes a
 stillroom is where a data experiment lives while an agent runs it. You write the experiment
 as files under `.experiments/<name>/`, and each take's work as steps in its `pipeline.yaml`.
 `stillroom run` runs the steps and owns the plumbing around your code: reading and writing
-tables, other takes' outputs, running rows in parallel, failed rows, and re-running only what
-changed. It keeps every output with how it was made, so your scripts hold only the logic. The person runs `stillroom open <name>` and reads
+tables, other takes' outputs, running rows in parallel, API calls and their responses, failed
+rows, and re-running only what changed. It keeps every output with how it was made, so your scripts hold only the logic. The person runs `stillroom open <name>` and reads
 one page: what the experiment is for, every attempt in every phase, what each found, and
 every row of every CSV or JSONL output, through views you prepared.
 
@@ -31,12 +31,13 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | take of record | the take, on the full data, that a later phase reads. You mark it |
 | take note | what the take was for and what happened, in `note.md`. Written after the run |
 | pipeline | a take's `pipeline.yaml`: the tables it reads, then the steps that make its exhibits |
-| step | one entry in a pipeline: `sample`, `script` (a table at once) or `map` (row by row). Each writes one table |
+| step | one entry in a pipeline: `sample`, `script` (a table at once), `map` (row by row) or `call` (one request per row). Each writes one table |
 | run | one execution of a take's pipeline under `stillroom run`. A take may have several |
 | exhibit | a table a step wrote to the take's `exhibits/` |
 | input | a file in the take's `inputs/` that the code reads, such as a prompt template with `{{story}}` in it, or hand labels |
 | error row | a row a step could not make: the input row as it was, with `_error` saying why and `_from` saying which row |
-| call log | a JSONL exhibit, one line per model or API call: input, output, model, cost, time |
+| call log | a JSONL exhibit, one line per model or API call: what was sent, what came back, whether it was cached, the time. A `call` step's table is one |
+| response cache | the experiment's store of call responses, shared by its takes, so a repeated request is not sent again |
 | lens | a view over one exhibit you prepare: which rows, in what order, which columns |
 | how it works | how the take's code works, in `how.md`: an outline, and the lines of the real code that do it |
 | gold set | labels written by hand, in an exhibit, each saying which split it is in: `tune` (used to choose) or `holdout` (never used to choose) |
@@ -59,6 +60,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
         how.md            # how the code works
         lenses.yaml       # views over this take's exhibits
         inputs.yaml       # one line on each input
+        request.yaml      # a call step's request; any name, named by the step
         gold.yaml         # the gold set this take files, and its tables' joins to one
         inputs/           # what the code reads: one input per file
         …                 # your code, any layout
@@ -167,11 +169,62 @@ steps:
   not say — a database, an API, the clock, a file outside the take — is marked
   `cache: never`, or its first result is reused for ever. When such a step's output comes out
   the same, the steps after it are still reused.
+- **A `call` step** sends one request per row, `parallel` at a time (4 by default), from a
+  request file in the take, and needs no script. Its table is the call log, described below.
 - **`exhibits/` always matches the pipeline.** A run deletes every exhibit no step writes.
   When a step fails, nothing after it runs, and its exhibit and theirs are removed.
   `stillroom run` says how each step went — run, reused and from which run, or failed and
   why — and `runs/<n>/run.json` keeps it, with each input's hash and each table's row and
   error counts.
+
+## Calls
+
+A `call` step sends an HTTP request for each row it reads. Write no network code: a step
+before it prepares one row per call, and a step after it parses the responses.
+
+```yaml
+# pipeline.yaml
+  - call: request.yaml                         # a file in the take
+    reads: prepared
+    writes: calls
+    parallel: 8                                # calls in flight; 4 by default
+```
+
+```yaml
+# <take>/request.yaml
+url: https://api.example.com/v1/judge           # placeholders here are URL-encoded
+method: POST                                    # POST with a body, GET without, by default
+headers:
+  Authorization: Bearer {{env.JUDGE_KEY}}       # a secret comes only from the environment
+cache: 7d                                       # how long a response is kept: 30m, 12h, 1d (the default), or none
+retry: 2                                        # sends again after a 429, a 5xx or a network failure; 2 by default
+body:                                           # a YAML tree, sent as JSON
+  code: '{{a_code}}'                            # a whole value: the row's value as it is, quotes and all
+  pair: '{{pair.id}}'                           # a dotted path reaches into a nested value
+  questions: '{{questions}}'                    # an array or an object stays one
+  note: 'pair {{pair.id}} of {{total}}'         # inside a longer string: the value's text
+```
+
+- **Build the body as a tree, never as text.** A placeholder that is a whole value is
+  replaced by the row's value, so source code full of quotes cannot break the request. A row
+  without a value a placeholder names becomes an error row.
+- **Its table is the call log**: one row per call, with `_from`, the `url` and `body` sent,
+  the `status`, the `response` (parsed when it is JSON), `cached` and `ms`. Headers are never
+  written. A call that still fails after its retries, or that the server refuses with a
+  4xx, becomes an error row with the status in `_error`. Join the call log back to the rows
+  it was sent from on `_from`, their line number.
+- **Responses are cached for the experiment**, keyed on the method, the url, the body and the
+  headers, so a request already answered is not sent again, by any take in it: try an idea
+  on a sample, then run the full take and pay only for the new rows. A failure is never
+  cached. The cache is the hidden `.experiments/<experiment>/.responses/`; set `cache: none`
+  for a call whose answer must be fresh every time.
+- **Put every secret in the environment and name it as `{{env.NAME}}`.** stillroom refuses
+  to run the step when one is not set, and writes `{{env.NAME}}` in its place everywhere it
+  would appear: the call log, a response that echoes it, an error, a log line and the cache.
+  Never write a key into the request file or into a row.
+- **A call step is reused like any other step**: when the take's code, its entry and its
+  input are unchanged, no request is sent at all. Editing `request.yaml` is a change to the
+  take's code, and the response cache decides which requests are sent again.
 
 ## Lenses
 
@@ -318,13 +371,17 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
 - **Make every output the person should see a step's table.** A step writes only to stdout;
   `exhibits/` holds one table per step and nothing else.
 - **Mark `cache: never` on every step that reads something its inputs do not name.** A step
-  that queries a database or an API without it reuses its first answer on every later run.
+  that queries a database, or calls an API from a script, without it reuses its first answer
+  on every later run. A `call` step needs it only when its answer can change; then set the
+  request file's `cache` too.
 - **Mark the take of record** in `phase.yaml` once a take on the full data is the one later
   phases build on, and point the next phase's inputs at it. Nothing orders or re-runs phases
   for you; the record of what was read is the point. When `check` says an input is not of
   record or has changed, start a new take that reads the current one.
-- **Log model and API calls as a call log**: a step's table with one row per call and at
-  least its input, output, model, cost and time.
+- **Send model and API calls with a `call` step**, never with `fetch` in a script: it
+  retries, caches, logs every call and keeps secrets out of what it writes. When a call
+  cannot be one, log it as a call log yourself, with at least its input, output, model, cost
+  and time.
 - **Put every input in `inputs/`**, such as a prompt template, so a take's inputs are
   copied forward and visible beside its code.
 - **Write a `how.md` for every take you run**, and update it whenever you change the code.

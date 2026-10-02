@@ -6,9 +6,17 @@ import { UsageError } from '@tiniestfox/kit/errors'
 import { git } from '@tiniestfox/kit/git'
 import { pathIn } from '../exhibit/files.ts'
 import { recordsOf, type Row } from '../exhibit/table.ts'
-import { FILES, runFile, type RunFile, type StepRecord, type TakeAddress } from './format.ts'
+import {
+  FILES,
+  RESPONSES,
+  runFile,
+  type RunFile,
+  type StepRecord,
+  type TakeAddress,
+} from './format.ts'
 import { codeHash, hashFile, hashText } from './hash.ts'
 import type { Format } from './model.ts'
+import { runCall } from './call.ts'
 import { exhibitOf, readPipeline, type Pipeline, type Step } from './pipeline.ts'
 import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 import { isErrorRow, runMap, runScript, sampleRows, StepFailed, type StepContext } from './steps.ts'
@@ -173,6 +181,9 @@ async function execute(
   }
   if (step.kind === 'map') {
     return { rows: await runMap(ctx, step.command, step.parallel, read(step.reads[0])) }
+  }
+  if (step.kind === 'call') {
+    return { rows: await runCall(ctx, step.request, step.parallel, read(step.reads[0])) }
   }
   const inputs = Object.fromEntries(
     step.reads.map((name) => {
@@ -363,8 +374,10 @@ export async function runTake(options: RunOptions): Promise<RunResult> {
   // An object rather than a `let`: a signal sets it from a handler, which narrowing cannot see.
   const state: { stopped: string | null } = { stopped: null }
   const stopped = (): string | null => state.stopped
+  const abort = new AbortController()
   const forward = (signal: NodeJS.Signals): void => {
     state.stopped ??= signal
+    abort.abort()
     for (const child of children) if (child.exitCode === null) child.kill(signal)
   }
   process.on('SIGINT', forward)
@@ -379,6 +392,8 @@ export async function runTake(options: RunOptions): Promise<RunResult> {
       env,
       children,
       stopped,
+      signal: abort.signal,
+      responses: path.join(experimentsDir(root), at.experiment, RESPONSES),
       log: (line) => {
         const text = `${step.writes}: ${line}\n`
         err.write(text)
