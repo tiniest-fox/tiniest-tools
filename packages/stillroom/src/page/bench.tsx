@@ -457,7 +457,7 @@ function Details({
           {take.scopeNote === null ? '' : ` · ${take.scopeNote}`}
         </span>
         <button type="button" className="sr-btn sr-fold" title="Fold details" onClick={onFold}>
-          <Icon name="collapse" size={14} />
+          <Icon name="fold" size={15} />
         </button>
       </div>
       <Section id="verdict" name="Verdict">
@@ -503,7 +503,7 @@ function FoldedDetails({ take, onOpen }: { take: TakeView; onOpen: (at: string |
         title="Open details"
         onClick={() => onOpen(null)}
       >
-        <Icon name="dock" size={15} />
+        <Icon name="unfold" size={15} />
       </button>
       {sectionsOf(take).map((s) => (
         <button
