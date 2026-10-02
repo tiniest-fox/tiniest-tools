@@ -5,6 +5,8 @@ import type { ClaimKind } from '../record/schema.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type {
   BodyBlock,
+  CompareAnswer,
+  CompareView,
   DataView,
   Drawn,
   FileChange,
@@ -37,6 +39,7 @@ import {
   previewTiles,
   lensPasses,
   rowsHeading,
+  sameWords,
   stageWhere,
 } from './model.ts'
 import type { PayloadDiff } from './payload.ts'
@@ -310,6 +313,7 @@ function renderBlock(b: BodyBlock, md: Refs): string[] {
   if (b.kind === 'cases') return renderCases(b, md)
   if (b.kind === 'sketch') return renderSketch(b, md)
   if (b.kind === 'data') return renderData(b.data, md)
+  if (b.kind === 'compare') return renderCompare(b.compare, md)
   return renderFigure(b.figure, b.shown, md)
 }
 
@@ -350,6 +354,38 @@ function renderCases(b: Extract<BodyBlock, { kind: 'cases' }>, md: Refs): string
       `  case ${i + 1} · ${c.name}`,
       ...c.blocks.flatMap((t) => nested(textLines(t, 'Text', md), '    ')),
     ]),
+  ]
+}
+
+const MARK = { yes: '✓ ', no: '✕ ', mixed: '◐ ' } as const
+
+/**
+ * A comparison as the page draws it: each aspect with every option's answer, the left
+ * option's first, then what they share, then the lines under the figure. The page faces
+ * the left option with one other at a time when there are lenses; `read` prints them all,
+ * and says which lens opens.
+ */
+function renderCompare(c: CompareView, md: Refs): string[] {
+  const facing = c.decision
+    ? `a decision: ${c.left}, chosen, against ${count(c.others.length, 'option')} set aside`
+    : `${count(c.others.length + 1, 'peer')}, ${c.left} on the left`
+  const answer = (a: CompareAnswer): string[] => {
+    const mark = a.mark === null ? '' : MARK[a.mark]
+    const lead = `    ${a.option} · ${mark}${a.verdict}${a.fails ? ' · set aside on this' : ''}`
+    return a.explanation === null ? [lead] : [lead, ...hung('      ', md(a.explanation))]
+  }
+  return [
+    ['Compare', ...(c.heading === null ? [] : [c.heading]), facing].join(' · '),
+    ...(c.lenses.length === 0 ? [] : [`  lenses: ${c.lenses.join(' · ')}, the first open`]),
+    ...c.rows.flatMap((r) => [`  ${r.name}`, ...[r.left, ...r.others].flatMap(answer)]),
+    ...c.shared.flatMap((s) => [
+      `  ${s.name} · ${sameWords(c)}`,
+      ...hung('      ', md(s.explanation)),
+    ]),
+    ...c.others.flatMap((o) =>
+      o.because === null ? [] : hung(`  set aside because, facing ${o.name}: `, md(o.because)),
+    ),
+    ...(c.cost === null ? [] : hung('  cost: ', md(c.cost))),
   ]
 }
 

@@ -1,7 +1,16 @@
 import type { ReactNode } from 'react'
 import type { Figure } from '../record/schema.ts'
 import { stepLetters } from '../view/letters.ts'
-import type { CodeBar, FlowView, Picture, Preview, Step, WalkView } from '../view/model.ts'
+import type {
+  CodeBar,
+  CompareRow,
+  FlowView,
+  Picture,
+  Preview,
+  Step,
+  WalkView,
+} from '../view/model.ts'
+import { compareView } from '../view/model.ts'
 import type { Run, ShownText } from '../view/whitespace.ts'
 import { layoutMap } from './map.ts'
 
@@ -11,7 +20,8 @@ import { layoutMap } from './map.ts'
  * hops, loops and spans; a table's headings and every cell's length; a before-after's two
  * texts; code as a bar per file. Shift, excerpt and image, which the round never drew, are
  * drawn from their own content too: panes as a before-after's, and an image shrunk. A
- * gallery is its first shot, shrunk as an image is.
+ * gallery is its first shot, shrunk as an image is. A comparison is drawn by the table's
+ * rule: its grey label column, the line down its middle, and each verdict a bar against it.
  *
  * A part carries up to six letters in 7px mono wherever its box can hold them, and none
  * where it cannot, so the tiles are usually unlettered. A thumbnail carries `data-thumb`
@@ -625,6 +635,7 @@ function FigureThumb({
 }) {
   const pad = 4
   if (figure.type === 'table') return <TableThumb figure={figure} w={w} h={h} />
+  if (figure.type === 'compare') return <CompareThumb figure={figure} w={w} h={h} />
   if (figure.type === 'excerpt' || figure.type === 'cases' || figure.type === 'sketch') {
     // A diff is drawn as its after, and cases as the first case's first text: a tile has room for one.
     const text = shown?.[0]
@@ -796,6 +807,199 @@ function TableThumb({
                 className="stroke-rule"
               />
             )}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+const MARK_FILL = { yes: 'fill-added', no: 'fill-removed', mixed: 'fill-muted' } as const
+
+/** The geometry every row of a comparison's thumbnail shares. */
+interface CompareGrid {
+  readonly pad: number
+  readonly w: number
+  readonly label: number
+  readonly mid: number
+  readonly half: number
+  readonly rh: number
+  /** How long the longest verdict is, which takes most of a half. */
+  readonly longest: number
+}
+
+/** A bar for a name or a verdict, a third of the way down its row. */
+function Bar({
+  x,
+  y,
+  width,
+  g,
+  ink,
+}: {
+  x: number
+  y: number
+  width: number
+  g: CompareGrid
+  ink: string
+}) {
+  return (
+    <rect
+      x={x}
+      y={y + g.rh * 0.35}
+      width={width}
+      height={Math.max(0.8, Math.min(2, g.rh * 0.3))}
+      className={ink}
+    />
+  )
+}
+
+/** One aspect: its name, then the left verdict ending at the line and the right one starting there. */
+function CompareThumbRow({ row, y, g }: { row: CompareRow; y: number; g: CompareGrid }) {
+  const sq = Math.min(4, g.rh * 0.5)
+  const length = (v: string): number =>
+    Math.max(3, (Math.min(v.length, g.longest) / g.longest) * g.half * 0.8)
+  const lw = length(row.left.verdict)
+  const right = row.others.at(0)
+  return (
+    <g>
+      {right?.fails === true && (
+        <rect
+          x={g.mid + 1}
+          y={y + 0.5}
+          width={g.half + 4}
+          height={g.rh - 1}
+          className="fill-removed-bg"
+        />
+      )}
+      <Bar
+        x={g.pad + 3}
+        y={y}
+        width={Math.min(g.label - 6, row.name.length * 1.2 + 4)}
+        g={g}
+        ink="fill-ink/60"
+      />
+      <Bar
+        x={g.mid - 3 - lw - (row.left.mark === null ? 0 : sq + 2)}
+        y={y}
+        width={lw}
+        g={g}
+        ink="fill-ink/70"
+      />
+      {row.left.mark !== null && (
+        <rect
+          x={g.mid - 3 - sq}
+          y={y + (g.rh - sq) / 2}
+          width={sq}
+          height={sq}
+          className={MARK_FILL[row.left.mark]}
+        />
+      )}
+      {right !== undefined && (
+        <Bar
+          x={g.mid + 3 + (right.mark === null ? 0 : sq + 2)}
+          y={y}
+          width={length(right.verdict)}
+          g={g}
+          ink="fill-ink/70"
+        />
+      )}
+      {right !== undefined && right.mark !== null && (
+        <rect
+          x={g.mid + 3}
+          y={y + (g.rh - sq) / 2}
+          width={sq}
+          height={sq}
+          className={MARK_FILL[right.mark]}
+        />
+      )}
+      <line
+        x1={g.pad}
+        x2={g.w - g.pad}
+        y1={y + g.rh}
+        y2={y + g.rh}
+        strokeWidth={0.5}
+        className="stroke-rule"
+      />
+    </g>
+  )
+}
+
+/**
+ * A comparison as its figure opens: the label column on `raised`, the left option's
+ * verdicts as bars ending at the line and the first lens's starting from it, a mark a
+ * square beside its bar, a red tint behind a cell an option was set aside on, and each
+ * shared row one bar across the middle. Every row is drawn, thinned to fit.
+ */
+function CompareThumb({
+  figure,
+  w,
+  h,
+}: {
+  figure: Extract<Figure, { type: 'compare' }>
+  w: number
+  h: number
+}) {
+  const c = compareView(figure)
+  const pad = 4
+  const label = Math.round((w - 2 * pad) * 0.26)
+  const n = c.rows.length + c.shared.length
+  const headH = 5
+  const rh = Math.min(9, (h - 2 * pad - headH - 2) / Math.max(1, n))
+  const verdicts = c.rows.flatMap((r) => [r.left, ...r.others]).map((a) => a.verdict.length)
+  const g: CompareGrid = {
+    pad,
+    w,
+    label,
+    mid: pad + label + (w - 2 * pad - label) / 2,
+    half: (w - 2 * pad - label) / 2 - 6,
+    rh,
+    longest: Math.max(1, ...verdicts),
+  }
+  const top = pad + headH + 2
+  const used = headH + 2 + n * rh
+  return (
+    <g transform={`translate(0 ${Math.max(0, (h - 2 * pad - used) / 2)})`}>
+      <rect x={pad} y={pad} width={label} height={used} className="fill-raised" />
+      <line
+        x1={pad + label}
+        x2={w - pad}
+        y1={top - 1}
+        y2={top - 1}
+        strokeWidth={1}
+        className="stroke-rule-strong"
+      />
+      <line
+        x1={g.mid}
+        x2={g.mid}
+        y1={pad}
+        y2={top + c.rows.length * rh}
+        strokeWidth={1}
+        className="stroke-rule-strong"
+      />
+      {c.rows.map((row, i) => (
+        <CompareThumbRow key={row.name} row={row} y={top + i * rh} g={g} />
+      ))}
+      {c.shared.map((s, i) => {
+        const y = top + (c.rows.length + i) * rh
+        const sw = Math.min(g.half, s.explanation.length * 0.8 + 6)
+        return (
+          <g key={s.name}>
+            <Bar
+              x={pad + 3}
+              y={y}
+              width={Math.min(label - 6, s.name.length * 1.2 + 4)}
+              g={g}
+              ink="fill-ink/60"
+            />
+            <Bar x={g.mid - sw / 2} y={y} width={sw} g={g} ink="fill-rule-strong" />
+            <line
+              x1={pad}
+              x2={w - pad}
+              y1={y + rh}
+              y2={y + rh}
+              strokeWidth={0.5}
+              className="stroke-rule"
+            />
           </g>
         )
       })}
