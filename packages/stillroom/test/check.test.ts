@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import path from 'node:path'
 import { it } from 'node:test'
 import { checkExperiment } from '../src/experiment/check.ts'
-import { EXPERIMENT, GOLD, repoWith } from './support.ts'
+import { runTake } from '../src/experiment/run.ts'
+import { EXPERIMENT, GOLD, repoWith, sink } from './support.ts'
 
 const check = (files: Record<string, string>) => {
   const root = repoWith(files)
@@ -108,6 +110,117 @@ it('refuses a gold.yaml with a key and no exhibit', () => {
         'warning',
         'stories.csv: label/gold-1 files no gold set (its gold.yaml has no files and key)',
       ],
+    ],
+  )
+})
+
+/** A take in `score` whose pipeline reads take-1's stories, and writes how many there were. */
+const PIPED = {
+  ...EXPERIMENT,
+  'mite/score/take-1/take.yaml': 'label: count\n',
+  'mite/score/take-1/note.md': 'Counted.\n',
+  'mite/score/take-1/pipeline.yaml': `inputs:
+  stories: label/take-1/stories.csv
+steps:
+  - script: "cat >/dev/null; echo '{\\"n\\": 1}'"
+    reads: stories
+    writes: count
+`,
+}
+
+it('derives a pipeline take’s reads, and warns when what it read is not of record or has changed', async () => {
+  const root = repoWith(PIPED)
+  const dir = path.join(root, '.experiments/mite')
+  const at = { experiment: 'mite', phase: 'score', take: 'take-1' }
+  await runTake({ root, at, stdout: sink().stream, stderr: sink().stream })
+  const fresh = checkExperiment(dir, 'mite')
+  assert.deepEqual(fresh.problems, [])
+  const take = () => checkExperiment(dir, 'mite').view.phases.at(1)?.takes.at(0)
+  assert.deepEqual(take()?.reads, ['label/take-1'])
+
+  fs.appendFileSync(path.join(dir, 'label/take-1/exhibits/stories.csv'), 'rest,0,\n')
+  fs.mkdirSync(path.join(dir, 'label/take-2'))
+  fs.writeFileSync(path.join(dir, 'label/take-2/take.yaml'), 'label: second labels\n')
+  fs.writeFileSync(path.join(dir, 'label/phase.yaml'), 'title: Label stories\nrecord: take-2\n')
+  const { problems } = checkExperiment(dir, 'mite')
+  assert.deepEqual(
+    problems.map((p) => [p.level, p.where, p.message]),
+    [
+      [
+        'warning',
+        'mite/score/take-1/pipeline.yaml',
+        "inputs.stories: reads label/take-1, and label's take of record is take-2",
+      ],
+      [
+        'warning',
+        'mite/score/take-1/pipeline.yaml',
+        'inputs.stories: label/take-1/stories.csv changed after run 1 read it',
+      ],
+    ],
+  )
+  assert.deepEqual(
+    take()?.stale.map((s) => [s.read, s.why]),
+    [
+      ['label/take-1', 'not of record'],
+      ['label/take-1', 'changed'],
+    ],
+  )
+})
+
+it('refuses reads and scope written by hand in a pipeline take, and a pipeline that does not wire up', () => {
+  const { problems } = check({
+    ...PIPED,
+    'mite/score/take-1/take.yaml': 'label: count\nscope: trial\nreads: [label/take-1]\n',
+    'mite/score/take-1/pipeline.yaml': `inputs:
+  stories: label/take-1/notes.txt
+steps:
+  - map: x
+    reads: later
+    writes: first
+  - script: y
+    writes: later
+    cache: always
+  - sample: first
+    writes: first
+`,
+  })
+  assert.deepEqual(
+    problems.map((p) => [p.where, p.message]),
+    [
+      ['mite/score/take-1/pipeline.yaml', 'inputs.stories: an input is a CSV or JSONL table'],
+      ['mite/score/take-1/pipeline.yaml', 'steps.1.cache: cache is never, or left out'],
+      [
+        'mite/score/take-1/pipeline.yaml',
+        'steps.2.limit: Invalid input: expected number, received undefined',
+      ],
+      [
+        'mite/score/take-1/take.yaml',
+        'reads: a take with a pipeline.yaml has it worked out from the pipeline; remove it',
+      ],
+      [
+        'mite/score/take-1/take.yaml',
+        'scope: a take with a pipeline.yaml has it worked out from the pipeline; remove it',
+      ],
+    ],
+  )
+})
+
+it('refuses a step that reads a table no earlier step writes, and a name written twice', () => {
+  const { problems } = check({
+    ...PIPED,
+    'mite/score/take-1/pipeline.yaml': `inputs:
+  stories: label/take-1/stories.csv
+steps:
+  - {map: x, reads: later, writes: first}
+  - {script: y, writes: later}
+  - {sample: first, limit: 2, writes: stories}
+`,
+  })
+  assert.deepEqual(
+    problems.map((p) => p.message),
+    [
+      'steps.0: reads later, which a later step writes',
+      'steps.2: writes stories, a name already taken',
     ],
   )
 })

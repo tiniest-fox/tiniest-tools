@@ -7,7 +7,7 @@ import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 
 /*
  * `take` scaffolds an attempt: a new folder in a phase, holding a copy of the source take's
- * code, inputs, lenses, `how.md` and `gold.yaml`, and a fresh `take.yaml`. What belongs to the attempt that wrote
+ * code, `pipeline.yaml`, inputs, lenses, `how.md` and `gold.yaml`, and a fresh `take.yaml`. What belongs to the attempt that wrote
  * it — its note, its exhibits, its runs — is left behind, so a new take starts with nothing
  * it did not do. The agent then edits the copy and runs it.
  */
@@ -72,15 +72,13 @@ function copyForward(from: string, to: string, rel = ''): string[] {
   })
 }
 
-function takeYaml(at: TakeAddress, trial: boolean, from: string | null, now: Date): string {
+/** Only what a pipeline cannot say: what it reads, and on how much, come from `pipeline.yaml`. */
+function takeYaml(at: TakeAddress, from: string | null, now: Date): string {
   return [
     `label: ${at.take}`,
     `created: ${now.toISOString()}`,
-    `scope: ${trial ? 'trial' : 'full'}`,
-    '# scope-note: what it ran on, e.g. "60 of 2,431 stories"',
-    from === null
-      ? '# reads: [<phase>/<take>]   # the takes of record it read'
-      : `# copied from ${from}`,
+    `# reads, scope and scope-note come from ${FILES.pipeline}`,
+    ...(from === null ? [] : [`# copied from ${from}`]),
     '',
   ].join('\n')
 }
@@ -88,7 +86,7 @@ function takeYaml(at: TakeAddress, trial: boolean, from: string | null, now: Dat
 export function scaffoldTake(
   root: string,
   at: TakeAddress,
-  options: { readonly from?: string | undefined; readonly trial: boolean; readonly now?: Date },
+  options: { readonly from?: string | undefined; readonly now?: Date },
 ): Scaffolded {
   const expDir = path.join(experimentsDir(root), at.experiment)
   const dir = path.join(expDir, at.phase, at.take)
@@ -98,9 +96,6 @@ export function scaffoldTake(
   ensureIgnored(root)
   fs.mkdirSync(dir, { recursive: true })
   const copied = from === null ? [] : copyForward(path.join(expDir, from), dir)
-  fs.writeFileSync(
-    path.join(dir, FILES.take),
-    takeYaml(at, options.trial, from, options.now ?? new Date()),
-  )
+  fs.writeFileSync(path.join(dir, FILES.take), takeYaml(at, from, options.now ?? new Date()))
   return { dir, from, copied }
 }

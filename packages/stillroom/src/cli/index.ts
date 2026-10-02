@@ -13,9 +13,9 @@ export const STILLROOM: Tool = {
       run: take,
       forms: [
         {
-          usage: 'take <experiment>/<phase>/<take> [--from <take>] [--trial]',
+          usage: 'take <experiment>/<phase>/<take> [--from <take>]',
           says: [
-            "scaffold a take: copy the source take's code, inputs, lenses, how.md and gold.yaml, leave its note, exhibits and runs behind, and write a fresh take.yaml. The source is the phase's newest take unless --from names one (<take>, or <phase>/<take>); --trial marks it a trial on a subset",
+            "scaffold a take: copy the source take's code, pipeline.yaml, inputs, lenses, how.md and gold.yaml, leave its note, exhibits and runs behind, and write a fresh take.yaml. The source is the phase's newest take unless --from names one (<take>, or <phase>/<take>)",
           ],
         },
       ],
@@ -24,9 +24,9 @@ export const STILLROOM: Tool = {
       run,
       forms: [
         {
-          usage: 'run <experiment>/<phase>/<take> -- <command…>',
+          usage: 'run <experiment>/<phase>/<take>',
           says: [
-            "empty the take's exhibits/, run the command from the repository root with STILLROOM_TAKE, STILLROOM_INPUTS and STILLROOM_EXHIBITS set, pass its output through, and keep the run in runs/<n>/: command, commit, dirty, timing, exit, stdout, stderr. Exits as the command did",
+            "run the take's pipeline.yaml: each step whose code, config or input contents changed runs, from the repository root with STILLROOM_TAKE set, and every other step reuses its exhibit. Keeps the run in runs/<n>/: commit, dirty, timing, input hashes, each step's outcome, and the steps' stderr. Exits non-zero when a step failed",
           ],
         },
       ],

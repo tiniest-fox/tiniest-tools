@@ -6,8 +6,10 @@ description: Keep a data experiment in stillroom — a folder the agent writes a
 # stillroom
 
 stillroom is where a data experiment lives while an agent runs it. You write the experiment
-as files under `.experiments/<name>/` and run your own code through `stillroom run`, which
-keeps every output with how it was made. The person runs `stillroom open <name>` and reads
+as files under `.experiments/<name>/`, and each take's work as steps in its `pipeline.yaml`.
+`stillroom run` runs the steps and owns the plumbing around your code: reading and writing
+tables, other takes' outputs, running rows in parallel, failed rows, and re-running only what
+changed. It keeps every output with how it was made, so your scripts hold only the logic. The person runs `stillroom open <name>` and reads
 one page: what the experiment is for, every attempt in every phase, what each found, and
 every row of every CSV or JSONL output, through views you prepared.
 
@@ -25,12 +27,15 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | aim | what the experiment is for, in `aim.md`. Rarely changed |
 | phase | a top-level part you choose: a pipeline step, a question, a page covered |
 | take | one attempt within a phase: a folder with its code, inputs, lenses and runs |
-| trial | a take on a subset, run to test an idea (`--trial`) |
+| trial | a take on a subset, run to test an idea: its pipeline has a `sample` step |
 | take of record | the take, on the full data, that a later phase reads. You mark it |
 | take note | what the take was for and what happened, in `note.md`. Written after the run |
-| run | one execution under `stillroom run`. A take may have several |
-| exhibit | a file the latest run left in the take's `exhibits/` |
+| pipeline | a take's `pipeline.yaml`: the tables it reads, then the steps that make its exhibits |
+| step | one entry in a pipeline: `sample`, `script` (a table at once) or `map` (row by row). Each writes one table |
+| run | one execution of a take's pipeline under `stillroom run`. A take may have several |
+| exhibit | a table a step wrote to the take's `exhibits/` |
 | input | a file in the take's `inputs/` that the code reads, such as a prompt template with `{{story}}` in it, or hand labels |
+| error row | a row a step could not make: the input row as it was, with `_error` saying why and `_from` saying which row |
 | call log | a JSONL exhibit, one line per model or API call: input, output, model, cost, time |
 | lens | a view over one exhibit you prepare: which rows, in what order, which columns |
 | how it works | how the take's code works, in `how.md`: an outline, and the lines of the real code that do it |
@@ -48,7 +53,8 @@ Use these words, with these meanings, when you talk to the person and in what yo
     <phase>/
       phase.yaml          # title, purpose, record | no-record-because
       <take>/
-        take.yaml         # label, created, scope, scope-note, reads
+        take.yaml         # label, created
+        pipeline.yaml     # inputs, then steps
         note.md           # the take note
         how.md            # how the code works
         lenses.yaml       # views over this take's exhibits
@@ -56,14 +62,14 @@ Use these words, with these meanings, when you talk to the person and in what yo
         gold.yaml         # the gold set this take files, and its tables' joins to one
         inputs/           # what the code reads: one input per file
         …                 # your code, any layout
-        exhibits/         # what the latest run left: one exhibit per file
+        exhibits/         # one <table>.jsonl for each step, written by `run`
         runs/<n>/         # written by `run`: run.json, stdout.log, stderr.log
 ```
 
 Names of experiments, phases and takes are one path segment: letters, digits, `.`, `_`, `-`.
 
 You write `experiment.yaml`, `aim.md`, `glossary.yaml`, each `phase.yaml`, and each take's
-`note.md`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml` by hand. `stillroom take` writes `take.yaml`; `stillroom run` writes
+`pipeline.yaml`, `note.md`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml` by hand. `stillroom take` writes `take.yaml`; `stillroom run` writes
 `runs/`. Every YAML file is strict: a key not listed here is refused by name.
 
 ```yaml
@@ -82,13 +88,14 @@ record: take-3                       # the take of record, once there is one
 ```
 
 ```yaml
-# <phase>/<take>/take.yaml — `take` writes it; you may fill in the rest
+# <phase>/<take>/take.yaml — `take` writes it; you may change the label
 label: embeddings, threshold 0.82
 created: 2026-10-01T09:12:00.000Z
-scope: full                          # or trial
-scope-note: 60 of 2,431 stories      # what it ran on
-reads: [cluster/take-3]              # <phase>/<take>: the takes of record it read
 ```
+
+What a take reads and what it ran on come from its pipeline: the takes its inputs name, and
+how many rows its `sample` steps kept. Writing `reads`, `scope` or `scope-note` by hand in a
+take with a pipeline is refused. A take from before pipelines keeps its own.
 
 ```yaml
 # glossary.yaml
@@ -97,6 +104,70 @@ reads: [cluster/take-3]              # <phase>/<take>: the takes of record it re
   definition: a group of headlines about one event
   not: headline                      # what it is easily confused with
 ```
+
+## Pipelines
+
+A take's work is a list of steps in `pipeline.yaml`. Each step reads tables by name and
+writes one table, `exhibits/<writes>.jsonl`. Every intermediate table is kept, so the person
+can follow a row from the first step to the last.
+
+```yaml
+# <phase>/<take>/pipeline.yaml
+inputs:
+  pairs: candidates/take-2/candidates.jsonl   # <phase>/<take>/<exhibit>: one exact take's exhibit
+  labels: inputs/labels.csv                   # or a file in this take's inputs/
+steps:
+  - sample: pairs                              # built in: the same rows on every run
+    limit: 50
+    order: random                              # or first; random is the default
+    seed: 7                                    # optional; a fixed default otherwise
+    writes: picked
+  - script: node $STILLROOM_TAKE/gold.mjs      # a table step: one process
+    reads: [picked, labels]
+    writes: gold
+  - map: python $STILLROOM_TAKE/judge.py       # a row step: long-lived workers
+    reads: gold
+    writes: judgments
+    parallel: 4                                # workers at once; 4 by default
+    cache: never                               # only for a step that reads something undeclared
+```
+
+- **An input names one exact take**, never "the phase's take of record", so a run always
+  reads what it says it read. `check` warns, and the page marks the read, when that take is
+  no longer its phase's take of record or its contents changed after your latest run read
+  them. Nothing re-runs on its own: copy the take forward and point it at the new one.
+- **Every table stillroom writes is JSONL.** CSV is read only as an input, such as hand
+  labels from a spreadsheet, and every cell arrives as a string: convert it in your code.
+- **A command runs through `sh -c` from the repository root**, with `STILLROOM_TAKE` set to
+  the take's folder and `PYTHONUNBUFFERED=1`. Data goes on stdout and logs on stderr.
+  stillroom keeps every step's stderr in `runs/<n>/stderr.log`, each line prefixed by the
+  step's table name. A line on stdout that is not what the step owes fails the step with the
+  line quoted, so send every log line to stderr, and keep a runner's boot warnings off stdout.
+- **A `script` step** receives `{"inputs": {"<name>": {"path", "rows", "errors"}}}` as JSON on
+  stdin and prints its table as JSONL on stdout, one object per line. A step with no `reads`
+  is a source: it gets `{"inputs": {}}`. `rows` never holds an error row; those arrive in
+  `errors`, and stillroom appends them to the step's table for you, so a join or a count
+  cannot miscount by forgetting them.
+- **A `map` step** starts `parallel` workers. A worker reads one JSON row per line on stdin
+  and answers each with exactly one line on stdout, flushed: an array of rows (`[]` drops the
+  row, several expand it), or `{"_error": "why"}`. It gets the next row only once it has
+  answered, so keep it simple: read a line, answer it, repeat until stdin ends. stillroom
+  writes the table in input order whichever worker finished first, and tags each row with
+  `_from`, the input row's number. A row that crashes its worker becomes an error row and a
+  new worker starts; workers crashing three times in a row with no answer between them fail
+  the step. Error rows from earlier steps are never sent to a worker: they pass through.
+- **A step is reused when nothing it depends on changed**: all of the take's code (every file
+  but stillroom's own, `inputs/` included), the step's own entry in the pipeline, and the
+  contents of the tables it reads. Change any file of code and every step runs again; change
+  one step's entry and only it and what reads it do. A step that reads anything its inputs do
+  not say — a database, an API, the clock, a file outside the take — is marked
+  `cache: never`, or its first result is reused for ever. When such a step's output comes out
+  the same, the steps after it are still reused.
+- **`exhibits/` always matches the pipeline.** A run deletes every exhibit no step writes.
+  When a step fails, nothing after it runs, and its exhibit and theirs are removed.
+  `stillroom run` says how each step went — run, reused and from which run, or failed and
+  why — and `runs/<n>/run.json` keeps it, with each input's hash and each table's row and
+  error counts.
 
 ## Lenses
 
@@ -138,8 +209,9 @@ questions.json: The three questions, sent with every call as `questions`.
 labels.csv: The hand labels, one row per pair, with its split and why.
 ```
 
-The code reads them through `STILLROOM_INPUTS`. Nothing is copied into the take note: the
-page shows the inputs beside the code.
+A table the pipeline reads is named in its `inputs`; anything else, such as a prompt
+template, your code reads from `$STILLROOM_TAKE/inputs/`. Nothing is copied into the take
+note: the page shows the inputs beside the code.
 
 ## How it works
 
@@ -201,33 +273,32 @@ When `stillroom` is not on PATH, do not install it yourself: ask the person to r
 `./scripts/install.sh <a directory on PATH>` from `packages/stillroom` in a tiniestfox
 checkout, which puts one `stillroom` command on the machine for every repository.
 
-- `stillroom take <experiment>/<phase>/<take> [--from <take>] [--trial]` — start a take. It
-  copies the phase's newest take (or `--from`, a take in this phase or `<phase>/<take>`):
-  code, `inputs/`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml`, never the note,
-  exhibits or runs. The first take of a
-  phase starts empty.
-- `stillroom run <experiment>/<phase>/<take> -- <command…>` — run your code. It empties
-  `exhibits/`, runs the command **from the repository root**, passes its output through,
-  and records the command, commit, dirty flag, timing, exit and output in `runs/<n>/`. It
-  exits as the command did.
+- `stillroom take <experiment>/<phase>/<take> [--from <take>]` — start a take. It copies the
+  phase's newest take (or `--from`, a take in this phase or `<phase>/<take>`): code,
+  `pipeline.yaml`, `inputs/`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml`, never
+  the note, exhibits or runs. The first take of a phase starts empty: write its
+  `pipeline.yaml`. For a trial, add a `sample` step.
+- `stillroom run <experiment>/<phase>/<take>` — run the take's pipeline. Steps whose code,
+  entry or inputs changed run; the rest are reused. It records the commit, dirty flag,
+  timing and every step's outcome in `runs/<n>/`, and exits non-zero when a step failed.
 - `stillroom check <experiment>` — what is wrong with the files. Run it after every change
   you make by hand, and fix every error.
 - `stillroom open [<experiment>]` — the person's page, served until stopped; with no name,
   the list of experiments. Tell the person to run it; do not run it yourself in the
   background.
 
-Your code finds its folders through these variables, each an absolute path:
+A step's command finds the take through `STILLROOM_TAKE`, its absolute path:
 
-- `STILLROOM_TAKE` — the take's folder, for its code.
-- `STILLROOM_INPUTS` — the take's `inputs/`, for what the code reads.
-- `STILLROOM_EXHIBITS` — where to write every output the person should see.
-
-```bash
-stillroom run mite/score/take-2 -- python .experiments/mite/score/take-2/score.py
-stillroom run mite/export/take-1 -- bin/rails runner .experiments/mite/export/take-1/export.rb
+```yaml
+steps:
+  - script: bin/rails runner $STILLROOM_TAKE/export.rb   # the host application's own runner
+    writes: stories
+    cache: never                                         # it reads the database
+  - map: python $STILLROOM_TAKE/score.py
+    reads: stories
+    writes: scores
 ```
 
-`PYTHONUNBUFFERED=1` is set for the command, so Python's output arrives as it is printed.
 For code that needs the host application, keep the script in the take and run it through
 the application's own runner (`bin/rails runner <script>`), rather than writing a task
 elsewhere: the code that matters then stays in the take and is copied forward with it.
@@ -240,16 +311,18 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
   `how.md` and its inputs in `inputs/`, never in the note: the page shows both beside it.
 - **A new idea is a new take.** Re-run a take to fix a mistake in it (a typo, a crash);
   try something different in a new take, so the board shows what was tried.
-- **Write every output the person should see into `STILLROOM_EXHIBITS`.** CSV and JSONL are
-  drawn as tables; any other file is listed by name and size. `run` empties the folder
-  first, so it always holds the latest run's files.
+- **Make every output the person should see a step's table.** A step writes only to stdout;
+  `exhibits/` holds one table per step and nothing else.
+- **Mark `cache: never` on every step that reads something its inputs do not name.** A step
+  that queries a database or an API without it reuses its first answer on every later run.
 - **Mark the take of record** in `phase.yaml` once a take on the full data is the one later
-  phases build on, and list in `reads` every take of record a take read. Nothing orders or
-  re-runs phases for you; the record of what was read is the point.
-- **Log model and API calls as a call log**: a JSONL exhibit with one line per call and at
+  phases build on, and point the next phase's inputs at it. Nothing orders or re-runs phases
+  for you; the record of what was read is the point. When `check` says an input is not of
+  record or has changed, start a new take that reads the current one.
+- **Log model and API calls as a call log**: a step's table with one row per call and at
   least its input, output, model, cost and time.
 - **Put every input in `inputs/`**, such as a prompt template, so a take's inputs are
-  copied forward and visible beside its code, and read them through `STILLROOM_INPUTS`.
+  copied forward and visible beside its code.
 - **Write a `how.md` for every take you run**, and update it whenever you change the code.
 - **Define every word the person might misread** in `glossary.yaml`. Marked terms on the
   page lead to their entries, and each entry lists the takes whose notes use it.

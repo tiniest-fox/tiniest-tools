@@ -33,6 +33,33 @@ export function readTable(file: string, format: Format): Table {
   return format === 'csv' ? fromCsv(text) : fromJsonl(text)
 }
 
+/** A row as a pipeline step sees it: an object, nested values kept. */
+export type Row = Record<string, unknown>
+
+/**
+ * A table's rows for a pipeline: a CSV's cells as strings under its header, a JSONL file's
+ * objects as they are. Unlike the page's reading, a line that is not an object is not
+ * skipped: `bad` is its line number, because a step fed a table with a row missing would
+ * give an answer about rows it never saw.
+ */
+export function recordsOf(file: string, format: Format): { rows: Row[]; bad: number | null } {
+  const text = fs.readFileSync(file, 'utf8')
+  if (format === 'csv') {
+    const { columns, rows } = fromCsv(text)
+    const rowOf = (cells: readonly Cell[]): Row =>
+      Object.fromEntries(columns.map((c, i) => [c, cells[i] ?? '']))
+    return { rows: rows.map(rowOf), bad: null }
+  }
+  const rows: Row[] = []
+  for (const [i, line] of text.split('\n').entries()) {
+    if (line.trim() === '') continue
+    const value = parseLine(line)
+    if (value === null) return { rows, bad: i + 1 }
+    rows.push(value)
+  }
+  return { rows, bad: null }
+}
+
 /** Only the columns, for `check`: a CSV's header, or the keys of a JSONL file's first rows. */
 export function columnsOf(file: string, format: Format): readonly string[] {
   if (format === 'csv') {

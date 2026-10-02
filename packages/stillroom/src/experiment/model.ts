@@ -101,6 +101,20 @@ export interface GoldJoin {
   readonly answer: string | null
 }
 
+/**
+ * Why a take's read of another take may be out of date. Only said, never acted on: nothing
+ * re-runs a take because what it read moved on.
+ */
+export interface Stale {
+  /** The take read, `<phase>/<take>`, as `reads` names it. */
+  readonly read: string
+  /** The pipeline input that reads it. */
+  readonly input: string
+  /** `not of record`: its phase marks another take. `changed`: it is not what the latest run read. */
+  readonly why: 'not of record' | 'changed'
+  readonly says: string
+}
+
 export interface TakeView {
   /** The take's folder name. */
   readonly id: string
@@ -111,7 +125,10 @@ export interface TakeView {
   readonly created: string | null
   readonly scope: 'full' | 'trial'
   readonly scopeNote: string | null
+  /** From the pipeline's inputs when the take has one, otherwise as `take.yaml` lists them. */
   readonly reads: readonly string[]
+  /** One for each reason a read may be out of date. */
+  readonly stale: readonly Stale[]
   readonly note: string | null
   /** Oldest first. */
   readonly runs: readonly Run[]

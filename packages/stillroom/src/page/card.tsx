@@ -12,6 +12,20 @@ export function ScopeChip({ take }: { take: TakeView }) {
   )
 }
 
+/**
+ * Beside a read, why it may be out of date: its phase marks another take, or it changed after
+ * the latest run read it. Only said: the page re-runs nothing. The full sentence is the title.
+ */
+export function StaleMark({ take, read }: { take: TakeView; read: string }) {
+  const stale = take.stale.filter((s) => s.read === read)
+  if (stale.length === 0) return null
+  return (
+    <span className="sr-warn" title={stale.map((s) => s.says).join('\n')}>
+      {[...new Set(stale.map((s) => s.why))].join(' · ')}
+    </span>
+  )
+}
+
 /** Nothing when the latest run went well: only a take that needs a look says so. */
 export function StatusChip({ take }: { take: TakeView }) {
   const status = statusOf(take)
@@ -30,7 +44,9 @@ function Foot({ x, take }: { x: ExperimentView; take: TakeView }) {
   return (
     <span className="sr-foot sr-dim">
       {take.reads.map((r) => (
-        <span key={r}>← reads P{phaseNo(x, r.split('/')[0] ?? '')}</span>
+        <span key={r}>
+          ← reads P{phaseNo(x, r.split('/')[0] ?? '')} <StaleMark take={take} read={r} />
+        </span>
       ))}
       {by.length > 0 ? <span>read by {by.length}</span> : null}
       {tables.length > 0 ? <span>▦ {tables.map((e) => e.name).join(', ')}</span> : null}

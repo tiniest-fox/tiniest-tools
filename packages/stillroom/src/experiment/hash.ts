@@ -1,0 +1,75 @@
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import { FILES } from './format.ts'
+
+/*
+ * Content hashes: of a table, of a take's code, of a step's fingerprint. Contents rather than
+ * file times, because a checkout or a reverted edit changes a time and leaves the contents
+ * as they were.
+ */
+
+export const hashText = (text: string): string => createHash('sha256').update(text).digest('hex')
+
+const hashes = new Map<string, { key: string; hash: string }>()
+
+/**
+ * A file's hash, kept while its time and size are unchanged. The loader asks for every
+ * pipeline input's hash on each page request, and rehashing a large exhibit each time would
+ * be the one slow read the loader otherwise never makes.
+ */
+export function hashFile(file: string): string {
+  const stat = fs.statSync(file)
+  const key = `${stat.mtimeMs}\0${stat.size}`
+  const kept = hashes.get(file)
+  if (kept?.key === key) return kept.hash
+  const hash = createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+  hashes.set(file, { key, hash })
+  return hash
+}
+
+/**
+ * What a take holds that is not code: what stillroom writes and what only the page reads. A
+ * note or a lens changing re-runs nothing. `pipeline.yaml` is left out too, because each
+ * step's own config is in its fingerprint, and editing one step should not re-run the rest.
+ */
+const NOT_CODE: ReadonlySet<string> = new Set([
+  FILES.take,
+  FILES.note,
+  FILES.how,
+  FILES.lenses,
+  FILES.inputNotes,
+  FILES.gold,
+  FILES.pipeline,
+  FILES.exhibits,
+  FILES.runs,
+])
+
+/**
+ * Left out at every depth: hidden files, and what an interpreter writes beside the code it
+ * runs. Python leaves `__pycache__/` next to every module a step imports, so counting it
+ * would make every first run invalidate itself.
+ */
+const SKIPPED = (name: string): boolean => name.startsWith('.') || name === '__pycache__'
+
+/** Every file of the take's code, and of its `inputs/`, by path and contents. */
+export function codeHash(takeDir: string): string {
+  const h = createHash('sha256')
+  const walk = (rel: string): void => {
+    const entries = fs
+      .readdirSync(path.join(takeDir, rel), { withFileTypes: true })
+      .filter((e) => !SKIPPED(e.name) && !(rel === '' && NOT_CODE.has(e.name)))
+      .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    for (const e of entries) {
+      const name = rel === '' ? e.name : `${rel}/${e.name}`
+      if (e.isDirectory()) walk(name)
+      else if (e.isFile()) {
+        h.update(`${name}\0`)
+        h.update(fs.readFileSync(path.join(takeDir, name)))
+        h.update('\0')
+      }
+    }
+  }
+  walk('')
+  return h.digest('hex')
+}
