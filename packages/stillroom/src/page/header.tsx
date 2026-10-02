@@ -1,12 +1,12 @@
-import type { ExperimentView, TakeView } from '../experiment/model.ts'
-import { phaseNo, phaseOf } from './lookups.ts'
+import type { ExperimentView } from '../experiment/model.ts'
 import type { Route } from './route.ts'
 
 /*
  * One header on every screen, as the Board round settled it: white, atelier's labelled
  * cells, the current screen underlined. No problems count: `stillroom check` is where an
  * agent reads them, and the person asked for the header without it. A stage's page is
- * under Stages, which is its way back to the Board.
+ * under Stages, which is its way back to the Board. No crumb on the Bench: its open phase
+ * tab and selected row already say where the person is.
  */
 
 const TABS = [
@@ -18,22 +18,18 @@ const TABS = [
 export function Header({
   x,
   route,
-  take,
+  bench,
   go,
 }: {
   x: ExperimentView
   route: Route
-  take: TakeView | undefined
+  /** Where the Bench cell goes: the Bench as it is open, or as it would open. */
+  bench: Route
   go: (r: Route) => void
 }) {
   const current = route.screen === 'stage' ? 'board' : route.screen
   const to = (screen: (typeof TABS)[number]['screen']): Route =>
-    screen === 'board'
-      ? { screen }
-      : screen === 'bench'
-        ? { screen, take: take?.path ?? null }
-        : { screen, term: null }
-  const phase = take === undefined ? undefined : phaseOf(x, take)
+    screen === 'board' ? { screen } : screen === 'bench' ? bench : { screen, term: null }
   return (
     <header className="sr-head">
       <div className="sr-cell sr-brand">
@@ -60,15 +56,6 @@ export function Header({
           </button>
         ))}
       </nav>
-      {route.screen === 'bench' && take !== undefined ? (
-        <div className="sr-crumb">
-          <span>
-            {phaseNo(x, take.phase)} {phase?.title}
-          </span>
-          <span>›</span>
-          <b>{take.label}</b>
-        </div>
-      ) : null}
     </header>
   )
 }

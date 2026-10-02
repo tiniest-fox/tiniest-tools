@@ -39,6 +39,8 @@ would be a second way to change the experiment that is not the agent.
 **The page draws only what was filed.** Lenses are declarative and applied on the server;
 nothing an agent writes is ever run by the page.
 
-**The design is the review round's** (`.atelier/2026-10/stillroom-review/2026-10-01-final/`).
+**The design is the review round's** (`.atelier/2026-10/stillroom-review/2026-10-01-final/`),
+and the Bench's is the bench-directions round's
+(`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`).
 A colour or face comes from the kit through `config.ts`; `page.css` reads `--tf-*` and
 writes none out. Change the config and run `pnpm tokens`; a test fails until you do.

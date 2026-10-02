@@ -5,7 +5,7 @@ import {
   type PhaseView,
   type TakeView,
 } from '../experiment/model.ts'
-import { recordOf, shortDate } from './lookups.ts'
+import { defaultTake, recordOf, shortDate, takeAt } from './lookups.ts'
 
 /*
  * What the Board and a stage's page say about a phase: its state, read from its take of
@@ -102,4 +102,79 @@ export function measureText(m: Measure): string {
   if (m.type === 'ratio') return `${whole.format(m.value)} of ${whole.format(m.of ?? 0)}`
   if (m.type === 'percentage') return `${m.value}%`
   return String(m.value)
+}
+
+/** A ratio's or a percentage's share, from 0 to 1; `null` for a count or a plain number. */
+export function measureShare(m: Measure): number | null {
+  if (m.type === 'ratio') return m.of === null || m.of === 0 ? null : m.value / m.of
+  if (m.type === 'percentage') return m.value / 100
+  return null
+}
+
+const signed = (d: number, text: string): string => `${d === 0 ? '±' : d > 0 ? '+' : '−'}${text}`
+
+/**
+ * How far `m` moved from `base`. A share moves in share points, because a count points the
+ * wrong way across takes with different totals: 2 of 30 is a larger share than 7 of 283. A
+ * count or a number moves in its own value. `null` when the two cannot be compared.
+ */
+export function deltaText(m: Measure | null, base: Measure | null): string | null {
+  if (m === null || base === null || m.type !== base.type) return null
+  const a = measureShare(m)
+  const b = measureShare(base)
+  if (a !== null && b !== null) {
+    const d = (a - b) * 100
+    return signed(d, `${Math.abs(d).toFixed(1)} pt`)
+  }
+  if (a !== null || b !== null) return null
+  const d = m.value - base.value
+  // A difference of two decimals carries the float's noise, so it keeps three figures.
+  const size =
+    m.type === 'count' ? whole.format(Math.abs(d)) : String(Number(Math.abs(d).toPrecision(3)))
+  return signed(d, size)
+}
+
+/**
+ * Each take's delta, in `ledgerOf(s)`'s order: against the take of record, which reads
+ * `baseline`; with no take of record, against the take below it, so the delta compares
+ * with the row the reader sees beside it, and the oldest reads `—`.
+ */
+export function deltasOf(s: Stage): string[] {
+  const rows = ledgerOf(s)
+  return rows.map((t, i) => {
+    if (s.record !== null)
+      return t === s.record ? 'baseline' : (deltaText(t.measure, s.record.measure) ?? '—')
+    const older = rows.at(i + 1)
+    return older === undefined ? '—' : (deltaText(t.measure, older.measure) ?? '—')
+  })
+}
+
+/** What the Bench opens: a phase, and a take in it unless the phase has none. */
+export interface BenchAt {
+  readonly phase: PhaseView
+  readonly take: TakeView | null
+}
+
+/**
+ * The Bench's phase and take for an address. A take it names; else a phase it names, at its
+ * table's first row; else the default take; else, with no takes anywhere, the first phase.
+ * A name that matches nothing falls through to the next, so an old or mistyped link still
+ * opens something. `null` only for an experiment with no phases.
+ */
+export function benchOf(
+  x: ExperimentView,
+  take: string | null,
+  phase: string | null,
+): BenchAt | null {
+  const named = take === null ? undefined : takeAt(x, take)
+  const t = named ?? (phase === null ? defaultTake(x) : undefined)
+  const p = x.phases.find((q) => q.id === (t?.phase ?? phase))
+  if (p !== undefined) {
+    if (t !== undefined) return { phase: p, take: t }
+    const s = stagesOf(x).find((st) => st.p === p)
+    return { phase: p, take: (s === undefined ? undefined : ledgerOf(s).at(0)) ?? null }
+  }
+  if (phase !== null) return benchOf(x, null, null)
+  const first = x.phases.at(0)
+  return first === undefined ? null : { phase: first, take: null }
 }

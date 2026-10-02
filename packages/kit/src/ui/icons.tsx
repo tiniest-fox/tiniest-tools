@@ -28,6 +28,8 @@ import {
   Minimize2,
   Monitor,
   PanelRight,
+  PanelRightClose,
+  PanelRightOpen,
   PictureInPicture2,
   Ruler,
   Scale,
@@ -101,6 +103,9 @@ export type IconName =
   | 'pin'
   | 'blocks'
   | 'file'
+  // stillroom's bench: the Details sidebar folding to its rail, and opening from it.
+  | 'fold'
+  | 'unfold'
 
 export const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   tradeoff: Scale,
@@ -148,6 +153,9 @@ export const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   pin: MapPin,
   blocks: Blocks,
   file: File,
+  // The panel drawn with its chevron, so the glyph says which way the sidebar will go.
+  fold: PanelRightClose,
+  unfold: PanelRightOpen,
 }
 
 /** One icon, decorative: whatever it stands for is said by the words beside it. */

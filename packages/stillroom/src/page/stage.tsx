@@ -77,7 +77,7 @@ function Neighbours({ prev, next }: Omit<Around, 's'>) {
 }
 
 /** A take's run state as a small word, only when it needs a look. */
-function RunWord({ t }: { t: TakeView }) {
+export function RunWord({ t }: { t: TakeView }) {
   const s = statusOf(t)
   if (s === 'ok') return null
   return (
@@ -110,7 +110,7 @@ function Row({
         data-record={record}
         data-above={above}
         style={{ gridTemplateColumns: columns }}
-        href={hrefOf({ screen: 'bench', take: t.path })}
+        href={hrefOf({ screen: 'bench', take: t.path, phase: null })}
         title="Open in Bench"
       >
         <span className="sr-dotcell">
