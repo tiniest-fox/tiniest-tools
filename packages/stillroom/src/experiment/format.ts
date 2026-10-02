@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { OPS } from './model.ts'
+import { MEASURE_TYPES, OPS } from './model.ts'
 
 /*
  * The files an agent writes by hand, and the one `run` writes. Every schema is strict: a
@@ -68,12 +68,44 @@ export const phaseFile = z
     message: 'a phase has a take of record or a reason it has none, not both',
   })
 
+/**
+ * A take's one number, in a form the page formats the same way on every take. The value is
+ * checked against its form here, so a percentage of 136 or 31 of 13 is refused by name
+ * rather than drawn: the stage page compares measures down one column.
+ */
+const measure = z
+  .strictObject({
+    label: text,
+    type: z.enum(MEASURE_TYPES),
+    value: z.number(),
+    of: z.number().optional(),
+  })
+  .superRefine((m, ctx) => {
+    const bad = (message: string): void => {
+      ctx.addIssue({ code: 'custom', message })
+    }
+    if (m.type !== 'ratio' && m.of !== undefined)
+      bad(`of: only a ratio has a total, and this measure is a ${m.type}`)
+    if (m.type === 'count' && !(Number.isInteger(m.value) && m.value >= 0))
+      bad('value: a count is a whole number, 0 or more')
+    if (m.type === 'percentage' && !(m.value >= 0 && m.value <= 100))
+      bad('value: a percentage is from 0 to 100')
+    if (m.type === 'ratio') {
+      if (m.of === undefined) bad('of: a ratio names its total, as in 31 of 53')
+      else if (!(m.value >= 0 && m.value <= m.of))
+        bad(`value: a ratio's value is from 0 to its total (${m.of})`)
+    }
+  })
+
 export const takeFile = z.strictObject({
   label: text.optional(),
   created: text.optional(),
   scope: z.enum(['full', 'trial']).optional(),
   'scope-note': text.optional(),
   reads: z.array(z.string()).optional(),
+  result: text.optional(),
+  changed: text.optional(),
+  measure: measure.optional(),
 })
 
 const cell = z.union([z.string(), z.number(), z.boolean(), z.null()])

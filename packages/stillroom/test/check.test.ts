@@ -224,3 +224,58 @@ steps:
     ],
   )
 })
+
+it('reads a take’s result, change and measure, and refuses a measure its type does not allow', () => {
+  const { view, problems } = check({
+    ...EXPERIMENT,
+    'mite/label/take-1/take.yaml':
+      'label: first labels\ncreated: 2026-10-01T10:00:00.000Z\nresult: flagged 6 of 128\nchanged: threshold 0.4 → 0.3\nmeasure: {label: flagged, type: ratio, value: 6, of: 128}\n',
+  })
+  assert.deepEqual(problems, [])
+  const take = view.phases.at(0)?.takes.at(0)
+  assert.equal(take?.result, 'flagged 6 of 128')
+  assert.equal(take.changed, 'threshold 0.4 → 0.3')
+  assert.deepEqual(take.measure, { label: 'flagged', type: 'ratio', value: 6, of: 128 })
+  const refused = (measure: string): string[] =>
+    check({
+      ...EXPERIMENT,
+      'mite/label/take-1/take.yaml': `label: first labels\nmeasure: ${measure}\n`,
+    }).problems.map((p) => p.message)
+  assert.deepEqual(refused('{label: n, type: count, value: 2.5}'), [
+    'measure: value: a count is a whole number, 0 or more',
+  ])
+  assert.deepEqual(refused('{label: n, type: percentage, value: 136}'), [
+    'measure: value: a percentage is from 0 to 100',
+  ])
+  assert.deepEqual(refused('{label: n, type: ratio, value: 31}'), [
+    'measure: of: a ratio names its total, as in 31 of 53',
+  ])
+  assert.deepEqual(refused('{label: n, type: ratio, value: 31, of: 13}'), [
+    "measure: value: a ratio's value is from 0 to its total (13)",
+  ])
+  assert.deepEqual(refused('{label: n, type: number, value: 0.4, of: 1}'), [
+    'measure: of: only a ratio has a total, and this measure is a number',
+  ])
+})
+
+it('warns, without failing, when the takes of one phase measure different things', () => {
+  const { problems } = check({
+    ...EXPERIMENT,
+    'mite/label/take-1/take.yaml':
+      'label: first\ncreated: 2026-10-01T10:00:00.000Z\nmeasure: {label: flagged, type: count, value: 6}\n',
+    'mite/label/take-2/take.yaml':
+      'label: second\ncreated: 2026-10-01T11:00:00.000Z\nmeasure: {label: labels, type: count, value: 53}\n',
+    'mite/label/take-3/take.yaml':
+      'label: third\ncreated: 2026-10-01T12:00:00.000Z\nmeasure: {label: flagged, type: count, value: 4}\n',
+  })
+  assert.deepEqual(
+    problems.map((p) => [p.level, p.where, p.message]),
+    [
+      [
+        'warning',
+        'mite/label',
+        'its takes measure different things: "flagged" (count) in take-1, take-3; "labels" (count) in take-2; give them one label and type',
+      ],
+    ],
+  )
+})

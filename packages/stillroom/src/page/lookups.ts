@@ -57,20 +57,6 @@ export function duration(run: Run): string {
   return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
 }
 
-/** The first and the last thing that happened: the earliest take, the latest run. */
-export function spanOf(x: ExperimentView): string {
-  const times: string[] = []
-  for (const t of allTakes(x)) {
-    if (t.created !== null) times.push(t.created)
-    for (const r of t.runs) times.push(r.finished ?? r.started)
-  }
-  const known = times.toSorted()
-  const [first] = known
-  const last = known.at(-1)
-  if (first === undefined || last === undefined) return ''
-  return `${shortDate(first)} – ${shortDate(last)}`
-}
-
 /**
  * A note as one run of plain words, for a card's two-line gist: markdown's marks taken out,
  * code fences dropped, a link reduced to its words.

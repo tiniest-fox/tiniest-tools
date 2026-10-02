@@ -11,10 +11,10 @@
   --tf-color-ink: #0a0a0a;
   --tf-color-muted: #6e6e6e;
   --tf-color-faint: #9a9a9a;
-  --tf-color-accent: #2a7f7a;
-  --tf-color-accent-hover: #226864;
+  --tf-color-accent: #4f46c8;
+  --tf-color-accent-hover: #4139a4;
   --tf-color-on-accent: #ffffff;
-  --tf-color-accent-text: #297c78;
+  --tf-color-accent-text: #4f46c8;
   --tf-color-added: #116329;
   --tf-color-added-bg: #e9f7ec;
   --tf-color-removed: #a40e26;
@@ -65,10 +65,10 @@
     --tf-color-ink: #fafafa;
     --tf-color-muted: #828283;
     --tf-color-faint: #5f5f60;
-    --tf-color-accent: #4fb0a9;
-    --tf-color-accent-hover: #6fbeb8;
+    --tf-color-accent: #8c86e6;
+    --tf-color-accent-hover: #a19ceb;
     --tf-color-on-accent: #000000;
-    --tf-color-accent-text: #4fb0a9;
+    --tf-color-accent-text: #8c86e6;
     --tf-color-added: #56d364;
     --tf-color-added-bg: #12261a;
     --tf-color-removed: #f47067;

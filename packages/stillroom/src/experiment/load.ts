@@ -26,6 +26,7 @@ import type {
   How,
   InputFile,
   Lens,
+  Measure,
   PhaseView,
   Run,
   Stale,
@@ -130,6 +131,7 @@ export function loadExperiment(dir: string, name: string): Loaded {
   const glossary = glossaryOf(r)
   checkReads(r, phases)
   checkJoins(r, phases)
+  checkMeasures(r, phases)
   const view: ExperimentView = {
     name,
     title: file?.title ?? name,
@@ -245,6 +247,9 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     reads: pipeline === null ? (file?.reads ?? []) : readsOf(pipeline),
     stale: [],
     note,
+    result: file?.result ?? null,
+    changed: file?.changed ?? null,
+    measure: measureOf(file?.measure),
     runs,
     exhibits,
     lenses,
@@ -261,6 +266,12 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
       ]),
     ),
   }
+}
+
+// Out of takeOf, which both its pipeline checks and these fields would otherwise push past
+// the length its lint allows.
+function measureOf(m: z.infer<typeof takeFile>['measure']): Measure | null {
+  return m === undefined ? null : { label: m.label, type: m.type, value: m.value, of: m.of ?? null }
 }
 
 /** Exhibits a lens names first, in `lenses.yaml`'s order: the answer before the call log. */
@@ -498,5 +509,28 @@ function checkJoins(r: Reader, phases: readonly PhaseView[]): void {
         )
       }
     }
+  }
+}
+
+/**
+ * The takes of one phase measure the same thing. A warning rather than an error: a phase
+ * may change what it counts on purpose, but the stage page draws every take's measure down
+ * one column, where "6 flagged" above "53 labels" reads as a comparison.
+ */
+function checkMeasures(r: Reader, phases: readonly PhaseView[]): void {
+  for (const p of phases) {
+    const kinds = new Map<string, string[]>()
+    for (const t of p.takes) {
+      if (t.measure === null) continue
+      const kind = `"${t.measure.label}" (${t.measure.type})`
+      kinds.set(kind, [...(kinds.get(kind) ?? []), t.id])
+    }
+    if (kinds.size < 2) continue
+    const each = [...kinds].map(([kind, ids]) => `${kind} in ${ids.join(', ')}`).join('; ')
+    r.say(
+      'warning',
+      r.where(p.id),
+      `its takes measure different things: ${each}; give them one label and type`,
+    )
   }
 }

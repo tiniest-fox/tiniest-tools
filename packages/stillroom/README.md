@@ -13,10 +13,10 @@ folder the agent keeps, `.experiments/<name>/`, and one read-only page over it.
   other takes' outputs, runs rows in parallel, sends API calls from a request file and caches
   their responses, keeps failed rows as error rows, re-runs only
   the steps whose code or inputs changed, and keeps every output with the run that made it.
-- **The person** runs `stillroom open <name>` and reads the Board (every phase and take),
-  the Bench (one take: its note and runs, how its code works, its inputs, and its outputs
-  as tables, through the agent's lenses and against a hand-labelled gold set) and the
-  Glossary.
+- **The person** runs `stillroom open <name>` and reads the Board (every phase, one row
+  each, opening a page that lists its takes), the Bench (one take: its note and runs, how
+  its code works, its inputs, and its outputs as tables, through the agent's lenses and
+  against a hand-labelled gold set) and the Glossary.
 
 The page is read-only: every change goes through the agent. The code is the agent's and
 arbitrary; the page draws only what was filed. Nothing under `.experiments/` is committed.

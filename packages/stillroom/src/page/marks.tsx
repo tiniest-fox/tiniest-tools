@@ -30,7 +30,7 @@ function Mark({ entry, m, children }: { entry: number; m: Marking; children: Rea
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
       onClick={(e) => {
-        // A term sits inside a card, whose own click opens its take.
+        // A term sits inside a card or a row, whose own click opens something else.
         e.preventDefault()
         e.stopPropagation()
         m.onTerm(entry)

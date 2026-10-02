@@ -79,6 +79,9 @@ function takeYaml(at: TakeAddress, from: string | null, now: Date): string {
     `created: ${now.toISOString()}`,
     `# reads, scope and scope-note come from ${FILES.pipeline}`,
     ...(from === null ? [] : [`# copied from ${from}`]),
+    '# result: what it found, in a line, once it has run',
+    '# changed: what differs from the take before it',
+    '# measure: {label: flagged, type: ratio, value: 6, of: 128}   # or count, percentage, number',
     '',
   ].join('\n')
 }
