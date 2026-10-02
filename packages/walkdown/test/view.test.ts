@@ -960,6 +960,13 @@ describe('read', () => {
       text,
     )
     assert.ok(text.includes('  | two [→ two] |'), text)
+    // What the page's card says about a reference before it is opened.
+    assert.deepEqual(viewOf(folder).refs.get('one.r'), {
+      page: 'one',
+      kind: 'risk',
+      title: 'A risk',
+      line: 'Where.',
+    })
   })
 
   it('prints folded files by id without a repository, and their counts and numbered lines with one', () => {

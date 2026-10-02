@@ -7,6 +7,7 @@ import type { DrawLines, Lit } from './code.tsx'
 import { Annotated, coloured, TextRuns } from './code.tsx'
 import { hang } from './figure.tsx'
 import { PickButtons } from './lens.tsx'
+import { Boxed, boxed } from './link.tsx'
 import { MarkdownView } from './markdown.tsx'
 import type { OpenPage } from './row.tsx'
 
@@ -293,25 +294,27 @@ export function CasesView({
   )
 }
 
-/** A source reference as a link: the file's base name and lines in ink, its directory dropped. */
+/**
+ * A source reference as a block link, as a list of links is: the file's base name and lines
+ * in mono ink, its directory dropped and in the tooltip.
+ */
 function CodeLink({ raw, onOpen, page }: { raw: string; onOpen: OpenPage; page: string | null }) {
   const ref = parseHunkRef(raw)
   const base = ref.file.slice(ref.file.lastIndexOf('/') + 1)
   const rest = raw.slice(ref.file.length)
   return (
-    <span className="font-mono text-tag text-muted">
-      →{' '}
-      <button
-        type="button"
-        title={raw}
-        disabled={page === null}
-        onClick={() => page !== null && onOpen(page)}
-        className="cursor-pointer text-ink underline decoration-rule-strong underline-offset-2 hover:decoration-ink"
-      >
+    <button
+      type="button"
+      title={raw}
+      disabled={page === null}
+      onClick={() => page !== null && onOpen(page)}
+      className={`${boxed(true)} font-mono text-tag`}
+    >
+      <Boxed icon="code" kind={null} block live={page !== null}>
         {base}
         {rest.replace('-', '–')}
-      </button>
-    </span>
+      </Boxed>
+    </button>
   )
 }
 
@@ -341,7 +344,7 @@ export function SketchView({
         if (refs.length === 0) return null
         const page = b.block.annotations[i]?.row.opens ?? null
         return (
-          <div data-links className="flex flex-col pb-2 pl-3">
+          <div data-links className="flex flex-col items-start gap-2 pb-2 pl-3">
             {refs.map((raw) => (
               <CodeLink key={raw} raw={raw} onOpen={onOpen} page={page} />
             ))}

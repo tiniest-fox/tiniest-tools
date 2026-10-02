@@ -129,7 +129,7 @@ function placeOf(view: View, pages: ReadonlyMap<string, Page>, hash: string): Pl
     return { auto: 'glossary', page: top, lit: null }
   if (hash === 'files' && view.files.files.length > 0)
     return { auto: 'files', page: top, lit: null }
-  const target = hash === '' ? top.id : view.refs.get(hash)
+  const target = hash === '' ? top.id : view.refs.get(hash)?.page
   const page = target === undefined ? undefined : pages.get(target)
   // An address naming nothing in this record opens the top page rather than nothing.
   if (page === undefined) return { auto: null, page: top, lit: null }

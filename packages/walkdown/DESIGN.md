@@ -171,6 +171,9 @@ stroke on its 24px grid, in `currentColor`, taken by name from the kit's icon ma
 | `branch` | `corner-down-right` | the branch label a Split step is reached by | 11px |
 | `expand`, `collapse` | `maximize-2`, `minimize-2` | the map's corner, opening it out over the page | 14px |
 | `locate` | `locate` | the map's other corner, centring the step being read | 14px |
+| `claim` | `file-text` | a reference to a plain claim, in its box's cell | 12px |
+| `pull`, `code` | `git-pull-request`, `file-code` | a pull request's box and a sketch's code link | 11px |
+| `outside` | `arrow-up-right` | after an outside link's words | 11px |
 
 ## Addressable tags
 
@@ -568,10 +571,9 @@ the outline. There are no drawers and no spines.
   with the row lit; an id the record does not have opens the top page. Going back
   restores where the reader had scrolled; a page opened fresh starts at its top.
 - **Markdown** is CommonMark with GFM via react-markdown, with raw HTML shown as text.
-- **A reference** draws as a link does, ink on a `rule-strong` underline, and a click
-  opens its claim's page, or for a leaf the page its row is on, lit, as its address does.
-  Inside a row it opens its own claim, not the row's. No round has drawn it apart from a
-  link.
+- **A reference** is boxed (see [Links](#links)), and a click opens its claim's page, or
+  for a leaf the page its row is on, lit, as its address does. Inside a row it opens its
+  own claim, not the row's.
 - **Clicks only.** No keys beyond what a button gives, and no focus handling.
 - **Auto-pages.** Under the tree, after a `rule` hairline with 10px each side, the
   outline lists `GLOSSARY n` and `FILES n` in mono `text-tag` uppercase, the count in
@@ -617,6 +619,35 @@ Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final
   one line, `controllers/admin/`. Directories are muted, files ink and medium. A file's
   claims sit right-aligned as boxed mono `text-tag` tags on a `rule-strong` edge, each
   opening its claim; a file no claim shows has none. No line counts.
+
+## Links
+
+Settled in the link-callout round
+(`.atelier/2026-10/link-callout/2026-10-02-final/boxed-v5.tsx`) and built in
+`src/page/link.tsx`.
+
+- **Boxed:** a reference to a claim, a pull request (the header's, and any prose link to a
+  GitHub `/pull/<n>` address) and a sketch's code link. Two joined boxes on a 1px
+  `rule-strong` hairline: a square cell holding the icon, then the words in ink on
+  `ground`. A typed claim's cell sits on its kind's tint with its kind's icon in its hue;
+  a plain claim's carries `file-text`, a pull request's `git-pull-request` and code's
+  `file-code`, muted on `ground`. The kind's colour goes in the cell and nowhere else.
+- **Under the pointer** both hairlines turn ink and the words box deepens: to the kind's
+  hover on a typed claim, `raised` on anything else.
+- **The reference's card.** Hover shows what the reference opens, on the term card's
+  frame and placement, 8px from the link: the kind's icon, its word (`claim` for a plain
+  one) and `· #id` in mono `text-tag` muted; the title, semibold; the line, muted; and
+  `OPEN →`. On a phone, where nothing hovers, a tap follows the reference as a click does,
+  and no card shows.
+- **Inline and block.** A link in a line of prose is inline: each box an inline box, so
+  the words wrap with their box cloned on each line. A link standing alone in a list —
+  a markdown list item that is only a link, a sketch's code links, the header's pull
+  requests — is a block: the same two boxes, never breaking across lines, the words
+  `px-2 py-1` and the cell square, 8px between. A list whose every item is one draws
+  without markers.
+- **Everything else** — a commit, an outside address — stays its words in ink on a
+  `rule-strong` underline that turns ink under the pointer; an outside link adds
+  `arrow-up-right` after its words, since it leaves the page.
 
 ## Figures
 
@@ -845,4 +876,9 @@ folded hunks drawn as rows that open.
   typefaces were built with no round drawing them. `walkdown audit` shoots the gallery as
   the page opens it and never opens the full-screen view.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
+- **Links, past what the link-callout round drew.** Phone and dark mode; an inline
+  reference whose cell is left at the end of a line when it wraps; the header's pull
+  requests in a cell with many of them; and the glossary's `used in` ids, the files
+  page's tags, the trail and the outline, which keep their own look. Whether the boxes
+  are the pills and filled tiles ruled out above is the person's call.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.
