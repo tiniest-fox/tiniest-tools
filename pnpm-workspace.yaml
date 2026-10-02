@@ -24,3 +24,11 @@ catalog:
   typescript: "^7.0.2"
   yaml: "^2.8.0"
   zod: "^4.1.0"
+
+# The dependencies allowed to run install scripts. pnpm 11 and later fail an install that
+# meets a script nobody approved, which is how a fresh Orkestra worktree breaks.
+# esbuild fetches its platform binary; @parcel/watcher, through @tailwindcss/cli, its
+# native file watcher. A new entry belongs here only once its script is known to be needed.
+allowBuilds:
+  esbuild: true
+  "@parcel/watcher": true
