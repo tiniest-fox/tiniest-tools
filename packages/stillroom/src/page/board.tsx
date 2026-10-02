@@ -1,64 +1,116 @@
-import type { ExperimentView, TakeView } from '../experiment/model.ts'
-import { Card } from './card.tsx'
-import { phaseNo, tally } from './lookups.ts'
-import { Marked, Prose } from './marks.tsx'
+import { Icon } from '@tiniestfox/kit/ui/icons'
+import type { ExperimentView } from '../experiment/model.ts'
+import { allTakes } from './lookups.ts'
+import { Marked } from './marks.tsx'
+import { hrefOf } from './route.ts'
+import { lastTake, stagesOf, type Tone } from './stages.ts'
 
-/* The board: the aim, then the phases as columns of take cards. The index of the experiment. */
+/*
+ * The board: the experiment's index, as the Board round settled it
+ * (`.atelier/2026-10/stillroom-board/2026-10-02-final/`). The title, the aim's first
+ * paragraph, where the experiment is, then one row per stage in phase order, each with its
+ * take of record's line. No takes are listed: a row opens the stage's page, which lists them.
+ */
 
-/** The round drew columns at this width; six of them scroll sideways on a desk screen. */
-const COLUMN = 248
+/** A stage's state as a dot: filled for a take of record, dashed when there is none. */
+export function Dot({ tone }: { tone: Tone }) {
+  return <span className="sr-dot" data-tone={tone} aria-hidden="true" />
+}
 
-export function Board({ x, onOpen }: { x: ExperimentView; onOpen: (take: TakeView) => void }) {
+/** A boxed band of even cells, each a label over a value: where something stands. */
+export function Status({
+  cells,
+}: {
+  cells: readonly { label: string; value: string; strong?: boolean; accent?: boolean }[]
+}) {
   return (
-    <main className="sr-boardpage">
-      <section className="sr-aim">
-        <span className="sr-label">Aim</span>
-        {x.aim === null ? <span className="sr-muted">No aim.md yet.</span> : <Prose text={x.aim} />}
-        {x.asked === null ? null : (
-          <p className="sr-quote" style={{ margin: 0, fontSize: 13 }}>
-            Asked: “{x.asked}”
-          </p>
+    <dl
+      className="sr-status"
+      style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(max-content, 1fr))` }}
+    >
+      {cells.map((c) => (
+        <div key={c.label}>
+          <dt className="sr-over">{c.label}</dt>
+          <dd data-strong={c.strong === true} data-accent={c.accent === true}>
+            {c.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Only the aim's first paragraph: the Board states the aim, it does not hold all of it. */
+const firstParagraph = (aim: string): string => (aim.trim().split(/\n\s*\n/)[0] ?? '').trim()
+
+export function Board({ x }: { x: ExperimentView }) {
+  const stages = stagesOf(x)
+  const done = stages.filter((s) => s.record !== null).length
+  const finished = done === stages.length
+  const last = lastTake(allTakes(x))
+  return (
+    <main className="sr-page">
+      <section className="sr-opening">
+        <div className="sr-titled">
+          <h1 className="sr-serif sr-title">{x.title}</h1>
+          {x.aim === null ? (
+            <span className="sr-muted">No aim.md yet.</span>
+          ) : (
+            <p className="sr-aimline">
+              <Marked>{firstParagraph(x.aim)}</Marked>
+            </p>
+          )}
+        </div>
+        {stages.length === 0 ? null : (
+          <Status
+            cells={[
+              // A stage is done when it has a take of record: that is the one thing that settles it.
+              {
+                label: 'State',
+                value: finished ? 'Done' : 'In progress',
+                strong: true,
+                accent: !finished,
+              },
+              { label: 'Stages', value: `${done} of ${stages.length} done` },
+              { label: 'Takes', value: String(allTakes(x).length) },
+              { label: 'Last take', value: last ?? '—' },
+            ]}
+          />
         )}
       </section>
-      {x.phases.length === 0 ? (
+      {stages.length === 0 ? (
         <p className="sr-muted">No phases yet: experiment.yaml lists them.</p>
       ) : (
-        <div
-          className="sr-board"
-          style={{ gridTemplateColumns: `repeat(${x.phases.length}, minmax(${COLUMN}px, 1fr))` }}
-        >
-          {x.phases.map((p) => (
-            <section key={p.id} className="sr-col">
-              <header className="sr-colhead">
-                <span className="sr-label">Phase {phaseNo(x, p.id)}</span>
-                <span className="sr-serif" style={{ fontSize: 17, lineHeight: 1.2 }}>
-                  {p.title}
+        <ol className="sr-rows">
+          {stages.map((s) => (
+            <li key={s.p.id}>
+              <a className="sr-row sr-stagerow" href={hrefOf({ screen: 'stage', phase: s.p.id })}>
+                <span className="sr-mono sr-muted">{s.no}</span>
+                <span className="sr-rowtitle">{s.p.title}</span>
+                <span className="sr-dotcell">
+                  <Dot tone={s.tone} />
                 </span>
-                {p.purpose === null ? null : (
-                  <span className="sr-muted" style={{ fontSize: 12, lineHeight: 1.4 }}>
-                    <Marked>{p.purpose}</Marked>
+                <span className="sr-stateline">
+                  <span data-quiet={s.record === null}>
+                    <Marked>{s.line}</Marked>
                   </span>
-                )}
-                <span className="sr-muted" style={{ fontSize: 11 }}>
-                  {tally(p)}
+                  {s.newer === null ? null : <span className="sr-muted sr-small">{s.newer}</span>}
                 </span>
-              </header>
-              {p.noRecordBecause === null ? null : (
-                <div className="sr-norecord">
-                  <strong style={{ fontWeight: 600, color: 'var(--tf-color-ink)' }}>
-                    No take of record.
-                  </strong>{' '}
-                  {p.noRecordBecause}
-                </div>
-              )}
-              <div className="sr-stack">
-                {p.takes.map((t) => (
-                  <Card key={t.id} x={x} take={t} size="board" current={false} onOpen={onOpen} />
-                ))}
-              </div>
-            </section>
+                <span className="sr-rowmeta sr-muted">
+                  {s.record === null ? null : <span>{lastTake([s.record])}</span>}
+                  <span
+                    className="sr-takecount"
+                    data-none={s.p.takes.length === 0}
+                    title={`${s.p.takes.length} ${s.p.takes.length === 1 ? 'take' : 'takes'}`}
+                  >
+                    <Icon name="loop" size={13} />
+                    {s.p.takes.length}
+                  </span>
+                </span>
+              </a>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
     </main>
   )

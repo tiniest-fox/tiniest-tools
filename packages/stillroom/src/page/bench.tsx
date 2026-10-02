@@ -71,14 +71,7 @@ function Sidebar({
             </div>
             <div className="sr-stack">
               {takes.map((t) => (
-                <Card
-                  key={t.id}
-                  x={x}
-                  take={t}
-                  size="side"
-                  current={t.path === take.path}
-                  onOpen={onOpen}
-                />
+                <Card key={t.id} x={x} take={t} current={t.path === take.path} onOpen={onOpen} />
               ))}
             </div>
           </section>
