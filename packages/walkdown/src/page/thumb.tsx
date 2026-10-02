@@ -925,10 +925,11 @@ function CompareThumbRow({ row, y, g }: { row: CompareRow; y: number; g: Compare
 }
 
 /**
- * A comparison as its figure opens: the label column on `raised`, the left option's
- * verdicts as bars ending at the line and the first lens's starting from it, a mark a
- * square beside its bar, a red tint behind a cell an option was set aside on, and each
- * shared row one bar across the middle. Every row is drawn, thinned to fit.
+ * A comparison: the label column on `raised`, the left option's verdicts as bars ending at
+ * the line and the first option facing it starting from it, a mark a square beside its
+ * bar, a red tint behind a cell that option was set aside on, and each shared row one bar
+ * across the middle. The figure may open on every option at once; a tile has room for one.
+ * Every row is drawn, thinned to fit.
  */
 function CompareThumb({
   figure,
