@@ -27,7 +27,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | aim | what the experiment is for, in `aim.md`. Rarely changed |
 | phase | a top-level part you choose: a pipeline step, a question, a page covered |
 | take | one attempt within a phase: a folder with its code, inputs, lenses and runs |
-| trial | a take on a subset, run to test an idea: its pipeline has a `sample` step |
+| trial | a take on a subset, run to test an idea: a `sample` step in its pipeline keeps fewer rows than it reads |
 | take of record | the take, on the full data, that a later phase reads. You mark it |
 | take note | what the take was for and what happened, in `note.md`. Written after the run |
 | pipeline | a take's `pipeline.yaml`: the tables it reads, then the steps that make its exhibits |
@@ -235,7 +235,7 @@ each question the person asks of an exhibit, and quote their words in `question`
 
 ```yaml
 # <take>/lenses.yaml, keyed by exhibit name
-stories.csv:
+stories.jsonl:
   - id: unread
     name: Never read
     description: stories no reader opened in the week
@@ -300,22 +300,23 @@ now. `take` keeps file times when it copies, so a fresh take is not stale.
 
 ## Gold sets
 
-A gold set is an exhibit of labels you wrote by hand, keyed by the same column as the
-tables it is compared with. It has the fixed columns `split` (`tune` or `holdout`),
+A gold set is a table of labels you wrote by hand, keyed by the same column as the
+tables it is compared with. Keep the labels in `inputs/` and have a step write them as its
+table: a run deletes any exhibit no step writes. It has the fixed columns `split` (`tune` or `holdout`),
 `label`, and optionally `reason`. The take that files one says so in its `gold.yaml`; a
 take whose tables are compared with it names the gold take, and the column holding its own
 answer, per exhibit:
 
 ```yaml
 # gold/take-2/gold.yaml — this take files the gold set
-files: gold.csv                    # the exhibit
+files: gold.jsonl                  # the exhibit
 key: pair                          # its key column
 ```
 
 ```yaml
 # judge/take-3/gold.yaml — this take's tables join to it, on the column named `pair`
 joins:
-  judgments.csv: {gold: gold/take-2, answer: flag}   # flag is compared with label
+  judgments.jsonl: {gold: gold/take-2, answer: flag} # flag is compared with label
   calls.jsonl: {gold: gold/take-2}                   # marked by split, nothing compared
 ```
 
