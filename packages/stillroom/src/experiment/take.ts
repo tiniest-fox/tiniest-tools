@@ -81,6 +81,9 @@ function takeYaml(at: TakeAddress, trial: boolean, from: string | null, now: Dat
     from === null
       ? '# reads: [<phase>/<take>]   # the takes of record it read'
       : `# copied from ${from}`,
+    '# result: what it found, in a line, once it has run',
+    '# changed: what differs from the take before it',
+    '# measure: {label: flagged, type: ratio, value: 6, of: 128}   # or count, percentage, number',
     '',
   ].join('\n')
 }

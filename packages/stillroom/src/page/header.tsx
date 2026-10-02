@@ -1,8 +1,19 @@
 import type { ExperimentView, TakeView } from '../experiment/model.ts'
-import { phaseNo, phaseOf, spanOf } from './lookups.ts'
+import { phaseNo, phaseOf } from './lookups.ts'
 import type { Route } from './route.ts'
 
-/* One header on every screen: the experiment, the three screens, and where the bench is. */
+/*
+ * One header on every screen, as the Board round settled it: white, atelier's labelled
+ * cells, the current screen underlined. No problems count: `stillroom check` is where an
+ * agent reads them, and the person asked for the header without it. A stage's page is
+ * under Stages, which is its way back to the Board.
+ */
+
+const TABS = [
+  { screen: 'board', over: 'stages', label: 'Board' },
+  { screen: 'bench', over: 'takes', label: 'Bench' },
+  { screen: 'glossary', over: 'terms', label: 'Glossary' },
+] as const
 
 export function Header({
   x,
@@ -15,74 +26,49 @@ export function Header({
   take: TakeView | undefined
   go: (r: Route) => void
 }) {
+  const current = route.screen === 'stage' ? 'board' : route.screen
+  const to = (screen: (typeof TABS)[number]['screen']): Route =>
+    screen === 'board'
+      ? { screen }
+      : screen === 'bench'
+        ? { screen, take: take?.path ?? null }
+        : { screen, term: null }
   const phase = take === undefined ? undefined : phaseOf(x, take)
   return (
     <header className="sr-head">
-      <button
-        type="button"
-        className="sr-btn"
-        onClick={() => go({ screen: 'board' })}
-        style={{ display: 'grid', flex: '0 0 auto' }}
-      >
-        <span className="sr-serif" style={{ fontSize: 17, lineHeight: 1.15 }}>
-          {x.title}
-        </span>
-        <span className="sr-mono sr-muted" style={{ fontSize: 10.5 }}>
-          {x.name}
-        </span>
-      </button>
+      <div className="sr-cell sr-brand">
+        <span className="sr-over">stillroom</span>
+        <b className="sr-cellname">{x.name}</b>
+      </div>
       <nav className="sr-nav" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          className="sr-tab"
-          aria-selected={route.screen === 'board'}
-          onClick={() => go({ screen: 'board' })}
-        >
-          Board
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="sr-tab"
-          aria-selected={route.screen === 'bench'}
-          onClick={() => go({ screen: 'bench', take: take?.path ?? null })}
-        >
-          Bench
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className="sr-tab"
-          aria-selected={route.screen === 'glossary'}
-          onClick={() => go({ screen: 'glossary', term: null })}
-        >
-          Glossary{' '}
-          <span className="sr-muted" style={{ fontWeight: 400 }}>
-            · {x.glossary.length}
-          </span>
-        </button>
+        {TABS.map((t) => (
+          <button
+            key={t.screen}
+            type="button"
+            role="tab"
+            className="sr-cell sr-tab"
+            aria-selected={current === t.screen}
+            onClick={() => go(to(t.screen))}
+          >
+            <span className="sr-over">{t.over}</span>
+            <span className="sr-cellname">
+              {t.label}
+              {t.screen === 'glossary' ? (
+                <span className="sr-cellcount">{x.glossary.length}</span>
+              ) : null}
+            </span>
+          </button>
+        ))}
       </nav>
       {route.screen === 'bench' && take !== undefined ? (
         <div className="sr-crumb">
           <span>
-            P{phaseNo(x, take.phase)} {phase?.title}
+            {phaseNo(x, take.phase)} {phase?.title}
           </span>
           <span>›</span>
           <b>{take.label}</b>
         </div>
       ) : null}
-      <span
-        className="sr-muted"
-        style={{ marginLeft: 'auto', fontSize: 11.5, whiteSpace: 'nowrap' }}
-      >
-        {x.problems > 0 ? (
-          <span className="sr-warn" title="stillroom check lists them">
-            {x.problems} {x.problems === 1 ? 'problem' : 'problems'} in the files ·{' '}
-          </span>
-        ) : null}
-        {spanOf(x)}
-      </span>
     </header>
   )
 }

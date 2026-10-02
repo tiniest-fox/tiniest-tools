@@ -23,7 +23,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
 |---|---|
 | experiment | the folder `.experiments/<name>/`: everything the experiment has |
 | aim | what the experiment is for, in `aim.md`. Rarely changed |
-| phase | a top-level part you choose: a pipeline step, a question, a page covered |
+| phase | a top-level part you choose: a pipeline step, a question, a page covered. The page calls it a stage |
 | take | one attempt within a phase: a folder with its code, inputs, lenses and runs |
 | trial | a take on a subset, run to test an idea (`--trial`) |
 | take of record | the take, on the full data, that a later phase reads. You mark it |
@@ -48,7 +48,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
     <phase>/
       phase.yaml          # title, purpose, record | no-record-because
       <take>/
-        take.yaml         # label, created, scope, scope-note, reads
+        take.yaml         # label, created, scope, scope-note, reads, result, changed, measure
         note.md           # the take note
         how.md            # how the code works
         lenses.yaml       # views over this take's exhibits
@@ -88,7 +88,16 @@ created: 2026-10-01T09:12:00.000Z
 scope: full                          # or trial
 scope-note: 60 of 2,431 stories      # what it ran on
 reads: [cluster/take-3]              # <phase>/<take>: the takes of record it read
+result: 412 stories from 2,431 headlines        # after it ran: what it found, in a line
+changed: threshold 0.78 → 0.82                  # what differs from the take before it
+measure: {label: stories, type: count, value: 412}   # the one number to compare across the phase
 ```
+
+A measure's `type` is `count` (a whole number), `ratio` (`value` of `of`, as in
+`{label: flagged, type: ratio, value: 6, of: 128}`), `percentage` (0 to 100) or `number`.
+Give every take in a phase the same measure label and type: the phase's page lists its takes
+in one table, one measure column, and `stillroom check` warns when they differ. Without a
+`result`, the page shows the first sentence of the take note.
 
 ```yaml
 # glossary.yaml
@@ -238,6 +247,9 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
   enforce it; you do. A take note says what the take was for and what happened, after it
   ran. What you learn later goes in a later take's note. How the code works goes in
   `how.md` and its inputs in `inputs/`, never in the note: the page shows both beside it.
+- **Fill in `result` and `changed` once a take has run**, and a `measure` where the phase
+  has a number worth comparing. They are what a phase's page lists for each take; the note
+  is where you say it at length.
 - **A new idea is a new take.** Re-run a take to fix a mistake in it (a typo, a crash);
   try something different in a new take, so the board shows what was tried.
 - **Write every output the person should see into `STILLROOM_EXHIBITS`.** CSV and JSONL are

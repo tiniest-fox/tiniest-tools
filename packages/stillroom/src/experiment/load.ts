@@ -114,6 +114,7 @@ export function loadExperiment(dir: string, name: string): Loaded {
   const glossary = glossaryOf(r)
   checkReads(r, phases)
   checkJoins(r, phases)
+  checkMeasures(r, phases)
   const view: ExperimentView = {
     name,
     title: file?.title ?? name,
@@ -206,6 +207,17 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     scopeNote: file?.['scope-note'] ?? null,
     reads: file?.reads ?? [],
     note,
+    result: file?.result ?? null,
+    changed: file?.changed ?? null,
+    measure:
+      file?.measure === undefined
+        ? null
+        : {
+            label: file.measure.label,
+            type: file.measure.type,
+            value: file.measure.value,
+            of: file.measure.of ?? null,
+          },
     runs,
     exhibits,
     lenses,
@@ -366,5 +378,28 @@ function checkJoins(r: Reader, phases: readonly PhaseView[]): void {
         )
       }
     }
+  }
+}
+
+/**
+ * The takes of one phase measure the same thing. A warning rather than an error: a phase
+ * may change what it counts on purpose, but the stage page draws every take's measure down
+ * one column, where "6 flagged" above "53 labels" reads as a comparison.
+ */
+function checkMeasures(r: Reader, phases: readonly PhaseView[]): void {
+  for (const p of phases) {
+    const kinds = new Map<string, string[]>()
+    for (const t of p.takes) {
+      if (t.measure === null) continue
+      const kind = `"${t.measure.label}" (${t.measure.type})`
+      kinds.set(kind, [...(kinds.get(kind) ?? []), t.id])
+    }
+    if (kinds.size < 2) continue
+    const each = [...kinds].map(([kind, ids]) => `${kind} in ${ids.join(', ')}`).join('; ')
+    r.say(
+      'warning',
+      r.where(p.id),
+      `its takes measure different things: ${each}; give them one label and type`,
+    )
   }
 }
