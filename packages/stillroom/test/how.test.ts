@@ -103,7 +103,7 @@ describe('how.md', () => {
 
     // Copied in the order the folder lists them, score.py after how.md, so without their
     // times the copy of the code would look newer than its explanation.
-    scaffoldTake(root, { experiment: 'mite', phase: 'label', take: 'take-2' }, { trial: false })
+    scaffoldTake(root, { experiment: 'mite', phase: 'label', take: 'take-2' }, {})
     assert.deepEqual(checkExperiment(dir, 'mite').problems, [])
 
     fs.appendFileSync(path.join(take1, 'score.py'), 'seven\n')

@@ -24,8 +24,8 @@ output:
 **Every experiment here is kept in stillroom.** Read
 `packages/stillroom/templates/skill/SKILL.md` and follow it: it is the whole of how an
 experiment is laid out, run and noted. Each question you set out to settle is a phase, each
-attempt at it a take, and every command that answers anything runs under `stillroom run`,
-so the page holds what it printed and how it was made. Where this brief and the skill
+attempt at it a take, and every command that answers anything is a step in the take's
+`pipeline.yaml`, run by `stillroom run`, so the page holds what it wrote and how it was made. Where this brief and the skill
 disagree, the skill wins.
 
 **The command is `node packages/stillroom/bin/stillroom.ts`** in this checkout, wherever
@@ -50,7 +50,7 @@ is a later step's, decided with the whole picture in front of it; a favourite na
 here narrows that on one run's evidence.
 
 **Prefer the cheapest invocation that answers it** — `--help`, one token, a recorded
-fixture, a `--trial` take on a subset. Where the only way to find out spends real money or
+fixture, a trial take whose `sample` step keeps a subset. Where the only way to find out spends real money or
 installs something globally on this machine, say what it will cost and ask before you do
 it. Those two are the only things you do that outlive this trak.
 

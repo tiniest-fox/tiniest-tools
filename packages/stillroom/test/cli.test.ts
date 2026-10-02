@@ -15,21 +15,37 @@ it('takes, runs and checks from a subdirectory, at the repository root', () => {
   const sub = path.join(root, 'app')
   fs.mkdirSync(sub)
   assert.equal(stillroom(sub, 'take', 'mite/label/take-2').status, 0)
-  const run = stillroom(
-    sub,
-    'run',
-    'mite/label/take-2',
-    '--',
-    process.execPath,
-    '-e',
-    'console.log(process.cwd()); process.exit(2)',
+  const take = path.join(root, '.experiments/mite/label/take-2')
+  fs.writeFileSync(
+    path.join(take, 'pipeline.yaml'),
+    'steps:\n  - script: \'cat >/dev/null; echo "{\\"cwd\\": \\"$(pwd)\\"}"; exit 2\'\n    writes: where\n',
   )
-  assert.equal(run.stdout.trim(), root)
-  assert.equal(run.status, 2)
+  const run = stillroom(sub, 'run', 'mite/label/take-2')
+  assert.match(run.stdout, /^where {2}failed: exited 2$/m)
+  assert.equal(run.status, 1)
+  fs.writeFileSync(
+    path.join(take, 'pipeline.yaml'),
+    'steps:\n  - script: \'cat >/dev/null; echo "{\\"cwd\\": \\"$(pwd)\\"}"\'\n    writes: where\n',
+  )
+  assert.equal(stillroom(sub, 'run', 'mite/label/take-2').status, 0)
+  assert.equal(
+    fs.readFileSync(path.join(take, 'exhibits/where.jsonl'), 'utf8'),
+    `{"cwd":"${root}"}\n`,
+  )
   const check = stillroom(sub, 'check', 'mite')
   assert.equal(check.status, 0, check.stdout)
   assert.match(check.stdout, /warning +mite\/label\/take-2 +has run and has no note.md/)
   assert.match(check.stdout, /mite: 2 warnings$/m)
+})
+
+it('refuses run with a command, and take with --trial, saying what replaced them', () => {
+  const root = repoWith(EXPERIMENT)
+  const run = stillroom(root, 'run', 'mite/label/take-1', '--', 'python', 'code.py')
+  assert.notEqual(run.status, 0)
+  assert.match(run.stderr, /pipeline.yaml/)
+  const take = stillroom(root, 'take', 'mite/label/take-2', '--trial')
+  assert.notEqual(take.status, 0)
+  assert.match(take.stderr, /sample step/)
 })
 
 it('fails check on an error, and lists experiments when open has no name', () => {

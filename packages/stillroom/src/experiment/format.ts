@@ -14,6 +14,7 @@ export const FILES = {
   glossary: 'glossary.yaml',
   phase: 'phase.yaml',
   take: 'take.yaml',
+  pipeline: 'pipeline.yaml',
   note: 'note.md',
   lenses: 'lenses.yaml',
   inputs: 'inputs',
@@ -26,6 +27,12 @@ export const FILES = {
   stdout: 'stdout.log',
   stderr: 'stderr.log',
 } as const
+
+/**
+ * The experiment's response cache, shared by its takes. Hidden, so the loader, which reads
+ * only folders a name could address, never mistakes it for a phase.
+ */
+export const RESPONSES = '.responses'
 
 /**
  * What a take is made of that is not its code or inputs: `take` leaves these behind when
@@ -184,7 +191,30 @@ export const glossaryFile = z.array(
   }),
 )
 
-/** What `run` writes. Read back loosely: a run with no finish is a run that was killed. */
+/**
+ * What a step left in its run's record. `fingerprint` is the hash that decides reuse: a later
+ * run whose step hashes the same reuses `output` rather than running again, and `made` is the
+ * run that wrote it. `of` is a sample step's input row count, for the take's scope note.
+ */
+const stepRecord = z.object({
+  writes: z.string(),
+  kind: z.string(),
+  outcome: z.enum(['ran', 'reused', 'failed', 'not run']),
+  fingerprint: z.string().nullable(),
+  inputs: z.record(z.string(), z.string()),
+  made: z.number().nullable(),
+  output: z.string().nullable(),
+  rows: z.number().nullable(),
+  errors: z.number().nullable(),
+  of: z.number().optional(),
+  error: z.string().optional(),
+})
+export type StepRecord = z.infer<typeof stepRecord>
+
+/**
+ * What `run` writes. Read back loosely: a run with no finish is a run that was killed, and a
+ * run from before pipelines has neither `inputs` nor `steps`.
+ */
 export const runFile = z.object({
   command: z.string(),
   commit: z.string().nullable(),
@@ -193,6 +223,9 @@ export const runFile = z.object({
   finished: z.string().nullable().optional(),
   exit: z.number().nullable().optional(),
   signal: z.string().nullable().optional(),
+  /** Each pipeline input as the run read it: where from, and its contents' hash. */
+  inputs: z.record(z.string(), z.object({ path: z.string(), hash: z.string() })).optional(),
+  steps: z.array(stepRecord).optional(),
 })
 export type RunFile = z.infer<typeof runFile>
 

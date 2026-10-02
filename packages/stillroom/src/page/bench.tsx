@@ -2,7 +2,7 @@ import { messageOf } from '@tiniestfox/kit/errors'
 import { useEffect, useState } from 'react'
 import type { ExperimentView, Run, TakeView } from '../experiment/model.ts'
 import { getOutput } from './api.ts'
-import { Card, ScopeChip, StatusChip } from './card.tsx'
+import { Card, ScopeChip, StaleMark, StatusChip } from './card.tsx'
 import { HowTab } from './how.tsx'
 import { InputsTab } from './inputs.tsx'
 import {
@@ -207,9 +207,12 @@ function NoteBox({
         >
           {take.reads.length > 0 ? 'reads' : null}
           {take.reads.map((r) => (
-            <button key={r} type="button" className="sr-btn sr-link" onClick={() => go(r)}>
-              {label(r)}
-            </button>
+            <span key={r}>
+              <button type="button" className="sr-btn sr-link" onClick={() => go(r)}>
+                {label(r)}
+              </button>{' '}
+              <StaleMark take={take} read={r} />
+            </span>
           ))}
           {by.length > 0 ? 'read by' : null}
           {by.map((t) => (

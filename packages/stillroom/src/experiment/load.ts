@@ -4,7 +4,7 @@ import { wordsOf } from '@tiniestfox/kit/glossary'
 import type { Diagnostic } from '@tiniestfox/kit/report'
 import { parse as parseYaml } from 'yaml'
 import type { z } from 'zod'
-import { filesIn, isText } from '../exhibit/files.ts'
+import { filesIn, isText, pathIn } from '../exhibit/files.ts'
 import {
   experimentFile,
   FILES,
@@ -15,7 +15,9 @@ import {
   phaseFile,
   runFile,
   takeFile,
+  type RunFile,
 } from './format.ts'
+import { hashFile } from './hash.ts'
 import { readHow } from './how.ts'
 import type {
   ExhibitFile,
@@ -24,11 +26,14 @@ import type {
   How,
   InputFile,
   Lens,
+  Measure,
   PhaseView,
   Run,
+  Stale,
   TakeView,
   TermView,
 } from './model.ts'
+import { readPipeline, type Pipeline } from './pipeline.ts'
 import { foldersIn } from './place.ts'
 
 /*
@@ -36,7 +41,9 @@ import { foldersIn } from './place.ts'
  * It never stops at a problem: the page and `check` both want everything that can be read,
  * and a broken lens file should not hide the take note beside it. `open` calls this on every
  * request, so it reads only the small files — never an exhibit's or an input's rows. The
- * code a snippet draws is read here, because it is drawn from the file as it is now.
+ * code a snippet draws is read here, because it is drawn from the file as it is now. The one
+ * large read is a pipeline input's hash, to say whether it changed since the take read it;
+ * it is kept while the file's time and size are unchanged, so a page reload does not repeat it.
  */
 
 export interface Loaded {
@@ -44,8 +51,15 @@ export interface Loaded {
   readonly problems: readonly Diagnostic[]
 }
 
+/** A pipeline take's pipeline and its latest run's record, for the pass that finds stale reads. */
+interface Piped {
+  readonly pipeline: Pipeline
+  readonly latest: { readonly n: number; readonly file: RunFile } | undefined
+}
+
 class Reader {
   readonly problems: Diagnostic[] = []
+  readonly piped = new Map<string, Piped>()
   readonly dir: string
   readonly name: string
 
@@ -110,7 +124,10 @@ export function loadExperiment(dir: string, name: string): Loaded {
       )
     }
   }
-  const phases = listed.map((id) => phaseOf(r, id))
+  const phases = staleReads(
+    r,
+    listed.map((id) => phaseOf(r, id)),
+  )
   const glossary = glossaryOf(r)
   checkReads(r, phases)
   checkJoins(r, phases)
@@ -159,7 +176,30 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     r.say('warning', r.where(...rel), `has no ${FILES.take}; \`stillroom take\` writes one`)
   }
   const file = r.read(takeFile, [...rel, FILES.take])
-  const runs = runsOf(r, rel)
+  const recorded = runsOf(r, rel)
+  const runs = recorded.map((x) => x.run)
+  const read = readPipeline(path.join(r.dir, ...rel))
+  for (const p of read?.problems ?? []) r.say('error', r.where(...rel, FILES.pipeline), p)
+  const pipeline = read?.pipeline ?? null
+  if (read !== null) {
+    const written = { reads: file?.reads, scope: file?.scope, 'scope-note': file?.['scope-note'] }
+    for (const [key, value] of Object.entries(written)) {
+      if (value === undefined) continue
+      r.say(
+        'error',
+        r.where(...rel, FILES.take),
+        `${key}: a take with a ${FILES.pipeline} has it worked out from the pipeline; remove it`,
+      )
+    }
+  }
+  const last = recorded.at(-1)
+  if (pipeline !== null) {
+    r.piped.set(`${phase}/${id}`, {
+      pipeline,
+      latest: last === undefined ? undefined : { n: last.run.n, file: last.file },
+    })
+  }
+  const scope = pipeline === null ? null : scopeOf(pipeline, last?.file)
   const note = r.text(...rel, FILES.note)
   if (runs.length > 0 && note === null) {
     r.say(
@@ -168,11 +208,10 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
       `has run and has no ${FILES.note}: write what it was for and what happened`,
     )
   }
-  const last = runs.at(-1)
-  if (last !== undefined && last.finished === null) {
+  if (last !== undefined && last.run.finished === null) {
     r.say(
       'note',
-      r.where(...rel, FILES.runs, String(last.n)),
+      r.where(...rel, FILES.runs, String(last.run.n)),
       'no finish recorded: killed, or still running',
     )
   }
@@ -203,21 +242,14 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     path: `${phase}/${id}`,
     label: file?.label ?? id,
     created: file?.created ?? null,
-    scope: file?.scope ?? 'full',
-    scopeNote: file?.['scope-note'] ?? null,
-    reads: file?.reads ?? [],
+    scope: scope?.scope ?? file?.scope ?? 'full',
+    scopeNote: scope === null ? (file?.['scope-note'] ?? null) : scope.note,
+    reads: pipeline === null ? (file?.reads ?? []) : readsOf(pipeline),
+    stale: [],
     note,
     result: file?.result ?? null,
     changed: file?.changed ?? null,
-    measure:
-      file?.measure === undefined
-        ? null
-        : {
-            label: file.measure.label,
-            type: file.measure.type,
-            value: file.measure.value,
-            of: file.measure.of ?? null,
-          },
+    measure: measureOf(file?.measure),
     runs,
     exhibits,
     lenses,
@@ -234,6 +266,12 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
       ]),
     ),
   }
+}
+
+// Out of takeOf, which both its pipeline checks and these fields would otherwise push past
+// the length its lint allows.
+function measureOf(m: z.infer<typeof takeFile>['measure']): Measure | null {
+  return m === undefined ? null : { label: m.label, type: m.type, value: m.value, of: m.of ?? null }
 }
 
 /** Exhibits a lens names first, in `lenses.yaml`'s order: the answer before the call log. */
@@ -275,7 +313,7 @@ function howOf(r: Reader, rel: string[]): How | null {
   return how
 }
 
-function runsOf(r: Reader, rel: string[]): Run[] {
+function runsOf(r: Reader, rel: string[]): { run: Run; file: RunFile }[] {
   const runs = foldersIn(path.join(r.dir, ...rel, FILES.runs))
     .filter((n) => /^\d+$/.test(n))
     .map(Number)
@@ -283,19 +321,112 @@ function runsOf(r: Reader, rel: string[]): Run[] {
   return runs.flatMap((n) => {
     const file = r.read(runFile, [...rel, FILES.runs, String(n), FILES.run], true)
     if (file === null) return []
-    return [
-      {
-        n,
-        command: file.command,
-        commit: file.commit,
-        dirty: file.dirty,
-        started: file.started,
-        finished: file.finished ?? null,
-        exit: file.exit ?? null,
-        signal: file.signal ?? null,
-      },
-    ]
+    const run: Run = {
+      n,
+      command: file.command,
+      commit: file.commit,
+      dirty: file.dirty,
+      started: file.started,
+      finished: file.finished ?? null,
+      exit: file.exit ?? null,
+      signal: file.signal ?? null,
+    }
+    return [{ run, file }]
   })
+}
+
+/** The takes a pipeline reads from, once each, in the order its inputs name them. */
+function readsOf(pipeline: Pipeline): string[] {
+  const takes = pipeline.inputs.flatMap((i) => (i.source.kind === 'take' ? [i.source.take] : []))
+  return [...new Set(takes)]
+}
+
+const count = (n: number): string => n.toLocaleString('en-US')
+
+/**
+ * A pipeline take's scope, from its sample steps: a trial when one keeps fewer rows than it
+ * read. The note says how many of how many, from the latest run, or the limit before a run.
+ */
+function scopeOf(
+  pipeline: Pipeline,
+  latest: RunFile | undefined,
+): { scope: 'full' | 'trial'; note: string | null } {
+  const parts = pipeline.steps.flatMap((step) => {
+    if (step.kind !== 'sample') return []
+    const done = latest?.steps?.find((s) => s.writes === step.writes && s.rows !== null)
+    const of = done?.of
+    if (done === undefined || of === undefined) {
+      return [{ cut: true, text: `a sample of ${count(step.limit)} rows of ${step.reads[0]}` }]
+    }
+    const kept = (done.rows ?? 0) + (done.errors ?? 0)
+    return [{ cut: kept < of, text: `${count(kept)} of ${count(of)} rows of ${step.reads[0]}` }]
+  })
+  if (parts.length === 0) return { scope: 'full', note: null }
+  return {
+    scope: parts.some((p) => p.cut) ? 'trial' : 'full',
+    note: parts.map((p) => p.text).join('; '),
+  }
+}
+
+/**
+ * Every pipeline input that may be out of date: one from a take its phase no longer marks as
+ * the take of record, or one whose contents are not what the latest run read. Said, and drawn
+ * on the page; nothing is re-run. A phase with no take of record marks nothing as behind.
+ */
+function staleReads(r: Reader, phases: PhaseView[]): PhaseView[] {
+  const records = new Map(phases.map((p) => [p.id, p.record]))
+  return phases.map((p) => ({
+    ...p,
+    takes: p.takes.map((t) => {
+      const piped = r.piped.get(t.path)
+      return piped === undefined ? t : { ...t, stale: staleOf(r, t, piped, records) }
+    }),
+  }))
+}
+
+function staleOf(
+  r: Reader,
+  take: TakeView,
+  piped: Piped,
+  records: ReadonlyMap<string, string | null>,
+): Stale[] {
+  const where = r.where(take.phase, take.id, FILES.pipeline)
+  const stale: Stale[] = []
+  for (const input of piped.pipeline.inputs) {
+    const { source } = input
+    const full =
+      source.kind === 'local'
+        ? pathIn(path.join(r.dir, take.phase, take.id, FILES.inputs), source.file)
+        : pathIn(r.dir, `${source.take}/${FILES.exhibits}/${source.exhibit}`)
+    if (full === null || !fs.existsSync(full)) {
+      if (source.kind === 'local' || fs.existsSync(path.join(r.dir, source.take))) {
+        r.say('warning', where, `inputs.${input.name}: there is no ${input.written}`)
+      }
+      continue
+    }
+    const said = (why: Stale['why'], says: string): void => {
+      r.say('warning', where, says)
+      if (source.kind === 'take') stale.push({ read: source.take, input: input.name, why, says })
+    }
+    if (source.kind === 'take') {
+      const [phase = '', id = ''] = source.take.split('/')
+      const record = records.get(phase) ?? null
+      if (record !== null && record !== id) {
+        said(
+          'not of record',
+          `inputs.${input.name}: reads ${source.take}, and ${phase}'s take of record is ${record}`,
+        )
+      }
+    }
+    const was = piped.latest?.file.inputs?.[input.name]
+    if (was !== undefined && was.path === input.written && was.hash !== hashFile(full)) {
+      said(
+        'changed',
+        `inputs.${input.name}: ${input.written} changed after run ${piped.latest?.n ?? '?'} read it`,
+      )
+    }
+  }
+  return stale
 }
 
 function lensesOf(r: Reader, rel: string[]): Record<string, Lens[]> {
