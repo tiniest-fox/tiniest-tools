@@ -18,8 +18,8 @@ import { errorRow, isErrorRow, StepFailed, type StepContext } from './steps.ts'
  * The call step: one request per row, sent `parallel` at a time, with no script. Its table is
  * its call log — one row per call, saying what was sent, what came back, whether the answer
  * came from the response cache, and how long it took, beside the row's columns the step
- * keeps — so the step that parses the responses
- * reads them like any other table, and the trace keeps every call.
+ * keeps — so the step that parses the responses reads them like any other table, and the
+ * trace keeps every call.
  *
  * The response cache is the experiment's, shared by its takes, so a trial's paid calls are
  * reused when the full take runs. It is keyed on what is actually sent: the method, the url,

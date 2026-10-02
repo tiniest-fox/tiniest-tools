@@ -13,8 +13,8 @@ import { createServer } from '../serve/server.ts'
 /*
  * `open <experiment>` serves the page in the foreground until it is stopped, on a port that is
  * the experiment's own so that a link to one of its takes stays good from one `open` to the
- * next. With no name it
- * lists the experiments there are, which is all a screen listing them would say.
+ * next. With no name it lists the experiments there are, which is all a screen listing them
+ * would say.
  */
 
 /** Ports tried past the experiment's own, so a second `open` beside the first still starts. */

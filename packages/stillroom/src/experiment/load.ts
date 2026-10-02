@@ -397,7 +397,8 @@ function scopeOf(
 /**
  * Every pipeline input that may be out of date: one from a take its phase no longer marks as
  * the take of record, or one whose contents are not what the latest run read. Drawn on the
- * page, and said by `check` — the first only of a take of record; nothing is re-run. A phase with no take of record marks nothing as behind.
+ * page, and said by `check` — the first only of a take of record; nothing is re-run. A phase
+ * with no take of record marks nothing as behind.
  */
 function staleReads(r: Reader, phases: PhaseView[]): PhaseView[] {
   const records = new Map(phases.map((p) => [p.id, p.record]))
