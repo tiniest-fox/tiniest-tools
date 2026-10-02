@@ -8,18 +8,12 @@ export const allTakes = (x: ExperimentView): TakeView[] => x.phases.flatMap((p) 
 export const takeAt = (x: ExperimentView, path: string): TakeView | undefined =>
   allTakes(x).find((t) => t.path === path)
 
-export const phaseOf = (x: ExperimentView, take: TakeView): PhaseView | undefined =>
-  x.phases.find((p) => p.id === take.phase)
-
 /** The phase's place, from 1, as the board numbers its columns. */
 export const phaseNo = (x: ExperimentView, phase: string): number =>
   x.phases.findIndex((p) => p.id === phase) + 1
 
 export const recordOf = (p: PhaseView): TakeView | undefined =>
   p.takes.find((t) => t.id === p.record)
-
-export const isRecord = (x: ExperimentView, take: TakeView): boolean =>
-  phaseOf(x, take)?.record === take.id
 
 export const readBy = (x: ExperimentView, take: TakeView): TakeView[] =>
   allTakes(x).filter((t) => t.reads.includes(take.path))
@@ -28,15 +22,6 @@ export const readBy = (x: ExperimentView, take: TakeView): TakeView[] =>
 export function defaultTake(x: ExperimentView): TakeView | undefined {
   const records = x.phases.map(recordOf).filter((t): t is TakeView => t !== undefined)
   return records.findLast((t) => t.exhibits.length > 0) ?? records.at(-1) ?? allTakes(x).at(-1)
-}
-
-const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
-
-export function tally(p: PhaseView): string {
-  const trials = p.takes.filter((t) => t.scope === 'trial').length
-  const parts = [plural(p.takes.length, 'take')]
-  if (trials > 0) parts.push(`${trials} trial`)
-  return parts.join(' · ')
 }
 
 const two = (n: number): string => String(n).padStart(2, '0')
@@ -91,3 +76,6 @@ export const sizeOf = (bytes: number): string =>
     : bytes < 1 << 20
       ? `${Math.round(bytes / 1024)} KB`
       : `${(bytes / (1 << 20)).toFixed(1)} MB`
+
+/** A take's runs, the latest first, as the Bench's details list them. */
+export const runsNewestFirst = (take: TakeView): Run[] => take.runs.toSorted((a, b) => b.n - a.n)

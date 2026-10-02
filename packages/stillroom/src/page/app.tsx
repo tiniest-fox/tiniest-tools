@@ -7,11 +7,10 @@ import { Bench } from './bench.tsx'
 import { Board } from './board.tsx'
 import { Glossary } from './glossary.tsx'
 import { Header } from './header.tsx'
-import { defaultTake, takeAt } from './lookups.ts'
 import { MarkContext, type Marking } from './marks.tsx'
 import { hrefOf, parseRoute, type Route } from './route.ts'
 import { StagePage } from './stage.tsx'
-import { stagesOf } from './stages.ts'
+import { benchOf, stagesOf } from './stages.ts'
 
 /*
  * The page: the experiment, read once when the page loads — a reload is how a person sees
@@ -36,14 +35,18 @@ function Screens({ x, route, go }: { x: ExperimentView; route: Route; go: (r: Ro
     glossary: x.glossary,
     onTerm: (term) => go({ screen: 'glossary', term }),
   }
-  const take =
-    (route.screen === 'bench' && route.take !== null ? takeAt(x, route.take) : undefined) ??
-    defaultTake(x)
-  const open = (path: string): void => go({ screen: 'bench', take: path })
+  const at = route.screen === 'bench' ? benchOf(x, route.take, route.phase) : benchOf(x, null, null)
+  const bench: Route =
+    at === null
+      ? { screen: 'bench', take: null, phase: null }
+      : at.take === null
+        ? { screen: 'bench', take: null, phase: at.phase.id }
+        : { screen: 'bench', take: at.take.path, phase: null }
+  const open = (path: string): void => go({ screen: 'bench', take: path, phase: null })
   return (
     <MarkContext value={m}>
-      <div className="sr">
-        <Header x={x} route={route} take={take} go={go} />
+      <div className="sr" data-screen={route.screen}>
+        <Header x={x} route={route} bench={bench} go={go} />
         {route.screen === 'glossary' ? (
           <Glossary
             x={x}
@@ -53,10 +56,10 @@ function Screens({ x, route, go }: { x: ExperimentView; route: Route; go: (r: Ro
             onTake={(t) => open(t.path)}
           />
         ) : route.screen === 'bench' ? (
-          take === undefined ? (
-            <p className="sr-message">No takes yet: `stillroom take` makes the first.</p>
+          at === null ? (
+            <p className="sr-message">No phases yet: experiment.yaml lists them.</p>
           ) : (
-            <Bench x={x} take={take} go={open} onBoard={() => go({ screen: 'board' })} />
+            <Bench x={x} phase={at.phase} take={at.take} />
           )
         ) : route.screen === 'stage' ? (
           <Stage x={x} phase={route.phase} />

@@ -70,44 +70,6 @@ body {
   max-width: 640px;
 }
 
-.sr-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 6px;
-  border-radius: var(--tf-radius-field);
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  line-height: 18px;
-}
-.sr-chip[data-k='full'] {
-  background: var(--tf-color-sunk);
-  color: var(--tf-color-ink);
-}
-.sr-chip[data-k='trial'] {
-  background: var(--tf-color-measured-tint);
-  color: var(--tf-color-measured-text);
-}
-.sr-chip[data-k='failed'] {
-  background: var(--tf-color-breaking-tint);
-  color: var(--tf-color-breaking-text);
-}
-.sr-chip[data-k='no finish recorded'] {
-  background: var(--tf-color-risk-tint);
-  color: var(--tf-color-risk-text);
-}
-.sr-chip[data-k='not run'] {
-  background: transparent;
-  color: var(--tf-color-muted);
-  border: 1px dashed var(--tf-color-rule-strong);
-  line-height: 16px;
-}
-.sr-chip[data-k='record'] {
-  background: var(--tf-color-accent);
-  color: var(--tf-color-on-accent);
-}
-
 .sr-tab {
   appearance: none;
   border: 0;
@@ -202,30 +164,6 @@ body {
   font-weight: 400;
   opacity: 0.7;
 }
-.sr-crumb {
-  font-size: 13px;
-  color: var(--tf-color-muted);
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-  flex: 0 1 auto;
-  padding: 0 24px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.sr-crumb span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-.sr-crumb b {
-  color: var(--tf-color-ink);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* a glossary term in prose */
 .sr-term {
   position: relative;
@@ -648,142 +586,257 @@ body {
   margin-bottom: 8px;
 }
 
-/* a take as a card, in the bench's sidebar */
-.sr-stack {
-  display: grid;
-  gap: 8px;
+/*
+ * The bench, as the bench-directions round settled it
+ * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/table-and-sidebar.tsx`): the
+ * window's height and no more, so the main column and the details each scroll on their own
+ * and the window never does. Laid out as rows rather than from a measured header, because a
+ * phase tab of two lines makes the rail taller than the round's 40px.
+ */
+.sr[data-screen='bench'] {
+  height: 100vh;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
 }
-.sr-card {
-  display: grid;
-  gap: 5px;
-  width: 100%;
-  border: 1px solid var(--tf-color-rule);
-  background: var(--tf-color-raised);
-  border-radius: 3px;
-  padding: 9px 11px 10px;
-  color: var(--tf-color-ink);
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-}
-.sr-card:hover {
-  border-color: var(--tf-color-rule-strong);
-}
-.sr-card[data-status='not run'] {
-  background: transparent;
-  border-style: dashed;
-}
-.sr-card[data-record='true'] {
-  background: var(--tf-color-accent);
-  border-color: var(--tf-color-accent);
-  color: var(--tf-color-on-accent);
-}
-.sr-card[data-record='true']:hover {
-  background: var(--tf-color-accent-hover);
-}
-.sr-card[data-record='true'] .sr-dim {
-  color: var(--tf-color-on-accent);
-  opacity: 0.86;
-}
-.sr-card[data-record='true'] .sr-chip {
-  background: transparent;
-  color: var(--tf-color-on-accent);
-  box-shadow: inset 0 0 0 1px currentColor;
-  border: 0;
-}
-.sr-card[data-record='true'] .sr-term {
-  text-decoration-color: currentColor;
-}
-.sr-card[aria-current='true'] {
-  outline: 2px solid var(--tf-color-accent);
-  outline-offset: 2px;
-}
-.sr-cardlabel {
-  font-weight: 600;
-  font-size: 13px;
-  line-height: 1.3;
-}
-.sr-meta {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  flex-wrap: wrap;
-  font-size: 11px;
-}
-.sr-date {
-  font-family: var(--tf-font-mono);
-  font-size: 11px;
-  color: var(--tf-color-muted);
-  margin-right: 2px;
-}
-
-/* the bench */
 .sr-bench {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
-  height: calc(100vh - 52px);
 }
-.sr-side {
-  border-right: 1px solid var(--tf-color-rule);
-  overflow-y: auto;
-  padding: 12px 12px 28px;
+.sr-bench[data-side='folded'] {
+  grid-template-columns: minmax(0, 1fr) 44px;
 }
-.sr-sidephase {
-  padding: 10px 0 12px;
+.sr-bench[data-side='none'] {
+  grid-template-columns: minmax(0, 1fr);
 }
-.sr-sidephase + .sr-sidephase {
-  border-top: 1px solid var(--tf-color-rule);
-}
-.sr-sidehead {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px 8px;
-  align-items: baseline;
-  margin-bottom: 8px;
-}
-.sr-side .sr-stack {
-  gap: 4px;
-}
-.sr-side .sr-card {
-  padding: 5px 8px 6px;
-  gap: 2px;
-}
-.sr-side .sr-cardlabel {
-  font-size: 12.5px;
-  font-weight: 500;
-}
-.sr-side .sr-card[data-record='true'] .sr-cardlabel {
-  font-weight: 600;
-}
-.sr-main {
+.sr-benchmain {
   min-width: 0;
+  min-height: 0;
   overflow-y: auto;
-  padding: 20px 28px 32px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
-.sr-notebox {
+
+/* the phase rail and the take tabs: cells on the raised ground, the open one on white */
+.sr-rail {
+  display: flex;
+  align-items: stretch;
+  min-height: 40px;
+  border-bottom: 1px solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+  overflow-x: auto;
+  flex: none;
+}
+.sr-phaserail {
+  grid-column: 1 / -1;
+}
+.sr-railtab {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 20px;
+  min-width: 0;
+  max-width: 300px;
+  flex: 0 1 auto;
+  border-right: 1px solid var(--tf-color-rule);
+  border-bottom: 2px solid transparent;
+  font-size: 12.5px;
+  color: var(--tf-color-muted);
+  text-decoration: none;
+  text-align: left;
+}
+.sr-railtab:hover {
+  color: var(--tf-color-ink);
+}
+.sr-railtab[aria-current='true'],
+.sr-railtab[aria-selected='true'] {
+  color: var(--tf-color-ink);
+  background: var(--tf-color-ground);
+  border-bottom-color: var(--tf-color-accent);
+}
+.sr-railname {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  white-space: nowrap;
+}
+.sr-railtab[aria-current='true'] .sr-railname,
+.sr-railtab[aria-selected='true'] .sr-railname {
+  font-weight: 600;
+}
+.sr-railno {
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  font-weight: 400;
+}
+.sr-railcount {
+  font-weight: 400;
+  font-size: 11.5px;
+  color: var(--tf-color-muted);
+}
+/* The purpose, cropped to the tab: the full line is the tab's title. */
+.sr-railpurpose {
+  font-size: 11.5px;
+  color: var(--tf-color-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 18px;
+}
+
+/*
+ * The takes table: full bleed, no headings, a row 32px. It stops at eight rows and scrolls
+ * inside itself so the take's data stays in view, with the take of record pinned at the top.
+ */
+.sr-takes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: calc(8 * 33px);
+  overflow-y: auto;
+  border-bottom: 1px solid var(--tf-color-rule);
+  flex: none;
+  font-size: 13px;
+}
+.sr-takes li[data-pinned='true'] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--tf-color-ground);
+  border-bottom: 1px solid var(--tf-color-rule-strong);
+}
+.sr-benchrow {
   display: grid;
-  gap: 8px;
-  padding-bottom: 14px;
+  grid-template-columns: 106px minmax(0, 1fr) 150px 92px 110px;
+  align-items: center;
+  height: 32px;
+  border-bottom: 1px solid var(--tf-color-rule);
+  color: var(--tf-color-ink);
+  text-decoration: none;
+}
+.sr-takes li:last-child .sr-benchrow,
+.sr-takes li[data-pinned='true'] .sr-benchrow {
+  border-bottom: 0;
+}
+.sr-benchrow:hover {
+  background: color-mix(in srgb, var(--tf-color-accent) 3%, var(--tf-color-ground));
+}
+.sr-benchrow[aria-current='true'] {
+  background: var(--tf-color-sunk);
+  box-shadow: inset 2px 0 0 var(--tf-color-accent);
+}
+.sr-benchrow > span {
+  padding: 0 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sr-benchrow .sr-takeid {
+  padding-left: 24px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sr-recorddot {
+  color: var(--tf-color-accent-text);
+}
+.sr-takemeasure,
+.sr-takedelta,
+.sr-takewhen {
+  text-align: right;
+}
+.sr-takewhen {
+  font-size: 12px;
+}
+.sr-benchrow > .sr-takewhen {
+  padding-right: 24px;
+}
+.sr-takesempty {
+  padding: 18px 24px;
+  font-size: 13px;
+  color: var(--tf-color-muted);
   border-bottom: 1px solid var(--tf-color-rule);
 }
-.sr-intent {
+.sr-takebody {
+  padding: 16px 24px 32px;
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 14px;
-  align-items: baseline;
-  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
 }
-.sr-intent dd {
-  margin: 0;
+
+/* the details sidebar, which folds to a rail of its sections' icons */
+.sr-details {
+  grid-column: 2;
+  grid-row: 2;
+  border-left: 1px solid var(--tf-color-rule);
+  overflow-y: auto;
+  min-height: 0;
+  font-size: 13px;
 }
-.sr-notebox .sr-prose {
-  max-width: 72ch;
-  font-size: 14.5px;
-  line-height: 1.55;
+.sr-folded {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 0;
+}
+.sr-fold {
+  padding: 6px;
+  color: var(--tf-color-muted);
+  display: grid;
+  place-items: center;
+}
+.sr-fold:hover {
+  color: var(--tf-color-ink);
+}
+.sr-sidetitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--tf-color-rule);
+  font-size: 12.5px;
+}
+.sr-sidetitle .sr-fold {
+  margin-left: auto;
+  padding: 2px;
+}
+.sr-sidesection {
+  display: grid;
+  gap: 5px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--tf-color-rule);
+}
+.sr-sideruns,
+.sr-sidereads {
+  display: grid;
+  gap: 3px;
+}
+.sr-siderun {
+  display: flex;
+  gap: 8px;
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+}
+.sr-siderun:hover span:first-child {
+  text-decoration: underline;
+}
+.sr-sidereads .sr-muted {
+  margin-top: 4px;
+}
+.sr-clamped {
+  max-height: 96px;
+  overflow: hidden;
 }
 .sr-runline {
   display: flex;
@@ -818,10 +871,8 @@ body {
   gap: 10px;
   flex-wrap: wrap;
 }
-.sr-output summary {
-  cursor: pointer;
+.sr-output {
   font-size: 12px;
-  color: var(--tf-color-muted);
 }
 .sr-pre {
   font-family: var(--tf-font-mono);
@@ -859,17 +910,6 @@ body {
   color: var(--tf-color-muted);
 }
 
-/* the bench's tabs: how it works, inputs, exhibits */
-.sr-taketabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--tf-color-rule);
-  margin-top: -4px;
-}
-.sr-taketabs .sr-tab {
-  font-size: 14px;
-  padding: 8px 14px;
-}
 .sr-pane {
   display: grid;
   gap: 12px;

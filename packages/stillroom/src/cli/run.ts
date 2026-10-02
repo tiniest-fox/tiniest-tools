@@ -27,7 +27,7 @@ export async function run(argv: string[], cwd: string): Promise<void> {
     `\n  stillroom: run ${result.n} of ${address} ${signal === null || signal === undefined ? (exit === 0 ? 'done' : 'failed') : `ended by ${signal}`}`,
   )
   console.error(
-    `  ${takeUrl(at.experiment, hrefOf({ screen: 'bench', take: `${at.phase}/${at.take}` }))}  once \`stillroom open ${at.experiment}\` serves it`,
+    `  ${takeUrl(at.experiment, hrefOf({ screen: 'bench', take: `${at.phase}/${at.take}`, phase: null }))}  once \`stillroom open ${at.experiment}\` serves it`,
   )
   process.exitCode = exit ?? 1
 }
