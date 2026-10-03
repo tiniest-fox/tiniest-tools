@@ -10,6 +10,7 @@ import {
   FILES,
   RESPONSES,
   runFile,
+  runKindOf,
   type RunFile,
   type StepRecord,
   type TakeAddress,
@@ -98,6 +99,31 @@ function prune(exhibits: string, pipeline: Pipeline, cut: Cut | null): void {
   for (const name of fs.readdirSync(exhibits)) if (!kept.has(name)) remove(exhibits, name)
 }
 
+/**
+ * Deletes every exhibit from the cut on that a run of another kind may have made, before any
+ * step runs: a run that is stopped or killed partway leaves the exhibits of the steps it never
+ * reached, and a full run must not sit on a trial's rows. Kept only when its record says a run
+ * of this kind made it and the file is what that run wrote; anything else, such as a file a
+ * killed run renamed into place before it could record it, is of no known kind. Those steps
+ * would run again anyway: the cut is in their fingerprint, or in their inputs' contents.
+ * Tables before the cut hold the same rows in every kind, so they are kept and reused.
+ */
+function clearOtherKinds(exhibits: string, pipeline: Pipeline, kind: RunKind, prior: Prior): void {
+  const after = new Set(pipeline.rows === null ? [] : [pipeline.rows])
+  for (const step of pipeline.steps) {
+    if (pipeline.rows === null || step.reads.some((t) => after.has(t))) after.add(step.writes)
+  }
+  for (const table of after) {
+    const file = path.join(exhibits, exhibitOf(table))
+    if (!fs.existsSync(file)) continue
+    const before = prior.steps.get(table)
+    const made = before?.made ?? null
+    const same =
+      made !== null && prior.kinds.get(made) === kind && hashFile(file) === before?.output
+    if (!same) remove(exhibits, exhibitOf(table))
+  }
+}
+
 function nextRun(takeDir: string): number {
   const ns = foldersIn(path.join(takeDir, FILES.runs))
     .filter((n) => /^\d+$/.test(n))
@@ -105,10 +131,19 @@ function nextRun(takeDir: string): number {
   return Math.max(0, ...ns) + 1
 }
 
-/** For each table, the newest record of a run that made or reused it: what reuse compares with. */
-function priorSteps(takeDir: string): Map<string, StepRecord> {
+/**
+ * For each table, the newest record of a run that made or reused it, which is what reuse
+ * compares with, and the kind of every run, which says what rows its tables hold.
+ */
+interface Prior {
+  readonly steps: ReadonlyMap<string, StepRecord>
+  readonly kinds: ReadonlyMap<number, RunKind>
+}
+
+function priorOf(takeDir: string): Prior {
   const runs = path.join(takeDir, FILES.runs)
   const prior = new Map<string, StepRecord>()
+  const kinds = new Map<number, RunKind>()
   const ns = foldersIn(runs)
     .filter((n) => /^\d+$/.test(n))
     .map(Number)
@@ -117,6 +152,7 @@ function priorSteps(takeDir: string): Map<string, StepRecord> {
     const file = path.join(runs, String(n), FILES.run)
     if (!fs.existsSync(file)) continue
     const record = runFile.safeParse(parsedJson(fs.readFileSync(file, 'utf8')))
+    if (record.success) kinds.set(n, runKindOf(record.data))
     const steps = record.success ? (record.data.steps ?? []) : []
     for (const s of steps) {
       if ((s.outcome === 'ran' || s.outcome === 'reused') && !prior.has(s.writes)) {
@@ -124,7 +160,7 @@ function priorSteps(takeDir: string): Map<string, StepRecord> {
       }
     }
   }
-  return prior
+  return { steps: prior, kinds }
 }
 
 function parsedJson(text: string): unknown {
@@ -227,6 +263,7 @@ interface Runner {
   readonly ctx: (step: Step) => StepContext
   readonly said: (line: string) => void
   readonly saved: (steps: StepRecord[]) => void
+  readonly prior: Prior
 }
 
 /** The steps in order, after the cut of an input: each reused or run, and none after one that fails. */
@@ -237,7 +274,7 @@ async function runSteps(
   cut: Cut | null,
   stopped: () => string | null,
 ): Promise<boolean> {
-  const past: Past = { code: codeHash(r.takeDir), prior: priorSteps(r.takeDir) }
+  const past: Past = { code: codeHash(r.takeDir), prior: r.prior.steps }
   const width = Math.max(...pipeline.steps.map((s) => s.writes.length), cut?.table.length ?? 0)
   const records: StepRecord[] = []
   let failed = false
@@ -489,6 +526,8 @@ export async function runTake(options: RunOptions): Promise<RunResult> {
   ensureIgnored(root)
   const exhibits = exhibitsOf(takeDir)
   prune(exhibits, pipeline, cut)
+  const prior = priorOf(takeDir)
+  clearOtherKinds(exhibits, pipeline, kind, prior)
   const n = nextRun(takeDir)
   const dir = path.join(takeDir, FILES.runs, String(n))
   fs.mkdirSync(dir, { recursive: true })
@@ -518,6 +557,7 @@ export async function runTake(options: RunOptions): Promise<RunResult> {
   }
   const runner: Runner = {
     takeDir,
+    prior,
     exhibits,
     n,
     ctx: (step) => ({

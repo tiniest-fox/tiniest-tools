@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MEASURE_TYPES, OPS, RUN_KINDS } from './model.ts'
+import { MEASURE_TYPES, OPS, RUN_KINDS, type RunKind } from './model.ts'
 
 /*
  * The files an agent writes by hand, and the one `run` writes. Every schema is strict: a
@@ -252,6 +252,22 @@ export const runFile = z.object({
   steps: z.array(stepRecord).optional(),
 })
 export type RunFile = z.infer<typeof runFile>
+
+/**
+ * A run's kind. One from before run kinds is a trial when one of its sample steps kept fewer
+ * rows than it read, the way the page read such a take then, and full otherwise.
+ */
+export function runKindOf(file: RunFile): RunKind {
+  if (file.kind !== undefined) return file.kind
+  const cut = (file.steps ?? []).some(
+    (s) =>
+      s.kind === 'sample' &&
+      s.of !== undefined &&
+      s.rows !== null &&
+      s.rows + (s.errors ?? 0) < s.of,
+  )
+  return cut ? 'trial' : 'full'
+}
 
 /** A take's address under `.experiments/`: `<experiment>/<phase>/<take>`. */
 export interface TakeAddress {

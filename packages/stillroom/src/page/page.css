@@ -749,6 +749,19 @@ body {
   gap: 6px;
   align-items: center;
 }
+.sr-benchrow > .sr-takelabel {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sr-takelabeltext {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sr-takelabel .sr-kind {
+  margin-left: auto;
+}
 .sr-recorddot {
   color: var(--tf-color-accent-text);
 }

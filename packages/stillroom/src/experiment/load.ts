@@ -13,6 +13,7 @@ import {
   lensFile,
   phaseFile,
   runFile,
+  runKindOf,
   takeFile,
   type RunFile,
 } from './format.ts'
@@ -366,7 +367,7 @@ function runsOf(r: Reader, rel: string[]): { run: Run; file: RunFile }[] {
     const run: Run = {
       n,
       command: file.command,
-      kind: file.kind ?? legacyKind(file),
+      kind: runKindOf(file),
       cut: cutOf(file),
       commit: file.commit,
       started: file.started,
@@ -385,21 +386,6 @@ function readsOf(pipeline: Pipeline): string[] {
 }
 
 const count = (n: number): string => n.toLocaleString('en-US')
-
-/**
- * A run from before run kinds: a trial when one of its sample steps kept fewer rows than it
- * read, the way the page read such a take then; full otherwise.
- */
-function legacyKind(file: RunFile): RunKind {
-  const cut = (file.steps ?? []).some(
-    (s) =>
-      s.kind === 'sample' &&
-      s.of !== undefined &&
-      s.rows !== null &&
-      s.rows + (s.errors ?? 0) < s.of,
-  )
-  return cut ? 'trial' : 'full'
-}
 
 /**
  * How many rows the run's cut kept of how many, from each entry that says how many it read:

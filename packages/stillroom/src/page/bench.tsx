@@ -14,7 +14,7 @@ import { InputsTab } from './inputs.tsx'
 import { duration, readBy, runsNewestFirst, shortDate, sizeOf } from './lookups.ts'
 import { Prose } from './marks.tsx'
 import { hrefOf } from './route.ts'
-import { RunWord } from './stage.tsx'
+import { KindChip, RunWord } from './stage.tsx'
 import { deltasOf, ledgerOf, measureShare, measureText, stagesOf, type Stage } from './stages.ts'
 import { ExhibitTable } from './table.tsx'
 
@@ -121,9 +121,14 @@ function TakesTable({ s, open }: { s: Stage; open: TakeView | null }) {
               {/* A take with a measure says its status ahead of its label: the id's 106px
                   column cannot hold "unfinished" beside the record's dot. */}
               <span className="sr-takelabel" title={t.label}>
-                {t.measure === null ? null : <RunWord t={t} />}
-                {t.measure === null || statusOf(t) === 'ok' ? null : ' '}
-                {t.label}
+                <span className="sr-takelabeltext">
+                  {t.measure === null ? null : <RunWord t={t} />}
+                  {t.measure === null || statusOf(t) === 'ok' ? null : ' '}
+                  {t.label}
+                </span>
+                {/* Beside the measure, which is of a cut when the run was: a full take is
+                    unmarked, so the mark reads as the exception it is. */}
+                {t.kind === 'trial' || t.kind === 'labelled' ? <KindChip t={t} /> : null}
               </span>
               <span className="sr-mono sr-takemeasure" title={unit}>
                 {t.measure === null ? (

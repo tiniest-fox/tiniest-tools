@@ -448,6 +448,51 @@ steps:
     assert.equal(scored(root)?.cut, null)
   })
 
+  it('leaves no trial exhibit under a full run that is stopped partway', async () => {
+    // b says it has started by writing a file, then waits long enough to be stopped.
+    const SLOW = `import fs from 'node:fs'
+let t = ''
+for await (const c of process.stdin) t += c
+fs.writeFileSync(process.env.STILLROOM_TAKE + '/started', '')
+await new Promise((r) => setTimeout(r, 300))
+for (const r of JSON.parse(t).inputs.a.rows) console.log(JSON.stringify(r))
+`
+    const take = path.join('.experiments', TAKE)
+    const root = repoWith({
+      ...FILES,
+      [`${TAKE}/pass.mjs`]: PASS,
+      [`${TAKE}/slow.mjs`]: SLOW,
+      [`${TAKE}/pipeline.yaml`]: `inputs:
+  numbers: inputs/numbers.jsonl
+rows: numbers
+trial: {size: 4}
+steps:
+  - {script: ${node('pass.mjs')}, reads: numbers, writes: a}
+  - {script: ${node('slow.mjs')}, reads: a, writes: b}
+  - {script: ${node('pass.mjs')}, reads: b, writes: c}
+`,
+    })
+    const started = path.join(root, take, 'started')
+    assert.equal((await runTake({ root, at, kind: 'trial', ...quiet() })).record.exit, 0)
+    assert.deepEqual(
+      ['numbers', 'a', 'b', 'c'].map((t) => lines(root, `${t}.jsonl`).length),
+      [4, 4, 4, 4],
+    )
+    fs.rmSync(started)
+    const full = runTake({ root, at, ...quiet() })
+    while (!fs.existsSync(started)) {
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    // What Ctrl-C does: runTake's own handler stops the run and every child.
+    process.emit('SIGINT', 'SIGINT')
+    const stopped = await full
+    assert.equal(stopped.record.signal, 'SIGINT')
+    assert.equal(stopped.record.kind, 'full')
+    assert.deepEqual(fs.readdirSync(path.join(root, take, 'exhibits')), ['a.jsonl'])
+    assert.equal(lines(root, 'a.jsonl').length, 12)
+  })
+
   const LABELLED = {
     ...GOLD,
     [`${TAKE}/take.yaml`]: 'label: pass\ncreated: 2026-10-02T00:00:00.000Z\n',
