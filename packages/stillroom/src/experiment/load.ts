@@ -3,13 +3,13 @@ import path from 'node:path'
 import { wordsOf } from '@tiniestfox/kit/glossary'
 import type { Diagnostic } from '@tiniestfox/kit/report'
 import type { z } from 'zod'
-import { filesIn, isText, pathIn } from '../exhibit/files.ts'
+import { filesIn, pathIn, type Listed } from '../exhibit/files.ts'
 import {
   experimentFile,
   FILES,
+  filesFile,
   glossaryFile,
   goldFile,
-  inputsFile,
   lensFile,
   phaseFile,
   runFile,
@@ -17,18 +17,17 @@ import {
   type RunFile,
 } from './format.ts'
 import { hashFile } from './hash.ts'
-import { readHow } from './how.ts'
+import { readMethod } from './method.ts'
 import type {
   ExhibitFile,
   ExperimentView,
   GoldJoin,
-  How,
-  InputFile,
   Lens,
   Measure,
   PhaseView,
   Run,
   Stale,
+  TakeFile,
   TakeView,
   TermView,
 } from './model.ts'
@@ -41,7 +40,8 @@ import { parseYaml, yamlProblem } from './yaml.ts'
  * It never stops at a problem: the page and `check` both want everything that can be read,
  * and a broken lens file should not hide the take's notes beside it. `open` calls this on every
  * request, so it reads only the small files — never an exhibit's or an input's rows. The
- * code a snippet draws is read here, because it is drawn from the file as it is now. The one
+ * lines a range in `files.yaml` draws are read here, because they are drawn from the file as
+ * it is now. The one
  * large read is a pipeline input's hash, to say whether it changed since the take read it;
  * it is kept while the file's time and size are unchanged, so a page reload does not repeat it.
  */
@@ -137,14 +137,15 @@ export function loadExperiment(dir: string, name: string): Loaded {
   )
   const glossary = glossaryOf(r)
   checkReads(r, phases)
-  checkJoins(r, phases)
-  checkMeasures(r, phases)
+  const placed = checkFrom(r, phases)
+  checkJoins(r, placed)
+  checkMeasures(r, placed)
   const view: ExperimentView = {
     name,
     title: file?.title ?? name,
     asked: file?.asked ?? null,
     aim: r.text(FILES.aim),
-    phases,
+    phases: placed,
     glossary,
     problems: r.problems.length,
   }
@@ -158,11 +159,13 @@ function phaseOf(r: Reader, id: string): PhaseView {
     r.say('error', r.where(id, FILES.phase), 'missing: a phase needs a title')
   }
   const file = r.read(phaseFile, [id, FILES.phase])
-  const takes = foldersIn(path.join(r.dir, id))
-    .map((take) => takeOf(r, id, take))
-    .toSorted(
-      (a, b) => (a.created ?? '').localeCompare(b.created ?? '') || a.id.localeCompare(b.id),
-    )
+  const takes = baselines(
+    foldersIn(path.join(r.dir, id))
+      .map((take) => takeOf(r, id, take))
+      .toSorted(
+        (a, b) => (a.created ?? '').localeCompare(b.created ?? '') || a.id.localeCompare(b.id),
+      ),
+  )
   const record = file?.record ?? null
   if (record !== null && !takes.some((t) => t.id === record)) {
     r.say('error', r.where(id, FILES.phase), `record: no take "${record}" in this phase`)
@@ -175,6 +178,14 @@ function phaseOf(r: Reader, id: string): PhaseView {
     noRecordBecause: file?.['no-record-because'] ?? null,
     takes,
   }
+}
+
+/**
+ * Each take's baseline before the experiment's other phases are read: the take before it in
+ * the phase. `checkFrom` puts `from` in its place once every take is known.
+ */
+function baselines(takes: TakeView[]): TakeView[] {
+  return takes.map((t, i) => ({ ...t, baseline: takes[i - 1]?.path ?? null }))
 }
 
 function takeOf(r: Reader, phase: string, id: string): TakeView {
@@ -216,7 +227,7 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     )
   }
   const lenses = lensesOf(r, rel)
-  const exhibits = ordered(filesIn(path.join(r.dir, ...rel, FILES.exhibits)), Object.keys(lenses))
+  const { exhibits, files } = describedOf(r, rel, pipeline, Object.keys(lenses), runs.length > 0)
   const gold = r.read(goldFile, [...rel, FILES.gold])
   if (runs.length > 0) {
     const filed = (exhibit: string): boolean => exhibits.some((e) => e.name === exhibit)
@@ -242,6 +253,8 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     path: `${phase}/${id}`,
     label: file?.label ?? id,
     created: file?.created ?? null,
+    from: file?.from ?? null,
+    baseline: null,
     scope: scope?.scope ?? file?.scope ?? 'full',
     scopeNote: scope === null ? (file?.['scope-note'] ?? null) : scope.note,
     reads: pipeline === null ? (file?.reads ?? []) : readsOf(pipeline),
@@ -254,8 +267,7 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     runs,
     exhibits,
     lenses,
-    inputs: inputsOf(r, rel),
-    how: howOf(r, rel),
+    files,
     gold:
       gold?.files === undefined || gold.key === undefined
         ? null
@@ -267,6 +279,37 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
       ]),
     ),
   }
+}
+
+/** The take's exhibits and own files, with what its `files.yaml` says about each. */
+function describedOf(
+  r: Reader,
+  rel: readonly string[],
+  pipeline: Pipeline | null,
+  lensed: readonly string[],
+  ran: boolean,
+): { exhibits: ExhibitFile[]; files: TakeFile[] } {
+  const listed = ordered(filesIn(path.join(r.dir, ...rel, FILES.exhibits)), lensed)
+  const method = readMethod(
+    path.join(r.dir, ...rel),
+    pipeline,
+    r.read(filesFile, [...rel, FILES.files]) ?? {},
+    listed.map((e) => e.name),
+    ran,
+  )
+  for (const p of method.problems) {
+    r.say(p.level, r.where(...rel, FILES.files), `${p.key}: ${p.message}`)
+  }
+  const exhibits = listed.map(
+    (e): ExhibitFile => ({
+      name: e.name,
+      size: e.size,
+      format: e.format,
+      note: method.exhibits[e.name]?.note ?? null,
+      columns: method.exhibits[e.name]?.columns ?? {},
+    }),
+  )
+  return { exhibits, files: [...method.files] }
 }
 
 /** What the take says of itself: what it is for, what its run showed, and a retired note. */
@@ -286,6 +329,20 @@ function wordsOfTake(
       'verdict: it has run; say how it compares with the take it came from and the take of record',
     )
   }
+  if (r.text(...rel, FILES.retiredHow) !== null) {
+    r.say(
+      'error',
+      r.where(...rel, FILES.retiredHow),
+      `retired: the page no longer reads it. Move each snippet's file and ranges into ${FILES.files}, keyed by the file, with the prose about a file as its note; drop the outline and pseudocode, and delete ${FILES.retiredHow}`,
+    )
+  }
+  if (r.text(...rel, FILES.retiredInputNotes) !== null) {
+    r.say(
+      'error',
+      r.where(...rel, FILES.retiredInputNotes),
+      `retired: the page no longer reads it. Move each line into ${FILES.files} as the note of inputs/<file>, and delete ${FILES.retiredInputNotes}`,
+    )
+  }
   if (r.text(...rel, FILES.retiredNote) !== null) {
     r.say(
       'warning',
@@ -302,42 +359,12 @@ function measureOf(m: z.infer<typeof takeFile>['measure']): Measure | null {
 }
 
 /** Exhibits a lens names first, in `lenses.yaml`'s order: the answer before the call log. */
-function ordered(files: ExhibitFile[], first: readonly string[]): ExhibitFile[] {
+function ordered(files: Listed[], first: readonly string[]): Listed[] {
   const at = (name: string): number => {
     const i = first.indexOf(name)
     return i === -1 ? first.length : i
   }
   return files.toSorted((a, b) => at(a.name) - at(b.name) || a.name.localeCompare(b.name))
-}
-
-function inputsOf(r: Reader, rel: string[]): InputFile[] {
-  const dir = path.join(r.dir, ...rel, FILES.inputs)
-  const notes = r.read(inputsFile, [...rel, FILES.inputNotes]) ?? {}
-  const files = filesIn(dir)
-  for (const name of Object.keys(notes)) {
-    if (!files.some((f) => f.name === name)) {
-      r.say(
-        'warning',
-        r.where(...rel, FILES.inputNotes),
-        `${name}: no such file in ${FILES.inputs}/`,
-      )
-    }
-  }
-  return files.map((f) => ({
-    name: f.name,
-    size: f.size,
-    format: f.format,
-    text: isText(path.join(dir, f.name)),
-    says: notes[f.name] ?? null,
-  }))
-}
-
-function howOf(r: Reader, rel: string[]): How | null {
-  const text = r.text(...rel, FILES.how)
-  if (text === null) return null
-  const { how, problems } = readHow(path.join(r.dir, ...rel), text)
-  for (const p of problems) r.say(p.level, `${r.where(...rel, FILES.how)}:${p.line}`, p.message)
-  return how
 }
 
 function runsOf(r: Reader, rel: string[]): { run: Run; file: RunFile }[] {
@@ -523,6 +550,23 @@ function checkReads(r: Reader, phases: readonly PhaseView[]): void {
       }
     }
   }
+}
+
+/**
+ * Every `from` names a take that is there, and becomes the take's baseline. A take whose `from`
+ * names none keeps the take before it in its phase.
+ */
+function checkFrom(r: Reader, phases: readonly PhaseView[]): PhaseView[] {
+  const known = new Set(phases.flatMap((p) => p.takes.map((t) => t.path)))
+  return phases.map((p) => ({
+    ...p,
+    takes: p.takes.map((t) => {
+      if (t.from === null) return t
+      if (known.has(t.from)) return { ...t, baseline: t.from }
+      r.say('warning', r.where(t.phase, t.id, FILES.take), `from: no take "${t.from}"`)
+      return t
+    }),
+  }))
 }
 
 /** Every join names a take that files a gold set. */

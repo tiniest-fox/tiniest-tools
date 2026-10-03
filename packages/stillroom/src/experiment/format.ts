@@ -20,8 +20,11 @@ export const FILES = {
   retiredNote: 'note.md',
   lenses: 'lenses.yaml',
   inputs: 'inputs',
-  inputNotes: 'inputs.yaml',
-  how: 'how.md',
+  files: 'files.yaml',
+  /** Retired: an input's line is its `note` in `files.yaml` now. */
+  retiredInputNotes: 'inputs.yaml',
+  /** Retired: a file's ranges and note are in `files.yaml` now, and no outline is drawn. */
+  retiredHow: 'how.md',
   gold: 'gold.yaml',
   exhibits: 'exhibits',
   runs: 'runs',
@@ -109,6 +112,11 @@ const measure = z
 
 export const takeFile = z.strictObject({
   label: text.optional(),
+  /** The take `take` copied this one from, so a file's change is marked against it. */
+  from: z
+    .string()
+    .refine((f) => isTakePath(f), { message: 'from names a take as <phase>/<take>' })
+    .optional(),
   created: text.optional(),
   scope: z.enum(['full', 'trial']).optional(),
   'scope-note': text.optional(),
@@ -142,9 +150,6 @@ export const lensFile = z.record(
   ),
 )
 
-/** The agent's one line on each input, keyed by its path under `inputs/`. */
-export const inputsFile = z.record(z.string(), text)
-
 /**
  * A take's gold set and the tables that join to one. `files` and `key` say this take files a
  * gold set; the exhibit they name holds the fixed columns `split`, `label` and `reason`, so
@@ -173,30 +178,40 @@ export const goldFile = z
   })
 
 /**
- * A ```` ```yaml snippet ```` fence in `how.md`: lines of a file in the take, read from the
- * file whenever the page is drawn and never pasted, so the explanation cannot quote code the
- * take no longer has. One caption per range, which is why this is not walkdown's one-string
- * slice: a slice has nowhere to put a caption.
+ * One range of lines of a file in the take, read from the file whenever the page is drawn and
+ * never pasted, so a note cannot quote code the take no longer has. One `says` per range.
  */
-export const snippetFence = z.strictObject({
-  file: text,
-  ranges: z
-    .array(
-      z.strictObject({
-        lines: z.union([
-          z.number().int().positive(),
-          z.string().regex(/^\d+(-\d+)?$/, { message: 'lines is <from>-<to>, such as 13-14' }),
-        ]),
-        says: text.optional(),
-        /** What `check` printed for these lines; a string, because hex can read as a number. */
-        hash: z
-          .string({ message: 'hash is the text check printed, in quotes' })
-          .regex(/^[0-9a-f]{8}$/, { message: 'hash is the eight characters check printed' })
-          .optional(),
-      }),
-    )
-    .min(1),
+const range = z.strictObject({
+  lines: z.union([
+    z.number().int().positive(),
+    z.string().regex(/^\d+(-\d+)?$/, { message: 'lines is <from>-<to>, such as 13-14' }),
+  ]),
+  says: text.optional(),
+  /** What `check` printed for these lines; a string, because hex can read as a number. */
+  hash: z
+    .string({ message: 'hash is the text check printed, in quotes' })
+    .regex(/^[0-9a-f]{8}$/, { message: 'hash is the eight characters check printed' })
+    .optional(),
 })
+export type RangeEntry = z.infer<typeof range>
+
+/**
+ * `files.yaml`: what the agent says about each file of the take, keyed by its path in the
+ * take. A note on any file; which scripts read an input; a sentence on each column of an
+ * exhibit; and ranges of a file's lines with a line on each. One file rather than a key on
+ * each pipeline step, because `pipeline.yaml`, a helper no step names and an input all want a
+ * note too, and an input such as a JSON file has nowhere to put a comment.
+ */
+export const filesFile = z.record(
+  z.string(),
+  z.strictObject({
+    note: text.optional(),
+    'read-by': z.array(text).min(1).optional(),
+    columns: z.record(z.string(), text).optional(),
+    ranges: z.array(range).min(1).optional(),
+  }),
+)
+export type FilesEntry = z.infer<typeof filesFile>[string]
 
 export const glossaryFile = z.array(
   z.strictObject({

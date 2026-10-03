@@ -5,6 +5,7 @@ import { messageOf } from '@tiniestfox/kit/errors'
 import { pathIn } from '../exhibit/files.ts'
 import { goldSetOf } from '../exhibit/gold.ts'
 import { rowsOf, type Join } from '../exhibit/lens.ts'
+import { profilesOf } from '../exhibit/profile.ts'
 import { tableOf } from '../exhibit/table.ts'
 import { FILES, NAME } from '../experiment/format.ts'
 import { loadExperiment } from '../experiment/load.ts'
@@ -12,8 +13,12 @@ import {
   GOLD_FILTERS,
   type ExperimentView,
   type GoldFilter,
+  type TakeFile,
   type TakeView,
 } from '../experiment/model.ts'
+import { changesOf, fileDiffOf } from './changes.ts'
+import { highlightedOf } from './file.ts'
+import { runLogOf, tailOf } from './log.ts'
 
 /*
  * What `open` serves: the page, and the experiment it draws, read from the folder on every
@@ -25,6 +30,10 @@ import {
  * every row and the page never holds a 42 MB file. A table joined to a gold set is filtered
  * by it here too, and each row sent carries its label. An input is a table by the same route
  * when it is CSV or JSONL, and otherwise text, its start only when it is large.
+ *
+ * What the page would otherwise work out from rows it does not hold is worked out here too:
+ * each column's profile over every row, a file of the take as runs of syntax, what changed in
+ * the take's files since another take, and a run's output cut into its steps.
  */
 
 export interface ServeOptions {
@@ -37,8 +46,6 @@ export interface ServeOptions {
 
 const BATCH = 200
 const MAX_BATCH = 2000
-/** The most of a run's output the page is sent: its end, which is where a failure is. */
-const OUTPUT_TAIL = 1 << 20
 /** The most of an input the page is sent as text: its start, which is where its shape is. */
 const INPUT_HEAD = 1 << 20
 
@@ -85,6 +92,42 @@ function takeOf(
 const takeDir = (options: ServeOptions, take: TakeView): string =>
   path.join(options.dir, take.phase, take.id)
 
+/** A file of the take's own, by its path in the take. */
+function ownFile(
+  options: ServeOptions,
+  take: TakeView,
+  rel: string,
+): { file: TakeFile; full: string } {
+  const file = take.files.find((f) => f.path === rel)
+  const full = pathIn(takeDir(options, take), rel)
+  if (file === undefined || full === null) throw new Refused(404, `no file ${rel} in the take`)
+  return { file, full }
+}
+
+/** An input, by its path under `inputs/`. */
+const inputOf = (options: ServeOptions, take: TakeView, name: string) =>
+  ownFile(options, take, `${FILES.inputs}/${name}`)
+
+/** A table of the take, an exhibit or an input, as `exhibit` or `input` names it. */
+function tableFile(
+  options: ServeOptions,
+  take: TakeView,
+  q: URLSearchParams,
+): { name: string; full: string; format: NonNullable<TakeFile['format']> } {
+  const input = q.get('input')
+  if (input !== null) {
+    const { file, full } = inputOf(options, take, input)
+    if (file.format === null) throw new Refused(400, `${input} is not CSV or JSONL`)
+    return { name: input, full, format: file.format }
+  }
+  const name = q.get('exhibit') ?? ''
+  const file = take.exhibits.find((e) => e.name === name)
+  const full = pathIn(path.join(takeDir(options, take), FILES.exhibits), name)
+  if (file === undefined || full === null) throw new Refused(404, `no exhibit ${name}`)
+  if (file.format === null) throw new Refused(400, `${name} is not CSV or JSONL`)
+  return { name, full, format: file.format }
+}
+
 /** The gold set a take's exhibit joins to: its own, when it files one, or the take it names. */
 function joinOf(
   options: ServeOptions,
@@ -125,19 +168,8 @@ function rows(options: ServeOptions, q: URLSearchParams): unknown {
   const { x, take } = takeOf(options, q.get('take'))
   const offset = count(q.get('offset'), 0, Number.MAX_SAFE_INTEGER)
   const limit = count(q.get('limit'), BATCH, MAX_BATCH)
-  const input = q.get('input')
-  if (input !== null) {
-    const file = take.inputs.find((e) => e.name === input)
-    const full = pathIn(path.join(takeDir(options, take), FILES.inputs), input)
-    if (file === undefined || full === null) throw new Refused(404, `no input ${input}`)
-    if (file.format === null) throw new Refused(400, `${input} is not CSV or JSONL`)
-    return rowsOf(tableOf(full, file.format), null, offset, limit)
-  }
-  const name = q.get('exhibit') ?? ''
-  const file = take.exhibits.find((e) => e.name === name)
-  const full = pathIn(path.join(takeDir(options, take), FILES.exhibits), name)
-  if (file === undefined || full === null) throw new Refused(404, `no exhibit ${name}`)
-  if (file.format === null) throw new Refused(400, `${name} is not CSV or JSONL`)
+  const { name, full, format } = tableFile(options, take, q)
+  if (q.get('input') !== null) return rowsOf(tableOf(full, format), null, offset, limit)
   const lensId = q.get('lens')
   const lens =
     lensId === null || lensId === ''
@@ -147,13 +179,56 @@ function rows(options: ServeOptions, q: URLSearchParams): unknown {
   const filter = goldFilterOf(q.get('gold'))
   const join = joinOf(options, x, take, name)
   if (filter !== null && join === null) throw new Refused(400, `${name} joins to no gold set`)
-  return rowsOf(
-    tableOf(full, file.format),
-    lens,
-    offset,
-    limit,
-    join === null ? null : { join, filter },
-  )
+  return rowsOf(tableOf(full, format), lens, offset, limit, join === null ? null : { join, filter })
+}
+
+/** Each column of a table, over every row. */
+function profile(options: ServeOptions, q: URLSearchParams): unknown {
+  const { take } = takeOf(options, q.get('take'))
+  const { full, format } = tableFile(options, take, q)
+  return profilesOf(full, format)
+}
+
+/** A text file of the take's own, as lines of syntax. */
+function fileOf(options: ServeOptions, q: URLSearchParams): unknown {
+  const { take } = takeOf(options, q.get('take'))
+  const rel = q.get('file') ?? ''
+  const { file, full } = ownFile(options, take, rel)
+  if (!file.text) throw new Refused(400, `${rel} is not text`)
+  return highlightedOf(full, rel)
+}
+
+/** Another take, by `<phase>/<take>`. */
+function otherOf(x: ExperimentView, address: string | null): TakeView {
+  const found = x.phases.flatMap((p) => p.takes).find((t) => t.path === address)
+  if (found === undefined) throw new Refused(404, `no take ${address ?? ''}`)
+  return found
+}
+
+function changes(options: ServeOptions, q: URLSearchParams): unknown {
+  const { x, take } = takeOf(options, q.get('take'))
+  return changesOf(options.dir, x, take)
+}
+
+function diff(options: ServeOptions, q: URLSearchParams): unknown {
+  const { x, take } = takeOf(options, q.get('take'))
+  const other = otherOf(x, q.get('since'))
+  const file = q.get('file') ?? ''
+  const known = [...take.files, ...other.files].some((f) => f.path === file)
+  if (!known) throw new Refused(404, `neither take has a file ${file}`)
+  return fileDiffOf(options.dir, take, other, file)
+}
+
+function runOf(take: TakeView, q: URLSearchParams): number {
+  const run = q.get('run') ?? ''
+  const found = take.runs.find((r) => String(r.n) === run)
+  if (found === undefined) throw new Refused(404, `no run ${run}`)
+  return found.n
+}
+
+function log(options: ServeOptions, q: URLSearchParams): unknown {
+  const { take } = takeOf(options, q.get('take'))
+  return runLogOf(takeDir(options, take), runOf(take, q))
 }
 
 /** The start of a file, and a line saying how much of it is left out. */
@@ -173,30 +248,19 @@ function head(file: string, bytes: number): string {
 function inputText(options: ServeOptions, q: URLSearchParams): string {
   const { take } = takeOf(options, q.get('take'))
   const name = q.get('input') ?? ''
-  const file = take.inputs.find((e) => e.name === name)
-  const full = pathIn(path.join(takeDir(options, take), FILES.inputs), name)
-  if (file === undefined || full === null) throw new Refused(404, `no input ${name}`)
+  const { file, full } = inputOf(options, take, name)
   if (!file.text) throw new Refused(400, `${name} is not text`)
   return head(full, INPUT_HEAD)
 }
 
 function output(options: ServeOptions, q: URLSearchParams): string {
   const { take } = takeOf(options, q.get('take'))
-  const run = q.get('run') ?? ''
+  const n = runOf(take, q)
   const stream = q.get('stream') === 'stderr' ? FILES.stderr : FILES.stdout
-  if (!take.runs.some((r) => String(r.n) === run)) throw new Refused(404, `no run ${run}`)
-  const file = path.join(options.dir, take.phase, take.id, FILES.runs, run, stream)
-  if (!fs.existsSync(file)) return ''
-  const size = fs.statSync(file).size
-  if (size <= OUTPUT_TAIL) return fs.readFileSync(file, 'utf8')
-  const fd = fs.openSync(file, 'r')
-  try {
-    const buf = Buffer.alloc(OUTPUT_TAIL)
-    fs.readSync(fd, buf, 0, OUTPUT_TAIL, size - OUTPUT_TAIL)
-    return `… the first ${(size - OUTPUT_TAIL).toLocaleString('en-US')} bytes are not shown\n${buf.toString('utf8')}`
-  } finally {
-    fs.closeSync(fd)
-  }
+  const { text, cut } = tailOf(path.join(takeDir(options, take), FILES.runs, String(n), stream))
+  return cut === null
+    ? text
+    : `… the first ${cut.toLocaleString('en-US')} bytes are not shown\n${text}`
 }
 
 function asset(options: ServeOptions, file: string): string {
@@ -230,6 +294,16 @@ function answer(options: ServeOptions, url: URL): Answer {
       return { type: 'text/plain; charset=utf-8', body: output(options, url.searchParams) }
     case '/api/input':
       return { type: 'text/plain; charset=utf-8', body: inputText(options, url.searchParams) }
+    case '/api/profile':
+      return { type: JSON_TYPE, body: JSON.stringify(profile(options, url.searchParams)) }
+    case '/api/file':
+      return { type: JSON_TYPE, body: JSON.stringify(fileOf(options, url.searchParams)) }
+    case '/api/changes':
+      return { type: JSON_TYPE, body: JSON.stringify(changes(options, url.searchParams)) }
+    case '/api/diff':
+      return { type: JSON_TYPE, body: JSON.stringify(diff(options, url.searchParams)) }
+    case '/api/log':
+      return { type: JSON_TYPE, body: JSON.stringify(log(options, url.searchParams)) }
     default:
       throw new Refused(404, `nothing at ${url.pathname}`)
   }

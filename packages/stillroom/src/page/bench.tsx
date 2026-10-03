@@ -302,7 +302,7 @@ function TakeTabs({
 }) {
   const counts: Partial<Record<Tab, number>> = {
     exhibits: take.exhibits.length,
-    inputs: take.inputs.length,
+    inputs: take.files.filter((f) => f.kind === 'input').length,
   }
   return (
     <>
@@ -566,7 +566,7 @@ export function Bench({
             ) : opened.tab === 'inputs' ? (
               <InputsTab take={take} />
             ) : opened.tab === 'how' ? (
-              <HowTab how={take.how} />
+              <HowTab take={take} />
             ) : (
               <Log take={take} shown={opened.run} onRun={(run) => set({ run })} />
             )}

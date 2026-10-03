@@ -62,10 +62,29 @@ const callStep = z.strictObject({
 })
 
 /**
- * A call log's own columns, which a `keep` column may not take: a row's `status` would
- * silently replace the call's.
+ * A call log's own columns, each with the sentence the page shows on it: stillroom writes
+ * them, so stillroom describes them, and `files.yaml` describes only the columns a step keeps.
  */
-export const CALL_COLUMNS = ['_from', 'url', 'body', 'status', 'response', 'cached', 'ms'] as const
+export const CALL_LOG_COLUMNS: Readonly<Record<string, string>> = {
+  _from: 'The row’s position in the table the step read, from 1.',
+  url: 'The url the call went to, with any secret kept as its {{env.NAME}} placeholder.',
+  body: 'The body sent, with any secret kept as its placeholder.',
+  status: 'The HTTP status the answer came back with.',
+  response: 'What came back: parsed when it is JSON, otherwise its text.',
+  cached: 'Whether the answer came from the response cache rather than being sent.',
+  ms: 'How long the call took, in milliseconds.',
+  attempts:
+    'How many times it was sent: 0 when the cache answered, more than 1 when it was retried.',
+  tokens_in: 'Input tokens, read from the response where the request file’s tokens.in says.',
+  tokens_out: 'Output tokens, read from the response where the request file’s tokens.out says.',
+  _error: 'Why the call failed, after its retries.',
+}
+
+/**
+ * The columns a call writes on every row, which a `keep` column may not take: a row's `status`
+ * would silently replace the call's.
+ */
+const CALL_COLUMNS = Object.keys(CALL_LOG_COLUMNS).filter((c) => c !== '_error')
 
 /** The seed a sample step uses when it names none: fixed, so the same rows are picked every run. */
 const DEFAULT_SEED = 1

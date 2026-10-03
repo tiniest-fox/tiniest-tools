@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { ExhibitFile, Format } from '../experiment/model.ts'
+import type { Format } from '../experiment/model.ts'
 
 /*
  * Every file in a take's `exhibits/` is an exhibit, named by its path there, with its format
@@ -16,8 +16,15 @@ export function formatOf(name: string): Format | null {
   return null
 }
 
+/** A file found under a folder: its path there, its size, and its format when it is a table. */
+export interface Listed {
+  readonly name: string
+  readonly size: number
+  readonly format: Format | null
+}
+
 /** Every file under `dir`, by its path there; hidden files are left out. */
-export function filesIn(dir: string, prefix = ''): ExhibitFile[] {
+export function filesIn(dir: string, prefix = ''): Listed[] {
   if (!fs.existsSync(dir)) return []
   return fs
     .readdirSync(dir, { withFileTypes: true })

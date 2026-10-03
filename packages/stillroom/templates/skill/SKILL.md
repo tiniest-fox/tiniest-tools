@@ -39,10 +39,10 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | input | a file in the take's `inputs/` that the code reads, such as a prompt template with `{{story}}` in it, or hand labels |
 | error row | a row a step could not make: the input row as it was, with `_error` saying why and `_from` saying which row |
 | `_from` | a row's position in the table its step read, from 1. A position, never a key: join on a key column you carry |
-| call log | a JSONL exhibit, one line per model or API call: what was sent, what came back, whether it was cached, the time, and the row's columns the step keeps. A `call` step's table is one |
+| call log | a JSONL exhibit, one line per model or API call: what was sent, what came back, whether it was cached, the time, how many times it was sent, the token counts where the request file says a response keeps them, and the row's columns the step keeps. A `call` step's table is one |
 | response cache | the experiment's store of call responses, shared by its takes, so a repeated request is not sent again |
 | lens | a view over one exhibit you prepare: which rows, in what order, which columns |
-| how it works | how the take's code works, in `how.md`: an outline, and the lines of the real code that do it |
+| files.yaml | what you say about the files of a take, keyed by each one's path in it: a note on any file, which code reads an input, a sentence on each column of an exhibit, and ranges of lines with a line on each |
 | gold set | labels written by hand, in an exhibit, each saying which split it is in: `tune` (used to choose) or `holdout` (never used to choose) |
 
 ## The folder
@@ -57,12 +57,11 @@ Use these words, with these meanings, when you talk to the person and in what yo
     <phase>/
       phase.yaml          # title, purpose, record | no-record-because
       <take>/
-        take.yaml         # label, created, intent, verdict, changed, measure
+        take.yaml         # label, created, from, intent, verdict, changed, measure
         pipeline.yaml     # inputs, then steps
         notes.md          # running notes, only ever added to
-        how.md            # how the code works
+        files.yaml        # what each file is for, its readers, columns and ranges
         lenses.yaml       # views over this take's exhibits
-        inputs.yaml       # one line on each input
         request.yaml      # a call step's request; any name, named by the step
         gold.yaml         # the gold set this take files, and its tables' joins to one
         inputs/           # what the code reads: one input per file
@@ -74,7 +73,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
 Names of experiments, phases and takes are one path segment: letters, digits, `.`, `_`, `-`.
 
 You write `experiment.yaml`, `aim.md`, `glossary.yaml`, each `phase.yaml`, and each take's
-`pipeline.yaml`, `notes.md`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml` by hand. `stillroom take` writes `take.yaml`; `stillroom run` writes
+`pipeline.yaml`, `notes.md`, `files.yaml`, `lenses.yaml` and `gold.yaml` by hand. `stillroom take` writes `take.yaml`; `stillroom run` writes
 `runs/`. Every YAML file is strict: a key not listed here is refused by name.
 
 ```yaml
@@ -96,13 +95,14 @@ record: take-3                       # the take of record, once there is one
 # <phase>/<take>/take.yaml — `take` writes it; you may change the label and fill in the rest
 label: embeddings, threshold 0.82
 created: 2026-10-01T09:12:00.000Z
+from: cluster/take-2                           # the take `take` copied it from
 intent: does a higher threshold stop unrelated headlines merging?    # when you make it
 verdict: 412 stories, down from 455; the merges take-2 showed are gone, at the cost of 3 split stories   # after it ran
 changed: threshold 0.78 → 0.82                  # what differs from the take before it
 measure: {label: stories, type: count, value: 412}   # the one number to compare across the phase
 ```
 
-What a take reads and what it ran on come from its pipeline: the takes its inputs name, and
+`from` is what the page marks each file's change against; leave it as `take` wrote it. What a take reads and what it ran on come from its pipeline: the takes its inputs name, and
 how many rows its `sample` steps kept. Writing `reads`, `scope` or `scope-note` by hand in a
 take with a pipeline is refused. A take from before pipelines keeps its own.
 
@@ -221,6 +221,9 @@ headers:
   Authorization: Bearer {{env.JUDGE_KEY}}       # a secret comes only from the environment
 cache: 7d                                       # how long a response is kept: 30m, 12h, 1d (the default), or none
 retry: 2                                        # sends again after a 429, a 5xx or a network failure; 2 by default
+tokens:                                         # where a response keeps its token counts, as dotted paths
+  in: usage.input_tokens
+  out: usage.output_tokens
 body:                                           # a YAML tree, sent as JSON
   code: '{{a_code}}'                            # a whole value: the row's value as it is, quotes and all
   pair: '{{pair.id}}'                           # a dotted path reaches into a nested value
@@ -232,8 +235,11 @@ body:                                           # a YAML tree, sent as JSON
   replaced by the row's value, so source code full of quotes cannot break the request. A row
   without a value a placeholder names becomes an error row.
 - **Its table is the call log**: one row per call, with `_from`, the columns the step keeps,
-  the `url` and `body` sent, the `status`, the `response` (parsed when it is JSON), `cached`
-  and `ms`. Headers are never written. A call that still fails after its retries, or that
+  the `url` and `body` sent, the `status`, the `response` (parsed when it is JSON), `cached`,
+  `ms`, and `attempts`, how many times it was sent: 0 when the cache answered it. With
+  `tokens` in the request file, it also has `tokens_in` and `tokens_out`, read from each
+  response at those paths; name them whenever the API reports its tokens, because the page
+  draws them. Headers are never written. A call that still fails after its retries, or that
   the server refuses with a 4xx, becomes an error row with the status in `_error`.
 - **Keep the row's key in the call log** with `keep: [id]`, and join the log back to the rows
   it was sent from on it. A kept column a row lacks is written empty, and one the log
@@ -283,50 +289,60 @@ name: key the exhibit that holds the answer first.
 
 Every file in a take's `inputs/` is an input: the prompt template, the questions sent with
 each call, the hand labels. CSV and JSONL are drawn as tables and other text as it is
-written. Give each a line in `inputs.yaml` saying what it is and how the code uses it:
+written. A table the pipeline reads is named in its `inputs`; anything else, such as a prompt
+template, your code reads from `$STILLROOM_TAKE/inputs/`. Nothing is copied into `notes.md`:
+the page shows the inputs beside the code. Say what each one is in `files.yaml`.
+
+## Describing the files
+
+`files.yaml` says what each file of the take is, so the person can read the take's code and
+inputs without guessing at them. Key it by each file's path in the take; every key is
+optional, and so is every file:
 
 ```yaml
-# <take>/inputs.yaml, keyed by the file's path under inputs/
-questions.json: The three questions, sent with every call as `questions`.
-labels.csv: The hand labels, one row per pair, with its split and why.
+# <take>/files.yaml
+pipeline.yaml:
+  note: Prepares one state per pair, asks the judge, and parses its verdict.
+inputs/questions.json:
+  note: The three questions, sent with every call as `questions`.   # markdown
+  read-by: [prepare.mjs]               # the code that reads it, by its path in the take
+prepare.mjs:
+  note: Builds each pair's state from its two symbols.
+  ranges:
+    - lines: 13-14                     # or one line: 13
+      says: The nearest match is sent only above 0.3 similarity.   # optional
+      hash: "3f2a9c01"                 # what check printed for these lines, in quotes
+    - lines: 36-45
+      hash: "b7e0d412"
+exhibits/judgments.jsonl:
+  note: One verdict per pair.
+  columns:                             # one sentence on each column you want explained
+    verdict: extract, use-kit or keep, whichever is likeliest.
+    thin_wrapper: How likely the symbol is only a call into a kit import.
 ```
 
-A table the pipeline reads is named in its `inputs`; anything else, such as a prompt
-template, your code reads from `$STILLROOM_TAKE/inputs/`. Nothing is copied into `notes.md`: the
-page shows the inputs beside the code.
-
-## How it works
-
-`how.md` says how the take's code works, so the person never has to read the code to know
-what was run. Write it in markdown, with an outline or pseudocode in a plain code block, and
-draw the lines of the real code that do the work with a snippet fence:
-
-````markdown
-```
-score = same_behaviour × (1 − thin_binding)
-flag  = extract if score ≥ 0.4, else keep
-```
-
-```yaml snippet
-file: judge.mjs                    # a path in the take
-ranges:
-  - lines: 13-14                   # or one line: 13
-    says: The score and the threshold.   # optional, one line above the range
-    hash: "3f2a9c01"               # what check printed for these lines, in quotes
-  - lines: 36-45
-    says: One call per pair.
-    hash: "b7e0d412"
-```
-````
-
-The lines are read from the file whenever the page is drawn, so never paste code into
-`how.md`. Ranges go in order and do not overlap. The page labels the tab `snippet` when
-`how.md` draws code and `pseudocode` when it does not. Each range carries the `hash` of the
-lines it was written against: write a range without one, run `check`, and copy the hash it
-prints. `check` warns when the lines no longer match, because an edit above a range moves
-other code under it; point the range at the lines it means, then write the new hash. It
-also warns when a file of the take's code changed after `how.md` did: when you change the
-code, say how it works now. `take` keeps file times when it copies, so a fresh take is not stale.
+- **A `note`** on any file says what it is for, in markdown. Say what the code does, never
+  paste it, and write no outline or pseudocode: the page shows the code itself.
+- **`read-by`** names the files of code that read an input. The page puts each input just
+  before the first file that reads it, so give every input you do not name in the
+  pipeline's `inputs` a `read-by`. An input the pipeline names is read by the steps that read
+  it already.
+- **`columns`** gives a sentence on each column of an exhibit you wrote, shown when the person
+  hovers on it. A call log's own columns, from `_from` to `tokens_out`, stillroom describes
+  itself: describe only the columns the step keeps.
+- **`ranges`** point at the lines of a file of code or an input that do the work. The lines
+  are read from the file whenever the page is drawn, so never paste them. Ranges go in order
+  and do not overlap. Each carries the `hash` of the lines it was written against: write a
+  range without one, run `check`, and copy the hash it prints. `check` warns when the lines
+  no longer match, because an edit above a range moves other code under it; point the range
+  at the lines it means, then write the new hash.
+- `check` also warns when a file `files.yaml` describes changed after `files.yaml` did: when
+  you change a file, say what it does now. `take` keeps file times when it copies, so a fresh
+  take is not stale.
+- **`how.md` and `inputs.yaml` are retired**, and `check` refuses a take that still holds
+  either one. Move each snippet's file and ranges into `files.yaml` under the file, the prose
+  about a file into its `note`, and each `inputs.yaml` line into the `note` of
+  `inputs/<file>`. Drop the outline and pseudocode, and delete both files.
 
 ## Gold sets
 
@@ -369,8 +385,8 @@ checkout, which puts one `stillroom` command on the machine for every repository
 
 - `stillroom take <experiment>/<phase>/<take> [--from <take>]` — start a take. It copies the
   phase's newest take (or `--from`, a take in this phase or `<phase>/<take>`): code,
-  `pipeline.yaml`, `inputs/`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml`, never
-  its notes, exhibits or runs. The first take of a phase starts empty: write its
+  `pipeline.yaml`, `inputs/`, `files.yaml`, `lenses.yaml` and `gold.yaml`, never its notes,
+  exhibits or runs, and records the take it copied as `from`. The first take of a phase starts empty: write its
   `pipeline.yaml`. For a trial, add a `sample` step. Write the take's `intent` in its
   `take.yaml` before you run it.
 - `stillroom run <experiment>/<phase>/<take>` — run the take's pipeline. Steps whose code,
@@ -419,8 +435,8 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
 
 - **The aim, an intent and a verdict are written once and never edited**, and `notes.md` is
   only ever added to. stillroom does not enforce it; you do. What you learn later goes in a
-  later take. How the code works goes in `how.md` and its inputs in `inputs/`, never in the
-  notes: the page shows both beside them.
+  later take. What each file is for goes in `files.yaml` and the inputs in `inputs/`, never
+  in the notes: the page shows both beside them.
 - **Write `intent` when you make a take, and `verdict` once it has run**, with `changed` and
   a `measure` where the phase has a number worth comparing. They are what a phase's page
   lists for each take; `notes.md` is where you say it at length. `check` warns about a take
@@ -447,7 +463,9 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
   time. Where cost matters, extract it from the responses in a step, like any other value.
 - **Put every input in `inputs/`**, such as a prompt template, so a take's inputs are
   copied forward and visible beside its code.
-- **Write a `how.md` for every take you run**, and update it whenever you change the code.
+- **Describe every take you run in `files.yaml`**: a note on each file of code and each
+  input, `read-by` on each input, and ranges on the lines that do the work. Update it
+  whenever you change a file it describes.
 - **Define every word the person might misread** in `glossary.yaml`. Marked terms on the
   page lead to their entries, and each entry lists the takes whose intent, verdict or notes
   use it.
