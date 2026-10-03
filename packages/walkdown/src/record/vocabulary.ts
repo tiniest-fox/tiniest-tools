@@ -40,18 +40,3 @@ export const CHANGE_WORD: Readonly<Record<(typeof CHANGE_KINDS)[number], string>
   feature: 'new functionality',
   refactor: 'refactor',
 }
-
-/**
- * The syntax classes a code block colours, GitHub Light's hues by what they mark: a
- * capitalised `name` (a component or type), a `call`, and so on. A built page carries each
- * run of a line as its place here from 1, 0 being plain ink (`src/html/syntax.ts`).
- */
-export const SYNTAX_HUES = [
-  'keyword',
-  'string',
-  'constant',
-  'tag',
-  'name',
-  'call',
-  'comment',
-] as const

@@ -2,7 +2,8 @@
 // components run in a browser, so they are checked by `tsconfig.dom.json` under the DOM lib
 // and kept out of here, where a browser API that typechecks is a crash. The rest of the UI
 // section's `.ts` is pure and is checked by both: a tool's build script reads it in Node as
-// well as a page in a browser.
+// well as a page in a browser. `ui/highlight.ts` is the exception that is Node only: it is the
+// server's half of syntax colour, kept beside the half a page reads.
 {
   "extends": "./tsconfig.base.json",
   "include": ["bin", "src", "test"],

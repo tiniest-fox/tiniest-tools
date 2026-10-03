@@ -26,7 +26,7 @@ export const EMBED_SEALED = 'data-walkdown-sealed'
 /**
  * Syntax colour for each hunk a built page embeds whose language is known, by hunk id: for
  * each of its lines, in order, `[length, hue, length, hue, …]`, a hue being its place in
- * `SYNTAX_HUES` from 1 and 0 plain. What a line's runs leave off its end is plain.
+ * the kit's `SYNTAX_HUES` from 1 and 0 plain. What a line's runs leave off its end is plain.
  */
 export type Syntax = Readonly<Partial<Record<string, readonly (readonly number[])[]>>>
 

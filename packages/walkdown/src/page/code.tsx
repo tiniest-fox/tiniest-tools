@@ -9,8 +9,8 @@ import {
   useRef,
   useState,
 } from 'react'
+import { spansOf, type Runs, type SyntaxHue } from '@tiniestfox/kit/ui/syntax'
 import type { Syntax } from '../record/embed.ts'
-import { SYNTAX_HUES } from '../record/vocabulary.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type { FoldedHunk, HunkLine, Annotation, StepCode } from '../view/model.ts'
 import { countsOf, lineTag, linesOf } from '../view/model.ts'
@@ -88,7 +88,7 @@ export const SyntaxRuns = createContext<Syntax>({})
  */
 export const TextRuns = createContext<Syntax>({})
 
-const HUE: Readonly<Record<(typeof SYNTAX_HUES)[number], string>> = {
+const HUE: Readonly<Record<SyntaxHue, string>> = {
   keyword: 'text-syntax-keyword',
   string: 'text-syntax-string',
   constant: 'text-syntax-constant',
@@ -102,36 +102,17 @@ const HUE: Readonly<Record<(typeof SYNTAX_HUES)[number], string>> = {
  * A line's text in its syntax runs, less the `cut` of indent every line of the block
  * loses. Runs are over the line as written, so the cut is taken off the front of them.
  */
-export function coloured(
-  text: string,
-  runs: readonly number[] | undefined,
-  cut: number,
-): ReactNode {
+export function coloured(text: string, runs: Runs | undefined, cut: number): ReactNode {
   if (runs === undefined || runs.length === 0) return text.slice(cut)
-  const out: ReactNode[] = []
-  let at = 0
-  for (let i = 0; i + 1 < runs.length; i += 2) {
-    const end = at + (runs[i] ?? 0)
-    // 0 is plain, and `at(-1)` would read it as the last hue.
-    const n = runs[i + 1] ?? 0
-    const hue = n > 0 ? SYNTAX_HUES.at(n - 1) : undefined
-    const from = Math.max(at, cut)
-    if (end > from) {
-      const piece = text.slice(from, end)
-      out.push(
-        hue === undefined ? (
-          piece
-        ) : (
-          <span key={at} className={HUE[hue]}>
-            {piece}
-          </span>
-        ),
-      )
-    }
-    at = end
-  }
-  if (at < text.length) out.push(text.slice(Math.max(at, cut)))
-  return out
+  return spansOf(text, runs, cut).map((s, i) =>
+    s.hue === null ? (
+      s.text
+    ) : (
+      <span key={i} className={HUE[s.hue]}>
+        {s.text}
+      </span>
+    ),
+  )
 }
 
 /** How far the lit lines' others fade, as the code-forms round drew it. */
