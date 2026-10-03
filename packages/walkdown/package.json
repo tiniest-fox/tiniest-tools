@@ -36,10 +36,10 @@
     "prepublishOnly": "pnpm verify"
   },
   "dependencies": {
-    "@shikijs/core": "^4.4.3",
-    "@shikijs/engine-javascript": "^4.4.3",
-    "@shikijs/langs": "^4.4.3",
-    "@shikijs/themes": "^4.4.3",
+    "@shikijs/core": "catalog:",
+    "@shikijs/engine-javascript": "catalog:",
+    "@shikijs/langs": "catalog:",
+    "@shikijs/themes": "catalog:",
     "playwright": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"

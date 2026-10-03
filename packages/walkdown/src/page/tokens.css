@@ -49,9 +49,6 @@
   --tf-color-warn-text: #956007;
   --tf-color-code: #754dcf;
   --tf-color-code-bg: #f1ebfe;
-  --tf-color-sand: #d97706;
-  --tf-color-sheet: #0a0a0b;
-  --tf-color-on-sheet: #fafafa;
   --tf-color-syntax-keyword: #cf222e;
   --tf-color-syntax-string: #0a3069;
   --tf-color-syntax-constant: #0550ae;
@@ -59,6 +56,9 @@
   --tf-color-syntax-name: #953800;
   --tf-color-syntax-call: #7f4edb;
   --tf-color-syntax-comment: #656d77;
+  --tf-color-sand: #d97706;
+  --tf-color-sheet: #0a0a0b;
+  --tf-color-on-sheet: #fafafa;
   --tf-color-series-blue: #0b6bcb;
   --tf-color-series-amber: #d97706;
   --tf-font-body: 'Instrument Sans', system-ui, sans-serif;
@@ -115,9 +115,6 @@
     --tf-color-warn-text: #fbbf24;
     --tf-color-code: #a78bfa;
     --tf-color-code-bg: #1d1928;
-    --tf-color-sand: #d97706;
-    --tf-color-sheet: #0a0a0b;
-    --tf-color-on-sheet: #fafafa;
     --tf-color-syntax-keyword: #ff7b72;
     --tf-color-syntax-string: #a5d6ff;
     --tf-color-syntax-constant: #79c0ff;
@@ -125,6 +122,9 @@
     --tf-color-syntax-name: #ffa657;
     --tf-color-syntax-call: #d2a8ff;
     --tf-color-syntax-comment: #8b949e;
+    --tf-color-sand: #d97706;
+    --tf-color-sheet: #0a0a0b;
+    --tf-color-on-sheet: #fafafa;
     --tf-color-series-blue: #60a5fa;
     --tf-color-series-amber: #fbbf24;
     --tf-font-body: 'Instrument Sans', system-ui, sans-serif;
