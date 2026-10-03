@@ -380,6 +380,30 @@ function FoldedDetails({ take, onOpen }: { take: TakeView; onOpen: (at: string |
 
 // ── the page ───────────────────────────────────────────────────────────────────────
 
+/*
+ * Whether Details is folded is the person's preference, kept in their browser rather than in
+ * the experiment: the page only reads the folder, and one person's layout is not something
+ * the agent filed. `open` serves each experiment on its own port, so each keeps its own.
+ */
+const FOLDED_KEY = 'stillroom:details-folded'
+
+const loadFolded = (): boolean => {
+  try {
+    return localStorage.getItem(FOLDED_KEY) === 'true'
+  } catch {
+    // Storage refused, as in some private windows: Details starts open, as it always did.
+    return false
+  }
+}
+
+const storeFolded = (folded: boolean): void => {
+  try {
+    localStorage.setItem(FOLDED_KEY, String(folded))
+  } catch {
+    // Folding still works; it just will not survive a reload.
+  }
+}
+
 /**
  * The open take's tab, the run Log shows and the exhibit row that is open. One owner, so that
  * a run clicked in the sidebar can open Log at it and an opened row can take the sidebar's
@@ -406,7 +430,11 @@ export function Bench({
   const stages = stagesOf(x)
   const s = stages.find((st) => st.p.id === phase.id)
   const [state, setState] = useState<Opened>({ path: '', tab: 'exhibits', run: null, row: null })
-  const [folded, setFolded] = useState(false)
+  const [folded, setFoldedState] = useState(loadFolded)
+  const setFolded = (f: boolean): void => {
+    setFoldedState(f)
+    storeFolded(f)
+  }
   const [start, setStart] = useState<string | null>(null)
   if (s === undefined) return null
   const opened: Opened =
@@ -415,7 +443,12 @@ export function Bench({
       : { path: take?.path ?? '', tab: 'exhibits', run: null, row: null }
   const set = (o: Partial<Opened>): void => setState({ ...opened, ...o })
   return (
-    <div className="sr-bench" data-side={take === null ? 'none' : folded ? 'folded' : 'open'}>
+    // An opened row takes the full sidebar whether Details is folded or not, and closing it
+    // gives the place back to Details as the person left it.
+    <div
+      className="sr-bench"
+      data-side={take === null ? 'none' : folded && opened.row === null ? 'folded' : 'open'}
+    >
       <PhaseRail stages={stages} open={phase} />
       <main className="sr-benchmain">
         <TakesTable s={s} open={take} />

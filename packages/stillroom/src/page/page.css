@@ -76,7 +76,6 @@ body {
   color: var(--tf-color-muted);
   cursor: pointer;
   padding: 6px 10px;
-  border-bottom: 2px solid transparent;
   white-space: nowrap;
 }
 .sr-tab:hover {
@@ -84,14 +83,16 @@ body {
 }
 .sr-tab[aria-selected='true'] {
   color: var(--tf-color-ink);
-  border-bottom-color: var(--tf-color-accent);
   font-weight: 600;
+  /* On top, not underneath, as the kit's tabs and the phase rail mark theirs. */
+  box-shadow: inset 0 2px 0 var(--tf-color-accent);
 }
 
 /*
  * The header, on every screen, as the Board round settled it: white, atelier's labelled
- * cells at a 120px minimum, the current screen underlined. Its hover is the rows' square
- * 3% tint, so the header and the Board answer a pointer the same way.
+ * cells at a 120px minimum, the current screen marked along its top edge like every other
+ * tab. Its hover is the rows' square 3% tint, so the header and the Board answer a pointer
+ * the same way.
  */
 .sr-head {
   position: sticky;
@@ -140,15 +141,11 @@ body {
 .sr-head .sr-tab {
   border-radius: 0;
   padding: 0 32px;
-  border-bottom: 2px solid transparent;
   border-right: 1px solid var(--tf-color-rule);
 }
 .sr-head .sr-tab .sr-cellname {
   font-weight: 500;
   color: var(--tf-color-muted);
-}
-.sr-head .sr-tab[aria-selected='true'] {
-  border-bottom-color: var(--tf-color-accent);
 }
 .sr-head .sr-tab[aria-selected='true'] .sr-cellname {
   font-weight: 600;
