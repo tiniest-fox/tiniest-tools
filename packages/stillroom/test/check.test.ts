@@ -206,7 +206,7 @@ steps:
       ['mite/score/take-1/pipeline.yaml', 'steps.1.cache: cache is never, or left out'],
       [
         'mite/score/take-1/pipeline.yaml',
-        'steps.2.limit: Invalid input: expected number, received undefined',
+        'steps.2: there is no sample step: name the table a trial cuts in rows, and run with --trial; a subset meant to last is a script step',
       ],
       [
         'mite/score/take-1/take.yaml',
@@ -220,22 +220,24 @@ steps:
   )
 })
 
-it('refuses a step that reads a table no earlier step writes, and a name written twice', () => {
+it('refuses a step that reads a table no earlier step writes, a name written twice, and rows naming no table', () => {
   const { problems } = check({
     ...PIPED,
     'mite/score/take-1/pipeline.yaml': `inputs:
   stories: label/take-1/stories.csv
+rows: storeys
 steps:
   - {map: x, reads: later, writes: first}
   - {script: y, writes: later}
-  - {sample: first, limit: 2, writes: stories}
+  - {script: z, reads: first, writes: stories}
 `,
   })
   assert.deepEqual(
     problems.map((p) => p.message),
     [
       'steps.0: reads later, which a later step writes',
-      'steps.2: writes stories, a name already taken; only a sample may keep the name of the input it reads',
+      'steps.2: writes stories, a name already taken',
+      'rows: storeys is neither an input nor a table a step writes',
     ],
   )
 })
@@ -296,27 +298,68 @@ it('warns, without failing, when the takes of one phase measure different things
   )
 })
 
-it('lets a sample keep its input’s name only before anything reads the input', () => {
-  const messages = (steps: string): string[] =>
+it('reads rows as an input or a step’s table, and refuses a trial with no rows or a size it cannot use', () => {
+  const messages = (head: string): string[] =>
     check({
       ...PIPED,
-      'mite/score/take-1/pipeline.yaml': `inputs:\n  stories: label/take-1/stories.csv\nsteps:\n${steps}`,
+      'mite/score/take-1/pipeline.yaml': `inputs:\n  stories: label/take-1/stories.csv\n${head}steps:\n  - {script: x, reads: stories, writes: n}\n`,
     }).problems.map((p) => p.message)
-  assert.deepEqual(
-    messages(
-      '  - {sample: stories, limit: 2, writes: stories}\n  - {script: x, reads: stories, writes: n}\n',
-    ),
-    [],
-  )
-  assert.deepEqual(
-    messages(
-      '  - {script: x, reads: stories, writes: n}\n  - {sample: stories, limit: 2, writes: stories}\n',
-    ),
-    ['steps.1: samples stories into itself after another step read it; sample it first'],
-  )
-  assert.deepEqual(messages('  - {script: x, writes: n}\n  - {sample: n, limit: 2, writes: n}\n'), [
-    'steps.1: samples n into itself, and only an input may be sampled under its own name',
+  assert.deepEqual(messages('rows: stories\ntrial: {size: 10%, by: [story], seed: 2}\n'), [])
+  assert.deepEqual(messages('rows: n\ntrial: {size: 3, by: story}\n'), [])
+  assert.deepEqual(messages('trial: {size: 3}\n'), [
+    'trial: trial says how a trial cuts the rows table; name that table in rows',
   ])
+  assert.deepEqual(messages('rows: n\ntrial: {size: lots}\n'), [
+    'trial.size: size is a count of rows, or a percentage such as 10%',
+  ])
+})
+
+/** A run.json of one kind, as `run` writes it. */
+const run = (n: number, kind: string): string =>
+  JSON.stringify({
+    command: `stillroom run mite/label/take-1 --${kind}`,
+    kind,
+    commit: null,
+    started: `2026-10-01T1${n}:00:00.000Z`,
+    finished: `2026-10-01T1${n}:00:05.000Z`,
+    exit: 0,
+    signal: null,
+  })
+
+it('refuses a take of record whose latest run was cut, and warns about reading one', () => {
+  const { problems, view } = check({
+    ...PIPED,
+    'mite/label/take-1/runs/2/run.json': run(2, 'labelled'),
+  })
+  assert.deepEqual(
+    problems.map((p) => [p.level, p.where, p.message]),
+    [
+      [
+        'error',
+        'mite/label/phase.yaml',
+        "record: take-1's latest run is labelled; the take of record runs in full, so run it without --labelled once the person agrees",
+      ],
+      [
+        'warning',
+        'mite/score/take-1/pipeline.yaml',
+        'inputs.stories: reads label/take-1, whose latest run is labelled, so its tables hold only some of the rows',
+      ],
+    ],
+  )
+  assert.deepEqual(
+    view.phases
+      .at(1)
+      ?.takes.at(0)
+      ?.stale.map((s) => s.why),
+    ['not full'],
+  )
+  assert.deepEqual(
+    view.phases
+      .at(0)
+      ?.takes.at(0)
+      ?.runs.map((r) => r.kind),
+    ['full', 'labelled'],
+  )
 })
 
 it('says where a YAML file stopped parsing', () => {
@@ -351,6 +394,8 @@ it('warns about a retired note.md, and a take with no intent or, once run, no ve
 })
 
 it('warns about gold keys no joined row has and labels the answer never takes, except on a trial', () => {
+  // Not the take of record, which a trial cannot be.
+  const phase = { 'mite/label/phase.yaml': 'title: Label stories\nno-record-because: a test\n' }
   const joined = (stories: string, take = {}): string[] =>
     check({ ...GOLD, 'mite/label/take-1/exhibits/stories.csv': stories, ...take }).problems.map(
       (p) => p.message,
@@ -365,6 +410,7 @@ it('warns about gold keys no joined row has and labels the answer never takes, e
     joined('story,readers,verdict\nsleep,5,yes\n', {
       'mite/label/take-1/take.yaml':
         'label: first labels\nintent: x\nverdict: y\nscope: trial\nscope-note: one row\n',
+      ...phase,
     }),
     [],
   )

@@ -2,9 +2,10 @@ import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'n
 import { StringDecoder } from 'node:string_decoder'
 import { isObject } from '@tiniestfox/kit/json'
 import type { Row } from '../exhibit/table.ts'
+import type { Trial, TrialSize } from './pipeline.ts'
 
 /*
- * The three kinds of step, each from rows in to rows out. A command runs through `sh -c` from
+ * The three kinds of step, each from rows in to rows out, and the sample a trial keeps. A command runs through `sh -c` from
  * the repository root, so `bin/rails runner` and `$STILLROOM_TAKE/judge.py` work as written.
  * On every channel stdout carries data and stderr carries logs, and a line on stdout that is
  * not what the protocol expects fails the step with the line quoted: a stray `print` or a boot
@@ -41,7 +42,10 @@ export const errorRow = (row: Row, i: number, error: unknown): Row => ({
 const cut = (line: string): string => (line.length > 200 ? `${line.slice(0, 200)}…` : line)
 
 /** Splits a stream into lines as chunks arrive, a character never split across two. */
-function lines(onLine: (line: string) => void): { push: (c: Buffer) => void; end: () => void } {
+function lines(onLine: (line: string) => void): {
+  push: (c: Buffer) => void
+  end: () => void
+} {
   const decoder = new StringDecoder('utf8')
   let rest = ''
   const take = (text: string): void => {
@@ -296,27 +300,73 @@ function generator(seed: number): () => number {
 }
 
 /**
- * The built-in sample step. The picked rows keep their input order, so a sample reads like
- * the table it came from, and the same seed over the same table always picks the same rows,
- * which is what lets every step after it be reused.
+ * A row's value as text, the way a gold set holds its keys: a JSONL key may be a number. An
+ * object or array is its JSON, so two different ones never read as one value.
  */
-export function sampleRows(
-  rows: readonly Row[],
-  limit: number,
-  order: 'random' | 'first',
-  seed: number,
-): Row[] {
-  if (order === 'first' || limit >= rows.length) return rows.slice(0, limit)
-  const random = generator(seed)
-  const picks = rows.map((_, i) => i)
-  for (let i = 0; i < limit; i++) {
-    const j = i + Math.floor(random() * (picks.length - i))
-    const [a = 0, b = 0] = [picks[i], picks[j]]
-    picks[i] = b
-    picks[j] = a
+export function valueText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return value === null || value === undefined ? '' : JSON.stringify(value)
+}
+
+/** The rows a trial keeps when its size is left out: 10% of the table, and no more than this. */
+const DEFAULT_TRIAL_MOST = 25
+const DEFAULT_TRIAL_PERCENT = 10
+
+/** How many of `total` rows a trial keeps: at least one, never more than the table has. */
+export function trialSize(size: TrialSize, total: number): number {
+  const wanted =
+    size === null
+      ? Math.min(Math.ceil((total * DEFAULT_TRIAL_PERCENT) / 100), DEFAULT_TRIAL_MOST)
+      : 'count' in size
+        ? size.count
+        : Math.ceil((total * size.percent) / 100)
+  return Math.min(Math.max(wanted, 1), total)
+}
+
+/**
+ * Shuffles in place with the run's generator, so a seed always gives the same order. Front to
+ * back, as the retired sample step did, so a trial with no `by` picks the rows a sample step
+ * with the same seed and limit picked.
+ */
+function shuffle<T>(items: T[], random: () => number): T[] {
+  for (let i = 0; i < items.length - 1; i++) {
+    const j = i + Math.floor(random() * (items.length - i))
+    const [a, b] = [items[i], items[j]]
+    if (a === undefined || b === undefined) continue
+    items[i] = b
+    items[j] = a
+  }
+  return items
+}
+
+/**
+ * A trial's rows. With `by`, the rows are grouped by their values in those columns and picked
+ * one from each group in turn, so a small sample still holds every kind of row the table has
+ * before it holds two of one. The picked rows keep their input order, so a trial reads like
+ * the table it came from, and the same seed over the same table always picks the same rows.
+ */
+export function trialRows(rows: readonly Row[], trial: Trial): Row[] {
+  const size = trialSize(trial.size, rows.length)
+  if (size >= rows.length) return [...rows]
+  const random = generator(trial.seed)
+  const groups = new Map<string, number[]>()
+  for (const [i, row] of rows.entries()) {
+    const key = JSON.stringify(trial.by.map((col) => valueText(row[col])))
+    groups.set(key, [...(groups.get(key) ?? []), i])
+  }
+  const lanes = shuffle(
+    [...groups.values()].map((g) => shuffle(g, random)),
+    random,
+  )
+  const picks: number[] = []
+  for (let round = 0; picks.length < size; round++) {
+    for (const lane of lanes) {
+      const i = lane[round]
+      if (i !== undefined && picks.length < size) picks.push(i)
+    }
   }
   return picks
-    .slice(0, limit)
     .toSorted((a, b) => a - b)
     .flatMap((i) => {
       const row = rows[i]

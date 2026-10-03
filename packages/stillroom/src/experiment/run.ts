@@ -10,16 +10,18 @@ import {
   FILES,
   RESPONSES,
   runFile,
+  runKindOf,
   type RunFile,
   type StepRecord,
   type TakeAddress,
 } from './format.ts'
 import { codeHash, hashFile, hashText } from './hash.ts'
-import type { Format } from './model.ts'
+import type { Format, RunKind } from './model.ts'
 import { runCall } from './call.ts'
+import { cutOf, type Cut } from './cut.ts'
 import { exhibitOf, readPipeline, type Pipeline, type Step } from './pipeline.ts'
 import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
-import { isErrorRow, runMap, runScript, sampleRows, StepFailed, type StepContext } from './steps.ts'
+import { isErrorRow, runMap, runScript, StepFailed, type StepContext } from './steps.ts'
 
 /*
  * `run` runs a take's `pipeline.yaml` and keeps what it did in `runs/<n>/`: the commit, when
@@ -33,6 +35,14 @@ import { isErrorRow, runMap, runScript, sampleRows, StepFailed, type StepContext
  * something its inputs do not say; when its output comes out the same, the steps after it
  * are still reused, because they fingerprint contents rather than whether a step ran.
  *
+ * A run is of one kind, chosen each time: `full`, or a `trial` or `labelled` run that cuts the
+ * pipeline's `rows` table as it is read or written. The cut keeps the table's name, so the
+ * steps after it are the same in every kind and re-run only because their input changed. The
+ * step whose table is cut has the cut in its fingerprint, since its own inputs do not change
+ * with the kind; an input that is cut is written to `exhibits/` under its name, so the rows
+ * the run kept are there to read. Only the latest run's tables are kept, whatever its kind: a
+ * full run holds every labelled row, so nothing is lost by not keeping one set per kind.
+ *
  * `exhibits/` always matches the pipeline: a run first deletes every exhibit no step writes,
  * and a failed step's exhibit and those after it are removed. A step's exhibit is written
  * whole and renamed into place, so a killed run leaves the previous one rather than half.
@@ -45,6 +55,8 @@ import { isErrorRow, runMap, runScript, sampleRows, StepFailed, type StepContext
 export interface RunOptions {
   readonly root: string
   readonly at: TakeAddress
+  /** `full` when not asked for. */
+  readonly kind?: RunKind
   /** Where each step's outcome is written as it finishes. */
   readonly stdout: Writable
   /** Where the steps' own stderr is passed through, each line prefixed by its step. */
@@ -79,10 +91,37 @@ function remove(exhibits: string, name: string): void {
   fs.rmSync(full, { recursive: true, force: true })
 }
 
-/** Deletes everything in `exhibits/` that no step writes, half-written files included. */
-function prune(exhibits: string, pipeline: Pipeline): void {
-  const kept = new Set(pipeline.steps.map((s) => exhibitOf(s.writes)))
+/** Deletes everything in `exhibits/` that no step or cut writes, half-written files included. */
+function prune(exhibits: string, pipeline: Pipeline, cut: Cut | null): void {
+  const kept = new Set(
+    [...pipeline.steps.map((s) => s.writes), cut?.table ?? []].flat().map(exhibitOf),
+  )
   for (const name of fs.readdirSync(exhibits)) if (!kept.has(name)) remove(exhibits, name)
+}
+
+/**
+ * Deletes every exhibit from the cut on that a run of another kind may have made, before any
+ * step runs: a run that is stopped or killed partway leaves the exhibits of the steps it never
+ * reached, and a full run must not sit on a trial's rows. Kept only when its record says a run
+ * of this kind made it and the file is what that run wrote; anything else, such as a file a
+ * killed run renamed into place before it could record it, is of no known kind. Those steps
+ * would run again anyway: the cut is in their fingerprint, or in their inputs' contents.
+ * Tables before the cut hold the same rows in every kind, so they are kept and reused.
+ */
+function clearOtherKinds(exhibits: string, pipeline: Pipeline, kind: RunKind, prior: Prior): void {
+  const after = new Set(pipeline.rows === null ? [] : [pipeline.rows])
+  for (const step of pipeline.steps) {
+    if (pipeline.rows === null || step.reads.some((t) => after.has(t))) after.add(step.writes)
+  }
+  for (const table of after) {
+    const file = path.join(exhibits, exhibitOf(table))
+    if (!fs.existsSync(file)) continue
+    const before = prior.steps.get(table)
+    const made = before?.made ?? null
+    const same =
+      made !== null && prior.kinds.get(made) === kind && hashFile(file) === before?.output
+    if (!same) remove(exhibits, exhibitOf(table))
+  }
 }
 
 function nextRun(takeDir: string): number {
@@ -92,10 +131,19 @@ function nextRun(takeDir: string): number {
   return Math.max(0, ...ns) + 1
 }
 
-/** For each table, the newest record of a run that made or reused it: what reuse compares with. */
-function priorSteps(takeDir: string): Map<string, StepRecord> {
+/**
+ * For each table, the newest record of a run that made or reused it, which is what reuse
+ * compares with, and the kind of every run, which says what rows its tables hold.
+ */
+interface Prior {
+  readonly steps: ReadonlyMap<string, StepRecord>
+  readonly kinds: ReadonlyMap<number, RunKind>
+}
+
+function priorOf(takeDir: string): Prior {
   const runs = path.join(takeDir, FILES.runs)
   const prior = new Map<string, StepRecord>()
+  const kinds = new Map<number, RunKind>()
   const ns = foldersIn(runs)
     .filter((n) => /^\d+$/.test(n))
     .map(Number)
@@ -104,6 +152,7 @@ function priorSteps(takeDir: string): Map<string, StepRecord> {
     const file = path.join(runs, String(n), FILES.run)
     if (!fs.existsSync(file)) continue
     const record = runFile.safeParse(parsedJson(fs.readFileSync(file, 'utf8')))
+    if (record.success) kinds.set(n, runKindOf(record.data))
     const steps = record.success ? (record.data.steps ?? []) : []
     for (const s of steps) {
       if ((s.outcome === 'ran' || s.outcome === 'reused') && !prior.has(s.writes)) {
@@ -111,7 +160,7 @@ function priorSteps(takeDir: string): Map<string, StepRecord> {
       }
     }
   }
-  return prior
+  return { steps: prior, kinds }
 }
 
 function parsedJson(text: string): unknown {
@@ -151,7 +200,11 @@ function inputTables(
           : `inputs.${input.name}: ${source.take} has no exhibit ${source.exhibit}; has it been run?`,
       )
     }
-    tables.set(input.name, { path: full, format: input.format, hash: hashFile(full) })
+    tables.set(input.name, {
+      path: full,
+      format: input.format,
+      hash: hashFile(full),
+    })
   }
   return tables
 }
@@ -169,22 +222,14 @@ async function execute(
   step: Step,
   ctx: StepContext,
   tables: ReadonlyMap<string, Table>,
-): Promise<{ rows: Row[]; of?: number }> {
+): Promise<Row[]> {
   const read = (name: string): Row[] => {
     const table = tables.get(name)
     if (table === undefined) throw new StepFailed(`no table ${name}`)
     return rowsOf(name, table)
   }
-  if (step.kind === 'sample') {
-    const rows = read(step.reads[0])
-    return { rows: sampleRows(rows, step.limit, step.order, step.seed), of: rows.length }
-  }
-  if (step.kind === 'map') {
-    return { rows: await runMap(ctx, step.command, step.parallel, read(step.reads[0])) }
-  }
-  if (step.kind === 'call') {
-    return { rows: await runCall(ctx, step, read(step.reads[0])) }
-  }
+  if (step.kind === 'map') return runMap(ctx, step.command, step.parallel, read(step.reads[0]))
+  if (step.kind === 'call') return runCall(ctx, step, read(step.reads[0]))
   const inputs = Object.fromEntries(
     step.reads.map((name) => {
       const rows = read(name)
@@ -199,12 +244,13 @@ async function execute(
     }),
   )
   const errors = Object.values(inputs).flatMap((i) => i.errors)
-  return { rows: [...(await runScript(ctx, step.command, inputs)), ...errors] }
+  return [...(await runScript(ctx, step.command, inputs)), ...errors]
 }
 
 function outcomeLine(s: StepRecord): string {
+  const of = s.of === undefined ? '' : ` of ${s.of}`
   const counts =
-    s.rows === null ? '' : ` · ${s.rows} rows${s.errors === 0 ? '' : `, ${s.errors} errors`}`
+    s.rows === null ? '' : ` · ${s.rows}${of} rows${s.errors === 0 ? '' : `, ${s.errors} errors`}`
   if (s.outcome === 'reused') return `reused from run ${s.made ?? '?'}${counts}`
   if (s.outcome === 'failed') return `failed: ${s.error ?? '?'}`
   return `${s.outcome}${counts}`
@@ -217,26 +263,39 @@ interface Runner {
   readonly ctx: (step: Step) => StepContext
   readonly said: (line: string) => void
   readonly saved: (steps: StepRecord[]) => void
+  readonly prior: Prior
 }
 
-/** The steps in order: each reused or run, and none after one that fails. */
+/** The steps in order, after the cut of an input: each reused or run, and none after one that fails. */
 async function runSteps(
   r: Runner,
   pipeline: Pipeline,
   tables: Map<string, Table>,
+  cut: Cut | null,
   stopped: () => string | null,
 ): Promise<boolean> {
-  const code = codeHash(r.takeDir)
-  const prior = priorSteps(r.takeDir)
-  const width = Math.max(...pipeline.steps.map((s) => s.writes.length))
+  const past: Past = { code: codeHash(r.takeDir), prior: r.prior.steps }
+  const width = Math.max(...pipeline.steps.map((s) => s.writes.length), cut?.table.length ?? 0)
   const records: StepRecord[] = []
   let failed = false
+  const input = cut !== null && pipeline.inputs.some((i) => i.name === cut.table) ? cut : null
+  if (input !== null) {
+    const record = cutInput(r, input, tables)
+    failed = record.outcome === 'failed'
+    records.push(record)
+    r.saved(records)
+    const said =
+      record.outcome === 'ran'
+        ? outcomeLine(record).replace(/^ran/, input.kind)
+        : outcomeLine(record)
+    r.said(`${input.table.padEnd(width)}  ${said}`)
+  }
   for (const step of pipeline.steps) {
     let record = notRun(step)
     if (!failed && stopped() === null) {
       // In order, one at a time: each step reads the tables the steps before it wrote.
       // oxlint-disable-next-line eslint/no-await-in-loop
-      record = await oneStep(r, step, code, prior, tables)
+      record = await oneStep(r, step, past, tables, cut?.table === step.writes ? cut : null)
     }
     if (record.outcome === 'failed' && stopped() === null) {
       failed = true
@@ -262,27 +321,94 @@ const notRun = (step: Step): StepRecord => ({
   errors: null,
 })
 
+/** Writes a table as its exhibit, whole and then renamed into place, and returns its hash. */
+function writeExhibit(r: Runner, name: string, rows: readonly Row[]): string {
+  const text = rows.map((row) => `${JSON.stringify(row)}\n`).join('')
+  const partial = path.join(r.exhibits, `.${exhibitOf(name)}.partial`)
+  fs.writeFileSync(partial, text)
+  fs.renameSync(partial, path.join(r.exhibits, exhibitOf(name)))
+  return hashText(text)
+}
+
+/**
+ * An input cut before any step reads it, kept under its own name. Never reused: it costs one
+ * read, and the steps after it are reused on its contents anyway.
+ */
+function cutInput(r: Runner, cut: Cut, tables: Map<string, Table>): StepRecord {
+  const table = tables.get(cut.table)
+  const base = {
+    writes: cut.table,
+    kind: 'cut',
+    fingerprint: null,
+    inputs: { [cut.table]: table?.hash ?? '' },
+  }
+  try {
+    if (table === undefined) throw new StepFailed(`no table ${cut.table}`)
+    const all = rowsOf(cut.table, table)
+    const rows = cut.apply(all)
+    const output = writeExhibit(r, cut.table, rows)
+    const file = path.join(r.exhibits, exhibitOf(cut.table))
+    tables.set(cut.table, { path: file, format: 'jsonl', hash: output, rows })
+    const errors = rows.filter(isErrorRow).length
+    return {
+      ...base,
+      outcome: 'ran',
+      made: r.n,
+      output,
+      rows: rows.length - errors,
+      errors,
+      of: all.length,
+    }
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err)
+    return {
+      ...base,
+      outcome: 'failed',
+      made: null,
+      output: null,
+      rows: null,
+      errors: null,
+      error,
+    }
+  }
+}
+
+/** What every step of one run is compared with: the take's code, and the latest record of each table. */
+interface Past {
+  readonly code: string
+  readonly prior: ReadonlyMap<string, StepRecord>
+}
+
 async function oneStep(
   r: Runner,
   step: Step,
-  code: string,
-  prior: ReadonlyMap<string, StepRecord>,
+  { code, prior }: Past,
   tables: Map<string, Table>,
+  cut: Cut | null,
 ): Promise<StepRecord> {
   const inputs = Object.fromEntries(step.reads.map((name) => [name, tables.get(name)?.hash ?? '']))
-  const fingerprint = hashText(JSON.stringify({ code, step, inputs }))
+  // Without a cut the fingerprint is what it was before run kinds, so a full run reuses the
+  // steps a run from before them made.
+  const fingerprint = hashText(
+    JSON.stringify(
+      cut === null ? { code, step, inputs } : { code, step, inputs, cut: cut.fingerprint },
+    ),
+  )
   const file = path.join(r.exhibits, exhibitOf(step.writes))
   const base = { writes: step.writes, kind: step.kind, fingerprint, inputs }
   const before = prior.get(step.writes)
-  const never = step.kind !== 'sample' && step.never
   if (
-    !never &&
+    !step.never &&
     before?.fingerprint === fingerprint &&
     before.output !== null &&
     fs.existsSync(file) &&
     hashFile(file) === before.output
   ) {
-    tables.set(step.writes, { path: file, format: 'jsonl', hash: before.output })
+    tables.set(step.writes, {
+      path: file,
+      format: 'jsonl',
+      hash: before.output,
+    })
     return {
       ...base,
       outcome: 'reused',
@@ -294,13 +420,16 @@ async function oneStep(
     }
   }
   try {
-    const { rows, of } = await execute(step, r.ctx(step), tables)
-    const text = rows.map((row) => `${JSON.stringify(row)}\n`).join('')
-    const partial = path.join(r.exhibits, `.${exhibitOf(step.writes)}.partial`)
-    fs.writeFileSync(partial, text)
-    fs.renameSync(partial, file)
-    const output = hashText(text)
-    tables.set(step.writes, { path: file, format: 'jsonl', hash: output, rows })
+    const all = await execute(step, r.ctx(step), tables)
+    const rows = cut === null ? all : cut.apply(all)
+    const of = cut === null ? undefined : all.length
+    const output = writeExhibit(r, step.writes, rows)
+    tables.set(step.writes, {
+      path: file,
+      format: 'jsonl',
+      hash: output,
+      rows,
+    })
     const errors = rows.filter(isErrorRow).length
     return {
       ...base,
@@ -313,7 +442,15 @@ async function oneStep(
     }
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err)
-    return { ...base, outcome: 'failed', made: null, output: null, rows: null, errors: null, error }
+    return {
+      ...base,
+      outcome: 'failed',
+      made: null,
+      output: null,
+      rows: null,
+      errors: null,
+      error,
+    }
   }
 }
 
@@ -345,30 +482,20 @@ function pipelineOf(takeDir: string, address: string): Pipeline {
   return read.pipeline
 }
 
-export async function runTake(options: RunOptions): Promise<RunResult> {
-  const { root, at } = options
-  const address = `${at.experiment}/${at.phase}/${at.take}`
-  const takeDir = path.join(experimentsDir(root), at.experiment, at.phase, at.take)
-  if (!fs.existsSync(path.join(takeDir, FILES.take))) {
-    throw new UsageError(`no take ${address} — \`stillroom take\` makes one`)
-  }
-  const pipeline = pipelineOf(takeDir, address)
-  const tables = inputTables(root, at, takeDir, pipeline)
-  // An experiment written by hand, never through `take`, would otherwise have no ignore file
-  // and show up in the host repository's status with every run's files.
-  ensureIgnored(root)
-  const exhibits = exhibitsOf(takeDir)
-  prune(exhibits, pipeline)
-  const n = nextRun(takeDir)
-  const dir = path.join(takeDir, FILES.runs, String(n))
-  fs.mkdirSync(dir, { recursive: true })
-  const commit = git(root, ['rev-parse', 'HEAD'])
-  const local = relativeTo(root)
-  let record: RunFile = {
-    command: `stillroom run ${address}`,
+/** The run's record as it starts: what was asked for, and what each input held. */
+function firstRecord(
+  root: string,
+  address: string,
+  kind: RunKind,
+  pipeline: Pipeline,
+  tables: ReadonlyMap<string, Table>,
+): RunFile {
+  return {
+    command: `stillroom run ${address}${kind === 'full' ? '' : ` --${kind}`}`,
+    kind,
     // No dirty flag: the tree is dirty while an experiment is worked on, and what changed in
     // the take's own code is in every step's fingerprint already.
-    commit,
+    commit: git(root, ['rev-parse', 'HEAD']),
     started: new Date().toISOString(),
     finished: null,
     exit: null,
@@ -381,6 +508,31 @@ export async function runTake(options: RunOptions): Promise<RunResult> {
     ),
     steps: [],
   }
+}
+
+export async function runTake(options: RunOptions): Promise<RunResult> {
+  const { root, at } = options
+  const kind = options.kind ?? 'full'
+  const address = `${at.experiment}/${at.phase}/${at.take}`
+  const takeDir = path.join(experimentsDir(root), at.experiment, at.phase, at.take)
+  if (!fs.existsSync(path.join(takeDir, FILES.take))) {
+    throw new UsageError(`no take ${address} — \`stillroom take\` makes one`)
+  }
+  const pipeline = pipelineOf(takeDir, address)
+  const tables = inputTables(root, at, takeDir, pipeline)
+  const cut = cutOf(kind, pipeline, takeDir, path.join(experimentsDir(root), at.experiment))
+  // An experiment written by hand, never through `take`, would otherwise have no ignore file
+  // and show up in the host repository's status with every run's files.
+  ensureIgnored(root)
+  const exhibits = exhibitsOf(takeDir)
+  prune(exhibits, pipeline, cut)
+  const prior = priorOf(takeDir)
+  clearOtherKinds(exhibits, pipeline, kind, prior)
+  const n = nextRun(takeDir)
+  const dir = path.join(takeDir, FILES.runs, String(n))
+  fs.mkdirSync(dir, { recursive: true })
+  const local = relativeTo(root)
+  let record = firstRecord(root, address, kind, pipeline, tables)
   const write = (): void =>
     fs.writeFileSync(path.join(dir, FILES.run), `${JSON.stringify(record, null, 2)}\n`)
   write()
@@ -398,9 +550,14 @@ export async function runTake(options: RunOptions): Promise<RunResult> {
   }
   process.on('SIGINT', forward)
   process.on('SIGTERM', forward)
-  const env = { ...process.env, STILLROOM_TAKE: takeDir, PYTHONUNBUFFERED: '1' }
+  const env = {
+    ...process.env,
+    STILLROOM_TAKE: takeDir,
+    PYTHONUNBUFFERED: '1',
+  }
   const runner: Runner = {
     takeDir,
+    prior,
     exhibits,
     n,
     ctx: (step) => ({
@@ -426,7 +583,7 @@ export async function runTake(options: RunOptions): Promise<RunResult> {
     },
   }
   try {
-    const ok = await runSteps(runner, pipeline, tables, stopped)
+    const ok = await runSteps(runner, pipeline, tables, cut, stopped)
     const signal = stopped()
     record = {
       ...record,
