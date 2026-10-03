@@ -368,7 +368,8 @@ joins:
 On a joined table the page stripes every labelled row by split, filters by Tuning,
 Hold-out and Unlabelled, and, with an `answer`, by Disagrees, where the answer and the label
 differ as text. Name the gold take, never "the take of record": a join stays on the labels
-it was compared with. Choose with the tuning split; report the hold-out separately.
+it was compared with. A labelled run covers both splits: choose with the tuning split, and
+report the hold-out separately in the verdict.
 
 `check` warns about gold keys no row of a joined table has, and about a label the answer
 column never takes, such as `yes` against an answer of `true`: either means the join
