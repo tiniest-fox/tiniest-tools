@@ -39,7 +39,11 @@ const TAB_NAMES: Record<Tab, string> = {
 /** What a phase's tab opens: the first row of its table, else the phase alone. */
 const phaseHref = (s: Stage): string => {
   const first = ledgerOf(s).at(0)
-  return hrefOf({ screen: 'bench', take: first?.path ?? null, phase: first ? null : s.p.id })
+  return hrefOf({
+    screen: 'bench',
+    take: first?.path ?? null,
+    phase: first ? null : s.p.id,
+  })
 }
 
 function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView }) {
@@ -163,7 +167,9 @@ function RunLine({ run }: { run: Run }) {
     <div className="sr-runline">
       <code title={run.command}>$ {run.command}</code>
       <span style={{ whiteSpace: 'nowrap' }}>
-        {commit} · {shortDate(run.started)} · {duration(run)} ·{' '}
+        {run.kind}
+        {run.cut === null ? '' : `, ${run.cut}`} · {commit} · {shortDate(run.started)} ·{' '}
+        {duration(run)} ·{' '}
         <span className={run.finished === null ? 'sr-warn' : run.exit === 0 ? 'sr-ok' : 'sr-bad'}>
           {run.finished === null ? 'no finish recorded' : exit}
         </span>
@@ -227,7 +233,8 @@ function Log({
               className={`sr-btn ${r.n === run.n ? '' : 'sr-link'}`}
               onClick={() => onRun(r.n)}
             >
-              #{r.n} {r.finished === null ? 'no finish' : (r.signal ?? `exit ${r.exit ?? '—'}`)}
+              #{r.n} {r.kind} ·{' '}
+              {r.finished === null ? 'no finish' : (r.signal ?? `exit ${r.exit ?? '—'}`)}
               {r === latest ? ' (latest)' : ''}
             </button>
           ))}
@@ -389,6 +396,9 @@ function SideRuns({ take, onRun }: { take: TakeView; onRun: (n: number) => void 
           onClick={() => onRun(r.n)}
         >
           <span>#{r.n}</span>
+          <span className="sr-kind" data-k={r.kind} title={r.cut ?? undefined}>
+            {r.kind}
+          </span>
           <span className={r.finished === null ? 'sr-warn' : r.exit === 0 ? 'sr-ok' : 'sr-bad'}>
             {r.finished === null ? 'no finish' : (r.signal ?? `exit ${r.exit ?? '—'}`)}
           </span>
@@ -453,8 +463,8 @@ function Details({
       <div className="sr-sidetitle">
         <b>Details</b>
         <span className="sr-muted">
-          {take.scope}
-          {take.scopeNote === null ? '' : ` · ${take.scopeNote}`}
+          {take.kind === null ? 'not run' : `${take.kind} run`}
+          {take.cut === null ? '' : ` · ${take.cut}`}
         </span>
         <button type="button" className="sr-btn sr-fold" title="Fold details" onClick={onFold}>
           <Icon name="fold" size={15} />
@@ -545,7 +555,11 @@ export function Bench({
 }) {
   const stages = stagesOf(x)
   const s = stages.find((st) => st.p.id === phase.id)
-  const [state, setState] = useState<Opened>({ path: '', tab: 'exhibits', run: null })
+  const [state, setState] = useState<Opened>({
+    path: '',
+    tab: 'exhibits',
+    run: null,
+  })
   const [folded, setFolded] = useState(false)
   const [start, setStart] = useState<string | null>(null)
   if (s === undefined) return null

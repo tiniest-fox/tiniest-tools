@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MEASURE_TYPES, OPS } from './model.ts'
+import { MEASURE_TYPES, OPS, RUN_KINDS } from './model.ts'
 
 /*
  * The files an agent writes by hand, and the one `run` writes. Every schema is strict: a
@@ -185,13 +185,17 @@ export const snippetFence = z.strictObject({
       z.strictObject({
         lines: z.union([
           z.number().int().positive(),
-          z.string().regex(/^\d+(-\d+)?$/, { message: 'lines is <from>-<to>, such as 13-14' }),
+          z.string().regex(/^\d+(-\d+)?$/, {
+            message: 'lines is <from>-<to>, such as 13-14',
+          }),
         ]),
         says: text.optional(),
         /** What `check` printed for these lines; a string, because hex can read as a number. */
         hash: z
           .string({ message: 'hash is the text check printed, in quotes' })
-          .regex(/^[0-9a-f]{8}$/, { message: 'hash is the eight characters check printed' })
+          .regex(/^[0-9a-f]{8}$/, {
+            message: 'hash is the eight characters check printed',
+          })
           .optional(),
       }),
     )
@@ -210,7 +214,9 @@ export const glossaryFile = z.array(
 /**
  * What a step left in its run's record. `fingerprint` is the hash that decides reuse: a later
  * run whose step hashes the same reuses `output` rather than running again, and `made` is the
- * run that wrote it. `of` is a sample step's input row count, for the take's scope note.
+ * run that wrote it. `of` is how many rows the run's cut read, on the entry for the table it
+ * cut: a step's whose table it is, or one of kind `cut` for an input. A run from before run
+ * kinds has it on a `sample` step instead.
  */
 const stepRecord = z.object({
   writes: z.string(),
@@ -234,6 +240,8 @@ export type StepRecord = z.infer<typeof stepRecord>
  */
 export const runFile = z.object({
   command: z.string(),
+  /** Absent from a run before run kinds, whose kind its sample steps say. */
+  kind: z.enum(RUN_KINDS).optional(),
   commit: z.string().nullable(),
   started: z.string(),
   finished: z.string().nullable().optional(),

@@ -27,13 +27,16 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | aim | what the experiment is for, in `aim.md`. Rarely changed |
 | phase | a top-level part you choose: a pipeline step, a question, a page covered. The page calls it a stage |
 | take | one attempt within a phase: a folder with its code, inputs, lenses and runs |
-| trial | a take on a subset, run to test an idea: a `sample` step in its pipeline keeps fewer rows than it reads. The full take deletes the step |
-| take of record | the take, on the full data, that a later phase reads. You mark it |
+| run kind | which rows a run covered, chosen each time you run a take: `trial`, `labelled` or `full`. A take keeps only its latest run's tables, and its verdict and measure describe that run |
+| trial | a run on a small sample of the pipeline's `rows` table, to see that the code works: `stillroom run <take> --trial` |
+| labelled | a run on only the rows of the `rows` table that the take's gold set labels, both splits, to see how well the take scores: `stillroom run <take> --labelled` |
+| full | a run on every row, and the default. Only once the person says so |
+| take of record | the take, with a full latest run, that a later phase reads. You mark it |
 | intent | what a take is for, in a line, in its `take.yaml`. Written when the take is made, before it runs |
-| verdict | what a take's run showed, in a line, in its `take.yaml`: how it compares with the take it was copied from and with the take of record. Written after the run |
+| verdict | what a take's latest run showed, in a line, in its `take.yaml`: how it compares with the take it was copied from and with the take of record. Rewritten after each run |
 | notes | a take's running notes, in `notes.md`: anything longer than a line. Only ever added to |
 | pipeline | a take's `pipeline.yaml`: the tables it reads, then the steps that make its exhibits |
-| step | one entry in a pipeline: `sample`, `script` (a table at once), `map` (row by row) or `call` (one request per row). Each writes one table |
+| step | one entry in a pipeline: `script` (a table at once), `map` (row by row) or `call` (one request per row). Each writes one table |
 | run | one execution of a take's pipeline under `stillroom run`. A take may have several |
 | exhibit | a table a step wrote to the take's `exhibits/` |
 | input | a file in the take's `inputs/` that the code reads, such as a prompt template with `{{story}}` in it, or hand labels |
@@ -97,14 +100,15 @@ record: take-3                       # the take of record, once there is one
 label: embeddings, threshold 0.82
 created: 2026-10-01T09:12:00.000Z
 intent: does a higher threshold stop unrelated headlines merging?    # when you make it
-verdict: 412 stories, down from 455; the merges take-2 showed are gone, at the cost of 3 split stories   # after it ran
+verdict: 412 stories, down from 455; the merges take-2 showed are gone, at the cost of 3 split stories   # after each run
 changed: threshold 0.78 → 0.82                  # what differs from the take before it
 measure: {label: stories, type: count, value: 412}   # the one number to compare across the phase
 ```
 
-What a take reads and what it ran on come from its pipeline: the takes its inputs name, and
-how many rows its `sample` steps kept. Writing `reads`, `scope` or `scope-note` by hand in a
-take with a pipeline is refused. A take from before pipelines keeps its own.
+What a take reads comes from its pipeline, the takes its inputs name, and what it ran on from
+its latest run: its kind, and how many rows the cut kept. Writing `reads`, `scope` or
+`scope-note` by hand in a take with a pipeline is refused. A take from before pipelines keeps
+its own.
 
 A measure's `type` is `count` (a whole number), `ratio` (`value` of `of`, as in
 `{label: flagged, type: ratio, value: 6, of: 128}`), `percentage` (0 to 100) or `number`.
@@ -132,12 +136,12 @@ can follow a row from the first step to the last.
 inputs:
   pairs: candidates/take-2/candidates.jsonl   # <phase>/<take>/<exhibit>: one exact take's exhibit
   labels: inputs/labels.csv                   # or a file in this take's inputs/
+rows: pairs                                    # the one table a trial or labelled run cuts
+trial:                                         # optional: how a trial cuts it
+  size: 40                                     # rows, or a percentage such as 5%; 10% and at most 25 by default
+  by: [source, kind]                           # columns to spread the sample across; at random otherwise
+  seed: 7                                      # optional; a fixed default otherwise
 steps:
-  - sample: pairs                              # built in: the same rows on every run
-    limit: 50
-    order: random                              # or first; random is the default
-    seed: 7                                    # optional; a fixed default otherwise
-    writes: pairs                              # a trial: the full take deletes this step
   - script: node $STILLROOM_TAKE/gold.mjs      # a table step: one process
     reads: [pairs, labels]
     writes: gold
@@ -154,12 +158,22 @@ steps:
   warns about the second always, and about the first only in a take of record, because a
   take that is not one, such as a comparison, may read an older take on purpose. Nothing
   re-runs on its own: copy the take forward and point it at the new one.
-- **Every table has its own name, but a `sample` may keep its input's.** A trial samples
-  `pairs` into `pairs`, so the full take deletes the step and changes nothing else. It has
-  to come before any step reads that input.
+- **Every table has its own name, and a cut keeps it.** `rows` names an input or a table a
+  step writes, and a trial or labelled run cuts it as it is read or written, before any step
+  reads it, so the steps after it are the same in every kind. Name one table only: the one
+  whose rows are the units the take judges, never a lookup table read beside it. Cut as late
+  as the pipeline allows, since every step after the cut runs again when the kind changes. A
+  cut input is written to `exhibits/` under its own name, so the rows a run kept are there to
+  read. A subset meant to last, rather than chosen per run, is a `script` step.
+- **A trial picks the same rows every run.** With `by`, it takes one row from each
+  combination of those columns' values in turn, so a small sample holds every kind of row
+  before it holds two of one. Name the columns whose kinds the code treats differently.
+- **A labelled run keeps the rows whose key is in the gold set** that the take's
+  `gold.yaml` joins name, both splits. The `rows` table needs the gold set's key column, or
+  the run fails naming it.
 - **Carry a key column through every step**, and join tables on it: a script step's own
   join, a gold set's, a call log's. `_from` is a row's position in the table its step read,
-  which a sample or a filter before it changes.
+  which a cut or a filter before it changes.
 - **Every table stillroom writes is JSONL.** CSV is read only as an input, such as hand
   labels from a spreadsheet, and every cell arrives as a string: convert it in your code.
 - **A command runs through `sh -c` from the repository root**, with `STILLROOM_TAKE` set to
@@ -193,11 +207,12 @@ steps:
   the same, the steps after it are still reused.
 - **A `call` step** sends one request per row, `parallel` at a time (4 by default), from a
   request file in the take, and needs no script. Its table is the call log, described below.
-- **`exhibits/` always matches the pipeline.** A run deletes every exhibit no step writes.
+- **`exhibits/` always matches the pipeline and the latest run.** A run deletes every exhibit
+  no step writes, and a take keeps only its latest run's tables, whatever its kind.
   When a step fails, nothing after it runs, and its exhibit and theirs are removed.
   `stillroom run` says how each step went — run, reused and from which run, or failed and
-  why — and `runs/<n>/run.json` keeps it, with each input's hash and each table's row and
-  error counts.
+  why — and `runs/<n>/run.json` keeps it, with the run's kind, each input's hash and each
+  table's row and error counts.
 
 ## Calls
 
@@ -239,8 +254,8 @@ body:                                           # a YAML tree, sent as JSON
   it was sent from on it. A kept column a row lacks is written empty, and one the log
   already has, such as `status`, is refused.
 - **Responses are cached for the experiment**, keyed on the method, the url, the body and the
-  headers, so a request already answered is not sent again, by any take in it: try an idea
-  on a sample, then run the full take and pay only for the new rows. A failure is never
+  headers, so a request already answered is not sent again, by any take in it: a labelled run
+  pays only for the rows the trial did not send, and a full run only for the rest. A failure is never
   cached. The cache is the hidden `.experiments/<experiment>/.responses/`; set `cache: none`
   for a call whose answer must be fresh every time.
 - **Put every secret in the environment and name it as `{{env.NAME}}`.** stillroom refuses
@@ -357,8 +372,9 @@ it was compared with. Choose with the tuning split; report the hold-out separate
 
 `check` warns about gold keys no row of a joined table has, and about a label the answer
 column never takes, such as `yes` against an answer of `true`: either means the join
-compares less than it seems to. A trial is left out, since its sample holds only some of
-the rows. A table that holds fewer rows than the gold set on purpose keeps the warning;
+compares less than it seems to. A take whose latest run is a trial is left out, since its
+sample holds only some of the rows; a labelled run is not, since it holds every labelled row.
+A table that holds fewer rows than the gold set on purpose keeps the warning;
 say why in `notes.md`.
 
 ## Commands
@@ -371,10 +387,10 @@ checkout, which puts one `stillroom` command on the machine for every repository
   phase's newest take (or `--from`, a take in this phase or `<phase>/<take>`): code,
   `pipeline.yaml`, `inputs/`, `how.md`, `lenses.yaml`, `inputs.yaml` and `gold.yaml`, never
   its notes, exhibits or runs. The first take of a phase starts empty: write its
-  `pipeline.yaml`. For a trial, add a `sample` step. Write the take's `intent` in its
-  `take.yaml` before you run it.
-- `stillroom run <experiment>/<phase>/<take>` — run the take's pipeline. Steps whose code,
-  entry or inputs changed run; the rest are reused. It records the commit, timing and every
+  `pipeline.yaml`. Write the take's `intent` in its `take.yaml` before you run it.
+- `stillroom run <experiment>/<phase>/<take> [--trial | --labelled]` — run the take's
+  pipeline, as a trial, a labelled run, or with neither, in full. Steps whose code, entry or
+  inputs changed run; the rest are reused. It records the commit, timing and every
   step's outcome in `runs/<n>/`, prints the take's link on the page, and exits non-zero
   when a step failed.
 - `stillroom check <experiment>` — what is wrong with the files. Run it after every change
@@ -408,20 +424,26 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
   judged by. Then wait: the agreement is a reply, not a silence you read as one. Write the
   experiment only once they have answered, and in the first take of each phase, say in its
   intent or notes what the phase hands on and how it is measured.
-- **Stop after every take.** Write its verdict, then tell the person the verdict, give them
-  the link `run` printed, and propose the next take's intent. One reply covers both: what
-  they think of this take, and whether to run that one. Re-running a take to fix a mistake
-  in it needs no stop.
+- **Run each take in order: trial, then labelled, then stop.** Run a trial, fix the code and
+  run it again until it works; then run it labelled, write the verdict, and stop. A take
+  with no gold set to join stops after the trial. Tell the person the verdict, give them the
+  link `run` printed, and propose the next take's intent. One reply covers both: what they
+  think of this take, and whether to run that one. Re-running a take to fix a mistake in it
+  needs no stop.
+- **Run a take in full only once the person says so.** A full run costs every row; the
+  labelled run is what they decide on. When it has run, rewrite the verdict and measure for
+  it.
 - **When the person asks for several variants at once**, propose each one's intent, run
   them all, and check in once, with every verdict and link.
 
 ## Rules
 
-- **The aim, an intent and a verdict are written once and never edited**, and `notes.md` is
-  only ever added to. stillroom does not enforce it; you do. What you learn later goes in a
-  later take. How the code works goes in `how.md` and its inputs in `inputs/`, never in the
+- **The aim and an intent are written once and never edited**, and `notes.md` is only ever
+  added to. stillroom does not enforce it; you do. What you learn later goes in a later take.
+  A verdict and a measure describe the take's latest run, so rewrite them after each run, and
+  say in the verdict which kind of run it was. How the code works goes in `how.md` and its inputs in `inputs/`, never in the
   notes: the page shows both beside them.
-- **Write `intent` when you make a take, and `verdict` once it has run**, with `changed` and
+- **Write `intent` when you make a take, and `verdict` after each run**, with `changed` and
   a `measure` where the phase has a number worth comparing. They are what a phase's page
   lists for each take; `notes.md` is where you say it at length. `check` warns about a take
   with no intent, or one that has run with no verdict.
@@ -437,8 +459,9 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
   that queries a database, or calls an API from a script, without it reuses its first answer
   on every later run. A `call` step needs it only when its answer can change; then set the
   request file's `cache` too.
-- **Mark the take of record** in `phase.yaml` once a take on the full data is the one later
-  phases build on, and point the next phase's inputs at it. Nothing orders or re-runs phases
+- **Mark the take of record** in `phase.yaml` once a take whose latest run is full is the one
+  later phases build on, and point the next phase's inputs at it. `check` refuses a take of
+  record whose latest run is a trial or labelled, and warns about any take reading one. Nothing orders or re-runs phases
   for you; the record of what was read is the point. When `check` says an input is not of
   record or has changed, start a new take that reads the current one.
 - **Send model and API calls with a `call` step**, never with `fetch` in a script: it

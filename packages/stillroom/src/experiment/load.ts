@@ -28,6 +28,7 @@ import type {
   Measure,
   PhaseView,
   Run,
+  RunKind,
   Stale,
   TakeView,
   TermView,
@@ -164,8 +165,18 @@ function phaseOf(r: Reader, id: string): PhaseView {
       (a, b) => (a.created ?? '').localeCompare(b.created ?? '') || a.id.localeCompare(b.id),
     )
   const record = file?.record ?? null
-  if (record !== null && !takes.some((t) => t.id === record)) {
+  const marked = takes.find((t) => t.id === record)
+  if (record !== null && marked === undefined) {
     r.say('error', r.where(id, FILES.phase), `record: no take "${record}" in this phase`)
+  }
+  // What a later phase builds on has to be every row: a trial's or a labelled run's tables
+  // are a cut of them, and a later phase reading one would build on a sample unawares.
+  if (marked?.kind === 'trial' || marked?.kind === 'labelled') {
+    r.say(
+      'error',
+      r.where(id, FILES.phase),
+      `record: ${record}'s latest run is ${marked.kind}; the take of record runs in full, so run it without --${marked.kind} once the person agrees`,
+    )
   }
   return {
     id,
@@ -189,7 +200,11 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
   for (const p of read?.problems ?? []) r.say('error', r.where(...rel, FILES.pipeline), p)
   const pipeline = read?.pipeline ?? null
   if (read !== null) {
-    const written = { reads: file?.reads, scope: file?.scope, 'scope-note': file?.['scope-note'] }
+    const written = {
+      reads: file?.reads,
+      scope: file?.scope,
+      'scope-note': file?.['scope-note'],
+    }
     for (const [key, value] of Object.entries(written)) {
       if (value === undefined) continue
       r.say(
@@ -206,7 +221,6 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
       latest: last === undefined ? undefined : { n: last.run.n, file: last.file },
     })
   }
-  const scope = pipeline === null ? null : scopeOf(pipeline, last?.file)
   wordsOfTake(r, rel, file, runs.length > 0)
   if (last !== undefined && last.run.finished === null) {
     r.say(
@@ -242,8 +256,9 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     path: `${phase}/${id}`,
     label: file?.label ?? id,
     created: file?.created ?? null,
-    scope: scope?.scope ?? file?.scope ?? 'full',
-    scopeNote: scope === null ? (file?.['scope-note'] ?? null) : scope.note,
+    // A take from before pipelines says its own scope; its runs, from before run kinds, say none.
+    kind: (pipeline === null ? file?.scope : undefined) ?? last?.run.kind ?? null,
+    cut: (pipeline === null ? file?.['scope-note'] : undefined) ?? last?.run.cut ?? null,
     reads: pipeline === null ? (file?.reads ?? []) : readsOf(pipeline),
     stale: [],
     intent: file?.intent ?? null,
@@ -351,6 +366,8 @@ function runsOf(r: Reader, rel: string[]): { run: Run; file: RunFile }[] {
     const run: Run = {
       n,
       command: file.command,
+      kind: file.kind ?? legacyKind(file),
+      cut: cutOf(file),
       commit: file.commit,
       started: file.started,
       finished: file.finished ?? null,
@@ -370,43 +387,49 @@ function readsOf(pipeline: Pipeline): string[] {
 const count = (n: number): string => n.toLocaleString('en-US')
 
 /**
- * A pipeline take's scope, from its sample steps: a trial when one keeps fewer rows than it
- * read. The note says how many of how many, from the latest run, or the limit before a run.
+ * A run from before run kinds: a trial when one of its sample steps kept fewer rows than it
+ * read, the way the page read such a take then; full otherwise.
  */
-function scopeOf(
-  pipeline: Pipeline,
-  latest: RunFile | undefined,
-): { scope: 'full' | 'trial'; note: string | null } {
-  const parts = pipeline.steps.flatMap((step) => {
-    if (step.kind !== 'sample') return []
-    const done = latest?.steps?.find((s) => s.writes === step.writes && s.rows !== null)
-    const of = done?.of
-    if (done === undefined || of === undefined) {
-      return [{ cut: true, text: `a sample of ${count(step.limit)} rows of ${step.reads[0]}` }]
-    }
-    const kept = (done.rows ?? 0) + (done.errors ?? 0)
-    return [{ cut: kept < of, text: `${count(kept)} of ${count(of)} rows of ${step.reads[0]}` }]
+function legacyKind(file: RunFile): RunKind {
+  const cut = (file.steps ?? []).some(
+    (s) =>
+      s.kind === 'sample' &&
+      s.of !== undefined &&
+      s.rows !== null &&
+      s.rows + (s.errors ?? 0) < s.of,
+  )
+  return cut ? 'trial' : 'full'
+}
+
+/**
+ * How many rows the run's cut kept of how many, from each entry that says how many it read:
+ * the table a trial or labelled run cut, or a sample step of a run from before run kinds,
+ * which names the table it sampled among its inputs.
+ */
+function cutOf(file: RunFile): string | null {
+  const parts = (file.steps ?? []).flatMap((s) => {
+    if (s.of === undefined || s.rows === null) return []
+    const table = s.kind === 'sample' ? (Object.keys(s.inputs)[0] ?? s.writes) : s.writes
+    return [`${count(s.rows + (s.errors ?? 0))} of ${count(s.of)} rows of ${table}`]
   })
-  if (parts.length === 0) return { scope: 'full', note: null }
-  return {
-    scope: parts.some((p) => p.cut) ? 'trial' : 'full',
-    note: parts.map((p) => p.text).join('; '),
-  }
+  return parts.length === 0 ? null : parts.join('; ')
 }
 
 /**
  * Every pipeline input that may be out of date: one from a take its phase no longer marks as
- * the take of record, or one whose contents are not what the latest run read. Drawn on the
+ * the take of record, one whose contents are not what the latest run read, or one from a take
+ * whose latest run was not full, so that its tables hold only some of the rows. Drawn on the
  * page, and said by `check` — the first only of a take of record; nothing is re-run. A phase
  * with no take of record marks nothing as behind.
  */
 function staleReads(r: Reader, phases: PhaseView[]): PhaseView[] {
   const records = new Map(phases.map((p) => [p.id, p.record]))
+  const kinds = new Map(phases.flatMap((p) => p.takes.map((t) => [t.path, t.kind])))
   return phases.map((p) => ({
     ...p,
     takes: p.takes.map((t) => {
       const piped = r.piped.get(t.path)
-      return piped === undefined ? t : { ...t, stale: staleOf(r, t, piped, records) }
+      return piped === undefined ? t : { ...t, stale: staleOf(r, t, piped, records, kinds) }
     }),
   }))
 }
@@ -416,6 +439,7 @@ function staleOf(
   take: TakeView,
   piped: Piped,
   records: ReadonlyMap<string, string | null>,
+  kinds: ReadonlyMap<string, RunKind | null>,
 ): Stale[] {
   const where = r.where(take.phase, take.id, FILES.pipeline)
   const stale: Stale[] = []
@@ -449,6 +473,13 @@ function staleOf(
           `inputs.${input.name}: reads ${source.take}, and ${phase}'s take of record is ${record}`,
         )
       }
+      const kind = kinds.get(source.take)
+      if (kind === 'trial' || kind === 'labelled') {
+        said(
+          'not full',
+          `inputs.${input.name}: reads ${source.take}, whose latest run is ${kind}, so its tables hold only some of the rows`,
+        )
+      }
     }
     const was = piped.latest?.file.inputs?.[input.name]
     if (was !== undefined && was.path === input.written && was.hash !== hashFile(full)) {
@@ -476,7 +507,11 @@ function lensesOf(r: Reader, rel: string[]): Record<string, Lens[]> {
       name: l.name,
       description: l.description ?? null,
       question: l.question ?? null,
-      where: (l.where ?? []).map((w) => ({ col: w.col, op: w.op, value: w.value ?? null })),
+      where: (l.where ?? []).map((w) => ({
+        col: w.col,
+        op: w.op,
+        value: w.value ?? null,
+      })),
       sort: l.sort === undefined ? null : { col: l.sort.col, dir: l.sort.dir ?? 'asc' },
       columns: l.columns ?? null,
     }))

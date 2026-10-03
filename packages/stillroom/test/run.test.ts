@@ -3,8 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { runTake } from '../src/experiment/run.ts'
+import { trialRows } from '../src/experiment/steps.ts'
 import { loadExperiment } from '../src/experiment/load.ts'
-import { EXPERIMENT, repoWith, sink } from './support.ts'
+import { EXPERIMENT, GOLD, repoWith, sink } from './support.ts'
 
 const at = { experiment: 'mite', phase: 'score', take: 'take-1' }
 const TAKE = 'mite/score/take-1'
@@ -126,7 +127,12 @@ describe('run', () => {
     const root = repoWith(FILES)
     const err = sink()
     const out = sink()
-    const result = await runTake({ root, at, stdout: out.stream, stderr: err.stream })
+    const result = await runTake({
+      root,
+      at,
+      stdout: out.stream,
+      stderr: err.stream,
+    })
     assert.equal(result.record.exit, 0)
     assert.deepEqual(lines(root, 'squares.jsonl'), [
       { i: 1, sq: 1, _from: 1 },
@@ -233,7 +239,11 @@ describe('run', () => {
       assert.equal(result.record.exit, 0, `parallel: ${parallel}`)
       assert.deepEqual(
         lines(root, 'squares.jsonl'),
-        Array.from({ length: 12 }, (_, i) => ({ i: i + 1, sq: (i + 1) ** 2, _from: i + 1 })),
+        Array.from({ length: 12 }, (_, i) => ({
+          i: i + 1,
+          sq: (i + 1) ** 2,
+          _from: i + 1,
+        })),
       )
     }
     // One lane, and four whose workers all end at once: neither may add up to a crash limit.
@@ -272,65 +282,6 @@ describe('run', () => {
     assert.equal(result.record.exit, 1)
     assert.deepEqual(outcomes(root, 1), ['squares failed null', 'counts not run null'])
     assert.match(JSON.stringify(record(root, 1)['steps']), /3 workers in a row exited 1/)
-  })
-
-  it('samples the same rows on every run, and the take reads as a trial on them', async () => {
-    const root = repoWith({
-      ...FILES,
-      [`${TAKE}/pipeline.yaml`]: `inputs:
-  numbers: inputs/numbers.jsonl
-steps:
-  - sample: numbers
-    limit: 4
-    writes: picked
-`,
-    })
-    await runTake({ root, at, ...quiet() })
-    const first = lines(root, 'picked.jsonl')
-    fs.writeFileSync(path.join(root, '.experiments', TAKE, 'helper.mjs'), '// forces a re-run\n')
-    await runTake({ root, at, ...quiet() })
-    assert.deepEqual(outcomes(root, 2), ['picked ran 2'])
-    assert.deepEqual(lines(root, 'picked.jsonl'), first)
-    assert.equal(first.length, 4)
-    const take = loadExperiment(path.join(root, '.experiments/mite'), 'mite').view.phases.at(1)
-      ?.takes[0]
-    assert.ok(take !== undefined)
-    assert.equal(take.scope, 'trial')
-    assert.equal(take.scopeNote, '4 of 12 rows of numbers')
-  })
-
-  it('samples an input under its own name, so the full take only deletes the step', async () => {
-    const counted = `inputs:
-  numbers: inputs/numbers.jsonl
-steps:
-  - script: ${node('size.mjs')}
-    reads: numbers
-    writes: size
-`
-    const root = repoWith({
-      ...FILES,
-      [`${TAKE}/size.mjs`]: `let t = ''
-for await (const c of process.stdin) t += c
-console.log(JSON.stringify({ n: JSON.parse(t).inputs.numbers.rows.length }))
-`,
-      [`${TAKE}/pipeline.yaml`]: counted.replace(
-        'steps:\n',
-        'steps:\n  - {sample: numbers, limit: 4, writes: numbers}\n',
-      ),
-    })
-    const scope = () =>
-      loadExperiment(path.join(root, '.experiments/mite'), 'mite').view.phases.at(1)?.takes[0]
-    assert.equal((await runTake({ root, at, ...quiet() })).record.exit, 0)
-    assert.deepEqual(lines(root, 'size.jsonl'), [{ n: 4 }])
-    assert.equal(lines(root, 'numbers.jsonl').length, 4)
-    assert.equal(scope()?.scope, 'trial')
-    assert.equal(scope()?.scopeNote, '4 of 12 rows of numbers')
-
-    fs.writeFileSync(path.join(root, '.experiments', TAKE, 'pipeline.yaml'), counted)
-    assert.equal((await runTake({ root, at, ...quiet() })).record.exit, 0)
-    assert.deepEqual(lines(root, 'size.jsonl'), [{ n: 12 }])
-    assert.ok(!fs.existsSync(path.join(root, '.experiments', TAKE, 'exhibits/numbers.jsonl')))
-    assert.equal(scope()?.scope, 'full')
   })
 
   it('keeps no dirty flag, and keeps the repository root out of stderr.log', async () => {
@@ -384,3 +335,197 @@ function abc(): string {
     [`${TAKE}/c.mjs`]: script('c'),
   })
 }
+
+/** A table step that passes on every row of the one table it reads, and logs nothing. */
+const PASS = `let t = ''
+for await (const c of process.stdin) t += c
+for (const { rows } of Object.values(JSON.parse(t).inputs)) for (const r of rows) console.log(JSON.stringify(r))
+`
+
+/** Counts the rows of `numbers` it was given. */
+const SIZE = `let t = ''
+for await (const c of process.stdin) t += c
+console.log(JSON.stringify({ n: JSON.parse(t).inputs.numbers.rows.length }))
+`
+
+const scored = (root: string) =>
+  loadExperiment(path.join(root, '.experiments/mite'), 'mite').view.phases.at(1)?.takes[0]
+
+/** A trial over a table of three packages and two kinds, the way judge's candidates spread. */
+const trial = (rows: number, by: readonly string[], size: number | null = null) =>
+  trialRows(
+    Array.from({ length: rows }, (_, i) => ({
+      i,
+      package: ['atelier', 'walkdown', 'stillroom'][i % 3],
+      kind: i % 7 === 0 ? 'type' : 'function',
+    })),
+    { size: size === null ? null : { count: size }, by, seed: 1 },
+  )
+
+/** A step record as a run from before run kinds wrote it. */
+const step = (writes: string, kind: string, rows: number, of?: number) => ({
+  writes,
+  kind,
+  outcome: 'ran',
+  fingerprint: 'f',
+  inputs: { candidates: 'h' },
+  made: 1,
+  output: 'o',
+  rows,
+  errors: 0,
+  ...(of === undefined ? {} : { of }),
+})
+
+describe('run kinds', () => {
+  it('keeps 10% of the rows, at least one and no more than 25, by default', () => {
+    assert.equal(trial(40, []).length, 4)
+    assert.equal(trial(5, []).length, 1)
+    assert.equal(trial(295, []).length, 25)
+    assert.equal(trial(3, [], 10).length, 3)
+  })
+
+  it('spreads a trial across every value pair of its by columns, and picks the same rows each time', () => {
+    const picked = trial(295, ['package', 'kind'])
+    assert.equal(picked.length, 25)
+    assert.deepEqual(picked, trial(295, ['package', 'kind']))
+    const pairs = new Map<string, number>()
+    for (const r of picked) {
+      const k = `${String(r['package'])}/${String(r['kind'])}`
+      pairs.set(k, (pairs.get(k) ?? 0) + 1)
+    }
+    // Three packages by two kinds: every pair, as evenly as 25 rows over six allows.
+    assert.equal(pairs.size, 6)
+    assert.ok(Math.max(...pairs.values()) - Math.min(...pairs.values()) <= 1, String([...pairs]))
+    // In the table's own order.
+    assert.deepEqual(
+      picked.map((r) => r['i']),
+      picked.map((r) => r['i']).toSorted((a, b) => Number(a) - Number(b)),
+    )
+  })
+
+  it('cuts an input for a trial under its own name, and a full run then covers every row', async () => {
+    const root = repoWith({
+      ...FILES,
+      [`${TAKE}/size.mjs`]: SIZE,
+      [`${TAKE}/pipeline.yaml`]: `inputs:
+  numbers: inputs/numbers.jsonl
+rows: numbers
+trial: {size: 4, seed: 3}
+steps:
+  - script: ${node('size.mjs')}
+    reads: numbers
+    writes: size
+`,
+    })
+    const out = sink()
+    const first = await runTake({
+      root,
+      at,
+      kind: 'trial',
+      stdout: out.stream,
+      stderr: sink().stream,
+    })
+    assert.equal(first.record.exit, 0)
+    assert.equal(first.record.kind, 'trial')
+    assert.equal(first.record.command, 'stillroom run mite/score/take-1 --trial')
+    assert.match(out.text(), /^numbers +trial · 4 of 12 rows$/m)
+    assert.deepEqual(lines(root, 'size.jsonl'), [{ n: 4 }])
+    const picked = lines(root, 'numbers.jsonl')
+    assert.equal(picked.length, 4)
+    assert.equal(scored(root)?.kind, 'trial')
+    assert.equal(scored(root)?.cut, '4 of 12 rows of numbers')
+    assert.equal(scored(root)?.runs.at(-1)?.kind, 'trial')
+
+    fs.writeFileSync(path.join(root, '.experiments', TAKE, 'helper.mjs'), '// forces a re-run\n')
+    await runTake({ root, at, kind: 'trial', ...quiet() })
+    assert.deepEqual(outcomes(root, 2), ['numbers ran 2', 'size ran 2'])
+    assert.deepEqual(lines(root, 'numbers.jsonl'), picked)
+
+    assert.equal((await runTake({ root, at, ...quiet() })).record.kind, 'full')
+    assert.deepEqual(lines(root, 'size.jsonl'), [{ n: 12 }])
+    assert.ok(!fs.existsSync(path.join(root, '.experiments', TAKE, 'exhibits/numbers.jsonl')))
+    assert.equal(scored(root)?.kind, 'full')
+    assert.equal(scored(root)?.cut, null)
+  })
+
+  const LABELLED = {
+    ...GOLD,
+    [`${TAKE}/take.yaml`]: 'label: pass\ncreated: 2026-10-02T00:00:00.000Z\n',
+    [`${TAKE}/pass.mjs`]: PASS,
+    [`${TAKE}/inputs/stories.jsonl`]: ['sleep', 'food', 'play', 'walk']
+      .map((story) => `${JSON.stringify({ story })}\n`)
+      .join(''),
+    [`${TAKE}/gold.yaml`]: 'joins:\n  kept.jsonl: {gold: label/gold-1}\n',
+    [`${TAKE}/pipeline.yaml`]: `inputs:
+  stories: inputs/stories.jsonl
+rows: prepared
+steps:
+  - script: ${node('pass.mjs')}
+    reads: stories
+    writes: prepared
+  - script: ${node('pass.mjs')}
+    reads: prepared
+    writes: kept
+`,
+  }
+
+  it('keeps for a labelled run exactly the gold keys the table has, both splits, and re-runs the cut step for a full run', async () => {
+    const root = repoWith(LABELLED)
+    const run = await runTake({ root, at, kind: 'labelled', ...quiet() })
+    assert.equal(run.record.exit, 0)
+    // The gold set labels sleep (tune), food (holdout) and rest, which no story is.
+    assert.deepEqual(lines(root, 'kept.jsonl'), [{ story: 'sleep' }, { story: 'food' }])
+    assert.equal(scored(root)?.cut, '2 of 4 rows of prepared')
+
+    await runTake({ root, at, ...quiet() })
+    assert.deepEqual(outcomes(root, 2), ['prepared ran 2', 'kept ran 2'])
+    assert.equal(lines(root, 'kept.jsonl').length, 4)
+    await runTake({ root, at, ...quiet() })
+    assert.deepEqual(outcomes(root, 3), ['prepared reused 2', 'kept reused 2'])
+  })
+
+  it('fails a labelled run whose rows table lacks the gold key, naming the column', async () => {
+    const root = repoWith({
+      ...LABELLED,
+      [`${TAKE}/inputs/stories.jsonl`]: '{"name":"sleep"}\n',
+    })
+    const run = await runTake({ root, at, kind: 'labelled', ...quiet() })
+    assert.equal(run.record.exit, 1)
+    assert.match(JSON.stringify(run.record.steps), /prepared has no \\"story\\" column/)
+    assert.deepEqual(outcomes(root, 1), ['prepared failed null', 'kept not run null'])
+  })
+
+  it('refuses a cut run with no rows table, or a labelled run with no gold set', async () => {
+    const root = repoWith(LABELLED)
+    fs.writeFileSync(
+      path.join(root, '.experiments', TAKE, 'pipeline.yaml'),
+      LABELLED[`${TAKE}/pipeline.yaml`].replace('rows: prepared\n', ''),
+    )
+    await assert.rejects(runTake({ root, at, kind: 'trial', ...quiet() }), /names in rows/)
+    fs.rmSync(path.join(root, '.experiments', TAKE, 'gold.yaml'))
+    fs.writeFileSync(
+      path.join(root, '.experiments', TAKE, 'pipeline.yaml'),
+      LABELLED[`${TAKE}/pipeline.yaml`],
+    )
+    await assert.rejects(runTake({ root, at, kind: 'labelled', ...quiet() }), /joins to none/)
+  })
+
+  it('reads a run from before run kinds whose sample step cut rows as a trial', () => {
+    const root = repoWith({
+      ...FILES,
+      [`${TAKE}/runs/1/run.json`]: JSON.stringify({
+        command: 'stillroom run mite/score/take-1',
+        commit: null,
+        started: '2026-10-02T00:00:00.000Z',
+        finished: '2026-10-02T00:00:01.000Z',
+        exit: 0,
+        signal: null,
+        steps: [step('picked', 'sample', 30, 295), step('prepared', 'script', 30)],
+      }),
+    })
+    const take = scored(root)
+    assert.ok(take !== undefined)
+    assert.equal(take.kind, 'trial')
+    assert.equal(take.cut, '30 of 295 rows of candidates')
+  })
+})

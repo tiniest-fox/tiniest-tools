@@ -87,6 +87,16 @@ export function RunWord({ t }: { t: TakeView }) {
   )
 }
 
+/** The kind of the take's latest run, which its measure and verdict describe; the cut on hover. */
+export function KindChip({ t }: { t: TakeView }) {
+  if (t.kind === null) return null
+  return (
+    <span className="sr-kind" data-k={t.kind} title={t.cut ?? undefined}>
+      {t.kind}
+    </span>
+  )
+}
+
 function Row({
   t,
   record,
@@ -121,11 +131,7 @@ function Row({
           <span className="sr-marks">
             <span className="sr-mono sr-muted">{t.id}</span>
             {record ? <span className="sr-ofrecord">of record</span> : null}
-            {t.scope === 'trial' ? (
-              <span className="sr-trial" title={t.scopeNote ?? undefined}>
-                trial
-              </span>
-            ) : null}
+            <KindChip t={t} />
             <RunWord t={t} />
           </span>
         </span>
@@ -202,7 +208,12 @@ export function StagePage({ stages, at }: { stages: readonly Stage[]; at: number
         </div>
         <Status
           cells={[
-            { label: 'State', value: state, strong: true, accent: state !== 'Done' },
+            {
+              label: 'State',
+              value: state,
+              strong: true,
+              accent: state !== 'Done',
+            },
             { label: 'Takes', value: takesTally(p.takes) },
             { label: 'Of record', value: s.record?.id ?? '—' },
             { label: 'Last take', value: lastTake(p.takes) ?? '—' },
