@@ -21,8 +21,8 @@ import { deltasOf, ledgerOf, measureShare, measureText, stagesOf, type Stage } f
  * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`): the phases as a tab rail
  * under the header, then the open phase's takes as one table, then the open take's data on
  * the left, beside a sidebar of everything said about the take. No left sidebar: the round
- * found three columns too busy. The page is the window's height and each column scrolls on
- * its own, so the table and the take's details stay put while its rows scroll.
+ * found three columns too busy. The page is the window's height and never scrolls: only the
+ * open take tab's body and the sidebar do, so the rail, the table and the tabs stay put.
  */
 
 /** What a phase's tab opens: the first row of its table, else the phase alone. */
