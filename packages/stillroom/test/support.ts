@@ -65,7 +65,7 @@ export const EXPERIMENT = {
     '- term: story\n  aliases: [stories]\n  definition: a group of headlines about one event\n  not: headline\n',
   'mite/label/phase.yaml': 'title: Label stories\nrecord: take-1\n',
   'mite/label/take-1/take.yaml':
-    'label: first labels\ncreated: 2026-10-01T10:00:00.000Z\nintent: label the stories by hand\nverdict: labelled 3 stories\n',
+    'created: 2026-10-01T10:00:00.000Z\nintent: label the stories by hand\nverdict: labelled 3 stories\n',
   'mite/label/take-1/notes.md': 'Labelled 3 stories by hand.\n',
   'mite/label/take-1/code.py': 'print("label")\n',
   'mite/label/take-1/inputs/prompt.json': '{"template": "{{story}}"}\n',
@@ -95,7 +95,7 @@ export const GOLD = {
     'inputs/prompt.json: {note: the template each story is sent through}\n',
   'mite/label/take-1/inputs/labels.csv': 'story,why\nsleep,asked\n',
   'mite/label/gold-1/take.yaml':
-    'label: gold\ncreated: 2026-10-01T09:00:00.000Z\nintent: label stories by hand\n',
+    'created: 2026-10-01T09:00:00.000Z\nintent: label stories by hand\n',
   'mite/label/gold-1/gold.yaml': 'files: gold.csv\nkey: story\n',
   'mite/label/gold-1/exhibits/gold.csv':
     'story,split,label,reason\nsleep,tune,yes,obvious\nfood,holdout,no,\nrest,tune,no,quiet\n',

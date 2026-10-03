@@ -117,7 +117,7 @@ it('refuses a gold.yaml with a key and no exhibit', () => {
 /** A take in `score` whose pipeline reads take-1's stories, and writes how many there were. */
 const PIPED = {
   ...EXPERIMENT,
-  'mite/score/take-1/take.yaml': 'label: count\nintent: count them\nverdict: counted\n',
+  'mite/score/take-1/take.yaml': 'intent: count them\nverdict: counted\n',
   'mite/score/take-1/notes.md': 'Counted.\n',
   'mite/score/take-1/pipeline.yaml': `inputs:
   stories: label/take-1/stories.csv
@@ -140,10 +140,7 @@ it('derives a pipeline take’s reads, and warns when what it read is not of rec
 
   fs.appendFileSync(path.join(dir, 'label/take-1/exhibits/stories.csv'), 'rest,0,\n')
   fs.mkdirSync(path.join(dir, 'label/take-2'))
-  fs.writeFileSync(
-    path.join(dir, 'label/take-2/take.yaml'),
-    'label: second labels\nintent: label them again\n',
-  )
+  fs.writeFileSync(path.join(dir, 'label/take-2/take.yaml'), 'intent: label them again\n')
   fs.writeFileSync(path.join(dir, 'label/phase.yaml'), 'title: Label stories\nrecord: take-2\n')
   const changed = [
     'warning',
@@ -184,8 +181,7 @@ it('derives a pipeline take’s reads, and warns when what it read is not of rec
 it('refuses reads and scope written by hand in a pipeline take, and a pipeline that does not wire up', () => {
   const { problems } = check({
     ...PIPED,
-    'mite/score/take-1/take.yaml':
-      'label: count\nintent: count them\nscope: trial\nreads: [label/take-1]\n',
+    'mite/score/take-1/take.yaml': 'intent: count them\nscope: trial\nreads: [label/take-1]\n',
     'mite/score/take-1/pipeline.yaml': `inputs:
   stories: label/take-1/notes.txt
 steps:
@@ -240,49 +236,64 @@ steps:
   )
 })
 
-it('reads a take’s intent, verdict, change and measure, and refuses a measure its type does not allow', () => {
+it('reads a take’s intent, verdict and measure, and refuses a measure its kind does not allow', () => {
   const { view, problems } = check({
     ...EXPERIMENT,
     'mite/label/take-1/take.yaml':
-      'label: first labels\ncreated: 2026-10-01T10:00:00.000Z\nintent: a lower threshold\nverdict: flagged 6 of 128\nchanged: threshold 0.4 → 0.3\nmeasure: {label: flagged, type: ratio, value: 6, of: 128}\n',
+      'created: 2026-10-01T10:00:00.000Z\nintent: a lower threshold\nverdict: flagged 6 of 128\nmeasure: {label: flagged, kind: pass, value: 6, of: 128}\n',
   })
   assert.deepEqual(problems, [])
   const take = view.phases.at(0)?.takes.at(0)
   assert.equal(take?.intent, 'a lower threshold')
   assert.equal(take.verdict, 'flagged 6 of 128')
-  assert.equal(take.changed, 'threshold 0.4 → 0.3')
-  assert.deepEqual(take.measure, { label: 'flagged', type: 'ratio', value: 6, of: 128 })
+  assert.deepEqual(take.measure, { label: 'flagged', kind: 'pass', value: 6, of: 128 })
   const refused = (measure: string): string[] =>
     check({
       ...EXPERIMENT,
-      'mite/label/take-1/take.yaml': `label: first labels\nmeasure: ${measure}\n`,
+      'mite/label/take-1/take.yaml': `measure: ${measure}\n`,
     }).problems.map((p) => p.message)
-  assert.deepEqual(refused('{label: n, type: count, value: 2.5}'), [
-    'measure: value: a count is a whole number, 0 or more',
+  assert.deepEqual(refused('{label: n, kind: yield, value: 2.5}'), [
+    'measure: value: a yield is a whole number, 0 or more',
   ])
-  assert.deepEqual(refused('{label: n, type: percentage, value: 136}'), [
-    'measure: value: a percentage is from 0 to 100',
+  assert.deepEqual(refused('{label: n, kind: score, value: 4}'), [
+    'measure: value: a score is from 0 to 1, higher better',
   ])
-  assert.deepEqual(refused('{label: n, type: ratio, value: 31}'), [
-    'measure: of: a ratio names its total, as in 31 of 53',
+  assert.deepEqual(refused('{label: n, kind: pass, value: 31}'), [
+    'measure: of: a pass measure names its total, as in 31 of 53',
   ])
-  assert.deepEqual(refused('{label: n, type: ratio, value: 31, of: 13}'), [
-    "measure: value: a ratio's value is from 0 to its total (13)",
+  assert.deepEqual(refused('{label: n, kind: labels, value: 31, of: 13}'), [
+    'measure: value: a labels measure is a whole number from 0 to its total (13)',
   ])
-  assert.deepEqual(refused('{label: n, type: number, value: 0.4, of: 1}'), [
-    'measure: of: only a ratio has a total, and this measure is a number',
+  assert.deepEqual(refused('{label: n, kind: score, value: 0.4, of: 1}'), [
+    'measure: of: only a pass or labels measure has a total, and this is a score',
   ])
+})
+
+it('refuses take.yaml’s retired label and changed, and a measure’s retired type, saying where each goes', () => {
+  const { problems } = check({
+    ...EXPERIMENT,
+    'mite/label/take-1/take.yaml':
+      'label: first labels\nintent: x\nchanged: threshold 0.4 → 0.3\nmeasure: {label: flagged, kind: pass, type: ratio, value: 6, of: 128}\n',
+  })
+  assert.deepEqual(
+    problems.map((p) => p.message.replace(/ \(.*$|, .*$/, '')),
+    [
+      'label: retired: fold it into intent',
+      'changed: retired: fold it into intent',
+      'measure.type: retired: say what the number is with kind',
+    ],
+  )
 })
 
 it('warns, without failing, when the takes of one phase measure different things', () => {
   const { problems } = check({
     ...EXPERIMENT,
     'mite/label/take-1/take.yaml':
-      'label: first\nintent: x\nverdict: y\ncreated: 2026-10-01T10:00:00.000Z\nmeasure: {label: flagged, type: count, value: 6}\n',
+      'intent: x\nverdict: y\ncreated: 2026-10-01T10:00:00.000Z\nmeasure: {label: flagged, kind: yield, value: 6}\n',
     'mite/label/take-2/take.yaml':
-      'label: second\nintent: x\ncreated: 2026-10-01T11:00:00.000Z\nmeasure: {label: labels, type: count, value: 53}\n',
+      'intent: x\ncreated: 2026-10-01T11:00:00.000Z\nmeasure: {label: labels, kind: yield, value: 53}\n',
     'mite/label/take-3/take.yaml':
-      'label: third\nintent: x\ncreated: 2026-10-01T12:00:00.000Z\nmeasure: {label: flagged, type: count, value: 4}\n',
+      'intent: x\ncreated: 2026-10-01T12:00:00.000Z\nmeasure: {label: flagged, kind: yield, value: 4}\n',
   })
   assert.deepEqual(
     problems.map((p) => [p.level, p.where, p.message]),
@@ -290,7 +301,7 @@ it('warns, without failing, when the takes of one phase measure different things
       [
         'warning',
         'mite/label',
-        'its takes measure different things: "flagged" (count) in take-1, take-3; "labels" (count) in take-2; give them one label and type',
+        'its takes measure different things: "flagged" (yield) in take-1, take-3; "labels" (yield) in take-2; give them one label and kind',
       ],
     ],
   )
@@ -337,7 +348,7 @@ it('says where a YAML file stopped parsing', () => {
 it('warns about a retired note.md, and a take with no intent or, once run, no verdict', () => {
   const { problems } = check({
     ...EXPERIMENT,
-    'mite/label/take-1/take.yaml': 'label: first labels\n',
+    'mite/label/take-1/take.yaml': 'created: 2026-10-01T10:00:00.000Z\n',
     'mite/label/take-1/note.md': 'old\n',
   })
   assert.deepEqual(
@@ -363,8 +374,7 @@ it('warns about gold keys no joined row has and labels the answer never takes, e
   ])
   assert.deepEqual(
     joined('story,readers,verdict\nsleep,5,yes\n', {
-      'mite/label/take-1/take.yaml':
-        'label: first labels\nintent: x\nverdict: y\nscope: trial\nscope-note: one row\n',
+      'mite/label/take-1/take.yaml': 'intent: x\nverdict: y\nscope: trial\nscope-note: one row\n',
     }),
     [],
   )

@@ -102,7 +102,7 @@ ${extra}body:
 function experiment(takes: Record<string, string>): string {
   const files: Record<string, string> = { ...EXPERIMENT }
   for (const [take, req] of Object.entries(takes)) {
-    files[`mite/score/${take}/take.yaml`] = 'label: calls\n'
+    files[`mite/score/${take}/take.yaml`] = 'created: 2026-10-01T00:00:00.000Z\n'
     files[`mite/score/${take}/pipeline.yaml`] = PIPELINE
     files[`mite/score/${take}/request.yaml`] = req
     files[`mite/score/${take}/inputs/rows.jsonl`] = ROWS.map((r) => JSON.stringify(r)).join('\n')

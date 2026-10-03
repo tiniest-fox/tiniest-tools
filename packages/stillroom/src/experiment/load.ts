@@ -251,7 +251,6 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     id,
     phase,
     path: `${phase}/${id}`,
-    label: file?.label ?? id,
     created: file?.created ?? null,
     from: file?.from ?? null,
     baseline: null,
@@ -262,7 +261,6 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     intent: file?.intent ?? null,
     verdict: file?.verdict ?? null,
     notes: r.text(...rel, FILES.notes),
-    changed: file?.changed ?? null,
     measure: measureOf(file?.measure),
     runs,
     exhibits,
@@ -322,7 +320,11 @@ function wordsOfTake(
   ran: boolean,
 ): void {
   if (file !== null && file.intent === undefined) {
-    r.say('warning', r.where(...rel, FILES.take), 'intent: say what this take is for, in a line')
+    r.say(
+      'warning',
+      r.where(...rel, FILES.take),
+      'intent: say what this take tries, compared with the take it came from, in a sentence',
+    )
   }
   if (file !== null && ran && file.verdict === undefined) {
     r.say(
@@ -357,7 +359,7 @@ function wordsOfTake(
 // Out of takeOf, which both its pipeline checks and these fields would otherwise push past
 // the length its lint allows.
 function measureOf(m: z.infer<typeof takeFile>['measure']): Measure | null {
-  return m === undefined ? null : { label: m.label, type: m.type, value: m.value, of: m.of ?? null }
+  return m === undefined ? null : { label: m.label, kind: m.kind, value: m.value, of: m.of ?? null }
 }
 
 /** Exhibits a lens names first, in `lenses.yaml`'s order: the answer before the call log. */
@@ -592,15 +594,15 @@ function checkJoins(r: Reader, phases: readonly PhaseView[]): void {
 
 /**
  * The takes of one phase measure the same thing. A warning rather than an error: a phase
- * may change what it counts on purpose, but the stage page draws every take's measure down
- * one column, where "6 flagged" above "53 labels" reads as a comparison.
+ * may change what it counts on purpose, but the Bench draws its takes' cards side by side and
+ * marks each against the take of record, where "6 flagged" beside "53 labels" reads as a comparison.
  */
 function checkMeasures(r: Reader, phases: readonly PhaseView[]): void {
   for (const p of phases) {
     const kinds = new Map<string, string[]>()
     for (const t of p.takes) {
       if (t.measure === null) continue
-      const kind = `"${t.measure.label}" (${t.measure.type})`
+      const kind = `"${t.measure.label}" (${t.measure.kind})`
       kinds.set(kind, [...(kinds.get(kind) ?? []), t.id])
     }
     if (kinds.size < 2) continue
@@ -608,7 +610,7 @@ function checkMeasures(r: Reader, phases: readonly PhaseView[]): void {
     r.say(
       'warning',
       r.where(p.id),
-      `its takes measure different things: ${each}; give them one label and type`,
+      `its takes measure different things: ${each}; give them one label and kind`,
     )
   }
 }

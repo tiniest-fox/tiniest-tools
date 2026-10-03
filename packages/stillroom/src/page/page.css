@@ -525,10 +525,6 @@ body {
   font-size: 12.5px;
   font-weight: 600;
 }
-.sr-changed {
-  font-size: 12.5px;
-  line-height: 1.4;
-}
 .sr-measure {
   display: grid;
   gap: 1px;
@@ -578,11 +574,18 @@ body {
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
 }
+/*
+ * The rail and the take cards run the full width; the take's tabs and Details start under
+ * them. Every tab bar here, the kit's strips included, shows its empty part in the sunk grey,
+ * darker than an unopened tab on the raised grey, so the tabs read as tabs against it.
+ */
 .sr-bench {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
+  --tf-tabs-empty: var(--tf-color-sunk);
+  --tf-tabs-tab: var(--tf-color-raised);
 }
 .sr-bench[data-side='folded'] {
   grid-template-columns: minmax(0, 1fr) 44px;
@@ -590,8 +593,9 @@ body {
 .sr-bench[data-side='none'] {
   grid-template-columns: minmax(0, 1fr);
 }
-/* Nothing here scrolls: the takes table and the open tab's body each scroll inside themselves. */
+/* Nothing here scrolls: the open tab's body scrolls inside itself. */
 .sr-benchmain {
+  grid-row: 3;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -611,12 +615,12 @@ body {
 }
 .sr-phaserail {
   grid-column: 1 / -1;
+  background: var(--tf-tabs-empty);
 }
 .sr-railtab {
   appearance: none;
   border: 0;
   font: inherit;
-  background: none;
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -629,6 +633,7 @@ body {
   border-right: 1px solid var(--tf-color-rule);
   font-size: 12.5px;
   color: var(--tf-color-muted);
+  background: var(--tf-tabs-tab);
   text-decoration: none;
   text-align: left;
 }
@@ -667,77 +672,114 @@ body {
 }
 
 /*
- * The takes table: full bleed, no headings, a row 32px. It stops at eight rows and scrolls
- * inside itself so the take's data stays in view, with the take of record pinned at the top.
+ * The take cards: a band of fixed height under the phase rail, a flush 220px cell per take
+ * ruled from the next, scrolling sideways inside itself. The open card is on the ground with
+ * the accent on top, as every tab row on the Bench marks its open tab.
  */
-.sr-takes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: calc(8 * 33px);
-  overflow-y: auto;
+.sr-takecards {
+  grid-column: 1 / -1;
+  display: flex;
+  height: 82px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--tf-tabs-empty);
   border-bottom: 1px solid var(--tf-color-rule);
+}
+.sr-takecard {
+  box-sizing: border-box;
   flex: none;
-  font-size: 13px;
-}
-.sr-takes li[data-pinned='true'] {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--tf-color-ground);
-  border-bottom: 1px solid var(--tf-color-rule-strong);
-}
-.sr-benchrow {
+  width: 220px;
+  overflow: hidden;
   display: grid;
-  grid-template-columns: 106px minmax(0, 1fr) 150px 92px 110px;
-  align-items: center;
-  height: 32px;
-  border-bottom: 1px solid var(--tf-color-rule);
-  color: var(--tf-color-ink);
+  align-content: start;
+  gap: 3px;
+  padding: 9px 16px;
+  background: var(--tf-tabs-tab);
+  border-right: 1px solid var(--tf-color-rule);
+  color: var(--tf-color-muted);
   text-decoration: none;
 }
-.sr-takes li:last-child .sr-benchrow,
-.sr-takes li[data-pinned='true'] .sr-benchrow {
-  border-bottom: 0;
+.sr-takecard:hover {
+  color: var(--tf-color-ink);
 }
-.sr-benchrow:hover {
-  background: color-mix(in srgb, var(--tf-color-accent) 3%, var(--tf-color-ground));
+.sr-takecard[aria-current='true'] {
+  background: var(--tf-color-ground);
+  box-shadow: inset 0 2px 0 var(--tf-color-accent);
 }
-.sr-benchrow[aria-current='true'] {
-  background: var(--tf-color-sunk);
-  box-shadow: inset 2px 0 0 var(--tf-color-accent);
+.sr-takecard:focus-visible {
+  outline: 2px solid var(--tf-color-accent);
+  outline-offset: -2px;
 }
-.sr-benchrow > span {
-  padding: 0 10px;
+.sr-cardhead,
+.sr-cardmeasure {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  white-space: nowrap;
+  min-width: 0;
+}
+.sr-cardhead {
+  font-size: 12px;
+}
+.sr-cardid {
+  color: var(--tf-color-ink);
+}
+.sr-takecard[aria-current='true'] .sr-cardid {
+  font-weight: 600;
+}
+.sr-cardwhen {
+  margin-left: auto;
+  font-size: 11.5px;
+}
+.sr-cardname {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sr-benchrow .sr-takeid {
-  padding-left: 24px;
-  display: flex;
-  gap: 6px;
+.sr-cardmeasure {
+  gap: 7px;
   align-items: center;
+  font-size: 11.5px;
+}
+.sr-cardvalue {
+  font-size: 13px;
+  color: var(--tf-color-ink);
+}
+/* A yield and a score are one number with nothing beside it, so it leads. */
+.sr-cardmeasure:is([data-kind='yield'], [data-kind='score']) .sr-cardvalue {
+  font-size: 16px;
+  font-weight: 600;
+}
+.sr-carddelta {
+  margin-left: auto;
+}
+.sr-cardbar {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 4px;
+  background: var(--tf-color-sunk);
+}
+.sr-cardbar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--tf-color-accent);
+}
+.sr-cardtip {
+  display: grid;
+  gap: 4px;
 }
 .sr-recorddot {
   color: var(--tf-color-accent-text);
 }
-.sr-takemeasure,
-.sr-takedelta,
-.sr-takewhen {
-  text-align: right;
-}
-.sr-takewhen {
-  font-size: 12px;
-}
-.sr-benchrow > .sr-takewhen {
-  padding-right: 24px;
-}
 .sr-takesempty {
-  padding: 18px 24px;
+  align-items: center;
+  padding: 0 24px;
   font-size: 13px;
   color: var(--tf-color-muted);
-  border-bottom: 1px solid var(--tf-color-rule);
 }
 .sr-taketabs {
   --tf-tabs-height: 40px;
@@ -756,7 +798,7 @@ body {
 /* the details sidebar, which folds to a rail of its sections' icons */
 .sr-details {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 3;
   border-left: 1px solid var(--tf-color-rule);
   overflow-y: auto;
   min-height: 0;

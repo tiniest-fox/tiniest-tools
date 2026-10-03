@@ -29,7 +29,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | take | one attempt within a phase: a folder with its code, inputs, lenses and runs |
 | trial | a take on a subset, run to test an idea: a `sample` step in its pipeline keeps fewer rows than it reads. The full take deletes the step |
 | take of record | the take, on the full data, that a later phase reads. You mark it |
-| intent | what a take is for, in a line, in its `take.yaml`. Written when the take is made, before it runs |
+| intent | what a take tries, in one sentence, compared with the take it came from, in its `take.yaml`. A take's only descriptive text besides its verdict. Written when the take is made, before it runs |
 | verdict | what a take's run showed, in a line, in its `take.yaml`: how it compares with the take it was copied from and with the take of record. Written after the run |
 | notes | a take's running notes, in `notes.md`: anything longer than a line. Only ever added to |
 | pipeline | a take's `pipeline.yaml`: the tables it reads, then the steps that make its exhibits |
@@ -57,7 +57,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
     <phase>/
       phase.yaml          # title, purpose, record | no-record-because
       <take>/
-        take.yaml         # label, created, from, intent, verdict, changed, measure
+        take.yaml         # created, from, intent, verdict, measure
         pipeline.yaml     # inputs, then steps
         notes.md          # running notes, only ever added to
         files.yaml        # what each file is for, its readers, columns and ranges
@@ -92,26 +92,35 @@ record: take-3                       # the take of record, once there is one
 ```
 
 ```yaml
-# <phase>/<take>/take.yaml — `take` writes it; you may change the label and fill in the rest
-label: embeddings, threshold 0.82
+# <phase>/<take>/take.yaml — `take` writes it; you fill in the rest
 created: 2026-10-01T09:12:00.000Z
 from: cluster/take-2                           # the take `take` copied it from
-intent: does a higher threshold stop unrelated headlines merging?    # when you make it
+intent: raise the threshold from 0.78 to 0.82, to stop unrelated headlines merging    # when you make it
 verdict: 412 stories, down from 455; the merges take-2 showed are gone, at the cost of 3 split stories   # after it ran
-changed: threshold 0.78 → 0.82                  # what differs from the take before it
-measure: {label: stories, type: count, value: 412}   # the one number to compare across the phase
+measure: {label: stories, kind: yield, value: 412}   # the one number to compare across the phase
 ```
 
 `from` is what the page marks each file's change against; leave it as `take` wrote it. What a take reads and what it ran on come from its pipeline: the takes its inputs name, and
 how many rows its `sample` steps kept. Writing `reads`, `scope` or `scope-note` by hand in a
 take with a pipeline is refused. A take from before pipelines keeps its own.
 
-A measure's `type` is `count` (a whole number), `ratio` (`value` of `of`, as in
-`{label: flagged, type: ratio, value: 6, of: 128}`), `percentage` (0 to 100) or `number`.
-Give every take in a phase the same measure label and type: the phase's page lists its takes
-in one table, one measure column, and `stillroom check` warns when they differ. The page lists each take's intent and verdict
-beside it, which is how the person compares the takes of a phase: say in the verdict what a
-reader of the list needs, and put the rest in `notes.md`.
+A measure's `kind` says what its number is, and the page draws each kind its own way:
+
+| kind | what it is | as in |
+|---|---|---|
+| `yield` | how many came out, a whole number; neither way is better | `{label: stories, kind: yield, value: 412}` |
+| `pass` | how many got through of a whole, `value` of `of` | `{label: flagged, kind: pass, value: 6, of: 128}` |
+| `labels` | what a labelled take found of a whole, `value` of `of` | `{label: positives, kind: labels, value: 14, of: 78}` |
+| `score` | from 0 to 1, higher better, such as an F1 | `{label: hold-out F1, kind: score, value: 0.86}` |
+
+A measure is never a cost: tokens, money and time are what a run spent, not what a take
+measures, and the call log already shows them. Give every take in a phase the same measure
+label and kind: the Bench shows a phase's takes as cards side by side, each marked against the
+take of record, and `stillroom check` warns when they differ. A take's intent and verdict
+are shown when the person points at its card, which is how they compare the takes of a
+phase: say in the verdict what a reader of the cards needs, and put the rest in `notes.md`.
+`label` and `changed` are retired from `take.yaml`, and so is a measure's `type`; `check`
+refuses them. Fold what they said into `intent`.
 
 ```yaml
 # glossary.yaml
@@ -437,9 +446,9 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
   only ever added to. stillroom does not enforce it; you do. What you learn later goes in a
   later take. What each file is for goes in `files.yaml` and the inputs in `inputs/`, never
   in the notes: the page shows both beside them.
-- **Write `intent` when you make a take, and `verdict` once it has run**, with `changed` and
-  a `measure` where the phase has a number worth comparing. They are what a phase's page
-  lists for each take; `notes.md` is where you say it at length. `check` warns about a take
+- **Write `intent` when you make a take, and `verdict` once it has run**, with a `measure`
+  where the phase has a number worth comparing. Intent is one sentence: what this take tries,
+  against the take it came from. They are what the page shows for each take; `notes.md` is where you say it at length. `check` warns about a take
   with no intent, or one that has run with no verdict.
 - **A new idea is a new take.** Re-run a take to fix a mistake in it (a typo, a crash);
   try something different in a new take, so the board shows what was tried.

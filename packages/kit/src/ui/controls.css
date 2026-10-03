@@ -9,7 +9,10 @@
  * `--tf-*`. Where a control sits decides its height and how far it is inset, so those are
  * custom properties with the round's value as the default, for a tool to set on the place
  * it puts one: `--tf-tabs-height`, `--tf-tabs-pad`, `--tf-strip-pad`, `--tf-code-gutter`,
- * `--tf-code-margin`.
+ * `--tf-code-margin`. So is how deep a strip's empty part sits, because that depends on what
+ * the strip is drawn beside: `--tf-tabs-empty` colours the part with no tab and
+ * `--tf-tabs-tab` the unopened tabs, set as a pair so the tabs stay lighter than the gap.
+ * Each is set to a `--tf-*` colour, never a written value.
  */
 
 .tf-dot {
@@ -40,7 +43,7 @@
   align-items: stretch;
   flex: none;
   height: var(--tf-tabs-height, 40px);
-  background: var(--tf-color-raised);
+  background: var(--tf-tabs-empty, var(--tf-color-raised));
   border-bottom: 1px solid var(--tf-color-rule);
   overflow-x: auto;
   overflow-y: hidden;
@@ -52,7 +55,7 @@
   border-right: 1px solid var(--tf-color-rule);
   /* Over the strip's own rule, so the open tab's ground runs into what it opens. */
   margin-bottom: -1px;
-  background: none;
+  background: var(--tf-tabs-tab, none);
   font: inherit;
   font-size: 12.5px;
   color: var(--tf-color-muted);

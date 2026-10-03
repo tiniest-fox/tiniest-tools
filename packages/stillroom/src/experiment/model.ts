@@ -117,16 +117,21 @@ export interface Stale {
   readonly says: string
 }
 
-export const MEASURE_TYPES = ['count', 'ratio', 'percentage', 'number'] as const
-export type MeasureType = (typeof MEASURE_TYPES)[number]
+/**
+ * What a take's number is, which says how the take card draws it: a yield counts what came
+ * out, a pass what got through of a whole, labels what a labelled take found of a whole, and a
+ * score is on a 0 to 1 scale where higher is better.
+ */
+export const MEASURE_KINDS = ['yield', 'pass', 'labels', 'score'] as const
+export type MeasureKind = (typeof MEASURE_KINDS)[number]
 
-/** The one number a take files, so a stage's takes can be compared down a column. */
+/** The one number a take files, so a phase's takes can be compared card by card. */
 export interface Measure {
-  /** What it counts, such as "flagged"; the takes of one stage are meant to share it. */
+  /** What it counts, such as "flagged"; the takes of one phase are meant to share it. */
   readonly label: string
-  readonly type: MeasureType
+  readonly kind: MeasureKind
   readonly value: number
-  /** A ratio's total: `value` of `of`. `null` for every other type. */
+  /** A pass's or labels' total: `value` of `of`. `null` for a yield or a score. */
   readonly of: number | null
 }
 
@@ -136,7 +141,6 @@ export interface TakeView {
   readonly phase: string
   /** `<phase>/<take>`, as `reads` and `record` name it. */
   readonly path: string
-  readonly label: string
   readonly created: string | null
   /** The take `take` copied it from, `<phase>/<take>`, as its `take.yaml` records it. */
   readonly from: string | null
@@ -151,7 +155,10 @@ export interface TakeView {
   readonly reads: readonly string[]
   /** One for each reason a read may be out of date. */
   readonly stale: readonly Stale[]
-  /** What the take is for, in a line, written when it is created. */
+  /**
+   * What the take tries, in one sentence, compared with the take it came from; written when it
+   * is created. A take's only descriptive text besides its verdict.
+   */
   readonly intent: string | null
   /**
    * What its run showed, in a line, written after it ran: how it compares with the take it was
@@ -160,8 +167,6 @@ export interface TakeView {
   readonly verdict: string | null
   /** Running notes from `notes.md`, only ever added to. */
   readonly notes: string | null
-  /** What it changed from the take before it, in a line. */
-  readonly changed: string | null
   readonly measure: Measure | null
   /** Oldest first. */
   readonly runs: readonly Run[]

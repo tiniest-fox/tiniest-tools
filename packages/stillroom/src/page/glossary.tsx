@@ -49,7 +49,7 @@ function Entry({
         </span>
         {used.map((u) => (
           <button key={u.path} type="button" className="sr-btn sr-link" onClick={() => onTake(u)}>
-            P{phaseNo(x, u.phase)} · {u.label}
+            P{phaseNo(x, u.phase)} · {u.id}
           </button>
         ))}
       </div>

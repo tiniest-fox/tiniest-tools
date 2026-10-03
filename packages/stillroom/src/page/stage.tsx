@@ -90,14 +90,12 @@ export function RunWord({ t }: { t: TakeView }) {
 function Row({
   t,
   record,
-  changed,
   measure,
   columns,
   above,
 }: {
   t: TakeView
   record: boolean
-  changed: boolean
   measure: boolean
   columns: string
   /** Pinned above other takes, so ruled off from them. */
@@ -116,10 +114,10 @@ function Row({
         <span className="sr-dotcell">
           <span className="sr-takedot" data-record={record} aria-hidden="true" />
         </span>
+        {/* A take's name is its id now that it has no label; its intent is the next column. */}
         <span className="sr-takename">
-          <span className="sr-rowtitle">{t.label}</span>
+          <span className="sr-rowtitle sr-mono">{t.id}</span>
           <span className="sr-marks">
-            <span className="sr-mono sr-muted">{t.id}</span>
             {record ? <span className="sr-ofrecord">of record</span> : null}
             {t.scope === 'trial' ? (
               <span className="sr-trial" title={t.scopeNote ?? undefined}>
@@ -154,7 +152,6 @@ function Row({
             </span>
           ) : null}
         </span>
-        {changed ? <span className="sr-muted sr-changed">{t.changed ?? '—'}</span> : null}
         {measure ? (
           <span className="sr-measure">
             <span data-record={record}>{t.measure === null ? '—' : measureText(t.measure)}</span>
@@ -179,9 +176,8 @@ export function StagePage({ stages, at }: { stages: readonly Stage[]; at: number
   const p = s.p
   const rows = ledgerOf(s)
   // A column only for what some take filed: without it, a column of dashes says nothing.
-  const changed = p.takes.some((t) => t.changed !== null)
   const measure = p.takes.some((t) => t.measure !== null)
-  const columns = `14px minmax(0, 12rem) minmax(0, 1fr) minmax(0, 1fr) ${changed ? 'minmax(0, 11rem) ' : ''}${measure ? '72px ' : ''}84px`
+  const columns = `14px minmax(0, 12rem) minmax(0, 1fr) minmax(0, 1fr) ${measure ? '72px ' : ''}84px`
   const state = p.takes.length === 0 ? 'Nothing run' : s.record === null ? 'No record' : 'Done'
   return (
     <main className="sr-page">
@@ -234,7 +230,6 @@ export function StagePage({ stages, at }: { stages: readonly Stage[]; at: number
               <span>take</span>
               <span>intent</span>
               <span>verdict</span>
-              {changed ? <span>changed</span> : null}
               {measure ? <span className="sr-right">measure</span> : null}
               <span className="sr-right">date</span>
             </li>
@@ -243,7 +238,6 @@ export function StagePage({ stages, at }: { stages: readonly Stage[]; at: number
                 key={t.id}
                 t={t}
                 record={t === s.record}
-                changed={changed}
                 measure={measure}
                 columns={columns}
                 above={t === s.record && rows.length > 1}

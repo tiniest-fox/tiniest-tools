@@ -1,12 +1,8 @@
 import { Icon, type IconName } from '@tiniestfox/kit/ui/icons'
 import { TabStrip } from '@tiniestfox/kit/ui/tabs'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  statusOf,
-  type ExperimentView,
-  type PhaseView,
-  type TakeView,
-} from '../experiment/model.ts'
+import { useTooltip, type TipAnchor, type TipContent } from '@tiniestfox/kit/ui/tooltip'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { ExperimentView, PhaseView, TakeView } from '../experiment/model.ts'
 import { ExhibitsTab, OpenedRowSide, type ExhibitRow } from './exhibits.tsx'
 import { LogTab } from './log.tsx'
 import { duration, readBy, runsNewestFirst, shortDate } from './lookups.ts'
@@ -14,18 +10,29 @@ import { Prose } from './marks.tsx'
 import { hrefOf } from './route.ts'
 import { RunWord } from './stage.tsx'
 import { MethodTab } from './method.tsx'
-import { deltasOf, ledgerOf, measureShare, measureText, stagesOf, type Stage } from './stages.ts'
+import {
+  bandOf,
+  deltaOf,
+  ledgerOf,
+  measureBar,
+  measureShare,
+  measureText,
+  shareText,
+  stagesOf,
+  type Stage,
+} from './stages.ts'
 
 /*
  * The bench, as the bench-directions round settled it
- * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`): the phases as a tab rail
- * under the header, then the open phase's takes as one table, then the open take's data on
- * the left, beside a sidebar of everything said about the take. No left sidebar: the round
- * found three columns too busy. The page is the window's height and never scrolls: only the
- * open take tab's body and the sidebar do, so the rail, the table and the tabs stay put.
+ * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`) and the takes round moved
+ * its takes: the phases as a tab rail under the header, then the open phase's takes as a band
+ * of cards across the full width, then the open take's data on the left, beside a sidebar of
+ * everything said about the take. No left sidebar: the round found three columns too busy.
+ * The page is the window's height and never scrolls: only the open take tab's body and the
+ * sidebar do, so the rail, the band and the tabs stay put.
  */
 
-/** What a phase's tab opens: the first row of its table, else the phase alone. */
+/** What a phase's tab opens: its take of record, else its newest take, else the phase alone. */
 const phaseHref = (s: Stage): string => {
   const first = ledgerOf(s).at(0)
   return hrefOf({ screen: 'bench', take: first?.path ?? null, phase: first ? null : s.p.id })
@@ -56,90 +63,130 @@ function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView
   )
 }
 
-// ── the takes table ────────────────────────────────────────────────────────────────
+// ── the take cards ─────────────────────────────────────────────────────────────────
 
-/** The share beside a ratio; a percentage already is one, and a count has none. */
-const shareOf = (t: TakeView): string | null => {
-  if (t.measure?.type !== 'ratio') return null
-  const s = measureShare(t.measure)
-  return s === null ? null : `${(s * 100).toFixed(1)}%`
+/*
+ * A phase's takes as a band of cards, as the takes round settled it
+ * (`.atelier/2026-10/stillroom-takes/2026-10-03-final/`): oldest on the left, each a fixed
+ * cell with its id and date, the measure's name, then the measure drawn by its kind. The band
+ * is one fixed height and scrolls sideways inside itself, so the page never does. A take's
+ * words are not on its card: intent, then verdict, are its tooltip.
+ */
+
+/** A share or a score as a short bar at true scale. */
+function MeasureBar({ v }: { v: number }) {
+  return (
+    <span className="sr-cardbar" aria-hidden="true">
+      <span style={{ width: `${Math.max(2, Math.min(100, v * 100))}%` }} />
+    </span>
+  )
 }
 
-function TakesTable({ s, open }: { s: Stage; open: TakeView | null }) {
-  const rows = ledgerOf(s)
-  const deltas = deltasOf(s)
-  if (rows.length === 0)
+function TakeCard({
+  t,
+  record,
+  open,
+  tip,
+}: {
+  t: TakeView
+  /** The phase's take of record, which every other card's delta is against. */
+  record: TakeView | null
+  open: boolean
+  tip: TipAnchor
+}) {
+  const m = t.measure
+  const share = m === null ? null : measureShare(m)
+  const bar = m === null ? null : measureBar(m)
+  const delta = t === record || record === null ? null : deltaOf(m, record.measure)
+  const tone =
+    delta === null || !delta.better || delta.sign === 0
+      ? 'sr-muted'
+      : delta.sign > 0
+        ? 'sr-ok'
+        : 'sr-bad'
+  return (
+    <a
+      {...tip}
+      className="sr-takecard"
+      href={hrefOf({ screen: 'bench', take: t.path, phase: null })}
+      aria-current={open}
+    >
+      <span className="sr-cardhead">
+        <span className="sr-mono sr-cardid">{t.id}</span>
+        {t === record ? <span className="sr-recorddot">●</span> : null}
+        <RunWord t={t} />
+        <span className="sr-cardwhen">{shortDate(t.created)}</span>
+      </span>
+      {/* No measure leaves the card's lower lines empty rather than dashed: the id carries it. */}
+      {m === null ? null : (
+        <>
+          <span className="sr-cardname">{m.label}</span>
+          <span className="sr-cardmeasure" data-kind={m.kind}>
+            <span className="sr-mono sr-cardvalue">{measureText(m, true)}</span>
+            {share === null ? null : <span className="sr-mono">{shareText(share)}</span>}
+            {bar === null ? null : <MeasureBar v={bar} />}
+            <span className={`sr-mono sr-carddelta ${tone}`}>{delta?.text ?? ''}</span>
+          </span>
+        </>
+      )}
+    </a>
+  )
+}
+
+/**
+ * Intent or verdict as one line of plain words. Only emphasis and code marks go: `plainOf`
+ * also takes out underscores, which here are mostly inside names such as thin_wrapper.
+ */
+const tipText = (md: string): string => md.replaceAll(/[*`]+/g, '').replaceAll(/\s+/g, ' ').trim()
+
+/** What a card leaves out: intent, then verdict, and the full measure where the card cut it. */
+function tipOf(t: TakeView, record: boolean): TipContent {
+  const m = t.measure
+  const cut = m !== null && measureText(m) !== measureText(m, true)
+  return {
+    title: `${t.id}${record ? ' · take of record' : ''}`,
+    body: (
+      <span className="sr-cardtip">
+        <span>{t.intent === null ? 'No intent written.' : tipText(t.intent)}</span>
+        {t.verdict === null ? null : <span className="sr-muted">{tipText(t.verdict)}</span>}
+        {m === null || !cut ? null : (
+          <span className="sr-mono sr-muted">
+            {measureText(m)} {m.label}
+          </span>
+        )}
+      </span>
+    ),
+  }
+}
+
+function TakeCards({ s, open }: { s: Stage; open: TakeView | null }) {
+  const takes = bandOf(s)
+  const band = useRef<HTMLDivElement>(null)
+  const { anchor, tooltip } = useTooltip()
+  // Newest is on the right, so the band opens at its end, and again on each phase.
+  useLayoutEffect(() => {
+    const el = band.current
+    if (el !== null) el.scrollLeft = el.scrollWidth
+  }, [s.p.id, takes.length])
+  if (takes.length === 0)
     return (
-      <div className="sr-takesempty">
+      <div className="sr-takecards sr-takesempty">
         Nothing has run in this phase yet. A take filed under it appears here.
       </div>
     )
-  const unit = rows.find((t) => t.measure !== null)?.measure?.label
-  // With no take of record a delta means something else, so its hover says what and why.
-  const against =
-    s.record === null
-      ? `against the take below it: this phase has no take of record${s.p.noRecordBecause === null ? ' yet' : `, because ${s.p.noRecordBecause}`}`
-      : 'against the take of record'
   return (
-    // No headings: the id, label and date read as themselves, and the measure's unit and
-    // the delta's meaning are on hover, as the round left them.
-    <ol className="sr-takes">
-      {rows.map((t, i) => {
-        const record = t === s.record
-        const share = shareOf(t)
-        const delta = deltas[i] ?? '—'
-        return (
-          <li key={t.id} data-record={record} data-pinned={record && rows.length > 1}>
-            <a
-              className="sr-benchrow"
-              href={hrefOf({ screen: 'bench', take: t.path, phase: null })}
-              aria-current={t.path === open?.path}
-            >
-              <span className="sr-mono sr-takeid">
-                {t.id}
-                {record ? (
-                  <span className="sr-recorddot" title="take of record">
-                    ●
-                  </span>
-                ) : null}
-              </span>
-              {/* A take with a measure says its status ahead of its label: the id's 106px
-                  column cannot hold "unfinished" beside the record's dot. */}
-              <span className="sr-takelabel" title={t.label}>
-                {t.measure === null ? null : <RunWord t={t} />}
-                {t.measure === null || statusOf(t) === 'ok' ? null : ' '}
-                {t.label}
-              </span>
-              <span className="sr-mono sr-takemeasure" title={unit}>
-                {t.measure === null ? (
-                  statusOf(t) === 'ok' ? (
-                    '—'
-                  ) : (
-                    <RunWord t={t} />
-                  )
-                ) : (
-                  <>
-                    {measureText(t.measure)}
-                    {share === null ? null : <span className="sr-muted"> {share}</span>}
-                  </>
-                )}
-              </span>
-              <span
-                className="sr-mono sr-muted sr-takedelta"
-                title={
-                  delta === 'baseline'
-                    ? 'the take of record, which the others are compared with'
-                    : `${t.measure !== null && measureShare(t.measure) !== null ? 'share points' : 'difference'} ${against}`
-                }
-              >
-                {delta}
-              </span>
-              <span className="sr-muted sr-takewhen">{shortDate(t.created)}</span>
-            </a>
-          </li>
-        )
-      })}
-    </ol>
+    <nav className="sr-takecards" ref={band} aria-label="Takes">
+      {takes.map((t) => (
+        <TakeCard
+          key={t.id}
+          t={t}
+          record={s.record}
+          open={t.path === open?.path}
+          tip={anchor(t.path, tipOf(t, t === s.record))}
+        />
+      ))}
+      {tooltip}
+    </nav>
   )
 }
 
@@ -188,10 +235,10 @@ function TakeTabs({
 
 // ── the sidebar ────────────────────────────────────────────────────────────────────
 
+// Intent first: what the take tries is what its verdict answers.
 const SECTIONS: readonly { id: string; name: string; icon: IconName }[] = [
-  { id: 'verdict', name: 'Verdict', icon: 'check' },
   { id: 'intent', name: 'Intent', icon: 'claim' },
-  { id: 'changed', name: 'Changed', icon: 'branch' },
+  { id: 'verdict', name: 'Verdict', icon: 'check' },
   { id: 'runs', name: 'Runs', icon: 'loop' },
   { id: 'reads', name: 'Reads', icon: 'join' },
   { id: 'notes', name: 'Notes', icon: 'file' },
@@ -318,18 +365,15 @@ function Details({
           <Icon name="fold" size={15} />
         </button>
       </div>
+      <Section id="intent" name="Intent">
+        {take.intent === null ? none('None written.') : <Prose text={take.intent} />}
+      </Section>
       <Section id="verdict" name="Verdict">
         {take.verdict === null ? (
           none(take.runs.length === 0 ? 'Not run yet.' : 'None written.')
         ) : (
           <Prose text={take.verdict} />
         )}
-      </Section>
-      <Section id="intent" name="Intent">
-        {take.intent === null ? none('None written.') : <Prose text={take.intent} />}
-      </Section>
-      <Section id="changed" name="Changed">
-        {take.changed ?? none('Nothing said.')}
       </Section>
       <Section id="runs" name={`Runs · ${take.runs.length}`}>
         <SideRuns take={take} onRun={onRun} />
@@ -408,7 +452,7 @@ const storeFolded = (folded: boolean): void => {
  * The open take's tab, the run Log shows and the exhibit row that is open. One owner, so that
  * a run clicked in the sidebar can open Log at it and an opened row can take the sidebar's
  * place; tagged with the take, so that another take starts on Exhibits at its latest run
- * without remounting the table above, whose scroll a remount would lose.
+ * without remounting the band above, whose scroll a remount would lose.
  */
 interface Opened {
   readonly path: string
@@ -450,8 +494,8 @@ export function Bench({
       data-side={take === null ? 'none' : folded && opened.row === null ? 'folded' : 'open'}
     >
       <PhaseRail stages={stages} open={phase} />
+      <TakeCards s={s} open={take} />
       <main className="sr-benchmain">
-        <TakesTable s={s} open={take} />
         {take === null ? null : (
           <TakeTabs take={take} tab={opened.tab} onTab={(tab) => set({ tab, row: null })}>
             {opened.tab === 'exhibits' ? (

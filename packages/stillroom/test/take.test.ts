@@ -35,11 +35,12 @@ describe('take', () => {
       'take.yaml',
     ])
     const take = fs.readFileSync(path.join(dir, 'take.yaml'), 'utf8')
-    assert.match(take, /^label: take-2$/m)
+    // A take's only words are its intent and verdict, written by the agent, so none is copied.
+    assert.doesNotMatch(take, /^(label|changed):/m)
     assert.match(take, /^from: label\/take-1$/m)
     // What a take reads and its scope come from its pipeline, so take.yaml says neither.
     assert.doesNotMatch(take, /^(scope|reads)/m)
-    assert.doesNotMatch(take, /first labels/)
+    assert.doesNotMatch(take, /label the stories by hand/)
   })
 
   it("copies from the phase's newest take, or the one --from names", () => {

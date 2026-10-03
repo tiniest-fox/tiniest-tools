@@ -41,7 +41,8 @@ nothing an agent writes is ever run by the page.
 
 **The design is the review round's** (`.atelier/2026-10/stillroom-review/2026-10-01-final/`),
 the Bench's is the bench-directions round's
-(`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`), and its take tabs are the
+(`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`) with its takes as the takes
+round's cards (`.atelier/2026-10/stillroom-takes/2026-10-03-final/`), and its take tabs are the
 Exhibits, Inputs, Method and Log rounds' (`stillroom-exhibits`, `stillroom-inputs`,
 `stillroom-how` and `stillroom-log` under `.atelier/2026-10/`, each `2026-10-02-final`). Tabs,
 chips, the caption, tooltips, the code view and field, pill and tag are the kit's controls

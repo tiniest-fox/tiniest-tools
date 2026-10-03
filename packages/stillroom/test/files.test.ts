@@ -33,7 +33,7 @@ const touch = (file: string, seconds: number): void => fs.utimesSync(file, secon
 
 /** A judge take: a pipeline that prepares rows from two inputs, calls, and parses. */
 const JUDGE = {
-  'mite/score/take-1/take.yaml': 'label: judge\nintent: judge\n',
+  'mite/score/take-1/take.yaml': 'intent: judge\n',
   'mite/score/take-1/pipeline.yaml': `inputs:
   rows: inputs/rows.jsonl
 steps:

@@ -34,9 +34,9 @@ const newestFirst = (takes: readonly TakeView[]): TakeView[] =>
 const open = (takes: readonly TakeView[]): number =>
   takes.filter((t) => statusOf(t) !== 'ok').length
 
-/** A take's one line: its verdict, else what it was for, else what it is. */
+/** A take's one line: its verdict, else what it tries, else its name. */
 export const lineOf = (t: TakeView): string =>
-  t.verdict ?? t.intent ?? (statusOf(t) === 'not run' ? 'Not run yet.' : t.label)
+  t.verdict ?? t.intent ?? (statusOf(t) === 'not run' ? 'Not run yet.' : t.id)
 
 function stageOf(p: PhaseView, i: number): Stage {
   const record = recordOf(p) ?? null
@@ -96,58 +96,70 @@ export function takesTally(takes: readonly TakeView[]): string {
 
 const whole = new Intl.NumberFormat('en')
 
-/** A measure's value in its form: 128, 31 of 53, 36%, 0.44. */
-export function measureText(m: Measure): string {
-  if (m.type === 'count') return whole.format(m.value)
-  if (m.type === 'ratio') return `${whole.format(m.value)} of ${whole.format(m.of ?? 0)}`
-  if (m.type === 'percentage') return `${m.value}%`
-  return String(m.value)
+/** A count cut to fit a card: 283, 1.0k, 12k. */
+export function shortCount(v: number): string {
+  if (v < 1000) return whole.format(v)
+  return `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k`
 }
 
-/** A ratio's or a percentage's share, from 0 to 1; `null` for a count or a plain number. */
+/**
+ * A measure's value as its kind writes it: 412, 6/128, 0.86. A ratio is `value/of`, never
+ * "6 of 128", because the Bench has little room. `short` cuts thousands to fit a card.
+ */
+export function measureText(m: Measure, short = false): string {
+  const count = short ? shortCount : (v: number) => whole.format(v)
+  if (m.kind === 'score') return m.value.toFixed(2)
+  return m.of === null ? count(m.value) : `${count(m.value)}/${count(m.of)}`
+}
+
+/** A pass's or labels' share of its total, from 0 to 1; `null` for a yield or a score. */
 export function measureShare(m: Measure): number | null {
-  if (m.type === 'ratio') return m.of === null || m.of === 0 ? null : m.value / m.of
-  if (m.type === 'percentage') return m.value / 100
-  return null
+  return m.of === null || m.of === 0 ? null : m.value / m.of
 }
 
-const signed = (d: number, text: string): string => `${d === 0 ? '±' : d > 0 ? '+' : '−'}${text}`
+/** How far a bar under the measure fills: a share, a score on its own scale, a yield none. */
+export function measureBar(m: Measure): number | null {
+  return m.kind === 'score' ? m.value : measureShare(m)
+}
+
+/** A share as a card writes it: one decimal below 10%, where whole points would read as 0. */
+export const shareText = (s: number): string => `${(s * 100).toFixed(s < 0.1 ? 1 : 0)}%`
+
+export interface Delta {
+  readonly text: string
+  /** Which way it moved: 1 up, -1 down, 0 not at all. */
+  readonly sign: number
+  /** Whether up is better, so the delta may be coloured: only a score says so. */
+  readonly better: boolean
+}
 
 /**
  * How far `m` moved from `base`. A share moves in share points, because a count points the
  * wrong way across takes with different totals: 2 of 30 is a larger share than 7 of 283. A
- * count or a number moves in its own value. `null` when the two cannot be compared.
+ * yield moves in its own count and a score in its own two decimals. `null` when the two are
+ * not the same kind of number of the same thing.
  */
-export function deltaText(m: Measure | null, base: Measure | null): string | null {
-  if (m === null || base === null || m.type !== base.type) return null
+export function deltaOf(m: Measure | null, base: Measure | null): Delta | null {
+  if (m === null || base === null || m.kind !== base.kind || m.label !== base.label) return null
   const a = measureShare(m)
   const b = measureShare(base)
-  if (a !== null && b !== null) {
-    const d = (a - b) * 100
-    return signed(d, `${Math.abs(d).toFixed(1)} pt`)
-  }
-  if (a !== null || b !== null) return null
-  const d = m.value - base.value
-  // A difference of two decimals carries the float's noise, so it keeps three figures.
+  const d = a !== null && b !== null ? (a - b) * 100 : m.value - base.value
   const size =
-    m.type === 'count' ? whole.format(Math.abs(d)) : String(Number(Math.abs(d).toPrecision(3)))
-  return signed(d, size)
+    a !== null && b !== null
+      ? `${Math.abs(d).toFixed(1)} pt`
+      : m.kind === 'score'
+        ? Math.abs(d).toFixed(2)
+        : shortCount(Math.abs(d))
+  return {
+    text: `${d === 0 ? '±' : d > 0 ? '+' : '−'}${size}`,
+    sign: Math.sign(d),
+    better: m.kind === 'score',
+  }
 }
 
-/**
- * Each take's delta, in `ledgerOf(s)`'s order: against the take of record, which reads
- * `baseline`; with no take of record, against the take below it, so the delta compares
- * with the row the reader sees beside it, and the oldest reads `—`.
- */
-export function deltasOf(s: Stage): string[] {
-  const rows = ledgerOf(s)
-  return rows.map((t, i) => {
-    if (s.record !== null)
-      return t === s.record ? 'baseline' : (deltaText(t.measure, s.record.measure) ?? '—')
-    const older = rows.at(i + 1)
-    return older === undefined ? '—' : (deltaText(t.measure, older.measure) ?? '—')
-  })
-}
+/** A phase's takes as its card band draws them: oldest on the left, newest on the right. */
+export const bandOf = (s: Stage): TakeView[] =>
+  s.p.takes.toSorted((a, b) => (a.created ?? '').localeCompare(b.created ?? ''))
 
 /** What the Bench opens: a phase, and a take in it unless the phase has none. */
 export interface BenchAt {

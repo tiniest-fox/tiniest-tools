@@ -80,14 +80,12 @@ function copyForward(from: string, to: string, rel = ''): string[] {
  */
 function takeYaml(at: TakeAddress, from: string | null, now: Date): string {
   return [
-    `label: ${at.take}`,
     `created: ${now.toISOString()}`,
     ...(from === null ? [] : [`from: ${from}`]),
     `# reads, scope and scope-note come from ${FILES.pipeline}`,
-    '# intent: what this take is for, in a line; write it now, before it runs',
+    '# intent: what this take tries, compared with the take it came from, in a sentence; write it now, before it runs',
     '# verdict: once it has run, how it compares with the take it came from and the take of record',
-    '# changed: what differs from the take before it',
-    '# measure: {label: flagged, type: ratio, value: 6, of: 128}   # or count, percentage, number',
+    '# measure: {label: flagged, kind: pass, value: 6, of: 128}   # kind: yield, pass, labels or score',
     '',
   ].join('\n')
 }

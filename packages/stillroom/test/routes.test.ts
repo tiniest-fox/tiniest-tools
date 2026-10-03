@@ -104,7 +104,7 @@ const PARSE = 'const a = 1\nconst b = 2\nconst c = 3\nconst d = 4\nconst e = 5\n
 /** Two judge takes: take-2 changes parse.mjs, drops kit.md and adds new.md; take-3 is take-2 again. */
 const JUDGE = {
   ...EXPERIMENT,
-  'mite/score/take-1/take.yaml': 'label: one\ncreated: 2026-10-01T00:00:00Z\nintent: judge\n',
+  'mite/score/take-1/take.yaml': 'created: 2026-10-01T00:00:00Z\nintent: judge\n',
   'mite/score/take-1/pipeline.yaml': PIPELINE,
   'mite/score/take-1/request.yaml':
     'url: https://example.com\ntokens: {in: usage.input_tokens, out: usage.output_tokens}\nbody: {id: "{{id}}"}\n',
@@ -130,7 +130,7 @@ const JUDGE = {
   'mite/score/take-1/runs/2/stdout.log':
     'prepared   reused from run 1\ncalls      reused from run 1\njudgments  ran · 2 rows\n',
   'mite/score/take-2/take.yaml':
-    'label: two\ncreated: 2026-10-02T00:00:00Z\nfrom: score/take-1\nintent: judge again\n',
+    'created: 2026-10-02T00:00:00Z\nfrom: score/take-1\nintent: judge again\n',
   'mite/score/take-2/pipeline.yaml': PIPELINE,
   'mite/score/take-2/request.yaml':
     'url: https://example.com\ntokens: {in: usage.input_tokens, out: usage.output_tokens}\nbody: {id: "{{id}}"}\n',
@@ -149,7 +149,7 @@ const TAKE_3 = Object.fromEntries(
     .map(([k, v]) => [
       k.replace('take-2', 'take-3'),
       k.endsWith('take.yaml')
-        ? 'label: three\ncreated: 2026-10-03T00:00:00Z\nfrom: score/take-2\nintent: the same\n'
+        ? 'created: 2026-10-03T00:00:00Z\nfrom: score/take-2\nintent: the same\n'
         : k.endsWith('notes.md')
           ? 'notes differ, and are not counted\n'
           : v,

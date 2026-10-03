@@ -87,7 +87,7 @@ steps:
 
 const FILES = {
   ...EXPERIMENT,
-  [`${TAKE}/take.yaml`]: 'label: squares\ncreated: 2026-10-02T00:00:00.000Z\n',
+  [`${TAKE}/take.yaml`]: 'created: 2026-10-02T00:00:00.000Z\n',
   [`${TAKE}/pipeline.yaml`]: PIPELINE,
   [`${TAKE}/inputs/numbers.jsonl`]: NUMBERS,
   [`${TAKE}/square.mjs`]: SQUARE,
@@ -377,7 +377,7 @@ function abc(): string {
   const step = (name: string): string => `  - script: ${node(`${name}.mjs`)}\n    writes: ${name}\n`
   return repoWith({
     ...EXPERIMENT,
-    [`${TAKE}/take.yaml`]: 'label: abc\n',
+    [`${TAKE}/take.yaml`]: 'created: 2026-10-01T00:00:00.000Z\n',
     [`${TAKE}/pipeline.yaml`]: `steps:\n${step('a')}${step('b')}${step('c')}`,
     [`${TAKE}/a.mjs`]: script('a'),
     [`${TAKE}/b.mjs`]: script('b'),

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MEASURE_TYPES, OPS } from './model.ts'
+import { MEASURE_KINDS, OPS } from './model.ts'
 
 /*
  * The files an agent writes by hand, and the one `run` writes. Every schema is strict: a
@@ -81,15 +81,24 @@ export const phaseFile = z
     message: 'a phase has a take of record or a reason it has none, not both',
   })
 
+/** A count: a whole number, 0 or more. */
+const whole = (v: number): boolean => Number.isInteger(v) && v >= 0
+
 /**
- * A take's one number, in a form the page formats the same way on every take. The value is
- * checked against its form here, so a percentage of 136 or 31 of 13 is refused by name
- * rather than drawn: the stage page compares measures down one column.
+ * A take's one number, and what kind of number it is, because the take card draws each kind
+ * its own way: a yield as a count, a pass or labels as a share of a whole, a score on a 0 to 1
+ * scale. The value is checked against its kind here, so 31 of 13 or a score of 4 is refused
+ * by name rather than drawn.
  */
 const measure = z
   .strictObject({
     label: text,
-    type: z.enum(MEASURE_TYPES),
+    kind: z.enum(MEASURE_KINDS),
+    // Retired by kind, which says more than the form did: a percentage is a pass or labels
+    // with its total, and a plain number is a score or a yield.
+    type: z
+      .never({ error: 'retired: say what the number is with kind (yield, pass, labels, score)' })
+      .optional(),
     value: z.number(),
     of: z.number().optional(),
   })
@@ -97,21 +106,22 @@ const measure = z
     const bad = (message: string): void => {
       ctx.addIssue({ code: 'custom', message })
     }
-    if (m.type !== 'ratio' && m.of !== undefined)
-      bad(`of: only a ratio has a total, and this measure is a ${m.type}`)
-    if (m.type === 'count' && !(Number.isInteger(m.value) && m.value >= 0))
-      bad('value: a count is a whole number, 0 or more')
-    if (m.type === 'percentage' && !(m.value >= 0 && m.value <= 100))
-      bad('value: a percentage is from 0 to 100')
-    if (m.type === 'ratio') {
-      if (m.of === undefined) bad('of: a ratio names its total, as in 31 of 53')
-      else if (!(m.value >= 0 && m.value <= m.of))
-        bad(`value: a ratio's value is from 0 to its total (${m.of})`)
-    }
+    if (m.kind === 'yield' || m.kind === 'score') {
+      if (m.of !== undefined)
+        bad(`of: only a pass or labels measure has a total, and this is a ${m.kind}`)
+    } else if (m.of === undefined) bad(`of: a ${m.kind} measure names its total, as in 31 of 53`)
+    else if (!whole(m.of) || !whole(m.value) || m.value > m.of)
+      bad(`value: a ${m.kind} measure is a whole number from 0 to its total (${m.of})`)
+    if (m.kind === 'yield' && !whole(m.value)) bad('value: a yield is a whole number, 0 or more')
+    if (m.kind === 'score' && !(m.value >= 0 && m.value <= 1))
+      bad('value: a score is from 0 to 1, higher better')
   })
 
+/** A key `take.yaml` no longer has, refused with where its words go now. */
+const retired = (message: string) => z.never({ error: `retired: ${message}` }).optional()
+
 export const takeFile = z.strictObject({
-  label: text.optional(),
+  label: retired('fold it into intent, the one sentence saying what this take tries'),
   /** The take `take` copied this one from, so a file's change is marked against it. */
   from: z
     .string()
@@ -123,7 +133,9 @@ export const takeFile = z.strictObject({
   reads: z.array(z.string()).optional(),
   intent: text.optional(),
   verdict: text.optional(),
-  changed: text.optional(),
+  changed: retired(
+    'fold it into intent, which says what this take tries compared with the take it came from',
+  ),
   measure: measure.optional(),
 })
 
