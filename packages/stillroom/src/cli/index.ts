@@ -15,7 +15,7 @@ export const STILLROOM: Tool = {
         {
           usage: 'take <experiment>/<phase>/<take> [--from <take>]',
           says: [
-            "scaffold a take: copy the source take's code, pipeline.yaml, inputs, lenses, how.md and gold.yaml, leave its notes, exhibits and runs behind, and write a fresh take.yaml. The source is the phase's newest take unless --from names one (<take>, or <phase>/<take>)",
+            "scaffold a take: copy the source take's code, pipeline.yaml, inputs, lenses, files.yaml and gold.yaml, leave its notes, exhibits and runs behind, and write a fresh take.yaml that records it as from. The source is the phase's newest take unless --from names one (<take>, or <phase>/<take>)",
           ],
         },
       ],

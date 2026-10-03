@@ -2,9 +2,9 @@ import { parse, YAMLParseError } from 'yaml'
 
 /*
  * YAML as every file of the format is read: the value, or where it stopped parsing and why.
- * The parser's own message ends in its location and a code frame on the lines after it; the
- * location is kept as numbers rather than as text, because `how.md`'s fences are parsed on
- * their own and their line has to be moved to the file's before anyone reads it.
+ * The parser's own message ends in its location and a code frame on the lines after it; only
+ * its first line is kept, with the location as numbers, so `yamlProblem` writes every place
+ * the one way.
  */
 
 export type ParsedYaml =
