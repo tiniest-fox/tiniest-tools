@@ -17,12 +17,13 @@ import type {
 } from '../experiment/model.ts'
 import { getProfiles, getRows, type Source } from './api.ts'
 import { entriesByKey, entryOf } from './lookups.ts'
+import { Prose } from './marks.tsx'
 
 /*
  * The pieces the take tabs are built of, in one module so Exhibits, Method and Log draw a
  * number, a column or a step the same way: the profile pictures (a histogram, a share bar and
  * a column's facts), the data grid Exhibits and Method's tables share, a run's step segment,
- * and a call step's blocks. As the Exhibits, Method and Log rounds settled them
+ * a call step's blocks, and the note bar a file's `files.yaml` note sits in above it. As the Exhibits, Method and Log rounds settled them
  * (`.atelier/2026-10/stillroom-exhibits/`, `stillroom-how/` and `stillroom-log/`, each
  * `2026-10-02-final`). The controls around them — tabs, chips, tooltips — are the kit's.
  */
@@ -251,6 +252,22 @@ export function Bar({ v, width = 56 }: { v: number; width?: number }) {
       </span>
       <span>{v.toFixed(2)}</span>
     </span>
+  )
+}
+
+// ── a file's note ──────────────────────────────────────────────────────────────────
+
+/**
+ * The bar above a file's body: the agent's note on it from `files.yaml`, and whatever controls
+ * the tab puts at its end. Method and Exhibits both draw it, so a note reads the same on a
+ * script as on a sheet.
+ */
+export function NoteBar({ note, children }: { note: string | null; children?: ReactNode }) {
+  return (
+    <div className="sr-notebar">
+      <div className="sr-notetext">{note === null ? null : <Prose text={note} />}</div>
+      {children}
+    </div>
   )
 }
 

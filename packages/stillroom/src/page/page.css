@@ -1249,8 +1249,12 @@ body {
 }
 
 /* Method: the note bar, a file's body and a diff */
+/* Capped and scrolled on its own: a note runs to whatever the agent wrote, and uncapped it
+   would take the grid's or the file's height, which is the part of the tab that scrolls. */
 .sr-notebar {
   flex: none;
+  max-height: 120px;
+  overflow-y: auto;
   display: flex;
   align-items: baseline;
   gap: 12px;

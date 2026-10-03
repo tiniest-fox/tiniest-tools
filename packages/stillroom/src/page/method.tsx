@@ -18,7 +18,7 @@ import type {
 import { getChanges, getDiff, getFile } from './api.ts'
 import { entryOf, sizeOf } from './lookups.ts'
 import { Prose } from './marks.tsx'
-import { DataGrid } from './parts.tsx'
+import { DataGrid, NoteBar } from './parts.tsx'
 
 /*
  * Method, as the Method round settled it (`.atelier/2026-10/stillroom-how/2026-10-02-final/`):
@@ -174,7 +174,8 @@ export function MethodTab({ take }: { take: TakeView }) {
   )
 }
 
-function NoteBar({
+/** A file's note bar, with its markdown switch or, on an input, its size and a copy button. */
+function FileNote({
   file,
   text,
   md,
@@ -189,8 +190,7 @@ function NoteBar({
   const input = file.kind === 'input'
   if (file.note === null && !markdown && !input) return null
   return (
-    <div className="sr-notebar">
-      <div className="sr-notetext">{file.note === null ? null : <Prose text={file.note} />}</div>
+    <NoteBar note={file.note}>
       {markdown ? (
         <span className="sr-switch" role="group" aria-label="Markdown">
           {(['rendered', 'source'] as const).map((m) => (
@@ -215,7 +215,7 @@ function NoteBar({
           )}
         </>
       ) : null}
-    </div>
+    </NoteBar>
   )
 }
 
@@ -252,7 +252,7 @@ function FileBody({
   } else if (file.kind === 'input' && file.format !== null && file.ranges.length === 0) {
     return (
       <>
-        <NoteBar file={file} text={text} md={md} onMd={onMd} />
+        <FileNote file={file} text={text} md={md} onMd={onMd} />
         <DataGrid
           take={take.path}
           source={{ input: file.path.slice(file.path.indexOf('/') + 1) }}
@@ -292,7 +292,7 @@ function FileBody({
   }
   return (
     <>
-      {since === null ? <NoteBar file={file} text={text} md={md} onMd={onMd} /> : null}
+      {since === null ? <FileNote file={file} text={text} md={md} onMd={onMd} /> : null}
       <div className="sr-filebody">
         {body}
         {loaded?.cut === null || loaded === null || since !== null ? null : (

@@ -5,14 +5,15 @@ import { useEffect, useState } from 'react'
 import type { Counts, ExhibitFile, Lens, TakeView } from '../experiment/model.ts'
 import { getCounts } from './api.ts'
 import { byStep, entryOf, sizeOf } from './lookups.ts'
-import { DataGrid, n, RowStack, type GoldSource, type OpenedRow } from './parts.tsx'
+import { DataGrid, n, NoteBar, RowStack, type GoldSource, type OpenedRow } from './parts.tsx'
 
 /*
  * Exhibits, as the Sheet settled it (`.atelier/2026-10/stillroom-exhibits/2026-10-02-final/`):
  * one exhibit at a time as a full-width grid, the take's other exhibits as sheet tabs, its
  * lenses as View chips with exact counts, every column's profile under its heading, and gold
- * as a column of its own. An opened row stands in for the Details sidebar, so the Bench owns
- * which row is open and this tab only says when one opens.
+ * as a column of its own. The agent's `files.yaml` note on the open exhibit sits above the
+ * grid in the same bar Method draws above a file. An opened row stands in for the Details
+ * sidebar, so the Bench owns which row is open and this tab only says when one opens.
  */
 
 /** A row opened on an exhibit. */
@@ -150,6 +151,7 @@ export function ExhibitsTab({
           )
         }
       />
+      {exhibit.note === null ? null : <NoteBar note={exhibit.note} />}
       <DataGrid
         key={`${take.path}/${exhibit.name}/${lens?.id ?? ''}`}
         take={take.path}
