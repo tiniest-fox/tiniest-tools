@@ -3,6 +3,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { messageOf } from '@tiniestfox/kit/errors'
 import { pathIn } from '../exhibit/files.ts'
+import { countsOf } from '../exhibit/counts.ts'
 import { goldSetOf } from '../exhibit/gold.ts'
 import { rowsOf, type Join } from '../exhibit/lens.ts'
 import { profilesOf } from '../exhibit/profile.ts'
@@ -11,6 +12,7 @@ import { FILES, NAME } from '../experiment/format.ts'
 import { loadExperiment } from '../experiment/load.ts'
 import {
   GOLD_FILTERS,
+  type Counts,
   type ExperimentView,
   type GoldFilter,
   type TakeFile,
@@ -32,8 +34,9 @@ import { runLogOf, tailOf } from './log.ts'
  * when it is CSV or JSONL, and otherwise text, its start only when it is large.
  *
  * What the page would otherwise work out from rows it does not hold is worked out here too:
- * each column's profile over every row, a file of the take as runs of syntax, what changed in
- * the take's files since another take, and a run's output cut into its steps.
+ * each column's profile over every row, how many rows each exhibit and lens holds, a file of
+ * the take as runs of syntax, what changed in the take's files since another take, and a
+ * run's output cut into its steps.
  */
 
 export interface ServeOptions {
@@ -189,6 +192,19 @@ function profile(options: ServeOptions, q: URLSearchParams): unknown {
   return profilesOf(full, format)
 }
 
+/** Each table exhibit's rows, and each of its lenses' rows, over every row. */
+function counts(options: ServeOptions, q: URLSearchParams): Counts {
+  const { take } = takeOf(options, q.get('take'))
+  const dir = path.join(takeDir(options, take), FILES.exhibits)
+  return Object.fromEntries(
+    take.exhibits.flatMap((e) => {
+      const full = pathIn(dir, e.name)
+      if (e.format === null || full === null) return []
+      return [[e.name, countsOf(full, e.format, take.lenses[e.name] ?? [])]]
+    }),
+  )
+}
+
 /** A text file of the take's own, as lines of syntax. */
 function fileOf(options: ServeOptions, q: URLSearchParams): unknown {
   const { take } = takeOf(options, q.get('take'))
@@ -296,6 +312,8 @@ function answer(options: ServeOptions, url: URL): Answer {
       return { type: 'text/plain; charset=utf-8', body: inputText(options, url.searchParams) }
     case '/api/profile':
       return { type: JSON_TYPE, body: JSON.stringify(profile(options, url.searchParams)) }
+    case '/api/counts':
+      return { type: JSON_TYPE, body: JSON.stringify(counts(options, url.searchParams)) }
     case '/api/file':
       return { type: JSON_TYPE, body: JSON.stringify(fileOf(options, url.searchParams)) }
     case '/api/changes':

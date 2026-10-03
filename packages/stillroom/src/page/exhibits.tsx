@@ -1,0 +1,194 @@
+import { ChipStrip, type ChipItem } from '@tiniestfox/kit/ui/chips'
+import { Icon } from '@tiniestfox/kit/ui/icons'
+import { TabStrip, type TabItem } from '@tiniestfox/kit/ui/tabs'
+import { useEffect, useState } from 'react'
+import type { Counts, ExhibitFile, Lens, TakeView } from '../experiment/model.ts'
+import { getCounts } from './api.ts'
+import { byStep, entryOf, sizeOf } from './lookups.ts'
+import { DataGrid, n, RowStack, type GoldSource, type OpenedRow } from './parts.tsx'
+
+/*
+ * Exhibits, as the Sheet settled it (`.atelier/2026-10/stillroom-exhibits/2026-10-02-final/`):
+ * one exhibit at a time as a full-width grid, the take's other exhibits as sheet tabs, its
+ * lenses as View chips with exact counts, every column's profile under its heading, and gold
+ * as a column of its own. An opened row stands in for the Details sidebar, so the Bench owns
+ * which row is open and this tab only says when one opens.
+ */
+
+/** A row opened on an exhibit. */
+export interface ExhibitRow {
+  readonly exhibit: string
+  readonly row: OpenedRow
+}
+
+/** Where an exhibit's gold labels come from: its own, when it is the gold set, or the join's. */
+export function goldOf(take: TakeView, exhibit: string): GoldSource | null {
+  if (take.gold?.files === exhibit) return { from: take.path, answer: null }
+  const join = entryOf(take.joins, exhibit)
+  return join === undefined ? null : { from: join.gold, answer: join.answer }
+}
+
+/** What the tab opens on: the exhibit with gold, else one with a lens, else the last. */
+function firstOf(take: TakeView, tables: readonly ExhibitFile[]): ExhibitFile | undefined {
+  return (
+    tables.find((e) => goldOf(take, e.name) !== null) ??
+    tables.find((e) => (entryOf(take.lenses, e.name) ?? []).length > 0) ??
+    tables.at(-1)
+  )
+}
+
+function useCounts(take: string): Counts | null {
+  const [counts, setCounts] = useState<Counts | null>(null)
+  useEffect(() => {
+    let live = true
+    setCounts(null)
+    // Counts only label the tabs and chips; without them each reads as its name.
+    getCounts(take).then(
+      (c) => live && setCounts(c),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [take])
+  return counts
+}
+
+/** A sheet tab: the step that writes the exhibit, its name, and its rows once counted. */
+function sheetOf(e: ExhibitFile, counts: Counts | null): TabItem {
+  const rows = counts === null ? undefined : entryOf(counts, e.name)?.rows
+  const item: TabItem = {
+    id: e.name,
+    mono: true,
+    label: (
+      <>
+        {e.step === null ? null : <span className="sr-sheetstep">{e.step}</span>}
+        {e.name}
+      </>
+    ),
+    title: e.step === null ? e.name : `step ${e.step} writes ${e.name}`,
+  }
+  return rows === undefined ? item : { ...item, count: n(rows) }
+}
+
+/** A lens's chip: its name, its count once counted, and the person's words as its title. */
+function lensChipOf(l: Lens, counted: Counted | undefined): ChipItem {
+  const count = counted === undefined ? undefined : entryOf(counted.lenses, l.id)
+  const title = l.question === null ? l.description : `“${l.question}”`
+  const chip: ChipItem = { id: l.id, label: l.name, icon: 'sliders' }
+  return {
+    ...chip,
+    ...(count === undefined ? {} : { count: n(count) }),
+    ...(title === null ? {} : { title }),
+  }
+}
+
+type Counted = NonNullable<ReturnType<typeof entryOf<Counts[string]>>>
+
+function NoTable({ take, others }: { take: TakeView; others: readonly ExhibitFile[] }) {
+  return (
+    <div className="sr-tabempty">
+      {take.runs.length === 0
+        ? 'This take has not run, so it has filed nothing yet.'
+        : 'This take filed no table. What it found is in its verdict, its notes and its log.'}
+      {others.length > 0 ? (
+        <span>Other files: {others.map((e) => `${e.name} (${sizeOf(e.size)})`).join(' · ')}</span>
+      ) : null}
+    </div>
+  )
+}
+
+export function ExhibitsTab({
+  take,
+  opened,
+  onOpen,
+}: {
+  take: TakeView
+  opened: ExhibitRow | null
+  onOpen: (row: ExhibitRow | null) => void
+}) {
+  const tables = byStep(take.exhibits.filter((e) => e.format !== null))
+  const others = take.exhibits.filter((e) => e.format === null)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [lensId, setLensId] = useState<string | null>(null)
+  const counts = useCounts(take.path)
+  const exhibit = tables.find((e) => e.name === picked) ?? firstOf(take, tables)
+  if (exhibit === undefined) return <NoTable take={take} others={others} />
+  const lenses = entryOf(take.lenses, exhibit.name) ?? []
+  const lens = lenses.find((l) => l.id === lensId) ?? null
+  const counted = counts === null ? undefined : entryOf(counts, exhibit.name)
+  const all: ChipItem = { id: '', label: 'All rows' }
+  return (
+    <div className="sr-tabcol">
+      <TabStrip
+        label="Exhibits"
+        className="sr-sheets"
+        selected={exhibit.name}
+        onSelect={(name) => {
+          setPicked(name)
+          setLensId(null)
+          onOpen(null)
+        }}
+        items={tables.map((e) => sheetOf(e, counts))}
+      />
+      <ChipStrip
+        label="View"
+        selected={lens?.id ?? ''}
+        onSelect={(id) => {
+          setLensId(id === '' ? null : id)
+          onOpen(null)
+        }}
+        items={[
+          counted === undefined ? all : { ...all, count: n(counted.rows) },
+          ...lenses.map((l) => lensChipOf(l, counted)),
+        ]}
+        end={
+          others.length === 0 ? undefined : (
+            <span className="sr-muted sr-small" title="Files that are not tables">
+              also filed: {others.map((e) => e.name).join(', ')}
+            </span>
+          )
+        }
+      />
+      <DataGrid
+        key={`${take.path}/${exhibit.name}/${lens?.id ?? ''}`}
+        take={take.path}
+        source={{ exhibit: exhibit.name }}
+        lens={lens}
+        describe={exhibit.columns}
+        gold={goldOf(take, exhibit.name)}
+        opened={opened?.exhibit === exhibit.name ? opened.row.line : null}
+        onOpen={(row) => onOpen(row === null ? null : { exhibit: exhibit.name, row })}
+      />
+    </div>
+  )
+}
+
+/** An opened row, in the sidebar's place: headed by its line and file, closed back to Details. */
+export function OpenedRowSide({
+  take,
+  opened,
+  onClose,
+}: {
+  take: TakeView
+  opened: ExhibitRow
+  onClose: () => void
+}) {
+  const exhibit = take.exhibits.find((e) => e.name === opened.exhibit)
+  return (
+    <aside className="sr-details" aria-label={`Line ${opened.row.line}`}>
+      <div className="sr-sidetitle">
+        <b className="sr-mono">line {opened.row.line}</b>
+        <span className="sr-muted">· {opened.exhibit}</span>
+        <button type="button" className="sr-btn sr-fold" title="Close the row" onClick={onClose}>
+          <Icon name="close" size={15} />
+        </button>
+      </div>
+      <RowStack
+        row={opened.row}
+        describe={exhibit?.columns ?? {}}
+        gold={goldOf(take, opened.exhibit)}
+      />
+    </aside>
+  )
+}

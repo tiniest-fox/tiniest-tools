@@ -1,22 +1,20 @@
-import { messageOf } from '@tiniestfox/kit/errors'
 import { Icon, type IconName } from '@tiniestfox/kit/ui/icons'
+import { TabStrip } from '@tiniestfox/kit/ui/tabs'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   statusOf,
   type ExperimentView,
   type PhaseView,
-  type Run,
   type TakeView,
 } from '../experiment/model.ts'
-import { getOutput } from './api.ts'
-import { HowTab } from './how.tsx'
-import { InputsTab } from './inputs.tsx'
-import { duration, readBy, runsNewestFirst, shortDate, sizeOf } from './lookups.ts'
+import { ExhibitsTab, OpenedRowSide, type ExhibitRow } from './exhibits.tsx'
+import { LogTab } from './log.tsx'
+import { duration, readBy, runsNewestFirst, shortDate } from './lookups.ts'
 import { Prose } from './marks.tsx'
 import { hrefOf } from './route.ts'
 import { RunWord } from './stage.tsx'
+import { MethodTab } from './method.tsx'
 import { deltasOf, ledgerOf, measureShare, measureText, stagesOf, type Stage } from './stages.ts'
-import { ExhibitTable } from './table.tsx'
 
 /*
  * The bench, as the bench-directions round settled it
@@ -26,15 +24,6 @@ import { ExhibitTable } from './table.tsx'
  * found three columns too busy. The page is the window's height and each column scrolls on
  * its own, so the table and the take's details stay put while its rows scroll.
  */
-
-const TABS = ['exhibits', 'inputs', 'how', 'log'] as const
-type Tab = (typeof TABS)[number]
-const TAB_NAMES: Record<Tab, string> = {
-  exhibits: 'Exhibits',
-  inputs: 'Inputs',
-  how: 'How it works',
-  log: 'Log',
-}
 
 /** What a phase's tab opens: the first row of its table, else the phase alone. */
 const phaseHref = (s: Stage): string => {
@@ -154,140 +143,16 @@ function TakesTable({ s, open }: { s: Stage; open: TakeView | null }) {
   )
 }
 
-// ── the data column ────────────────────────────────────────────────────────────────
+// ── the take's tabs ────────────────────────────────────────────────────────────────
 
-function RunLine({ run }: { run: Run }) {
-  const exit = run.signal === null ? `exit ${run.exit ?? '—'}` : `ended by ${run.signal}`
-  const commit = run.commit === null ? 'no commit' : run.commit.slice(0, 8)
-  return (
-    <div className="sr-runline">
-      <code title={run.command}>$ {run.command}</code>
-      <span style={{ whiteSpace: 'nowrap' }}>
-        {commit} · {shortDate(run.started)} · {duration(run)} ·{' '}
-        <span className={run.finished === null ? 'sr-warn' : run.exit === 0 ? 'sr-ok' : 'sr-bad'}>
-          {run.finished === null ? 'no finish recorded' : exit}
-        </span>
-      </span>
-    </div>
-  )
-}
-
-/** A run's stdout, as it was captured: plain preformatted text. */
-function Output({ take, run }: { take: TakeView; run: Run }) {
-  const [text, setText] = useState<string | null>(null)
-  useEffect(() => {
-    let live = true
-    setText(null)
-    getOutput(take.path, run.n).then(
-      (t) => live && setText(t),
-      (e: unknown) => live && setText(`could not read stdout: ${messageOf(e)}`),
-    )
-    return () => {
-      live = false
-    }
-  }, [take.path, run.n])
-  return (
-    <div className="sr-output">
-      <span className="sr-muted">stdout · run {run.n}</span>
-      <pre className="sr-pre">
-        {text === null ? '…' : text === '' ? '(nothing on stdout)' : text}
-      </pre>
-    </div>
-  )
-}
-
-/** Log: the run line, a picker when there is more than one run, and the run's stdout. */
-function Log({
-  take,
-  shown,
-  onRun,
-}: {
-  take: TakeView
-  shown: number | null
-  onRun: (n: number) => void
-}) {
-  const latest = take.runs.at(-1)
-  const run = take.runs.find((r) => r.n === shown) ?? latest
-  if (run === undefined)
-    return (
-      <div className="sr-norecord" style={{ padding: '18px 20px', fontSize: 13 }}>
-        This take has not run, so it has logged nothing yet.
-      </div>
-    )
-  return (
-    <div className="sr-pane">
-      <RunLine run={run} />
-      {take.runs.length > 1 ? (
-        <div className="sr-runs">
-          <span>runs</span>
-          {take.runs.map((r) => (
-            <button
-              key={r.n}
-              type="button"
-              className={`sr-btn ${r.n === run.n ? '' : 'sr-link'}`}
-              onClick={() => onRun(r.n)}
-            >
-              #{r.n} {r.finished === null ? 'no finish' : (r.signal ?? `exit ${r.exit ?? '—'}`)}
-              {r === latest ? ' (latest)' : ''}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {run !== latest ? (
-        <span className="sr-warn" style={{ fontSize: 12 }}>
-          The exhibits are the latest run’s, not run {run.n}’s.
-        </span>
-      ) : null}
-      <Output take={take} run={run} />
-    </div>
-  )
-}
-
-function Exhibits({ take }: { take: TakeView }) {
-  const tables = take.exhibits.filter((e) => e.format !== null)
-  const others = take.exhibits.filter((e) => e.format === null)
-  const [picked, setPicked] = useState<string | null>(null)
-  const exhibit = tables.find((e) => e.name === picked) ?? tables.at(0)
-  return (
-    <div className="sr-pane">
-      {tables.length > 1 ? (
-        <div className="sr-files" role="tablist">
-          {tables.map((e) => (
-            <button
-              key={e.name}
-              type="button"
-              role="tab"
-              className="sr-file"
-              aria-current={e.name === exhibit?.name}
-              onClick={() => setPicked(e.name)}
-            >
-              ▦ {e.name}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {exhibit === undefined ? (
-        <div className="sr-norecord" style={{ padding: '18px 20px', fontSize: 13 }}>
-          {take.runs.length === 0
-            ? 'This take has not run, so it has filed nothing yet.'
-            : 'This take filed no table. What it found is in its verdict, its notes and its stdout.'}
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gap: 8 }}>
-          <code className="sr-mono sr-muted" style={{ fontSize: 11.5 }}>
-            {exhibit.name} · {exhibit.format} · {sizeOf(exhibit.size)}
-          </code>
-          <ExhibitTable key={`${take.path}/${exhibit.name}`} take={take} exhibit={exhibit} />
-        </div>
-      )}
-      {others.length > 0 ? (
-        <div className="sr-others">
-          Other files: {others.map((e) => `${e.name} (${sizeOf(e.size)})`).join(' · ')}
-        </div>
-      ) : null}
-    </div>
-  )
-}
+/*
+ * The take tabs, as the take-tab rounds settled them: Exhibits, Method and Log, the open one
+ * marked by an accent line on top. Each tab is the rest of the column's height and scrolls
+ * only inside itself, so the page never does.
+ */
+const TABS = ['exhibits', 'method', 'log'] as const
+type Tab = (typeof TABS)[number]
+const TAB_NAMES: Record<Tab, string> = { exhibits: 'Exhibits', method: 'Method', log: 'Log' }
 
 function TakeTabs({
   take,
@@ -302,28 +167,21 @@ function TakeTabs({
 }) {
   const counts: Partial<Record<Tab, number>> = {
     exhibits: take.exhibits.length,
-    inputs: take.files.filter((f) => f.kind === 'input').length,
+    method: take.files.length,
   }
   return (
     <>
-      <div className="sr-rail sr-takerail" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            className="sr-railtab"
-            aria-selected={tab === t}
-            onClick={() => onTab(t)}
-          >
-            <span className="sr-railname">
-              {TAB_NAMES[t]}
-              {counts[t] === undefined ? null : <span className="sr-railcount">{counts[t]}</span>}
-            </span>
-          </button>
-        ))}
+      <TabStrip
+        label="The take"
+        className="sr-taketabs"
+        controls="take-tab"
+        selected={tab}
+        onSelect={(t) => onTab(TABS.find((x) => x === t) ?? 'exhibits')}
+        items={TABS.map((t) => ({ id: t, label: TAB_NAMES[t], count: counts[t] }))}
+      />
+      <div className="sr-takebody" id="take-tab" role="tabpanel">
+        {children}
       </div>
-      <div className="sr-takebody">{children}</div>
     </>
   )
 }
@@ -523,14 +381,16 @@ function FoldedDetails({ take, onOpen }: { take: TakeView; onOpen: (at: string |
 // ── the page ───────────────────────────────────────────────────────────────────────
 
 /**
- * The open take's tab and the run Log shows. One owner, so that a run clicked in the sidebar
- * can open Log at it; tagged with the take, so that another take starts on Exhibits at its
- * latest run without remounting the table above, whose scroll a remount would lose.
+ * The open take's tab, the run Log shows and the exhibit row that is open. One owner, so that
+ * a run clicked in the sidebar can open Log at it and an opened row can take the sidebar's
+ * place; tagged with the take, so that another take starts on Exhibits at its latest run
+ * without remounting the table above, whose scroll a remount would lose.
  */
 interface Opened {
   readonly path: string
   readonly tab: Tab
   readonly run: number | null
+  readonly row: ExhibitRow | null
 }
 
 export function Bench({
@@ -545,14 +405,14 @@ export function Bench({
 }) {
   const stages = stagesOf(x)
   const s = stages.find((st) => st.p.id === phase.id)
-  const [state, setState] = useState<Opened>({ path: '', tab: 'exhibits', run: null })
+  const [state, setState] = useState<Opened>({ path: '', tab: 'exhibits', run: null, row: null })
   const [folded, setFolded] = useState(false)
   const [start, setStart] = useState<string | null>(null)
   if (s === undefined) return null
   const opened: Opened =
     take !== null && state.path === take.path
       ? state
-      : { path: take?.path ?? '', tab: 'exhibits', run: null }
+      : { path: take?.path ?? '', tab: 'exhibits', run: null, row: null }
   const set = (o: Partial<Opened>): void => setState({ ...opened, ...o })
   return (
     <div className="sr-bench" data-side={take === null ? 'none' : folded ? 'folded' : 'open'}>
@@ -560,20 +420,30 @@ export function Bench({
       <main className="sr-benchmain">
         <TakesTable s={s} open={take} />
         {take === null ? null : (
-          <TakeTabs take={take} tab={opened.tab} onTab={(tab) => set({ tab })}>
+          <TakeTabs take={take} tab={opened.tab} onTab={(tab) => set({ tab, row: null })}>
             {opened.tab === 'exhibits' ? (
-              <Exhibits key={take.path} take={take} />
-            ) : opened.tab === 'inputs' ? (
-              <InputsTab take={take} />
-            ) : opened.tab === 'how' ? (
-              <HowTab take={take} />
+              <ExhibitsTab
+                key={take.path}
+                take={take}
+                opened={opened.row}
+                onOpen={(row) => set({ row })}
+              />
+            ) : opened.tab === 'method' ? (
+              <MethodTab key={take.path} take={take} />
             ) : (
-              <Log take={take} shown={opened.run} onRun={(run) => set({ run })} />
+              <LogTab
+                experiment={x.name}
+                take={take}
+                shown={opened.run}
+                onRun={(run) => set({ run })}
+              />
             )}
           </TakeTabs>
         )}
       </main>
-      {take === null ? null : folded ? (
+      {take === null ? null : opened.row !== null ? (
+        <OpenedRowSide take={take} opened={opened.row} onClose={() => set({ row: null })} />
+      ) : folded ? (
         <FoldedDetails
           take={take}
           onOpen={(at) => {
@@ -588,7 +458,7 @@ export function Bench({
           take={take}
           start={start}
           onFold={() => setFolded(true)}
-          onRun={(run) => set({ tab: 'log', run })}
+          onRun={(run) => set({ tab: 'log', run, row: null })}
         />
       )}
     </div>

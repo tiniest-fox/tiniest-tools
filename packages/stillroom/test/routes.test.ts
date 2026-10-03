@@ -255,7 +255,16 @@ describe('the Bench routes', () => {
     )
     assert.equal(f.path, 'parse.mjs')
     assert.equal(f.lines.length, 5)
-    assert.deepEqual(f.lines[0], [{ text: 'const a = 1', hue: null }])
+    // Coloured by the kit's highlighter, each run with its hue.
+    assert.deepEqual(f.lines[0], [
+      { text: 'const', hue: 'keyword' },
+      { text: ' ', hue: null },
+      { text: 'a', hue: 'constant' },
+      { text: ' ', hue: null },
+      { text: '=', hue: 'keyword' },
+      { text: ' ', hue: null },
+      { text: '1', hue: 'constant' },
+    ])
     assert.equal(f.cut, null)
   })
 
@@ -354,6 +363,14 @@ describe('the Bench routes', () => {
       ],
     )
     assert.equal(log.segments[3]?.error, 'exited 1')
+    // Each line keeps its number in the stream it came from.
+    assert.deepEqual(
+      log.segments[1]?.lines.map((l) => [l.stream, l.n]),
+      [
+        ['stderr', 2],
+        ['stdout', 1],
+      ],
+    )
     const calls = log.segments[2]?.calls
     assert.ok(calls !== null && calls !== undefined)
     assert.deepEqual(
@@ -374,6 +391,37 @@ describe('the Bench routes', () => {
         ['calls', 1, true],
         ['judgments', 2, true],
       ],
+    )
+  })
+})
+
+describe('a take’s counts', () => {
+  const root = repoWith({ ...JUDGE, ...TAKE_3 })
+  const dir = path.join(root, '.experiments/mite')
+
+  it('counts each table exhibit’s rows and each lens’s, and numbers each exhibit by its step', async () => {
+    const server = createServer({ dir, name: 'mite', pageDir: PAGE_DIST })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const address = server.address()
+    const port = typeof address === 'object' && address !== null ? address.port : 0
+    try {
+      const label = await (
+        await fetch(`http://127.0.0.1:${port}/api/counts?take=label/take-1`)
+      ).json()
+      assert.deepEqual(label, { 'stories.csv': { rows: 3, lenses: { big: 2 } } })
+      const score = await (
+        await fetch(`http://127.0.0.1:${port}/api/counts?take=score/take-1`)
+      ).json()
+      assert.deepEqual(score, { 'calls.jsonl': { rows: 2, lenses: {} } })
+    } finally {
+      server.close()
+    }
+    const take = loadExperiment(dir, 'mite')
+      .view.phases.flatMap((p) => p.takes)
+      .find((t) => t.path === 'score/take-1')
+    assert.deepEqual(
+      take?.exhibits.map((e) => [e.name, e.step]),
+      [['calls.jsonl', 2]],
     )
   })
 })

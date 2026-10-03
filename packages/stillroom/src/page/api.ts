@@ -1,5 +1,15 @@
 import { isObject } from '@tiniestfox/kit/json'
-import type { ExperimentView, GoldFilter, Rows } from '../experiment/model.ts'
+import type {
+  Changes,
+  Counts,
+  ExperimentView,
+  FileDiff,
+  GoldFilter,
+  HighlightedFile,
+  Profiles,
+  Rows,
+  RunLog,
+} from '../experiment/model.ts'
 
 /*
  * The page's reads, from the server `open` runs. What arrives is the server's own
@@ -59,17 +69,41 @@ export async function getRows(
   return body
 }
 
-async function text(url: string): Promise<string> {
-  const res = await fetch(url, { cache: 'no-store' })
-  if (!res.ok) throw new Error(res.statusText)
-  return res.text()
+const query = (params: Record<string, string>): string => new URLSearchParams(params).toString()
+
+/** Fetches a route's JSON and checks, by the fields that name its type, that it is one. */
+async function getShaped<T>(url: string, what: string, is: (v: unknown) => v is T): Promise<T> {
+  const body = await get(url)
+  if (!is(body)) throw new Error(`the server sent something that is not ${what}`)
+  return body
 }
 
-export async function getInput(take: string, input: string): Promise<string> {
-  return text(`/api/input?${new URLSearchParams({ take, input }).toString()}`)
-}
+const isProfiles = (v: unknown): v is Profiles =>
+  isObject(v) && typeof v['total'] === 'number' && Array.isArray(v['columns'])
+const isCounts = (v: unknown): v is Counts =>
+  isObject(v) && Object.values(v).every((c) => isObject(c) && typeof c['rows'] === 'number')
+const isFile = (v: unknown): v is HighlightedFile =>
+  isObject(v) && typeof v['path'] === 'string' && Array.isArray(v['lines'])
+const isChanges = (v: unknown): v is Changes => isObject(v) && Array.isArray(v['since'])
+const isDiff = (v: unknown): v is FileDiff =>
+  isObject(v) && typeof v['status'] === 'string' && Array.isArray(v['hunks'])
+const isLog = (v: unknown): v is RunLog =>
+  isObject(v) && typeof v['run'] === 'number' && Array.isArray(v['segments'])
 
-export async function getOutput(take: string, run: number): Promise<string> {
-  const q = new URLSearchParams({ take, run: String(run), stream: 'stdout' })
-  return text(`/api/output?${q.toString()}`)
-}
+export const getProfiles = (take: string, source: Source): Promise<Profiles> =>
+  getShaped(`/api/profile?${query({ take, ...source })}`, 'profiles', isProfiles)
+
+export const getCounts = (take: string): Promise<Counts> =>
+  getShaped(`/api/counts?${query({ take })}`, 'counts', isCounts)
+
+export const getFile = (take: string, file: string): Promise<HighlightedFile> =>
+  getShaped(`/api/file?${query({ take, file })}`, 'a file', isFile)
+
+export const getChanges = (take: string): Promise<Changes> =>
+  getShaped(`/api/changes?${query({ take })}`, 'changes', isChanges)
+
+export const getDiff = (take: string, since: string, file: string): Promise<FileDiff> =>
+  getShaped(`/api/diff?${query({ take, since, file })}`, 'a diff', isDiff)
+
+export const getLog = (take: string, run: number): Promise<RunLog> =>
+  getShaped(`/api/log?${query({ take, run: String(run) })}`, 'a run log', isLog)

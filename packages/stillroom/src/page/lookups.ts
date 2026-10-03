@@ -1,5 +1,5 @@
 import type { Terms } from '@tiniestfox/kit/glossary'
-import type { ExperimentView, PhaseView, Run, TakeView } from '../experiment/model.ts'
+import type { ExhibitFile, ExperimentView, PhaseView, Run, TakeView } from '../experiment/model.ts'
 
 /* What the screens ask of an experiment, answered once for all three. */
 
@@ -79,3 +79,19 @@ export const sizeOf = (bytes: number): string =>
 
 /** A take's runs, the latest first, as the Bench's details list them. */
 export const runsNewestFirst = (take: TakeView): Run[] => take.runs.toSorted((a, b) => b.n - a.n)
+
+/**
+ * A record's entry by key, or `undefined` for a key it lacks. Said out loud rather than
+ * indexed, because the page's components are linted without `noUncheckedIndexedAccess` and an
+ * index there reads as never missing.
+ */
+export const entryOf = <T>(record: Readonly<Record<string, T>>, key: string): T | undefined =>
+  record[key]
+
+/** A take's table exhibits in the order its pipeline writes them, the rest after by name. */
+export const byStep = (exhibits: readonly ExhibitFile[]): ExhibitFile[] =>
+  exhibits.toSorted((a, b) => (a.step ?? Infinity) - (b.step ?? Infinity) || 0)
+
+/** A record's entries by key. */
+export const entriesByKey = <T>(record: Readonly<Record<string, T>>): [string, T][] =>
+  Object.entries(record).toSorted(([a], [b]) => a.localeCompare(b))

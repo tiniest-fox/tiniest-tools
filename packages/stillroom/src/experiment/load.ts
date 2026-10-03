@@ -31,7 +31,7 @@ import type {
   TakeView,
   TermView,
 } from './model.ts'
-import { readPipeline, type Pipeline } from './pipeline.ts'
+import { exhibitOf, readPipeline, type Pipeline } from './pipeline.ts'
 import { foldersIn } from './place.ts'
 import { parseYaml, yamlProblem } from './yaml.ts'
 
@@ -300,11 +300,13 @@ function describedOf(
   for (const p of method.problems) {
     r.say(p.level, r.where(...rel, FILES.files), `${p.key}: ${p.message}`)
   }
+  const steps = pipeline?.steps.map((s) => exhibitOf(s.writes)) ?? []
   const exhibits = listed.map(
     (e): ExhibitFile => ({
       name: e.name,
       size: e.size,
       format: e.format,
+      step: steps.includes(e.name) ? steps.indexOf(e.name) + 1 : null,
       note: method.exhibits[e.name]?.note ?? null,
       columns: method.exhibits[e.name]?.columns ?? {},
     }),

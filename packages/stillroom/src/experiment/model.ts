@@ -51,6 +51,8 @@ export interface ExhibitFile {
   readonly name: string
   readonly size: number
   readonly format: Format | null
+  /** The place from 1 of the pipeline step that writes it; `null` when no step does. */
+  readonly step: number | null
   /** The agent's note on it, from `files.yaml`. */
   readonly note: string | null
   /**
@@ -234,12 +236,16 @@ export interface GoldCounts {
   readonly unlabelled: number
   /** Whether the table has an answer column, so that disagreeing means anything. */
   readonly compares: boolean
+  /** By split, the labelled rows whose answer agrees with the label and those that do not. */
+  readonly splits: Readonly<Record<string, { readonly agree: number; readonly disagree: number }>>
 }
 
 /** One batch of a table's rows, through a lens or none. */
 export interface Rows {
   readonly columns: readonly string[]
   readonly rows: readonly (readonly Cell[])[]
+  /** Each row's place in the file from 1, counting rows rather than lines: a lens may reorder them. */
+  readonly lines: readonly number[]
   readonly offset: number
   /** Rows the lens lets through. */
   readonly matched: number
@@ -387,6 +393,8 @@ export type LineKind =
 
 export interface LogLine {
   readonly stream: 'stderr' | 'stdout'
+  /** Its line in the stream's file from 1, or from the first line sent when the start was cut. */
+  readonly n: number
   /** As written, without the step's prefix. */
   readonly text: string
   readonly kind: LineKind
@@ -419,6 +427,8 @@ export interface Segment {
   /** The run that made the step's table, when it was reused. */
   readonly made: number | null
   readonly rows: number | null
+  /** A sample step's rows before it sampled; `null` for any other step. */
+  readonly of: number | null
   readonly errors: number | null
   /** The tables it read. */
   readonly reads: readonly string[]
@@ -428,6 +438,11 @@ export interface Segment {
   /** A call step's summary, on the run that made the call log the take holds now; `null` otherwise. */
   readonly calls: CallSummary | null
 }
+
+/** How many rows each table exhibit holds, and how many each of its lenses lets through. */
+export type Counts = Readonly<
+  Record<string, { readonly rows: number; readonly lenses: Readonly<Record<string, number>> }>
+>
 
 export interface RunLog {
   readonly run: number

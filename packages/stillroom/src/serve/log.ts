@@ -77,20 +77,20 @@ function byStep(
   const put = (step: string | null, line: LogLine): void => {
     by.set(step, [...(by.get(step) ?? []), line])
   }
-  for (const line of stderr) {
+  for (const [i, line] of stderr.entries()) {
     const m = /^([^:\s]+): ?(.*)$/.exec(line)
     const step = m !== null && steps.includes(m[1] ?? '') ? (m[1] ?? null) : null
     const text = step === null ? line : (m?.[2] ?? '')
-    put(step, { stream: 'stderr', text, kind: kindOf(text) })
+    put(step, { stream: 'stderr', n: i + 1, text, kind: kindOf(text) })
   }
-  for (const line of stdout) {
+  for (const [i, line] of stdout.entries()) {
     // The runner pads each step's name to the longest; the longest name of several that
     // start a line is the step, so `calls` is never read as `call`.
     const step =
       steps
         .filter((s) => line === s || line.startsWith(`${s} `))
         .toSorted((a, b) => b.length - a.length)[0] ?? null
-    put(step, { stream: 'stdout', text: line, kind: kindOf(line) })
+    put(step, { stream: 'stdout', n: i + 1, text: line, kind: kindOf(line) })
   }
   return by
 }
@@ -182,6 +182,7 @@ export function runLogOf(takeDir: string, n: number): RunLog {
     outcome: s.outcome,
     made: s.made,
     rows: s.rows,
+    of: s.of ?? null,
     errors: s.errors,
     reads: Object.keys(s.inputs),
     error: s.error ?? null,
@@ -194,6 +195,7 @@ export function runLogOf(takeDir: string, n: number): RunLog {
     outcome: null,
     made: null,
     rows: null,
+    of: null,
     errors: null,
     reads: [],
     error: null,

@@ -35,6 +35,10 @@
     "prepublishOnly": "pnpm verify"
   },
   "dependencies": {
+    "@shikijs/core": "catalog:",
+    "@shikijs/engine-javascript": "catalog:",
+    "@shikijs/langs": "catalog:",
+    "@shikijs/themes": "catalog:",
     "diff": "^9.0.0",
     "yaml": "catalog:",
     "zod": "catalog:"

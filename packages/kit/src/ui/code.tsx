@@ -138,6 +138,9 @@ function gutterFor(total: number): number {
   return Math.max(44, String(total).length * 8 + 20)
 }
 
+/** How many characters of whitespace a line opens with. */
+const indentOf = (line: string): number => line.length - line.trimStart().length
+
 type Style = CSSProperties & Record<`--${string}`, string>
 
 /** A file, whole or by its ranges. Which gaps are open and which blocks folded is its own. */
@@ -201,7 +204,12 @@ function WholeCode({ lines, syntax, folds, wrap = true, style }: CodeViewProps &
               shut ? (
                 <>
                   <span className="tf-code-folded">{end - n - 1} lines</span>
-                  <Coloured text={(lines[end - 1] ?? '').trimStart()} runs={syntax?.[end - 1]} />
+                  {/* The indent is cut rather than trimmed: the runs are over the line as written. */}
+                  <Coloured
+                    text={lines[end - 1] ?? ''}
+                    runs={syntax?.[end - 1]}
+                    cut={indentOf(lines[end - 1] ?? '')}
+                  />
                 </>
               ) : null
             }
