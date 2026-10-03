@@ -4,9 +4,10 @@ import type { Diagnostic } from '@tiniestfox/kit/report'
 import { pathIn } from '../exhibit/files.ts'
 import { goldSetOf, textOf, type GoldSet } from '../exhibit/gold.ts'
 import { columnsOf, readTable } from '../exhibit/table.ts'
-import { FILES, TAKE_OWN } from './format.ts'
+import { FILES } from './format.ts'
 import { loadExperiment, type Loaded } from './load.ts'
 import { GOLD_COLUMNS, type ExhibitFile, type Lens, type TakeView } from './model.ts'
+import { CALL_LOG_COLUMNS } from './pipeline.ts'
 
 /*
  * `check`: everything the loader found, and what only a look inside an exhibit can say —
@@ -15,9 +16,12 @@ import { GOLD_COLUMNS, type ExhibitFile, type Lens, type TakeView } from './mode
  * holds for a gold set's columns and a join's key and answer, and for gold keys and labels the
  * joined rows never have.
  *
- * And what only the files' times can say: code changed after `how.md` was, so the
- * explanation may describe code the take no longer has. `take` keeps file times when it
- * copies, so a fresh take is not stale.
+ * The same holds for a column `files.yaml` describes that its exhibit does not have: the
+ * sentence would sit on no column.
+ *
+ * And what only the files' times can say: a file `files.yaml` describes changed after
+ * `files.yaml` was, so its note may describe code the take no longer has. `take` keeps file
+ * times when it copies, so a fresh take is not stale.
  */
 
 export function checkExperiment(dir: string, name: string): Loaded {
@@ -41,6 +45,7 @@ export function checkExperiment(dir: string, name: string): Loaded {
       const columns = new Set(columnsOf(full, file.format))
       for (const lens of lenses) more.push(...missingColumns(lens, columns, exhibit, where))
     }
+    more.push(...describedColumns(dir, name, take))
     more.push(
       ...goldProblems(
         dir,
@@ -49,7 +54,7 @@ export function checkExperiment(dir: string, name: string): Loaded {
         loaded.view.phases.flatMap((p) => p.takes),
       ),
     )
-    more.push(...staleHow(dir, name, take))
+    more.push(...staleNotes(dir, name, take))
   }
   return { view: loaded.view, problems: [...loaded.problems, ...more] }
 }
@@ -170,38 +175,44 @@ function joinedProblems(
 }
 
 /**
- * The take's code: every file at its top level that is not one of stillroom's. A snippet
- * names some of them, but prose describes the rest, so any of them changing can leave the
- * explanation behind.
+ * A file `files.yaml` says something about that changed after `files.yaml` did. A range's hash
+ * says exactly when its lines moved; a note has no hash, so the files' times are all there is.
  */
-const STILLROOM_FILES: ReadonlySet<string> = new Set([
-  ...TAKE_OWN,
-  FILES.how,
-  FILES.lenses,
-  FILES.inputs,
-  FILES.inputNotes,
-  FILES.gold,
-])
-
-function staleHow(dir: string, name: string, take: TakeView): Diagnostic[] {
-  if (take.how === null) return []
+function staleNotes(dir: string, name: string, take: TakeView): Diagnostic[] {
   const takeDir = path.join(dir, take.phase, take.id)
-  const how = fs.statSync(path.join(takeDir, FILES.how)).mtimeMs
-  const snippets = take.how.parts.flatMap((p) => (p.kind === 'snippet' ? [p.file] : []))
-  const code = fs
-    .readdirSync(takeDir, { withFileTypes: true })
-    .filter((e) => e.isFile() && !e.name.startsWith('.') && !STILLROOM_FILES.has(e.name))
-    .map((e) => e.name)
-  return [...new Set([...snippets, ...code])].flatMap((file) => {
-    const full = pathIn(takeDir, file)
-    if (full === null || !fs.existsSync(full) || fs.statSync(full).mtimeMs <= how) return []
+  const filed = path.join(takeDir, FILES.files)
+  if (!fs.existsSync(filed)) return []
+  const written = fs.statSync(filed).mtimeMs
+  return take.files.flatMap((f): Diagnostic[] => {
+    if (f.note === null && f.ranges.length === 0) return []
+    const full = path.join(takeDir, f.path)
+    if (fs.statSync(full).mtimeMs <= written) return []
     return [
       {
         level: 'warning',
-        where: `${name}/${take.path}/${FILES.how}`,
-        message: `${file} changed after ${FILES.how} was written: say how the code works now`,
+        where: `${name}/${take.path}/${FILES.files}`,
+        message: `${f.path} changed after ${FILES.files} was written: say what it does now`,
       },
     ]
+  })
+}
+
+/** A column `files.yaml` describes that its exhibit does not have. */
+function describedColumns(dir: string, name: string, take: TakeView): Diagnostic[] {
+  const where = `${name}/${take.path}/${FILES.files}`
+  const exhibitsDir = path.join(dir, take.phase, take.id, FILES.exhibits)
+  return take.exhibits.flatMap((file): Diagnostic[] => {
+    const full = pathIn(exhibitsDir, file.name)
+    const described = Object.keys(file.columns)
+    if (file.format === null || full === null || described.length === 0) return []
+    const columns = new Set(columnsOf(full, file.format))
+    // stillroom's own sentences on a call log cover columns a log may not have, such as tokens.
+    const theirs = described.filter((c) => !columns.has(c) && !(c in CALL_LOG_COLUMNS))
+    return theirs.map((col) => ({
+      level: 'warning',
+      where,
+      message: `${FILES.exhibits}/${file.name}: columns names "${col}", which the file does not have`,
+    }))
   })
 }
 

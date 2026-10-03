@@ -24,6 +24,8 @@ function take(
     path: `${phase}/${id}`,
     label: id,
     created,
+    from: null,
+    baseline: null,
     scope: 'full',
     scopeNote: null,
     reads: [],
@@ -36,8 +38,7 @@ function take(
     runs: [],
     exhibits: [],
     lenses: {},
-    inputs: [],
-    how: null,
+    files: [],
     gold: null,
     joins: {},
   }

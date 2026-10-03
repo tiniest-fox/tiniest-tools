@@ -1,29 +1,28 @@
-import type { How, HowPart } from '../experiment/model.ts'
+import type { TakeFile, TakeView } from '../experiment/model.ts'
 import { Prose } from './marks.tsx'
 
 /*
- * How it works: the agent's `how.md`, in the order it wrote it. Prose and plain code blocks
- * are its outline or pseudocode; a snippet is lines of the take's real code, read from the
- * file by the server, with the line numbers, the agent's line above each range, and the gap
- * between ranges marked. No syntax colour: walkdown's needs git hunks, and these are plain
- * files.
+ * How it works: each file of the take that `files.yaml` describes, in reading order, with its
+ * note and the ranges it draws. A range is lines of the take's real code, read from the file
+ * by the server, with the line numbers, the agent's line above it, and the gap between ranges
+ * marked. No syntax colour yet.
  */
 
-type Snippet = Extract<HowPart, { kind: 'snippet' }>
-
-function SnippetView({ s }: { s: Snippet }) {
-  const spans = s.ranges.map((r) => (r.from === r.to ? `${r.from}` : `${r.from}–${r.to}`))
+function FileView({ f }: { f: TakeFile }) {
+  const spans = f.ranges.map((r) => (r.from === r.to ? `${r.from}` : `${r.from}–${r.to}`))
   return (
     <div className="sr-snippet">
       <div className="sr-filehead">
-        <span className="sr-mono">{s.file}</span>
-        <span className="sr-muted">
-          {spans.join(', ')}
-          {s.total === null ? ' · could not be read' : ` of ${s.total} lines`}
-        </span>
+        <span className="sr-mono">{f.path}</span>
+        <span className="sr-muted">{spans.join(', ')}</span>
       </div>
-      {s.ranges.map((r, i) => {
-        const gap = i === 0 ? 0 : r.from - (s.ranges.at(i - 1)?.to ?? r.from - 1) - 1
+      {f.note === null ? null : (
+        <div className="sr-howprose">
+          <Prose text={f.note} />
+        </div>
+      )}
+      {f.ranges.map((r, i) => {
+        const gap = i === 0 ? 0 : r.from - (f.ranges.at(i - 1)?.to ?? r.from - 1) - 1
         return (
           <div key={`${r.from}-${r.to}`}>
             {gap > 0 ? <div className="sr-gap">⋯ {gap} lines</div> : null}
@@ -48,31 +47,20 @@ function SnippetView({ s }: { s: Snippet }) {
   )
 }
 
-export function HowTab({ how }: { how: How | null }) {
-  if (how === null) {
+export function HowTab({ take }: { take: TakeView }) {
+  const described = take.files.filter((f) => f.note !== null || f.ranges.length > 0)
+  if (described.length === 0) {
     return (
       <div className="sr-norecord" style={{ padding: '18px 20px', fontSize: 13 }}>
-        This take has no how.md, so nothing says how its code works.
+        This take’s files.yaml describes none of its files.
       </div>
     )
   }
   return (
     <div className="sr-pane">
-      <span className="sr-muted" style={{ fontSize: 12 }}>
-        {how.form === 'snippet'
-          ? 'Chosen lines of the take’s code, with the agent’s line on each'
-          : 'The agent’s outline of the take’s code'}
-      </span>
-      {how.parts.map((p, i) =>
-        p.kind === 'prose' ? (
-          // Parts are drawn in the file's order and never reorder.
-          <div key={i} className="sr-howprose">
-            <Prose text={p.text} />
-          </div>
-        ) : (
-          <SnippetView key={i} s={p} />
-        ),
-      )}
+      {described.map((f) => (
+        <FileView key={f.path} f={f} />
+      ))}
     </div>
   )
 }
