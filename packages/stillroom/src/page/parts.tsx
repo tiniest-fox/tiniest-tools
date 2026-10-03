@@ -23,9 +23,10 @@ import { Prose } from './marks.tsx'
  * The pieces the take tabs are built of, in one module so Exhibits, Method and Log draw a
  * number, a column or a step the same way: the profile pictures (a histogram, a share bar and
  * a column's facts), the data grid Exhibits and Method's tables share, a run's step segment,
- * a call step's blocks, and the note bar a file's `files.yaml` note sits in above it. As the Exhibits, Method and Log rounds settled them
- * (`.atelier/2026-10/stillroom-exhibits/`, `stillroom-how/` and `stillroom-log/`, each
- * `2026-10-02-final`). The controls around them — tabs, chips, tooltips — are the kit's.
+ * a call step's blocks, and the note bar a file's `files.yaml` note sits in above it. As the
+ * Exhibits, Method and Log rounds settled them (`.atelier/2026-10/stillroom-exhibits/`,
+ * `stillroom-how/` and `stillroom-log/`, each `2026-10-02-final`). The controls around them —
+ * tabs, chips, tooltips — are the kit's.
  */
 
 // ── numbers ────────────────────────────────────────────────────────────────────────
