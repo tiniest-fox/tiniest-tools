@@ -1460,10 +1460,14 @@ body {
     columns: 4;
   }
 }
+/*
+ * The gap under a card is padding, not margin: a margin is dropped at a column break, so the
+ * tallest column would sit flush against the wide card that starts the next band.
+ */
 .sr-cards > * {
   display: block;
   break-inside: avoid;
-  margin-bottom: 16px;
+  padding-bottom: 16px;
 }
 .sr-cards > [data-wide] {
   column-span: all;
