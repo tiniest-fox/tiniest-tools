@@ -14,9 +14,6 @@ export const phaseNo = (x: ExperimentView, phase: string): number =>
 
 export const keptOf = (p: PhaseView): TakeView | undefined => p.takes.find((t) => t.id === p.kept)
 
-export const readBy = (x: ExperimentView, take: TakeView): TakeView[] =>
-  allTakes(x).filter((t) => t.reads.includes(take.path))
-
 /** What the bench opens on: the newest kept take that filed something, else the newest take. */
 export function defaultTake(x: ExperimentView): TakeView | undefined {
   const keptTakes = x.phases.map(keptOf).filter((t): t is TakeView => t !== undefined)

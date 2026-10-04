@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { ExperimentView, PhaseView, TakeView } from '../experiment/model.ts'
 import { ExhibitsTab, OpenedRowSide, type ExhibitRow } from './exhibits.tsx'
 import { LogTab } from './log.tsx'
-import { readBy, shortDate } from './lookups.ts'
+import { shortDate } from './lookups.ts'
 import { Prose } from './marks.tsx'
 import { hrefOf } from './route.ts'
 import { RunWord } from './stage.tsx'
@@ -312,37 +312,12 @@ function TakeTabs({
 
 const none = (text: string): ReactNode => <span className="sr-muted">{text}</span>
 
-const benchLink = (path: string): ReactNode => (
-  <a className="sr-link" href={hrefOf({ screen: 'bench', take: path, phase: null })}>
-    {path}
-  </a>
-)
-
-/** The takes whose pipelines read this one, each a link to it. */
-function ReadBy({ x, take }: { x: ExperimentView; take: TakeView }) {
-  const by = readBy(x, take)
-  if (by.length === 0) return null
-  return (
-    <section className="sr-notessection">
-      <span className="sr-label">Read by</span>
-      <span>
-        {by.map((t, i) => (
-          <span key={t.path} className="sr-mono">
-            {i > 0 ? ', ' : null}
-            {benchLink(t.path)}
-          </span>
-        ))}
-      </span>
-    </section>
-  )
-}
-
 /**
  * Notes: what `stillroom note` appended, oldest first, so the take reads as a notebook from
  * its first note to its latest, each dated and placed after the run it followed. Intent and
  * verdict are left to the take card's tip, so this is the agent's longer word only.
  */
-function NotesTab({ x, take }: { x: ExperimentView; take: TakeView }) {
+function NotesTab({ take }: { take: TakeView }) {
   return (
     <div className="sr-notestab">
       {take.notes.length === 0 ? (
@@ -361,7 +336,6 @@ function NotesTab({ x, take }: { x: ExperimentView; take: TakeView }) {
           </section>
         ))
       )}
-      <ReadBy x={x} take={take} />
     </div>
   )
 }
@@ -418,7 +392,7 @@ export function Bench({
             ) : opened.tab === 'method' ? (
               <MethodTab key={take.path} take={take} kept={keptPaths} />
             ) : opened.tab === 'notes' ? (
-              <NotesTab x={x} take={take} />
+              <NotesTab take={take} />
             ) : (
               <LogTab
                 experiment={x.name}
