@@ -138,6 +138,7 @@ function unreadable(t: Tokens): string[] {
     ...[...grounds, t.raised].map((bg): [string, string, string] => ['accent', t.accentText, bg]),
   )
   pairs.push(['muted', t.muted, t.ground], ['on-accent', t.onAccent, t.accent])
+  pairs.push(['code', t.code, t.codeBg])
   return pairs
     .filter(([, fg, bg]) => contrast(fg, bg) < TEXT_CONTRAST)
     .map(([name, fg, bg]) => `${t.scheme} ${name} ${fg} on ${bg}`)
@@ -169,11 +170,23 @@ describe('properties', () => {
     assert.equal(properties(TEAL, 'dark').get('--tf-color-highlight'), '#a16207')
   })
 
-  it('makes the warning the risk hue and inline code the tradeoff wash', () => {
+  it('makes the warning the risk hue', () => {
     const p = properties(PLUM, 'light')
     assert.equal(p.get('--tf-color-warn-tint'), p.get('--tf-color-risk-tint'))
     assert.equal(p.get('--tf-color-warn-text'), p.get('--tf-color-risk-text'))
-    assert.equal(p.get('--tf-color-code-bg'), p.get('--tf-color-tradeoff-wash'))
+  })
+
+  it('sets plain code darker and on a lighter ground than the tradeoff text and wash', () => {
+    // The overview study's mix: text 45% toward ink, ground the wash at 40% over sunk.
+    const plum = properties(PLUM, 'light')
+    assert.equal(plum.get('--tf-color-code'), '#452f76')
+    assert.equal(plum.get('--tf-color-code-bg'), '#eeecf2')
+    assert.equal(properties(CORAL, 'light').get('--tf-color-code-bg'), '#f1eff6')
+    for (const config of [PLUM, CORAL, TEAL]) {
+      const t = tokensFor(config, 'light')
+      assert.ok(contrast(t.code, '#ffffff') > contrast(t.hues.tradeoff.text, '#ffffff'))
+      assert.ok(contrast(t.codeBg, '#000000') > contrast(t.hues.tradeoff.wash, '#000000'))
+    }
   })
 
   it('refuses an addition that would shadow a shared colour', () => {
