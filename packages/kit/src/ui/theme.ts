@@ -144,14 +144,23 @@ export const TEXT_CONTRAST = 4.5
 
 /*
  * How far a hue sits over the ground. A tint is a row at rest, a hover the same row under
- * the pointer, and a wash is inline code's ground — the deepest a hue's text is set on,
- * so the text shade is solved against it rather than against the hover.
+ * the pointer, and a wash a tag's ground — the deepest a hue's text is set on, so the text
+ * shade is solved against it rather than against the hover.
  */
 const TINT = 0.04
 const HOVER = 0.07
 const WASH = 0.12
 /** Hover on an accent fill moves this far away from the ground. */
 const ACCENT_HOVER = 0.18
+/*
+ * Plain code is the tradeoff hue made quieter: its wash laid this far over `sunk`, and its
+ * text moved this far toward `ink`. Chosen by eye in the stillroom overview study
+ * (`.atelier/2026-10/stillroom-overview/2026-10-04-final/`), where the bare wash and text
+ * read as a highlight rather than as code. The ink is not solved like a hue's text because
+ * moving toward `ink` on a lighter ground only gains contrast, which the test pins.
+ */
+const CODE_GROUND = 0.4
+const CODE_INK = 0.45
 
 /**
  * The least mix of `colour` toward `to` that clears the bar on every ground given, in
@@ -170,7 +179,7 @@ export interface HueShades {
   readonly fill: string
   readonly tint: string
   readonly hover: string
-  /** Inline code's ground, and the deepest ground the text shade is cleared on. */
+  /** The deepest ground the text shade is cleared on; plain code's ground starts from it. */
   readonly wash: string
   readonly text: string
 }
@@ -209,6 +218,9 @@ export interface Tokens {
   readonly onAccent: string
   readonly accentText: string
   readonly hues: Readonly<Record<HueName, HueShades>>
+  /** Plain code's text and ground, from the tradeoff hue. */
+  readonly code: string
+  readonly codeBg: string
   readonly added: string
   readonly addedBg: string
   readonly removed: string
@@ -255,6 +267,8 @@ export function tokensFor(config: ToolConfig, scheme: Scheme): Tokens {
     // Cleared on both grounds and on raised, where an accent word most often sits.
     accentText: solveText(accent, toward, [n.paper, n.white, raised]),
     hues,
+    code: mix(hues.tradeoff.text, n.ink, CODE_INK),
+    codeBg: blend(hues.tradeoff.wash, CODE_GROUND, n.sunk),
     ...DIFF[scheme],
     syntax: SYNTAX[scheme],
     additions,
@@ -300,12 +314,12 @@ export function properties(config: ToolConfig, scheme: Scheme): Map<string, stri
     colour(`${h}-wash`, s.wash)
     colour(`${h}-text`, s.text)
   }
-  // Warning is the risk hue, not a colour of its own; code is set on the tradeoff wash.
+  // Warning is the risk hue, not a colour of its own.
   colour('warn', t.hues.risk.fill)
   colour('warn-tint', t.hues.risk.tint)
   colour('warn-text', t.hues.risk.text)
-  colour('code', t.hues.tradeoff.text)
-  colour('code-bg', t.hues.tradeoff.wash)
+  colour('code', t.code)
+  colour('code-bg', t.codeBg)
   for (const hue of SYNTAX_HUES) colour(`syntax-${hue}`, t.syntax[hue])
   for (const [name, value] of Object.entries(t.additions)) {
     if (props.has(`--tf-color-${name}`)) {
