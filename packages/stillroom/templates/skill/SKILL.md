@@ -32,6 +32,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | labelled | a run on only the rows of the `rows` table that the take's gold set labels, both splits, to see how well the take scores: `stillroom run <take> --labelled` |
 | full | a run on every row, and the default. Only once the person says so |
 | kept take | the take, with a full latest run, that a later phase reads. You mark it |
+| outtake | any take in a phase other than its kept take. Its tables stay and can still be read |
 | intent | what a take tries, in one sentence, compared with the take it came from, in its `take.yaml`. A take's only descriptive text besides its verdict. Written when the take is made, before it runs |
 | verdict | what a take's latest run showed, in a line, in its `take.yaml`: how it compares with the take it was copied from and with the kept take. Rewritten after each run |
 | notes | a take's running notes, in `notes.md`: anything longer than a line. Only ever added to |
@@ -491,8 +492,8 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
 - **Mark the kept take** in `phase.yaml` once a take whose latest run is full is the one
   later phases build on, and point the next phase's inputs at it. `check` refuses a kept
   take whose latest run is a trial or labelled, and warns about any take reading one. Nothing orders or re-runs phases
-  for you; the record of what was read is the point. When `check` says an input is not
-  kept or has changed, start a new take that reads the current one.
+  for you; the record of what was read is the point. When `check` says an input is an
+  outtake or has changed, start a new take that reads the current one.
 - **Send model and API calls with a `call` step**, never with `fetch` in a script: it
   retries, caches, logs every call and keeps secrets out of what it writes. When a call
   cannot be one, log it as a call log yourself, with at least its input, output, model and

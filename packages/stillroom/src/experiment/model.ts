@@ -124,10 +124,10 @@ export interface Stale {
   /** The pipeline input that reads it. */
   readonly input: string
   /**
-   * `not kept`: its phase marks another take. `changed`: it is not what the latest run
+   * `outtake`: its phase keeps another take. `changed`: it is not what the latest run
    * read. `not full`: its own latest run covered only some rows.
    */
-  readonly why: 'not kept' | 'changed' | 'not full'
+  readonly why: 'outtake' | 'changed' | 'not full'
   readonly says: string
 }
 

@@ -145,7 +145,7 @@ steps:
 `,
 }
 
-it('derives a pipeline take’s reads, and warns when what it read is not kept or has changed', async () => {
+it('derives a pipeline take’s reads, and warns when what it read is an outtake or has changed', async () => {
   const root = repoWith(PIPED)
   const dir = path.join(root, '.experiments/mite')
   const at = { experiment: 'mite', phase: 'score', take: 'take-1' }
@@ -177,7 +177,7 @@ it('derives a pipeline take’s reads, and warns when what it read is not kept o
       [
         'warning',
         'mite/score/take-1/pipeline.yaml',
-        "inputs.stories: reads label/take-1, and label's kept take is take-2",
+        "inputs.stories: reads label/take-1, an outtake: label's kept take is take-2",
       ],
       [
         'warning',
@@ -189,7 +189,7 @@ it('derives a pipeline take’s reads, and warns when what it read is not kept o
   assert.deepEqual(
     take()?.stale.map((s) => [s.read, s.why]),
     [
-      ['label/take-1', 'not kept'],
+      ['label/take-1', 'outtake'],
       ['label/take-1', 'changed'],
     ],
   )

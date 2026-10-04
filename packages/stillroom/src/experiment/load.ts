@@ -473,10 +473,10 @@ function staleOf(
       continue
     }
     const said = (why: Stale['why'], says: string): void => {
-      // A read that is not kept is a problem only in a kept take, which is what a
-      // later phase builds on: a take that is not, such as a comparison, may read an older
-      // take on purpose. The page still marks the read wherever it is.
-      if (why !== 'not kept' || keptTakes.get(take.phase) === take.id) {
+      // A read of an outtake is a problem only in a kept take, which is what a later phase
+      // builds on: an outtake itself, such as a comparison, may read another outtake on
+      // purpose. The page still marks the read wherever it is.
+      if (why !== 'outtake' || keptTakes.get(take.phase) === take.id) {
         r.say('warning', where, says)
       }
       if (source.kind === 'take') stale.push({ read: source.take, input: input.name, why, says })
@@ -486,8 +486,8 @@ function staleOf(
       const kept = keptTakes.get(phase) ?? null
       if (kept !== null && kept !== id) {
         said(
-          'not kept',
-          `inputs.${input.name}: reads ${source.take}, and ${phase}'s kept take is ${kept}`,
+          'outtake',
+          `inputs.${input.name}: reads ${source.take}, an outtake: ${phase}'s kept take is ${kept}`,
         )
       }
       const kind = kinds.get(source.take)
