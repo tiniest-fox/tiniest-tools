@@ -168,10 +168,10 @@ function phaseOf(r: Reader, id: string): PhaseView {
         (a, b) => (a.created ?? '').localeCompare(b.created ?? '') || a.id.localeCompare(b.id),
       ),
   )
-  const record = file?.record ?? null
-  const marked = takes.find((t) => t.id === record)
-  if (record !== null && marked === undefined) {
-    r.say('error', r.where(id, FILES.phase), `record: no take "${record}" in this phase`)
+  const kept = file?.kept ?? null
+  const marked = takes.find((t) => t.id === kept)
+  if (kept !== null && marked === undefined) {
+    r.say('error', r.where(id, FILES.phase), `kept: no take "${kept}" in this phase`)
   }
   // What a later phase builds on has to be every row: a trial's or a labelled run's tables
   // are a cut of them, and a later phase reading one would build on a sample unawares.
@@ -179,15 +179,15 @@ function phaseOf(r: Reader, id: string): PhaseView {
     r.say(
       'error',
       r.where(id, FILES.phase),
-      `record: ${record}'s latest run is ${marked.kind}; the take of record runs in full, so run it without --${marked.kind} once the person agrees`,
+      `kept: ${kept}'s latest run is ${marked.kind}; the kept take runs in full, so run it without --${marked.kind} once the person agrees`,
     )
   }
   return {
     id,
     title: file?.title ?? id,
     purpose: file?.purpose ?? null,
-    record,
-    noRecordBecause: file?.['no-record-because'] ?? null,
+    kept,
+    noneKeptBecause: file?.['none-kept-because'] ?? null,
     takes,
   }
 }
@@ -346,7 +346,7 @@ function wordsOfTake(
     r.say(
       'warning',
       r.where(...rel, FILES.take),
-      'verdict: it has run; say how it compares with the take it came from and the take of record',
+      'verdict: it has run; say how it compares with the take it came from and the kept take',
     )
   }
   if (r.text(...rel, FILES.retiredHow) !== null) {
@@ -434,19 +434,19 @@ function cutOf(file: RunFile): string | null {
 
 /**
  * Every pipeline input that may be out of date: one from a take its phase no longer marks as
- * the take of record, one whose contents are not what the latest run read, or one from a take
+ * the kept take, one whose contents are not what the latest run read, or one from a take
  * whose latest run was not full, so that its tables hold only some of the rows. Drawn on the
- * page, and said by `check` — the first only of a take of record; nothing is re-run. A phase
- * with no take of record marks nothing as behind.
+ * page, and said by `check` — the first only of a kept take; nothing is re-run. A phase
+ * with no kept take marks nothing as behind.
  */
 function staleReads(r: Reader, phases: PhaseView[]): PhaseView[] {
-  const records = new Map(phases.map((p) => [p.id, p.record]))
+  const keptTakes = new Map(phases.map((p) => [p.id, p.kept]))
   const kinds = new Map(phases.flatMap((p) => p.takes.map((t) => [t.path, t.kind])))
   return phases.map((p) => ({
     ...p,
     takes: p.takes.map((t) => {
       const piped = r.piped.get(t.path)
-      return piped === undefined ? t : { ...t, stale: staleOf(r, t, piped, records, kinds) }
+      return piped === undefined ? t : { ...t, stale: staleOf(r, t, piped, keptTakes, kinds) }
     }),
   }))
 }
@@ -455,7 +455,7 @@ function staleOf(
   r: Reader,
   take: TakeView,
   piped: Piped,
-  records: ReadonlyMap<string, string | null>,
+  keptTakes: ReadonlyMap<string, string | null>,
   kinds: ReadonlyMap<string, RunKind | null>,
 ): Stale[] {
   const where = r.where(take.phase, take.id, FILES.pipeline)
@@ -473,21 +473,21 @@ function staleOf(
       continue
     }
     const said = (why: Stale['why'], says: string): void => {
-      // A read that is not of record is a problem only in a take of record, which is what a
+      // A read that is not kept is a problem only in a kept take, which is what a
       // later phase builds on: a take that is not, such as a comparison, may read an older
       // take on purpose. The page still marks the read wherever it is.
-      if (why !== 'not of record' || records.get(take.phase) === take.id) {
+      if (why !== 'not kept' || keptTakes.get(take.phase) === take.id) {
         r.say('warning', where, says)
       }
       if (source.kind === 'take') stale.push({ read: source.take, input: input.name, why, says })
     }
     if (source.kind === 'take') {
       const [phase = '', id = ''] = source.take.split('/')
-      const record = records.get(phase) ?? null
-      if (record !== null && record !== id) {
+      const kept = keptTakes.get(phase) ?? null
+      if (kept !== null && kept !== id) {
         said(
-          'not of record',
-          `inputs.${input.name}: reads ${source.take}, and ${phase}'s take of record is ${record}`,
+          'not kept',
+          `inputs.${input.name}: reads ${source.take}, and ${phase}'s kept take is ${kept}`,
         )
       }
       const kind = kinds.get(source.take)
@@ -616,7 +616,7 @@ function checkJoins(r: Reader, phases: readonly PhaseView[]): void {
 /**
  * The takes of one phase measure the same thing. A warning rather than an error: a phase
  * may change what it counts on purpose, but the Bench draws its takes' cards side by side and
- * marks each against the take of record, where "6 flagged" beside "53 labels" reads as a comparison.
+ * marks each against the kept take, where "6 flagged" beside "53 labels" reads as a comparison.
  */
 function checkMeasures(r: Reader, phases: readonly PhaseView[]): void {
   for (const p of phases) {

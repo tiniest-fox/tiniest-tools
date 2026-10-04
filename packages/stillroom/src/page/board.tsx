@@ -9,10 +9,10 @@ import { lastTake, stagesOf, type Tone } from './stages.ts'
  * The board: the experiment's index, as the Board round settled it
  * (`.atelier/2026-10/stillroom-board/2026-10-02-final/`). The title, the aim's first
  * paragraph, where the experiment is, then one row per stage in phase order, each with its
- * take of record's line. No takes are listed: a row opens the stage's page, which lists them.
+ * kept take's line. No takes are listed: a row opens the stage's page, which lists them.
  */
 
-/** A stage's state as a dot: filled for a take of record, dashed when there is none. */
+/** A stage's state as a dot: filled for a kept take, dashed when there is none. */
 export function Dot({ tone }: { tone: Tone }) {
   return <span className="sr-dot" data-tone={tone} aria-hidden="true" />
 }
@@ -45,7 +45,7 @@ const firstParagraph = (aim: string): string => (aim.trim().split(/\n\s*\n/)[0] 
 
 export function Board({ x }: { x: ExperimentView }) {
   const stages = stagesOf(x)
-  const done = stages.filter((s) => s.record !== null).length
+  const done = stages.filter((s) => s.kept !== null).length
   const finished = done === stages.length
   const last = lastTake(allTakes(x))
   return (
@@ -64,7 +64,7 @@ export function Board({ x }: { x: ExperimentView }) {
         {stages.length === 0 ? null : (
           <Status
             cells={[
-              // A stage is done when it has a take of record: that is the one thing that settles it.
+              // A stage is done when it has a kept take: that is the one thing that settles it.
               {
                 label: 'State',
                 value: finished ? 'Done' : 'In progress',
@@ -91,13 +91,13 @@ export function Board({ x }: { x: ExperimentView }) {
                   <Dot tone={s.tone} />
                 </span>
                 <span className="sr-stateline">
-                  <span data-quiet={s.record === null}>
+                  <span data-quiet={s.kept === null}>
                     <Marked>{s.line}</Marked>
                   </span>
                   {s.newer === null ? null : <span className="sr-muted sr-small">{s.newer}</span>}
                 </span>
                 <span className="sr-rowmeta sr-muted">
-                  {s.record === null ? null : <span>{lastTake([s.record])}</span>}
+                  {s.kept === null ? null : <span>{lastTake([s.kept])}</span>}
                   <span
                     className="sr-takecount"
                     data-none={s.p.takes.length === 0}

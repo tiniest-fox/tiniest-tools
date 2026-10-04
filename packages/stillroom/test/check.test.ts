@@ -14,7 +14,7 @@ const check = (files: Record<string, string>) => {
 it('reads the sample experiment with nothing to say but the empty phase', () => {
   const { view, problems } = check(EXPERIMENT)
   assert.deepEqual(problems, [])
-  assert.equal(view.phases.at(0)?.record, 'take-1')
+  assert.equal(view.phases.at(0)?.kept, 'take-1')
   assert.equal(view.phases.at(0)?.takes.at(0)?.exhibits.at(0)?.format, 'csv')
   assert.equal(view.phases.at(0)?.takes.at(0)?.lenses['stories.csv']?.at(0)?.sort?.dir, 'desc')
 })
@@ -22,7 +22,7 @@ it('reads the sample experiment with nothing to say but the empty phase', () => 
 it('names every problem by file, and keeps reading past each', () => {
   const { view, problems } = check({
     ...EXPERIMENT,
-    'mite/label/phase.yaml': 'title: Label\nrecord: take-9\nextra: 1\n',
+    'mite/label/phase.yaml': 'title: Label\nkept: take-9\nextra: 1\n',
     'mite/label/take-1/take.yaml': 'reads: [score/none]\n',
     'mite/label/take-1/notes.md': '',
     'mite/label/take-1/lenses.yaml':
@@ -42,8 +42,25 @@ it('names every problem by file, and keeps reading past each', () => {
   has(/^error mite\/label\/take-1\/take.yaml reads: no take "score\/none"/)
   has(/^error mite\/label\/take-1\/lenses.yaml .*compares against a value/)
   has(/^error mite\/glossary.yaml "Story" is claimed/)
-  // The phase file failed, so its record is not read; the notes beside it still are.
+  // The phase file failed, so its kept take is not read; the notes beside it still are.
   assert.equal(view.phases.at(0)?.takes.at(0)?.notes, '')
+})
+
+it('refuses phase.yaml’s renamed record and no-record-because, naming the key each became', () => {
+  const said = (phase: string): string[] =>
+    check({ ...EXPERIMENT, 'mite/label/phase.yaml': phase }).problems.map(
+      (p) => `${p.where ?? ''} ${p.message}`,
+    )
+  assert.ok(
+    said('title: Label\nrecord: take-1\n').some((s) =>
+      /^mite\/label\/phase.yaml .*renamed: the kept take is `kept`/.test(s),
+    ),
+  )
+  assert.ok(
+    said('title: Label\nno-record-because: a test\n').some((s) =>
+      /^mite\/label\/phase.yaml .*renamed: the reason none is kept is `none-kept-because`/.test(s),
+    ),
+  )
 })
 
 it('warns about a lens naming a column its exhibit lacks, and an exhibit the run did not file', () => {
@@ -128,7 +145,7 @@ steps:
 `,
 }
 
-it('derives a pipeline take’s reads, and warns when what it read is not of record or has changed', async () => {
+it('derives a pipeline take’s reads, and warns when what it read is not kept or has changed', async () => {
   const root = repoWith(PIPED)
   const dir = path.join(root, '.experiments/mite')
   const at = { experiment: 'mite', phase: 'score', take: 'take-1' }
@@ -141,18 +158,18 @@ it('derives a pipeline take’s reads, and warns when what it read is not of rec
   fs.appendFileSync(path.join(dir, 'label/take-1/exhibits/stories.csv'), 'rest,0,\n')
   fs.mkdirSync(path.join(dir, 'label/take-2'))
   fs.writeFileSync(path.join(dir, 'label/take-2/take.yaml'), 'intent: label them again\n')
-  fs.writeFileSync(path.join(dir, 'label/phase.yaml'), 'title: Label stories\nrecord: take-2\n')
+  fs.writeFileSync(path.join(dir, 'label/phase.yaml'), 'title: Label stories\nkept: take-2\n')
   const changed = [
     'warning',
     'mite/score/take-1/pipeline.yaml',
     'inputs.stories: label/take-1/stories.csv changed after run 1 read it',
   ]
-  // score/take-1 is not score's take of record, so reading an old take is its own business.
+  // score/take-1 is not score's kept take, so reading an old take is its own business.
   assert.deepEqual(
     checkExperiment(dir, 'mite').problems.map((p) => [p.level, p.where, p.message]),
     [changed],
   )
-  fs.writeFileSync(path.join(dir, 'score/phase.yaml'), 'title: Score\nrecord: take-1\n')
+  fs.writeFileSync(path.join(dir, 'score/phase.yaml'), 'title: Score\nkept: take-1\n')
   const { problems } = checkExperiment(dir, 'mite')
   assert.deepEqual(
     problems.map((p) => [p.level, p.where, p.message]),
@@ -160,7 +177,7 @@ it('derives a pipeline take’s reads, and warns when what it read is not of rec
       [
         'warning',
         'mite/score/take-1/pipeline.yaml',
-        "inputs.stories: reads label/take-1, and label's take of record is take-2",
+        "inputs.stories: reads label/take-1, and label's kept take is take-2",
       ],
       [
         'warning',
@@ -172,7 +189,7 @@ it('derives a pipeline take’s reads, and warns when what it read is not of rec
   assert.deepEqual(
     take()?.stale.map((s) => [s.read, s.why]),
     [
-      ['label/take-1', 'not of record'],
+      ['label/take-1', 'not kept'],
       ['label/take-1', 'changed'],
     ],
   )
@@ -337,7 +354,7 @@ const run = (n: number, kind: string): string =>
     signal: null,
   })
 
-it('refuses a take of record whose latest run was cut, and warns about reading one', () => {
+it('refuses a kept take whose latest run was cut, and warns about reading one', () => {
   const { problems, view } = check({
     ...PIPED,
     'mite/label/take-1/runs/2/run.json': run(2, 'labelled'),
@@ -348,7 +365,7 @@ it('refuses a take of record whose latest run was cut, and warns about reading o
       [
         'error',
         'mite/label/phase.yaml',
-        "record: take-1's latest run is labelled; the take of record runs in full, so run it without --labelled once the person agrees",
+        "kept: take-1's latest run is labelled; the kept take runs in full, so run it without --labelled once the person agrees",
       ],
       [
         'warning',
@@ -376,7 +393,7 @@ it('refuses a take of record whose latest run was cut, and warns about reading o
 it('says where a YAML file stopped parsing', () => {
   const { problems } = check({
     ...PIPED,
-    'mite/label/phase.yaml': 'title: Label\nrecord: [take-1\n',
+    'mite/label/phase.yaml': 'title: Label\nkept: [take-1\n',
     'mite/score/take-1/pipeline.yaml': 'steps:\n  - a: 1\n   b: 2\n',
   })
   assert.deepEqual(
@@ -405,8 +422,8 @@ it('warns about a retired note.md, and a take with no intent or, once run, no ve
 })
 
 it('warns about gold keys no joined row has and labels the answer never takes, except on a trial', () => {
-  // Not the take of record, which a trial cannot be.
-  const phase = { 'mite/label/phase.yaml': 'title: Label stories\nno-record-because: a test\n' }
+  // Not the kept take, which a trial cannot be.
+  const phase = { 'mite/label/phase.yaml': 'title: Label stories\nnone-kept-because: a test\n' }
   const joined = (stories: string, take = {}): string[] =>
     check({ ...GOLD, 'mite/label/take-1/exhibits/stories.csv': stories, ...take }).problems.map(
       (p) => p.message,

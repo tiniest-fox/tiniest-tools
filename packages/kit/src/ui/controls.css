@@ -116,6 +116,19 @@
   background: var(--tf-color-sunk);
   border-radius: var(--tf-radius-field);
 }
+/* The caption's outcome hues, as a wash with its text over it. */
+.tf-tab-count[data-tone='ok'] {
+  color: var(--tf-color-open-text);
+  background: var(--tf-color-open-tint);
+}
+.tf-tab-count[data-tone='bad'] {
+  color: var(--tf-color-breaking-text);
+  background: var(--tf-color-breaking-tint);
+}
+.tf-tab-count[data-tone='warn'] {
+  color: var(--tf-color-warn-text);
+  background: var(--tf-color-warn-tint);
+}
 
 /* ── the chip strip ──────────────────────────────────────────────────────────── */
 

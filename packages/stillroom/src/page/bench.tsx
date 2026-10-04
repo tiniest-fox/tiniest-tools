@@ -17,7 +17,7 @@ import {
   measureBar,
   measureShare,
   measureText,
-  noRecordText,
+  noneKeptText,
   shareText,
   stagesOf,
   type Stage,
@@ -33,7 +33,7 @@ import {
  * sidebar do, so the rail, the band and the tabs stay put.
  */
 
-/** What a phase's tab opens: its take of record, else its newest take, else the phase alone. */
+/** What a phase's tab opens: its kept take, else its newest take, else the phase alone. */
 const phaseHref = (s: Stage): string => {
   const first = ledgerOf(s).at(0)
   return hrefOf({
@@ -56,13 +56,13 @@ function MeasureBar({ v }: { v: number }) {
  * The phase rail, as the phase-rail round settled it
  * (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`): each phase a fixed 240px tab
  * of three lines, laid out like a take card, so the rail reads as the experiment's summary.
- * The step and title, then the take of record's measure name, then its measure as the card
+ * The step and title, then the kept take's measure name, then its measure as the card
  * writes it. The name is said once here, so the cards below leave it out. The purpose is the
  * tooltip. Tabs never shrink: the rail scrolls sideways inside itself, and the open tab is
  * sticky at both edges and scrolled into view, so it never leaves the window.
  */
 function PhaseTab({ s, open, tip }: { s: Stage; open: boolean; tip: TipAnchor }) {
-  const m = s.record?.measure ?? null
+  const m = s.kept?.measure ?? null
   const share = m === null ? null : measureShare(m)
   const bar = m === null ? null : measureBar(m)
   return (
@@ -74,8 +74,8 @@ function PhaseTab({ s, open, tip }: { s: Stage; open: boolean; tip: TipAnchor })
       {/* Blank rather than absent, so every tab is one height and its lines sit level. */}
       <span className="sr-phasename">{m === null ? '\u00a0' : m.label}</span>
       <span className="sr-phasemeasure">
-        {s.record === null ? (
-          <span className="sr-phasenone">{noRecordText(s)}</span>
+        {s.kept === null ? (
+          <span className="sr-phasenone">{noneKeptText(s)}</span>
         ) : m === null ? null : (
           <>
             <span className="sr-mono sr-phasevalue">{measureText(m, true)}</span>
@@ -86,6 +86,29 @@ function PhaseTab({ s, open, tip }: { s: Stage; open: boolean; tip: TipAnchor })
       </span>
     </a>
   )
+}
+
+/**
+ * A phase's purpose, then which run its kept take stands on, so a phase whose kept take
+ * is only a trial reads as one without opening it.
+ */
+function phaseTipOf(s: Stage): TipContent {
+  const r = s.kept
+  return {
+    title: s.p.title,
+    body: (
+      <span className="sr-cardtip">
+        {s.p.purpose === null ? null : <span>{s.p.purpose}</span>}
+        <span className="sr-mono sr-muted">
+          {r === null
+            ? 'no kept take'
+            : r.kind === null
+              ? `kept take ${r.id}, not run`
+              : `kept take ${r.id}, ${r.kind} run${r.cut === null ? '' : ` on ${r.cut}`}`}
+        </span>
+      </span>
+    ),
+  }
 }
 
 function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView }) {
@@ -104,10 +127,7 @@ function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView
           key={s.p.id}
           s={s}
           open={s.p.id === open.id}
-          tip={anchor(
-            s.p.id,
-            s.p.purpose === null ? null : { title: s.p.title, body: s.p.purpose },
-          )}
+          tip={anchor(s.p.id, phaseTipOf(s))}
         />
       ))}
       {tooltip}
@@ -128,20 +148,20 @@ function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView
 
 function TakeCard({
   t,
-  record,
+  kept,
   open,
   tip,
 }: {
   t: TakeView
-  /** The phase's take of record, which every other card's delta is against. */
-  record: TakeView | null
+  /** The phase's kept take, which every other card's delta is against. */
+  kept: TakeView | null
   open: boolean
   tip: TipAnchor
 }) {
   const m = t.measure
   const share = m === null ? null : measureShare(m)
   const bar = m === null ? null : measureBar(m)
-  const delta = t === record || record === null ? null : deltaOf(m, record.measure)
+  const delta = t === kept || kept === null ? null : deltaOf(m, kept.measure)
   const tone =
     delta === null || !delta.better || delta.sign === 0
       ? 'sr-muted'
@@ -157,7 +177,7 @@ function TakeCard({
     >
       <span className="sr-cardhead">
         <span className="sr-mono sr-cardid">{t.id}</span>
-        {t === record ? <span className="sr-recorddot">●</span> : null}
+        {t === kept ? <span className="sr-keptdot">●</span> : null}
         <RunWord t={t} />
         <span className="sr-cardwhen">{shortDate(t.created)}</span>
       </span>
@@ -180,16 +200,25 @@ function TakeCard({
  */
 const tipText = (md: string): string => md.replaceAll(/[*`]+/g, '').replaceAll(/\s+/g, ' ').trim()
 
-/** What a card leaves out: intent, then verdict, and the full measure where the card cut it. */
-function tipOf(t: TakeView, record: boolean): TipContent {
+/**
+ * What a card leaves out: intent, then verdict, the latest run's kind, and the full measure where
+ * the card cut it.
+ */
+function tipOf(t: TakeView, kept: boolean): TipContent {
   const m = t.measure
   const cut = m !== null && measureText(m) !== measureText(m, true)
   return {
-    title: `${t.id}${record ? ' · take of record' : ''}`,
+    title: `${t.id}${kept ? ' · kept take' : ''}`,
     body: (
       <span className="sr-cardtip">
         <span>{t.intent === null ? 'No intent written.' : tipText(t.intent)}</span>
         {t.verdict === null ? null : <span className="sr-muted">{tipText(t.verdict)}</span>}
+        {/* The card leaves the kind out for room, so a trial's measure is said here. */}
+        {t.kind === null ? null : (
+          <span className="sr-mono sr-muted">
+            {t.cut === null ? `${t.kind} run` : `${t.kind} run on ${t.cut}`}
+          </span>
+        )}
         {m === null || !cut ? null : (
           <span className="sr-mono sr-muted">
             {measureText(m)} {m.label}
@@ -221,9 +250,9 @@ function TakeCards({ s, open }: { s: Stage; open: TakeView | null }) {
         <TakeCard
           key={t.id}
           t={t}
-          record={s.record}
+          kept={s.kept}
           open={t.path === open?.path}
-          tip={anchor(t.path, tipOf(t, t === s.record))}
+          tip={anchor(t.path, tipOf(t, t === s.kept))}
         />
       ))}
       {tooltip}

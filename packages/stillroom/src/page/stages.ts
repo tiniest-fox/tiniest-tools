@@ -5,25 +5,25 @@ import {
   type PhaseView,
   type TakeView,
 } from '../experiment/model.ts'
-import { defaultTake, recordOf, shortDate, takeAt } from './lookups.ts'
+import { defaultTake, keptOf, shortDate, takeAt } from './lookups.ts'
 
 /*
- * What the Board and a stage's page say about a phase: its state, read from its take of
- * record, and a take's one line. The page calls a phase a stage, as the Board round did.
+ * What the Board and a stage's page say about a phase: its state, read from its kept
+ * take, and a take's one line. The page calls a phase a stage, as the Board round did.
  */
 
-/** How a stage's dot is drawn: its take of record, or why there is none to read. */
-export type Tone = 'record' | 'unrun' | 'empty'
+/** How a stage's dot is drawn: its kept take, or why there is none to read. */
+export type Tone = 'kept' | 'unrun' | 'empty'
 
 export interface Stage {
   readonly p: PhaseView
   /** Its place, from 1. */
   readonly no: number
-  readonly record: TakeView | null
+  readonly kept: TakeView | null
   readonly tone: Tone
-  /** One line of state: the take of record's, or why there is none. */
+  /** One line of state: the kept take's, or why there is none. */
   readonly line: string
-  /** Work newer than the take of record, such as "1 newer take, 1 not finished". */
+  /** Work newer than the kept take, such as "1 newer take, 1 not finished". */
   readonly newer: string | null
 }
 
@@ -39,33 +39,33 @@ export const lineOf = (t: TakeView): string =>
   t.verdict ?? t.intent ?? (statusOf(t) === 'not run' ? 'Not run yet.' : t.id)
 
 function stageOf(p: PhaseView, i: number): Stage {
-  const record = recordOf(p) ?? null
+  const kept = keptOf(p) ?? null
   const after =
-    record === null
+    kept === null
       ? p.takes
-      : p.takes.filter((t) => t !== record && (t.created ?? '') > (record.created ?? ''))
+      : p.takes.filter((t) => t !== kept && (t.created ?? '') > (kept.created ?? ''))
   const unfinished = open(after)
-  // With no record there is nothing to be newer than, so only unfinished work earns a line.
+  // With no kept take there is nothing to be newer than, so only unfinished work earns a line.
   const newer =
-    record === null
+    kept === null
       ? unfinished > 0
         ? `${unfinished} not finished`
         : null
       : after.length > 0
         ? `${after.length} newer ${after.length === 1 ? 'take' : 'takes'}${unfinished > 0 ? `, ${unfinished} not finished` : ''}`
         : null
-  if (record !== null) return { p, no: i + 1, record, tone: 'record', line: lineOf(record), newer }
+  if (kept !== null) return { p, no: i + 1, kept, tone: 'kept', line: lineOf(kept), newer }
   const empty = p.takes.length === 0
   return {
     p,
     no: i + 1,
-    record,
+    kept,
     tone: empty ? 'empty' : 'unrun',
     line: empty
       ? 'Nothing run yet.'
-      : p.noRecordBecause === null
-        ? 'No take of record yet.'
-        : `No take of record: ${p.noRecordBecause}`,
+      : p.noneKeptBecause === null
+        ? 'No kept take yet.'
+        : `No kept take: ${p.noneKeptBecause}`,
     newer,
   }
 }
@@ -78,10 +78,10 @@ export function lastTake(takes: readonly TakeView[]): string | null {
   return t === undefined ? null : shortDate(t.created)
 }
 
-/** A stage's takes as its page lists them: the take of record first, then newest first. */
+/** A stage's takes as its page lists them: the kept take first, then newest first. */
 export function ledgerOf(s: Stage): TakeView[] {
   const newest = newestFirst(s.p.takes)
-  return s.record === null ? newest : [s.record, ...newest.filter((t) => t !== s.record)]
+  return s.kept === null ? newest : [s.kept, ...newest.filter((t) => t !== s.kept)]
 }
 
 /** "3 · 1 failed, 1 open": how many takes, and how many need a look. */
@@ -157,10 +157,10 @@ export function deltaOf(m: Measure | null, base: Measure | null): Delta | null {
   }
 }
 
-/** What a phase tab says where a take of record's measure would be: "1 take, none of record". */
-export const noRecordText = (s: Stage): string => {
+/** What a phase tab says where a kept take's measure would be: "1 take, none kept". */
+export const noneKeptText = (s: Stage): string => {
   const n = s.p.takes.length
-  return n === 0 ? 'nothing run' : `${n} ${n === 1 ? 'take' : 'takes'}, none of record`
+  return n === 0 ? 'nothing run' : `${n} ${n === 1 ? 'take' : 'takes'}, none kept`
 }
 
 /** A phase's takes as its card band draws them: oldest on the left, newest on the right. */

@@ -73,12 +73,19 @@ export function LogTab({
               <>
                 #{r.n}
                 <span className="sr-muted"> {shortDate(r.started)}</span>
-                {ended(r) ? null : <span className="sr-bad"> {exitOf(r)}</span>}
               </>
             ),
+            // The kind, in the outcome's hue: the exit itself is in the tooltip and caption.
+            count: r.kind,
+            tone: r.finished === null ? 'warn' : ended(r) ? 'ok' : 'bad',
             tip: anchor(String(r.n), {
               title: `run ${r.n}`,
-              body: [r.commit?.slice(0, 7) ?? 'no commit', duration(r), exitOf(r)].join(' · '),
+              body: [
+                r.cut === null ? `${r.kind} run` : `${r.kind} run on ${r.cut}`,
+                r.commit?.slice(0, 7) ?? 'no commit',
+                duration(r),
+                exitOf(r),
+              ].join(' · '),
             }),
           }),
         )}
@@ -87,6 +94,7 @@ export function LogTab({
       <CaptionBar
         command={run.command}
         facts={[
+          { text: run.cut === null ? run.kind : `${run.kind} · ${run.cut}` },
           { text: run.commit?.slice(0, 7) ?? 'no commit' },
           { text: shortDate(run.started), title: run.started },
           { text: duration(run) },

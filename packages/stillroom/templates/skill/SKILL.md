@@ -13,8 +13,8 @@ rows, and re-running only what changed. It keeps every output with how it was ma
 one page: what the experiment is for, every attempt in every phase, what each found, and
 every row of every CSV or JSONL output, through views you prepared.
 
-The page is **read-only for the person**. Every change — a new take, a verdict, the take of
-record — goes through you. The code is yours and arbitrary; the page draws only what you
+The page is **read-only for the person**. Every change — a new take, a verdict, the kept
+take — goes through you. The code is yours and arbitrary; the page draws only what you
 filed, never code written for it.
 
 ## Words
@@ -31,9 +31,9 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | trial | a run on a small sample of the pipeline's `rows` table, to see that the code works: `stillroom run <take> --trial` |
 | labelled | a run on only the rows of the `rows` table that the take's gold set labels, both splits, to see how well the take scores: `stillroom run <take> --labelled` |
 | full | a run on every row, and the default. Only once the person says so |
-| take of record | the take, with a full latest run, that a later phase reads. You mark it |
+| kept take | the take, with a full latest run, that a later phase reads. You mark it |
 | intent | what a take tries, in one sentence, compared with the take it came from, in its `take.yaml`. A take's only descriptive text besides its verdict. Written when the take is made, before it runs |
-| verdict | what a take's latest run showed, in a line, in its `take.yaml`: how it compares with the take it was copied from and with the take of record. Rewritten after each run |
+| verdict | what a take's latest run showed, in a line, in its `take.yaml`: how it compares with the take it was copied from and with the kept take. Rewritten after each run |
 | notes | a take's running notes, in `notes.md`: anything longer than a line. Only ever added to |
 | pipeline | a take's `pipeline.yaml`: the tables it reads, then the steps that make its exhibits |
 | step | one entry in a pipeline: `script` (a table at once), `map` (row by row) or `call` (one request per row). Each writes one table |
@@ -58,7 +58,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
     aim.md                # what the experiment is for
     glossary.yaml         # the experiment's words
     <phase>/
-      phase.yaml          # title, purpose, record | no-record-because
+      phase.yaml          # title, purpose, kept | none-kept-because
       <take>/
         take.yaml         # created, from, intent, verdict, measure
         pipeline.yaml     # inputs, then steps
@@ -90,8 +90,8 @@ phases: [cluster, label, score]     # in reading order; a folder not listed is n
 # <phase>/phase.yaml
 title: Cluster headlines into stories
 purpose: one story per event, so counts are per story     # optional, one line
-record: take-3                       # the take of record, once there is one
-# no-record-because: each take answered its own question   # instead of record, when none will be
+kept: take-3                         # the kept take, once there is one
+# none-kept-because: each take answered its own question   # instead of kept, when none will be
 ```
 
 ```yaml
@@ -119,9 +119,9 @@ A measure's `kind` says what its number is, and the page draws each kind its own
 
 A measure is never a cost: tokens, money and time are what a run spent, not what a take
 measures, and the call log already shows them. Give every take in a phase the same measure
-label and kind: the Bench names the measure once, on the phase's tab, from the take of record,
-and shows the phase's takes as cards side by side under it, each marked against the take of
-record, and `stillroom check` warns when they differ. A take's intent and verdict
+label and kind: the Bench names the measure once, on the phase's tab, from the kept take,
+and shows the phase's takes as cards side by side under it, each marked against the kept
+take, and `stillroom check` warns when they differ. A take's intent and verdict
 are shown when the person points at its card, which is how they compare the takes of a
 phase: say in the verdict what a reader of the cards needs, and put the rest in `notes.md`.
 `label` and `changed` are retired from `take.yaml`, and so is a measure's `type`; `check`
@@ -162,10 +162,10 @@ steps:
     cache: never                               # only for a step that reads something undeclared
 ```
 
-- **An input names one exact take**, never "the phase's take of record", so a run always
+- **An input names one exact take**, never "the phase's kept take", so a run always
   reads what it says it read. The page marks the read when that take is no longer its
-  phase's take of record or its contents changed after your latest run read them. `check`
-  warns about the second always, and about the first only in a take of record, because a
+  phase's kept take or its contents changed after your latest run read them. `check`
+  warns about the second always, and about the first only in a kept take, because a
   take that is not one, such as a comparison, may read an older take on purpose. Nothing
   re-runs on its own: copy the take forward and point it at the new one.
 - **Every table has its own name, and a cut keeps it.** `rows` names an input or a table a
@@ -393,7 +393,7 @@ joins:
 
 On a joined table the page stripes every labelled row by split, filters by Tuning,
 Hold-out and Unlabelled, and, with an `answer`, by Disagrees, where the answer and the label
-differ as text. Name the gold take, never "the take of record": a join stays on the labels
+differ as text. Name the gold take, never "the kept take": a join stays on the labels
 it was compared with. A labelled run covers both splits: choose with the tuning split, and
 report the hold-out separately in the verdict.
 
@@ -488,11 +488,11 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
   that queries a database, or calls an API from a script, without it reuses its first answer
   on every later run. A `call` step needs it only when its answer can change; then set the
   request file's `cache` too.
-- **Mark the take of record** in `phase.yaml` once a take whose latest run is full is the one
-  later phases build on, and point the next phase's inputs at it. `check` refuses a take of
-  record whose latest run is a trial or labelled, and warns about any take reading one. Nothing orders or re-runs phases
-  for you; the record of what was read is the point. When `check` says an input is not of
-  record or has changed, start a new take that reads the current one.
+- **Mark the kept take** in `phase.yaml` once a take whose latest run is full is the one
+  later phases build on, and point the next phase's inputs at it. `check` refuses a kept
+  take whose latest run is a trial or labelled, and warns about any take reading one. Nothing orders or re-runs phases
+  for you; the record of what was read is the point. When `check` says an input is not
+  kept or has changed, start a new take that reads the current one.
 - **Send model and API calls with a `call` step**, never with `fetch` in a script: it
   retries, caches, logs every call and keeps secrets out of what it writes. When a call
   cannot be one, log it as a call log yourself, with at least its input, output, model and

@@ -455,7 +455,7 @@ body {
 .sr-right {
   text-align: right;
 }
-.sr-takerow[data-record='true'] {
+.sr-takerow[data-kept='true'] {
   background: color-mix(in srgb, var(--tf-color-accent) 5%, var(--tf-color-ground));
 }
 .sr-takerow[data-above='true'] {
@@ -467,7 +467,7 @@ body {
   border-radius: 50%;
   border: 1px solid var(--tf-color-rule-strong);
 }
-.sr-takedot[data-record='true'] {
+.sr-takedot[data-kept='true'] {
   background: var(--tf-color-accent);
   border: 0;
 }
@@ -488,7 +488,7 @@ body {
 .sr-marks .sr-mono {
   font-size: 11px;
 }
-.sr-ofrecord,
+.sr-kept,
 .sr-runword {
   font-size: 10.5px;
   font-weight: 600;
@@ -536,7 +536,7 @@ body {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.sr-measure [data-record='true'] {
+.sr-measure [data-kept='true'] {
   font-weight: 600;
 }
 .sr-measure .sr-muted {
@@ -805,7 +805,7 @@ body {
   display: grid;
   gap: 4px;
 }
-.sr-recorddot {
+.sr-keptdot {
   color: var(--tf-color-accent-text);
 }
 .sr-takesempty {

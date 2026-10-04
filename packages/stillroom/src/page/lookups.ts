@@ -12,16 +12,15 @@ export const takeAt = (x: ExperimentView, path: string): TakeView | undefined =>
 export const phaseNo = (x: ExperimentView, phase: string): number =>
   x.phases.findIndex((p) => p.id === phase) + 1
 
-export const recordOf = (p: PhaseView): TakeView | undefined =>
-  p.takes.find((t) => t.id === p.record)
+export const keptOf = (p: PhaseView): TakeView | undefined => p.takes.find((t) => t.id === p.kept)
 
 export const readBy = (x: ExperimentView, take: TakeView): TakeView[] =>
   allTakes(x).filter((t) => t.reads.includes(take.path))
 
-/** What the bench opens on: the newest take of record that filed something, else the newest take. */
+/** What the bench opens on: the newest kept take that filed something, else the newest take. */
 export function defaultTake(x: ExperimentView): TakeView | undefined {
-  const records = x.phases.map(recordOf).filter((t): t is TakeView => t !== undefined)
-  return records.findLast((t) => t.exhibits.length > 0) ?? records.at(-1) ?? allTakes(x).at(-1)
+  const keptTakes = x.phases.map(keptOf).filter((t): t is TakeView => t !== undefined)
+  return keptTakes.findLast((t) => t.exhibits.length > 0) ?? keptTakes.at(-1) ?? allTakes(x).at(-1)
 }
 
 const two = (n: number): string => String(n).padStart(2, '0')

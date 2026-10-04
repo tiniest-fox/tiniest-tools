@@ -23,6 +23,8 @@ export interface TabItem {
   readonly badge?: string
   /** After the label, muted. */
   readonly count?: ReactNode
+  /** Colours the count's box with an outcome's hue rather than the muted wash. */
+  readonly tone?: 'ok' | 'bad' | 'warn'
   /** Draws a dot after the label; the text is what it means, for its title and a reader. */
   readonly dot?: string
   /** The tab's hover title. */
@@ -103,7 +105,11 @@ export function TabStrip({ items, selected, onSelect, label, className, controls
             <span className={t.mono === true ? 'tf-tab-name tf-mono' : 'tf-tab-name'}>
               {t.label}
             </span>
-            {t.count === undefined ? null : <span className="tf-tab-count">{t.count}</span>}
+            {t.count === undefined ? null : (
+              <span className="tf-tab-count" data-tone={t.tone}>
+                {t.count}
+              </span>
+            )}
             {t.dot === undefined ? null : (
               <span className="tf-dot" role="img" aria-label={t.dot} title={t.dot} />
             )}

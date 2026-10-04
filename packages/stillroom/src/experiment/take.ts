@@ -87,7 +87,7 @@ function takeYaml(at: TakeAddress, from: string | null, now: Date): string {
     ...(from === null ? [] : [`from: ${from}`]),
     `# reads come from ${FILES.pipeline}, and the run kind from \`stillroom run\``,
     '# intent: what this take tries, compared with the take it came from, in a sentence; write it now, before it runs',
-    '# verdict: once it has run, how it compares with the take it came from and the take of record',
+    '# verdict: once it has run, how it compares with the take it came from and the kept take',
     '# measure: {label: flagged, kind: pass, value: 6, of: 128}   # kind: yield, pass, labels or score',
     '',
   ].join('\n')

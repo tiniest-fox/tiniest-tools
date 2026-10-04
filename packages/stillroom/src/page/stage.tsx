@@ -8,7 +8,7 @@ import { lastTake, ledgerOf, measureText, takesTally, type Stage } from './stage
 
 /*
  * A stage's page: its ledger of takes, as the stage round settled it
- * (`.atelier/2026-10/stillroom-stage/2026-10-02-final/`). The take of record is pinned
+ * (`.atelier/2026-10/stillroom-stage/2026-10-02-final/`). The kept take is pinned
  * first, then the rest newest first, so takes compare down a column; every row opens the
  * Bench. The way back is the crumb, the previous and next stage beside it, and the
  * neighbours by name at the foot, where reading a stage to its end leaves you.
@@ -99,13 +99,13 @@ export function KindChip({ t }: { t: TakeView }) {
 
 function Row({
   t,
-  record,
+  kept,
   measure,
   columns,
   above,
 }: {
   t: TakeView
-  record: boolean
+  kept: boolean
   measure: boolean
   columns: string
   /** Pinned above other takes, so ruled off from them. */
@@ -115,20 +115,20 @@ function Row({
     <li>
       <a
         className="sr-row sr-takerow"
-        data-record={record}
+        data-kept={kept}
         data-above={above}
         style={{ gridTemplateColumns: columns }}
         href={hrefOf({ screen: 'bench', take: t.path, phase: null })}
         title="Open in Bench"
       >
         <span className="sr-dotcell">
-          <span className="sr-takedot" data-record={record} aria-hidden="true" />
+          <span className="sr-takedot" data-kept={kept} aria-hidden="true" />
         </span>
         {/* A take's name is its id now that it has no label; its intent is the next column. */}
         <span className="sr-takename">
           <span className="sr-rowtitle sr-mono">{t.id}</span>
           <span className="sr-marks">
-            {record ? <span className="sr-ofrecord">of record</span> : null}
+            {kept ? <span className="sr-kept">kept</span> : null}
             <KindChip t={t} />
             <RunWord t={t} />
           </span>
@@ -152,7 +152,7 @@ function Row({
               <Marked>{t.verdict}</Marked>
             </span>
           )}
-          {record ? (
+          {kept ? (
             <span className="sr-benchlink">
               Open in Bench <Icon name="next" size={12} />
             </span>
@@ -160,7 +160,7 @@ function Row({
         </span>
         {measure ? (
           <span className="sr-measure">
-            <span data-record={record}>{t.measure === null ? '—' : measureText(t.measure)}</span>
+            <span data-kept={kept}>{t.measure === null ? '—' : measureText(t.measure)}</span>
             {t.measure === null ? null : <span className="sr-muted">{t.measure.label}</span>}
           </span>
         ) : null}
@@ -184,7 +184,7 @@ export function StagePage({ stages, at }: { stages: readonly Stage[]; at: number
   // A column only for what some take filed: without it, a column of dashes says nothing.
   const measure = p.takes.some((t) => t.measure !== null)
   const columns = `14px minmax(0, 12rem) minmax(0, 1fr) minmax(0, 1fr) ${measure ? '72px ' : ''}84px`
-  const state = p.takes.length === 0 ? 'Nothing run' : s.record === null ? 'No record' : 'Done'
+  const state = p.takes.length === 0 ? 'Nothing run' : s.kept === null ? 'None kept' : 'Done'
   return (
     <main className="sr-page">
       <Crumb {...around} />
@@ -211,7 +211,7 @@ export function StagePage({ stages, at }: { stages: readonly Stage[]; at: number
               accent: state !== 'Done',
             },
             { label: 'Takes', value: takesTally(p.takes) },
-            { label: 'Of record', value: s.record?.id ?? '—' },
+            { label: 'Kept', value: s.kept?.id ?? '—' },
             { label: 'Last take', value: lastTake(p.takes) ?? '—' },
           ]}
         />
@@ -220,14 +220,14 @@ export function StagePage({ stages, at }: { stages: readonly Stage[]; at: number
         <div className="sr-sectionhead">
           <span className="sr-over">Takes</span>
           <span className="sr-muted">
-            {s.record === null ? 'newest first' : 'take of record first, then newest first'}
+            {s.kept === null ? 'newest first' : 'kept take first, then newest first'}
           </span>
         </div>
-        {rows.length === 0 || s.record === null ? (
+        {rows.length === 0 || s.kept === null ? (
           <div className="sr-empty">
             {rows.length === 0
               ? 'Nothing run yet. A take filed under this stage appears here.'
-              : `No take of record${p.noRecordBecause === null ? ' yet.' : `: ${p.noRecordBecause}`}`}
+              : `No kept take${p.noneKeptBecause === null ? ' yet.' : `: ${p.noneKeptBecause}`}`}
           </div>
         ) : null}
         {rows.length === 0 ? null : (
@@ -248,10 +248,10 @@ export function StagePage({ stages, at }: { stages: readonly Stage[]; at: number
               <Row
                 key={t.id}
                 t={t}
-                record={t === s.record}
+                kept={t === s.kept}
                 measure={measure}
                 columns={columns}
-                above={t === s.record && rows.length > 1}
+                above={t === s.kept && rows.length > 1}
               />
             ))}
           </ol>

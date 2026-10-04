@@ -7,7 +7,7 @@ import {
   benchOf,
   deltaOf,
   measureText,
-  noRecordText,
+  noneKeptText,
   stagesOf,
 } from '../src/page/stages.ts'
 
@@ -48,10 +48,10 @@ function take(
 function phaseOf(
   id: string,
   takes: TakeView[],
-  record: string | null,
+  kept: string | null,
   because: string | null = null,
 ): PhaseView {
-  return { id, title: id, purpose: null, record, noRecordBecause: because, takes }
+  return { id, title: id, purpose: null, kept, noneKeptBecause: because, takes }
 }
 
 function experiment(phases: PhaseView[]): ExperimentView {
@@ -108,7 +108,7 @@ describe('deltaOf', () => {
 })
 
 describe('bandOf', () => {
-  it('lists a phase’s takes oldest first, whichever is of record', () => {
+  it('lists a phase’s takes oldest first, whichever is of kept', () => {
     const p = phaseOf(
       'judge',
       [
@@ -127,8 +127,8 @@ describe('bandOf', () => {
   })
 })
 
-describe('noRecordText', () => {
-  it('says how many takes a phase with none of record holds, or that nothing ran', () => {
+describe('noneKeptText', () => {
+  it('says how many takes a phase with none kept holds, or that nothing ran', () => {
     const [none, one, two] = stagesOf(
       experiment([
         phaseOf('hand-off', [], null),
@@ -141,9 +141,9 @@ describe('noRecordText', () => {
       ]),
     )
     assert.ok(none && one && two)
-    assert.equal(noRecordText(none), 'nothing run')
-    assert.equal(noRecordText(one), '1 take, none of record')
-    assert.equal(noRecordText(two), '2 takes, none of record')
+    assert.equal(noneKeptText(none), 'nothing run')
+    assert.equal(noneKeptText(one), '1 take, none kept')
+    assert.equal(noneKeptText(two), '2 takes, none kept')
   })
 })
 
@@ -163,7 +163,7 @@ describe('benchOf', () => {
     assert.deepEqual(benchOf(x, null, 'compare'), { phase: empty, take: null })
   })
 
-  it('opens a phase alone at its first row: the take of record', () => {
+  it('opens a phase alone at its first row: the kept take', () => {
     assert.equal(benchOf(x, null, 'judge')?.take?.id, 'take-1')
   })
 

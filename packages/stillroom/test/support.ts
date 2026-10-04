@@ -63,7 +63,7 @@ export const EXPERIMENT = {
   'mite/aim.md': 'Find which **story** a reader wants next.\n',
   'mite/glossary.yaml':
     '- term: story\n  aliases: [stories]\n  definition: a group of headlines about one event\n  not: headline\n',
-  'mite/label/phase.yaml': 'title: Label stories\nrecord: take-1\n',
+  'mite/label/phase.yaml': 'title: Label stories\nkept: take-1\n',
   'mite/label/take-1/take.yaml':
     'created: 2026-10-01T10:00:00.000Z\nintent: label the stories by hand\nverdict: labelled 3 stories\n',
   'mite/label/take-1/notes.md': 'Labelled 3 stories by hand.\n',

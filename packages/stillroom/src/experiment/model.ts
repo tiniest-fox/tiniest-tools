@@ -124,10 +124,10 @@ export interface Stale {
   /** The pipeline input that reads it. */
   readonly input: string
   /**
-   * `not of record`: its phase marks another take. `changed`: it is not what the latest run
+   * `not kept`: its phase marks another take. `changed`: it is not what the latest run
    * read. `not full`: its own latest run covered only some rows.
    */
-  readonly why: 'not of record' | 'changed' | 'not full'
+  readonly why: 'not kept' | 'changed' | 'not full'
   readonly says: string
 }
 
@@ -153,7 +153,7 @@ export interface TakeView {
   /** The take's folder name. */
   readonly id: string
   readonly phase: string
-  /** `<phase>/<take>`, as `reads` and `record` name it. */
+  /** `<phase>/<take>`, as `reads` and `kept` name it. */
   readonly path: string
   readonly created: string | null
   /** The take `take` copied it from, `<phase>/<take>`, as its `take.yaml` records it. */
@@ -181,7 +181,7 @@ export interface TakeView {
   readonly intent: string | null
   /**
    * What its run showed, in a line, written after it ran: how it compares with the take it was
-   * copied from and with the take of record.
+   * copied from and with the kept take.
    */
   readonly verdict: string | null
   /** Running notes from `notes.md`, only ever added to. */
@@ -209,9 +209,9 @@ export interface PhaseView {
   readonly id: string
   readonly title: string
   readonly purpose: string | null
-  /** The take of record's folder name. */
-  readonly record: string | null
-  readonly noRecordBecause: string | null
+  /** The kept take's folder name. */
+  readonly kept: string | null
+  readonly noneKeptBecause: string | null
   /** Oldest first. */
   readonly takes: readonly TakeView[]
 }

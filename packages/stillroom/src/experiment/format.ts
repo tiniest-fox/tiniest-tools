@@ -58,7 +58,7 @@ export const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 const text = z.string().min(1)
 
-/** `<phase>/<take>`, as `reads`, `record` and a gold join name a take. */
+/** `<phase>/<take>`, as `reads`, `kept` and a gold join name a take. */
 export function isTakePath(s: string): boolean {
   const parts = s.split('/')
   return parts.length === 2 && parts.every((p) => NAME.test(p))
@@ -74,11 +74,17 @@ export const phaseFile = z
   .strictObject({
     title: text,
     purpose: text.optional(),
-    record: z.string().regex(NAME).optional(),
-    'no-record-because': text.optional(),
+    kept: z.string().regex(NAME).optional(),
+    'none-kept-because': text.optional(),
+    // Renamed when "take of record" became "kept take", and said by name, because a strict
+    // object's own message would only call them unknown.
+    record: z.never({ error: 'renamed: the kept take is `kept`' }).optional(),
+    'no-record-because': z
+      .never({ error: 'renamed: the reason none is kept is `none-kept-because`' })
+      .optional(),
   })
-  .refine((p) => p.record === undefined || p['no-record-because'] === undefined, {
-    message: 'a phase has a take of record or a reason it has none, not both',
+  .refine((p) => p.kept === undefined || p['none-kept-because'] === undefined, {
+    message: 'a phase has a kept take or a reason it has none, not both',
   })
 
 /** A count: a whole number, 0 or more. */
@@ -166,7 +172,7 @@ export const lensFile = z.record(
  * A take's gold set and the tables that join to one. `files` and `key` say this take files a
  * gold set; the exhibit they name holds the fixed columns `split`, `label` and `reason`, so
  * the agent declares two keys rather than every column. `joins` is keyed by exhibit, and each
- * names the gold take, never "the take of record": a join is fixed to the labels it was
+ * names the gold take, never "the kept take": a join is fixed to the labels it was
  * compared with, whichever take is marked later.
  */
 export const goldFile = z
