@@ -169,26 +169,6 @@ body {
 .sr-term:hover {
   text-decoration-color: var(--tf-color-accent);
 }
-.sr-termcard {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 4px);
-  z-index: 20;
-  width: 280px;
-  padding: 10px 12px;
-  background: var(--tf-color-ground);
-  color: var(--tf-color-ink);
-  border: 1px solid var(--tf-color-rule-strong);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--tf-color-ink) 12%, transparent);
-  font-family: var(--tf-font-body);
-  font-size: 12.5px;
-  line-height: 1.45;
-  font-weight: 400;
-  font-style: normal;
-  text-align: left;
-  white-space: normal;
-  letter-spacing: normal;
-}
 .sr-termlink {
   display: block;
   margin-top: 6px;
