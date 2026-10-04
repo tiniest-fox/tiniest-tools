@@ -1288,6 +1288,15 @@ body {
 }
 
 /* an opened row, in its panel beside the tabs */
+/* A long value that is not code: its own line breaks kept, in the body face. */
+.sr-rowstack .sr-valuetext {
+  max-height: 280px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
 .sr-rowstack .sr-value {
   margin: 0;
   padding: 8px 10px;

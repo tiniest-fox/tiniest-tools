@@ -9,6 +9,7 @@ import type {
   Profiles,
   Rows,
   RunLog,
+  Snippet,
 } from '../experiment/model.ts'
 
 /*
@@ -84,6 +85,7 @@ const isCounts = (v: unknown): v is Counts =>
   isObject(v) && Object.values(v).every((c) => isObject(c) && typeof c['rows'] === 'number')
 const isFile = (v: unknown): v is HighlightedFile =>
   isObject(v) && typeof v['path'] === 'string' && Array.isArray(v['lines'])
+const isSnippet = (v: unknown): v is Snippet => isObject(v) && Array.isArray(v['lines'])
 const isChanges = (v: unknown): v is Changes => isObject(v) && Array.isArray(v['since'])
 const isDiff = (v: unknown): v is FileDiff =>
   isObject(v) && typeof v['status'] === 'string' && Array.isArray(v['hunks'])
@@ -98,6 +100,9 @@ export const getCounts = (take: string): Promise<Counts> =>
 
 export const getFile = (take: string, file: string): Promise<HighlightedFile> =>
   getShaped(`/api/file?${query({ take, file })}`, 'a file', isFile)
+
+export const getSnippet = (text: string): Promise<Snippet> =>
+  getShaped(`/api/snippet?${query({ text })}`, 'a snippet', isSnippet)
 
 export const getChanges = (take: string): Promise<Changes> =>
   getShaped(`/api/changes?${query({ take })}`, 'changes', isChanges)

@@ -358,6 +358,19 @@ export interface Profiles {
 }
 
 /** A stretch of a line in one syntax hue; `null` is plain ink. */
+/**
+ * The longest value the page asks the server to colour: it goes in the query string, and a
+ * value past this is a payload to read in the file, not a snippet to read in a drawer.
+ */
+export const SNIPPET_MAX = 6000
+
+/** A value from an opened row, coloured when it reads as code; `lang` is `null` for prose. */
+export interface Snippet {
+  readonly lang: string | null
+  /** A line each, as `HighlightedFile` has them; empty when `lang` is `null`. */
+  readonly lines: readonly (readonly SyntaxRun[])[]
+}
+
 export interface SyntaxRun {
   readonly text: string
   readonly hue: string | null

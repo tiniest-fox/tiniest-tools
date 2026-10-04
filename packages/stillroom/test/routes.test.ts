@@ -405,11 +405,12 @@ describe('a take’s counts', () => {
     const address = server.address()
     const port = typeof address === 'object' && address !== null ? address.port : 0
     try {
-      const label = await (
+      // Typed here: highlight.js brings the DOM lib, whose json() is any rather than unknown.
+      const label: unknown = await (
         await fetch(`http://127.0.0.1:${port}/api/counts?take=label/take-1`)
       ).json()
       assert.deepEqual(label, { 'stories.csv': { rows: 3, lenses: { big: 2 } } })
-      const score = await (
+      const score: unknown = await (
         await fetch(`http://127.0.0.1:${port}/api/counts?take=score/take-1`)
       ).json()
       assert.deepEqual(score, { 'calls.jsonl': { rows: 2, lenses: {} } })

@@ -12,6 +12,7 @@ import { FILES, NAME } from '../experiment/format.ts'
 import { loadExperiment } from '../experiment/load.ts'
 import {
   GOLD_FILTERS,
+  SNIPPET_MAX,
   type Counts,
   type ExperimentView,
   type GoldFilter,
@@ -19,6 +20,7 @@ import {
   type TakeView,
 } from '../experiment/model.ts'
 import { changesOf, fileDiffOf } from './changes.ts'
+import { snippetOf } from './snippet.ts'
 import { highlightedOf } from './file.ts'
 import { runLogOf, tailOf } from './log.ts'
 
@@ -320,6 +322,12 @@ function answer(options: ServeOptions, url: URL): Answer {
       return { type: JSON_TYPE, body: JSON.stringify(changes(options, url.searchParams)) }
     case '/api/diff':
       return { type: JSON_TYPE, body: JSON.stringify(diff(options, url.searchParams)) }
+    case '/api/snippet': {
+      const text = url.searchParams.get('text') ?? ''
+      if (text.length > SNIPPET_MAX)
+        throw new Refused(413, `a snippet is ${SNIPPET_MAX} characters at most`)
+      return { type: JSON_TYPE, body: JSON.stringify(snippetOf(text)) }
+    }
     case '/api/log':
       return { type: JSON_TYPE, body: JSON.stringify(log(options, url.searchParams)) }
     default:

@@ -2,20 +2,22 @@ import { messageOf } from '@tiniestfox/kit/errors'
 import { Field, Pill, Tag } from '@tiniestfox/kit/ui/marks'
 import { useTooltip, type TipContent } from '@tiniestfox/kit/ui/tooltip'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type {
-  CallSummary,
-  Cell,
-  GoldCounts,
-  GoldMark,
-  Lens,
-  LogLine,
-  Profile,
-  Profiles,
-  Rows,
-  Segment,
-  Spread,
+import {
+  SNIPPET_MAX,
+  type CallSummary,
+  type Cell,
+  type GoldCounts,
+  type GoldMark,
+  type Lens,
+  type LogLine,
+  type Profile,
+  type Profiles,
+  type Rows,
+  type Segment,
+  type Snippet,
+  type Spread,
 } from '../experiment/model.ts'
-import { getProfiles, getRows, type Source } from './api.ts'
+import { getProfiles, getRows, getSnippet, type Source } from './api.ts'
 import { entriesByKey, entryOf } from './lookups.ts'
 import { Prose } from './marks.tsx'
 
@@ -783,17 +785,66 @@ export function DataGrid({ take, source, lens, describe, gold, opened, onOpen }:
   )
 }
 
+/**
+ * A long value: in a code box, coloured, when the server reads it as code, JSON included;
+ * as prose otherwise, because a sentence set in a code box reads as code. Drawn as prose until
+ * the answer comes, and for good past what the server is asked to colour, so a slow or
+ * refused answer never hides the value.
+ */
+function CodeValue({ text, json = false }: { text: string; json?: boolean }) {
+  const [snippet, setSnippet] = useState<Snippet | null>(null)
+  useEffect(() => {
+    let live = true
+    setSnippet(null)
+    if (text.length > SNIPPET_MAX) return undefined
+    getSnippet(text).then(
+      (s) => live && setSnippet(s),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [text])
+  // A nested value is JSON whatever the answer, so it keeps its box while it waits or when
+  // it is too long to colour.
+  if (snippet === null || snippet.lang === null) {
+    return json ? (
+      <pre className="sr-value">{text}</pre>
+    ) : (
+      <div className="sr-valuetext">{text}</div>
+    )
+  }
+  return (
+    <pre className="sr-value" data-lang={snippet.lang}>
+      {snippet.lines.map((line, i) => (
+        <span key={i} className="sr-codeline">
+          {line.map((r, j) =>
+            r.hue === null ? (
+              r.text
+            ) : (
+              <span key={j} className={`tf-syn-${r.hue}`}>
+                {r.text}
+              </span>
+            ),
+          )}
+          {'\n'}
+        </span>
+      ))}
+    </pre>
+  )
+}
+
 /** One value of an opened row, drawn by what it is. */
 function Value({ c, share }: { c: Cell; share: boolean }) {
   if (c === null || c === '') return <span className="sr-muted">—</span>
   const nested = nestedOf(c)
   if (Array.isArray(nested) && nested.length === 0) return <span className="sr-muted">none</span>
-  if (nested !== undefined) return <pre className="sr-value">{JSON.stringify(nested, null, 2)}</pre>
+  if (nested !== undefined) return <CodeValue text={JSON.stringify(nested, null, 2)} json />
   const v = numberOf(c)
   if (v !== null && share) return <Bar v={v} width={200} />
   if (typeof c === 'boolean') return <span>{c ? 'yes' : 'no'}</span>
   const text = String(c)
-  if (text.length > 80 || text.includes('\n')) return <pre className="sr-value">{text}</pre>
+  if (text.length > 80 || text.includes('\n')) return <CodeValue text={text} />
   return <span className="sr-mono sr-valueline">{typeof c === 'number' ? num(c) : text}</span>
 }
 
