@@ -1,13 +1,17 @@
 import { TabStrip } from '@tiniestfox/kit/ui/tabs'
 import { useTooltip, type TipAnchor, type TipContent } from '@tiniestfox/kit/ui/tooltip'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { ExperimentView, PhaseView, TakeView } from '../experiment/model.ts'
+import {
+  statusOf,
+  type ExperimentView,
+  type PhaseView,
+  type TakeView,
+} from '../experiment/model.ts'
 import { ExhibitsTab, type ExhibitRow } from './exhibits.tsx'
 import { LogTab } from './log.tsx'
 import { shortDate } from './lookups.ts'
 import { Prose } from './marks.tsx'
 import { hrefOf } from './route.ts'
-import { RunWord } from './stage.tsx'
 import { MethodTab } from './method.tsx'
 import {
   bandOf,
@@ -255,6 +259,17 @@ function TakeCards({ s, open }: { s: Stage; open: TakeView | null }) {
       ))}
       {tooltip}
     </nav>
+  )
+}
+
+/** A take's run state as a small word, only when it needs a look. */
+function RunWord({ t }: { t: TakeView }) {
+  const s = statusOf(t)
+  if (s === 'ok') return null
+  return (
+    <span className="sr-runword" data-k={s}>
+      {s === 'no finish recorded' ? 'unfinished' : s}
+    </span>
   )
 }
 

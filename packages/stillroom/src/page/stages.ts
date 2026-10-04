@@ -8,7 +8,7 @@ import {
 import { defaultTake, keptOf, shortDate, takeAt } from './lookups.ts'
 
 /*
- * What the Board and a stage's page say about a phase: its state, read from its kept
+ * What the Board and the Bench say about a phase: its state, read from its kept
  * take, and a take's one line. The page calls a phase a stage, as the Board round did.
  */
 
@@ -82,16 +82,6 @@ export function lastTake(takes: readonly TakeView[]): string | null {
 export function ledgerOf(s: Stage): TakeView[] {
   const newest = newestFirst(s.p.takes)
   return s.kept === null ? newest : [s.kept, ...newest.filter((t) => t !== s.kept)]
-}
-
-/** "3 · 1 failed, 1 open": how many takes, and how many need a look. */
-export function takesTally(takes: readonly TakeView[]): string {
-  const failed = takes.filter((t) => statusOf(t) === 'failed').length
-  const unfinished = open(takes) - failed
-  const look = [failed > 0 ? `${failed} failed` : '', unfinished > 0 ? `${unfinished} open` : '']
-    .filter((w) => w !== '')
-    .join(', ')
-  return look === '' ? String(takes.length) : `${takes.length} · ${look}`
 }
 
 const whole = new Intl.NumberFormat('en')

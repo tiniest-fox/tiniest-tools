@@ -9,7 +9,7 @@ import { lastTake, stagesOf, type Tone } from './stages.ts'
  * The board: the experiment's index, as the Board round settled it
  * (`.atelier/2026-10/stillroom-board/2026-10-02-final/`). The title, the aim's first
  * paragraph, where the experiment is, then one row per stage in phase order, each with its
- * kept take's line. No takes are listed: a row opens the stage's page, which lists them.
+ * kept take's line. No takes are listed: a row opens the stage on the Bench, which lists them.
  */
 
 /** A stage's state as a dot: filled for a kept take, dashed when there is none. */
@@ -84,7 +84,10 @@ export function Board({ x }: { x: ExperimentView }) {
         <ol className="sr-rows">
           {stages.map((s) => (
             <li key={s.p.id}>
-              <a className="sr-row sr-stagerow" href={hrefOf({ screen: 'stage', phase: s.p.id })}>
+              <a
+                className="sr-row sr-stagerow"
+                href={hrefOf({ screen: 'bench', take: null, phase: s.p.id })}
+              >
                 <span className="sr-mono sr-muted">{s.no}</span>
                 <span className="sr-rowtitle">{s.p.title}</span>
                 <span className="sr-dotcell">

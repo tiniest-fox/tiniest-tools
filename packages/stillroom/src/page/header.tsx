@@ -27,7 +27,7 @@ export function Header({
   bench: Route
   go: (r: Route) => void
 }) {
-  const current = route.screen === 'stage' ? 'board' : route.screen
+  const current = route.screen
   const to = (screen: (typeof TABS)[number]['screen']): Route =>
     screen === 'board' ? { screen } : screen === 'bench' ? bench : { screen, term: null }
   return (

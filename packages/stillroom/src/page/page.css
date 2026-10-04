@@ -239,9 +239,9 @@ body {
 }
 
 /*
- * The Board and a stage's page share one column: the whole page scrolls, at 920px. Each
- * opens on a 24px serif title, a line of muted sans under it, and a boxed band of even
- * cells saying where things stand; each lists ruled rows below that, which open on a click.
+ * The Board's column: the whole page scrolls, at 920px. It opens on a 24px serif title, a
+ * line of muted sans under it, and a boxed band of even cells saying where things stand,
+ * then lists ruled rows below that, which open on a click.
  */
 .sr-page {
   padding: 24px 28px 56px;
@@ -297,8 +297,7 @@ body {
 .sr-status dd[data-accent='true'] {
   color: var(--tf-color-accent-text);
 }
-.sr-rows,
-.sr-ledger {
+.sr-rows {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -376,108 +375,13 @@ body {
   opacity: 0.6;
 }
 
-/* a stage's page: the way back, then its ledger of takes */
-.sr-stagecrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--tf-color-muted);
-  margin-bottom: -12px;
-}
-.sr-here {
-  color: var(--tf-color-ink);
-}
-.sr-plainlink,
-.sr-benchlink {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--tf-color-accent-text);
-  text-decoration: none;
-}
-.sr-pagerlinks {
-  margin-left: auto;
-  display: flex;
-  gap: 14px;
-}
-
-.sr-sectionhead {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  border-bottom: 1px solid var(--tf-color-rule-strong);
-  padding-bottom: 8px;
-  font-size: 12px;
-}
-.sr-sectionhead .sr-over {
-  font-size: 10.5px;
-  color: var(--tf-color-ink);
-}
-.sr-empty {
-  margin-top: 16px;
-  padding: 28px 20px;
-  border: 1px dashed var(--tf-color-rule-strong);
-  font-size: 14px;
-  color: var(--tf-color-muted);
-}
-.sr-ledgerhead {
-  display: grid;
-  column-gap: 14px;
-  padding: 8px 6px;
-  border-bottom: 1px solid var(--tf-color-rule);
-  font-family: var(--tf-font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--tf-color-muted);
-}
-.sr-right {
-  text-align: right;
-}
-.sr-takerow[data-kept='true'] {
-  background: color-mix(in srgb, var(--tf-color-accent) 5%, var(--tf-color-ground));
-}
-.sr-takerow[data-above='true'] {
-  border-bottom-color: var(--tf-color-rule-strong);
-}
-.sr-takedot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1px solid var(--tf-color-rule-strong);
-}
-.sr-takedot[data-kept='true'] {
-  background: var(--tf-color-accent);
-  border: 0;
-}
-.sr-takename {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-.sr-takename .sr-rowtitle {
-  font-size: 14px;
-}
-.sr-marks {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.sr-marks .sr-mono {
-  font-size: 11px;
-}
-.sr-kept,
+/* A take's run state beside its id on a card, only when it needs a look. */
 .sr-runword {
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--tf-color-accent-text);
-}
-.sr-runword {
   color: var(--tf-color-muted);
 }
 .sr-runword[data-k='failed'] {
@@ -486,65 +390,6 @@ body {
 .sr-runword[data-k='no finish recorded'] {
   color: var(--tf-color-risk-text);
 }
-.sr-kind {
-  font-size: 10.5px;
-  padding: 1px 6px;
-  border: 1px solid var(--tf-color-rule-strong);
-  color: var(--tf-color-muted);
-  white-space: nowrap;
-}
-/* A cut run reads darker than a full one: it is the one a reader must not take for every row. */
-.sr-kind:not([data-k='full']) {
-  color: var(--tf-color-ink);
-}
-.sr-result {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-.sr-benchlink {
-  margin-top: 4px;
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.sr-measure {
-  display: grid;
-  gap: 1px;
-  text-align: right;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.sr-measure [data-kept='true'] {
-  font-weight: 600;
-}
-.sr-measure .sr-muted {
-  font-size: 10.5px;
-}
-.sr-takedate {
-  font-size: 12px;
-  text-align: right;
-  white-space: nowrap;
-}
-.sr-neighbours {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 8px;
-}
-.sr-neighbour {
-  gap: 3px;
-  padding: 14px 16px;
-  border: 1px solid var(--tf-color-rule);
-}
-.sr-neighbour[data-dir='next'] {
-  text-align: right;
-}
-.sr-neighbour .sr-rowtitle {
-  font-size: 14px;
-}
-
 /*
  * The bench, as the bench-directions round settled it
  * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/table-and-sidebar.tsx`): the

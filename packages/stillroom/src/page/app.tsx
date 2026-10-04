@@ -9,8 +9,7 @@ import { Glossary } from './glossary.tsx'
 import { Header } from './header.tsx'
 import { MarkContext, type Marking } from './marks.tsx'
 import { hrefOf, parseRoute, type Route } from './route.ts'
-import { StagePage } from './stage.tsx'
-import { benchOf, stagesOf } from './stages.ts'
+import { benchOf } from './stages.ts'
 
 /*
  * The page: the experiment, read once when the page loads — a reload is how a person sees
@@ -61,27 +60,12 @@ function Screens({ x, route, go }: { x: ExperimentView; route: Route; go: (r: Ro
           ) : (
             <Bench x={x} phase={at.phase} take={at.take} />
           )
-        ) : route.screen === 'stage' ? (
-          <Stage x={x} phase={route.phase} />
         ) : (
           <Board x={x} />
         )}
       </div>
     </MarkContext>
   )
-}
-
-function Stage({ x, phase }: { x: ExperimentView; phase: string }) {
-  const stages = stagesOf(x)
-  const at = stages.findIndex((s) => s.p.id === phase)
-  if (at === -1)
-    return (
-      <p className="sr-message">
-        No stage “{phase}” in experiment.yaml. <a href={hrefOf({ screen: 'board' })}>The Board</a>{' '}
-        lists them.
-      </p>
-    )
-  return <StagePage stages={stages} at={at} />
 }
 
 export function App() {
