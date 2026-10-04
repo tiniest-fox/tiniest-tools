@@ -376,7 +376,7 @@ function wordsOfTake(
     r.say(
       'warning',
       r.where(...rel, FILES.retiredNote),
-      `retired: the page no longer reads it. Put its first line in ${FILES.take}'s intent and verdict, and the rest in ${FILES.notes}`,
+      `retired: the page no longer reads it. Put its first line in ${FILES.take}'s intent and verdict, and add the rest as a note with \`stillroom note\`, then delete ${FILES.retiredNote}`,
     )
   }
 }
