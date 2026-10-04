@@ -37,7 +37,8 @@ import { Prose } from './marks.tsx'
 
 export const n = (v: number): string => v.toLocaleString('en-US')
 const num = (v: number): string => (Number.isInteger(v) ? n(v) : String(Math.round(v * 100) / 100))
-const pct = (a: number, b: number): string => (b === 0 ? '—' : `${Math.round((a / b) * 100)}%`)
+export const pct = (a: number, b: number): string =>
+  b === 0 ? '—' : `${Math.round((a / b) * 100)}%`
 export const ms = (v: number): string =>
   v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(1)} s`
 
@@ -354,6 +355,9 @@ function GridCell({ c, p, total }: { c: Cell; p: Profile | undefined; total: num
   return <span title={String(c)}>{String(c)}</span>
 }
 
+/** The label, and any further answer the gold set accepts beside it. */
+const accepted = (m: GoldMark): string => [m.label, ...m.also].join(' or ')
+
 function GoldCell({ m }: { m: GoldMark | null }) {
   if (m === null) {
     return (
@@ -366,7 +370,7 @@ function GoldCell({ m }: { m: GoldMark | null }) {
   return (
     <span
       className="sr-goldmark"
-      title={`${m.label} · ${m.split}${said}${m.reason === null ? '' : ` — ${m.reason}`}`}
+      title={`${accepted(m)} · ${m.split}${said}${m.reason === null ? '' : ` — ${m.reason}`}`}
     >
       <span data-agrees={m.agrees === null ? undefined : String(m.agrees)}>
         {m.agrees === null ? '' : m.agrees ? '✓' : '✗'}
@@ -905,7 +909,7 @@ export function RowStack({
             data-agrees={m.agrees === null ? undefined : String(m.agrees)}
           >
             {m.agrees === null ? null : <b>{m.agrees ? '✓ agrees' : '✗ disagrees'}</b>}
-            <span className="sr-mono">{m.label}</span>
+            <span className="sr-mono">{accepted(m)}</span>
             <span className="sr-muted">{m.split}</span>
           </div>
           {m.reason === null ? null : <div className="sr-goldreason">{m.reason}</div>}

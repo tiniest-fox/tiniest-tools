@@ -277,16 +277,22 @@ export interface ExperimentView {
 export const GOLD_COLUMNS = {
   split: 'split',
   label: 'label',
+  also: 'also',
   reason: 'reason',
 } as const
+
+/** The split of every label in a gold set with no `split` column: nothing was tuned on it. */
+export const UNSPLIT = 'holdout'
 
 /** What the gold set says about one row of a joined table. */
 export interface GoldMark {
   /** As the gold set has it: `tune` or `holdout`, or whatever else the agent wrote. */
   readonly split: string
   readonly label: string
+  /** Further answers the gold set accepts beside `label`. */
+  readonly also: readonly string[]
   readonly reason: string | null
-  /** Whether this take's answer matches the label; `null` when either side is empty or nothing is compared. */
+  /** Whether this take's answer is the label or one `also` accepts; `null` when either side is empty or nothing is compared. */
   readonly agrees: boolean | null
 }
 
@@ -535,13 +541,28 @@ export interface RunLog {
  * be drawn says why in `error`, and draws nothing else.
  */
 
-/** Precision, recall and F1 of one answer against a gold set's labels in one split. */
+/** One label's keys in a split, and how many of them the answer got right. */
+export interface ClassScore {
+  readonly label: string
+  readonly keys: number
+  readonly right: number
+}
+
+/**
+ * One answer against a gold set's labels in one split: how many keys it got right, and either
+ * precision, recall and F1 when the gold set says which labels are positive, or recall per
+ * label when it does not.
+ */
 export interface Score {
   readonly split: string
+  /** Keys whose answer is the label or one `also` accepts. */
+  readonly right: number
+  /** Recall per label, in the order the gold set first names each; `null` for a gold set with a positive label. */
+  readonly classes: readonly ClassScore[] | null
   readonly tp: number
   readonly fp: number
   readonly fn: number
-  /** `null` when nothing was predicted positive, or nothing is positive, so the ratio has no value. */
+  /** `null` when nothing was predicted positive, or nothing is positive, so the ratio has no value; always without a positive label. */
   readonly precision: number | null
   readonly recall: number | null
   readonly f1: number | null
@@ -556,15 +577,26 @@ export interface ScoreLine {
   readonly label: string
   readonly source: string
   readonly scores: readonly Score[]
+  /** Whether the gold set has no `split` column, so every label counts as holdout. */
+  readonly unsplit: boolean
   readonly error: string | null
 }
 
-export const METRICS = ['precision', 'recall', 'f1'] as const
+export const METRICS = ['accuracy', 'precision', 'recall', 'f1'] as const
 export type Metric = (typeof METRICS)[number]
 
 export type StatValue =
   | { readonly kind: 'count'; readonly n: number; readonly of: number | null }
-  | { readonly kind: 'score'; readonly metric: Metric; readonly v: number | null }
+  | {
+      readonly kind: 'score'
+      readonly metric: Metric
+      readonly v: number | null
+      /** Keys right and labelled keys in the split, which accuracy is drawn as. */
+      readonly right: number
+      readonly keys: number
+      /** The gold set's exhibit. */
+      readonly against: string
+    }
   | { readonly kind: 'measure'; readonly measure: Measure }
 
 export interface StatView {

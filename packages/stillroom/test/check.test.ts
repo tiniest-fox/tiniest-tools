@@ -107,7 +107,6 @@ it('reads a gold set and its join with nothing to say, and warns about a join it
         'mite/label/take-1/gold.yaml',
         'other.csv: no take "label/none", so its rows are not joined to gold',
       ],
-      ['warning', 'mite/label/gold-1/gold.yaml', 'gold.csv: a gold set needs a "split" column'],
       [
         'warning',
         'mite/label/take-1/gold.yaml',

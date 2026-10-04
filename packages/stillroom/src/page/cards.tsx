@@ -4,6 +4,7 @@ import { Pill } from '@tiniestfox/kit/ui/marks'
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import type {
   CardView,
+  ClassScore,
   ExperimentView,
   FlowStep,
   Score,
@@ -16,7 +17,7 @@ import type {
 import { getOverview, getResults } from './api.ts'
 import { jsonLines } from './json.ts'
 import { Inline, Prose } from './marks.tsx'
-import { Coloured, DataGrid, n } from './parts.tsx'
+import { Coloured, DataGrid, n, pct } from './parts.tsx'
 import { hrefOf } from './route.ts'
 import { measureText } from './stages.ts'
 
@@ -99,6 +100,9 @@ function Stat({ s }: { s: StatView }) {
   else if (v.kind === 'count') {
     value = n(v.n)
     note = v.of === null ? null : `of ${n(v.of)}`
+  } else if (v.kind === 'score' && v.metric === 'accuracy') {
+    value = `${n(v.right)}/${n(v.keys)}`
+    note = `${pct(v.right, v.keys)} · against ${v.against}`
   } else if (v.kind === 'score') {
     value = two(v.v)
     note = v.metric === 'f1' ? 'F1' : v.metric
@@ -163,7 +167,56 @@ function ScoreBars({ s }: { s: Score }) {
   )
 }
 
-/** Precision, recall and F1 for each answer, a group of three bars each, split by split. */
+/**
+ * Against a gold set with no positive label: accuracy as `right/total`, then one recall row per
+ * label in the order the gold set names them, as the class-scores round settled it
+ * (`.atelier/2026-10/stillroom-class-scores/2026-10-04-final/`). A label every key of which is
+ * right stays listed, so the rows always add up to the accuracy above them.
+ */
+function ClassBars({ s, classes }: { s: Score; classes: readonly ClassScore[] }) {
+  return (
+    <>
+      <div className="sr-accuracy">
+        <span className="sr-label">accuracy</span>
+        <span className="sr-mono">
+          {n(s.right)}/{n(s.keys)}
+        </span>
+        <span className="sr-mono sr-muted">{pct(s.right, s.keys)}</span>
+      </div>
+      <div className="sr-scorebars sr-classbars">
+        {classes.map((c) => (
+          <div key={c.label} className="sr-barrow" data-metric="recall">
+            <span className="sr-mono sr-clip" title={c.label}>
+              {c.label === '' ? <span className="sr-muted">empty</span> : c.label}
+            </span>
+            <span className="sr-track">
+              <span style={{ width: `${c.keys === 0 ? 0 : (c.right / c.keys) * 100}%` }} />
+            </span>
+            <span className="sr-mono">
+              {n(c.right)}/{n(c.keys)} {pct(c.right, c.keys)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+/** What a split's numbers are over: its keys, those no row has, and a split the gold set lacks. */
+function scoreFoot(s: Score, unsplit: boolean): string {
+  const missed = s.classes === null ? 'counted as not positive' : 'counted as wrong'
+  return [
+    ...(s.classes === null ? [] : ['recall per label']),
+    `${n(s.keys)} labelled keys`,
+    ...(s.missing === 0 ? [] : [`${n(s.missing)} with no row, ${missed}`]),
+    ...(unsplit ? ['every label holdout (no split)'] : []),
+  ].join(' · ')
+}
+
+/**
+ * For each answer, split by split: precision, recall and F1 as a group of three bars, or
+ * accuracy and recall per label when the gold set names no positive label.
+ */
 function Scores({ lines }: { lines: readonly ScoreLine[] }) {
   return (
     <div className="sr-scores">
@@ -181,11 +234,8 @@ function Scores({ lines }: { lines: readonly ScoreLine[] }) {
             l.scores.map((s) => (
               <div key={s.split} className="sr-scoresplit">
                 {l.scores.length > 1 ? <span className="sr-label">{s.split}</span> : null}
-                <ScoreBars s={s} />
-                <span className="sr-small sr-muted">
-                  {n(s.keys)} labelled keys
-                  {s.missing === 0 ? '' : ` · ${n(s.missing)} with no row, counted as not positive`}
-                </span>
+                {s.classes === null ? <ScoreBars s={s} /> : <ClassBars s={s} classes={s.classes} />}
+                <span className="sr-small sr-muted">{scoreFoot(s, l.unsplit)}</span>
               </div>
             ))
           )}

@@ -4,6 +4,9 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import { emptyBands } from '../src/experiment/cards.ts'
+import { goldSetOf } from '../src/exhibit/gold.ts'
+import { rowsOf } from '../src/exhibit/lens.ts'
+import { readTable } from '../src/exhibit/table.ts'
 import { checkExperiment } from '../src/experiment/check.ts'
 import { loadExperiment } from '../src/experiment/load.ts'
 import type { CardView, PhaseView, TakeView } from '../src/experiment/model.ts'
@@ -226,16 +229,30 @@ describe('cards', () => {
       [
         { kind: 'count', n: 4, of: null },
         { kind: 'count', n: 2, of: 4 },
-        { kind: 'score', metric: 'f1', v: 1 },
+        { kind: 'score', metric: 'f1', v: 1, right: 1, keys: 2, against: 'gold.csv' },
       ],
     )
     const scores = c.at(2)
     assert.ok(scores?.kind === 'scores')
     // sleep agrees on tune and rest is no on both sides; food says yes against no on hold-out.
     assert.deepEqual(scores.lines.at(0)?.scores, [
-      { split: 'tune', tp: 1, fp: 0, fn: 0, precision: 1, recall: 1, f1: 1, keys: 2, missing: 0 },
+      {
+        split: 'tune',
+        right: 1,
+        classes: null,
+        tp: 1,
+        fp: 0,
+        fn: 0,
+        precision: 1,
+        recall: 1,
+        f1: 1,
+        keys: 2,
+        missing: 0,
+      },
       {
         split: 'holdout',
+        right: 0,
+        classes: null,
         tp: 0,
         fp: 1,
         fn: 0,
@@ -322,6 +339,104 @@ describe('cards', () => {
         'cards.1: Unrecognized key: "colour"',
       ],
     )
+  })
+})
+
+/**
+ * Four routed queries against a gold set with no split: python accepts search beside its label
+ * as a list, play as one value, and food is the one miss. With `positive`, out_of_bounds is.
+ */
+const ALSO = {
+  ...OVERVIEW,
+  'mite/label/gold-1/gold.yaml': 'files: gold.jsonl\nkey: story\npositive: [out_of_bounds]\n',
+  'mite/label/gold-1/exhibits/gold.jsonl': [
+    { story: 'python', label: 'out_of_bounds', also: ['search'] },
+    { story: 'sleep', label: 'search' },
+    { story: 'food', label: 'out_of_bounds' },
+    { story: 'play', label: 'keyword', also: 'search' },
+  ]
+    .map((r) => JSON.stringify(r))
+    .join('\n'),
+  'mite/label/take-1/exhibits/stories.csv':
+    'story,readers,verdict\npython,1,search\nsleep,2,search\nfood,3,search\nplay,4,search\n',
+  'mite/label/take-1/overview.yaml': `cards:
+  - kind: stats
+    stats:
+      - {label: accuracy, score: {of: stories.csv, split: holdout, metric: accuracy}}
+      - {label: precision, score: {of: stories.csv, split: holdout, metric: precision}}
+  - kind: scores
+    of:
+      - {exhibit: stories.csv}
+`,
+}
+
+describe('gold sets', () => {
+  it('counts an answer also accepts as right in the marks, Disagrees, accuracy and binary scores alike', () => {
+    const dir = repo(ALSO)
+    const set = goldSetOf(path.join(dir, 'label/gold-1/exhibits/gold.jsonl'), 'jsonl', 'story')
+    const table = readTable(path.join(dir, 'label/take-1/exhibits/stories.csv'), 'csv')
+    const joined = rowsOf(table, null, 0, 10, {
+      join: { labels: set.labels, key: 'story', answer: 'verdict' },
+      filter: null,
+    })
+    assert.deepEqual(
+      joined.marks?.map((m) => m?.agrees),
+      [true, true, false, true],
+    )
+    assert.equal(joined.gold?.disagrees, 1)
+    const { cards: c, problems } = cards(dir, 'label/take-1')
+    assert.deepEqual(problems, [])
+    const stats = c.at(0)
+    assert.ok(stats?.kind === 'stats')
+    assert.deepEqual(stats.stats.at(0)?.value, {
+      kind: 'score',
+      metric: 'accuracy',
+      v: 0.75,
+      right: 3,
+      keys: 4,
+      against: 'gold.jsonl',
+    })
+    const scores = c.at(1)
+    assert.ok(scores?.kind === 'scores')
+    // python's search is accepted, so it takes search's polarity and is no miss; food is.
+    const s = scores.lines.at(0)?.scores.at(0)
+    assert.deepEqual([s?.right, s?.tp, s?.fp, s?.fn, s?.recall], [3, 0, 0, 1, 0])
+    assert.deepEqual(
+      checkExperiment(dir, 'mite').problems.filter((p) => p.where?.includes('gold') === true),
+      [],
+    )
+  })
+
+  it('counts every label holdout when the gold set has no split column', () => {
+    const scores = cards(repo(ALSO), 'label/take-1').cards.at(1)
+    assert.ok(scores?.kind === 'scores')
+    assert.equal(scores.lines.at(0)?.unsplit, true)
+    assert.deepEqual(
+      scores.lines.at(0)?.scores.map((x) => [x.split, x.keys]),
+      [['holdout', 4]],
+    )
+  })
+
+  it('scores a gold set with no positive label as accuracy and recall per label, in its order', () => {
+    const dir = repo({ ...ALSO, 'mite/label/gold-1/gold.yaml': 'files: gold.jsonl\nkey: story\n' })
+    const { cards: c, problems } = cards(dir, 'label/take-1')
+    const scores = c.at(1)
+    assert.ok(scores?.kind === 'scores')
+    const s = scores.lines.at(0)?.scores.at(0)
+    assert.equal(s?.right, 3)
+    assert.equal(s.precision, null)
+    assert.deepEqual(s.classes, [
+      { label: 'out_of_bounds', keys: 2, right: 1 },
+      { label: 'search', keys: 1, right: 1 },
+      { label: 'keyword', keys: 1, right: 1 },
+    ])
+    const stats = c.at(0)
+    assert.ok(stats?.kind === 'stats')
+    assert.equal(stats.stats.at(0)?.value?.kind, 'score')
+    assert.equal(stats.stats.at(1)?.value, null)
+    assert.deepEqual(problems, [
+      'warning cards.0.stats.1: gold.jsonl names no positive label, so it has no precision; use accuracy, or list the positive labels in its gold.yaml',
+    ])
   })
 })
 

@@ -1603,6 +1603,21 @@ body {
 .sr-scorebars [data-metric='recall'] .sr-track > span {
   background: color-mix(in srgb, var(--tf-color-accent) 55%, var(--tf-color-ground));
 }
+/* Against a gold set with no positive label: accuracy, then a recall row per label. */
+.sr-accuracy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 0 6px;
+}
+.sr-accuracy > .sr-mono:not(.sr-muted) {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--tf-color-ink);
+}
+.sr-scorebars.sr-classbars .sr-barrow {
+  grid-template-columns: minmax(6rem, 150px) 1fr 5.25rem;
+}
 
 /* The flow: steps across one grid, a rule from each number to the next. */
 .sr-flow {

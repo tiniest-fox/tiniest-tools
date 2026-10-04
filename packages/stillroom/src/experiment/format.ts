@@ -209,7 +209,7 @@ export const lensFile = z.record(
 
 /**
  * A take's gold set and the tables that join to one. `files` and `key` say this take files a
- * gold set; the exhibit they name holds the fixed columns `split`, `label` and `reason`, so
+ * gold set; the exhibit they name holds the fixed columns `label`, `also`, `split` and `reason`, so
  * the agent declares two keys rather than every column. `joins` is keyed by exhibit, and each
  * names the gold take, never "the kept take": a join is fixed to the labels it was
  * compared with, whichever take is marked later.

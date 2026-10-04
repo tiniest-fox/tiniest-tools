@@ -165,8 +165,13 @@ function joinedProblems(
   }
   if (answer !== null) {
     const answers = valuesOf(answer)
-    const labels = [...new Set([...set.labels.values()].map((l) => l.label))]
-    const never = labels.filter((l) => !answers.has(l))
+    // A label is never matched when no key filed under it has an answer the gold set accepts.
+    const taken = new Map<string, boolean>()
+    for (const l of set.labels.values()) {
+      const any = [l.label, ...l.also].some((v) => answers.has(v))
+      taken.set(l.label, (taken.get(l.label) ?? false) || any)
+    }
+    const never = [...taken].flatMap(([l, any]) => (any ? [] : [l]))
     if (never.length > 0) {
       out.push(
         `"${answer}" is never ${some(never.map((l) => `"${l}"`))}, a label the gold set uses, so a row labelled so always disagrees`,
