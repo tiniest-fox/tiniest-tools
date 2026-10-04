@@ -157,6 +157,12 @@ export function deltaOf(m: Measure | null, base: Measure | null): Delta | null {
   }
 }
 
+/** What a phase tab says where a take of record's measure would be: "1 take, none of record". */
+export const noRecordText = (s: Stage): string => {
+  const n = s.p.takes.length
+  return n === 0 ? 'nothing run' : `${n} ${n === 1 ? 'take' : 'takes'}, none of record`
+}
+
 /** A phase's takes as its card band draws them: oldest on the left, newest on the right. */
 export const bandOf = (s: Stage): TakeView[] =>
   s.p.takes.toSorted((a, b) => (a.created ?? '').localeCompare(b.created ?? ''))

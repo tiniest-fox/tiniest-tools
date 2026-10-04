@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ExperimentView, Measure, PhaseView, TakeView } from '../src/experiment/model.ts'
 import { hrefOf, parseRoute } from '../src/page/route.ts'
-import { bandOf, benchOf, deltaOf, measureText, stagesOf } from '../src/page/stages.ts'
+import {
+  bandOf,
+  benchOf,
+  deltaOf,
+  measureText,
+  noRecordText,
+  stagesOf,
+} from '../src/page/stages.ts'
 
 const pass = (value: number, of: number): Measure => ({ label: 'flagged', kind: 'pass', value, of })
 const yielded = (value: number): Measure => ({ label: 'flagged', kind: 'yield', value, of: null })
@@ -117,6 +124,26 @@ describe('bandOf', () => {
       bandOf(s).map((t) => t.id),
       ['take-1', 'take-2', 'take-3'],
     )
+  })
+})
+
+describe('noRecordText', () => {
+  it('says how many takes a phase with none of record holds, or that nothing ran', () => {
+    const [none, one, two] = stagesOf(
+      experiment([
+        phaseOf('hand-off', [], null),
+        phaseOf('rerun', [take('rerun', 'take-1', null, null)], null),
+        phaseOf(
+          'gold',
+          [take('gold', 'take-1', null, null), take('gold', 'take-2', null, null)],
+          null,
+        ),
+      ]),
+    )
+    assert.ok(none && one && two)
+    assert.equal(noRecordText(none), 'nothing run')
+    assert.equal(noRecordText(one), '1 take, none of record')
+    assert.equal(noRecordText(two), '2 takes, none of record')
   })
 })
 

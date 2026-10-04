@@ -115,8 +115,9 @@ A measure's `kind` says what its number is, and the page draws each kind its own
 
 A measure is never a cost: tokens, money and time are what a run spent, not what a take
 measures, and the call log already shows them. Give every take in a phase the same measure
-label and kind: the Bench shows a phase's takes as cards side by side, each marked against the
-take of record, and `stillroom check` warns when they differ. A take's intent and verdict
+label and kind: the Bench names the measure once, on the phase's tab, from the take of record,
+and shows the phase's takes as cards side by side under it, each marked against the take of
+record, and `stillroom check` warns when they differ. A take's intent and verdict
 are shown when the person points at its card, which is how they compare the takes of a
 phase: say in the verdict what a reader of the cards needs, and put the rest in `notes.md`.
 `label` and `changed` are retired from `take.yaml`, and so is a measure's `type`; `check`

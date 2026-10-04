@@ -566,7 +566,7 @@ body {
  * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/table-and-sidebar.tsx`): the
  * window's height and no more, so the main column and the details each scroll on their own
  * and the window never does. Laid out as rows rather than from a measured header, because a
- * phase tab of two lines makes the rail taller than the round's 40px.
+ * phase tab of three lines makes the rail taller than the round's 40px.
  */
 .sr[data-screen='bench'] {
   height: 100vh;
@@ -603,83 +603,120 @@ body {
   flex-direction: column;
 }
 
-/* the phase rail: cells on the raised ground, the open one on white */
-.sr-rail {
-  display: flex;
-  align-items: stretch;
-  min-height: 40px;
-  border-bottom: 1px solid var(--tf-color-rule);
-  background: var(--tf-color-raised);
-  overflow-x: auto;
-  flex: none;
-}
+/*
+ * The phase rail, as the phase-rail round settled it
+ * (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`): a fixed 240px tab of three lines
+ * per phase, never shrunk, so more phases than fit scroll the rail sideways inside itself
+ * rather than squeezing every title. Empty part sunk, tabs raised, the open tab on the ground
+ * with the accent on top, as on every tab bar on the Bench.
+ */
 .sr-phaserail {
   grid-column: 1 / -1;
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
   background: var(--tf-tabs-empty);
+  border-bottom: 1px solid var(--tf-color-rule);
 }
-.sr-railtab {
-  appearance: none;
-  border: 0;
-  font: inherit;
-  cursor: pointer;
+.sr-phasetab {
+  box-sizing: border-box;
+  flex: none;
+  width: 240px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 1px;
-  padding: 6px 20px;
-  min-width: 0;
-  max-width: 300px;
-  flex: 0 1 auto;
-  border-right: 1px solid var(--tf-color-rule);
-  font-size: 12.5px;
-  color: var(--tf-color-muted);
+  gap: 3px;
+  padding: 8px 18px 9px;
   background: var(--tf-tabs-tab);
+  border-right: 1px solid var(--tf-color-rule);
+  color: var(--tf-color-muted);
   text-decoration: none;
-  text-align: left;
 }
-.sr-railtab:hover {
+.sr-phasetab:hover {
   color: var(--tf-color-ink);
 }
-/* On top, not underneath, as every tab row on the Bench marks its open tab (the Exhibits round). */
-.sr-railtab[aria-current='true'] {
+.sr-phasetab:focus-visible {
+  outline: 2px solid var(--tf-color-accent);
+  outline-offset: -2px;
+}
+/*
+ * Sticky at both edges, so the open tab stops at whichever edge the rail scrolls it toward
+ * and never leaves the window; the shadow is the tabs passing under it.
+ */
+.sr-phasetab[aria-current='true'] {
+  position: sticky;
+  left: 0;
+  right: 0;
+  z-index: 1;
   color: var(--tf-color-ink);
   background: var(--tf-color-ground);
-  box-shadow: inset 0 2px 0 var(--tf-color-accent);
+  box-shadow:
+    inset 0 2px 0 var(--tf-color-accent),
+    -1px 0 0 var(--tf-color-rule),
+    6px 0 10px -6px color-mix(in srgb, var(--tf-color-ink) 18%, transparent),
+    -6px 0 10px -6px color-mix(in srgb, var(--tf-color-ink) 18%, transparent);
 }
-.sr-railname {
+.sr-phasetop,
+.sr-phasemeasure {
   display: flex;
-  gap: 7px;
+  gap: 8px;
   align-items: baseline;
   white-space: nowrap;
+  min-width: 0;
 }
-.sr-railtab[aria-current='true'] .sr-railname {
+.sr-phaseno {
+  font-size: 14px;
+}
+.sr-phasetab[aria-current='true'] .sr-phaseno {
+  color: var(--tf-color-accent-text);
+}
+.sr-phasetitle {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sr-phasetab[aria-current='true'] .sr-phasetitle {
   font-weight: 600;
 }
-.sr-railno {
-  font-family: var(--tf-font-mono);
-  font-size: 11px;
-  font-weight: 400;
-}
-
-/* The purpose, cropped to the tab: the full line is the tab's title. */
-.sr-railpurpose {
-  font-size: 11.5px;
-  color: var(--tf-color-muted);
+.sr-phasename {
+  height: 13px;
+  line-height: 13px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding-left: 18px;
+}
+.sr-phasemeasure {
+  align-items: center;
+  font-size: 13px;
+}
+.sr-phasemeasure .sr-mono {
+  font-size: 13px;
+}
+.sr-phasevalue {
+  color: var(--tf-color-ink);
+}
+.sr-phasemeasure .sr-cardbar {
+  width: 48px;
+}
+.sr-phasenone {
+  font-style: italic;
 }
 
 /*
- * The take cards: a band of fixed height under the phase rail, a flush 220px cell per take
+ * The take cards: a band of fixed height under the phase rail, two lines each, a flush 220px cell per take
  * ruled from the next, scrolling sideways inside itself. The open card is on the ground with
  * the accent on top, as every tab row on the Bench marks its open tab.
  */
 .sr-takecards {
   grid-column: 1 / -1;
   display: flex;
-  height: 82px;
+  height: 60px;
   overflow-x: auto;
   overflow-y: hidden;
   background: var(--tf-tabs-empty);
@@ -730,14 +767,6 @@ body {
 .sr-cardwhen {
   margin-left: auto;
   font-size: 11.5px;
-}
-.sr-cardname {
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .sr-cardmeasure {
   gap: 7px;

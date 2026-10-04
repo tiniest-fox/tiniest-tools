@@ -17,6 +17,7 @@ import {
   measureBar,
   measureShare,
   measureText,
+  noRecordText,
   shareText,
   stagesOf,
   type Stage,
@@ -38,27 +39,74 @@ const phaseHref = (s: Stage): string => {
   return hrefOf({ screen: 'bench', take: first?.path ?? null, phase: first ? null : s.p.id })
 }
 
-function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView }) {
+/** A share or a score as a short bar, under a phase tab's measure or a card's, at true scale. */
+function MeasureBar({ v }: { v: number }) {
   return (
-    <nav className="sr-rail sr-phaserail" aria-label="Phases">
+    <span className="sr-cardbar" aria-hidden="true">
+      <span style={{ width: `${Math.max(2, Math.min(100, v * 100))}%` }} />
+    </span>
+  )
+}
+
+/*
+ * The phase rail, as the phase-rail round settled it
+ * (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`): each phase a fixed 240px tab
+ * of three lines, laid out like a take card, so the rail reads as the experiment's summary.
+ * The step and title, then the take of record's measure name, then its measure as the card
+ * writes it. The name is said once here, so the cards below leave it out. The purpose is the
+ * tooltip. Tabs never shrink: the rail scrolls sideways inside itself, and the open tab is
+ * sticky at both edges and scrolled into view, so it never leaves the window.
+ */
+function PhaseTab({ s, open, tip }: { s: Stage; open: boolean; tip: TipAnchor }) {
+  const m = s.record?.measure ?? null
+  const share = m === null ? null : measureShare(m)
+  const bar = m === null ? null : measureBar(m)
+  return (
+    <a {...tip} className="sr-phasetab" href={phaseHref(s)} aria-current={open}>
+      <span className="sr-phasetop">
+        <span className="sr-mono sr-phaseno">{s.no}</span>
+        <span className="sr-phasetitle">{s.p.title}</span>
+      </span>
+      {/* Blank rather than absent, so every tab is one height and its lines sit level. */}
+      <span className="sr-phasename">{m === null ? '\u00a0' : m.label}</span>
+      <span className="sr-phasemeasure">
+        {s.record === null ? (
+          <span className="sr-phasenone">{noRecordText(s)}</span>
+        ) : m === null ? null : (
+          <>
+            <span className="sr-mono sr-phasevalue">{measureText(m, true)}</span>
+            {share === null ? null : <span className="sr-mono">{shareText(share)}</span>}
+            {bar === null ? null : <MeasureBar v={bar} />}
+          </>
+        )}
+      </span>
+    </a>
+  )
+}
+
+function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView }) {
+  const rail = useRef<HTMLElement>(null)
+  const { anchor, tooltip } = useTooltip()
+  // Sticky keeps the open tab at an edge, but scrolling it into view puts it in its own place.
+  useLayoutEffect(() => {
+    rail.current
+      ?.querySelector("[aria-current='true']")
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [open.id])
+  return (
+    <nav className="sr-phaserail" ref={rail} aria-label="Phases">
       {stages.map((s) => (
-        <a
+        <PhaseTab
           key={s.p.id}
-          className="sr-railtab"
-          href={phaseHref(s)}
-          aria-current={s.p.id === open.id}
-          title={s.p.purpose ?? undefined}
-        >
-          <span className="sr-railname">
-            <span className="sr-railno">{s.no}</span>
-            {s.p.title}
-          </span>
-          {/* An empty line where a phase has no purpose, so every title sits at one height. */}
-          <span className="sr-railpurpose" aria-hidden={s.p.purpose === null}>
-            {s.p.purpose ?? '\u00a0'}
-          </span>
-        </a>
+          s={s}
+          open={s.p.id === open.id}
+          tip={anchor(
+            s.p.id,
+            s.p.purpose === null ? null : { title: s.p.title, body: s.p.purpose },
+          )}
+        />
       ))}
+      {tooltip}
     </nav>
   )
 }
@@ -68,19 +116,11 @@ function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView
 /*
  * A phase's takes as a band of cards, as the takes round settled it
  * (`.atelier/2026-10/stillroom-takes/2026-10-03-final/`): oldest on the left, each a fixed
- * cell with its id and date, the measure's name, then the measure drawn by its kind. The band
- * is one fixed height and scrolls sideways inside itself, so the page never does. A take's
- * words are not on its card: intent, then verdict, are its tooltip.
+ * cell with its id and date, then the measure drawn by its kind; the phase rail above names
+ * the measure, as the phase-rail round moved it. The band is one fixed height and scrolls
+ * sideways inside itself, so the page never does. A take's words are not on its card:
+ * intent, then verdict, are its tooltip.
  */
-
-/** A share or a score as a short bar at true scale. */
-function MeasureBar({ v }: { v: number }) {
-  return (
-    <span className="sr-cardbar" aria-hidden="true">
-      <span style={{ width: `${Math.max(2, Math.min(100, v * 100))}%` }} />
-    </span>
-  )
-}
 
 function TakeCard({
   t,
@@ -117,17 +157,14 @@ function TakeCard({
         <RunWord t={t} />
         <span className="sr-cardwhen">{shortDate(t.created)}</span>
       </span>
-      {/* No measure leaves the card's lower lines empty rather than dashed: the id carries it. */}
+      {/* No measure leaves the card's lower line empty rather than dashed: the id carries it. */}
       {m === null ? null : (
-        <>
-          <span className="sr-cardname">{m.label}</span>
-          <span className="sr-cardmeasure" data-kind={m.kind}>
-            <span className="sr-mono sr-cardvalue">{measureText(m, true)}</span>
-            {share === null ? null : <span className="sr-mono">{shareText(share)}</span>}
-            {bar === null ? null : <MeasureBar v={bar} />}
-            <span className={`sr-mono sr-carddelta ${tone}`}>{delta?.text ?? ''}</span>
-          </span>
-        </>
+        <span className="sr-cardmeasure" data-kind={m.kind}>
+          <span className="sr-mono sr-cardvalue">{measureText(m, true)}</span>
+          {share === null ? null : <span className="sr-mono">{shareText(share)}</span>}
+          {bar === null ? null : <MeasureBar v={bar} />}
+          <span className={`sr-mono sr-carddelta ${tone}`}>{delta?.text ?? ''}</span>
+        </span>
       )}
     </a>
   )
