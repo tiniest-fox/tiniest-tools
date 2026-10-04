@@ -874,17 +874,25 @@ body {
 .sr-inputmark {
   position: absolute;
   right: 16px;
+  display: inline-flex;
+  gap: 6px;
   font-family: var(--tf-font-body);
   font-size: 11.5px;
   color: var(--tf-color-muted);
   text-decoration: none;
 }
-.sr-inputmark:hover {
-  color: var(--tf-color-accent-text);
-  text-decoration: underline;
+/* The whole line lights on hover, so a mark at the far edge is easy to match to its input. */
+.tf-code-line:has(.sr-inputmark):hover {
+  background: color-mix(in srgb, var(--tf-color-accent) 6%, transparent);
 }
-.sr-inputmark.sr-warn:hover {
+.tf-code-line:has(.sr-inputmark):hover .sr-inputmark {
+  color: var(--tf-color-accent-text);
+}
+.tf-code-line:has(.sr-inputmark.sr-warn):hover .sr-inputmark {
   color: var(--tf-color-warn-text);
+}
+.sr-inputmark:hover {
+  text-decoration: underline;
 }
 
 /* Notes: intent, verdict and notes.md, one under another, at a reading width. */

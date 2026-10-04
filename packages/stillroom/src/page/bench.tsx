@@ -405,6 +405,7 @@ export function Bench({
       ? state
       : { path: take?.path ?? '', tab: 'exhibits', run: null, row: null }
   const set = (o: Partial<Opened>): void => setState({ ...opened, ...o })
+  const keptPaths = new Set(x.phases.flatMap((p) => (p.kept === null ? [] : [`${p.id}/${p.kept}`])))
   return (
     // The tabs take the full width until a row opens beside them.
     <div className="sr-bench" data-side={take === null || opened.row === null ? 'none' : 'row'}>
@@ -421,7 +422,7 @@ export function Bench({
                 onOpen={(row) => set({ row })}
               />
             ) : opened.tab === 'method' ? (
-              <MethodTab key={take.path} take={take} />
+              <MethodTab key={take.path} take={take} kept={keptPaths} />
             ) : opened.tab === 'notes' ? (
               <NotesTab x={x} take={take} />
             ) : (

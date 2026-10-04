@@ -11,6 +11,7 @@ import type {
   FileDiff,
   HighlightedFile,
   Since,
+  Stale,
   SyntaxRun,
   TakeFile,
   TakeView,
@@ -132,7 +133,14 @@ function sinceChipOf(take: TakeView, s: Since, path: string, baseline: string | 
   return c === undefined ? chip : { ...chip, count: <Delta add={c.added} del={c.removed} /> }
 }
 
-export function MethodTab({ take }: { take: TakeView }) {
+export function MethodTab({
+  take,
+  kept,
+}: {
+  take: TakeView
+  /** Every phase's kept take, `<phase>/<take>`, so a read of one says so. */
+  kept: ReadonlySet<string>
+}) {
   const [picked, setPicked] = useState<string | null>(null)
   const [since, setSince] = useState<string | null>(null)
   const [md, setMd] = useState<'rendered' | 'source'>('rendered')
@@ -166,6 +174,7 @@ export function MethodTab({ take }: { take: TakeView }) {
       <FileBody
         key={`${take.path}/${file.path}/${chosen?.take ?? ''}`}
         take={take}
+        kept={kept}
         file={file}
         since={chosen?.take ?? null}
         md={md}
@@ -222,12 +231,14 @@ function FileNote({
 
 function FileBody({
   take,
+  kept,
   file,
   since,
   md,
   onMd,
 }: {
   take: TakeView
+  kept: ReadonlySet<string>
   file: TakeFile
   since: string | null
   md: 'rendered' | 'source'
@@ -283,7 +294,7 @@ function FileBody({
       </div>
     )
   } else {
-    const marks = file.path === PIPELINE ? inputMarks(take, loaded.lines) : null
+    const marks = file.path === PIPELINE ? inputMarks(take, loaded.lines, kept) : null
     body = (
       <CodeView
         lines={loaded.lines}
@@ -316,7 +327,18 @@ const PIPELINE = 'pipeline.yaml'
  * the file, rather than again in a list beside it. Read from the lines as written, because
  * the page has the file's text, not its parse; a line it cannot read gets no mark.
  */
-function inputMarks(take: TakeView, lines: readonly string[]): Map<number, ReactNode> {
+/** What a stale read's mark calls it: `changed` reads as the input being out of date. */
+const WHY_WORDS: Record<Stale['why'], string> = {
+  outtake: 'outtake',
+  changed: 'outdated',
+  'not full': 'not full',
+}
+
+function inputMarks(
+  take: TakeView,
+  lines: readonly string[],
+  kept: ReadonlySet<string>,
+): Map<number, ReactNode> {
   const marks = new Map<number, ReactNode>()
   let inInputs = false
   lines.forEach((line, i) => {
@@ -327,6 +349,14 @@ function inputMarks(take: TakeView, lines: readonly string[]): Map<number, React
     const [, input = '', read = ''] = m
     if (!take.reads.includes(read)) return
     const stale = take.stale.filter((st) => st.input === input)
+    // Every read says what it is, so every one has words to click: a read of a phase that
+    // keeps nothing yet is an outtake too, but not a stale one.
+    const words =
+      stale.length > 0
+        ? [...new Set(stale.map((st) => WHY_WORDS[st.why]))].join(' · ')
+        : kept.has(read)
+          ? 'kept take'
+          : 'outtake'
     marks.set(
       i + 1,
       <a
@@ -334,7 +364,8 @@ function inputMarks(take: TakeView, lines: readonly string[]): Map<number, React
         href={hrefOf({ screen: 'bench', take: read, phase: null })}
         title={stale.length === 0 ? `Open ${read}` : stale.map((st) => st.says).join('\n')}
       >
-        {stale.length === 0 ? '↗' : `↗ ${[...new Set(stale.map((st) => st.why))].join(' · ')}`}
+        {words}
+        <span aria-hidden="true">→</span>
       </a>,
     )
   })
