@@ -13,7 +13,7 @@ import { DataGrid, n, NoteBar, RowStack, type GoldSource, type OpenedRow } from 
  * lenses as View chips with exact counts, every column's profile under its heading, and gold
  * as a column of its own. The agent's `files.yaml` note on the open exhibit sits above the
  * grid in the same bar Method draws above a file. An opened row shows in a panel beside the
- * tabs, so the Bench owns which row is open and this tab only says when one opens.
+ * table; the Bench owns which row is open, so leaving the tab closes it.
  */
 
 /** A row opened on an exhibit. */
@@ -151,23 +151,31 @@ export function ExhibitsTab({
           )
         }
       />
-      {exhibit.note === null ? null : <NoteBar note={exhibit.note} />}
-      <DataGrid
-        key={`${take.path}/${exhibit.name}/${lens?.id ?? ''}`}
-        take={take.path}
-        source={{ exhibit: exhibit.name }}
-        lens={lens}
-        describe={exhibit.columns}
-        gold={goldOf(take, exhibit.name)}
-        opened={opened?.exhibit === exhibit.name ? opened.row.line : null}
-        onOpen={(row) => onOpen(row === null ? null : { exhibit: exhibit.name, row })}
-      />
+      {/* The opened row sits beside the table, under the tabs and chips that choose it. */}
+      <div className="sr-sheetbody">
+        <div className="sr-tabcol">
+          {exhibit.note === null ? null : <NoteBar note={exhibit.note} />}
+          <DataGrid
+            key={`${take.path}/${exhibit.name}/${lens?.id ?? ''}`}
+            take={take.path}
+            source={{ exhibit: exhibit.name }}
+            lens={lens}
+            describe={exhibit.columns}
+            gold={goldOf(take, exhibit.name)}
+            opened={opened?.exhibit === exhibit.name ? opened.row.line : null}
+            onOpen={(row) => onOpen(row === null ? null : { exhibit: exhibit.name, row })}
+          />
+        </div>
+        {opened?.exhibit === exhibit.name ? (
+          <OpenedRowSide take={take} opened={opened} onClose={() => onOpen(null)} />
+        ) : null}
+      </div>
     </div>
   )
 }
 
-/** An opened row, in a panel beside the tabs: headed by its line and file, and closed away. */
-export function OpenedRowSide({
+/** An opened row, in a panel beside the table: headed by its line and file, and closed away. */
+function OpenedRowSide({
   take,
   opened,
   onClose,

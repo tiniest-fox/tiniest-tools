@@ -2,7 +2,7 @@ import { TabStrip } from '@tiniestfox/kit/ui/tabs'
 import { useTooltip, type TipAnchor, type TipContent } from '@tiniestfox/kit/ui/tooltip'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { ExperimentView, PhaseView, TakeView } from '../experiment/model.ts'
-import { ExhibitsTab, OpenedRowSide, type ExhibitRow } from './exhibits.tsx'
+import { ExhibitsTab, type ExhibitRow } from './exhibits.tsx'
 import { LogTab } from './log.tsx'
 import { shortDate } from './lookups.ts'
 import { Prose } from './marks.tsx'
@@ -26,9 +26,8 @@ import {
  * The bench, as the bench-directions round settled it
  * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`) and the takes round moved
  * its takes: the phases as a tab rail under the header, then the open phase's takes as a band
- * of cards across the full width, then the open take's tabs across the full width, with a
- * panel beside them only while an exhibit row is open. The page is the window's height and
- * never scrolls: only the open take tab's body and that panel do, so the rail, the band and
+ * of cards across the full width, then the open take's tabs across the full width. The page is
+ * the window's height and never scrolls: only the open take tab's body does, so the rail, the band and
  * the tabs stay put.
  */
 
@@ -344,7 +343,7 @@ function NotesTab({ take }: { take: TakeView }) {
 
 /**
  * The open take's tab, the run Log shows and the exhibit row that is open. One owner, so that
- * an opened row can open a panel beside the tabs; tagged with the take, so that another take starts on Exhibits at its latest run
+ * changing tab closes an opened row; tagged with the take, so that another take starts on Exhibits at its latest run
  * without remounting the band above, whose scroll a remount would lose.
  */
 interface Opened {
@@ -375,8 +374,7 @@ export function Bench({
   const set = (o: Partial<Opened>): void => setState({ ...opened, ...o })
   const keptPaths = new Set(x.phases.flatMap((p) => (p.kept === null ? [] : [`${p.id}/${p.kept}`])))
   return (
-    // The tabs take the full width until a row opens beside them.
-    <div className="sr-bench" data-side={take === null || opened.row === null ? 'none' : 'row'}>
+    <div className="sr-bench">
       <PhaseRail stages={stages} open={phase} />
       <TakeCards s={s} open={take} />
       <main className="sr-benchmain">
@@ -404,9 +402,6 @@ export function Bench({
           </TakeTabs>
         )}
       </main>
-      {take === null || opened.row === null ? null : (
-        <OpenedRowSide take={take} opened={opened.row} onClose={() => set({ row: null })} />
-      )}
     </div>
   )
 }

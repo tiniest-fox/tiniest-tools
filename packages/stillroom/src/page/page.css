@@ -585,14 +585,11 @@ body {
  */
 .sr-bench {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
   --tf-tabs-empty: var(--tf-color-sunk);
   --tf-tabs-tab: var(--tf-color-raised);
-}
-.sr-bench[data-side='none'] {
-  grid-template-columns: minmax(0, 1fr);
 }
 /* Nothing here scrolls: the open tab's body scrolls inside itself. */
 .sr-benchmain {
@@ -838,10 +835,19 @@ body {
   overflow: hidden;
 }
 
-/* The panel an opened exhibit row shows in, beside the tabs, only while it is open. */
+/* The table and, while a row is open, its panel beside it. */
+.sr-sheetbody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.sr-sheetbody > .sr-tabcol {
+  min-width: 0;
+}
+/* The panel an opened exhibit row shows in, beside the table, only while it is open. */
 .sr-rowside {
-  grid-column: 2;
-  grid-row: 3;
+  flex: none;
+  width: 320px;
   border-left: 1px solid var(--tf-color-rule);
   overflow-y: auto;
   min-height: 0;
@@ -1287,7 +1293,7 @@ body {
   white-space: nowrap;
 }
 
-/* an opened row, in its panel beside the tabs */
+/* an opened row, in its panel beside the table */
 /* A long value that is not code: its own line breaks kept, in the body face. */
 .sr-rowstack .sr-valuetext {
   max-height: 280px;
