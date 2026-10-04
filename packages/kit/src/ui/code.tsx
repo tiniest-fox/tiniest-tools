@@ -132,6 +132,8 @@ export interface CodeViewProps {
   readonly wrap?: boolean
   /** The gutter's width in pixels; by default as wide as the last number needs. */
   readonly gutter?: number
+  /** Drawn after a line of a whole file: a mark the tool puts on that line, or nothing. */
+  readonly after?: (n: number) => ReactNode
 }
 
 function gutterFor(total: number): number {
@@ -159,7 +161,14 @@ export function CodeView(props: CodeViewProps) {
 }
 
 /** Every line, with a toggle on each block that folds. */
-function WholeCode({ lines, syntax, folds, wrap = true, style }: CodeViewProps & { style: Style }) {
+function WholeCode({
+  lines,
+  syntax,
+  folds,
+  wrap = true,
+  after,
+  style,
+}: CodeViewProps & { style: Style }) {
   const [folded, setFolded] = useState<ReadonlySet<number>>(new Set())
   const blocks = folds === true ? bracketFolds(lines) : (folds ?? new Map<number, number>())
   const hidden = foldedAway(blocks, folded)
@@ -201,17 +210,20 @@ function WholeCode({ lines, syntax, folds, wrap = true, style }: CodeViewProps &
               )
             }
             trail={
-              shut ? (
-                <>
-                  <span className="tf-code-folded">{end - n - 1} lines</span>
-                  {/* The indent is cut rather than trimmed: the runs are over the line as written. */}
-                  <Coloured
-                    text={lines[end - 1] ?? ''}
-                    runs={syntax?.[end - 1]}
-                    cut={indentOf(lines[end - 1] ?? '')}
-                  />
-                </>
-              ) : null
+              <>
+                {shut ? (
+                  <>
+                    <span className="tf-code-folded">{end - n - 1} lines</span>
+                    {/* The indent is cut rather than trimmed: the runs are over the line as written. */}
+                    <Coloured
+                      text={lines[end - 1] ?? ''}
+                      runs={syntax?.[end - 1]}
+                      cut={indentOf(lines[end - 1] ?? '')}
+                    />
+                  </>
+                ) : null}
+                {after?.(n)}
+              </>
             }
           />
         )

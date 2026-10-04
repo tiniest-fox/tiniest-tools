@@ -19,6 +19,7 @@ import { getChanges, getDiff, getFile } from './api.ts'
 import { entryOf, sizeOf } from './lookups.ts'
 import { Prose } from './marks.tsx'
 import { DataGrid, NoteBar } from './parts.tsx'
+import { hrefOf } from './route.ts'
 
 /*
  * Method, as the Method round settled it (`.atelier/2026-10/stillroom-how/2026-10-02-final/`):
@@ -131,32 +132,19 @@ function sinceChipOf(take: TakeView, s: Since, path: string, baseline: string | 
   return c === undefined ? chip : { ...chip, count: <Delta add={c.added} del={c.removed} /> }
 }
 
-export function MethodTab({
-  take,
-  reads,
-}: {
-  take: TakeView
-  /** What the take reads from other takes, drawn above its own files. */
-  reads: ReactNode
-}) {
+export function MethodTab({ take }: { take: TakeView }) {
   const [picked, setPicked] = useState<string | null>(null)
   const [since, setSince] = useState<string | null>(null)
   const [md, setMd] = useState<'rendered' | 'source'>('rendered')
   const changes = useChanges(take.path)
   const file = take.files.find((f) => f.path === (picked ?? firstOf(take)))
   if (file === undefined) {
-    return (
-      <div className="sr-tabcol">
-        {reads}
-        <div className="sr-tabempty">This take holds no files of its own.</div>
-      </div>
-    )
+    return <div className="sr-tabempty">This take holds no files of its own.</div>
   }
   const baseline = changes?.since.find((s) => s.take === changes.baseline)
   const chosen = changes?.since.find((s) => s.take === since) ?? null
   return (
     <div className="sr-tabcol">
-      {reads}
       <TabStrip
         label="Files"
         className="sr-filetabs"
@@ -295,11 +283,13 @@ function FileBody({
       </div>
     )
   } else {
+    const marks = file.path === PIPELINE ? inputMarks(take, loaded.lines) : null
     body = (
       <CodeView
         lines={loaded.lines}
         syntax={loaded.syntax}
         {...(isJson(file.path) ? { folds: true } : {})}
+        {...(marks === null ? {} : { after: (n: number) => marks.get(n) })}
       />
     )
   }
@@ -316,6 +306,39 @@ function FileBody({
       </div>
     </>
   )
+}
+
+const PIPELINE = 'pipeline.yaml'
+
+/**
+ * On each line of `pipeline.yaml`'s `inputs:` that reads another take, a link to that take,
+ * and why the read may be out of date where it may: what the pipeline reads is said once, in
+ * the file, rather than again in a list beside it. Read from the lines as written, because
+ * the page has the file's text, not its parse; a line it cannot read gets no mark.
+ */
+function inputMarks(take: TakeView, lines: readonly string[]): Map<number, ReactNode> {
+  const marks = new Map<number, ReactNode>()
+  let inInputs = false
+  lines.forEach((line, i) => {
+    if (/^\S/.test(line)) inInputs = /^inputs:\s*$/.test(line)
+    const m = inInputs ? /^\s+([\w-]+):\s*["']?([\w-]+\/[\w-]+)\//.exec(line) : null
+    if (m === null) return
+    // Both groups always match when the line does.
+    const [, input = '', read = ''] = m
+    if (!take.reads.includes(read)) return
+    const stale = take.stale.filter((st) => st.input === input)
+    marks.set(
+      i + 1,
+      <a
+        className={stale.length === 0 ? 'sr-inputmark' : 'sr-inputmark sr-warn'}
+        href={hrefOf({ screen: 'bench', take: read, phase: null })}
+        title={stale.length === 0 ? `Open ${read}` : stale.map((st) => st.says).join('\n')}
+      >
+        {stale.length === 0 ? '↗' : `↗ ${[...new Set(stale.map((st) => st.why))].join(' · ')}`}
+      </a>,
+    )
+  })
+  return marks
 }
 
 /** A unified diff, removed lines before added, with the unchanged runs between hunks folded. */

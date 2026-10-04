@@ -309,21 +309,6 @@ function TakeTabs({
   )
 }
 
-/**
- * Beside a read, why it may be out of date: its phase marks another take, or it changed after
- * the latest run read it. Only said: the page re-runs nothing. The full sentence is the title.
- */
-function StaleMark({ take, read }: { take: TakeView; read: string }) {
-  const stale = take.stale.filter((s) => s.read === read)
-  if (stale.length === 0) return null
-  return (
-    <span className="sr-warn" title={stale.map((s) => s.says).join('\n')}>
-      {' · '}
-      {[...new Set(stale.map((s) => s.why))].join(' · ')}
-    </span>
-  )
-}
-
 const none = (text: string): ReactNode => <span className="sr-muted">{text}</span>
 
 const benchLink = (path: string): ReactNode => (
@@ -332,39 +317,30 @@ const benchLink = (path: string): ReactNode => (
   </a>
 )
 
-/**
- * The tables the take reads from other takes, and the takes that read it, for the top of
- * Method: what the take's own files are run against.
- */
-function Reads({ x, take }: { x: ExperimentView; take: TakeView }) {
+/** The takes whose pipelines read this one, each a link to it. */
+function ReadBy({ x, take }: { x: ExperimentView; take: TakeView }) {
   const by = readBy(x, take)
+  if (by.length === 0) return null
   return (
-    <div className="sr-readsbar">
-      <span className="sr-label">Reads</span>
-      {take.reads.length === 0 ? none('no other take') : null}
-      {take.reads.map((r) => (
-        <span key={r} className="sr-mono">
-          {benchLink(r)}
-          <StaleMark take={take} read={r} />
-        </span>
-      ))}
-      {by.length > 0 ? (
-        <span className="sr-muted sr-readby">
-          read by{' '}
-          {by.map((t, i) => (
-            <span key={t.path}>
-              {i > 0 ? ', ' : null}
-              {benchLink(t.path)}
-            </span>
-          ))}
-        </span>
-      ) : null}
-    </div>
+    <section className="sr-notessection">
+      <span className="sr-label">Read by</span>
+      <span>
+        {by.map((t, i) => (
+          <span key={t.path} className="sr-mono">
+            {i > 0 ? ', ' : null}
+            {benchLink(t.path)}
+          </span>
+        ))}
+      </span>
+    </section>
   )
 }
 
-/** Notes: what the take tries, what its latest run showed, then notes.md in full. */
-function NotesTab({ take }: { take: TakeView }) {
+/**
+ * Notes: what the take tries, what its latest run showed, the takes that read it, then
+ * notes.md in full.
+ */
+function NotesTab({ x, take }: { x: ExperimentView; take: TakeView }) {
   return (
     <div className="sr-notestab">
       <section className="sr-notessection">
@@ -387,6 +363,7 @@ function NotesTab({ take }: { take: TakeView }) {
           <Prose text={take.verdict} />
         )}
       </section>
+      <ReadBy x={x} take={take} />
       <section className="sr-notessection">
         <span className="sr-label">notes.md</span>
         {take.notes === null ? none('None written.') : <Prose text={take.notes} />}
@@ -444,9 +421,9 @@ export function Bench({
                 onOpen={(row) => set({ row })}
               />
             ) : opened.tab === 'method' ? (
-              <MethodTab key={take.path} take={take} reads={<Reads x={x} take={take} />} />
+              <MethodTab key={take.path} take={take} />
             ) : opened.tab === 'notes' ? (
-              <NotesTab take={take} />
+              <NotesTab x={x} take={take} />
             ) : (
               <LogTab
                 experiment={x.name}

@@ -869,19 +869,20 @@ body {
   padding: 2px;
 }
 
-/* What the take reads from other takes, above Method's files. */
-.sr-readsbar {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
-  padding: 8px 24px;
-  border-bottom: 1px solid var(--tf-color-rule);
-  font-size: 12.5px;
+/* On a pipeline.yaml input line that reads another take: a link to it, and why it may be stale. */
+.sr-inputmark {
+  margin-left: 14px;
+  font-family: var(--tf-font-body);
+  font-size: 11.5px;
+  color: var(--tf-color-muted);
+  text-decoration: none;
 }
-.sr-readby {
-  margin-left: auto;
+.sr-inputmark:hover {
+  color: var(--tf-color-accent-text);
+  text-decoration: underline;
+}
+.sr-inputmark.sr-warn:hover {
+  color: var(--tf-color-warn-text);
 }
 
 /* Notes: intent, verdict and notes.md, one under another, at a reading width. */
