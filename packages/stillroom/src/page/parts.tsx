@@ -16,8 +16,10 @@ import {
   type Segment,
   type Snippet,
   type Spread,
+  type SyntaxRun,
 } from '../experiment/model.ts'
 import { getProfiles, getRows, getSnippet, type Source } from './api.ts'
+import { jsonLines } from './json.ts'
 import { entriesByKey, entryOf } from './lookups.ts'
 import { Prose } from './marks.tsx'
 
@@ -785,39 +787,12 @@ export function DataGrid({ take, source, lens, describe, gold, opened, onOpen }:
   )
 }
 
-/**
- * A long value: in a code box, coloured, when the server reads it as code, JSON included;
- * as prose otherwise, because a sentence set in a code box reads as code. Drawn as prose until
- * the answer comes, and for good past what the server is asked to colour, so a slow or
- * refused answer never hides the value.
- */
-function CodeValue({ text, json = false }: { text: string; json?: boolean }) {
-  const [snippet, setSnippet] = useState<Snippet | null>(null)
-  useEffect(() => {
-    let live = true
-    setSnippet(null)
-    if (text.length > SNIPPET_MAX) return undefined
-    getSnippet(text).then(
-      (s) => live && setSnippet(s),
-      () => undefined,
-    )
-    return () => {
-      live = false
-    }
-  }, [text])
-  // A nested value is JSON whatever the answer, so it keeps its box while it waits or when
-  // it is too long to colour.
-  if (snippet === null || snippet.lang === null) {
-    return json ? (
-      <pre className="sr-value">{text}</pre>
-    ) : (
-      <div className="sr-valuetext">{text}</div>
-    )
-  }
+/** Lines of runs in a code box, each run in its hue. */
+function Coloured({ lines, lang }: { lines: readonly (readonly SyntaxRun[])[]; lang: string }) {
   return (
-    <pre className="sr-value" data-lang={snippet.lang}>
-      {snippet.lines.map((line, i) => (
-        <span key={i} className="sr-codeline">
+    <pre className="sr-value" data-lang={lang}>
+      {lines.map((line, i) => (
+        <span key={i}>
           {line.map((r, j) =>
             r.hue === null ? (
               r.text
@@ -834,17 +809,43 @@ function CodeValue({ text, json = false }: { text: string; json?: boolean }) {
   )
 }
 
+/**
+ * A long value that is not JSON: in a code box, coloured, when the server reads it as code;
+ * as prose otherwise, because a sentence set in a code box reads as code. Drawn as prose until
+ * the answer comes, and for good past what the server is asked to colour, so a slow or
+ * refused answer never hides the value.
+ */
+function TextValue({ text }: { text: string }) {
+  const [snippet, setSnippet] = useState<Snippet | null>(null)
+  useEffect(() => {
+    let live = true
+    setSnippet(null)
+    if (text.length > SNIPPET_MAX) return undefined
+    getSnippet(text).then(
+      (s) => live && setSnippet(s),
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [text])
+  if (snippet === null || snippet.lang === null) return <div className="sr-valuetext">{text}</div>
+  return <Coloured lines={snippet.lines} lang={snippet.lang} />
+}
+
 /** One value of an opened row, drawn by what it is. */
 function Value({ c, share }: { c: Cell; share: boolean }) {
   if (c === null || c === '') return <span className="sr-muted">—</span>
   const nested = nestedOf(c)
   if (Array.isArray(nested) && nested.length === 0) return <span className="sr-muted">none</span>
-  if (nested !== undefined) return <CodeValue text={JSON.stringify(nested, null, 2)} json />
+  if (nested !== undefined) {
+    return <Coloured lines={jsonLines(JSON.stringify(nested, null, 2))} lang="json" />
+  }
   const v = numberOf(c)
   if (v !== null && share) return <Bar v={v} width={200} />
   if (typeof c === 'boolean') return <span>{c ? 'yes' : 'no'}</span>
   const text = String(c)
-  if (text.length > 80 || text.includes('\n')) return <CodeValue text={text} />
+  if (text.length > 80 || text.includes('\n')) return <TextValue text={text} />
   return <span className="sr-mono sr-valueline">{typeof c === 'number' ? num(c) : text}</span>
 }
 

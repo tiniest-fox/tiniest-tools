@@ -15,7 +15,7 @@ import type { Snippet } from '../experiment/model.ts'
  * A value from an opened row, coloured when it is code. Shiki colours only a language it is
  * told, so highlight.js guesses it, among the languages a cell plausibly holds, and shiki
  * then colours it as Method colours a file, so a snippet and a file share their hues. JSON
- * is known by parsing rather than guessed. Markdown is left off the list: prose with an
+ * never comes here: the page colours it itself (`page/json.ts`), whatever its size. Markdown is left off the list: prose with an
  * asterisk in it is still prose, and a guess that boxes prose as code is worse than none.
  */
 
@@ -57,12 +57,6 @@ const shikiOf = (name: string | undefined): string | null =>
 
 /** The language a value is in, or `null` for prose. */
 function languageOfValue(text: string): string | null {
-  try {
-    const value: unknown = JSON.parse(text)
-    if (typeof value === 'object' && value !== null) return 'json'
-  } catch {
-    // Not JSON: guessed below.
-  }
   if (proseLike(text)) return null
   const guess = hljs.highlightAuto(text, Object.keys(LANGUAGES))
   return guess.relevance >= SURE ? shikiOf(guess.language) : null
