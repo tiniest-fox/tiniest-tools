@@ -239,16 +239,16 @@ body {
 }
 
 /*
- * The Board's column: the whole page scrolls, at 920px. It opens on a 24px serif title, a
- * line of muted sans under it, and a boxed band of even cells saying where things stand,
- * then lists ruled rows below that, which open on a click.
+ * The Board, across the window as the Bench is: the whole page scrolls. It opens on a 24px
+ * serif title, a line of muted sans under it, and a boxed band of even cells saying where
+ * things stand, then lists ruled rows below that, which open on a click. Only the prose
+ * keeps a reading width.
  */
 .sr-page {
   padding: 24px 28px 56px;
   display: grid;
   gap: 24px;
   align-content: start;
-  max-width: 920px;
 }
 .sr-opening {
   display: grid;
