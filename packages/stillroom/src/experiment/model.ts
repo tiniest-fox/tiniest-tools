@@ -680,7 +680,10 @@ export type CardView = {
       readonly kind: 'bar'
       /** Commonest first, or largest first when a column is summed up. */
       readonly bars: readonly { readonly label: string; readonly n: number }[]
-      /** Values past the ones drawn, and their rows, or their sum when a column is summed. */
+      /**
+       * Values past the ones drawn, and their rows, or, when a column is summed up, the column
+       * summed up the same way over all their rows together.
+       */
       readonly rest: { readonly values: number; readonly n: number }
       /**
        * The column each bar sums up, and how, with the whole column's figure over every row the
