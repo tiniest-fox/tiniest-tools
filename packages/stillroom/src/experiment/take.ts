@@ -7,10 +7,10 @@ import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 
 /*
  * `take` scaffolds an attempt: a new folder in a phase, holding a copy of the source take's
- * code, `pipeline.yaml`, inputs, lenses, `files.yaml` and `gold.yaml`, and a fresh `take.yaml`
- * that records where it came from. What belongs to the attempt that wrote it — its notes, its
- * exhibits, its runs — is left behind, so a new take starts with nothing it did not do. The
- * agent then edits the copy and runs it.
+ * code, `pipeline.yaml`, inputs, lenses, `files.yaml`, `gold.yaml` and `overview.yaml`, and a
+ * fresh `take.yaml` that records where it came from. What belongs to the attempt that wrote
+ * it — its notes, its exhibits, its runs — is left behind, so a new take starts with nothing it
+ * did not do. The agent then edits the copy and runs it.
  */
 
 export interface Scaffolded {
