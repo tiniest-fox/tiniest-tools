@@ -36,7 +36,8 @@ import { Prose } from './marks.tsx'
 // ── numbers ────────────────────────────────────────────────────────────────────────
 
 export const n = (v: number): string => v.toLocaleString('en-US')
-const num = (v: number): string => (Number.isInteger(v) ? n(v) : String(Math.round(v * 100) / 100))
+export const num = (v: number): string =>
+  Number.isInteger(v) ? n(v) : String(Math.round(v * 100) / 100)
 export const pct = (a: number, b: number): string =>
   b === 0 ? '—' : `${Math.round((a / b) * 100)}%`
 export const ms = (v: number): string =>
@@ -475,17 +476,21 @@ const sourceOf = (kind: 'exhibit' | 'input', name: string): Source =>
   kind === 'exhibit' ? { exhibit: name } : { input: name }
 
 /** Batches of rows appended as the grid is scrolled, for one table through one lens. */
-function useRows(take: string, from: Source, lens: string) {
+function useRows(take: string, from: Source, lens: string, columns: readonly string[] | null) {
   const [rows, setRows] = useState<Rows | null>(null)
   const [error, setError] = useState<string | null>(null)
   const loading = useRef(false)
   const [kind, name] = partsOfSource(from)
+  // A list a parent makes on every render, so the effect hangs on its text, not its identity.
+  const cols = columns === null ? null : columns.join('\0')
   useEffect(() => {
     let live = true
     setRows(null)
     setError(null)
     loading.current = true
-    getRows(take, sourceOf(kind, name), lens, null, 0)
+    getRows(take, sourceOf(kind, name), lens, 0, {
+      columns: cols === null ? null : cols.split('\0'),
+    })
       .then(
         (r) => live && setRows(r),
         (e: unknown) => live && setError(messageOf(e)),
@@ -496,11 +501,11 @@ function useRows(take: string, from: Source, lens: string) {
     return () => {
       live = false
     }
-  }, [take, kind, name, lens])
+  }, [take, kind, name, lens, cols])
   const more = (): void => {
     if (rows === null || loading.current || rows.rows.length >= rows.matched) return
     loading.current = true
-    getRows(take, sourceOf(kind, name), lens, null, rows.rows.length)
+    getRows(take, sourceOf(kind, name), lens, rows.rows.length, { columns })
       .then(
         (r) =>
           setRows({
@@ -555,6 +560,8 @@ export interface DataGridProps {
    * card rather than giving it the Sheet's fixed width; not asked for, the Sheet's.
    */
   readonly keyWidth?: string
+  /** The columns shown in place of the lens's, the key column first; not asked for, the lens's. */
+  readonly columns?: readonly string[] | null
 }
 
 /** Where each column sits: its width, whether it is pinned, and which side it reads from. */
@@ -770,8 +777,9 @@ export function DataGrid({
   opened,
   onOpen,
   keyWidth,
+  columns = null,
 }: DataGridProps) {
-  const { rows, error, more } = useRows(take, source, lens?.id ?? '')
+  const { rows, error, more } = useRows(take, source, lens?.id ?? '', columns)
   const profiles = useProfiles(take, source)
   const { anchor, tooltip } = useTooltip()
   if (error !== null)

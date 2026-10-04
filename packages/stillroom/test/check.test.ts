@@ -285,6 +285,16 @@ it('reads a take’s intent, verdict and measure, and refuses a measure its kind
   assert.deepEqual(refused('{label: n, kind: score, value: 0.4, of: 1}'), [
     'measure: of: only a pass or labels measure has a total, and this is a score',
   ])
+  assert.deepEqual(
+    refused('{label: cold, kind: time, value: 1.6}').filter((m) => m.startsWith('measure')),
+    [],
+  )
+  assert.deepEqual(refused('{label: cold, kind: time, value: 0}'), [
+    'measure: value: a time is milliseconds, more than 0',
+  ])
+  assert.deepEqual(refused('{label: cold, kind: time, value: 3, of: 4}'), [
+    'measure: of: only a pass or labels measure has a total, and this is a time',
+  ])
 })
 
 it('refuses take.yaml’s retired label and changed, and a measure’s retired type, saying where each goes', () => {

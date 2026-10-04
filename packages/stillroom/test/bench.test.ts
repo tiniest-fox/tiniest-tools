@@ -6,14 +6,17 @@ import {
   bandOf,
   benchOf,
   deltaOf,
+  measureBar,
   measureText,
   noneKeptText,
   stagesOf,
+  timeSpanOf,
 } from '../src/page/stages.ts'
 
 const pass = (value: number, of: number): Measure => ({ label: 'flagged', kind: 'pass', value, of })
 const yielded = (value: number): Measure => ({ label: 'flagged', kind: 'yield', value, of: null })
 const score = (value: number): Measure => ({ label: 'F1', kind: 'score', value, of: null })
+const time = (value: number): Measure => ({ label: 'cold', kind: 'time', value, of: null })
 
 function take(
   phase: string,
@@ -52,7 +55,16 @@ function phaseOf(
   kept: string | null,
   because: string | null = null,
 ): PhaseView {
-  return { id, title: id, purpose: null, kept, noneKeptBecause: because, findings: null, takes }
+  return {
+    id,
+    title: id,
+    purpose: null,
+    kept,
+    noneKeptBecause: because,
+    findings: null,
+    unknowns: null,
+    takes,
+  }
 }
 
 function experiment(phases: PhaseView[]): ExperimentView {
@@ -93,6 +105,13 @@ describe('measureText', () => {
     assert.equal(measureText(yielded(12400), true), '12k')
     assert.equal(measureText(score(0.9)), '0.90')
   })
+
+  it('writes a time in milliseconds, with places below 10 ms and in seconds from 10 s', () => {
+    assert.equal(measureText(time(1033.4)), '1,033 ms')
+    assert.equal(measureText(time(1.57)), '1.6 ms')
+    assert.equal(measureText(time(0.42)), '0.42 ms')
+    assert.equal(measureText(time(29273.4)), '29.3 s')
+  })
 })
 
 describe('deltaOf', () => {
@@ -111,9 +130,39 @@ describe('deltaOf', () => {
     assert.deepEqual(deltaOf(score(0.86), score(0.92)), { text: '−0.06', sign: -1, better: true })
   })
 
+  it('compares a time as a ratio, faster being better, and times within half a percent as one', () => {
+    assert.deepEqual(deltaOf(time(350), time(1120)), {
+      text: '3.2× faster',
+      sign: 1,
+      better: true,
+    })
+    assert.deepEqual(deltaOf(time(221), time(1.6)), { text: '138× slower', sign: -1, better: true })
+    assert.equal(deltaOf(time(1.57), time(1.6))?.text, '1.02× faster')
+    assert.deepEqual(deltaOf(time(1.601), time(1.6)), { text: '±1.00×', sign: 0, better: true })
+  })
+
   it('compares nothing it cannot', () => {
+    assert.equal(deltaOf(time(3), pass(3, 10)), null)
     assert.equal(deltaOf(yielded(3), pass(3, 10)), null)
     assert.equal(deltaOf(null, yielded(3)), null)
+  })
+})
+
+describe('measureBar', () => {
+  it('fills a time against the phase’s slowest on a log scale, and leaves one with no span empty', () => {
+    const takes = [
+      take('p', 'a', null, time(1.6)),
+      take('p', 'b', null, time(221)),
+      take('p', 'c', null, pass(1, 2)),
+    ]
+    const span = timeSpanOf(takes)
+    assert.deepEqual(span, { fastest: 1.6, slowest: 221 })
+    assert.equal(measureBar(time(221), span), 1)
+    const fast = measureBar(time(1.6), span) ?? 0
+    // Twice the fastest is a fifth of the bar rather than a hundredth: the fast takes stay visible.
+    assert.ok(fast > 0.1 && fast < 0.2)
+    assert.equal(measureBar(time(5)), null)
+    assert.equal(timeSpanOf([take('p', 'c', null, pass(1, 2))]), null)
   })
 })
 

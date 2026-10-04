@@ -13,7 +13,7 @@ import { lastTake, stagesOf, type Stage, type Tone } from './stages.ts'
  * paragraph, where the experiment is, then one row per stage in phase order, each with its
  * kept take's line. No takes are listed: a row opens the stage on the Bench, which lists them.
  * Results is a tab beside the phases, as the overview round placed it, once the experiment
- * has a `results.yaml` or a phase has findings: the index stays as it was, one click from the
+ * has a `results.yaml` or a phase has findings or unknowns: the index stays as it was, one click from the
  * answer.
  */
 

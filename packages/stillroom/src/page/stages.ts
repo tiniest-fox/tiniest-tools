@@ -93,12 +93,27 @@ export function shortCount(v: number): string {
 }
 
 /**
- * A measure's value as its kind writes it: 412, 6/128, 0.86. A ratio is `value/of`, never
- * "6 of 128", because the Bench has little room. `short` cuts thousands to fit a card.
+ * Milliseconds as a card writes them: seconds from 10 s, whole milliseconds from 10 ms, and
+ * below that a decimal or two, where a whole number would read two different times as one.
+ */
+export function msText(v: number): string {
+  if (v >= 10000) return `${(v / 1000).toFixed(1)} s`
+  if (v >= 10) return `${whole.format(Math.round(v))} ms`
+  return `${v.toFixed(v < 1 ? 2 : 1)} ms`
+}
+
+/** How many times one time is another: two figures below 10×, three near 1×, whole above. */
+export const ratioText = (r: number): string =>
+  r >= 10 ? `${Math.round(r)}×` : `${r.toFixed(r < 1.1 ? 2 : 1)}×`
+
+/**
+ * A measure's value as its kind writes it: 412, 6/128, 0.86, 350 ms. A ratio is `value/of`,
+ * never "6 of 128", because the Bench has little room. `short` cuts thousands to fit a card.
  */
 export function measureText(m: Measure, short = false): string {
   const count = short ? shortCount : (v: number) => whole.format(v)
   if (m.kind === 'score') return m.value.toFixed(2)
+  if (m.kind === 'time') return msText(m.value)
   return m.of === null ? count(m.value) : `${count(m.value)}/${count(m.of)}`
 }
 
@@ -107,8 +122,34 @@ export function measureShare(m: Measure): number | null {
   return m.of === null || m.of === 0 ? null : m.value / m.of
 }
 
-/** How far a bar under the measure fills: a share, a score on its own scale, a yield none. */
-export function measureBar(m: Measure): number | null {
+/** The fastest and slowest of a phase's time measures, which a time's bar is drawn between. */
+export interface TimeSpan {
+  readonly fastest: number
+  readonly slowest: number
+}
+
+/** The span of the takes' time measures; `null` when none files one. */
+export function timeSpanOf(takes: readonly TakeView[]): TimeSpan | null {
+  const times = takes.flatMap((t) => (t.measure?.kind === 'time' ? [t.measure.value] : []))
+  if (times.length === 0) return null
+  return {
+    fastest: times.reduce((a, b) => Math.min(a, b)),
+    slowest: times.reduce((a, b) => Math.max(a, b)),
+  }
+}
+
+/**
+ * How far a bar under the measure fills: a share, a score on its own scale, a yield none. A
+ * time fills against the phase's slowest on a log scale, longer being slower, because the
+ * times of one phase can be a hundred times apart and a straight scale would leave the fast
+ * ones a sliver each.
+ */
+export function measureBar(m: Measure, span: TimeSpan | null = null): number | null {
+  if (m.kind === 'time') {
+    if (span === null) return null
+    const { fastest, slowest } = span
+    return Math.log(m.value / fastest + 1) / Math.log(slowest / fastest + 1)
+  }
   return m.kind === 'score' ? m.value : measureShare(m)
 }
 
@@ -117,20 +158,39 @@ export const shareText = (s: number): string => `${(s * 100).toFixed(s < 0.1 ? 1
 
 export interface Delta {
   readonly text: string
-  /** Which way it moved: 1 up, -1 down, 0 not at all. */
+  /** Which way it moved: 1 better for a score or a time, -1 the other way, 0 not at all. */
   readonly sign: number
-  /** Whether up is better, so the delta may be coloured: only a score says so. */
+  /** Whether a way is better, so the delta may be coloured: only a score and a time say so. */
   readonly better: boolean
+}
+
+/** Times within this of each other read as the same, uncoloured: `±1.00×`. */
+const SAME_TIME = 1.005
+
+/**
+ * A time against `base` as a ratio, "3.2× faster", because a difference in milliseconds means
+ * nothing without the size of the times: 40 ms off is a lot at 50 and nothing at 5,000.
+ */
+function timeDelta(m: Measure, base: Measure): Delta {
+  const faster = m.value < base.value
+  const r = faster ? base.value / m.value : m.value / base.value
+  if (r < SAME_TIME) return { text: `±${ratioText(r)}`, sign: 0, better: true }
+  return {
+    text: `${ratioText(r)} ${faster ? 'faster' : 'slower'}`,
+    sign: faster ? 1 : -1,
+    better: true,
+  }
 }
 
 /**
  * How far `m` moved from `base`. A share moves in share points, because a count points the
  * wrong way across takes with different totals: 2 of 30 is a larger share than 7 of 283. A
- * yield moves in its own count and a score in its own two decimals. `null` when the two are
- * not the same kind of number of the same thing.
+ * yield moves in its own count, a score in its own two decimals and a time as a ratio. `null`
+ * when the two are not the same kind of number of the same thing.
  */
 export function deltaOf(m: Measure | null, base: Measure | null): Delta | null {
   if (m === null || base === null || m.kind !== base.kind || m.label !== base.label) return null
+  if (m.kind === 'time') return timeDelta(m, base)
   const a = measureShare(m)
   const b = measureShare(base)
   const d = a !== null && b !== null ? (a - b) * 100 : m.value - base.value

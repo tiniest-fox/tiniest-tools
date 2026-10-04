@@ -24,7 +24,9 @@ import {
   noneKeptText,
   shareText,
   stagesOf,
+  timeSpanOf,
   type Stage,
+  type TimeSpan,
 } from './stages.ts'
 
 /*
@@ -49,7 +51,10 @@ const phaseHref = (s: Stage): string => {
   })
 }
 
-/** A share or a score as a short bar, under a phase tab's measure or a card's, at true scale. */
+/**
+ * A share or a score as a short bar, under a phase tab's measure or a card's, at true scale;
+ * a time against the phase's slowest.
+ */
 function MeasureBar({ v }: { v: number }) {
   return (
     <span className="sr-cardbar" aria-hidden="true">
@@ -65,12 +70,15 @@ function MeasureBar({ v }: { v: number }) {
  * The step and title, then the kept take's measure name, then its measure as the card
  * writes it. The name is said once here, so the cards below leave it out. The purpose is the
  * tooltip. Tabs never shrink: the rail scrolls sideways inside itself, and the open tab is
- * sticky at both edges and scrolled into view, so it never leaves the window.
+ * sticky at both edges and scrolled into view, so it never leaves the window. A time has no
+ * ratio here, as the time-ratio round settled it
+ * (`.atelier/2026-10/stillroom-time-ratio/2026-10-04-final/`): the kept take is what the
+ * cards' ratios are against, so it has nothing to be against itself.
  */
 function PhaseTab({ s, open, tip }: { s: Stage; open: boolean; tip: TipAnchor }) {
   const m = s.kept?.measure ?? null
   const share = m === null ? null : measureShare(m)
-  const bar = m === null ? null : measureBar(m)
+  const bar = m === null ? null : measureBar(m, timeSpanOf(s.p.takes))
   return (
     <a {...tip} className="sr-phasetab" href={phaseHref(s)} aria-current={open}>
       <span className="sr-phasetop">
@@ -150,23 +158,32 @@ function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView
  * the measure, as the phase-rail round moved it. The band is one fixed height and scrolls
  * sideways inside itself, so the page never does. A take's words are not on its card:
  * intent, then verdict, are its tooltip.
+ *
+ * A time, as the time-ratio round drew it, keeps the card's shape: its milliseconds, a bar
+ * against the phase's slowest, and in the delta slot how many times faster or slower than the
+ * kept take, coloured by speed. A take of another kind in the phase draws its own measure with
+ * no ratio, and in a phase of times a take with none shows a dash, so it reads as missing
+ * rather than as a card still loading.
  */
 
 function TakeCard({
   t,
   kept,
+  span,
   open,
   tip,
 }: {
   t: TakeView
   /** The phase's kept take, which every other card's delta is against. */
   kept: TakeView | null
+  /** The phase's times, when its takes file any. */
+  span: TimeSpan | null
   open: boolean
   tip: TipAnchor
 }) {
   const m = t.measure
   const share = m === null ? null : measureShare(m)
-  const bar = m === null ? null : measureBar(m)
+  const bar = m === null ? null : measureBar(m, span)
   const delta = t === kept || kept === null ? null : deltaOf(m, kept.measure)
   const tone =
     delta === null || !delta.better || delta.sign === 0
@@ -187,8 +204,14 @@ function TakeCard({
         <RunWord t={t} />
         <span className="sr-cardwhen">{shortDate(t.created)}</span>
       </span>
-      {/* No measure leaves the card's lower line empty rather than dashed: the id carries it. */}
-      {m === null ? null : (
+      {/* No measure leaves the card's lower line empty, the id carrying it, but in a phase of times. */}
+      {m === null ? (
+        span === null ? null : (
+          <span className="sr-cardmeasure">
+            <span className="sr-mono sr-muted">—</span>
+          </span>
+        )
+      ) : (
         <span className="sr-cardmeasure" data-kind={m.kind}>
           <span className="sr-mono sr-cardvalue">{measureText(m, true)}</span>
           {share === null ? null : <span className="sr-mono">{shareText(share)}</span>}
@@ -237,6 +260,7 @@ function tipOf(t: TakeView, kept: boolean): TipContent {
 
 function TakeCards({ s, open }: { s: Stage; open: TakeView | null }) {
   const takes = bandOf(s)
+  const span = timeSpanOf(takes)
   const band = useRef<HTMLDivElement>(null)
   const { anchor, tooltip } = useTooltip()
   // Newest is on the right, so the band opens at its end, and again on each phase.
@@ -257,6 +281,7 @@ function TakeCards({ s, open }: { s: Stage; open: TakeView | null }) {
           key={t.id}
           t={t}
           kept={s.kept}
+          span={span}
           open={t.path === open?.path}
           tip={anchor(t.path, tipOf(t, t === s.kept))}
         />

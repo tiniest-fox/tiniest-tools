@@ -141,10 +141,11 @@ export interface Stale {
 
 /**
  * What a take's number is, which says how the take card draws it: a yield counts what came
- * out, a pass what got through of a whole, labels what a labelled take found of a whole, and a
- * score is on a 0 to 1 scale where higher is better.
+ * out, a pass what got through of a whole, labels what a labelled take found of a whole, a
+ * score is on a 0 to 1 scale where higher is better, and a time is milliseconds where lower is
+ * better, compared between takes as a ratio.
  */
-export const MEASURE_KINDS = ['yield', 'pass', 'labels', 'score'] as const
+export const MEASURE_KINDS = ['yield', 'pass', 'labels', 'score', 'time'] as const
 export type MeasureKind = (typeof MEASURE_KINDS)[number]
 
 /** The one number a take files, so a phase's takes can be compared card by card. */
@@ -153,7 +154,7 @@ export interface Measure {
   readonly label: string
   readonly kind: MeasureKind
   readonly value: number
-  /** A pass's or labels' total: `value` of `of`. `null` for a yield or a score. */
+  /** A pass's or labels' total: `value` of `of`. `null` for a yield, a score or a time. */
   readonly of: number | null
 }
 
@@ -231,6 +232,8 @@ export interface PhaseView {
   readonly noneKeptBecause: string | null
   /** What the phase learned, from `phase.yaml`, gathered on Results. */
   readonly findings: Findings | null
+  /** What the phase has not settled, from `phase.yaml`, drawn on Results under its findings. */
+  readonly unknowns: Findings | null
   /** Oldest first. */
   readonly takes: readonly TakeView[]
 }
@@ -245,7 +248,7 @@ export interface TextMark {
   readonly why: string | null
 }
 
-/** A phase's findings: its lessons, one a line, and where they stand. */
+/** A phase's findings, or its unknowns: one a line, and where they stand. */
 export interface Findings {
   readonly items: readonly string[]
   readonly mark: TextMark
@@ -266,7 +269,7 @@ export interface ExperimentView {
   readonly asked: string | null
   readonly aim: string | null
   readonly phases: readonly PhaseView[]
-  /** Whether it has a `results.yaml`; Results also shows when any phase has findings. */
+  /** Whether it has a `results.yaml`; Results also shows when any phase has findings or unknowns. */
   readonly results: boolean
   readonly glossary: readonly TermView[]
   /** How many problems the loader found; `stillroom check` lists them, and the page does not. */
@@ -585,6 +588,16 @@ export interface ScoreLine {
 export const METRICS = ['accuracy', 'precision', 'recall', 'f1'] as const
 export type Metric = (typeof METRICS)[number]
 
+/**
+ * How a stat or a bar card sums up one numeric column. The percentiles, the median among them,
+ * are nearest-rank, as the Log's p50 and p90 are, so a stat and the Log never differ on one.
+ */
+export const SUMMARIES = ['median', 'mean', 'min', 'max', 'sum', 'p90', 'p95', 'p99'] as const
+export type Summary = (typeof SUMMARIES)[number]
+
+/** Whether a column holds milliseconds, which is drawn as a time: `ms`, or a name ending `_ms`. */
+export const isMs = (column: string): boolean => column === 'ms' || column.endsWith('_ms')
+
 export type StatValue =
   | { readonly kind: 'count'; readonly n: number; readonly of: number | null }
   | {
@@ -598,6 +611,16 @@ export type StatValue =
       readonly against: string
     }
   | { readonly kind: 'measure'; readonly measure: Measure }
+  | {
+      readonly kind: 'summary'
+      readonly as: Summary
+      readonly column: string
+      /** `null` when no row has a value in the column. */
+      readonly v: number | null
+      /** The exhibit, as the card names it, without the lens, which `lens` says. */
+      readonly of: string
+      readonly lens: string | null
+    }
 
 export interface StatView {
   readonly label: string
@@ -628,6 +651,8 @@ export interface TableCard {
   readonly rows: number
   readonly describe: Readonly<Record<string, string>>
   readonly gold: { readonly from: string; readonly answer: string | null } | null
+  /** The columns the card shows, the key column first; `null` shows the lens's or every column. */
+  readonly columns: readonly string[] | null
 }
 
 export type CardView = {
@@ -640,15 +665,32 @@ export type CardView = {
   | { readonly kind: 'stats'; readonly stats: readonly StatView[] }
   | {
       readonly kind: 'bar'
-      /** Commonest first. */
+      /** Commonest first, or largest first when a column is summed up. */
       readonly bars: readonly { readonly label: string; readonly n: number }[]
-      /** Values past the ones drawn, and their rows. */
+      /** Values past the ones drawn, and their rows, or their sum when a column is summed. */
       readonly rest: { readonly values: number; readonly n: number }
+      /**
+       * The column each bar sums up, and how, with the whole column's figure over every row the
+       * lens lets through; `null` when the bars count rows.
+       */
+      readonly summary: {
+        readonly as: Summary
+        readonly column: string
+        readonly by: string
+        readonly all: number | null
+        readonly rows: number
+      } | null
     }
   | { readonly kind: 'scores'; readonly lines: readonly ScoreLine[] }
   | { readonly kind: 'flow'; readonly steps: readonly FlowStep[] }
   | { readonly kind: 'table'; readonly table: TableCard | null }
   | { readonly kind: 'code'; readonly lines: readonly (readonly SyntaxRun[])[] }
-  | { readonly kind: 'findings'; readonly items: readonly string[]; readonly mark: TextMark }
+  | {
+      readonly kind: 'findings'
+      readonly items: readonly string[]
+      readonly mark: TextMark
+      /** A phase's unknowns, under its findings on Results; `null` on a card the agent wrote. */
+      readonly unknowns: Findings | null
+    }
   | { readonly kind: 'text'; readonly text: string; readonly mark: TextMark }
 )

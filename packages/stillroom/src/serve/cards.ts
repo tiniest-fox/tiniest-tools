@@ -5,10 +5,19 @@ import { spansOf } from '@tiniestfox/kit/ui/syntax'
 import { pathIn } from '../exhibit/files.ts'
 import { goldSetOf, textOf } from '../exhibit/gold.ts'
 import { select } from '../exhibit/lens.ts'
+import { numberOf, summaryOf } from '../exhibit/profile.ts'
 import { scoresOf } from '../exhibit/score.ts'
 import { readTable, type Table } from '../exhibit/table.ts'
 import type { Diagnostic } from '@tiniestfox/kit/report'
-import type { CardSpec, Counted, Ref, Scored, StatSpec, StepSpec } from '../experiment/cards.ts'
+import type {
+  CardSpec,
+  Counted,
+  Ref,
+  Scored,
+  StatSpec,
+  StepSpec,
+  Summed,
+} from '../experiment/cards.ts'
 import { FILES, KEPT } from '../experiment/format.ts'
 import { rangeHash } from '../experiment/hash.ts'
 import type { Loaded } from '../experiment/load.ts'
@@ -22,6 +31,7 @@ import type {
   Lens,
   ScoreLine,
   StatView,
+  Summary,
   SyntaxRun,
   TableCard,
   TakeView,
@@ -30,7 +40,7 @@ import { syntaxOf } from './file.ts'
 import { snippetOf } from './snippet.ts'
 
 /*
- * An Overview's or Results' cards with their numbers: each count, bar and score worked out
+ * An Overview's or Results' cards with their numbers: each count, summary, bar and score worked out
  * over every row of the exhibit it names, through a lens applied here, and each piece of
  * code coloured here, so the page draws values and runs nothing. `<phase>/kept` is worked out
  * from `phase.yaml` now, so a card follows the kept take whichever it is when the page asks.
@@ -155,6 +165,33 @@ class Resolver {
     return i
   }
 
+  /**
+   * A column's numbers over the rows picked, a row with no value left out; a value that is not
+   * a number is refused by its line, because summing round it would quietly describe fewer rows.
+   */
+  numbers(e: Exhibit, picked: readonly number[], col: string): number[] {
+    const i = this.column(e, col)
+    const rows = e.table().rows
+    const out: number[] = []
+    for (const n of picked) {
+      const v = rows[n]?.[i] ?? null
+      if (v === null || v === '') continue
+      const x = numberOf(v, e.file.format === 'csv')
+      if (x === null)
+        throw new Unresolved(
+          `${e.file.name}'s ${col} on row ${n + 1} is ${JSON.stringify(v)}, not a number, so it cannot be summed up`,
+        )
+      out.push(x)
+    }
+    return out
+  }
+
+  /** A column summed up over the rows a lens or none lets through. */
+  summary(s: Summed): { v: number | null; of: string } {
+    const { e, picked } = this.counted(s)
+    return { v: summaryOf(this.numbers(e, picked, s.column), s.as), of: e.source }
+  }
+
   /** The row whose `match` column, or else first column, holds `key`. */
   row(e: Exhibit, key: string, match: string | null): readonly Cell[] {
     const table = e.table()
@@ -242,6 +279,17 @@ function statOf(r: Resolver, s: StatSpec, at: string, problems: CardProblem[]): 
       error: null,
     }
   }
+  if (s.kind === 'summary') {
+    const { column, as, lens } = s.summary
+    const got = attempt(problems, at, () => r.summary(s.summary))
+    if (got === null) return failed(s.summary.of.name)
+    return {
+      label: s.label,
+      source: lens === null ? got.of : `${got.of} · ${lens}`,
+      value: { kind: 'summary', as, column, v: got.v, of: got.of, lens },
+      error: null,
+    }
+  }
   if (s.kind === 'score') {
     const got = attempt(problems, at, () => r.score(s.score))
     const split = got?.line.scores.find((x) => x.split === s.split)
@@ -317,8 +365,73 @@ function stepOf(r: Resolver, s: StepSpec, at: string, problems: CardProblem[]): 
   }
 }
 
-function tableOf(r: Resolver, c: Counted): { table: TableCard; source: string } {
-  const { e, lens, picked } = r.counted(c)
+/**
+ * The rows of a bar card: rows counted by a column's value, or a column summed up by it,
+ * largest first, past `BARS` folded into one line.
+ */
+function barsOf(
+  r: Resolver,
+  c: Extract<CardSpec, { kind: 'bar' }>,
+): Pick<Extract<CardView, { kind: 'bar' }>, 'bars' | 'rest' | 'summary' | 'source'> {
+  const { e, picked, source } = r.counted(c.count)
+  const i = r.column(e, c.by)
+  const rows = e.table().rows
+  const groups = new Map<string, number[]>()
+  for (const n of picked) {
+    const v = textOf(rows[n]?.[i])
+    const group = groups.get(v)
+    if (group === undefined) groups.set(v, [n])
+    else group.push(n)
+  }
+  const sum = c.sum
+  if (sum === null) {
+    const all = [...groups]
+      .map(([label, ns]) => ({ label, n: ns.length }))
+      .toSorted((a, b) => b.n - a.n || a.label.localeCompare(b.label))
+    const rest = all.slice(BARS)
+    return {
+      bars: all.slice(0, BARS),
+      rest: { values: rest.length, n: rest.reduce((a, b) => a + b.n, 0) },
+      summary: null,
+      source: `${source} · by ${c.by}`,
+    }
+  }
+  const of = (ns: readonly number[], as: Summary): number | null =>
+    summaryOf(r.numbers(e, ns, sum.column), as)
+  // A value none of whose rows has a number has nothing to draw, rather than a bar at zero.
+  const all = [...groups]
+    .flatMap(([label, ns]) => {
+      const v = of(ns, sum.as)
+      return v === null ? [] : [{ label, n: v, rows: ns }]
+    })
+    .toSorted((a, b) => b.n - a.n || a.label.localeCompare(b.label))
+  const rest = all.slice(BARS)
+  return {
+    bars: all.slice(0, BARS).map(({ label, n }) => ({ label, n })),
+    rest: {
+      values: rest.length,
+      n:
+        of(
+          rest.flatMap((b) => b.rows),
+          sum.as,
+        ) ?? 0,
+    },
+    summary: {
+      as: sum.as,
+      column: sum.column,
+      by: c.by,
+      all: of(picked, sum.as),
+      rows: picked.length,
+    },
+    source: `${source} · ${sum.as} of ${sum.column} by ${c.by}`,
+  }
+}
+
+function tableOf(
+  r: Resolver,
+  c: Extract<CardSpec, { kind: 'table' }>,
+): { table: TableCard; source: string } {
+  const { e, lens, picked } = r.counted(c.count)
   const join = e.take.joins[e.file.name]
   const gold =
     e.take.gold?.files === e.file.name
@@ -334,9 +447,22 @@ function tableOf(r: Resolver, c: Counted): { table: TableCard; source: string } 
       rows: picked.length,
       describe: e.file.columns,
       gold,
+      columns: c.columns === null ? null : columnsOf(r, e, c.columns),
     },
     source: e.source,
   }
+}
+
+/**
+ * The columns a table card names, each one there, with the exhibit's first column put first
+ * when it is left out: the grid pins its key column, and a row is opened by its key.
+ */
+function columnsOf(r: Resolver, e: Exhibit, named: readonly string[]): string[] {
+  for (const c of named) r.column(e, c)
+  const key = e.table().columns[0]
+  return key === undefined || named.includes(key)
+    ? [...named.filter((c) => c === key), ...named.filter((c) => c !== key)]
+    : [key, ...named]
 }
 
 const plain = (lines: readonly string[]): (readonly SyntaxRun[])[] =>
@@ -441,25 +567,7 @@ function cardOf(r: Resolver, c: CardSpec, at: string, problems: CardProblem[]): 
       return { ...base, kind: 'stats', source: null, error: null, stats }
     }
     case 'bar': {
-      const got = attempt(problems, at, () => {
-        const { e, picked, source } = r.counted(c.count)
-        const i = r.column(e, c.by)
-        const rows = e.table().rows
-        const counts = new Map<string, number>()
-        for (const n of picked) {
-          const v = textOf(rows[n]?.[i])
-          counts.set(v, (counts.get(v) ?? 0) + 1)
-        }
-        const all = [...counts]
-          .map(([label, n]) => ({ label, n }))
-          .toSorted((a, b) => b.n - a.n || a.label.localeCompare(b.label))
-        const rest = all.slice(BARS)
-        return {
-          bars: all.slice(0, BARS),
-          rest: { values: rest.length, n: rest.reduce((a, b) => a + b.n, 0) },
-          source: `${source} · by ${c.by}`,
-        }
-      })
+      const got = attempt(problems, at, () => barsOf(r, c))
       return {
         ...base,
         kind: 'bar',
@@ -467,6 +575,7 @@ function cardOf(r: Resolver, c: CardSpec, at: string, problems: CardProblem[]): 
         error: error(),
         bars: got?.bars ?? [],
         rest: got?.rest ?? { values: 0, n: 0 },
+        summary: got?.summary ?? null,
       }
     }
     case 'scores':
@@ -476,7 +585,7 @@ function cardOf(r: Resolver, c: CardSpec, at: string, problems: CardProblem[]): 
       return { ...base, kind: 'flow', source: null, error: null, steps }
     }
     case 'table': {
-      const got = attempt(problems, at, () => tableOf(r, c.count))
+      const got = attempt(problems, at, () => tableOf(r, c))
       return {
         ...base,
         kind: 'table',
@@ -496,7 +605,15 @@ function cardOf(r: Resolver, c: CardSpec, at: string, problems: CardProblem[]): 
       }
     }
     case 'findings':
-      return { ...base, kind: 'findings', source: null, error: null, items: c.items, mark: c.mark }
+      return {
+        ...base,
+        kind: 'findings',
+        source: null,
+        error: null,
+        items: c.items,
+        mark: c.mark,
+        unknowns: null,
+      }
     case 'text':
       return { ...base, kind: 'text', source: null, error: null, text: c.text, mark: c.mark }
     default:

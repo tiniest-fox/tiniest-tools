@@ -370,6 +370,167 @@ const ALSO = {
 `,
 }
 
+/** The overview's cards with one more appended, as the server draws them. */
+function withCard(yaml: string, files: Record<string, string> = {}) {
+  const dir = repo({
+    ...OVERVIEW,
+    ...files,
+    'mite/label/take-1/overview.yaml': `${OVERVIEW['mite/label/take-1/overview.yaml']}${yaml}`,
+  })
+  const got = cards(dir, 'label/take-1')
+  return { dir, card: got.cards.at(-1), problems: got.problems }
+}
+
+describe('column summaries, summed bars and table columns', () => {
+  it('sums up a column over every row or through a lens, nearest-rank as the Log is', () => {
+    const { card, problems } = withCard(`  - kind: stats
+    stats:
+      - {label: median readers, summary: {of: stories.csv, column: readers, as: median}}
+      - {label: all readers, summary: {of: stories.csv, column: readers, as: sum}}
+      - {label: big mean, summary: {of: stories.csv, lens: big, column: readers, as: mean}}
+      - {label: p99, summary: {of: stories.csv, column: readers, as: p99}}
+`)
+    assert.deepEqual(problems, [])
+    assert.ok(card?.kind === 'stats')
+    assert.deepEqual(
+      card.stats.map((s) => s.value),
+      [
+        { kind: 'summary', as: 'median', column: 'readers', v: 3, of: 'stories.csv', lens: null },
+        { kind: 'summary', as: 'sum', column: 'readers', v: 9, of: 'stories.csv', lens: null },
+        { kind: 'summary', as: 'mean', column: 'readers', v: 4, of: 'stories.csv', lens: 'big' },
+        { kind: 'summary', as: 'p99', column: 'readers', v: 5, of: 'stories.csv', lens: null },
+      ],
+    )
+    assert.equal(card.stats.at(2)?.source, 'stories.csv · big')
+  })
+
+  it('says a column with no value has nothing to sum up, and refuses one holding text', () => {
+    const stats = `  - kind: stats
+    stats:
+      - {label: none, summary: {of: stories.csv, column: verdict, as: max}}
+`
+    const empty = withCard(stats, {
+      'mite/label/take-1/exhibits/stories.csv': 'story,readers,verdict\nsleep,5,\nfood,1,\n',
+    })
+    assert.ok(empty.card?.kind === 'stats')
+    assert.deepEqual(empty.card.stats.at(0)?.value, {
+      kind: 'summary',
+      as: 'max',
+      column: 'verdict',
+      v: null,
+      of: 'stories.csv',
+      lens: null,
+    })
+    const text = withCard(stats)
+    assert.deepEqual(text.problems, [
+      'warning cards.5.stats.0: stories.csv\'s verdict on row 1 is "yes", not a number, so it cannot be summed up',
+    ])
+  })
+
+  it('refuses a stat naming two of count, summary, score and measure', () => {
+    const { dir } = withCard(`  - kind: stats
+    stats:
+      - {label: two, count: {of: stories.csv}, summary: {of: stories.csv, column: readers, as: sum}}
+`)
+    assert.ok(
+      checkExperiment(dir, 'mite').problems.some((p) =>
+        p.message.includes('a stat has one of count, summary, score or measure'),
+      ),
+    )
+  })
+
+  it('sums a column by another’s value, largest first, and says what over how many rows', () => {
+    const { card, problems } = withCard(`  - kind: bar
+    of: stories.csv
+    by: verdict
+    column: readers
+    as: sum
+`)
+    assert.deepEqual(problems, [])
+    assert.ok(card?.kind === 'bar')
+    assert.deepEqual(card.bars, [
+      { label: 'yes', n: 6 },
+      { label: 'no', n: 3 },
+      { label: '', n: 0 },
+    ])
+    assert.deepEqual(card.summary, { as: 'sum', column: 'readers', by: 'verdict', all: 9, rows: 4 })
+    assert.equal(card.source, 'stories.csv · sum of readers by verdict')
+  })
+
+  it('counts rows on a bar card with neither column nor as, and refuses one without the other', () => {
+    const { card } = withCard(`  - kind: bar
+    of: stories.csv
+    by: verdict
+`)
+    assert.ok(card?.kind === 'bar')
+    assert.equal(card.summary, null)
+    const { dir } = withCard(`  - kind: bar
+    of: stories.csv
+    by: verdict
+    column: readers
+`)
+    assert.ok(
+      checkExperiment(dir, 'mite').problems.some((p) =>
+        p.message.includes('a bar card sums up a column with both column and as'),
+      ),
+    )
+  })
+
+  it('shows a table card’s columns with the key column first, and names one the exhibit lacks', () => {
+    const { card, problems } = withCard(`  - kind: table
+    of: stories.csv
+    lens: big
+    columns: [verdict]
+`)
+    assert.deepEqual(problems, [])
+    assert.ok(card?.kind === 'table')
+    assert.deepEqual(card.table?.columns, ['story', 'verdict'])
+    const named = withCard(`  - kind: table
+    of: stories.csv
+    columns: [readers, story]
+`)
+    assert.ok(named.card?.kind === 'table')
+    assert.deepEqual(named.card.table?.columns, ['story', 'readers'])
+    const missing = withCard(`  - kind: table
+    of: stories.csv
+    columns: [nope]
+`)
+    assert.deepEqual(missing.problems, ['warning cards.5: stories.csv has no column nope'])
+  })
+})
+
+/** `label`'s phase.yaml with unknowns and no findings, stamped `asOf`. */
+const unknowns = (asOf: string): string =>
+  `title: Label stories\nkept: take-1\nunknowns:\n  items: ["Whether **rest** is a topic."]\n  as-of: ${asOf}\n`
+
+describe('unknowns', () => {
+  it('reads a phase’s unknowns with no findings, marked against its kept take as findings are', () => {
+    const dir = repo({ ...OVERVIEW, 'mite/label/phase.yaml': unknowns('label/take-1 run 1') })
+    const label = phase(dir, 'label')
+    assert.ok(label !== undefined)
+    assert.equal(label.findings, null)
+    assert.deepEqual(label.unknowns, { items: ['Whether **rest** is a topic.'], mark: current })
+    assert.deepEqual(checkExperiment(dir, 'mite').problems, [])
+  })
+
+  it('marks unknowns outdated once the kept take moves on, naming the key', () => {
+    const dir = repo({
+      ...OVERVIEW,
+      'mite/label/phase.yaml': unknowns('label/take-1 run 1'),
+      'mite/label/take-1/runs/2/run.json': run(2, 'bbb'),
+    })
+    assert.deepEqual(phase(dir, 'label')?.unknowns?.mark, {
+      state: 'outdated',
+      why: 'label/take-1 run 2 changed stories.jsonl',
+    })
+    assert.ok(
+      checkExperiment(dir, 'mite').problems.some((p) =>
+        p.message.startsWith('unknowns: outdated, label/take-1 run 2 changed stories.jsonl'),
+      ),
+    )
+  })
+})
+
 describe('gold sets', () => {
   it('counts an answer also accepts as right in the marks, Disagrees, accuracy and binary scores alike', () => {
     const dir = repo(ALSO)
@@ -535,5 +696,17 @@ describe('the overview routes', () => {
     const overview: unknown = await (await fetch(`${base}/api/overview?take=label/take-1`)).json()
     assert.deepEqual(overview, cards(dir, 'label/take-1').cards)
     assert.deepEqual(snapshot(dir), was)
+  })
+
+  it('sends a table card’s columns in place of the lens’s, through the same rows', async () => {
+    const q = '/api/rows?take=label/take-1&exhibit=stories.csv&lens=big'
+    const got: unknown = await (await fetch(`${base}${q}&column=story&column=verdict`)).json()
+    assert.ok(typeof got === 'object' && got !== null && 'rows' in got && 'columns' in got)
+    assert.deepEqual(got.columns, ['story', 'verdict'])
+    assert.deepEqual(got.rows, [
+      ['sleep', 'yes'],
+      ['play', 'no'],
+    ])
+    assert.equal((await fetch(`${base}${q}&column=nope`)).status, 404)
   })
 })

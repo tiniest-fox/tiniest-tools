@@ -1519,6 +1519,48 @@ body {
 .sr-findings li::marker {
   color: var(--tf-color-faint);
 }
+/* A phase's unknowns under its findings: a dashed rule, a label, and muted lines behind a `?`. */
+.sr-unknowns {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--tf-color-rule-strong);
+}
+.sr-unknowns[data-alone] {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.sr-unknownshead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.sr-unknownshead > .sr-label {
+  white-space: nowrap;
+}
+.sr-unknownshead .sr-textmark {
+  display: inline;
+  margin: 0;
+}
+.sr-unknowns ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.55;
+  color: var(--tf-color-muted);
+}
+.sr-unknowns li {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 4px;
+}
+.sr-unknowns li > .sr-mono {
+  color: var(--tf-color-faint);
+}
 .sr-card .sr-prose {
   line-height: 1.6;
 }
@@ -1544,6 +1586,9 @@ body {
 }
 .sr-statvalue[data-none] {
   color: var(--tf-color-faint);
+}
+.sr-stat .tf-tag {
+  margin-left: 6px;
 }
 
 /* Bars at true scale against the largest, and the grouped bars of a score. */
