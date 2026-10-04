@@ -41,6 +41,11 @@ changing anything inside a package, and follow it. This file is what holds every
   hand-drawn in the tool only where Lucide has nothing. A shared component joins `ui/` with
   the change that first moves a tool's control onto it. Layout, sizes and where each colour
   is used stay the tool's own.
+- **`pnpm install:all` puts every tool's launcher on PATH at this checkout's latest
+  commit**, and `pnpm install:<tool>` does the same for one; both run the root
+  `scripts/install.sh`, which takes `--bin <dir>`. It only ever fast-forwards a clean
+  `main`, and installs any other checkout as it stands. A package's own
+  `scripts/install.sh` still installs that tool alone, without updating anything.
 - **Each tool's skill is installed at the root** by `pnpm skills`, so a session started
   here finds it. They are generated and ignored; change a skill in its package's
   `templates/`. The root's `.atelier/` holds studies that belong to no one package; a
