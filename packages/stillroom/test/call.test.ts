@@ -4,8 +4,10 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
+import { checkExperiment } from '../src/experiment/check.ts'
 import { loadExperiment } from '../src/experiment/load.ts'
 import { runTake } from '../src/experiment/run.ts'
+import { runLogOf } from '../src/serve/log.ts'
 import { EXPERIMENT, repoWith, sink } from './support.ts'
 
 const SECRET = 'sk-test-0123456789abcdef'
@@ -276,6 +278,66 @@ body:
     )
   })
 
+  it('logs the original call’s ms on a cache hit, and an empty ms for an entry that kept none', async () => {
+    const root = experiment({
+      'take-1': request('/judge'),
+      'take-2': request('/judge'),
+      'take-3': request('/judge'),
+    })
+    await runTake({ root, at: at('take-1'), ...quiet() })
+    await runTake({ root, at: at('take-2'), ...quiet() })
+    const sent = calls(root, 'take-1').map((c) => c['ms'])
+    assert.ok(sent.every((ms) => typeof ms === 'number'))
+    assert.deepEqual(
+      calls(root, 'take-2').map((c) => [c['cached'], c['ms']]),
+      sent.map((ms) => [true, ms]),
+    )
+    // An entry written before entries kept a time still answers, with no time to give.
+    const cache = path.join(root, '.experiments/mite/.responses')
+    for (const name of fs.readdirSync(cache)) {
+      const file = path.join(cache, name)
+      const entry: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
+      assert.ok(typeof entry === 'object' && entry !== null)
+      fs.writeFileSync(file, JSON.stringify({ ...entry, ms: undefined }))
+    }
+    await runTake({ root, at: at('take-3'), ...quiet() })
+    assert.deepEqual(
+      calls(root, 'take-3').map((c) => [c['cached'], c['ms']]),
+      [
+        [true, null],
+        [true, null],
+      ],
+    )
+  })
+
+  it('sends each row repeat times, one line per send with _repeat, never from the cache or into it', async () => {
+    const root = experiment({ 'take-1': request('/judge'), 'take-2': request('/judge') })
+    fs.writeFileSync(
+      path.join(root, '.experiments/mite/score/take-1/pipeline.yaml'),
+      `${PIPELINE}    repeat: 3\n`,
+    )
+    seen.length = 0
+    const run = await runTake({ root, at: at('take-1'), ...quiet() })
+    assert.equal(run.record.exit, 0)
+    assert.equal(seen.length, 6)
+    assert.deepEqual(
+      calls(root, 'take-1').map((c) => [c['_from'], c['_repeat'], c['cached'], c['attempts']]),
+      [
+        [1, 1, false, 1],
+        [1, 2, false, 1],
+        [1, 3, false, 1],
+        [2, 1, false, 1],
+        [2, 2, false, 1],
+        [2, 3, false, 1],
+      ],
+    )
+    // Nothing was cached, so a take sending each row once sends it.
+    seen.length = 0
+    await runTake({ root, at: at('take-2'), ...quiet() })
+    assert.equal(seen.length, 2)
+    assert.ok(calls(root, 'take-2').every((c) => !('_repeat' in c)))
+  })
+
   it('writes a url a row holds as it is, and encodes a value that fills its path', async () => {
     const root = experiment({
       'take-1': request('').replace(`url: ${base}`, "url: '{{whole}}'"),
@@ -420,5 +482,93 @@ body:
     assert.match(said, /request\.yaml: .*header/)
     assert.match(said, /request\.yaml: tokens\.in: a token count is a dotted path/)
     assert.match(said, /request\.yaml: tokens: tokens names in, out or both/)
+  })
+})
+
+/** The agent's MCP reads, filed under `inputs/`: one with no time, one that failed. */
+const READS = [
+  { url: 'mcp://sentry/search_events', body: { q: 'slow' }, status: 'ok', response: [1], ms: 900 },
+  {
+    url: 'mcp://sentry/get_resource',
+    body: { id: 7 },
+    status: 'ok',
+    response: { id: 7 },
+    ms: null,
+  },
+  { url: 'mcp://sentry/search_issues', body: {}, _error: 'timed out' },
+]
+
+/** A take whose script step passes `inputs/reads.jsonl` through as a recorded call log. */
+function recordedTake(reads: readonly unknown[]): string {
+  return repoWith({
+    ...EXPERIMENT,
+    'mite/score/take-1/take.yaml': 'created: 2026-10-01T00:00:00.000Z\n',
+    'mite/score/take-1/pipeline.yaml': `inputs:
+  reads: inputs/reads.jsonl
+steps:
+  - script: node $STILLROOM_TAKE/pass.mjs
+    reads: reads
+    writes: mcp_calls
+    recorded: true
+`,
+    'mite/score/take-1/pass.mjs': `let t = ''
+process.stdin.on('data', (c) => (t += c))
+process.stdin.on('end', () => {
+  for (const row of JSON.parse(t).inputs.reads.rows) console.log(JSON.stringify(row))
+})
+`,
+    'mite/score/take-1/inputs/reads.jsonl': reads.map((r) => JSON.stringify(r)).join('\n'),
+  })
+}
+
+describe('a recorded call log', () => {
+  it('passes the agent’s reads through, and draws them as calls marked recorded', async () => {
+    const root = recordedTake(READS)
+    const run = await runTake({ root, at: at('take-1'), ...quiet() })
+    assert.equal(run.record.exit, 0)
+    assert.equal(run.record.steps?.at(0)?.recorded, true)
+    const take = path.join(root, '.experiments/mite/score/take-1')
+    const segment = runLogOf(take, 1).segments.at(0)
+    assert.ok(segment !== undefined)
+    assert.equal(segment.recorded, true)
+    assert.deepEqual(segment.lines, [])
+    const c = segment.calls
+    assert.ok(c !== null)
+    assert.deepEqual([c.calls, c.cached, c.errors, c.status, c.msEmpty], [3, 0, 1, { ok: 2 }, 1])
+    assert.equal(c.ms?.max, 900)
+    const problems = checkExperiment(path.join(root, '.experiments/mite'), 'mite').problems
+    assert.deepEqual(
+      problems.filter((p) => p.message.includes('recorded')),
+      [],
+    )
+  })
+
+  it('fails the step on a line that is not a call, and check names a malformed line on file', async () => {
+    const root = recordedTake([READS[0], { url: 'mcp://sentry/x', ms: 'slow', response: 1 }])
+    const run = await runTake({ root, at: at('take-1'), ...quiet() })
+    assert.equal(run.record.exit, 1)
+    assert.equal(
+      run.record.steps?.at(0)?.error,
+      'a recorded call log\'s line 2 ms is milliseconds, or null, not "slow"',
+    )
+
+    const exhibit = path.join(root, '.experiments/mite/score/take-1/exhibits/mcp_calls.jsonl')
+    fs.mkdirSync(path.dirname(exhibit), { recursive: true })
+    fs.writeFileSync(exhibit, `${JSON.stringify(READS[0])}\n{"body": {}}\n`)
+    const problems = checkExperiment(path.join(root, '.experiments/mite'), 'mite').problems
+    assert.deepEqual(
+      problems
+        .filter((p) => p.where?.endsWith('mcp_calls.jsonl') === true)
+        .map((p) => [p.level, p.message]),
+      [['error', 'a recorded call log: line 2 has no url, which says what was called']],
+    )
+  })
+
+  it('refuses recorded on anything but true', () => {
+    const root = recordedTake(READS)
+    const file = path.join(root, '.experiments/mite/score/take-1/pipeline.yaml')
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('recorded: true', 'recorded: yes'))
+    const problems = loadExperiment(path.join(root, '.experiments/mite'), 'mite').problems
+    assert.ok(problems.some((p) => p.message.includes('recorded is true, or left out')))
   })
 })

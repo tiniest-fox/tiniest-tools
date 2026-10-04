@@ -3,11 +3,11 @@ import path from 'node:path'
 import type { Diagnostic } from '@tiniestfox/kit/report'
 import { pathIn } from '../exhibit/files.ts'
 import { goldSetOf, textOf, type GoldSet } from '../exhibit/gold.ts'
-import { columnsOf, readTable } from '../exhibit/table.ts'
+import { columnsOf, readTable, recordsOf } from '../exhibit/table.ts'
 import { FILES } from './format.ts'
 import { loadExperiment, type Loaded } from './load.ts'
 import { GOLD_COLUMNS, type ExhibitFile, type Lens, type TakeView } from './model.ts'
-import { CALL_LOG_COLUMNS } from './pipeline.ts'
+import { CALL_LOG_COLUMNS, callLineProblem, exhibitOf, readPipeline } from './pipeline.ts'
 
 /*
  * `check`: everything the loader found, and what only a look inside an exhibit can say —
@@ -22,6 +22,9 @@ import { CALL_LOG_COLUMNS } from './pipeline.ts'
  * And what only the files' times can say: a file `files.yaml` describes changed after
  * `files.yaml` was, so its note may describe code the take no longer has. `take` keeps file
  * times when it copies, so a fresh take is not stale.
+ *
+ * And a recorded call log that is not one: `run` refuses a step whose table is not, but the
+ * exhibit is a file, and the page would draw blocks from whatever it holds.
  */
 
 export function checkExperiment(dir: string, name: string): Loaded {
@@ -55,6 +58,7 @@ export function checkExperiment(dir: string, name: string): Loaded {
       ),
     )
     more.push(...staleNotes(dir, name, take))
+    more.push(...recordedProblems(dir, name, take))
   }
   return { ...loaded, problems: [...loaded.problems, ...more] }
 }
@@ -238,4 +242,38 @@ function missingColumns(
       where,
       message: `${exhibit}: lens ${lens.id} names column "${col}", which the file does not have`,
     }))
+}
+
+/** The most lines of one recorded call log that `check` names; the rest are counted. */
+const NAMED_LINES = 3
+
+/** Lines of a recorded call log that are not calls, so its blocks would count them wrong. */
+function recordedProblems(dir: string, name: string, take: TakeView): Diagnostic[] {
+  const takeDir = path.join(dir, take.phase, take.id)
+  const steps = readPipeline(takeDir)?.pipeline?.steps ?? []
+  return steps.flatMap((step): Diagnostic[] => {
+    if (step.kind !== 'script' || step.recorded !== true) return []
+    const exhibit = exhibitOf(step.writes)
+    const file = path.join(takeDir, FILES.exhibits, exhibit)
+    if (!fs.existsSync(file)) return []
+    const where = `${name}/${take.path}/${FILES.exhibits}/${exhibit}`
+    const { rows, bad } = recordsOf(file, 'jsonl')
+    if (bad !== null) {
+      return [{ level: 'error', where, message: `line ${bad} is not a JSON object` }]
+    }
+    const lines = rows.flatMap((row, i) => {
+      const problem = callLineProblem(row)
+      return problem === null ? [] : [`line ${i + 1} ${problem}`]
+    })
+    if (lines.length === 0) return []
+    const more = lines.length - NAMED_LINES
+    const named = lines.slice(0, NAMED_LINES).join('; ')
+    return [
+      {
+        level: 'error',
+        where,
+        message: `a recorded call log: ${named}${more > 0 ? `; and ${more} more lines` : ''}`,
+      },
+    ]
+  })
 }

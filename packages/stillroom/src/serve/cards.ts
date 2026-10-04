@@ -233,8 +233,16 @@ class Resolver {
       positive: set.positive,
     })
     if ('twice' in scored) {
+      const through = s.lens === null ? '' : ` through ${s.lens}`
+      // A repeated call log has a line per send, so every key is twice: said by name, since
+      // "narrow it" does not say to what.
+      if (e.table().columns.includes('_repeat')) {
+        throw new Unresolved(
+          `${e.file.name} sends each row more than once, so ${scored.twice} has an answer per send${through}; score one send with a lens whose where is {col: _repeat, op: eq, value: 1}`,
+        )
+      }
       throw new Unresolved(
-        `${e.file.name} has two rows for ${scored.twice}${s.lens === null ? '' : ` through ${s.lens}`}, so its answer is not one; narrow it with a lens`,
+        `${e.file.name} has two rows for ${scored.twice}${through}, so its answer is not one; narrow it with a lens`,
       )
     }
     return {
@@ -547,7 +555,11 @@ function scoresCard(
     }
     const scores = line.scores.filter((x) => c.split === null || x.split === c.split)
     if (scores.length === 0)
-      problems.push({ level: 'warning', at, message: `the gold set has no ${c.split ?? ''} split` })
+      problems.push({
+        level: 'warning',
+        at,
+        message: `the gold set has no ${c.split ?? ''} split`,
+      })
     return { ...line, label: s.label ?? line.label, scores }
   })
   // A card whose every answer failed draws nothing; one that failed in part draws the rest.

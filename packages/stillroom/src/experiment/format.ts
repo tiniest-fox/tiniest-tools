@@ -304,6 +304,8 @@ export const glossaryFile = z.array(
 const stepRecord = z.object({
   writes: z.string(),
   kind: z.string(),
+  /** A script step whose table is a recorded call log; absent for any other step. */
+  recorded: z.literal(true).optional(),
   outcome: z.enum(['ran', 'reused', 'failed', 'not run']),
   fingerprint: z.string().nullable(),
   inputs: z.record(z.string(), z.string()),

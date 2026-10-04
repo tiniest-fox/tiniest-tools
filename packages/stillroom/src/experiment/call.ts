@@ -82,6 +82,8 @@ interface Cached {
   readonly stored: string
   readonly status: number
   readonly response: unknown
+  /** The original call's time; `null` for an entry written before entries kept it. */
+  readonly ms: number | null
 }
 
 /** The response cache: one file per request, named by the hash of what was sent. */
@@ -111,10 +113,11 @@ class Responses {
       return null
     }
     if (!isObject(value)) return null
-    const { stored, status, response } = value
+    const { stored, status, response, ms } = value
     if (typeof stored !== 'string' || typeof status !== 'number') return null
     if (Date.now() - Date.parse(stored) > this.#lifetime) return null
-    return { stored, status, response }
+    // Optional, so an entry from before it was kept still answers.
+    return { stored, status, response, ms: typeof ms === 'number' ? ms : null }
   }
 
   /** Written whole and renamed into place, so two lanes or two runs never read half a file. */
@@ -205,6 +208,7 @@ export async function runCall(
     readonly request: CallRequest
     readonly parallel: number
     readonly keep: readonly string[]
+    readonly repeat?: number
   },
   rows: readonly Row[],
 ): Promise<Row[]> {
@@ -216,27 +220,38 @@ export async function runCall(
   }
   const mask = masker(request, ctx.env)
   const cache = new Responses(ctx.responses, request.lifetime)
-  // Error rows from earlier steps are never sent: they stay where they stood.
-  const out: Row[] = [...rows]
-  const todo = rows.flatMap((r, i) => (isErrorRow(r) ? [] : [i]))
+  // Error rows from earlier steps are never sent: they stay where they stood, once. Every other
+  // row becomes its sends' lines, in order, whichever lane finished first.
+  const sends = step.repeat ?? 1
+  const out: Row[][] = rows.map((r) => (isErrorRow(r) ? [r] : []))
+  const todo = rows.flatMap((r, i) =>
+    isErrorRow(r) ? [] : Array.from({ length: sends }, (_, k) => ({ i, k })),
+  )
   let next = 0
 
-  const one = async (row: Row, i: number): Promise<Row> => {
+  /** `repeat` is the send's `_repeat` column, or nothing when the step does not repeat. */
+  const one = async (row: Row, i: number, repeat: { _repeat?: number }): Promise<Row> => {
     const sending = requestFor(request, filler(row, ctx.env, true))
     const written = requestFor(request, filler(row, ctx.env, false))
     // A row that cannot be sent is never sent, so its attempts are 0.
-    if (typeof sending === 'string') return { ...errorRow(row, i, sending), attempts: 0 }
-    if (typeof written === 'string') return { ...errorRow(row, i, written), attempts: 0 }
+    if (typeof sending === 'string') return { ...errorRow(row, i, sending), ...repeat, attempts: 0 }
+    if (typeof written === 'string') return { ...errorRow(row, i, written), ...repeat, attempts: 0 }
     // A kept column the row lacks is written empty rather than left out, so every line of the
     // log has the same columns and a join on it sees the gap.
     const kept = Object.fromEntries(step.keep.map((col) => [col, row[col] ?? null]))
-    const logged = { _from: i + 1, ...kept, url: written.url, body: written.body ?? null }
+    const logged = {
+      _from: i + 1,
+      ...repeat,
+      ...kept,
+      url: written.url,
+      body: written.body ?? null,
+    }
     const began = performance.now()
     const ms = (): number => Math.round(performance.now() - began)
     const key = Responses.key(request.method, sending)
-    const hit = cache.get(key)
+    const hit = step.repeat === undefined ? cache.get(key) : null
     if (hit !== null) {
-      const answered = { status: hit.status, response: hit.response, cached: true, ms: ms() }
+      const answered = { status: hit.status, response: hit.response, cached: true, ms: hit.ms }
       return { ...logged, ...answered, attempts: 0, ...tokensOf(request, hit.response) }
     }
     for (let attempt = 0; ; attempt++) {
@@ -246,26 +261,31 @@ export async function runCall(
       if (ctx.stopped() !== null) return row
       if ('status' in result) {
         const response = maskedValue(mask, result.response)
-        cache.put(key, {
-          stored: new Date().toISOString(),
-          url: written.url,
-          body: written.body ?? null,
-          status: result.status,
-          response,
-        })
-        const answered = { status: result.status, response, cached: false, ms: ms() }
+        const took = ms()
+        if (step.repeat === undefined) {
+          cache.put(key, {
+            stored: new Date().toISOString(),
+            url: written.url,
+            body: written.body ?? null,
+            status: result.status,
+            response,
+            ms: took,
+          })
+        }
+        const answered = { status: result.status, response, cached: false, ms: took }
         return { ...logged, ...answered, attempts: attempt + 1, ...tokensOf(request, response) }
       }
       const failed = mask(result.failed)
       if (!result.again || attempt >= request.retry) {
         if (result.answer === undefined)
-          return { ...errorRow(row, i, failed), attempts: attempt + 1 }
+          return { ...errorRow(row, i, failed), ...repeat, attempts: attempt + 1 }
         // A refusal is often the answer a check is after, so its status is a column a lens can
         // filter on, and its body sits in `response` rather than in `_error`, where the grid
         // would show the end of a page and never the status.
         const { status } = result.answer
         return {
           ...errorRow(row, i, `HTTP ${status}`),
+          ...repeat,
           status,
           response: maskedValue(mask, result.answer.response),
           attempts: attempt + 1,
@@ -279,18 +299,20 @@ export async function runCall(
   }
 
   const lane = async (): Promise<void> => {
-    for (let i = todo[next++]; i !== undefined; i = todo[next++]) {
-      const row = rows[i]
-      if (ctx.stopped() !== null || row === undefined) break
+    for (let t = todo[next++]; t !== undefined; t = todo[next++]) {
+      const row = rows[t.i]
+      const lines = out[t.i]
+      if (ctx.stopped() !== null || row === undefined || lines === undefined) break
+      const repeat = step.repeat === undefined ? {} : { _repeat: t.k + 1 }
       // oxlint-disable-next-line eslint/no-await-in-loop
-      out[i] = await one(row, i)
+      lines[t.k] = await one(row, t.i, repeat)
     }
   }
   await Promise.all(Array.from({ length: Math.min(parallel, todo.length) }, lane))
   const stopped = ctx.stopped()
   if (stopped !== null) throw new StepFailed(`stopped by ${stopped}`)
   // An error row is the input row as it was, which the agent's code wrote; mask it too.
-  return out.map((r) => {
+  return out.flat().map((r) => {
     const value = maskedValue(mask, r)
     return isObject(value) ? value : r
   })

@@ -498,8 +498,10 @@ export interface CallSummary {
   readonly status: Readonly<Record<string, number>>
   /** The rows sent more than once, by `_from`; `null` for a log from before `attempts` was recorded. */
   readonly retried: readonly number[] | null
-  /** Time per call, over the calls sent; `null` when every call was cached. */
+  /** Time per call, over the calls sent; `null` when every call was cached, or none has a time. */
   readonly ms: Spread | null
+  /** Calls sent whose `ms` is empty, which a recorded call log may leave so. */
+  readonly msEmpty: number
   /** `null` when the request file names no token count. */
   readonly tokensIn: Spread | null
   readonly tokensOut: Spread | null
@@ -510,6 +512,8 @@ export interface Segment {
   /** The table the step writes; `null` for the lines no step wrote. */
   readonly step: string | null
   readonly kind: string | null
+  /** A script step whose table is a call log of calls stillroom did not send. */
+  readonly recorded: boolean
   readonly outcome: 'ran' | 'reused' | 'failed' | 'not run' | null
   /** The run that made the step's table, when it was reused. */
   readonly made: number | null
@@ -520,9 +524,15 @@ export interface Segment {
   /** The tables it read. */
   readonly reads: readonly string[]
   readonly error: string | null
-  /** stderr's lines, then stdout's. A call step's are never sent: its blocks stand for them. */
+  /**
+   * stderr's lines, then stdout's. A call step's are never sent, and nor are a recorded log's
+   * when its blocks are: they stand for them.
+   */
   readonly lines: readonly LogLine[]
-  /** A call step's summary, on the run that made the call log the take holds now; `null` otherwise. */
+  /**
+   * A call step's or recorded call log's summary, on the run that made the call log the take
+   * holds now; `null` otherwise.
+   */
   readonly calls: CallSummary | null
 }
 
@@ -637,7 +647,10 @@ export interface FlowStep {
   /** Rows of an exhibit, through a lens or none, and what they are. */
   readonly count: { readonly n: number; readonly says: string } | null
   /** One row, with the exhibit it is from. */
-  readonly example: { readonly source: string; readonly row: Readonly<Record<string, Cell>> } | null
+  readonly example: {
+    readonly source: string
+    readonly row: Readonly<Record<string, Cell>>
+  } | null
   readonly error: string | null
 }
 

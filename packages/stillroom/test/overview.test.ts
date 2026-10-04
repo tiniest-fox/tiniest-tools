@@ -304,6 +304,20 @@ describe('cards', () => {
     assert.match(scores.lines.at(0)?.error ?? '', /two rows for sleep/)
   })
 
+  it('names the _repeat lens a scores card over a repeated call log needs', () => {
+    const dir = repo({
+      ...OVERVIEW,
+      'mite/label/take-1/exhibits/stories.csv':
+        'story,_repeat,readers,verdict\nsleep,1,5,yes\nsleep,2,5,no\nfood,1,1,yes\n',
+    })
+    const scores = cards(dir, 'label/take-1').cards.at(2)
+    assert.ok(scores?.kind === 'scores')
+    assert.match(
+      scores.lines.at(0)?.error ?? '',
+      /sends each row more than once, so sleep has an answer per send; score one send with a lens whose where is \{col: _repeat, op: eq, value: 1\}/,
+    )
+  })
+
   it('says what a card names that is not there, as check reports it', () => {
     const dir = repo({
       ...OVERVIEW,
