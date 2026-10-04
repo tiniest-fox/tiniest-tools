@@ -818,9 +818,9 @@ body {
   color: var(--tf-color-muted);
 }
 .sr-taketabs {
-  /* A step under the 60px card band above and over the file tabs below, not the round's 40px,
-     which was drawn before the band and stage tabs grew. */
-  --tf-tabs-height: 48px;
+  /* A step under the 60px card band above and over the 38px row of files, sheets or runs
+     below, not the round's 40px, which was drawn before the band and stage tabs grew. */
+  --tf-tabs-height: 42px;
   --tf-tabs-pad: 20px;
   /* Wide enough for the longest name with a two-digit count, so the three tabs match. */
   --tf-tabs-min: 120px;
@@ -1008,7 +1008,7 @@ body {
   min-width: 0;
 }
 .sr-sheets {
-  --tf-tabs-height: 32px;
+  --tf-tabs-height: 38px;
   --tf-tabs-pad: 14px;
 }
 .sr-sheetstep {
@@ -1019,7 +1019,7 @@ body {
 }
 .sr-filetabs,
 .sr-runtabs {
-  --tf-tabs-height: 34px;
+  --tf-tabs-height: 38px;
   --tf-tabs-pad: 16px;
 }
 
