@@ -24,7 +24,7 @@ it('names every problem by file, and keeps reading past each', () => {
     ...EXPERIMENT,
     'mite/label/phase.yaml': 'title: Label\nkept: take-9\nextra: 1\n',
     'mite/label/take-1/take.yaml': 'reads: [score/none]\n',
-    'mite/label/take-1/notes.md': '',
+    'mite/label/take-1/notes.jsonl': '{"at":"2026-10-01T00:00:00Z","run":null,"text":"kept"}\n',
     'mite/label/take-1/lenses.yaml':
       'stories.csv:\n  - {id: a, name: A, where: [{col: readres, op: gt, value: 1}]}\n  - {id: a, name: B, where: [{col: readers, op: eq}]}\nother.csv: []\n',
     'mite/glossary.yaml':
@@ -43,7 +43,7 @@ it('names every problem by file, and keeps reading past each', () => {
   has(/^error mite\/label\/take-1\/lenses.yaml .*compares against a value/)
   has(/^error mite\/glossary.yaml "Story" is claimed/)
   // The phase file failed, so its kept take is not read; the notes beside it still are.
-  assert.equal(view.phases.at(0)?.takes.at(0)?.notes, '')
+  assert.equal(view.phases.at(0)?.takes.at(0)?.notes.at(0)?.text, 'kept')
 })
 
 it('refuses phase.yaml’s renamed record and no-record-because, naming the key each became', () => {
@@ -135,7 +135,7 @@ it('refuses a gold.yaml with a key and no exhibit', () => {
 const PIPED = {
   ...EXPERIMENT,
   'mite/score/take-1/take.yaml': 'intent: count them\nverdict: counted\n',
-  'mite/score/take-1/notes.md': 'Counted.\n',
+  'mite/score/take-1/notes.jsonl': '{"at":"2026-10-01T00:00:00Z","run":1,"text":"Counted."}\n',
   'mite/score/take-1/pipeline.yaml': `inputs:
   stories: label/take-1/stories.csv
 steps:

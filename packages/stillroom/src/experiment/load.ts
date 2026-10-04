@@ -11,6 +11,7 @@ import {
   glossaryFile,
   goldFile,
   lensFile,
+  noteLine,
   phaseFile,
   runFile,
   runKindOf,
@@ -25,6 +26,7 @@ import type {
   GoldJoin,
   Lens,
   Measure,
+  Note,
   PhaseView,
   Run,
   RunKind,
@@ -276,7 +278,7 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     stale: [],
     intent: file?.intent ?? null,
     verdict: file?.verdict ?? null,
-    notes: r.text(...rel, FILES.notes),
+    notes: notesOf(r, rel),
     measure: measureOf(file?.measure),
     runs,
     exhibits,
@@ -363,6 +365,13 @@ function wordsOfTake(
       `retired: the page no longer reads it. Move each line into ${FILES.files} as the note of inputs/<file>, and delete ${FILES.retiredInputNotes}`,
     )
   }
+  if (r.text(...rel, FILES.retiredNotes) !== null) {
+    r.say(
+      'error',
+      r.where(...rel, FILES.retiredNotes),
+      `retired: notes are appended with \`stillroom note\` now, so each one keeps when it was added. Add its contents as one note, then delete ${FILES.retiredNotes}`,
+    )
+  }
   if (r.text(...rel, FILES.retiredNote) !== null) {
     r.say(
       'warning',
@@ -370,6 +379,38 @@ function wordsOfTake(
       `retired: the page no longer reads it. Put its first line in ${FILES.take}'s intent and verdict, and the rest in ${FILES.notes}`,
     )
   }
+}
+
+/**
+ * `notes.jsonl`, a note a line. A line that does not read is said and skipped, so one bad
+ * line hides none of the rest; one dated before the line above it says the file was edited
+ * rather than appended to, which is the one thing a note's time is there to rule out.
+ */
+function notesOf(r: Reader, rel: string[]): Note[] {
+  const raw = r.text(...rel, FILES.notes)
+  if (raw === null) return []
+  const where = r.where(...rel, FILES.notes)
+  const notes: Note[] = []
+  raw.split('\n').forEach((line, i) => {
+    if (line.trim() === '') return
+    const parsed = parsedJson(line)
+    const note = parsed.ok ? noteLine.safeParse(parsed.value) : null
+    if (note === null || !note.success) {
+      const why = note === null ? 'not JSON' : (note.error.issues[0]?.message ?? 'not a note')
+      r.say('error', where, `line ${i + 1}: ${why}; add notes with stillroom note`)
+      return
+    }
+    const last = notes.at(-1)
+    if (last !== undefined && Date.parse(note.data.at) < Date.parse(last.at)) {
+      r.say(
+        'error',
+        where,
+        `line ${i + 1}: earlier than the note above it; notes are only appended`,
+      )
+    }
+    notes.push(note.data)
+  })
+  return notes
 }
 
 // Out of takeOf, which both its pipeline checks and these fields would otherwise push past

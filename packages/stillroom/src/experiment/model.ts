@@ -118,6 +118,14 @@ export interface GoldJoin {
  * Why a take's read of another take may be out of date. Only said, never acted on: nothing
  * re-runs a take because what it read moved on.
  */
+/** One note on a take: when it was added, after which run, and what it says in markdown. */
+export interface Note {
+  readonly at: string
+  /** The take's latest run when the note was added; `null` before it had run. */
+  readonly run: number | null
+  readonly text: string
+}
+
 export interface Stale {
   /** The take read, `<phase>/<take>`, as `reads` names it. */
   readonly read: string
@@ -184,8 +192,8 @@ export interface TakeView {
    * copied from and with the kept take.
    */
   readonly verdict: string | null
-  /** Running notes from `notes.md`, only ever added to. */
-  readonly notes: string | null
+  /** What `stillroom note` appended to `notes.jsonl`, oldest first; empty when none. */
+  readonly notes: readonly Note[]
   readonly measure: Measure | null
   /** Oldest first. */
   readonly runs: readonly Run[]

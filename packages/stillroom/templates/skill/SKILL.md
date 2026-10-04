@@ -35,7 +35,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | outtake | any take in a phase other than its kept take. Its tables stay and can still be read |
 | intent | what a take tries, in one sentence, compared with the take it came from, in its `take.yaml`. A take's only descriptive text besides its verdict. Written when the take is made, before it runs |
 | verdict | what a take's latest run showed, in a line, in its `take.yaml`: how it compares with the take it was copied from and with the kept take. Rewritten after each run |
-| notes | a take's running notes, in `notes.md`: anything longer than a line. Only ever added to |
+| notes | a take's running notes, in `notes.jsonl`: anything longer than a line, each added with `stillroom note` and dated. Only ever added to |
 | pipeline | a take's `pipeline.yaml`: the tables it reads, then the steps that make its exhibits |
 | step | one entry in a pipeline: `script` (a table at once), `map` (row by row) or `call` (one request per row). Each writes one table |
 | run | one execution of a take's pipeline under `stillroom run`. A take may have several |
@@ -63,7 +63,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
       <take>/
         take.yaml         # created, from, intent, verdict, measure
         pipeline.yaml     # inputs, then steps
-        notes.md          # running notes, only ever added to
+        notes.jsonl       # running notes, appended by stillroom note
         files.yaml        # what each file is for, its readers, columns and ranges
         lenses.yaml       # views over this take's exhibits
         request.yaml      # a call step's request; any name, named by the step
@@ -77,7 +77,7 @@ Use these words, with these meanings, when you talk to the person and in what yo
 Names of experiments, phases and takes are one path segment: letters, digits, `.`, `_`, `-`.
 
 You write `experiment.yaml`, `aim.md`, `glossary.yaml`, each `phase.yaml`, and each take's
-`pipeline.yaml`, `notes.md`, `files.yaml`, `lenses.yaml` and `gold.yaml` by hand. `stillroom take` writes `take.yaml`; `stillroom run` writes
+`pipeline.yaml`, `files.yaml`, `lenses.yaml` and `gold.yaml` by hand. `stillroom take` writes `take.yaml`; `stillroom note` appends to `notes.jsonl`; `stillroom run` writes
 `runs/`. Every YAML file is strict: a key not listed here is refused by name.
 
 ```yaml
@@ -124,7 +124,7 @@ label and kind: the Bench names the measure once, on the phase's tab, from the k
 and shows the phase's takes as cards side by side under it, each marked against the kept
 take, and `stillroom check` warns when they differ. A take's intent and verdict
 are shown when the person points at its card, which is how they compare the takes of a
-phase: say in the verdict what a reader of the cards needs, and put the rest in `notes.md`.
+phase: say in the verdict what a reader of the cards needs, and put the rest in a note.
 `label` and `changed` are retired from `take.yaml`, and so is a measure's `type`; `check`
 refuses them. Fold what they said into `intent`.
 
@@ -316,7 +316,7 @@ name: key the exhibit that holds the answer first.
 Every file in a take's `inputs/` is an input: the prompt template, the questions sent with
 each call, the hand labels. CSV and JSONL are drawn as tables and other text as it is
 written. A table the pipeline reads is named in its `inputs`; anything else, such as a prompt
-template, your code reads from `$STILLROOM_TAKE/inputs/`. Nothing is copied into `notes.md`:
+template, your code reads from `$STILLROOM_TAKE/inputs/`. Nothing is copied into the notes:
 the page shows the inputs beside the code. Say what each one is in `files.yaml`.
 
 ## Describing the files
@@ -365,6 +365,8 @@ exhibits/judgments.jsonl:
 - `check` also warns when a file `files.yaml` describes changed after `files.yaml` did: when
   you change a file, say what it does now. `take` keeps file times when it copies, so a fresh
   take is not stale.
+- **`notes.md` is retired**, and `check` refuses a take that still holds one: add its
+  contents with `stillroom note`, then delete it.
 - **`how.md` and `inputs.yaml` are retired**, and `check` refuses a take that still holds
   either one. Move each snippet's file and ranges into `files.yaml` under the file, the prose
   about a file into its `note`, and each `inputs.yaml` line into the `note` of
@@ -403,7 +405,7 @@ column never takes, such as `yes` against an answer of `true`: either means the 
 compares less than it seems to. A take whose latest run is a trial is left out, since its
 sample holds only some of the rows; a labelled run is not, since it holds every labelled row.
 A table that holds fewer rows than the gold set on purpose keeps the warning;
-say why in `notes.md`.
+say why in a note.
 
 ## Commands
 
@@ -422,6 +424,10 @@ checkout, which puts one `stillroom` command on the machine for every repository
   inputs changed run; the rest are reused. It records the commit, timing and every
   step's outcome in `runs/<n>/`, prints the take's link on the page, and exits non-zero
   when a step failed.
+- `stillroom note <experiment>/<phase>/<take> "<markdown>"` — add a note to the take, dated
+  and placed after its latest run; `-` in place of the text reads it from stdin. Write one
+  whenever you learn something about the take that its verdict has no room for. Notes are
+  never edited: a correction is a later note.
 - `stillroom check <experiment>` — what is wrong with the files. Run it after every change
   you make by hand, and fix every error.
 - `stillroom open [<experiment>]` — the person's page, served until stopped; with no name,
@@ -467,14 +473,15 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
 
 ## Rules
 
-- **The aim and an intent are written once and never edited**, and `notes.md` is only ever
-  added to. stillroom does not enforce it; you do. What you learn later goes in a later take.
+- **The aim and an intent are written once and never edited**, and notes are only ever
+  added to: `stillroom note` appends each one with its time and run, and `check` refuses
+  `notes.jsonl` edited by hand. The aim and intent stillroom does not enforce; you do. What you learn later goes in a later take.
   A verdict and a measure describe the take's latest run, so rewrite them after each run, and
   say in the verdict which kind of run it was. What each file is for goes in `files.yaml` and
   the inputs in `inputs/`, never in the notes: the page shows both beside them.
 - **Write `intent` when you make a take, and `verdict` after each run**, with a `measure`
   where the phase has a number worth comparing. Intent is one sentence: what this take tries,
-  against the take it came from. They are what the page shows for each take; `notes.md` is
+  against the take it came from. They are what the page shows for each take; a note is
   where you say it at length. `check` warns about a take
   with no intent, or one that has run with no verdict.
 - **A new idea is a new take.** Re-run a take to fix a mistake in it (a typo, a crash);

@@ -59,7 +59,9 @@ export function plainOf(markdown: string): string {
 export function usesOf(x: ExperimentView, terms: Terms): TakeView[][] {
   const uses: TakeView[][] = x.glossary.map(() => [])
   for (const take of allTakes(x)) {
-    const words = [take.intent, take.verdict, take.notes].filter((w) => w !== null).join('\n\n')
+    const words = [take.intent, take.verdict, ...take.notes.map((n) => n.text)]
+      .filter((w) => w !== null)
+      .join('\n\n')
     for (const hit of terms.find(plainOf(words))) {
       const list = uses[hit.entry]
       if (list !== undefined && !list.includes(take)) list.push(take)

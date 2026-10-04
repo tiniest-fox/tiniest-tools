@@ -15,7 +15,10 @@ export const FILES = {
   phase: 'phase.yaml',
   take: 'take.yaml',
   pipeline: 'pipeline.yaml',
-  notes: 'notes.md',
+  /** Appended to by `stillroom note`, one entry a line, never edited. */
+  notes: 'notes.jsonl',
+  /** Retired: a take's notes are entries `stillroom note` appends to `notes.jsonl` now. */
+  retiredNotes: 'notes.md',
   /** Retired: what a take was for and found is `intent` and `verdict` in `take.yaml` now. */
   retiredNote: 'note.md',
   lenses: 'lenses.yaml',
@@ -48,6 +51,7 @@ export const RESPONSES = '.responses'
 export const TAKE_OWN = [
   FILES.take,
   FILES.notes,
+  FILES.retiredNotes,
   FILES.retiredNote,
   FILES.exhibits,
   FILES.runs,
@@ -86,6 +90,18 @@ export const phaseFile = z
   .refine((p) => p.kept === undefined || p['none-kept-because'] === undefined, {
     message: 'a phase has a kept take or a reason it has none, not both',
   })
+
+/**
+ * One line of `notes.jsonl`, as `stillroom note` writes it: when, after which run, and what.
+ * `run` is the take's latest run when the note was added, `null` before it had run.
+ */
+export const noteLine = z.strictObject({
+  at: z.string().refine((s) => !Number.isNaN(Date.parse(s)), {
+    message: 'at is a time, as stillroom note writes it',
+  }),
+  run: z.number().int().positive().nullable(),
+  text,
+})
 
 /** A count: a whole number, 0 or more. */
 const whole = (v: number): boolean => Number.isInteger(v) && v >= 0

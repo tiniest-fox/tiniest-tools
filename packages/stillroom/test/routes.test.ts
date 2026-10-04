@@ -112,7 +112,7 @@ const JUDGE = {
   'mite/score/take-1/parse.mjs': PARSE,
   'mite/score/take-1/inputs/rows.jsonl': '{"id": "a"}\n{"id": "b"}\n',
   'mite/score/take-1/inputs/kit.md': '# The kit\n',
-  'mite/score/take-1/notes.md': 'one\n',
+  'mite/score/take-1/notes.jsonl': '{"at":"2026-10-01T00:00:00Z","run":1,"text":"one"}\n',
   'mite/score/take-1/exhibits/calls.jsonl': CALL_LOG,
   'mite/score/take-1/runs/1/run.json': run([
     step('prepared', 'script', 'ran', 1),
@@ -140,7 +140,7 @@ const JUDGE = {
   ),
   'mite/score/take-2/inputs/rows.jsonl': '{"id": "a"}\n{"id": "b"}\n',
   'mite/score/take-2/inputs/new.md': 'one\ntwo\n',
-  'mite/score/take-2/notes.md': 'two\n',
+  'mite/score/take-2/notes.jsonl': '{"at":"2026-10-02T00:00:00Z","run":null,"text":"two"}\n',
 }
 
 const TAKE_3 = Object.fromEntries(
@@ -150,8 +150,8 @@ const TAKE_3 = Object.fromEntries(
       k.replace('take-2', 'take-3'),
       k.endsWith('take.yaml')
         ? 'created: 2026-10-03T00:00:00Z\nfrom: score/take-2\nintent: the same\n'
-        : k.endsWith('notes.md')
-          ? 'notes differ, and are not counted\n'
+        : k.endsWith('notes.jsonl')
+          ? '{"at":"2026-10-03T00:00:00Z","run":null,"text":"notes differ, and are not counted"}\n'
           : v,
     ]),
 )
@@ -199,7 +199,7 @@ describe('the Bench routes', () => {
       '/api/file?take=score/take-1&file=../take-2/parse.mjs',
       '/api/changes?take=score/take-2',
       '/api/diff?take=score/take-2&since=score/take-1&file=parse.mjs',
-      '/api/diff?take=score/take-2&since=score/take-1&file=notes.md',
+      '/api/diff?take=score/take-2&since=score/take-1&file=notes.jsonl',
       '/api/diff?take=score/take-2&since=score/nope&file=parse.mjs',
       '/api/log?take=score/take-1&run=1',
       '/api/log?take=score/take-1&run=9',

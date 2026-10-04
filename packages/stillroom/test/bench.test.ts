@@ -34,7 +34,7 @@ function take(
     stale: [],
     intent: null,
     verdict: null,
-    notes: null,
+    notes: [],
     measure,
     runs: [],
     exhibits: [],

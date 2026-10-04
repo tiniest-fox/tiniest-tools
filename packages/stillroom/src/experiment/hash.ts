@@ -44,6 +44,7 @@ const NOT_CODE: ReadonlySet<string> = new Set([
   FILES.take,
   FILES.notes,
   // Retired, but a take moved off one should not re-run every step for the move.
+  FILES.retiredNotes,
   FILES.retiredNote,
   FILES.retiredHow,
   FILES.retiredInputNotes,

@@ -895,7 +895,7 @@ body {
   text-decoration: underline;
 }
 
-/* Notes: intent, verdict and notes.md, one under another, at a reading width. */
+/* Notes: each note under its date and run, oldest first, at a reading width. */
 .sr-notestab {
   flex: 1;
   min-height: 0;

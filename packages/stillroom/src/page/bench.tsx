@@ -291,6 +291,7 @@ function TakeTabs({
     exhibits: take.exhibits.length,
     method: take.files.length,
     log: take.runs.length,
+    notes: take.notes.length,
   }
   return (
     <>
@@ -337,37 +338,30 @@ function ReadBy({ x, take }: { x: ExperimentView; take: TakeView }) {
 }
 
 /**
- * Notes: what the take tries, what its latest run showed, the takes that read it, then
- * notes.md in full.
+ * Notes: what `stillroom note` appended, oldest first, so the take reads as a notebook from
+ * its first note to its latest, each dated and placed after the run it followed. Intent and
+ * verdict are left to the take card's tip, so this is the agent's longer word only.
  */
 function NotesTab({ x, take }: { x: ExperimentView; take: TakeView }) {
   return (
     <div className="sr-notestab">
-      <section className="sr-notessection">
-        <span className="sr-label">Intent</span>
-        {take.intent === null ? none('None written.') : <Prose text={take.intent} />}
-      </section>
-      <section className="sr-notessection">
-        <span className="sr-label">
-          Verdict
-          {take.kind === null ? null : (
-            <span className="sr-muted">
-              {' '}
-              · {take.kind} run{take.cut === null ? '' : ` on ${take.cut}`}
+      {take.notes.length === 0 ? (
+        <div className="sr-notessection">{none('No notes yet.')}</div>
+      ) : (
+        take.notes.map((n, i) => (
+          <section key={i} className="sr-notessection">
+            <span className="sr-label sr-notewhen" title={n.at}>
+              {shortDate(n.at)}
+              <span className="sr-muted">
+                {' · '}
+                {n.run === null ? 'before any run' : `after run #${n.run}`}
+              </span>
             </span>
-          )}
-        </span>
-        {take.verdict === null ? (
-          none(take.runs.length === 0 ? 'Not run yet.' : 'None written.')
-        ) : (
-          <Prose text={take.verdict} />
-        )}
-      </section>
+            <Prose text={n.text} />
+          </section>
+        ))
+      )}
       <ReadBy x={x} take={take} />
-      <section className="sr-notessection">
-        <span className="sr-label">notes.md</span>
-        {take.notes === null ? none('None written.') : <Prose text={take.notes} />}
-      </section>
     </div>
   )
 }

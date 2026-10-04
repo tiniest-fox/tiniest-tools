@@ -66,7 +66,8 @@ export const EXPERIMENT = {
   'mite/label/phase.yaml': 'title: Label stories\nkept: take-1\n',
   'mite/label/take-1/take.yaml':
     'created: 2026-10-01T10:00:00.000Z\nintent: label the stories by hand\nverdict: labelled 3 stories\n',
-  'mite/label/take-1/notes.md': 'Labelled 3 stories by hand.\n',
+  'mite/label/take-1/notes.jsonl':
+    '{"at":"2026-10-01T00:00:00Z","run":null,"text":"Labelled 3 stories by hand."}\n',
   'mite/label/take-1/code.py': 'print("label")\n',
   'mite/label/take-1/inputs/prompt.json': '{"template": "{{story}}"}\n',
   'mite/label/take-1/lenses.yaml':
