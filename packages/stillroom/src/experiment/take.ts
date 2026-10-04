@@ -31,7 +31,10 @@ function createdOf(takeDir: string): string {
 
 /** The phase's newest take, the default source: by `created`, then by name. */
 function newestIn(phaseDir: string): string | null {
-  const takes = foldersIn(phaseDir).map((t) => ({ t, created: createdOf(path.join(phaseDir, t)) }))
+  const takes = foldersIn(phaseDir).map((t) => ({
+    t,
+    created: createdOf(path.join(phaseDir, t)),
+  }))
   const sorted = takes.toSorted(
     (a, b) => a.created.localeCompare(b.created) || a.t.localeCompare(b.t),
   )
@@ -74,15 +77,15 @@ function copyForward(from: string, to: string, rel = ''): string[] {
 }
 
 /**
- * Only what a pipeline cannot say: what it reads, and on how much, come from `pipeline.yaml`.
- * `from` is written so the page marks each file's change against the take it was copied from,
- * which is not always the one before it in the phase.
+ * Only what a pipeline cannot say: what it reads comes from `pipeline.yaml`, and on how much
+ * from its latest run. `from` is written so the page marks each file's change against the take
+ * it was copied from, which is not always the one before it in the phase.
  */
 function takeYaml(at: TakeAddress, from: string | null, now: Date): string {
   return [
     `created: ${now.toISOString()}`,
     ...(from === null ? [] : [`from: ${from}`]),
-    `# reads, scope and scope-note come from ${FILES.pipeline}`,
+    `# reads come from ${FILES.pipeline}, and the run kind from \`stillroom run\``,
     '# intent: what this take tries, compared with the take it came from, in a sentence; write it now, before it runs',
     '# verdict: once it has run, how it compares with the take it came from and the take of record',
     '# measure: {label: flagged, kind: pass, value: 6, of: 128}   # kind: yield, pass, labels or score',

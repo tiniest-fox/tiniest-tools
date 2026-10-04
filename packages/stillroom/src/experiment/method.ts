@@ -91,7 +91,6 @@ function ownFiles(takeDir: string): Own[] {
 export function stepFiles(pipeline: Pipeline): string[][] {
   return pipeline.steps.map((step) => {
     if (step.kind === 'call') return [path.posix.normalize(step.file)]
-    if (step.kind === 'sample') return []
     return [...step.command.matchAll(/\$\{?STILLROOM_TAKE\}?\/([^\s'"`;|&)]+)/g)].map((m) =>
       path.posix.normalize(m[1] ?? ''),
     )

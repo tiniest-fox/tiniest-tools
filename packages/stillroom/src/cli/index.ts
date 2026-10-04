@@ -24,9 +24,10 @@ export const STILLROOM: Tool = {
       run,
       forms: [
         {
-          usage: 'run <experiment>/<phase>/<take>',
+          usage: 'run <experiment>/<phase>/<take> [--trial | --labelled]',
           says: [
-            "run the take's pipeline.yaml: each step whose code, config or input contents changed runs, from the repository root with STILLROOM_TAKE set, and every other step reuses its exhibit. Keeps the run in runs/<n>/: commit, timing, input hashes, each step's outcome, and the steps' stderr with the repository root taken out. Prints the take's link on the page. Exits non-zero when a step failed",
+            "run the take's pipeline.yaml: each step whose code, config or input contents changed runs, from the repository root with STILLROOM_TAKE set, and every other step reuses its exhibit. Keeps the run in runs/<n>/: its kind, commit, timing, input hashes, each step's outcome, and the steps' stderr with the repository root taken out. Prints the take's link on the page. Exits non-zero when a step failed",
+            "--trial cuts the table the pipeline names in rows to a small sample, spread across the columns its trial names, to see that the code works; --labelled cuts it to the rows the take's gold set labels, to see how well it scores. With neither, every row runs. The take keeps only its latest run's tables",
           ],
         },
       ],

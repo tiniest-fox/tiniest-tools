@@ -31,10 +31,21 @@ export interface Lens {
   readonly columns: readonly string[] | null
 }
 
+/**
+ * Which rows a run covered, chosen each time a take is run: a `trial` cuts the pipeline's
+ * `rows` table to a small sample, to see that the code works; `labelled` cuts it to the rows
+ * its gold set labels, to see how well the take scores; `full` runs every row.
+ */
+export const RUN_KINDS = ['full', 'trial', 'labelled'] as const
+export type RunKind = (typeof RUN_KINDS)[number]
+
 /** One execution under `stillroom run`, from its `run.json`. */
 export interface Run {
   readonly n: number
   readonly command: string
+  readonly kind: RunKind
+  /** How many rows the cut kept, as in "30 of 295 rows of candidates"; `null` when nothing was cut. */
+  readonly cut: string | null
   readonly commit: string | null
   readonly started: string
   /** `null` when the run has no finish recorded: killed, or still going. */
@@ -112,8 +123,11 @@ export interface Stale {
   readonly read: string
   /** The pipeline input that reads it. */
   readonly input: string
-  /** `not of record`: its phase marks another take. `changed`: it is not what the latest run read. */
-  readonly why: 'not of record' | 'changed'
+  /**
+   * `not of record`: its phase marks another take. `changed`: it is not what the latest run
+   * read. `not full`: its own latest run covered only some rows.
+   */
+  readonly why: 'not of record' | 'changed' | 'not full'
   readonly says: string
 }
 
@@ -149,8 +163,13 @@ export interface TakeView {
    * take made before `from` was recorded, the take before it in its phase. `null` for a first take.
    */
   readonly baseline: string | null
-  readonly scope: 'full' | 'trial'
-  readonly scopeNote: string | null
+  /**
+   * The kind of its latest run, which its exhibits, verdict and measure describe; `null`
+   * before it has run. A take from before pipelines says its own, as `scope`.
+   */
+  readonly kind: RunKind | null
+  /** The latest run's cut, as `Run` says it, or a pipeline-less take's `scope-note`. */
+  readonly cut: string | null
   /** From the pipeline's inputs when the take has one, otherwise as `take.yaml` lists them. */
   readonly reads: readonly string[]
   /** One for each reason a read may be out of date. */
@@ -218,7 +237,11 @@ export interface ExperimentView {
 }
 
 /** The fixed columns of a gold set's exhibit, beside the key column its `gold.yaml` names. */
-export const GOLD_COLUMNS = { split: 'split', label: 'label', reason: 'reason' } as const
+export const GOLD_COLUMNS = {
+  split: 'split',
+  label: 'label',
+  reason: 'reason',
+} as const
 
 /** What the gold set says about one row of a joined table. */
 export interface GoldMark {

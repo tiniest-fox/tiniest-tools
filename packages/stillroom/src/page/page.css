@@ -506,12 +506,16 @@ body {
 .sr-runword[data-k='no finish recorded'] {
   color: var(--tf-color-risk-text);
 }
-.sr-trial {
+.sr-kind {
   font-size: 10.5px;
   padding: 1px 6px;
   border: 1px solid var(--tf-color-rule-strong);
   color: var(--tf-color-muted);
   white-space: nowrap;
+}
+/* A cut run reads darker than a full one: it is the one a reader must not take for every row. */
+.sr-kind:not([data-k='full']) {
+  color: var(--tf-color-ink);
 }
 .sr-result {
   display: grid;

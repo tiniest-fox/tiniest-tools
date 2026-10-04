@@ -115,8 +115,10 @@ function goldProblems(
       say(`${exhibit}: answer "${join.answer}" names a column the file does not have`)
     const goldTake = takes.find((t) => t.path === join.gold)
     const set = goldTake === undefined ? null : goldSetIn(dir, goldTake)
-    // A trial holds a sample of the rows, so most labels match none of them by design.
-    if (set === null || take.scope === 'trial' || !columns.has(gold.key)) continue
+    // A trial holds a sample of the rows, so most labels match none of them by design. A
+    // labelled run is checked: it holds every labelled row the table it cut has, so a label
+    // no row matches is one the cut table never had.
+    if (set === null || take.kind === 'trial' || !columns.has(gold.key)) continue
     const answer = join.answer !== null && columns.has(join.answer) ? join.answer : null
     for (const message of joinedProblems(at.full, at.file.format, gold.key, answer, set)) {
       say(`${exhibit}: ${message}`)

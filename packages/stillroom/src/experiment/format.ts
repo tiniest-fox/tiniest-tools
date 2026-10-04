@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MEASURE_KINDS, OPS } from './model.ts'
+import { MEASURE_KINDS, OPS, RUN_KINDS, type RunKind } from './model.ts'
 
 /*
  * The files an agent writes by hand, and the one `run` writes. Every schema is strict: a
@@ -237,7 +237,9 @@ export const glossaryFile = z.array(
 /**
  * What a step left in its run's record. `fingerprint` is the hash that decides reuse: a later
  * run whose step hashes the same reuses `output` rather than running again, and `made` is the
- * run that wrote it. `of` is a sample step's input row count, for the take's scope note.
+ * run that wrote it. `of` is how many rows the run's cut read, on the entry for the table it
+ * cut: a step's whose table it is, or one of kind `cut` for an input. A run from before run
+ * kinds has it on a `sample` step instead.
  */
 const stepRecord = z.object({
   writes: z.string(),
@@ -261,6 +263,8 @@ export type StepRecord = z.infer<typeof stepRecord>
  */
 export const runFile = z.object({
   command: z.string(),
+  /** Absent from a run before run kinds, whose kind its sample steps say. */
+  kind: z.enum(RUN_KINDS).optional(),
   commit: z.string().nullable(),
   started: z.string(),
   finished: z.string().nullable().optional(),
@@ -271,6 +275,22 @@ export const runFile = z.object({
   steps: z.array(stepRecord).optional(),
 })
 export type RunFile = z.infer<typeof runFile>
+
+/**
+ * A run's kind. One from before run kinds is a trial when one of its sample steps kept fewer
+ * rows than it read, the way the page read such a take then, and full otherwise.
+ */
+export function runKindOf(file: RunFile): RunKind {
+  if (file.kind !== undefined) return file.kind
+  const cut = (file.steps ?? []).some(
+    (s) =>
+      s.kind === 'sample' &&
+      s.of !== undefined &&
+      s.rows !== null &&
+      s.rows + (s.errors ?? 0) < s.of,
+  )
+  return cut ? 'trial' : 'full'
+}
 
 /** A take's address under `.experiments/`: `<experiment>/<phase>/<take>`. */
 export interface TakeAddress {

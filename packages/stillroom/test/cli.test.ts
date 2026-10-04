@@ -46,7 +46,7 @@ it('refuses run with a command, and take with --trial, saying what replaced them
   assert.match(run.stderr, /pipeline.yaml/)
   const take = stillroom(root, 'take', 'mite/label/take-2', '--trial')
   assert.notEqual(take.status, 0)
-  assert.match(take.stderr, /sample step/)
+  assert.match(take.stderr, /stillroom run <take> --trial/)
 })
 
 it('fails check on an error, and lists experiments when open has no name', () => {

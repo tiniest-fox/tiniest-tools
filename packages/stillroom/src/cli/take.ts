@@ -14,9 +14,7 @@ export function take(argv: string[], cwd: string): void {
   if (at === null) throw new UsageError(`not <experiment>/<phase>/<take>: ${address}`)
   // Kept as a boolean so `--trial <address>` is refused rather than read as its value.
   if (flags['trial'] !== undefined) {
-    throw new UsageError(
-      '--trial is gone: a sample step in the take’s pipeline.yaml makes it a trial',
-    )
+    throw new UsageError('--trial is chosen each time a take runs: `stillroom run <take> --trial`')
   }
   const root = rootOf(cwd)
   const made = scaffoldTake(root, at, { from: asString(flags['from']) })

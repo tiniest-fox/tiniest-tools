@@ -55,7 +55,7 @@ is a later step's, decided with the whole picture in front of it; a favourite na
 here narrows that on one run's evidence.
 
 **Prefer the cheapest invocation that answers it** — `--help`, one token, a recorded
-fixture, a trial take whose `sample` step keeps a subset. Where the only way to find out spends real money or
+fixture, a take run with `stillroom run --trial`, which covers a small sample of its rows. Where the only way to find out spends real money or
 installs something globally on this machine, say what it will cost and ask before you do
 it. Those two are the only things you do that outlive this trak.
 

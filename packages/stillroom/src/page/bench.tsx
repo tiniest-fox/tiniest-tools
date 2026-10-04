@@ -36,7 +36,11 @@ import {
 /** What a phase's tab opens: its take of record, else its newest take, else the phase alone. */
 const phaseHref = (s: Stage): string => {
   const first = ledgerOf(s).at(0)
-  return hrefOf({ screen: 'bench', take: first?.path ?? null, phase: first ? null : s.p.id })
+  return hrefOf({
+    screen: 'bench',
+    take: first?.path ?? null,
+    phase: first ? null : s.p.id,
+  })
 }
 
 /** A share or a score as a short bar, under a phase tab's measure or a card's, at true scale. */
@@ -332,6 +336,9 @@ function SideRuns({ take, onRun }: { take: TakeView; onRun: (n: number) => void 
           onClick={() => onRun(r.n)}
         >
           <span>#{r.n}</span>
+          <span className="sr-kind" data-k={r.kind} title={r.cut ?? undefined}>
+            {r.kind}
+          </span>
           <span className={r.finished === null ? 'sr-warn' : r.exit === 0 ? 'sr-ok' : 'sr-bad'}>
             {r.finished === null ? 'no finish' : (r.signal ?? `exit ${r.exit ?? '—'}`)}
           </span>
@@ -396,8 +403,8 @@ function Details({
       <div className="sr-sidetitle">
         <b>Details</b>
         <span className="sr-muted">
-          {take.scope}
-          {take.scopeNote === null ? '' : ` · ${take.scopeNote}`}
+          {take.kind === null ? 'not run' : `${take.kind} run`}
+          {take.cut === null ? '' : ` · ${take.cut}`}
         </span>
         <button type="button" className="sr-btn sr-fold" title="Fold details" onClick={onFold}>
           <Icon name="fold" size={15} />

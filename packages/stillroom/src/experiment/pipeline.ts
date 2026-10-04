@@ -15,6 +15,10 @@ import { parseYaml, yamlProblem } from './yaml.ts'
  * Each step is parsed by the key that names its kind rather than through a union of schemas:
  * a union refuses a misspelt key with "invalid input" for the whole step, and the agent needs
  * to be told which key.
+ *
+ * `rows` names the one table a trial or labelled run cuts, and `trial` how a trial cuts it.
+ * Only one table, never every table with the key column: a lookup table read beside it, such
+ * as every symbol a candidate is compared with, would lose the rows its joins need.
  */
 
 /** A table's name in a pipeline, and its exhibit's name without `.jsonl`. No dots, so a name never looks like a file. */
@@ -23,18 +27,30 @@ const table = z.string().regex(TABLE, { message: 'a table name is letters, digit
 const text = z.string().min(1)
 const cache = z.literal('never', { message: 'cache is never, or left out' }).optional()
 
-const pipelineFile = z.strictObject({
-  inputs: z.record(table, text).optional(),
-  steps: z.array(z.unknown()).min(1),
+const trialFile = z.strictObject({
+  size: z
+    .union([
+      z.number().int().positive(),
+      z.string().regex(/^(100|[1-9]?[0-9](\.[0-9]+)?)%$/, {
+        message: 'size is a count of rows, or a percentage such as 10%',
+      }),
+    ])
+    .optional(),
+  by: z.union([text, z.array(text).min(1)]).optional(),
+  seed: z.number().int().optional(),
 })
 
-const sampleStep = z.strictObject({
-  sample: table,
-  limit: z.number().int().positive(),
-  order: z.enum(['random', 'first']).optional(),
-  seed: z.number().int().optional(),
-  writes: table,
-})
+const pipelineFile = z
+  .strictObject({
+    inputs: z.record(table, text).optional(),
+    rows: table.optional(),
+    trial: trialFile.optional(),
+    steps: z.array(z.unknown()).min(1),
+  })
+  .refine((p) => p.trial === undefined || p.rows !== undefined, {
+    message: 'trial says how a trial cuts the rows table; name that table in rows',
+    path: ['trial'],
+  })
 
 const scriptStep = z.strictObject({
   script: text,
@@ -86,7 +102,7 @@ export const CALL_LOG_COLUMNS: Readonly<Record<string, string>> = {
  */
 const CALL_COLUMNS = Object.keys(CALL_LOG_COLUMNS).filter((c) => c !== '_error')
 
-/** The seed a sample step uses when it names none: fixed, so the same rows are picked every run. */
+/** The seed a trial uses when it names none: fixed, so the same rows are picked every run. */
 const DEFAULT_SEED = 1
 /** How many workers a map step starts, or calls a call step has in flight, when it says nothing. */
 const DEFAULT_PARALLEL = 4
@@ -105,14 +121,6 @@ export interface Input {
 }
 
 export type Step =
-  | {
-      readonly kind: 'sample'
-      readonly writes: string
-      readonly reads: readonly [string]
-      readonly limit: number
-      readonly order: 'random' | 'first'
-      readonly seed: number
-    }
   | {
       readonly kind: 'script'
       readonly writes: string
@@ -141,8 +149,24 @@ export type Step =
       readonly never: boolean
     }
 
+/**
+ * How many rows a trial keeps: a count, a percentage of the table, or `null` for the default,
+ * 10% and no more than 25.
+ */
+export type TrialSize = { readonly count: number } | { readonly percent: number } | null
+
+export interface Trial {
+  readonly size: TrialSize
+  /** Columns whose values the sample is spread across; none samples at random. */
+  readonly by: readonly string[]
+  readonly seed: number
+}
+
 export interface Pipeline {
   readonly inputs: readonly Input[]
+  /** The table a trial or labelled run cuts, keeping its name; `null` when none is named. */
+  readonly rows: string | null
+  readonly trial: Trial
   readonly steps: readonly Step[]
 }
 
@@ -191,10 +215,30 @@ export function pipelineOf(value: unknown, takeDir: string): ReadPipeline {
     }
     return [step]
   })
+  const rows = file.data.rows ?? null
   // Only over a pipeline whose every step was read: wiring a step that failed would say a
   // table it writes is missing, which is the same mistake said twice and the wrong way.
-  if (problems.length === 0) problems.push(...wiring(inputs, steps))
-  return { pipeline: problems.length === 0 ? { inputs, steps } : null, problems }
+  if (problems.length === 0) problems.push(...wiring(inputs, steps, rows))
+  const trial = trialOf(file.data.trial)
+  return {
+    pipeline: problems.length === 0 ? { inputs, rows, trial, steps } : null,
+    problems,
+  }
+}
+
+function trialOf(t: z.infer<typeof trialFile> | undefined): Trial {
+  const size = t?.size
+  const by = t?.by ?? []
+  return {
+    size:
+      size === undefined
+        ? null
+        : typeof size === 'number'
+          ? { count: size }
+          : { percent: Number(size.slice(0, -1)) },
+    by: typeof by === 'string' ? [by] : by,
+    seed: t?.seed ?? DEFAULT_SEED,
+  }
 }
 
 /**
@@ -209,7 +253,12 @@ function inputOf(name: string, written: string): Input | string {
     return 'write <phase>/<take>/<exhibit>, or inputs/<file> for one of this take’s inputs'
   }
   if (parts[0] === FILES.inputs && parts.length > 1) {
-    return { name, written, format, source: { kind: 'local', file: parts.slice(1).join('/') } }
+    return {
+      name,
+      written,
+      format,
+      source: { kind: 'local', file: parts.slice(1).join('/') },
+    }
   }
   const [phase = '', take = '', ...exhibit] = parts
   if (exhibit.length === 0) {
@@ -219,15 +268,26 @@ function inputOf(name: string, written: string): Input | string {
     name,
     written,
     format,
-    source: { kind: 'take', take: `${phase}/${take}`, exhibit: exhibit.join('/') },
+    source: {
+      kind: 'take',
+      take: `${phase}/${take}`,
+      exhibit: exhibit.join('/'),
+    },
   }
 }
 
 function stepOf(raw: unknown, at: string, takeDir: string): Step | string[] {
   if (typeof raw !== 'object' || raw === null) return [`${at}: a step is a mapping`]
-  const kinds = ['sample', 'script', 'map', 'call'].filter((k) => k in raw)
+  // The sample step was replaced by run kinds; said by name, since a pipeline written before
+  // them would otherwise be told only that a step has no kind.
+  if ('sample' in raw) {
+    return [
+      `${at}: there is no sample step: name the table a trial cuts in rows, and run with --trial; a subset meant to last is a script step`,
+    ]
+  }
+  const kinds = ['script', 'map', 'call'].filter((k) => k in raw)
   if (kinds.length !== 1) {
-    return [`${at}: a step has exactly one of sample, script, map or call`]
+    return [`${at}: a step has exactly one of script, map or call`]
   }
   if ('call' in raw) {
     const s = callStep.safeParse(raw)
@@ -250,18 +310,6 @@ function stepOf(raw: unknown, at: string, takeDir: string): Step | string[] {
       keep,
       parallel: s.data.parallel ?? DEFAULT_PARALLEL,
       never: s.data.cache === 'never',
-    }
-  }
-  if ('sample' in raw) {
-    const s = sampleStep.safeParse(raw)
-    if (!s.success) return issues(s.error, at)
-    return {
-      kind: 'sample',
-      writes: s.data.writes,
-      reads: [s.data.sample],
-      limit: s.data.limit,
-      order: s.data.order ?? 'random',
-      seed: s.data.seed ?? DEFAULT_SEED,
     }
   }
   if ('script' in raw) {
@@ -289,17 +337,14 @@ function stepOf(raw: unknown, at: string, takeDir: string): Step | string[] {
 }
 
 /**
- * Every table is named once, and a step reads only inputs and the steps before it. The one
- * name written twice is a `sample` step's that shadows the input it reads: a trial samples
- * `stories` into `stories`, and the full take deletes the step and changes nothing else,
- * because every later step already reads the name the input has. Only before anything else
- * reads the input, so one name never means two tables in one pipeline.
+ * Every table is named once, and a step reads only inputs and the steps before it. A cut keeps
+ * its table's name, so the steps after it read `candidates` whether the run is a trial or
+ * full; it applies as the table is read or written, before any step reads it, so one name
+ * never means two tables in one run.
  */
-function wiring(inputs: readonly Input[], steps: readonly Step[]): string[] {
+function wiring(inputs: readonly Input[], steps: readonly Step[], rows: string | null): string[] {
   const problems: string[] = []
   const known = new Set(inputs.map((i) => i.name))
-  // Inputs no step has read or shadowed yet: the ones a sample may still shadow.
-  const untouched = new Set(known)
   for (const [i, step] of steps.entries()) {
     for (const read of step.reads) {
       if (known.has(read)) continue
@@ -310,20 +355,13 @@ function wiring(inputs: readonly Input[], steps: readonly Step[]): string[] {
           : `steps.${i}: reads ${read}, which is neither an input nor written by a step before it`,
       )
     }
-    const shadows = step.kind === 'sample' && step.reads[0] === step.writes
-    if (shadows && !untouched.has(step.writes)) {
-      problems.push(
-        inputs.some((input) => input.name === step.writes)
-          ? `steps.${i}: samples ${step.writes} into itself after another step read it; sample it first`
-          : `steps.${i}: samples ${step.writes} into itself, and only an input may be sampled under its own name`,
-      )
-    } else if (!shadows && known.has(step.writes)) {
-      problems.push(
-        `steps.${i}: writes ${step.writes}, a name already taken; only a sample may keep the name of the input it reads`,
-      )
+    if (known.has(step.writes)) {
+      problems.push(`steps.${i}: writes ${step.writes}, a name already taken`)
     }
-    for (const read of step.reads) untouched.delete(read)
     known.add(step.writes)
+  }
+  if (rows !== null && !known.has(rows)) {
+    problems.push(`rows: ${rows} is neither an input nor a table a step writes`)
   }
   return problems
 }
