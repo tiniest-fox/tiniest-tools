@@ -608,16 +608,18 @@ function GridHead({
   anchor: ReturnType<typeof useTooltip>['anchor']
 }) {
   const sorted = lens?.sort ?? null
-  const colTip = (c: string, withProfile: boolean): TipContent | null => {
+  // One tip a column, on its heading and its profile alike: what the agent says it is, then
+  // its profile over every row, so neither cell tells half the story.
+  const colTip = (c: string): TipContent | null => {
     const p = l.profileOf(c)
     const said = entryOf(describe, c)
-    if (!withProfile && said === undefined) return null
+    if (p === undefined && said === undefined) return null
     return {
       title: c,
       body: (
         <span className="sr-tipbody">
           {said === undefined ? null : <span>{said}</span>}
-          {withProfile && p !== undefined ? (
+          {p !== undefined ? (
             <span className="sr-tipprofile">
               <ProfilePic p={p} total={l.total} width={200} />
               <Facts facts={profileFacts(p, l.total)} />
@@ -649,7 +651,7 @@ function GridHead({
           <th
             key={c}
             {...l.at(l.of(i))}
-            {...tipped(`h:${c}`, colTip(c, false), c)}
+            {...tipped(`h:${c}`, colTip(c), c)}
             data-sorted={sorted?.col === c ? '' : undefined}
           >
             {c}
@@ -667,11 +669,7 @@ function GridHead({
         {l.cols.map((c, i) => {
           const p = l.profileOf(c)
           return (
-            <th
-              key={c}
-              {...l.at(l.of(i))}
-              {...tipped(`p:${c}`, p === undefined ? null : colTip(c, true), c)}
-            >
+            <th key={c} {...l.at(l.of(i))} {...tipped(`p:${c}`, colTip(c), c)}>
               {p === undefined ? null : (
                 <span className="sr-profile">
                   <ProfilePic
