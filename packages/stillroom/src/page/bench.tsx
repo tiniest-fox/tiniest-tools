@@ -343,8 +343,9 @@ function NotesTab({ take }: { take: TakeView }) {
 
 /**
  * The open take's tab, the run Log shows and the exhibit row that is open. One owner, so that
- * changing tab closes an opened row; tagged with the take, so that another take starts on Exhibits at its latest run
- * without remounting the band above, whose scroll a remount would lose.
+ * changing tab closes an opened row; tagged with the take, so that another take starts on
+ * Exhibits at its latest run without remounting the band above, whose scroll a remount
+ * would lose.
  */
 interface Opened {
   readonly path: string
