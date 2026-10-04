@@ -200,11 +200,10 @@ body:
     // The secret really was sent encoded, so the echo had it to give back.
     assert.ok(seen.some((s) => s.url.includes(encodeURIComponent(PROBE))))
     await runTake({ root, at: at('take-2'), ...quiet() })
-    const refused = calls(root, 'take-2')
-    assert.match(
-      String(refused[0]?.['_error']),
-      /HTTP 404: .*key=\{\{env\.STILLROOM_TEST_PROBE\}\}/,
-    )
+    const refused = calls(root, 'take-2').at(0)
+    assert.ok(refused !== undefined)
+    assert.equal(refused['_error'], 'HTTP 404')
+    assert.match(JSON.stringify(refused['response']), /key=\{\{env\.STILLROOM_TEST_PROBE\}\}/)
     assert.match(
       fs.readFileSync(path.join(root, '.experiments/mite/score/take-1/runs/1/stderr.log'), 'utf8'),
       /calls: row \d: HTTP 429: "busy: .*key=\{\{env\.STILLROOM_TEST_PROBE\}\}/,
@@ -240,11 +239,12 @@ body:
     seen.length = 0
     await runTake({ root, at: at('take-2'), ...quiet() })
     const bad = calls(root, 'take-2')
+    // The status is a column a lens can filter on, and what the server said is its response.
     assert.deepEqual(
-      bad.map((c) => [c['id'], c['_from'], c['_error']]),
+      bad.map((c) => [c['id'], c['_from'], c['_error'], c['status'], c['response']]),
       [
-        ['a', 1, 'HTTP 400: {"error":"no"}'],
-        ['b', 2, 'HTTP 400: {"error":"no"}'],
+        ['a', 1, 'HTTP 400', 400, { error: 'no' }],
+        ['b', 2, 'HTTP 400', 400, { error: 'no' }],
       ],
     )
     // A 400 is not worth sending again in the same run, and is sent again on the next.
@@ -273,6 +273,33 @@ body:
     assert.deepEqual(
       calls(root, 'take-2').map((c) => c['_error']),
       ['the row has no missing', 'the row has no missing'],
+    )
+  })
+
+  it('writes a url a row holds as it is, and encodes a value that fills its path', async () => {
+    const root = experiment({
+      'take-1': request('').replace(`url: ${base}`, "url: '{{whole}}'"),
+      'take-2': request('').replace(`url: ${base}`, "url: '{{origin}}/judge/{{id}}'"),
+    })
+    const rows = [
+      { id: 'a/b', whole: `${base}/judge?id=a`, origin: base, code: '', n: 1, meta: { tags: [] } },
+    ]
+    for (const take of ['take-1', 'take-2']) {
+      fs.writeFileSync(
+        path.join(root, '.experiments/mite/score', take, 'inputs/rows.jsonl'),
+        rows.map((r) => JSON.stringify(r)).join('\n'),
+      )
+    }
+    seen.length = 0
+    await runTake({ root, at: at('take-1'), ...quiet() })
+    await runTake({ root, at: at('take-2'), ...quiet() })
+    assert.deepEqual(
+      seen.map((s) => s.url),
+      ['/judge?id=a', '/judge/a%2Fb'],
+    )
+    assert.deepEqual(
+      [...calls(root, 'take-1'), ...calls(root, 'take-2')].map((c) => c['url']),
+      [`${base}/judge?id=a`, `${base}/judge/a%2Fb`],
     )
   })
 
@@ -367,8 +394,8 @@ body:
     assert.deepEqual(
       calls(root, 'take-4').map((c) => [c['_error'], c['attempts']]),
       [
-        ['HTTP 400: {"error":"no"}', 1],
-        ['HTTP 400: {"error":"no"}', 1],
+        ['HTTP 400', 1],
+        ['HTTP 400', 1],
       ],
     )
     // A path the response does not have is an empty count, and only the named one is a column.

@@ -128,10 +128,18 @@ class Responses {
   }
 }
 
-/** What one send came to: an answer to log, or a failure, and whether it may succeed later. */
+/**
+ * What one send came to: an answer to log, or a failure, and whether it may succeed later. A
+ * failure the server answered keeps its status and what it said, which the error row carries.
+ */
 type Sent =
   | { readonly status: number; readonly response: unknown }
-  | { readonly failed: string; readonly again: boolean; readonly wait?: number }
+  | {
+      readonly failed: string
+      readonly again: boolean
+      readonly wait?: number
+      readonly answer?: { readonly status: number; readonly response: unknown }
+    }
 
 const responseOf = (text: string): unknown => {
   try {
@@ -157,10 +165,11 @@ async function send(method: string, sent: Filled, signal: AbortSignal): Promise<
     if (res.ok) return { status: res.status, response }
     const failed = `HTTP ${res.status}: ${JSON.stringify(response).slice(0, 500)}`
     const again = res.status === 429 || res.status >= 500
+    const answer = { status: res.status, response }
     const after = Number(res.headers.get('retry-after') ?? Number.NaN)
     return Number.isFinite(after) && after >= 0
-      ? { failed, again, wait: after * 1000 }
-      : { failed, again }
+      ? { failed, again, wait: after * 1000, answer }
+      : { failed, again, answer }
   } catch (err) {
     const cause = err instanceof Error && err.cause instanceof Error ? `: ${err.cause.message}` : ''
     return { failed: `${err instanceof Error ? err.message : String(err)}${cause}`, again: true }
@@ -249,7 +258,18 @@ export async function runCall(
       }
       const failed = mask(result.failed)
       if (!result.again || attempt >= request.retry) {
-        return { ...errorRow(row, i, failed), attempts: attempt + 1 }
+        if (result.answer === undefined)
+          return { ...errorRow(row, i, failed), attempts: attempt + 1 }
+        // A refusal is often the answer a check is after, so its status is a column a lens can
+        // filter on, and its body sits in `response` rather than in `_error`, where the grid
+        // would show the end of a page and never the status.
+        const { status } = result.answer
+        return {
+          ...errorRow(row, i, `HTTP ${status}`),
+          status,
+          response: maskedValue(mask, result.answer.response),
+          attempts: attempt + 1,
+        }
       }
       const pause = Math.min(result.wait ?? 1000 * 2 ** attempt, MAX_WAIT)
       ctx.log(`row ${i + 1}: ${failed}; sending again in ${pause / 1000}s`)

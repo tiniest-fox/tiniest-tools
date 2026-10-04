@@ -3,7 +3,7 @@ import { TabStrip } from '@tiniestfox/kit/ui/tabs'
 import type { ExperimentView } from '../experiment/model.ts'
 import { hasResults, ResultsTab } from './cards.tsx'
 import { allTakes } from './lookups.ts'
-import { Marked } from './marks.tsx'
+import { Inline } from './marks.tsx'
 import { hrefOf, type Route } from './route.ts'
 import { lastTake, stagesOf, type Stage, type Tone } from './stages.ts'
 
@@ -65,7 +65,7 @@ function StageRows({ stages }: { stages: readonly Stage[] }) {
             </span>
             <span className="sr-stateline">
               <span data-quiet={s.kept === null}>
-                <Marked>{s.line}</Marked>
+                <Inline text={s.line} />
               </span>
               {s.newer === null ? null : <span className="sr-muted sr-small">{s.newer}</span>}
             </span>
@@ -111,7 +111,7 @@ export function Board({
             <span className="sr-muted">No aim.md yet.</span>
           ) : (
             <p className="sr-aimline">
-              <Marked>{firstParagraph(x.aim)}</Marked>
+              <Inline text={firstParagraph(x.aim)} />
             </p>
           )}
         </div>

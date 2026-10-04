@@ -15,7 +15,7 @@ import type {
 } from '../experiment/model.ts'
 import { getOverview, getResults } from './api.ts'
 import { jsonLines } from './json.ts'
-import { Marked, Prose } from './marks.tsx'
+import { Inline, Prose } from './marks.tsx'
 import { Coloured, DataGrid, n } from './parts.tsx'
 import { hrefOf } from './route.ts'
 import { measureText } from './stages.ts'
@@ -80,7 +80,7 @@ function FindingsList({ items }: { items: readonly string[] }) {
     <ul className="sr-findings">
       {items.map((f, i) => (
         <li key={i}>
-          <Marked>{f}</Marked>
+          <Inline text={f} />
         </li>
       ))}
     </ul>
@@ -231,10 +231,10 @@ function Flow({ steps }: { steps: readonly FlowStep[] }) {
               {s.name}
             </div>
             <div className="sr-flowcell sr-flowtitle" style={at(i, 'title')}>
-              <Marked>{s.title}</Marked>
+              <Inline text={s.title} />
             </div>
             <div className="sr-flowcell sr-muted sr-small" style={at(i, 'line')}>
-              {s.line === null ? null : <Marked>{s.line}</Marked>}
+              {s.line === null ? null : <Inline text={s.line} />}
             </div>
             <div className="sr-flowcell sr-flowcount" style={at(i, 'count')}>
               {s.count === null ? null : (

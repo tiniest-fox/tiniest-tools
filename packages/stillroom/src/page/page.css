@@ -204,7 +204,8 @@ body {
   font-weight: 600;
   margin: 12px 0 4px;
 }
-.sr-prose code {
+.sr-prose code,
+.sr-inline code {
   font-family: var(--tf-font-mono);
   font-size: 0.86em;
   background: var(--tf-color-code-bg);
