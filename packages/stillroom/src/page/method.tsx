@@ -131,19 +131,32 @@ function sinceChipOf(take: TakeView, s: Since, path: string, baseline: string | 
   return c === undefined ? chip : { ...chip, count: <Delta add={c.added} del={c.removed} /> }
 }
 
-export function MethodTab({ take }: { take: TakeView }) {
+export function MethodTab({
+  take,
+  reads,
+}: {
+  take: TakeView
+  /** What the take reads from other takes, drawn above its own files. */
+  reads: ReactNode
+}) {
   const [picked, setPicked] = useState<string | null>(null)
   const [since, setSince] = useState<string | null>(null)
   const [md, setMd] = useState<'rendered' | 'source'>('rendered')
   const changes = useChanges(take.path)
   const file = take.files.find((f) => f.path === (picked ?? firstOf(take)))
   if (file === undefined) {
-    return <div className="sr-tabempty">This take holds no files of its own.</div>
+    return (
+      <div className="sr-tabcol">
+        {reads}
+        <div className="sr-tabempty">This take holds no files of its own.</div>
+      </div>
+    )
   }
   const baseline = changes?.since.find((s) => s.take === changes.baseline)
   const chosen = changes?.since.find((s) => s.take === since) ?? null
   return (
     <div className="sr-tabcol">
+      {reads}
       <TabStrip
         label="Files"
         className="sr-filetabs"

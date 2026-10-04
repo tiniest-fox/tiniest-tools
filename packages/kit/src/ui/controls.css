@@ -74,11 +74,21 @@
   color: var(--tf-color-ink);
 }
 .tf-tab[aria-selected='true'] {
+  /* Sticky at both edges, so a row too long for its place stops the open tab at whichever
+     edge it scrolls toward and never loses it; the shadow is the other tabs passing under. */
+  position: sticky;
+  left: 0;
+  right: 0;
+  z-index: 1;
   background: var(--tf-color-ground);
   color: var(--tf-color-ink);
   font-weight: 600;
   /* On top, not underneath: every tab row on the Bench marks its open tab this way. */
-  box-shadow: inset 0 2px 0 var(--tf-color-accent);
+  box-shadow:
+    inset 0 2px 0 var(--tf-color-accent),
+    -1px 0 0 var(--tf-color-rule),
+    6px 0 10px -6px color-mix(in srgb, var(--tf-color-ink) 18%, transparent),
+    -6px 0 10px -6px color-mix(in srgb, var(--tf-color-ink) 18%, transparent);
 }
 .tf-tab:focus-visible {
   outline: 2px solid var(--tf-color-accent);

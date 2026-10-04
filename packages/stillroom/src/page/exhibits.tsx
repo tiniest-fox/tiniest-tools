@@ -12,8 +12,8 @@ import { DataGrid, n, NoteBar, RowStack, type GoldSource, type OpenedRow } from 
  * one exhibit at a time as a full-width grid, the take's other exhibits as sheet tabs, its
  * lenses as View chips with exact counts, every column's profile under its heading, and gold
  * as a column of its own. The agent's `files.yaml` note on the open exhibit sits above the
- * grid in the same bar Method draws above a file. An opened row stands in for the Details
- * sidebar, so the Bench owns which row is open and this tab only says when one opens.
+ * grid in the same bar Method draws above a file. An opened row shows in a panel beside the
+ * tabs, so the Bench owns which row is open and this tab only says when one opens.
  */
 
 /** A row opened on an exhibit. */
@@ -166,7 +166,7 @@ export function ExhibitsTab({
   )
 }
 
-/** An opened row, in the sidebar's place: headed by its line and file, closed back to Details. */
+/** An opened row, in a panel beside the tabs: headed by its line and file, and closed away. */
 export function OpenedRowSide({
   take,
   opened,
@@ -178,8 +178,8 @@ export function OpenedRowSide({
 }) {
   const exhibit = take.exhibits.find((e) => e.name === opened.exhibit)
   return (
-    <aside className="sr-details" aria-label={`Line ${opened.row.line}`}>
-      <div className="sr-sidetitle">
+    <aside className="sr-rowside" aria-label={`Line ${opened.row.line}`}>
+      <div className="sr-rowsidetitle">
         <b className="sr-mono">line {opened.row.line}</b>
         <span className="sr-muted">· {opened.exhibit}</span>
         <button type="button" className="sr-btn sr-fold" title="Close the row" onClick={onClose}>

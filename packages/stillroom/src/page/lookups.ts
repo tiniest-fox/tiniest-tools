@@ -76,9 +76,6 @@ export const sizeOf = (bytes: number): string =>
       ? `${Math.round(bytes / 1024)} KB`
       : `${(bytes / (1 << 20)).toFixed(1)} MB`
 
-/** A take's runs, the latest first, as the Bench's details list them. */
-export const runsNewestFirst = (take: TakeView): Run[] => take.runs.toSorted((a, b) => b.n - a.n)
-
 /**
  * A record's entry by key, or `undefined` for a key it lacks. Said out loud rather than
  * indexed, because the page's components are linted without `noUncheckedIndexedAccess` and an

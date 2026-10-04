@@ -1,11 +1,10 @@
-import { Icon, type IconName } from '@tiniestfox/kit/ui/icons'
 import { TabStrip } from '@tiniestfox/kit/ui/tabs'
 import { useTooltip, type TipAnchor, type TipContent } from '@tiniestfox/kit/ui/tooltip'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { ExperimentView, PhaseView, TakeView } from '../experiment/model.ts'
 import { ExhibitsTab, OpenedRowSide, type ExhibitRow } from './exhibits.tsx'
 import { LogTab } from './log.tsx'
-import { duration, readBy, runsNewestFirst, shortDate } from './lookups.ts'
+import { readBy, shortDate } from './lookups.ts'
 import { Prose } from './marks.tsx'
 import { hrefOf } from './route.ts'
 import { RunWord } from './stage.tsx'
@@ -27,10 +26,10 @@ import {
  * The bench, as the bench-directions round settled it
  * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`) and the takes round moved
  * its takes: the phases as a tab rail under the header, then the open phase's takes as a band
- * of cards across the full width, then the open take's data on the left, beside a sidebar of
- * everything said about the take. No left sidebar: the round found three columns too busy.
- * The page is the window's height and never scrolls: only the open take tab's body and the
- * sidebar do, so the rail, the band and the tabs stay put.
+ * of cards across the full width, then the open take's tabs across the full width, with a
+ * panel beside them only while an exhibit row is open. The page is the window's height and
+ * never scrolls: only the open take tab's body and that panel do, so the rail, the band and
+ * the tabs stay put.
  */
 
 /** What a phase's tab opens: its kept take, else its newest take, else the phase alone. */
@@ -263,13 +262,19 @@ function TakeCards({ s, open }: { s: Stage; open: TakeView | null }) {
 // ── the take's tabs ────────────────────────────────────────────────────────────────
 
 /*
- * The take tabs, as the take-tab rounds settled them: Exhibits, Method and Log, the open one
- * marked by an accent line on top. Each tab is the rest of the column's height and scrolls
- * only inside itself, so the page never does.
+ * The take tabs, as the take-tab rounds settled them, with Notes after them: what was said
+ * about the take, which took the place of a sidebar once the run tabs and the card tooltips
+ * showed the rest of it. The open one is marked by an accent line on top. Each tab is the
+ * rest of the page's height and scrolls only inside itself, so the page never does.
  */
-const TABS = ['exhibits', 'method', 'log'] as const
+const TABS = ['exhibits', 'method', 'log', 'notes'] as const
 type Tab = (typeof TABS)[number]
-const TAB_NAMES: Record<Tab, string> = { exhibits: 'Exhibits', method: 'Method', log: 'Log' }
+const TAB_NAMES: Record<Tab, string> = {
+  exhibits: 'Exhibits',
+  method: 'Method',
+  log: 'Log',
+  notes: 'Notes',
+}
 
 function TakeTabs({
   take,
@@ -304,30 +309,6 @@ function TakeTabs({
   )
 }
 
-// ── the sidebar ────────────────────────────────────────────────────────────────────
-
-// Intent first: what the take tries is what its verdict answers.
-const SECTIONS: readonly { id: string; name: string; icon: IconName }[] = [
-  { id: 'intent', name: 'Intent', icon: 'claim' },
-  { id: 'verdict', name: 'Verdict', icon: 'check' },
-  { id: 'runs', name: 'Runs', icon: 'loop' },
-  { id: 'reads', name: 'Reads', icon: 'join' },
-  { id: 'notes', name: 'Notes', icon: 'file' },
-]
-
-/** The sections a take has: every one but Notes, which is there only once one is written. */
-const sectionsOf = (take: TakeView): typeof SECTIONS =>
-  SECTIONS.filter((s) => s.id !== 'notes' || take.notes !== null)
-
-function Section({ id, name, children }: { id: string; name: string; children: ReactNode }) {
-  return (
-    <section className="sr-sidesection" data-section={id}>
-      <span className="sr-label">{name}</span>
-      <div>{children}</div>
-    </section>
-  )
-}
-
 /**
  * Beside a read, why it may be out of date: its phase marks another take, or it changed after
  * the latest run read it. Only said: the page re-runs nothing. The full sentence is the title.
@@ -351,41 +332,16 @@ const benchLink = (path: string): ReactNode => (
   </a>
 )
 
-/** Newest first; each opens Log at that run. */
-function SideRuns({ take, onRun }: { take: TakeView; onRun: (n: number) => void }) {
-  if (take.runs.length === 0) return none('Not run yet.')
-  return (
-    <div className="sr-sideruns">
-      {runsNewestFirst(take).map((r) => (
-        <button
-          key={r.n}
-          type="button"
-          className="sr-btn sr-siderun"
-          title="Open in Log"
-          onClick={() => onRun(r.n)}
-        >
-          <span>#{r.n}</span>
-          <span className="sr-kind" data-k={r.kind} title={r.cut ?? undefined}>
-            {r.kind}
-          </span>
-          <span className={r.finished === null ? 'sr-warn' : r.exit === 0 ? 'sr-ok' : 'sr-bad'}>
-            {r.finished === null ? 'no finish' : (r.signal ?? `exit ${r.exit ?? '—'}`)}
-          </span>
-          <span className="sr-muted">{r.commit?.slice(0, 7) ?? 'no commit'}</span>
-          <span className="sr-muted" style={{ marginLeft: 'auto' }}>
-            {duration(r)}
-          </span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function SideReads({ x, take }: { x: ExperimentView; take: TakeView }) {
+/**
+ * The tables the take reads from other takes, and the takes that read it, for the top of
+ * Method: what the take's own files are run against.
+ */
+function Reads({ x, take }: { x: ExperimentView; take: TakeView }) {
   const by = readBy(x, take)
-  if (take.reads.length === 0 && by.length === 0) return none('Reads no other take.')
   return (
-    <div className="sr-sidereads">
+    <div className="sr-readsbar">
+      <span className="sr-label">Reads</span>
+      {take.reads.length === 0 ? none('no other take') : null}
       {take.reads.map((r) => (
         <span key={r} className="sr-mono">
           {benchLink(r)}
@@ -393,7 +349,7 @@ function SideReads({ x, take }: { x: ExperimentView; take: TakeView }) {
         </span>
       ))}
       {by.length > 0 ? (
-        <span className="sr-muted">
+        <span className="sr-muted sr-readby">
           read by{' '}
           {by.map((t, i) => (
             <span key={t.path}>
@@ -407,125 +363,43 @@ function SideReads({ x, take }: { x: ExperimentView; take: TakeView }) {
   )
 }
 
-function Details({
-  x,
-  take,
-  start,
-  onFold,
-  onRun,
-}: {
-  x: ExperimentView
-  take: TakeView
-  /** The section to scroll to when it opens, from the folded rail. */
-  start: string | null
-  onFold: () => void
-  onRun: (n: number) => void
-}) {
-  const [notesOpen, setNotesOpen] = useState(false)
-  const box = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (start === null) return
-    box.current?.querySelector(`[data-section="${start}"]`)?.scrollIntoView({ block: 'start' })
-  }, [start])
+/** Notes: what the take tries, what its latest run showed, then notes.md in full. */
+function NotesTab({ take }: { take: TakeView }) {
   return (
-    <aside className="sr-details" ref={box} aria-label="Details">
-      <div className="sr-sidetitle">
-        <b>Details</b>
-        <span className="sr-muted">
-          {take.kind === null ? 'not run' : `${take.kind} run`}
-          {take.cut === null ? '' : ` · ${take.cut}`}
-        </span>
-        <button type="button" className="sr-btn sr-fold" title="Fold details" onClick={onFold}>
-          <Icon name="fold" size={15} />
-        </button>
-      </div>
-      <Section id="intent" name="Intent">
+    <div className="sr-notestab">
+      <section className="sr-notessection">
+        <span className="sr-label">Intent</span>
         {take.intent === null ? none('None written.') : <Prose text={take.intent} />}
-      </Section>
-      <Section id="verdict" name="Verdict">
+      </section>
+      <section className="sr-notessection">
+        <span className="sr-label">
+          Verdict
+          {take.kind === null ? null : (
+            <span className="sr-muted">
+              {' '}
+              · {take.kind} run{take.cut === null ? '' : ` on ${take.cut}`}
+            </span>
+          )}
+        </span>
         {take.verdict === null ? (
           none(take.runs.length === 0 ? 'Not run yet.' : 'None written.')
         ) : (
           <Prose text={take.verdict} />
         )}
-      </Section>
-      <Section id="runs" name={`Runs · ${take.runs.length}`}>
-        <SideRuns take={take} onRun={onRun} />
-      </Section>
-      <Section id="reads" name="Reads">
-        <SideReads x={x} take={take} />
-      </Section>
-      {take.notes === null ? null : (
-        <Section id="notes" name="Notes">
-          <div className={notesOpen ? undefined : 'sr-clamped'}>
-            <Prose text={take.notes} />
-          </div>
-          <button type="button" className="sr-btn sr-link" onClick={() => setNotesOpen(!notesOpen)}>
-            {notesOpen ? 'Less' : 'All of notes.md'}
-          </button>
-        </Section>
-      )}
-    </aside>
-  )
-}
-
-/** The folded sidebar: one icon per section, each unfolding it at that section. */
-function FoldedDetails({ take, onOpen }: { take: TakeView; onOpen: (at: string | null) => void }) {
-  return (
-    <aside className="sr-details sr-folded" aria-label="Details, folded">
-      <button
-        type="button"
-        className="sr-btn sr-fold"
-        title="Open details"
-        onClick={() => onOpen(null)}
-      >
-        <Icon name="unfold" size={15} />
-      </button>
-      {sectionsOf(take).map((s) => (
-        <button
-          key={s.id}
-          type="button"
-          className="sr-btn sr-fold"
-          title={s.name}
-          onClick={() => onOpen(s.id)}
-        >
-          <Icon name={s.icon} size={15} />
-        </button>
-      ))}
-    </aside>
+      </section>
+      <section className="sr-notessection">
+        <span className="sr-label">notes.md</span>
+        {take.notes === null ? none('None written.') : <Prose text={take.notes} />}
+      </section>
+    </div>
   )
 }
 
 // ── the page ───────────────────────────────────────────────────────────────────────
 
-/*
- * Whether Details is folded is the person's preference, kept in their browser rather than in
- * the experiment: the page only reads the folder, and one person's layout is not something
- * the agent filed. `open` serves each experiment on its own port, so each keeps its own.
- */
-const FOLDED_KEY = 'stillroom:details-folded'
-
-const loadFolded = (): boolean => {
-  try {
-    return localStorage.getItem(FOLDED_KEY) === 'true'
-  } catch {
-    // Storage refused, as in some private windows: Details starts open, as it always did.
-    return false
-  }
-}
-
-const storeFolded = (folded: boolean): void => {
-  try {
-    localStorage.setItem(FOLDED_KEY, String(folded))
-  } catch {
-    // Folding still works; it just will not survive a reload.
-  }
-}
-
 /**
  * The open take's tab, the run Log shows and the exhibit row that is open. One owner, so that
- * a run clicked in the sidebar can open Log at it and an opened row can take the sidebar's
- * place; tagged with the take, so that another take starts on Exhibits at its latest run
+ * an opened row can open a panel beside the tabs; tagged with the take, so that another take starts on Exhibits at its latest run
  * without remounting the band above, whose scroll a remount would lose.
  */
 interface Opened {
@@ -548,12 +422,6 @@ export function Bench({
   const stages = stagesOf(x)
   const s = stages.find((st) => st.p.id === phase.id)
   const [state, setState] = useState<Opened>({ path: '', tab: 'exhibits', run: null, row: null })
-  const [folded, setFoldedState] = useState(loadFolded)
-  const setFolded = (f: boolean): void => {
-    setFoldedState(f)
-    storeFolded(f)
-  }
-  const [start, setStart] = useState<string | null>(null)
   if (s === undefined) return null
   const opened: Opened =
     take !== null && state.path === take.path
@@ -561,12 +429,8 @@ export function Bench({
       : { path: take?.path ?? '', tab: 'exhibits', run: null, row: null }
   const set = (o: Partial<Opened>): void => setState({ ...opened, ...o })
   return (
-    // An opened row takes the full sidebar whether Details is folded or not, and closing it
-    // gives the place back to Details as the person left it.
-    <div
-      className="sr-bench"
-      data-side={take === null ? 'none' : folded && opened.row === null ? 'folded' : 'open'}
-    >
+    // The tabs take the full width until a row opens beside them.
+    <div className="sr-bench" data-side={take === null || opened.row === null ? 'none' : 'row'}>
       <PhaseRail stages={stages} open={phase} />
       <TakeCards s={s} open={take} />
       <main className="sr-benchmain">
@@ -580,7 +444,9 @@ export function Bench({
                 onOpen={(row) => set({ row })}
               />
             ) : opened.tab === 'method' ? (
-              <MethodTab key={take.path} take={take} />
+              <MethodTab key={take.path} take={take} reads={<Reads x={x} take={take} />} />
+            ) : opened.tab === 'notes' ? (
+              <NotesTab take={take} />
             ) : (
               <LogTab
                 experiment={x.name}
@@ -592,25 +458,8 @@ export function Bench({
           </TakeTabs>
         )}
       </main>
-      {take === null ? null : opened.row !== null ? (
+      {take === null || opened.row === null ? null : (
         <OpenedRowSide take={take} opened={opened.row} onClose={() => set({ row: null })} />
-      ) : folded ? (
-        <FoldedDetails
-          take={take}
-          onOpen={(at) => {
-            setStart(at)
-            setFolded(false)
-          }}
-        />
-      ) : (
-        <Details
-          key={take.path}
-          x={x}
-          take={take}
-          start={start}
-          onFold={() => setFolded(true)}
-          onRun={(run) => set({ tab: 'log', run, row: null })}
-        />
       )}
     </div>
   )

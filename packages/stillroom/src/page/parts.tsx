@@ -799,8 +799,8 @@ function Value({ c, share }: { c: Cell; share: boolean }) {
 
 /**
  * An opened row as a vertical stack: gold first when the row has a label, then each field
- * with its name, its sentence and its value, a rule before the next. It stands in for the
- * Details sidebar until it is closed.
+ * with its name, its sentence and its value, a rule before the next, in a panel beside the
+ * take tabs until it is closed.
  */
 export function RowStack({
   row,
