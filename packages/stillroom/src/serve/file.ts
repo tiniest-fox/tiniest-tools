@@ -14,7 +14,8 @@ import { linesOf } from '../experiment/method.ts'
 /** The most of a file the page is sent: its start, which is where its shape is. */
 const HEAD = 1 << 20
 
-function runsOf(rel: string, lines: readonly string[]): SyntaxRun[][] {
+/** Lines of a file of the take as runs, in the language its name says; plain ink otherwise. */
+export function syntaxOf(rel: string, lines: readonly string[]): SyntaxRun[][] {
   const lang = languageOf(rel)
   const runs = lang === null ? null : highlight(lines.join('\n'), lang)
   return lines.map((text, i) =>
@@ -26,7 +27,7 @@ function runsOf(rel: string, lines: readonly string[]): SyntaxRun[][] {
 export function highlightedOf(file: string, rel: string): HighlightedFile {
   const size = fs.statSync(file).size
   if (size <= HEAD) {
-    return { path: rel, lines: runsOf(rel, linesOf(fs.readFileSync(file, 'utf8'))), cut: null }
+    return { path: rel, lines: syntaxOf(rel, linesOf(fs.readFileSync(file, 'utf8'))), cut: null }
   }
   const fd = fs.openSync(file, 'r')
   try {
@@ -34,7 +35,7 @@ export function highlightedOf(file: string, rel: string): HighlightedFile {
     fs.readSync(fd, buf, 0, HEAD, 0)
     // The last line is only part of one, so it is left off with the rest.
     const lines = linesOf(buf.toString('utf8')).slice(0, -1)
-    return { path: rel, lines: runsOf(rel, lines), cut: size - HEAD }
+    return { path: rel, lines: syntaxOf(rel, lines), cut: size - HEAD }
   } finally {
     fs.closeSync(fd)
   }

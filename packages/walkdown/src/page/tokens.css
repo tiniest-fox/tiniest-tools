@@ -47,8 +47,8 @@
   --tf-color-warn: #f59e0b;
   --tf-color-warn-tint: #fffbf5;
   --tf-color-warn-text: #956007;
-  --tf-color-code: #754dcf;
-  --tf-color-code-bg: #f1ebfe;
+  --tf-color-code: #452f76;
+  --tf-color-code-bg: #f1eff6;
   --tf-color-syntax-keyword: #cf222e;
   --tf-color-syntax-string: #0a3069;
   --tf-color-syntax-constant: #0550ae;
@@ -113,8 +113,8 @@
     --tf-color-warn: #fbbf24;
     --tf-color-warn-tint: #14110c;
     --tf-color-warn-text: #fbbf24;
-    --tf-color-code: #a78bfa;
-    --tf-color-code-bg: #1d1928;
+    --tf-color-code: #ccbdfa;
+    --tf-color-code-bg: #1d1b22;
     --tf-color-syntax-keyword: #ff7b72;
     --tf-color-syntax-string: #a5d6ff;
     --tf-color-syntax-constant: #79c0ff;

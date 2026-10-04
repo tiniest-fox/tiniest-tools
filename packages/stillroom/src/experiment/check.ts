@@ -56,7 +56,7 @@ export function checkExperiment(dir: string, name: string): Loaded {
     )
     more.push(...staleNotes(dir, name, take))
   }
-  return { view: loaded.view, problems: [...loaded.problems, ...more] }
+  return { ...loaded, problems: [...loaded.problems, ...more] }
 }
 
 function tableAt(

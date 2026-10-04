@@ -29,6 +29,10 @@ export const FILES = {
   /** Retired: a file's ranges and note are in `files.yaml` now, and no outline is drawn. */
   retiredHow: 'how.md',
   gold: 'gold.yaml',
+  /** A take's Overview: the cards the agent lays out, every number worked out from exhibits. */
+  overview: 'overview.yaml',
+  /** The experiment's Results, beside `aim.md`, in the same card format. */
+  results: 'results.yaml',
   exhibits: 'exhibits',
   runs: 'runs',
   run: 'run.json',
@@ -60,13 +64,26 @@ export const TAKE_OWN = [
 /** An experiment, phase or take's folder name: one path segment, nothing hidden. */
 export const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
+/**
+ * What an overview or Results card writes for a phase's kept take, `<phase>/kept`, so the card
+ * follows the current answer. Reserved as a take's name, and refused everywhere a take is
+ * named for what it was rather than what it is now: a pipeline input, `from`, a gold join.
+ */
+export const KEPT = 'kept'
+
 const text = z.string().min(1)
 
-/** `<phase>/<take>`, as `reads`, `kept` and a gold join name a take. */
+/** `<phase>/<take>`, as `reads`, `kept` and a gold join name a take; never `<phase>/kept`. */
 export function isTakePath(s: string): boolean {
   const parts = s.split('/')
-  return parts.length === 2 && parts.every((p) => NAME.test(p))
+  return parts.length === 2 && parts.every((p) => NAME.test(p)) && parts[1] !== KEPT
 }
+
+/**
+ * What a piece of the agent's text was written against, as `check` prints it: `static/take-2
+ * run 2`, or a list of those for Results. One string or a list, because the agent pastes it.
+ */
+export const asOf = z.union([text, z.array(text)]).optional()
 
 export const experimentFile = z.strictObject({
   title: text,
@@ -80,6 +97,12 @@ export const phaseFile = z
     purpose: text.optional(),
     kept: z.string().regex(NAME).optional(),
     'none-kept-because': text.optional(),
+    /**
+     * What the phase learned, rewritten like a verdict whenever its kept take changes, and
+     * gathered on Results. Separate from any take's own findings card, so a lesson drawn
+     * across several takes survives a change of kept take.
+     */
+    findings: z.strictObject({ items: z.array(text).min(1), 'as-of': asOf }).optional(),
     // Renamed when "take of record" became "kept take", and said by name, because a strict
     // object's own message would only call them unknown.
     record: z.never({ error: 'renamed: the kept take is `kept`' }).optional(),
@@ -200,12 +223,18 @@ export const goldFile = z
         z.string(),
         z.strictObject({
           gold: z.string().refine((g) => isTakePath(g), {
-            message: 'gold names the take that files the gold set, as <phase>/<take>',
+            message:
+              'gold names the take that files the gold set, as <phase>/<take>, never <phase>/kept',
           }),
           answer: text.optional(),
         }),
       )
       .optional(),
+    /**
+     * The labels that count as positive when a card scores against this gold set; `true`
+     * always does. One list per gold set, so two cards cannot score it two ways.
+     */
+    positive: z.array(text).min(1).optional(),
   })
   .refine((g) => (g.files === undefined) === (g.key === undefined), {
     message: 'a take that files a gold set names both its exhibit (files) and its key column',

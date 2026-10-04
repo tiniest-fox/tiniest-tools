@@ -1428,3 +1428,289 @@ body {
   font-weight: 600;
   color: var(--tf-color-ink);
 }
+
+/*
+ * An Overview and Results, as the overview round settled them
+ * (`.atelier/2026-10/stillroom-overview/2026-10-04-final/`): the agent's cards as masonry in
+ * CSS columns, two under 1280px, three to 1759px, four from 1760px. A card keeps its natural
+ * height and never breaks across columns; a wide one spans every column and starts a band.
+ */
+.sr-boardtabs {
+  --tf-tabs-height: 38px;
+  --tf-tabs-pad: 18px;
+  --tf-tabs-min: 110px;
+}
+.sr-overview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 28px 56px;
+}
+.sr-cards {
+  columns: 2;
+  column-gap: 16px;
+}
+@media (min-width: 1280px) {
+  .sr-cards {
+    columns: 3;
+  }
+}
+@media (min-width: 1760px) {
+  .sr-cards {
+    columns: 4;
+  }
+}
+/*
+ * The gap under a card is padding, not margin: a margin is dropped at a column break, so the
+ * tallest column would sit flush against the wide card that starts the next band.
+ */
+.sr-cards > * {
+  display: block;
+  break-inside: avoid;
+  padding-bottom: 16px;
+}
+.sr-cards > [data-wide] {
+  column-span: all;
+}
+.sr-card {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--tf-color-rule);
+  border-radius: 6px;
+  background: var(--tf-color-ground);
+}
+.sr-cardtitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.sr-cardtitle > b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.sr-cardtitle > .sr-mono {
+  margin-left: auto;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--tf-color-faint);
+}
+.sr-cardempty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--tf-color-muted);
+}
+
+/* The agent's text, and the pill above it once something overtook it. */
+.sr-textmark {
+  display: block;
+  margin-bottom: 6px;
+}
+.sr-findings {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.55;
+  list-style: disc outside;
+}
+.sr-findings li {
+  margin-bottom: 6px;
+}
+.sr-findings li::marker {
+  color: var(--tf-color-faint);
+}
+.sr-card .sr-prose {
+  line-height: 1.6;
+}
+
+/* A stat row: label, value, and what it is a count of, cells divided by a rule. */
+.sr-stats {
+  display: grid;
+}
+.sr-stat {
+  display: grid;
+  gap: 2px;
+  padding: 2px 16px;
+  min-width: 0;
+  border-left: 1px solid var(--tf-color-rule);
+}
+.sr-stat:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.sr-statvalue {
+  font-size: 22px;
+  line-height: 1.25;
+}
+.sr-statvalue[data-none] {
+  color: var(--tf-color-faint);
+}
+
+/* Bars at true scale against the largest, and the grouped bars of a score. */
+.sr-barrow {
+  display: grid;
+  grid-template-columns: minmax(6rem, 40%) 1fr 4rem;
+  gap: 10px;
+  align-items: center;
+  margin: 5px 0;
+  font-size: 12.5px;
+}
+.sr-barrow > .sr-mono {
+  text-align: right;
+  color: var(--tf-color-muted);
+}
+.sr-track {
+  position: relative;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--tf-color-sunk);
+}
+.sr-track > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--tf-color-accent);
+}
+.sr-scores {
+  display: grid;
+  gap: 14px;
+}
+.sr-scorehead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.sr-scorehead > .sr-mono {
+  font-size: 10.5px;
+}
+.sr-scoresplit {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+.sr-scorebars .sr-barrow {
+  grid-template-columns: 4.5rem 1fr 3rem;
+  margin: 2px 0;
+}
+.sr-scorebars .sr-track {
+  height: 8px;
+}
+.sr-scorebars [data-metric='precision'] .sr-track > span {
+  background: color-mix(in srgb, var(--tf-color-accent) 25%, var(--tf-color-ground));
+}
+.sr-scorebars [data-metric='recall'] .sr-track > span {
+  background: color-mix(in srgb, var(--tf-color-accent) 55%, var(--tf-color-ground));
+}
+
+/* The flow: steps across one grid, a rule from each number to the next. */
+.sr-flow {
+  display: grid;
+  row-gap: 4px;
+  align-items: start;
+}
+.sr-flowmarker {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.sr-flowmarker > .sr-mono {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  font-size: 11px;
+  border: 1px solid var(--tf-color-rule-strong);
+  background: var(--tf-color-ground);
+}
+.sr-flowmarker[data-end] > .sr-mono {
+  border-color: var(--tf-color-accent);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+}
+.sr-flowwire {
+  flex: 1;
+  border-top: 1px solid var(--tf-color-rule-strong);
+}
+.sr-flowcell {
+  min-width: 0;
+  padding-right: 18px;
+}
+.sr-flowcell.sr-mono {
+  font-size: 11px;
+}
+.sr-flowtitle {
+  font-size: 14px;
+  font-weight: 600;
+}
+.sr-flowcount {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 4px;
+}
+.sr-flowcount > b {
+  font-size: 18px;
+  font-weight: 500;
+}
+.sr-flowsource {
+  font-size: 10.5px;
+  color: var(--tf-color-faint);
+  overflow-wrap: anywhere;
+}
+/* Stretched to its row, so every step's example box is one height whatever its length. */
+.sr-flowrow {
+  align-self: stretch;
+  display: flex;
+}
+
+/* Code, and a flow's example row, in the plain-code colours, coloured as the row drawer is. */
+.sr-card .sr-value {
+  flex: 1;
+  margin: 0;
+  padding: 8px 10px;
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  background: var(--tf-color-code-bg);
+  color: var(--tf-color-code);
+  border-radius: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sr-flowrow .sr-value {
+  padding: 6px 8px;
+  font-size: 10.5px;
+}
+
+/*
+ * A table card runs to the card's edges and scrolls both ways inside it; the key column takes
+ * 45% of the card's width, held between 140px and 340px, so a long id never pushes the rest
+ * off the card. The footer sits on the sunk ground under a strong rule.
+ */
+.sr-cardtable {
+  container-type: inline-size;
+  margin: 0 -16px -14px;
+  border-top: 1px solid var(--tf-color-rule);
+}
+.sr-cardtable .sr-grid {
+  max-height: 340px;
+}
+.sr-cardfoot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  font-size: 11.5px;
+  color: var(--tf-color-muted);
+  background: var(--tf-color-sunk);
+  border-top: 1px solid var(--tf-color-rule-strong);
+  border-radius: 0 0 6px 6px;
+}
+.sr-cardfoot > a {
+  margin-left: auto;
+  font-weight: 500;
+  text-decoration: none;
+}

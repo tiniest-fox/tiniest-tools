@@ -3,7 +3,7 @@ import path from 'node:path'
 import { z } from 'zod'
 import { formatOf } from '../exhibit/files.ts'
 import type { Format } from './model.ts'
-import { FILES, NAME } from './format.ts'
+import { FILES, KEPT, NAME } from './format.ts'
 import { readRequest, type CallRequest } from './request.ts'
 import { parseYaml, yamlProblem } from './yaml.ts'
 
@@ -263,6 +263,10 @@ function inputOf(name: string, written: string): Input | string {
   const [phase = '', take = '', ...exhibit] = parts
   if (exhibit.length === 0) {
     return 'write <phase>/<take>/<exhibit>, or inputs/<file> for one of this take’s inputs'
+  }
+  // A run says exactly what it read; `kept` would change under it whenever the mark moved.
+  if (take === KEPT) {
+    return `an input names one exact take, never ${phase}/${KEPT}; only an overview or Results card follows the kept take`
   }
   return {
     name,

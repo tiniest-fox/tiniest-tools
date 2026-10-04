@@ -28,6 +28,7 @@ const NOT_OWN: ReadonlySet<string> = new Set([
   ...TAKE_OWN,
   FILES.lenses,
   FILES.gold,
+  FILES.overview,
   FILES.files,
   FILES.retiredHow,
   FILES.retiredInputNotes,
