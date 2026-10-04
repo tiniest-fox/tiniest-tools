@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import type { TipAnchor } from './tooltip.tsx'
 
 /*
  * A row of tabs, as every tab row on stillroom's Bench was settled to draw one
@@ -26,6 +27,8 @@ export interface TabItem {
   readonly dot?: string
   /** The tab's hover title. */
   readonly title?: string
+  /** What `useTooltip`'s `anchor` gave the tab, for a tip richer than `title`. */
+  readonly tip?: TipAnchor
 }
 
 export interface TabStripProps {
@@ -92,6 +95,7 @@ export function TabStrip({ items, selected, onSelect, label, className, controls
             aria-controls={controls}
             tabIndex={on ? 0 : -1}
             title={t.title}
+            {...t.tip}
             className="tf-tab"
             onClick={() => onSelect(t.id)}
           >

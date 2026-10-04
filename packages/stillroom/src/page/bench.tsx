@@ -252,6 +252,7 @@ function TakeTabs({
   const counts: Partial<Record<Tab, number>> = {
     exhibits: take.exhibits.length,
     method: take.files.length,
+    log: take.runs.length,
   }
   return (
     <>

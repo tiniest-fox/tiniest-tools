@@ -1,6 +1,7 @@
 import { messageOf } from '@tiniestfox/kit/errors'
 import { CaptionBar } from '@tiniestfox/kit/ui/caption'
-import { ChipStrip, type ChipItem } from '@tiniestfox/kit/ui/chips'
+import { TabStrip, type TabItem } from '@tiniestfox/kit/ui/tabs'
+import { useTooltip } from '@tiniestfox/kit/ui/tooltip'
 import { useEffect, useState } from 'react'
 import type { Run, RunLog, TakeView } from '../experiment/model.ts'
 import { getLog } from './api.ts'
@@ -8,9 +9,10 @@ import { duration, shortDate, sizeOf } from './lookups.ts'
 import { LogSegment } from './parts.tsx'
 
 /*
- * Log, as the Log round settled it (`.atelier/2026-10/stillroom-log/2026-10-02-final/`): a
- * chip per run, a caption saying what ran, then the run's raw output top to bottom, cut into
- * one segment per step, each annotated in a 180px margin. A call step shows its blocks and
+ * Log, as the Log round settled it (`.atelier/2026-10/stillroom-log/2026-10-02-final/`), with
+ * a tab per run rather than a chip, so it reads like Method's file tabs: a caption saying what
+ * ran, then the run's raw output top to bottom, cut into one segment per step, each annotated
+ * in a 180px margin. A call step shows its blocks and
  * none of its lines; nothing on the page reveals them.
  */
 
@@ -50,6 +52,7 @@ export function LogTab({
   shown: number | null
   onRun: (n: number) => void
 }) {
+  const { anchor, tooltip } = useTooltip()
   const latest = take.runs.at(-1)
   const run = take.runs.find((r) => r.n === shown) ?? latest
   if (run === undefined) {
@@ -57,31 +60,30 @@ export function LogTab({
   }
   return (
     <div className="sr-tabcol">
-      <ChipStrip
+      <TabStrip
         label="Run"
+        className="sr-runtabs"
         selected={String(run.n)}
         onSelect={(id) => onRun(Number(id))}
         items={take.runs.map(
-          (r): ChipItem => ({
+          (r): TabItem => ({
             id: String(r.n),
-            label: <span className="sr-mono">#{r.n}</span>,
-            dot: ended(r) ? 'open' : 'breaking',
-            count: (
+            mono: true,
+            label: (
               <>
-                <span className={ended(r) ? undefined : 'sr-bad'}>{exitOf(r)}</span>
-                {r === latest ? <span className="sr-chipnote"> latest</span> : null}
+                #{r.n}
+                <span className="sr-muted"> {shortDate(r.started)}</span>
+                {ended(r) ? null : <span className="sr-bad"> {exitOf(r)}</span>}
               </>
             ),
+            tip: anchor(String(r.n), {
+              title: `run ${r.n}`,
+              body: [r.commit?.slice(0, 7) ?? 'no commit', duration(r), exitOf(r)].join(' · '),
+            }),
           }),
         )}
-        end={
-          run === latest || latest === undefined ? undefined : (
-            <span className="sr-warn sr-small">
-              The exhibits are run {latest.n}’s, not this run’s.
-            </span>
-          )
-        }
       />
+      {tooltip}
       <CaptionBar
         command={run.command}
         facts={[
@@ -90,6 +92,11 @@ export function LogTab({
           { text: duration(run) },
           { text: exitOf(run), tone: ended(run) ? 'ok' : 'bad' },
         ]}
+        note={
+          run === latest || latest === undefined
+            ? undefined
+            : `The exhibits are run ${latest.n}’s, not this run’s.`
+        }
       />
       <Segments key={`${take.path}/${run.n}`} experiment={experiment} take={take} run={run} />
     </div>

@@ -13,6 +13,8 @@
  * the strip is drawn beside: `--tf-tabs-empty` colours the part with no tab and
  * `--tf-tabs-tab` the unopened tabs, set as a pair so the tabs stay lighter than the gap.
  * Each is set to a `--tf-*` colour, never a written value.
+ * A strip of a few fixed tabs may set `--tf-tabs-min`, so each tab keeps that width however
+ * short its name.
  */
 
 .tf-dot {
@@ -64,6 +66,7 @@
   align-items: center;
   gap: 7px;
   flex: none;
+  min-width: var(--tf-tabs-min, 0);
   padding: 0 var(--tf-tabs-pad, 18px);
   white-space: nowrap;
 }
@@ -97,10 +100,21 @@
   border-radius: var(--tf-radius-field);
 }
 .tf-tab-count {
+  /* At the tab's far edge, so a tab wider than its name keeps the name and count apart, and
+     inset from that edge by the same gap the tab leaves above and below it rather than by
+     the tab's padding. */
+  margin-left: auto;
+  margin-right: calc((var(--tf-tabs-height, 40px) - 16px) / 2 - var(--tf-tabs-pad, 18px));
   font-family: var(--tf-font-mono);
   font-size: 11px;
   font-weight: 400;
+  line-height: 16px;
+  padding: 0 5px;
+  min-width: 20px;
+  text-align: center;
   color: var(--tf-color-muted);
+  background: var(--tf-color-sunk);
+  border-radius: var(--tf-radius-field);
 }
 
 /* ── the chip strip ──────────────────────────────────────────────────────────── */
