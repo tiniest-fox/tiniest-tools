@@ -7,11 +7,12 @@ import {
   type PhaseView,
   type TakeView,
 } from '../experiment/model.ts'
+import { OverviewTab } from './cards.tsx'
 import { ExhibitsTab, type ExhibitRow } from './exhibits.tsx'
 import { LogTab } from './log.tsx'
 import { shortDate } from './lookups.ts'
 import { Prose } from './marks.tsx'
-import { hrefOf } from './route.ts'
+import { hrefOf, type ExhibitAt } from './route.ts'
 import { MethodTab } from './method.tsx'
 import {
   bandOf,
@@ -35,7 +36,10 @@ import {
  * the tabs stay put.
  */
 
-/** What a phase's tab opens: its kept take, else its newest take, else the phase alone. */
+/**
+ * What a phase's tab opens: its kept take, else its newest take, else the phase alone; on the
+ * take's Overview when it has one, so a phase opens on its kept take's Overview.
+ */
 const phaseHref = (s: Stage): string => {
   const first = ledgerOf(s).at(0)
   return hrefOf({
@@ -281,9 +285,10 @@ function RunWord({ t }: { t: TakeView }) {
  * showed the rest of it. The open one is marked by an accent line on top. Each tab is the
  * rest of the page's height and scrolls only inside itself, so the page never does.
  */
-const TABS = ['exhibits', 'method', 'log', 'notes'] as const
+const TABS = ['overview', 'exhibits', 'method', 'log', 'notes'] as const
 type Tab = (typeof TABS)[number]
 const TAB_NAMES: Record<Tab, string> = {
+  overview: 'Overview',
   exhibits: 'Exhibits',
   method: 'Method',
   log: 'Log',
@@ -315,7 +320,13 @@ function TakeTabs({
         controls="take-tab"
         selected={tab}
         onSelect={(t) => onTab(TABS.find((x) => x === t) ?? 'exhibits')}
-        items={TABS.map((t) => ({ id: t, label: TAB_NAMES[t], count: counts[t] }))}
+        // A take with no overview.yaml has no Overview: a default one would be numbers the
+        // agent never chose, in a design nobody drew.
+        items={TABS.filter((t) => t !== 'overview' || take.overview).map((t) => ({
+          id: t,
+          label: TAB_NAMES[t],
+          count: counts[t],
+        }))}
       />
       <div className="sr-takebody" id="take-tab" role="tabpanel">
         {children}
@@ -358,11 +369,13 @@ function NotesTab({ take }: { take: TakeView }) {
 
 /**
  * The open take's tab, the run Log shows and the exhibit row that is open. One owner, so that
- * changing tab closes an opened row; tagged with the take, so that another take starts on
- * Exhibits at its latest run without remounting the band above, whose scroll a remount
+ * changing tab closes an opened row; tagged with the address, so that another take, or a
+ * card's link to an exhibit, starts afresh — on the take's Overview when it has one, else on
+ * Exhibits, at its latest run — without remounting the band above, whose scroll a remount
  * would lose.
  */
 interface Opened {
+  /** The address it was opened at: the take, and the exhibit a card's link named. */
   readonly path: string
   readonly tab: Tab
   readonly run: number | null
@@ -373,20 +386,23 @@ export function Bench({
   x,
   phase,
   take,
+  exhibit,
 }: {
   x: ExperimentView
   phase: PhaseView
   /** `null` for a phase with no takes. */
   take: TakeView | null
+  /** The exhibit a card's link opened, on Exhibits; not asked for, the take's first tab. */
+  exhibit?: ExhibitAt | undefined
 }) {
   const stages = stagesOf(x)
   const s = stages.find((st) => st.p.id === phase.id)
   const [state, setState] = useState<Opened>({ path: '', tab: 'exhibits', run: null, row: null })
   if (s === undefined) return null
+  const at = `${take?.path ?? ''}\0${exhibit?.name ?? ''}\0${exhibit?.lens ?? ''}`
+  const first: Tab = exhibit === undefined && take?.overview === true ? 'overview' : 'exhibits'
   const opened: Opened =
-    take !== null && state.path === take.path
-      ? state
-      : { path: take?.path ?? '', tab: 'exhibits', run: null, row: null }
+    take !== null && state.path === at ? state : { path: at, tab: first, run: null, row: null }
   const set = (o: Partial<Opened>): void => setState({ ...opened, ...o })
   const keptPaths = new Set(x.phases.flatMap((p) => (p.kept === null ? [] : [`${p.id}/${p.kept}`])))
   return (
@@ -396,10 +412,13 @@ export function Bench({
       <main className="sr-benchmain">
         {take === null ? null : (
           <TakeTabs take={take} tab={opened.tab} onTab={(tab) => set({ tab, row: null })}>
-            {opened.tab === 'exhibits' ? (
+            {opened.tab === 'overview' && take.overview ? (
+              <OverviewTab key={take.path} take={take} />
+            ) : opened.tab === 'exhibits' || opened.tab === 'overview' ? (
               <ExhibitsTab
-                key={take.path}
+                key={at}
                 take={take}
+                initial={exhibit ?? null}
                 opened={opened.row}
                 onOpen={(row) => set({ row })}
               />

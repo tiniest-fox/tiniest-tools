@@ -1,5 +1,6 @@
 import { isObject } from '@tiniestfox/kit/json'
 import type {
+  CardView,
   Changes,
   Counts,
   ExperimentView,
@@ -89,6 +90,8 @@ const isSnippet = (v: unknown): v is Snippet => isObject(v) && Array.isArray(v['
 const isChanges = (v: unknown): v is Changes => isObject(v) && Array.isArray(v['since'])
 const isDiff = (v: unknown): v is FileDiff =>
   isObject(v) && typeof v['status'] === 'string' && Array.isArray(v['hunks'])
+const isCards = (v: unknown): v is CardView[] =>
+  Array.isArray(v) && v.every((c) => isObject(c) && typeof c['kind'] === 'string')
 const isLog = (v: unknown): v is RunLog =>
   isObject(v) && typeof v['run'] === 'number' && Array.isArray(v['segments'])
 
@@ -112,3 +115,10 @@ export const getDiff = (take: string, since: string, file: string): Promise<File
 
 export const getLog = (take: string, run: number): Promise<RunLog> =>
   getShaped(`/api/log?${query({ take, run: String(run) })}`, 'a run log', isLog)
+
+/** A take's Overview, every number on its cards worked out on the server. */
+export const getOverview = (take: string): Promise<CardView[]> =>
+  getShaped(`/api/overview?${query({ take })}`, 'an overview', isCards)
+
+/** The experiment's Results cards; each phase's findings are the experiment's own. */
+export const getResults = (): Promise<CardView[]> => getShaped('/api/results', 'results', isCards)

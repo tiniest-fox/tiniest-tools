@@ -14,10 +14,14 @@ folder the agent keeps, `.experiments/<name>/`, and one read-only page over it.
   their responses, keeps failed rows as error rows, re-runs only
   the steps whose code or inputs changed, and keeps every output with the run that made it.
 - **The person** runs `stillroom open <name>` and reads the Board (every phase, one row
-  each, opening a page that lists its takes), the Bench (a phase's takes compared as a band
-  of cards, each drawing its measure by what kind of number it is, then one take: its intent,
-  verdict, notes and runs, how its code works, its inputs, and its outputs as tables, through
-  the agent's lenses and against a hand-labelled gold set) and the Glossary.
+  each, opening a page that lists its takes, and the experiment's Results: the answer, the
+  final list, its scores against the gold set, the method and each phase's findings), the
+  Bench (a phase's takes compared as a band of cards, each drawing its measure by what kind of
+  number it is, then one take: its Overview, intent, verdict, notes and runs, how its code
+  works, its inputs, and its outputs as tables, through the agent's lenses and against a
+  hand-labelled gold set) and the Glossary. Every number on an Overview or Results is worked
+  out from the exhibits, and the agent's words there are marked once a later run overtakes
+  them.
 
 The page is read-only: every change goes through the agent. The code is the agent's and
 arbitrary; the page draws only what was filed. Nothing under `.experiments/` is committed

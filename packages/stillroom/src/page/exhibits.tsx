@@ -6,6 +6,7 @@ import type { Counts, ExhibitFile, Lens, TakeView } from '../experiment/model.ts
 import { getCounts } from './api.ts'
 import { byStep, entryOf, sizeOf } from './lookups.ts'
 import { DataGrid, n, NoteBar, RowStack, type GoldSource, type OpenedRow } from './parts.tsx'
+import type { ExhibitAt } from './route.ts'
 
 /*
  * Exhibits, as the Sheet settled it (`.atelier/2026-10/stillroom-exhibits/2026-10-02-final/`):
@@ -101,17 +102,20 @@ function NoTable({ take, others }: { take: TakeView; others: readonly ExhibitFil
 
 export function ExhibitsTab({
   take,
+  initial,
   opened,
   onOpen,
 }: {
   take: TakeView
+  /** The exhibit and lens to open on, as a card's link names them; `null` for the default. */
+  initial: ExhibitAt | null
   opened: ExhibitRow | null
   onOpen: (row: ExhibitRow | null) => void
 }) {
   const tables = byStep(take.exhibits.filter((e) => e.format !== null))
   const others = take.exhibits.filter((e) => e.format === null)
-  const [picked, setPicked] = useState<string | null>(null)
-  const [lensId, setLensId] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(initial?.name ?? null)
+  const [lensId, setLensId] = useState<string | null>(initial?.lens ?? null)
   const counts = useCounts(take.path)
   const exhibit = tables.find((e) => e.name === picked) ?? firstOf(take, tables)
   if (exhibit === undefined) return <NoTable take={take} others={others} />

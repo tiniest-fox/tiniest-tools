@@ -76,7 +76,7 @@ function order(a: Cell, b: Cell): number {
 }
 
 /** The indices of the rows a lens lets through, in its order. */
-function select(table: Table, lens: Lens | null): number[] {
+export function select(table: Table, lens: Lens | null): number[] {
   const at = (col: string): number => table.columns.indexOf(col)
   const conditions = (lens?.where ?? []).map((w) => ({ w, i: at(w.col) }))
   const picked: number[] = []

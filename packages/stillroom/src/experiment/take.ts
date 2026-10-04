@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { parse as parseYaml } from 'yaml'
-import { FILES, NAME, TAKE_OWN, type TakeAddress } from './format.ts'
+import { FILES, KEPT, NAME, TAKE_OWN, type TakeAddress } from './format.ts'
 import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 
 /*
@@ -102,6 +102,10 @@ export function scaffoldTake(
   const dir = path.join(expDir, at.phase, at.take)
   if (fs.existsSync(dir))
     throw new UsageError(`${at.experiment}/${at.phase}/${at.take} already exists`)
+  if (at.take === KEPT)
+    throw new UsageError(
+      `${KEPT} is reserved: an overview or Results card writes <phase>/${KEPT} for the phase's kept take`,
+    )
   const from = sourceOf(expDir, at, options.from)
   ensureIgnored(root)
   fs.mkdirSync(dir, { recursive: true })

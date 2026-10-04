@@ -19,6 +19,7 @@ import {
   type TakeFile,
   type TakeView,
 } from '../experiment/model.ts'
+import { resolveCards } from './cards.ts'
 import { changesOf, fileDiffOf } from './changes.ts'
 import { snippetOf } from './snippet.ts'
 import { highlightedOf } from './file.ts'
@@ -38,7 +39,8 @@ import { runLogOf, tailOf } from './log.ts'
  * What the page would otherwise work out from rows it does not hold is worked out here too:
  * each column's profile over every row, how many rows each exhibit and lens holds, a file of
  * the take as runs of syntax, what changed in the take's files since another take, and a
- * run's output cut into its steps.
+ * run's output cut into its steps; and an Overview's or Results' cards, each number on them
+ * worked out over every row.
  */
 
 export interface ServeOptions {
@@ -281,6 +283,28 @@ function output(options: ServeOptions, q: URLSearchParams): string {
     : `… the first ${cut.toLocaleString('en-US')} bytes are not shown\n${text}`
 }
 
+/** A take's Overview: its `overview.yaml`'s cards, every number worked out now. */
+function overview(options: ServeOptions, q: URLSearchParams): unknown {
+  const { take } = takeOf(options, q.get('take'))
+  if (!take.overview) throw new Refused(404, `${take.path} has no ${FILES.overview}`)
+  // Read again for the cards, which the page is not sent: only what they come to.
+  const loaded = loadExperiment(options.dir, options.name)
+  const cards = loaded.cards.overviews.get(take.path)
+  if (cards === undefined)
+    throw new Refused(422, `${take.path}/${FILES.overview} does not read; stillroom check says why`)
+  return resolveCards(options.dir, loaded.view, cards, take.path).cards
+}
+
+/** The experiment's Results: `results.yaml`'s cards, `<phase>/kept` worked out now. */
+function results(options: ServeOptions): unknown {
+  const loaded = loadExperiment(options.dir, options.name)
+  if (!loaded.view.results) return []
+  const cards = loaded.cards.results
+  if (cards === null)
+    throw new Refused(422, `${FILES.results} does not read; stillroom check says why`)
+  return resolveCards(options.dir, loaded.view, cards, null).cards
+}
+
 function asset(options: ServeOptions, file: string): string {
   const full = path.join(options.pageDir, file)
   if (!fs.existsSync(full))
@@ -328,6 +352,10 @@ function answer(options: ServeOptions, url: URL): Answer {
         throw new Refused(413, `a snippet is ${SNIPPET_MAX} characters at most`)
       return { type: JSON_TYPE, body: JSON.stringify(snippetOf(text)) }
     }
+    case '/api/overview':
+      return { type: JSON_TYPE, body: JSON.stringify(overview(options, url.searchParams)) }
+    case '/api/results':
+      return { type: JSON_TYPE, body: JSON.stringify(results(options)) }
     case '/api/log':
       return { type: JSON_TYPE, body: JSON.stringify(log(options, url.searchParams)) }
     default:

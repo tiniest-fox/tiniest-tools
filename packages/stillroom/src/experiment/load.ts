@@ -7,6 +7,7 @@ import { filesIn, pathIn, type Listed } from '../exhibit/files.ts'
 import {
   experimentFile,
   FILES,
+  KEPT,
   filesFile,
   glossaryFile,
   goldFile,
@@ -18,11 +19,14 @@ import {
   takeFile,
   type RunFile,
 } from './format.ts'
+import { asOfText, markOf, type RunRecord, type Stamp } from './asof.ts'
+import { cardsFile, cardsOf, emptyBands, stampsOf, type CardSpec, type CardsOf } from './cards.ts'
 import { hashFile } from './hash.ts'
 import { readMethod } from './method.ts'
 import type {
   ExhibitFile,
   ExperimentView,
+  Findings,
   GoldJoin,
   Lens,
   Measure,
@@ -34,6 +38,7 @@ import type {
   TakeFile,
   TakeView,
   TermView,
+  TextMark,
 } from './model.ts'
 import { exhibitOf, readPipeline, type Pipeline } from './pipeline.ts'
 import { foldersIn } from './place.ts'
@@ -53,7 +58,17 @@ import { parseYaml, yamlProblem } from './yaml.ts'
 export interface Loaded {
   readonly view: ExperimentView
   readonly problems: readonly Diagnostic[]
+  /**
+   * The cards of each take's `overview.yaml`, by `<phase>/<take>`, and of `results.yaml`, as
+   * the server draws them; each text card's mark is worked out here, the numbers there.
+   */
+  readonly cards: {
+    readonly overviews: ReadonlyMap<string, readonly CardSpec[]>
+    readonly results: readonly CardSpec[] | null
+  }
 }
+
+type CardEntries = z.infer<typeof cardsFile>['cards']
 
 /** A pipeline take's pipeline and its latest run's record, for the pass that finds stale reads. */
 interface Piped {
@@ -64,6 +79,10 @@ interface Piped {
 class Reader {
   readonly problems: Diagnostic[] = []
   readonly piped = new Map<string, Piped>()
+  /** Each take's runs as `as-of` compares them, by `<phase>/<take>`. */
+  readonly runs = new Map<string, RunRecord[]>()
+  /** Each take's `overview.yaml` as read, by `<phase>/<take>`, until every take is known. */
+  readonly overviews = new Map<string, CardEntries>()
   readonly dir: string
   readonly name: string
 
@@ -144,16 +163,129 @@ export function loadExperiment(dir: string, name: string): Loaded {
   const placed = checkFrom(r, phases)
   checkJoins(r, placed)
   checkMeasures(r, placed)
+  const overviews = new Map(
+    [...r.overviews].map(([take, entries]): [string, CardSpec[]] => {
+      const [phase = '', id = ''] = take.split('/')
+      return [take, cardsIn(r, placed, entries, { phase, take: id })]
+    }),
+  )
+  const results = r.read(cardsFile, [FILES.results])
+  const cards = {
+    overviews,
+    results: results === null ? null : cardsIn(r, placed, results.cards, null),
+  }
   const view: ExperimentView = {
     name,
     title: file?.title ?? name,
     asked: file?.asked ?? null,
     aim: r.text(FILES.aim),
     phases: placed,
+    results: r.text(FILES.results) !== null,
     glossary,
     problems: r.problems.length,
   }
-  return { view, problems: r.problems }
+  return { view, problems: r.problems, cards }
+}
+
+/** A take's latest run as a stamp, or the take alone before it has run. */
+function stampOf(r: Reader, take: string): Stamp {
+  return { take, run: r.runs.get(take)?.at(-1)?.n ?? null }
+}
+
+/** What a phase's findings and Results follow: each phase's kept take, as stamps. */
+function keptStamps(r: Reader, phases: readonly PhaseView[]): Stamp[] {
+  return phases.flatMap((p) => (p.kept === null ? [] : [stampOf(r, `${p.id}/${p.kept}`)]))
+}
+
+/** A piece of the agent's text: where it is, and what it follows. */
+interface Text {
+  readonly where: string
+  /** The key it is under, as `check` names it: `findings`, `cards.2`. */
+  readonly at: string
+  readonly asOf: readonly string[] | null
+  /** The stamps it would carry if it were written now. */
+  readonly now: readonly Stamp[]
+  readonly follows: 'take' | 'kept'
+  /** Whether `check` prints the stamp as a list, as Results' is. */
+  readonly list: boolean
+}
+
+/**
+ * Text's mark, with `check`'s line on it when it is not current: the stamp to paste, and for
+ * outdated text what overtook it.
+ */
+function marked(r: Reader, t: Text): TextMark {
+  const mark = markOf(t.asOf, t.now, (take) => r.runs.get(take) ?? [], t.follows)
+  const paste = `as-of: ${asOfText(t.now, t.list)}`
+  if (mark.state === 'unconfirmed') {
+    r.say(
+      'warning',
+      t.where,
+      `${t.at}: no as-of, so nothing marks it once a run overtakes it; when it says what is true now, write ${paste}`,
+    )
+  } else if (mark.state === 'outdated') {
+    r.say(
+      'warning',
+      t.where,
+      `${t.at}: outdated, ${mark.why ?? ''}: confirm or rewrite it, then write ${paste}`,
+    )
+  }
+  return mark
+}
+
+/**
+ * A phase's findings, marked against its kept take, whose runs are read by now: a phase's
+ * takes are read before the phase is.
+ */
+function findingsOf(
+  r: Reader,
+  phase: string,
+  kept: string | null,
+  file: z.infer<typeof phaseFile>['findings'],
+): Findings | null {
+  if (file === undefined) return null
+  const mark = marked(r, {
+    where: r.where(phase, FILES.phase),
+    at: 'findings',
+    asOf: stampsOf(file['as-of']),
+    now: kept === null ? [] : [stampOf(r, `${phase}/${kept}`)],
+    follows: 'kept',
+    list: false,
+  })
+  return { items: file.items, mark }
+}
+
+/**
+ * A file's cards, each name a take's part and each text card marked: an overview's against
+ * its take's runs, Results' against every phase's kept take. A band of narrow cards that
+ * leaves a column empty is said too; on Results, each phase's findings follow the last card.
+ */
+function cardsIn(
+  r: Reader,
+  phases: readonly PhaseView[],
+  entries: CardEntries,
+  own: CardsOf,
+): CardSpec[] {
+  const where = own === null ? r.where(FILES.results) : r.where(own.phase, own.take, FILES.overview)
+  const now = own === null ? keptStamps(r, phases) : [stampOf(r, `${own.phase}/${own.take}`)]
+  const { cards, problems } = cardsOf(entries, new Set(phases.map((p) => p.id)), own, (asOf, at) =>
+    marked(r, {
+      where,
+      at,
+      asOf,
+      now,
+      follows: own === null ? 'kept' : 'take',
+      list: own === null,
+    }),
+  )
+  for (const p of problems) r.say('error', where, p)
+  const after = own === null ? phases.filter((p) => p.findings !== null).length : 0
+  for (const band of emptyBands(
+    cards.map((c) => c.wide),
+    after,
+  ))
+    r.say('warning', where, band)
+  return cards
 }
 
 function phaseOf(r: Reader, id: string): PhaseView {
@@ -171,17 +303,17 @@ function phaseOf(r: Reader, id: string): PhaseView {
       ),
   )
   const kept = file?.kept ?? null
-  const marked = takes.find((t) => t.id === kept)
-  if (kept !== null && marked === undefined) {
+  const keptTake = takes.find((t) => t.id === kept)
+  if (kept !== null && keptTake === undefined) {
     r.say('error', r.where(id, FILES.phase), `kept: no take "${kept}" in this phase`)
   }
   // What a later phase builds on has to be every row: a trial's or a labelled run's tables
   // are a cut of them, and a later phase reading one would build on a sample unawares.
-  if (marked?.kind === 'trial' || marked?.kind === 'labelled') {
+  if (keptTake?.kind === 'trial' || keptTake?.kind === 'labelled') {
     r.say(
       'error',
       r.where(id, FILES.phase),
-      `kept: ${kept}'s latest run is ${marked.kind}; the kept take runs in full, so run it without --${marked.kind} once the person agrees`,
+      `kept: ${kept}'s latest run is ${keptTake.kind}; the kept take runs in full, so run it without --${keptTake.kind} once the person agrees`,
     )
   }
   return {
@@ -190,6 +322,7 @@ function phaseOf(r: Reader, id: string): PhaseView {
     purpose: file?.purpose ?? null,
     kept,
     noneKeptBecause: file?.['none-kept-because'] ?? null,
+    findings: findingsOf(r, id, kept, file?.findings),
     takes,
   }
 }
@@ -210,6 +343,7 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
   const file = r.read(takeFile, [...rel, FILES.take])
   const recorded = runsOf(r, rel)
   const runs = recorded.map((x) => x.run)
+  keptAndCards(r, phase, id, recorded)
   const read = readPipeline(path.join(r.dir, ...rel))
   for (const p of read?.problems ?? []) r.say('error', r.where(...rel, FILES.pipeline), p)
   const pipeline = read?.pipeline ?? null
@@ -287,14 +421,48 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
     gold:
       gold?.files === undefined || gold.key === undefined
         ? null
-        : { files: gold.files, key: gold.key },
+        : { files: gold.files, key: gold.key, positive: gold.positive ?? [] },
     joins: Object.fromEntries(
       Object.entries(gold?.joins ?? {}).map(([exhibit, j]): [string, GoldJoin] => [
         exhibit,
         { gold: j.gold, answer: j.answer ?? null },
       ]),
     ),
+    overview: r.text(...rel, FILES.overview) !== null,
   }
+}
+
+/**
+ * What the cards need of a take, kept until every take is read: its runs, for `as-of`, and its
+ * `overview.yaml`. A take named `kept` is refused, since a card's `<phase>/kept` means another.
+ */
+function keptAndCards(
+  r: Reader,
+  phase: string,
+  id: string,
+  recorded: readonly { run: Run; file: RunFile }[],
+): void {
+  if (id === KEPT) {
+    r.say(
+      'error',
+      r.where(phase, id),
+      `${KEPT} is reserved: an overview or Results card writes ${phase}/${KEPT} for the phase's kept take; rename the take`,
+    )
+  }
+  r.runs.set(`${phase}/${id}`, recorded.map(recordOf))
+  const overview = r.read(cardsFile, [phase, id, FILES.overview])
+  if (overview !== null) r.overviews.set(`${phase}/${id}`, overview.cards)
+}
+
+/** A run as `as-of` compares it: how it ended, and the hash of each exhibit it left. */
+function recordOf({ run, file }: { run: Run; file: RunFile }): RunRecord {
+  const ended = run.finished === null ? 'unfinished' : run.exit === 0 ? 'ok' : 'failed'
+  if (file.steps === undefined) return { n: run.n, ended, outputs: null }
+  const outputs = new Map<string, string>()
+  for (const s of file.steps) {
+    if (s.output !== null) outputs.set(exhibitOf(s.writes), s.output)
+  }
+  return { n: run.n, ended, outputs }
 }
 
 /** The take's exhibits and own files, with what its `files.yaml` says about each. */

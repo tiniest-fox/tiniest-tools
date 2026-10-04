@@ -58,10 +58,10 @@ function Screens({ x, route, go }: { x: ExperimentView; route: Route; go: (r: Ro
           at === null ? (
             <p className="sr-message">No phases yet: experiment.yaml lists them.</p>
           ) : (
-            <Bench x={x} phase={at.phase} take={at.take} />
+            <Bench x={x} phase={at.phase} take={at.take} exhibit={route.exhibit} />
           )
         ) : (
-          <Board x={x} />
+          <Board x={x} tab={route.tab ?? 'phases'} go={go} />
         )}
       </div>
     </MarkContext>
