@@ -12,7 +12,7 @@ import { FILES } from './format.ts'
 export const hashText = (text: string): string => createHash('sha256').update(text).digest('hex')
 
 /**
- * A snippet range's lines, short enough to write by hand in `how.md`: it tells two versions of
+ * A range's lines, short enough to write by hand in `files.yaml`: it tells two versions of
  * a few lines apart, which is all it is asked.
  */
 export const rangeHash = (lines: readonly string[]): string =>
@@ -43,11 +43,13 @@ export function hashFile(file: string): string {
 const NOT_CODE: ReadonlySet<string> = new Set([
   FILES.take,
   FILES.notes,
-  // Retired, but a take moved off it should not re-run every step for the rename.
+  // Retired, but a take moved off one should not re-run every step for the move.
+  FILES.retiredNotes,
   FILES.retiredNote,
-  FILES.how,
+  FILES.retiredHow,
+  FILES.retiredInputNotes,
+  FILES.files,
   FILES.lenses,
-  FILES.inputNotes,
   FILES.gold,
   FILES.pipeline,
   FILES.exhibits,

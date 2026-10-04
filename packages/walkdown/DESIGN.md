@@ -765,8 +765,8 @@ code text.
   would lose its syntax, and one in syntax colour on `removed-bg` still reads as removed.
   Dark takes GitHub Dark's hues as published, which clear 4.5:1 on the dark tints and
   `raised` without mixing (the least, comment on `added-bg`, is 5.2:1).
-  `walkdown build` works the colour out with shiki (its JavaScript engine and the grammar
-  of each file's language, by extension) and embeds a class per run of each line, keyed
+  `walkdown build` works the colour out with the kit's shiki highlighter (its JavaScript
+  engine and the grammar of each file's language, by extension) and embeds a class per run of each line, keyed
   by hunk id; the page ships no grammar. Each side of a hunk is highlighted whole, so a
   context line takes the new side's runs and a removed line the old side's. A file shiki
   has no grammar for, and a page built before syntax colour, draw in ink. A station's key

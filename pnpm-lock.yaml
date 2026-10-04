@@ -6,6 +6,18 @@ settings:
 
 catalogs:
   default:
+    '@shikijs/core':
+      specifier: ^4.4.3
+      version: 4.4.3
+    '@shikijs/engine-javascript':
+      specifier: ^4.4.3
+      version: 4.4.3
+    '@shikijs/langs':
+      specifier: ^4.4.3
+      version: 4.4.3
+    '@shikijs/themes':
+      specifier: ^4.4.3
+      version: 4.4.3
     '@tailwindcss/cli':
       specifier: ^4.3.3
       version: 4.3.3
@@ -128,6 +140,18 @@ importers:
 
   packages/kit:
     devDependencies:
+      '@shikijs/core':
+        specifier: 'catalog:'
+        version: 4.4.3
+      '@shikijs/engine-javascript':
+        specifier: 'catalog:'
+        version: 4.4.3
+      '@shikijs/langs':
+        specifier: 'catalog:'
+        version: 4.4.3
+      '@shikijs/themes':
+        specifier: 'catalog:'
+        version: 4.4.3
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.3
@@ -161,6 +185,24 @@ importers:
 
   packages/stillroom:
     dependencies:
+      '@shikijs/core':
+        specifier: 'catalog:'
+        version: 4.4.3
+      '@shikijs/engine-javascript':
+        specifier: 'catalog:'
+        version: 4.4.3
+      '@shikijs/langs':
+        specifier: 'catalog:'
+        version: 4.4.3
+      '@shikijs/themes':
+        specifier: 'catalog:'
+        version: 4.4.3
+      diff:
+        specifier: ^9.0.0
+        version: 9.0.0
+      highlight.js:
+        specifier: ^11.12.0
+        version: 11.12.0
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -220,16 +262,16 @@ importers:
   packages/walkdown:
     dependencies:
       '@shikijs/core':
-        specifier: ^4.4.3
+        specifier: 'catalog:'
         version: 4.4.3
       '@shikijs/engine-javascript':
-        specifier: ^4.4.3
+        specifier: 'catalog:'
         version: 4.4.3
       '@shikijs/langs':
-        specifier: ^4.4.3
+        specifier: 'catalog:'
         version: 4.4.3
       '@shikijs/themes':
-        specifier: ^4.4.3
+        specifier: 'catalog:'
         version: 4.4.3
       playwright:
         specifier: 'catalog:'
@@ -1689,6 +1731,10 @@ packages:
   devlop@1.1.0:
     resolution: {integrity: sha512-RWmIqhcFf1lRYBvNmr7qTNuyCt/7/ns2jbpp1+PalgE/rDQcBT0fioSMUpJ93irlUhC5hrg4cYqe6U+0ImW0rA==}
 
+  diff@9.0.0:
+    resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
+    engines: {node: '>=0.3.1'}
+
   electron-to-chromium@1.5.440:
     resolution: {integrity: sha512-SghDzqdJokdz8zP8YNlvS74+CwLRoUPDGvP/gFA+HrKVw+pOshUAgx8pXR37xl/u16zGae746rFNWvZ/22kU2Q==}
 
@@ -1764,6 +1810,10 @@ packages:
 
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
+
+  highlight.js@11.12.0:
+    resolution: {integrity: sha512-nbfWpyRMcMrPMmDwJB+dhX/eiaPKtc2RB+0QZskqJ3WjRA/FDS0e9hZrx8EC/lbEv8gXy98FcDbNa/dspAaJMg==}
+    engines: {node: '>=12.0.0'}
 
   html-url-attributes@3.0.1:
     resolution: {integrity: sha512-ol6UPyBWqsrO6EJySPz2O7ZSr856WDrEzM5zMqp+FJJLGMW35cLYmmZnl0vztAZxRUoNZJFTCohfjuIJ8I4QBQ==}
@@ -3285,6 +3335,8 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
+  diff@9.0.0: {}
+
   electron-to-chromium@1.5.440: {}
 
   enhanced-resolve@5.26.0:
@@ -3397,6 +3449,8 @@ snapshots:
   hast-util-whitespace@3.0.0:
     dependencies:
       '@types/hast': 3.0.5
+
+  highlight.js@11.12.0: {}
 
   html-url-attributes@3.0.1: {}
 

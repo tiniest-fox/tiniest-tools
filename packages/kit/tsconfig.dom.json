@@ -1,5 +1,6 @@
 // The kit's browser modules, under the browser's lib: `dom.ts`, and the UI section — the
-// sealed page's gate, and components that render with React's automatic JSX runtime.
+// sealed page's gate, and components that render with React's automatic JSX runtime. Not
+// `ui/highlight.ts`: it runs shiki on a server, so the Node checker has it.
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
@@ -8,5 +9,5 @@
     "jsx": "react-jsx"
   },
   "include": ["src/dom.ts", "src/ui"],
-  "exclude": []
+  "exclude": ["src/ui/highlight.ts"]
 }

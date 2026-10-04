@@ -33,6 +33,16 @@
     "./ui/gate": "./src/ui/gate.ts",
     "./ui/sealed": "./src/ui/sealed.ts",
     "./ui/fonts": "./src/ui/fonts.ts",
+    "./ui/syntax": "./src/ui/syntax.ts",
+    "./ui/highlight": "./src/ui/highlight.ts",
+    "./ui/code-rows": "./src/ui/code-rows.ts",
+    "./ui/code": "./src/ui/code.tsx",
+    "./ui/tabs": "./src/ui/tabs.tsx",
+    "./ui/chips": "./src/ui/chips.tsx",
+    "./ui/caption": "./src/ui/caption.tsx",
+    "./ui/tooltip": "./src/ui/tooltip.tsx",
+    "./ui/marks": "./src/ui/marks.tsx",
+    "./ui/controls.css": "./src/ui/controls.css",
     "./ui/base.css": "./src/ui/base.css",
     "./ui/fonts.css": "./src/ui/fonts.css",
     "./ui/fonts/*": "./src/ui/fonts/*",
@@ -44,8 +54,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json --outDir dist",
     "check": "tsc --noEmit && tsc --noEmit -p tsconfig.dom.json",
-    "lint": "oxlint --type-aware --tsconfig tsconfig.json --ignore-pattern src/dom.ts --ignore-pattern src/ui/gate.ts --ignore-pattern 'src/ui/**/*.tsx' bin src test && oxlint --type-aware --tsconfig tsconfig.dom.json src/dom.ts src/ui",
-    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --ignore-pattern src/dom.ts --ignore-pattern src/ui/gate.ts --ignore-pattern 'src/ui/**/*.tsx' --fix bin src test && oxlint --type-aware --tsconfig tsconfig.dom.json --fix src/dom.ts src/ui",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json --ignore-pattern src/dom.ts --ignore-pattern src/ui/gate.ts --ignore-pattern 'src/ui/**/*.tsx' bin src test && oxlint --type-aware --tsconfig tsconfig.dom.json --ignore-pattern src/ui/highlight.ts src/dom.ts src/ui",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --ignore-pattern src/dom.ts --ignore-pattern src/ui/gate.ts --ignore-pattern 'src/ui/**/*.tsx' --fix bin src test && oxlint --type-aware --tsconfig tsconfig.dom.json --ignore-pattern src/ui/highlight.ts --fix src/dom.ts src/ui",
     "fmt": "oxfmt --config oxfmt.json --write bin src test",
     "fmt:check": "oxfmt --config oxfmt.json --check bin src test",
     "knip": "knip --directory ../.. --workspace packages/kit",
@@ -53,6 +63,10 @@
     "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build && pnpm test"
   },
   "devDependencies": {
+    "@shikijs/core": "catalog:",
+    "@shikijs/engine-javascript": "catalog:",
+    "@shikijs/langs": "catalog:",
+    "@shikijs/themes": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "knip": "catalog:",
@@ -68,7 +82,17 @@
     "kit-vendor": "bin/kit-vendor.ts"
   },
   "peerDependencies": {
+    "@shikijs/core": "catalog:",
+    "@shikijs/engine-javascript": "catalog:",
+    "@shikijs/langs": "catalog:",
+    "@shikijs/themes": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@shikijs/core": { "optional": true },
+    "@shikijs/engine-javascript": { "optional": true },
+    "@shikijs/langs": { "optional": true },
+    "@shikijs/themes": { "optional": true }
   }
 }

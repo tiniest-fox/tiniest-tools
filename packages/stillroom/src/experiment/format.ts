@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MEASURE_TYPES, OPS, RUN_KINDS, type RunKind } from './model.ts'
+import { MEASURE_KINDS, OPS, RUN_KINDS, type RunKind } from './model.ts'
 
 /*
  * The files an agent writes by hand, and the one `run` writes. Every schema is strict: a
@@ -15,13 +15,19 @@ export const FILES = {
   phase: 'phase.yaml',
   take: 'take.yaml',
   pipeline: 'pipeline.yaml',
-  notes: 'notes.md',
+  /** Appended to by `stillroom note`, one entry a line, never edited. */
+  notes: 'notes.jsonl',
+  /** Retired: a take's notes are entries `stillroom note` appends to `notes.jsonl` now. */
+  retiredNotes: 'notes.md',
   /** Retired: what a take was for and found is `intent` and `verdict` in `take.yaml` now. */
   retiredNote: 'note.md',
   lenses: 'lenses.yaml',
   inputs: 'inputs',
-  inputNotes: 'inputs.yaml',
-  how: 'how.md',
+  files: 'files.yaml',
+  /** Retired: an input's line is its `note` in `files.yaml` now. */
+  retiredInputNotes: 'inputs.yaml',
+  /** Retired: a file's ranges and note are in `files.yaml` now, and no outline is drawn. */
+  retiredHow: 'how.md',
   gold: 'gold.yaml',
   exhibits: 'exhibits',
   runs: 'runs',
@@ -45,6 +51,7 @@ export const RESPONSES = '.responses'
 export const TAKE_OWN = [
   FILES.take,
   FILES.notes,
+  FILES.retiredNotes,
   FILES.retiredNote,
   FILES.exhibits,
   FILES.runs,
@@ -55,7 +62,7 @@ export const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 const text = z.string().min(1)
 
-/** `<phase>/<take>`, as `reads`, `record` and a gold join name a take. */
+/** `<phase>/<take>`, as `reads`, `kept` and a gold join name a take. */
 export function isTakePath(s: string): boolean {
   const parts = s.split('/')
   return parts.length === 2 && parts.every((p) => NAME.test(p))
@@ -71,22 +78,49 @@ export const phaseFile = z
   .strictObject({
     title: text,
     purpose: text.optional(),
-    record: z.string().regex(NAME).optional(),
-    'no-record-because': text.optional(),
+    kept: z.string().regex(NAME).optional(),
+    'none-kept-because': text.optional(),
+    // Renamed when "take of record" became "kept take", and said by name, because a strict
+    // object's own message would only call them unknown.
+    record: z.never({ error: 'renamed: the kept take is `kept`' }).optional(),
+    'no-record-because': z
+      .never({ error: 'renamed: the reason none is kept is `none-kept-because`' })
+      .optional(),
   })
-  .refine((p) => p.record === undefined || p['no-record-because'] === undefined, {
-    message: 'a phase has a take of record or a reason it has none, not both',
+  .refine((p) => p.kept === undefined || p['none-kept-because'] === undefined, {
+    message: 'a phase has a kept take or a reason it has none, not both',
   })
 
 /**
- * A take's one number, in a form the page formats the same way on every take. The value is
- * checked against its form here, so a percentage of 136 or 31 of 13 is refused by name
- * rather than drawn: the stage page compares measures down one column.
+ * One line of `notes.jsonl`, as `stillroom note` writes it: when, after which run, and what.
+ * `run` is the take's latest run when the note was added, `null` before it had run.
+ */
+export const noteLine = z.strictObject({
+  at: z.string().refine((s) => !Number.isNaN(Date.parse(s)), {
+    message: 'at is a time, as stillroom note writes it',
+  }),
+  run: z.number().int().positive().nullable(),
+  text,
+})
+
+/** A count: a whole number, 0 or more. */
+const whole = (v: number): boolean => Number.isInteger(v) && v >= 0
+
+/**
+ * A take's one number, and what kind of number it is, because the take card draws each kind
+ * its own way: a yield as a count, a pass or labels as a share of a whole, a score on a 0 to 1
+ * scale. The value is checked against its kind here, so 31 of 13 or a score of 4 is refused
+ * by name rather than drawn.
  */
 const measure = z
   .strictObject({
     label: text,
-    type: z.enum(MEASURE_TYPES),
+    kind: z.enum(MEASURE_KINDS),
+    // Retired by kind, which says more than the form did: a percentage is a pass or labels
+    // with its total, and a plain number is a score or a yield.
+    type: z
+      .never({ error: 'retired: say what the number is with kind (yield, pass, labels, score)' })
+      .optional(),
     value: z.number(),
     of: z.number().optional(),
   })
@@ -94,28 +128,36 @@ const measure = z
     const bad = (message: string): void => {
       ctx.addIssue({ code: 'custom', message })
     }
-    if (m.type !== 'ratio' && m.of !== undefined)
-      bad(`of: only a ratio has a total, and this measure is a ${m.type}`)
-    if (m.type === 'count' && !(Number.isInteger(m.value) && m.value >= 0))
-      bad('value: a count is a whole number, 0 or more')
-    if (m.type === 'percentage' && !(m.value >= 0 && m.value <= 100))
-      bad('value: a percentage is from 0 to 100')
-    if (m.type === 'ratio') {
-      if (m.of === undefined) bad('of: a ratio names its total, as in 31 of 53')
-      else if (!(m.value >= 0 && m.value <= m.of))
-        bad(`value: a ratio's value is from 0 to its total (${m.of})`)
-    }
+    if (m.kind === 'yield' || m.kind === 'score') {
+      if (m.of !== undefined)
+        bad(`of: only a pass or labels measure has a total, and this is a ${m.kind}`)
+    } else if (m.of === undefined) bad(`of: a ${m.kind} measure names its total, as in 31 of 53`)
+    else if (!whole(m.of) || !whole(m.value) || m.value > m.of)
+      bad(`value: a ${m.kind} measure is a whole number from 0 to its total (${m.of})`)
+    if (m.kind === 'yield' && !whole(m.value)) bad('value: a yield is a whole number, 0 or more')
+    if (m.kind === 'score' && !(m.value >= 0 && m.value <= 1))
+      bad('value: a score is from 0 to 1, higher better')
   })
 
+/** A key `take.yaml` no longer has, refused with where its words go now. */
+const retired = (message: string) => z.never({ error: `retired: ${message}` }).optional()
+
 export const takeFile = z.strictObject({
-  label: text.optional(),
+  label: retired('fold it into intent, the one sentence saying what this take tries'),
+  /** The take `take` copied this one from, so a file's change is marked against it. */
+  from: z
+    .string()
+    .refine((f) => isTakePath(f), { message: 'from names a take as <phase>/<take>' })
+    .optional(),
   created: text.optional(),
   scope: z.enum(['full', 'trial']).optional(),
   'scope-note': text.optional(),
   reads: z.array(z.string()).optional(),
   intent: text.optional(),
   verdict: text.optional(),
-  changed: text.optional(),
+  changed: retired(
+    'fold it into intent, which says what this take tries compared with the take it came from',
+  ),
   measure: measure.optional(),
 })
 
@@ -142,14 +184,11 @@ export const lensFile = z.record(
   ),
 )
 
-/** The agent's one line on each input, keyed by its path under `inputs/`. */
-export const inputsFile = z.record(z.string(), text)
-
 /**
  * A take's gold set and the tables that join to one. `files` and `key` say this take files a
  * gold set; the exhibit they name holds the fixed columns `split`, `label` and `reason`, so
  * the agent declares two keys rather than every column. `joins` is keyed by exhibit, and each
- * names the gold take, never "the take of record": a join is fixed to the labels it was
+ * names the gold take, never "the kept take": a join is fixed to the labels it was
  * compared with, whichever take is marked later.
  */
 export const goldFile = z
@@ -173,34 +212,40 @@ export const goldFile = z
   })
 
 /**
- * A ```` ```yaml snippet ```` fence in `how.md`: lines of a file in the take, read from the
- * file whenever the page is drawn and never pasted, so the explanation cannot quote code the
- * take no longer has. One caption per range, which is why this is not walkdown's one-string
- * slice: a slice has nowhere to put a caption.
+ * One range of lines of a file in the take, read from the file whenever the page is drawn and
+ * never pasted, so a note cannot quote code the take no longer has. One `says` per range.
  */
-export const snippetFence = z.strictObject({
-  file: text,
-  ranges: z
-    .array(
-      z.strictObject({
-        lines: z.union([
-          z.number().int().positive(),
-          z.string().regex(/^\d+(-\d+)?$/, {
-            message: 'lines is <from>-<to>, such as 13-14',
-          }),
-        ]),
-        says: text.optional(),
-        /** What `check` printed for these lines; a string, because hex can read as a number. */
-        hash: z
-          .string({ message: 'hash is the text check printed, in quotes' })
-          .regex(/^[0-9a-f]{8}$/, {
-            message: 'hash is the eight characters check printed',
-          })
-          .optional(),
-      }),
-    )
-    .min(1),
+const range = z.strictObject({
+  lines: z.union([
+    z.number().int().positive(),
+    z.string().regex(/^\d+(-\d+)?$/, { message: 'lines is <from>-<to>, such as 13-14' }),
+  ]),
+  says: text.optional(),
+  /** What `check` printed for these lines; a string, because hex can read as a number. */
+  hash: z
+    .string({ message: 'hash is the text check printed, in quotes' })
+    .regex(/^[0-9a-f]{8}$/, { message: 'hash is the eight characters check printed' })
+    .optional(),
 })
+export type RangeEntry = z.infer<typeof range>
+
+/**
+ * `files.yaml`: what the agent says about each file of the take, keyed by its path in the
+ * take. A note on any file; which scripts read an input; a sentence on each column of an
+ * exhibit; and ranges of a file's lines with a line on each. One file rather than a key on
+ * each pipeline step, because `pipeline.yaml`, a helper no step names and an input all want a
+ * note too, and an input such as a JSON file has nowhere to put a comment.
+ */
+export const filesFile = z.record(
+  z.string(),
+  z.strictObject({
+    note: text.optional(),
+    'read-by': z.array(text).min(1).optional(),
+    columns: z.record(z.string(), text).optional(),
+    ranges: z.array(range).min(1).optional(),
+  }),
+)
+export type FilesEntry = z.infer<typeof filesFile>[string]
 
 export const glossaryFile = z.array(
   z.strictObject({

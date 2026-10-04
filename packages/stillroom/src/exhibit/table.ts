@@ -14,6 +14,8 @@ export interface Table {
   readonly rows: readonly (readonly Cell[])[]
   /** JSONL lines that were not a JSON object. */
   readonly skipped: number
+  /** Columns holding an object or array on some row, which a cell carries as its JSON. */
+  readonly nested: ReadonlySet<string>
 }
 
 let cached: { key: string; table: Table } | null = null
@@ -89,7 +91,7 @@ function fromCsv(text: string): Table {
   const [columns = [], ...rows] = parseCsv(text)
   // A blank last line is the file's end, not a row.
   const kept = rows.filter((r) => !(r.length === 1 && r[0] === ''))
-  return { columns, rows: kept, skipped: 0 }
+  return { columns, rows: kept, skipped: 0, nested: new Set() }
 }
 
 function fromJsonl(text: string): Table {
@@ -103,15 +105,17 @@ function fromJsonl(text: string): Table {
   }
   const columns: string[] = []
   const seen = new Set<string>()
+  const nested = new Set<string>()
   for (const o of objects) {
-    for (const k of Object.keys(o)) {
+    for (const [k, v] of Object.entries(o)) {
       if (!seen.has(k)) {
         seen.add(k)
         columns.push(k)
       }
+      if (typeof v === 'object' && v !== null) nested.add(k)
     }
   }
-  return { columns, rows: objects.map((o) => columns.map((c) => cellOf(o[c]))), skipped }
+  return { columns, rows: objects.map((o) => columns.map((c) => cellOf(o[c]))), skipped, nested }
 }
 
 function parseLine(line: string): Record<string, unknown> | null {

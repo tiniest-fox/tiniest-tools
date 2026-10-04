@@ -21,6 +21,10 @@ const PLACEHOLDER = /\{\{\s*([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*)\s*\}\}/g
 const WHOLE = /^\{\{\s*([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*)\s*\}\}$/
 const ENV = 'env.'
 
+/** A dotted path into a response, such as `usage.input_tokens`. */
+const PATH = /^[A-Za-z_$][\w$-]*(\.[A-Za-z_$][\w$-]*)*$/
+const TOKEN_PATH = 'a token count is a dotted path into the response, such as usage.input_tokens'
+
 /** A lifetime such as `30m`, `12h`, `1d` or `7d`. */
 const LIFETIME = /^(\d+)(s|m|h|d)$/
 const UNIT = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const
@@ -41,6 +45,15 @@ const requestFile = z.strictObject({
     })
     .optional(),
   retry: z.number().int().nonnegative().optional(),
+  tokens: z
+    .strictObject({
+      in: z.string().regex(PATH, { message: TOKEN_PATH }).optional(),
+      out: z.string().regex(PATH, { message: TOKEN_PATH }).optional(),
+    })
+    .refine((t) => t.in !== undefined || t.out !== undefined, {
+      message: 'tokens names in, out or both',
+    })
+    .optional(),
   body: z.unknown().optional(),
 })
 
@@ -51,6 +64,11 @@ export interface CallRequest {
   /** How long a response is kept, in milliseconds; `null` when nothing is cached. */
   readonly lifetime: number | null
   readonly retry: number
+  /**
+   * Where in a response its token counts are, as dotted paths; the call log records each one
+   * named as `tokens_in` and `tokens_out`. `null` when the request names neither.
+   */
+  readonly tokens: { readonly in: string | null; readonly out: string | null } | null
   /** `undefined` when the request sends no body. */
   readonly body: unknown
   /** Every `env` name the request uses, so the run can refuse an unset one before it sends. */
@@ -89,6 +107,10 @@ export function readRequest(takeDir: string, written: string): CallRequest | str
     headers,
     lifetime,
     retry: r.data.retry ?? DEFAULT_RETRY,
+    tokens:
+      r.data.tokens === undefined
+        ? null
+        : { in: r.data.tokens.in ?? null, out: r.data.tokens.out ?? null },
     body: r.data.body,
     env: [...env].toSorted(),
   }
@@ -108,8 +130,8 @@ function walkStrings(value: unknown, onText: (text: string) => void): void {
   else if (isObject(value)) for (const v of Object.values(value)) walkStrings(v, onText)
 }
 
-/** A row's value at a dotted path, or `undefined` when the row has none there. */
-function lookup(row: Row, name: string): unknown {
+/** A value at a dotted path, or `undefined` when there is none there. */
+export function lookup(row: unknown, name: string): unknown {
   let value: unknown = row
   for (const part of name.split('.')) {
     if (!isObject(value) || !(part in value)) return undefined

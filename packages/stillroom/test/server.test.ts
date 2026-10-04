@@ -62,6 +62,7 @@ describe('open', () => {
         ['food', '1', ''],
         ['play', '3', 'has "quotes"'],
       ],
+      lines: [1, 2, 3],
       offset: 0,
       matched: 3,
       total: 3,
@@ -70,8 +71,16 @@ describe('open', () => {
       marks: null,
     })
     const big = await json('/api/rows?take=label/take-1&exhibit=stories.csv&lens=big')
-    assert.ok(typeof big === 'object' && big !== null && 'rows' in big && 'matched' in big)
+    assert.ok(
+      typeof big === 'object' &&
+        big !== null &&
+        'rows' in big &&
+        'matched' in big &&
+        'lines' in big,
+    )
     assert.equal(big.matched, 2)
+    // Each row keeps its place in the file, whichever rows the lens lets through.
+    assert.deepEqual(big.lines, [1, 3])
     assert.deepEqual(big.rows, [
       ['sleep', '5', 'two\nlines'],
       ['play', '3', 'has "quotes"'],
@@ -133,6 +142,8 @@ describe('open, over a gold set and inputs', () => {
       disagrees: 1,
       unlabelled: 1,
       compares: true,
+      // A label with no answer beside it is in neither column.
+      splits: { tune: { agree: 1, disagree: 0 }, holdout: { agree: 0, disagree: 1 } },
     })
     assert.deepEqual(all['marks'], [
       { split: 'tune', label: 'yes', reason: 'obvious', agrees: true },
@@ -154,6 +165,7 @@ describe('open, over a gold set and inputs', () => {
       disagrees: 0,
       unlabelled: 1,
       compares: true,
+      splits: { tune: { agree: 1, disagree: 0 } },
     })
     const both = await rows('exhibit=stories.csv&lens=big&gold=tune')
     assert.equal(both['matched'], 1)
@@ -172,6 +184,7 @@ describe('open, over a gold set and inputs', () => {
       disagrees: 0,
       unlabelled: 0,
       compares: false,
+      splits: {},
     })
   })
 

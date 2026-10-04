@@ -30,7 +30,7 @@ const server = http.createServer((req, res) => {
     const body: unknown = text === '' ? null : JSON.parse(text)
     const url = req.url ?? ''
     seen.push({ url, auth: req.headers.authorization ?? '', body })
-    if (url.startsWith('/flaky') && flaky > 0) {
+    if ((url.startsWith('/flaky') || url.startsWith('/tokens')) && flaky > 0) {
       flaky--
       res.writeHead(429, { 'retry-after': '0' }).end('busy')
       return
@@ -50,9 +50,14 @@ const server = http.createServer((req, res) => {
       res.writeHead(400, { 'content-type': 'application/json' }).end('{"error":"no"}')
       return
     }
+    // `/tokens` answers with its token counts where an API keeps them: the row's n, times 100.
+    const n = typeof body === 'object' && body !== null && 'n' in body ? Number(body.n) : 0
+    const usage = url.startsWith('/tokens')
+      ? { usage: { input_tokens: n * 100, output_tokens: 7 } }
+      : {}
     res
       .writeHead(200, { 'content-type': 'application/json' })
-      .end(JSON.stringify({ got: body, url, auth: req.headers.authorization }))
+      .end(JSON.stringify({ got: body, url, auth: req.headers.authorization, ...usage }))
   })
 })
 let base = ''
@@ -97,7 +102,7 @@ ${extra}body:
 function experiment(takes: Record<string, string>): string {
   const files: Record<string, string> = { ...EXPERIMENT }
   for (const [take, req] of Object.entries(takes)) {
-    files[`mite/score/${take}/take.yaml`] = 'label: calls\n'
+    files[`mite/score/${take}/take.yaml`] = 'created: 2026-10-01T00:00:00.000Z\n'
     files[`mite/score/${take}/pipeline.yaml`] = PIPELINE
     files[`mite/score/${take}/request.yaml`] = req
     files[`mite/score/${take}/inputs/rows.jsonl`] = ROWS.map((r) => JSON.stringify(r)).join('\n')
@@ -313,11 +318,80 @@ body:
     )
   })
 
+  it('records how many times each call was sent, and the token counts where the request file says they are', async () => {
+    const tokens = 'tokens: {in: usage.input_tokens, out: usage.output_tokens}\n'
+    const root = experiment({
+      'take-1': request('/tokens', tokens),
+      'take-2': request('/tokens', tokens),
+      'take-3': request('/judge'),
+      'take-4': request('/bad'),
+      'take-5': request('/tokens', 'tokens: {in: usage.nowhere}\n'),
+    })
+    flaky = 1
+    await runTake({ root, at: at('take-1'), ...quiet() })
+    // One of the two rows met the busy answer and was sent again.
+    assert.deepEqual(
+      calls(root, 'take-1')
+        .map((c) => [c['_from'], c['tokens_in'], c['tokens_out']])
+        .toSorted((a, b) => Number(a[0]) - Number(b[0])),
+      [
+        [1, 100, 7],
+        [2, 200, 7],
+      ],
+    )
+    assert.deepEqual(
+      calls(root, 'take-1')
+        .map((c) => Number(c['attempts']))
+        .toSorted((a, b) => a - b),
+      [1, 2],
+    )
+    // Answered from the cache: sent no times, and the counts read from the cached response.
+    await runTake({ root, at: at('take-2'), ...quiet() })
+    assert.deepEqual(
+      calls(root, 'take-2').map((c) => [c['attempts'], c['tokens_in'], c['cached']]),
+      [
+        [0, 100, true],
+        [0, 200, true],
+      ],
+    )
+    // A request that names no token count has no columns for them.
+    await runTake({ root, at: at('take-3'), ...quiet() })
+    const plain = calls(root, 'take-3')
+    assert.deepEqual(
+      plain.map((c) => c['attempts']),
+      [1, 1],
+    )
+    assert.ok(plain.every((c) => !('tokens_in' in c) && !('tokens_out' in c)))
+    // A refused call is an error row that says how many times it was sent.
+    await runTake({ root, at: at('take-4'), ...quiet() })
+    assert.deepEqual(
+      calls(root, 'take-4').map((c) => [c['_error'], c['attempts']]),
+      [
+        ['HTTP 400: {"error":"no"}', 1],
+        ['HTTP 400: {"error":"no"}', 1],
+      ],
+    )
+    // A path the response does not have is an empty count, and only the named one is a column.
+    await runTake({ root, at: at('take-5'), ...quiet() })
+    assert.deepEqual(
+      calls(root, 'take-5').map((c) => [c['tokens_in'], 'tokens_out' in c]),
+      [
+        [null, false],
+        [null, false],
+      ],
+    )
+  })
+
   it('refuses a request file check cannot use, naming the key', () => {
-    const root = experiment({ 'take-1': `url: ${base}/judge\ncache: forever\nheader: {}\n` })
+    const root = experiment({
+      'take-1': `url: ${base}/judge\ncache: forever\nheader: {}\ntokens: {in: "usage[0]"}\n`,
+      'take-2': `url: ${base}/judge\ntokens: {}\n`,
+    })
     const { problems } = loadExperiment(path.join(root, '.experiments/mite'), 'mite')
     const said = problems.map((p) => p.message).join('\n')
     assert.match(said, /steps\.0\.call: request\.yaml: cache: cache is none, or a lifetime/)
     assert.match(said, /request\.yaml: .*header/)
+    assert.match(said, /request\.yaml: tokens\.in: a token count is a dotted path/)
+    assert.match(said, /request\.yaml: tokens: tokens names in, out or both/)
   })
 })

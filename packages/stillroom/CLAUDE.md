@@ -23,10 +23,10 @@ serves them from there, so a checkout runs `pnpm bundle` before its first `open`
 | directory | what it holds | imports |
 |---|---|---|
 | `src/cli/` | one file per command; the only place that prints | everything below |
-| `src/experiment/` | the format (`format.ts`: file names and strict schemas), what the page is sent (`model.ts`, values only, because the page imports it), the loader that reads a folder into it with every problem found, `how.md`'s reader, `check`, the `take` scaffold, `pipeline.yaml`'s reader, a call step's request file and its response cache, and the runner with its steps and content hashes | `exhibit/` |
-| `src/exhibit/` | the files of a take's `exhibits/` and `inputs/`, the RFC 4180 CSV parser, the one-file cache of parsed rows, gold sets in a cache of their own, and lenses and gold filters applied over every row | `experiment/model.ts` |
-| `src/serve/` | the server `open` runs: the page and its read-only routes | `experiment/`, `exhibit/` |
-| `src/page/` | the page: Board, stage pages, Bench and Glossary under one header, the exhibit table, term marks; `config.ts` is stillroom's `ToolConfig` and `tokens.css` is generated from it (`pnpm tokens`); checked by `tsconfig.page.json` | `experiment/model.ts` |
+| `src/experiment/` | the format (`format.ts`: file names and strict schemas), what the page is sent (`model.ts`, values only, because the page imports it), the loader that reads a folder into it with every problem found, the take's own files in reading order with what `files.yaml` says about each, `check`, the `take` scaffold, `pipeline.yaml`'s reader, a call step's request file and its response cache, and the runner with its steps and content hashes | `exhibit/` |
+| `src/exhibit/` | the files of a take's `exhibits/` and `inputs/`, the RFC 4180 CSV parser, the one-file cache of parsed rows and each column's profile beside it, gold sets in a cache of their own, and lenses and gold filters applied over every row | `experiment/model.ts` |
+| `src/serve/` | the server `open` runs: the page and its read-only routes, among them what the page cannot work out from rows it holds a batch at a time — a file as lines of syntax, what changed since another take, and a run's output cut into its steps | `experiment/`, `exhibit/` |
+| `src/page/` | the page: Board, Bench and Glossary under one header, the Bench's take tabs (Exhibits, Method, Log, Notes), the pieces all three draw with (`parts.tsx`: profile pictures, the data grid, a run's step segment, a call step's blocks), term marks; `config.ts` is stillroom's `ToolConfig` and `tokens.css` is generated from it (`pnpm tokens`); checked by `tsconfig.page.json`, while lint reads its `.tsx` without `noUncheckedIndexedAccess` or ES2023, so a record is read through `entryOf` and a sort lives in `lookups.ts` | `experiment/model.ts`, the kit's `ui/` |
 | `src/lib/` | the package's own paths | the kit |
 | `templates/skill/` | what `stillroom init` writes | copied as text |
 
@@ -40,7 +40,13 @@ would be a second way to change the experiment that is not the agent.
 nothing an agent writes is ever run by the page.
 
 **The design is the review round's** (`.atelier/2026-10/stillroom-review/2026-10-01-final/`),
-and the Bench's is the bench-directions round's
-(`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`).
+the Bench's is the bench-directions round's
+(`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`) with its phases as the
+phase-rail round's tabs (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`), its takes
+as the takes round's cards (`.atelier/2026-10/stillroom-takes/2026-10-03-final/`), and its take
+tabs are the Exhibits, Inputs, Method and Log rounds' (`stillroom-exhibits`, `stillroom-inputs`,
+`stillroom-how` and `stillroom-log` under `.atelier/2026-10/`, each `2026-10-02-final`). Tabs,
+chips, the caption, tooltips, the code view and field, pill and tag are the kit's controls
+(`ui/controls.css`), placed by their custom properties and never restyled.
 A colour or face comes from the kit through `config.ts`; `page.css` reads `--tf-*` and
 writes none out. Change the config and run `pnpm tokens`; a test fails until you do.

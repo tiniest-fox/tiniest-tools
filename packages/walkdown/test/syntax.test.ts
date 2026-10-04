@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
+import { SYNTAX_HUES } from '@tiniestfox/kit/ui/syntax'
 import { describe, it } from 'node:test'
 import type { Hunk } from '../src/git/resolve.ts'
 import { syntaxOf } from '../src/html/syntax.ts'
 import { readEmbedded } from '../src/record/embed.ts'
-import { SYNTAX_HUES } from '../src/record/vocabulary.ts'
 import { minimalRecord, ZERO_SHA } from './support.ts'
 
 const hunk = (file: string, lines: string[]): Hunk => ({

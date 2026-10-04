@@ -1,5 +1,5 @@
 import type { Terms } from '@tiniestfox/kit/glossary'
-import type { ExperimentView, PhaseView, Run, TakeView } from '../experiment/model.ts'
+import type { ExhibitFile, ExperimentView, PhaseView, Run, TakeView } from '../experiment/model.ts'
 
 /* What the screens ask of an experiment, answered once for all three. */
 
@@ -12,16 +12,12 @@ export const takeAt = (x: ExperimentView, path: string): TakeView | undefined =>
 export const phaseNo = (x: ExperimentView, phase: string): number =>
   x.phases.findIndex((p) => p.id === phase) + 1
 
-export const recordOf = (p: PhaseView): TakeView | undefined =>
-  p.takes.find((t) => t.id === p.record)
+export const keptOf = (p: PhaseView): TakeView | undefined => p.takes.find((t) => t.id === p.kept)
 
-export const readBy = (x: ExperimentView, take: TakeView): TakeView[] =>
-  allTakes(x).filter((t) => t.reads.includes(take.path))
-
-/** What the bench opens on: the newest take of record that filed something, else the newest take. */
+/** What the bench opens on: the newest kept take that filed something, else the newest take. */
 export function defaultTake(x: ExperimentView): TakeView | undefined {
-  const records = x.phases.map(recordOf).filter((t): t is TakeView => t !== undefined)
-  return records.findLast((t) => t.exhibits.length > 0) ?? records.at(-1) ?? allTakes(x).at(-1)
+  const keptTakes = x.phases.map(keptOf).filter((t): t is TakeView => t !== undefined)
+  return keptTakes.findLast((t) => t.exhibits.length > 0) ?? keptTakes.at(-1) ?? allTakes(x).at(-1)
 }
 
 const two = (n: number): string => String(n).padStart(2, '0')
@@ -60,7 +56,9 @@ export function plainOf(markdown: string): string {
 export function usesOf(x: ExperimentView, terms: Terms): TakeView[][] {
   const uses: TakeView[][] = x.glossary.map(() => [])
   for (const take of allTakes(x)) {
-    const words = [take.intent, take.verdict, take.notes].filter((w) => w !== null).join('\n\n')
+    const words = [take.intent, take.verdict, ...take.notes.map((n) => n.text)]
+      .filter((w) => w !== null)
+      .join('\n\n')
     for (const hit of terms.find(plainOf(words))) {
       const list = uses[hit.entry]
       if (list !== undefined && !list.includes(take)) list.push(take)
@@ -77,5 +75,18 @@ export const sizeOf = (bytes: number): string =>
       ? `${Math.round(bytes / 1024)} KB`
       : `${(bytes / (1 << 20)).toFixed(1)} MB`
 
-/** A take's runs, the latest first, as the Bench's details list them. */
-export const runsNewestFirst = (take: TakeView): Run[] => take.runs.toSorted((a, b) => b.n - a.n)
+/**
+ * A record's entry by key, or `undefined` for a key it lacks. Said out loud rather than
+ * indexed, because the page's components are linted without `noUncheckedIndexedAccess` and an
+ * index there reads as never missing.
+ */
+export const entryOf = <T>(record: Readonly<Record<string, T>>, key: string): T | undefined =>
+  record[key]
+
+/** A take's table exhibits in the order its pipeline writes them, the rest after by name. */
+export const byStep = (exhibits: readonly ExhibitFile[]): ExhibitFile[] =>
+  exhibits.toSorted((a, b) => (a.step ?? Infinity) - (b.step ?? Infinity) || 0)
+
+/** A record's entries by key. */
+export const entriesByKey = <T>(record: Readonly<Record<string, T>>): [string, T][] =>
+  Object.entries(record).toSorted(([a], [b]) => a.localeCompare(b))

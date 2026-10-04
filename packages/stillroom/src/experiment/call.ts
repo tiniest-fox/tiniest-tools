@@ -7,6 +7,7 @@ import { hashText } from './hash.ts'
 import {
   canonical,
   filler,
+  lookup,
   requestFor,
   sentForms,
   type CallRequest,
@@ -17,8 +18,9 @@ import { errorRow, isErrorRow, StepFailed, type StepContext } from './steps.ts'
 /*
  * The call step: one request per row, sent `parallel` at a time, with no script. Its table is
  * its call log — one row per call, saying what was sent, what came back, whether the answer
- * came from the response cache, and how long it took, beside the row's columns the step
- * keeps — so the step that parses the responses reads them like any other table, and the
+ * came from the response cache, how long it took and how many times it was sent, and the
+ * token counts where the request file says a response keeps them, beside the row's columns
+ * the step keeps — so the step that parses the responses reads them like any other table, and the
  * trace keeps every call.
  *
  * The response cache is the experiment's, shared by its takes, so a trial's paid calls are
@@ -165,6 +167,25 @@ async function send(method: string, sent: Filled, signal: AbortSignal): Promise<
   }
 }
 
+/** A token count at a path in a response; `null` when the response has no number there. */
+const countAt = (response: unknown, at: string): number | null => {
+  const value = lookup(response, at)
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/**
+ * The token columns a request names, read from a response. Left off when the request names
+ * none, so a call that has no tokens to count shows no columns for them.
+ */
+function tokensOf(request: CallRequest, response: unknown): Row {
+  const { tokens } = request
+  if (tokens === null) return {}
+  return {
+    ...(tokens.in === null ? {} : { tokens_in: countAt(response, tokens.in) }),
+    ...(tokens.out === null ? {} : { tokens_out: countAt(response, tokens.out) }),
+  }
+}
+
 /** Waits, or stops waiting when the run is stopped. */
 const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
   wait(ms, undefined, { signal }).catch(() => undefined)
@@ -194,8 +215,9 @@ export async function runCall(
   const one = async (row: Row, i: number): Promise<Row> => {
     const sending = requestFor(request, filler(row, ctx.env, true))
     const written = requestFor(request, filler(row, ctx.env, false))
-    if (typeof sending === 'string') return errorRow(row, i, sending)
-    if (typeof written === 'string') return errorRow(row, i, written)
+    // A row that cannot be sent is never sent, so its attempts are 0.
+    if (typeof sending === 'string') return { ...errorRow(row, i, sending), attempts: 0 }
+    if (typeof written === 'string') return { ...errorRow(row, i, written), attempts: 0 }
     // A kept column the row lacks is written empty rather than left out, so every line of the
     // log has the same columns and a join on it sees the gap.
     const kept = Object.fromEntries(step.keep.map((col) => [col, row[col] ?? null]))
@@ -205,7 +227,8 @@ export async function runCall(
     const key = Responses.key(request.method, sending)
     const hit = cache.get(key)
     if (hit !== null) {
-      return { ...logged, status: hit.status, response: hit.response, cached: true, ms: ms() }
+      const answered = { status: hit.status, response: hit.response, cached: true, ms: ms() }
+      return { ...logged, ...answered, attempts: 0, ...tokensOf(request, hit.response) }
     }
     for (let attempt = 0; ; attempt++) {
       // One call at a time per lane is the point: `parallel` is how many are in flight.
@@ -221,10 +244,13 @@ export async function runCall(
           status: result.status,
           response,
         })
-        return { ...logged, status: result.status, response, cached: false, ms: ms() }
+        const answered = { status: result.status, response, cached: false, ms: ms() }
+        return { ...logged, ...answered, attempts: attempt + 1, ...tokensOf(request, response) }
       }
       const failed = mask(result.failed)
-      if (!result.again || attempt >= request.retry) return errorRow(row, i, failed)
+      if (!result.again || attempt >= request.retry) {
+        return { ...errorRow(row, i, failed), attempts: attempt + 1 }
+      }
       const pause = Math.min(result.wait ?? 1000 * 2 ** attempt, MAX_WAIT)
       ctx.log(`row ${i + 1}: ${failed}; sending again in ${pause / 1000}s`)
       // oxlint-disable-next-line eslint/no-await-in-loop

@@ -1,7 +1,9 @@
-import { Children, createContext, use, useState, type ReactNode } from 'react'
+import { Children, createContext, use, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Terms } from '@tiniestfox/kit/glossary'
+import { useTooltip } from '@tiniestfox/kit/ui/tooltip'
 import type { TermView } from '../experiment/model.ts'
 
 /*
@@ -20,15 +22,27 @@ export interface Marking {
 
 export const MarkContext = createContext<Marking | null>(null)
 
+/*
+ * The definition is the kit's tooltip, fixed to the window and drawn at the body, so it
+ * overlaps whatever is under the term. Placed inside the prose it was clipped by a scrolling
+ * note bar and grew the bar to hold it, and a block inside a paragraph is not valid HTML.
+ */
 function Mark({ entry, m, children }: { entry: number; m: Marking; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+  const { anchor, tooltip } = useTooltip()
   const t = m.glossary.at(entry)
   if (t === undefined) return children
   return (
     <span
       className="sr-term"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      {...anchor('term', {
+        title: t.term,
+        body: (
+          <>
+            <span style={{ display: 'block' }}>{t.definition}</span>
+            <span className="sr-termlink">Glossary ›</span>
+          </>
+        ),
+      })}
       onClick={(e) => {
         // A term sits inside a card or a row, whose own click opens something else.
         e.preventDefault()
@@ -37,13 +51,7 @@ function Mark({ entry, m, children }: { entry: number; m: Marking; children: Rea
       }}
     >
       {children}
-      {open ? (
-        <span className="sr-termcard" role="tooltip">
-          <span style={{ display: 'block', fontWeight: 600 }}>{t.term}</span>
-          <span style={{ display: 'block', marginTop: 4 }}>{t.definition}</span>
-          <span className="sr-termlink">Glossary ›</span>
-        </span>
-      ) : null}
+      {tooltip === null ? null : createPortal(tooltip, document.body)}
     </span>
   )
 }

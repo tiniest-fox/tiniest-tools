@@ -99,6 +99,9 @@ function select(table: Table, lens: Lens | null): number[] {
   return picked
 }
 
+/** How many rows a lens lets through, over every row. */
+export const countOf = (table: Table, lens: Lens): number => select(table, lens).length
+
 function markOf(table: Table, join: Join, row: readonly Cell[]): GoldMark | null {
   const label = join.labels.get(textOf(row[table.columns.indexOf(join.key)]))
   if (label === undefined) return null
@@ -137,12 +140,20 @@ function selectJoined(
   if (join === null) return { table, join, key, picked: lensed, marks: null, gold: null }
   const all = lensed.map((n) => markOf(table, join, table.rows[n] ?? []))
   const count = (f: GoldFilter): number => all.filter((m) => passes(f, m)).length
+  const splits: Record<string, { agree: number; disagree: number }> = {}
+  for (const m of all) {
+    if (m === null || m.agrees === null) continue
+    const s = (splits[m.split] ??= { agree: 0, disagree: 0 })
+    if (m.agrees) s.agree++
+    else s.disagree++
+  }
   const gold: GoldCounts = {
     tune: count('tune'),
     holdout: count('holdout'),
     disagrees: count('disagrees'),
     unlabelled: count('unlabelled'),
     compares: join.answer !== null,
+    splits,
   }
   if (filter === null) return { table, join, key, picked: lensed, marks: all, gold }
   const keep = lensed.flatMap((n, i) => (passes(filter, all[i] ?? null) ? [i] : []))
@@ -172,13 +183,15 @@ export function rowsOf(
   const { picked, marks, gold } = selected
   const columns = lens?.columns ?? table.columns
   const index = columns.map((c) => table.columns.indexOf(c))
-  const rows = picked.slice(offset, offset + limit).map((n) => {
+  const page = picked.slice(offset, offset + limit)
+  const rows = page.map((n) => {
     const row = table.rows[n] ?? []
     return index.map((i) => (i === -1 ? null : (row[i] ?? null)))
   })
   return {
     columns,
     rows,
+    lines: page.map((n) => n + 1),
     offset,
     matched: picked.length,
     total: table.rows.length,

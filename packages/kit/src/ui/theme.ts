@@ -1,4 +1,5 @@
 import { blend, contrast, mix, readableOn } from './colour.ts'
+import { SYNTAX_HUES, type SyntaxHue } from './syntax.ts'
 
 /*
  * The shared palette, and the one function that turns a tool's config into the `--tf-*`
@@ -101,6 +102,37 @@ const DIFF = {
   dark: { added: '#56d364', addedBg: '#12261a', removed: '#f47067', removedBg: '#2d1517' },
 } as const
 
+/*
+ * Syntax colour (`syntax.ts`), from walkdown's annotated-code round, the first tool to set
+ * code in colour. Light is GitHub Light's hues (keyword #cf222e, string #0a3069, number and
+ * constant #0550ae, JSX tag #116329, capitalised name #953800, call #8250df, comment
+ * #6e7781), each mixed toward black until it clears 4.5:1 on `added-bg` and on `removed-bg`,
+ * since a diff colours a removed line too; call and comment are the two that moved. Dark is
+ * GitHub Dark's, as published: each already clears 4.5:1 on the dark diff grounds and on
+ * `raised`. Not derived from a config, for the reason the diff lines are not: they were
+ * measured against grounds every tool shares. Nobody has looked at dark.
+ */
+export const SYNTAX: Readonly<Record<Scheme, Readonly<Record<SyntaxHue, string>>>> = {
+  light: {
+    keyword: '#cf222e',
+    string: '#0a3069',
+    constant: '#0550ae',
+    tag: '#116329',
+    name: '#953800',
+    call: '#7f4edb',
+    comment: '#656d77',
+  },
+  dark: {
+    keyword: '#ff7b72',
+    string: '#a5d6ff',
+    constant: '#79c0ff',
+    tag: '#7ee787',
+    name: '#ffa657',
+    call: '#d2a8ff',
+    comment: '#8b949e',
+  },
+}
+
 /** The faces every tool shares, bundled by `fonts.css`. The serif is the config's. */
 export const FACES = {
   body: "'Instrument Sans', system-ui, sans-serif",
@@ -181,6 +213,7 @@ export interface Tokens {
   readonly addedBg: string
   readonly removed: string
   readonly removedBg: string
+  readonly syntax: Readonly<Record<SyntaxHue, string>>
   readonly additions: Readonly<Record<string, string>>
 }
 
@@ -223,6 +256,7 @@ export function tokensFor(config: ToolConfig, scheme: Scheme): Tokens {
     accentText: solveText(accent, toward, [n.paper, n.white, raised]),
     hues,
     ...DIFF[scheme],
+    syntax: SYNTAX[scheme],
     additions,
   }
 }
@@ -272,6 +306,7 @@ export function properties(config: ToolConfig, scheme: Scheme): Map<string, stri
   colour('warn-text', t.hues.risk.text)
   colour('code', t.hues.tradeoff.text)
   colour('code-bg', t.hues.tradeoff.wash)
+  for (const hue of SYNTAX_HUES) colour(`syntax-${hue}`, t.syntax[hue])
   for (const [name, value] of Object.entries(t.additions)) {
     if (props.has(`--tf-color-${name}`)) {
       throw new Error(`addition "${name}" is already a shared colour`)

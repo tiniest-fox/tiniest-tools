@@ -1,12 +1,11 @@
 /*
- * Where the page is, in its address: `#stage/<phase>`, `#bench/<phase>/<take>`,
- * `#bench/<phase>`, `#glossary/<n>`, or the board. In the address so a reload — the way to
+ * Where the page is, in its address: `#bench/<phase>/<take>`, `#bench/<phase>`,
+ * `#glossary/<n>`, or the board. In the address so a reload — the way to
  * see the latest run — comes back to the same place.
  */
 
 export type Route =
   | { readonly screen: 'board' }
-  | { readonly screen: 'stage'; readonly phase: string }
   | {
       readonly screen: 'bench'
       /** `<phase>/<take>`; `null` when the address names no take. */
@@ -21,8 +20,9 @@ export type Route =
 
 export function parseRoute(hash: string): Route {
   const [screen = '', ...rest] = decodeURIComponent(hash.replace(/^#/, '')).split('/')
+  // A stage had a page of its own once; an address kept from then opens it on the Bench.
   if (screen === 'stage' && rest.length === 1 && rest[0] !== '')
-    return { screen, phase: rest[0] ?? '' }
+    return { screen: 'bench', take: null, phase: rest[0] ?? null }
   if (screen === 'bench') {
     if (rest.length === 2) return { screen, take: rest.join('/'), phase: null }
     const phase = rest.length === 1 && rest[0] !== '' ? (rest[0] ?? null) : null
@@ -37,7 +37,6 @@ export function parseRoute(hash: string): Route {
 
 export function hrefOf(route: Route): string {
   if (route.screen === 'board') return '#'
-  if (route.screen === 'stage') return `#stage/${route.phase}`
   if (route.screen === 'bench')
     return route.take !== null
       ? `#bench/${route.take}`

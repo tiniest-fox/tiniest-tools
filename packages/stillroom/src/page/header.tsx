@@ -3,10 +3,10 @@ import type { Route } from './route.ts'
 
 /*
  * One header on every screen, as the Board round settled it: white, atelier's labelled
- * cells, the current screen underlined. No problems count: `stillroom check` is where an
- * agent reads them, and the person asked for the header without it. A stage's page is
- * under Stages, which is its way back to the Board. No crumb on the Bench: its open phase
- * tab and selected row already say where the person is.
+ * cells, the current screen marked along its top edge. No problems count: `stillroom check`
+ * is where an agent reads them, and the person asked for the header without it. A stage's
+ * page is under Stages, which is its way back to the Board. No crumb on the Bench: its open
+ * phase tab and selected row already say where the person is.
  */
 
 const TABS = [
@@ -27,7 +27,7 @@ export function Header({
   bench: Route
   go: (r: Route) => void
 }) {
-  const current = route.screen === 'stage' ? 'board' : route.screen
+  const current = route.screen
   const to = (screen: (typeof TABS)[number]['screen']): Route =>
     screen === 'board' ? { screen } : screen === 'bench' ? bench : { screen, term: null }
   return (

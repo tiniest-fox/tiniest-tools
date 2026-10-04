@@ -2,15 +2,18 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ExperimentView, Measure, PhaseView, TakeView } from '../src/experiment/model.ts'
 import { hrefOf, parseRoute } from '../src/page/route.ts'
-import { benchOf, deltasOf, deltaText, ledgerOf, stagesOf } from '../src/page/stages.ts'
+import {
+  bandOf,
+  benchOf,
+  deltaOf,
+  measureText,
+  noneKeptText,
+  stagesOf,
+} from '../src/page/stages.ts'
 
-const ratio = (value: number, of: number): Measure => ({
-  label: 'flagged',
-  type: 'ratio',
-  value,
-  of,
-})
-const count = (value: number): Measure => ({ label: 'flagged', type: 'count', value, of: null })
+const pass = (value: number, of: number): Measure => ({ label: 'flagged', kind: 'pass', value, of })
+const yielded = (value: number): Measure => ({ label: 'flagged', kind: 'yield', value, of: null })
+const score = (value: number): Measure => ({ label: 'F1', kind: 'score', value, of: null })
 
 function take(
   phase: string,
@@ -22,22 +25,21 @@ function take(
     id,
     phase,
     path: `${phase}/${id}`,
-    label: id,
     created,
+    from: null,
+    baseline: null,
     kind: null,
     cut: null,
     reads: [],
     stale: [],
     intent: null,
     verdict: null,
-    notes: null,
-    changed: null,
+    notes: [],
     measure,
     runs: [],
     exhibits: [],
     lenses: {},
-    inputs: [],
-    how: null,
+    files: [],
     gold: null,
     joins: {},
   }
@@ -46,10 +48,10 @@ function take(
 function phaseOf(
   id: string,
   takes: TakeView[],
-  record: string | null,
+  kept: string | null,
   because: string | null = null,
 ): PhaseView {
-  return { id, title: id, purpose: null, record, noRecordBecause: because, takes }
+  return { id, title: id, purpose: null, kept, noneKeptBecause: because, takes }
 }
 
 function experiment(phases: PhaseView[]): ExperimentView {
@@ -74,61 +76,74 @@ describe('parseRoute and hrefOf for the bench', () => {
   })
 })
 
-describe('deltaText', () => {
-  it('moves a share in share points', () => {
-    assert.equal(deltaText(ratio(16, 295), ratio(7, 283)), '+3.0 pt')
-    assert.equal(deltaText(ratio(4, 295), ratio(7, 283)), '−1.1 pt')
-  })
-
-  it('moves a count in its value', () => {
-    assert.equal(deltaText(count(12), count(7)), '+5')
-    assert.equal(deltaText(count(7), count(7)), '±0')
-  })
-
-  it('compares nothing it cannot', () => {
-    assert.equal(deltaText(count(3), ratio(3, 10)), null)
-    assert.equal(deltaText(null, count(3)), null)
+describe('measureText', () => {
+  it('writes a ratio as value/of, cut to thousands on a card, and a score to two places', () => {
+    assert.equal(measureText(pass(283, 1012)), '283/1,012')
+    assert.equal(measureText(pass(283, 1012), true), '283/1.0k')
+    assert.equal(measureText(yielded(12400), true), '12k')
+    assert.equal(measureText(score(0.9)), '0.90')
   })
 })
 
-describe('deltasOf', () => {
-  it('reads baseline on the take of record and compares the others with it', () => {
+describe('deltaOf', () => {
+  it('moves a share in share points, uncoloured', () => {
+    assert.deepEqual(deltaOf(pass(16, 295), pass(7, 283)), {
+      text: '+3.0 pt',
+      sign: 1,
+      better: false,
+    })
+    assert.equal(deltaOf(pass(4, 295), pass(7, 283))?.text, '−1.1 pt')
+  })
+
+  it('moves a yield in its count and a score in its own places, which alone has a better way', () => {
+    assert.equal(deltaOf(yielded(12), yielded(7))?.text, '+5')
+    assert.equal(deltaOf(yielded(7), yielded(7))?.text, '±0')
+    assert.deepEqual(deltaOf(score(0.86), score(0.92)), { text: '−0.06', sign: -1, better: true })
+  })
+
+  it('compares nothing it cannot', () => {
+    assert.equal(deltaOf(yielded(3), pass(3, 10)), null)
+    assert.equal(deltaOf(null, yielded(3)), null)
+  })
+})
+
+describe('bandOf', () => {
+  it('lists a phase’s takes oldest first, whichever is of kept', () => {
     const p = phaseOf(
       'judge',
       [
-        take('judge', 'take-1', '2026-10-02T17:00:00Z', count(2)),
-        take('judge', 'take-2', '2026-10-02T18:00:00Z', count(7)),
-        take('judge', 'take-3', '2026-10-02T19:00:00Z', count(12)),
+        take('judge', 'take-2', '2026-10-02T18:00:00Z', yielded(7)),
+        take('judge', 'take-3', '2026-10-02T19:00:00Z', yielded(12)),
+        take('judge', 'take-1', '2026-10-02T17:00:00Z', yielded(2)),
       ],
       'take-2',
     )
     const [s] = stagesOf(experiment([p]))
     assert.ok(s)
     assert.deepEqual(
-      ledgerOf(s).map((t) => t.id),
-      ['take-2', 'take-3', 'take-1'],
+      bandOf(s).map((t) => t.id),
+      ['take-1', 'take-2', 'take-3'],
     )
-    assert.deepEqual(deltasOf(s), ['baseline', '+5', '−5'])
   })
+})
 
-  it('with no take of record, runs newest first and compares each with the next older', () => {
-    const p = phaseOf(
-      'judge',
-      [
-        take('judge', 'take-1', '2026-10-02T17:00:00Z', ratio(2, 30)),
-        take('judge', 'take-2', '2026-10-02T18:00:00Z', ratio(7, 283)),
-        take('judge', 'take-3', '2026-10-02T19:00:00Z', ratio(16, 295)),
-      ],
-      null,
-      'every take was a trial',
+describe('noneKeptText', () => {
+  it('says how many takes a phase with none kept holds, or that nothing ran', () => {
+    const [none, one, two] = stagesOf(
+      experiment([
+        phaseOf('hand-off', [], null),
+        phaseOf('rerun', [take('rerun', 'take-1', null, null)], null),
+        phaseOf(
+          'gold',
+          [take('gold', 'take-1', null, null), take('gold', 'take-2', null, null)],
+          null,
+        ),
+      ]),
     )
-    const [s] = stagesOf(experiment([p]))
-    assert.ok(s)
-    assert.deepEqual(
-      ledgerOf(s).map((t) => t.id),
-      ['take-3', 'take-2', 'take-1'],
-    )
-    assert.deepEqual(deltasOf(s), ['+3.0 pt', '−4.2 pt', '—'])
+    assert.ok(none && one && two)
+    assert.equal(noneKeptText(none), 'nothing run')
+    assert.equal(noneKeptText(one), '1 take, none kept')
+    assert.equal(noneKeptText(two), '2 takes, none kept')
   })
 })
 
@@ -148,7 +163,7 @@ describe('benchOf', () => {
     assert.deepEqual(benchOf(x, null, 'compare'), { phase: empty, take: null })
   })
 
-  it('opens a phase alone at its first row: the take of record', () => {
+  it('opens a phase alone at its first row: the kept take', () => {
     assert.equal(benchOf(x, null, 'judge')?.take?.id, 'take-1')
   })
 
