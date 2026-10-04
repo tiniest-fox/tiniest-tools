@@ -2,15 +2,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { parse as parseYaml } from 'yaml'
-import { FILES, NAME, TAKE_OWN, type TakeAddress } from './format.ts'
+import { FILES, KEPT, NAME, TAKE_OWN, type TakeAddress } from './format.ts'
 import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 
 /*
  * `take` scaffolds an attempt: a new folder in a phase, holding a copy of the source take's
- * code, `pipeline.yaml`, inputs, lenses, `files.yaml` and `gold.yaml`, and a fresh `take.yaml`
- * that records where it came from. What belongs to the attempt that wrote it — its notes, its
- * exhibits, its runs — is left behind, so a new take starts with nothing it did not do. The
- * agent then edits the copy and runs it.
+ * code, `pipeline.yaml`, inputs, lenses, `files.yaml`, `gold.yaml` and `overview.yaml`, and a
+ * fresh `take.yaml` that records where it came from. What belongs to the attempt that wrote
+ * it — its notes, its exhibits, its runs — is left behind, so a new take starts with nothing it
+ * did not do. The agent then edits the copy and runs it.
  */
 
 export interface Scaffolded {
@@ -102,6 +102,10 @@ export function scaffoldTake(
   const dir = path.join(expDir, at.phase, at.take)
   if (fs.existsSync(dir))
     throw new UsageError(`${at.experiment}/${at.phase}/${at.take} already exists`)
+  if (at.take === KEPT)
+    throw new UsageError(
+      `${KEPT} is reserved: an overview or Results card writes <phase>/${KEPT} for the phase's kept take`,
+    )
   const from = sourceOf(expDir, at, options.from)
   ensureIgnored(root)
   fs.mkdirSync(dir, { recursive: true })

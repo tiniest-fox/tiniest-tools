@@ -207,10 +207,19 @@ export interface TakeView {
    * reads.
    */
   readonly files: readonly TakeFile[]
-  /** The gold set this take files: its exhibit and key column. */
-  readonly gold: { readonly files: string; readonly key: string } | null
+  /**
+   * The gold set this take files: its exhibit and key column, and the labels a score counts
+   * as positive besides `true`.
+   */
+  readonly gold: {
+    readonly files: string
+    readonly key: string
+    readonly positive: readonly string[]
+  } | null
   /** By exhibit name. */
   readonly joins: Readonly<Record<string, GoldJoin>>
+  /** Whether it has an `overview.yaml`, which gives it an Overview tab, first. */
+  readonly overview: boolean
 }
 
 export interface PhaseView {
@@ -220,8 +229,26 @@ export interface PhaseView {
   /** The kept take's folder name. */
   readonly kept: string | null
   readonly noneKeptBecause: string | null
+  /** What the phase learned, from `phase.yaml`, gathered on Results. */
+  readonly findings: Findings | null
   /** Oldest first. */
   readonly takes: readonly TakeView[]
+}
+
+/**
+ * Where a piece of the agent's text stands against what has run since it was written:
+ * `current`; `unconfirmed`, with no `as-of` to hold it to; or `outdated`, a later run or a
+ * change of kept take having overtaken it, which `why` names. Only the agent clears it.
+ */
+export interface TextMark {
+  readonly state: 'current' | 'unconfirmed' | 'outdated'
+  readonly why: string | null
+}
+
+/** A phase's findings: its lessons, one a line, and where they stand. */
+export interface Findings {
+  readonly items: readonly string[]
+  readonly mark: TextMark
 }
 
 export interface TermView {
@@ -239,6 +266,8 @@ export interface ExperimentView {
   readonly asked: string | null
   readonly aim: string | null
   readonly phases: readonly PhaseView[]
+  /** Whether it has a `results.yaml`; Results also shows when any phase has findings. */
+  readonly results: boolean
   readonly glossary: readonly TermView[]
   /** How many problems the loader found; `stillroom check` lists them, and the page does not. */
   readonly problems: number
@@ -499,3 +528,95 @@ export interface RunLog {
   /** Bytes left off the start of each stream too large to send whole. */
   readonly cut: { readonly stderr: number | null; readonly stdout: number | null }
 }
+
+/*
+ * An Overview's or Results' cards as the page draws them: what the agent declared, with every
+ * number worked out on the server over every row of the exhibit it names. A card that cannot
+ * be drawn says why in `error`, and draws nothing else.
+ */
+
+/** Precision, recall and F1 of one answer against a gold set's labels in one split. */
+export interface Score {
+  readonly split: string
+  readonly tp: number
+  readonly fp: number
+  readonly fn: number
+  /** `null` when nothing was predicted positive, or nothing is positive, so the ratio has no value. */
+  readonly precision: number | null
+  readonly recall: number | null
+  readonly f1: number | null
+  /** Labelled keys in the split. */
+  readonly keys: number
+  /** Of those, the keys no row has, each counted as predicted negative. */
+  readonly missing: number
+}
+
+/** One answer a scores card or stat scores: its label, where it is, and a score per split. */
+export interface ScoreLine {
+  readonly label: string
+  readonly source: string
+  readonly scores: readonly Score[]
+  readonly error: string | null
+}
+
+export const METRICS = ['precision', 'recall', 'f1'] as const
+export type Metric = (typeof METRICS)[number]
+
+export type StatValue =
+  | { readonly kind: 'count'; readonly n: number; readonly of: number | null }
+  | { readonly kind: 'score'; readonly metric: Metric; readonly v: number | null }
+  | { readonly kind: 'measure'; readonly measure: Measure }
+
+export interface StatView {
+  readonly label: string
+  readonly source: string
+  /** `null` when it cannot be worked out; `error` says why. */
+  readonly value: StatValue | null
+  readonly error: string | null
+}
+
+export interface FlowStep {
+  readonly name: string
+  readonly title: string
+  readonly line: string | null
+  /** Rows of an exhibit, through a lens or none, and what they are. */
+  readonly count: { readonly n: number; readonly says: string } | null
+  /** One row, with the exhibit it is from. */
+  readonly example: { readonly source: string; readonly row: Readonly<Record<string, Cell>> } | null
+  readonly error: string | null
+}
+
+/** A table card: an exhibit of a take, through a lens, drawn by the Exhibits grid. */
+export interface TableCard {
+  /** `<phase>/<take>`, `kept` worked out. */
+  readonly take: string
+  readonly exhibit: string
+  readonly lens: Lens | null
+  /** Rows the lens lets through, over every row. */
+  readonly rows: number
+  readonly describe: Readonly<Record<string, string>>
+  readonly gold: { readonly from: string; readonly answer: string | null } | null
+}
+
+export type CardView = {
+  readonly title: string | null
+  readonly wide: boolean
+  /** Where its numbers come from, as a line under the title. */
+  readonly source: string | null
+  readonly error: string | null
+} & (
+  | { readonly kind: 'stats'; readonly stats: readonly StatView[] }
+  | {
+      readonly kind: 'bar'
+      /** Commonest first. */
+      readonly bars: readonly { readonly label: string; readonly n: number }[]
+      /** Values past the ones drawn, and their rows. */
+      readonly rest: { readonly values: number; readonly n: number }
+    }
+  | { readonly kind: 'scores'; readonly lines: readonly ScoreLine[] }
+  | { readonly kind: 'flow'; readonly steps: readonly FlowStep[] }
+  | { readonly kind: 'table'; readonly table: TableCard | null }
+  | { readonly kind: 'code'; readonly lines: readonly (readonly SyntaxRun[])[] }
+  | { readonly kind: 'findings'; readonly items: readonly string[]; readonly mark: TextMark }
+  | { readonly kind: 'text'; readonly text: string; readonly mark: TextMark }
+)

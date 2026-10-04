@@ -546,13 +546,19 @@ export interface DataGridProps {
   readonly opened: number | null
   /** Opens a row; a grid without it opens none. */
   readonly onOpen?: (row: OpenedRow | null) => void
+  /**
+   * The key column's width as a CSS length, for a grid inside a card, which scales it with the
+   * card rather than giving it the Sheet's fixed width; not asked for, the Sheet's.
+   */
+  readonly keyWidth?: string
 }
 
 /** Where each column sits: its width, whether it is pinned, and which side it reads from. */
 interface Layout {
   readonly cols: readonly string[]
   readonly total: number
-  readonly widths: readonly number[]
+  /** In pixels, or a CSS length for a key column that scales with its card. */
+  readonly widths: readonly (number | string)[]
   /** The gold column's counts, when the grid draws one. */
   readonly gold: GoldCounts | null
   readonly profileOf: (c: string) => Profile | undefined
@@ -566,7 +572,15 @@ interface Layout {
   readonly of: (i: number) => number
 }
 
-function layoutOf(rows: Rows, profiles: Profiles | null, source: GoldSource | null): Layout {
+/** A column's width in pixels; a key column's CSS length counts as none, as nothing sits after it pinned. */
+const px = (w: number | string): number => (typeof w === 'number' ? w : 0)
+
+function layoutOf(
+  rows: Rows,
+  profiles: Profiles | null,
+  source: GoldSource | null,
+  keyWidth: string | undefined,
+): Layout {
   const total = profiles?.total ?? rows.total
   const profileOf = (c: string): Profile | undefined => profiles?.columns.find((p) => p.col === c)
   const cols = rows.columns
@@ -578,9 +592,12 @@ function layoutOf(rows: Rows, profiles: Profiles | null, source: GoldSource | nu
   const widths = [
     LINE_W,
     ...(gold === null ? [] : [GOLD_W]),
-    ...cols.map((c) => widthOf(profileOf(c), total)),
+    ...cols.map((c, i): number | string =>
+      i === 0 && pinKey && keyWidth !== undefined ? keyWidth : widthOf(profileOf(c), total),
+    ),
   ]
-  const lefts = widths.map((_, i) => widths.slice(0, i).reduce((x, y) => x + y, 0))
+  // Only the columns before the key are left of a pinned one, and they are always pixels.
+  const lefts = widths.map((_, i) => widths.slice(0, i).reduce((x: number, y) => x + px(y), 0))
   const lastPin = g + (pinKey ? 1 : 0)
   const at = (i: number) => {
     const pinned = i <= lastPin
@@ -740,14 +757,25 @@ function GridBody({
  * and cells drawn by their column's shape. Rows arrive a batch at a time as it scrolls; the
  * grid is its own scroll container, so nothing above it moves.
  */
-export function DataGrid({ take, source, lens, describe, gold, opened, onOpen }: DataGridProps) {
+export function DataGrid({
+  take,
+  source,
+  lens,
+  describe,
+  gold,
+  opened,
+  onOpen,
+  keyWidth,
+}: DataGridProps) {
   const { rows, error, more } = useRows(take, source, lens?.id ?? '')
   const profiles = useProfiles(take, source)
   const { anchor, tooltip } = useTooltip()
   if (error !== null)
     return <div className="sr-gridnote sr-bad">Could not read the rows: {error}</div>
   if (rows === null) return <div className="sr-gridnote sr-muted">…</div>
-  const l = layoutOf(rows, profiles, gold)
+  const l = layoutOf(rows, profiles, gold, keyWidth)
+  const fixed = l.widths.reduce((a: number, w) => a + px(w), 0)
+  const scaled = l.widths.find((w) => typeof w === 'string')
   const goldTip: TipContent | null =
     l.gold === null || gold === null
       ? null
@@ -760,7 +788,7 @@ export function DataGrid({ take, source, lens, describe, gold, opened, onOpen }:
         if (el.scrollTop + el.clientHeight > el.scrollHeight - NEAR) more()
       }}
     >
-      <table style={{ width: l.widths.reduce((a, b) => a + b, 0) }}>
+      <table style={{ width: scaled === undefined ? fixed : `calc(${fixed}px + ${scaled})` }}>
         <colgroup>
           {l.widths.map((w, i) => (
             <col key={i} style={{ width: w }} />
@@ -786,7 +814,13 @@ export function DataGrid({ take, source, lens, describe, gold, opened, onOpen }:
 }
 
 /** Lines of runs in a code box, each run in its hue. */
-function Coloured({ lines, lang }: { lines: readonly (readonly SyntaxRun[])[]; lang: string }) {
+export function Coloured({
+  lines,
+  lang,
+}: {
+  lines: readonly (readonly SyntaxRun[])[]
+  lang: string
+}) {
   return (
     <pre className="sr-value" data-lang={lang}>
       {lines.map((line, i) => (

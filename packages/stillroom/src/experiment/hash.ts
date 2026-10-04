@@ -51,6 +51,7 @@ const NOT_CODE: ReadonlySet<string> = new Set([
   FILES.files,
   FILES.lenses,
   FILES.gold,
+  FILES.overview,
   FILES.pipeline,
   FILES.exhibits,
   FILES.runs,

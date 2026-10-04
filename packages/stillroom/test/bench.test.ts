@@ -42,6 +42,7 @@ function take(
     files: [],
     gold: null,
     joins: {},
+    overview: false,
   }
 }
 
@@ -51,11 +52,20 @@ function phaseOf(
   kept: string | null,
   because: string | null = null,
 ): PhaseView {
-  return { id, title: id, purpose: null, kept, noneKeptBecause: because, takes }
+  return { id, title: id, purpose: null, kept, noneKeptBecause: because, findings: null, takes }
 }
 
 function experiment(phases: PhaseView[]): ExperimentView {
-  return { name: 'x', title: 'x', asked: null, aim: null, phases, glossary: [], problems: 0 }
+  return {
+    name: 'x',
+    title: 'x',
+    asked: null,
+    aim: null,
+    phases,
+    results: false,
+    glossary: [],
+    problems: 0,
+  }
 }
 
 describe('parseRoute and hrefOf for the bench', () => {

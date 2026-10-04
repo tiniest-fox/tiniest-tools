@@ -6,6 +6,7 @@ import { diagnostics, failed, formatReport, json, summary } from '@tiniestfox/ki
 import { checkExperiment } from '../experiment/check.ts'
 import { NAME } from '../experiment/format.ts'
 import { experimentsDir, rootOf } from '../experiment/place.ts'
+import { checkCards } from '../serve/cards.ts'
 
 export function check(argv: string[], cwd: string): void {
   const { flags, positional } = parseArgs(argv, { booleans: ['json'] })
@@ -14,7 +15,8 @@ export function check(argv: string[], cwd: string): void {
     throw new UsageError('check wants one <experiment>')
   const dir = path.join(experimentsDir(rootOf(cwd)), name)
   if (!fs.existsSync(dir)) throw new UsageError(`no experiment ${name} in ${dir}`)
-  const { problems } = checkExperiment(dir, name)
+  const checked = checkExperiment(dir, name)
+  const problems = [...checked.problems, ...checkCards(dir, name, checked)]
   if (asBoolean(flags['json'])) console.log(json(problems))
   else
     console.log(
