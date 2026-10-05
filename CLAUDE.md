@@ -41,6 +41,9 @@ changing anything inside a package, and follow it. This file is what holds every
   hand-drawn in the tool only where Lucide has nothing. A shared component joins `ui/` with
   the change that first moves a tool's control onto it. Layout, sizes and where each colour
   is used stay the tool's own.
+- **There is one pseudo-code notation, the one the kit's `pseudo` skill sets out**, coloured by
+  the kit's tokenizer and drawn in its mark. A tool that teaches pseudo-code installs that
+  skill beside its own and points to it, never restating the notation or adding another.
 - **`pnpm install:all` puts every tool's launcher on PATH at this checkout's latest
   commit**, and `pnpm install:<tool>` does the same for one; both run the root
   `scripts/install.sh`, which takes `--bin <dir>`. It only ever fast-forwards a clean

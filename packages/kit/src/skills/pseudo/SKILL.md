@@ -127,6 +127,9 @@ _what happens_.
 - A line with an indented body that is not a core keyword is a rules line, and its rules
   apply loosely to the whole block below.
 - Handlers belong to the block they are indented inside.
+- A loop is always `each x in xs`. `each` without `in`, as in `each retry`, is a handler.
+- `and`, `or`, `not` and `is` join a condition only in an `if`, `else if` or `while` head,
+  and `in` is a keyword only in a loop head; anywhere else they are plain words.
 - `{…}` is a step the author chose not to spell out. Read it as a summary, and go to the
   code it stands for when the detail matters.
 - A call names something real. When the block sits beside code, that is where to find it.
