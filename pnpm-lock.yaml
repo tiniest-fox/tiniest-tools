@@ -291,6 +291,15 @@ importers:
       playwright:
         specifier: 'catalog:'
         version: 1.62.1
+      remark-gfm:
+        specifier: 'catalog:'
+        version: 4.0.1
+      remark-parse:
+        specifier: 'catalog:'
+        version: 11.0.0
+      unified:
+        specifier: 'catalog:'
+        version: 11.0.5
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -343,9 +352,6 @@ importers:
       react-markdown:
         specifier: 'catalog:'
         version: 10.1.0(@types/react@19.3.0)(react@19.3.0)
-      remark-gfm:
-        specifier: 'catalog:'
-        version: 4.0.1
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.3

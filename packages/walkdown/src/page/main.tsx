@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { EMBED_ID, EMBED_SEALED, type Embedded, readEmbedded } from '../record/embed.ts'
 import { buildView } from '../view/model.ts'
 import { SyntaxRuns, TextRuns } from './code.tsx'
+import { FenceColour } from './markdown.tsx'
 import { MARK } from './mark.ts'
 import { WalkdownPage } from './page.tsx'
 
@@ -23,15 +24,17 @@ function mount(root: HTMLElement, embedded: Embedded): void {
   createRoot(root).render(
     <SyntaxRuns value={embedded.syntax ?? {}}>
       <TextRuns value={embedded.texts ?? {}}>
-        <WalkdownPage
-          view={buildView(
-            embedded.record,
-            embedded.hunks,
-            embedded.payloads,
-            embedded.files,
-            embedded,
-          )}
-        />
+        <FenceColour value={embedded.fences ?? {}}>
+          <WalkdownPage
+            view={buildView(
+              embedded.record,
+              embedded.hunks,
+              embedded.payloads,
+              embedded.files,
+              embedded,
+            )}
+          />
+        </FenceColour>
       </TextRuns>
     </SyntaxRuns>,
   )

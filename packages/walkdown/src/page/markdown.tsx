@@ -1,13 +1,16 @@
-import { createContext, use } from 'react'
+import { createContext, Fragment, use } from 'react'
 import type { ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import type { Components, ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { PseudoMark } from '@tiniestfox/kit/ui/marks'
+import { fenceRunsOf, type FenceRuns } from '@tiniestfox/kit/ui/syntax'
 import { claimOf } from '../record/refs.ts'
 import type { RefTarget } from '../view/model.ts'
 import { BlockContext, ClaimRef, OutsideLink } from './link.tsx'
 import { CODE, Rich } from './rich.tsx'
 import { textOf } from './source.ts'
+import { coloured } from './syntax.tsx'
 import { CodeTerm, Marked, Unmarked } from './terms.tsx'
 
 /*
@@ -20,7 +23,9 @@ import { CodeTerm, Marked, Unmarked } from './terms.tsx'
  * Each element is mapped to the page's tokens, since the theme clears every default a
  * browser stylesheet would otherwise lean on. An element that holds text marks the glossary's
  * terms in it (`terms.tsx`); a link's words are not marked, since the link is what a click
- * there does, and a fence's code never is.
+ * there does, and a fence's code never is. A fence with a language draws in the colour
+ * `build` worked out for it (`fenceSyntaxOf`), and a ```` ```pseudo ```` fence inside the
+ * kit's pseudo mark, so it is never read as code that runs.
  */
 
 /*
@@ -92,6 +97,31 @@ function Anchor({ href, children }: { href: string | undefined; children: ReactN
   )
 }
 
+/**
+ * The syntax colour `build` worked out for every fence in the record's markdown, by the kit's
+ * `fenceKey`. Empty where the page was built before it, and its fences draw in ink.
+ */
+export const FenceColour = createContext<FenceRuns>({})
+
+/**
+ * A fence's code in its colours, line by line. react-markdown hands it over with the newline
+ * that closes its last line, which is not a line of its own.
+ */
+function FenceCode({ className, text }: { className: string; text: string }) {
+  const runs = fenceRunsOf(use(FenceColour), className, text)
+  const lines = (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n')
+  return (
+    <code className={`${CODE} ${className}`}>
+      {lines.map((line, i) => (
+        <Fragment key={i}>
+          {i > 0 && '\n'}
+          {coloured(line, runs?.[i], 0)}
+        </Fragment>
+      ))}
+    </code>
+  )
+}
+
 type Element = NonNullable<ExtraProps['node']>
 type ElementContent = Element['children'][number]
 
@@ -142,6 +172,16 @@ function List({
   ) : (
     <ul className="flex list-[square] flex-col gap-1 pl-4">{children}</ul>
   )
+}
+
+const PRE =
+  'overflow-x-auto px-3 py-2 font-mono text-code [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-ink'
+
+/** A `pre` whose code is a ```` ```pseudo ```` fence. */
+function isPseudo(pre: Element): boolean {
+  const code = pre.children.find((c) => c.type === 'element')
+  const names = code?.type === 'element' ? code.properties['className'] : undefined
+  return Array.isArray(names) && names.includes('language-pseudo')
 }
 
 const COMPONENTS: Components = {
@@ -208,17 +248,30 @@ const COMPONENTS: Components = {
       {children}
     </blockquote>
   ),
-  code: ({ children }) => (
-    <CodeTerm text={typeof children === 'string' ? children : ''}>
-      <code className={CODE}>{children}</code>
-    </CodeTerm>
-  ),
+  // Only a fence's code has a class, the `language-<lang>` its info string gives it.
+  code: ({ className, children }) =>
+    className !== undefined && typeof children === 'string' ? (
+      <FenceCode className={className} text={children} />
+    ) : (
+      <CodeTerm text={typeof children === 'string' ? children : ''}>
+        <code className={CODE}>{children}</code>
+      </CodeTerm>
+    ),
   // A fence's code keeps the source's lines and scrolls inside its own box, never the page.
-  pre: ({ children }) => (
-    <pre className="overflow-x-auto border border-rule bg-raised px-3 py-2 font-mono text-code [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-ink">
-      <Unmarked>{children}</Unmarked>
-    </pre>
-  ),
+  // Pseudo-code sits on the ground in the dashed mark instead of on `raised` in a ruled box,
+  // as a sketch does.
+  pre: ({ node, children }) =>
+    node !== undefined && isPseudo(node) ? (
+      <PseudoMark>
+        <pre className={`${PRE} bg-ground`}>
+          <Unmarked>{children}</Unmarked>
+        </pre>
+      </PseudoMark>
+    ) : (
+      <pre className={`${PRE} border border-rule bg-raised`}>
+        <Unmarked>{children}</Unmarked>
+      </pre>
+    ),
   hr: () => <hr className="border-rule" />,
   // A table in a body draws as a `table` figure does, since a reader cannot tell which one
   // the author wrote.

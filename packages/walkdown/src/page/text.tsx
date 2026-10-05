@@ -4,7 +4,9 @@ import { parseHunkRef } from '../record/walk.ts'
 import type { TextRow } from '../record/texts.ts'
 import type { BodyBlock, TextBlock } from '../view/model.ts'
 import type { DrawLines, Lit } from '@tiniestfox/kit/ui/annotated'
-import { Annotated, coloured, TextRuns } from './code.tsx'
+import { PseudoMark } from '@tiniestfox/kit/ui/marks'
+import { Annotated, TextRuns } from './code.tsx'
+import { coloured } from './syntax.tsx'
 import { hang } from './figure.tsx'
 import { PickButtons } from './lens.tsx'
 import { Boxed, boxed } from './link.tsx'
@@ -22,8 +24,11 @@ import type { OpenPage } from './row.tsx'
  *
  * A case figure is the flow's lens strip over stacked annotated texts (`.atelier/2026-10/
  * case-figure/2026-10-01-final/lens-strip.tsx`), with no outcome drawn. A sketch is the same
- * annotated text in a dashed box, set to the textbook convention (`.atelier/2026-10/
- * sketch-block/2026-10-01-final/textbook-keywords.tsx`), each claim with its code's links.
+ * annotated text in the kit's pseudo mark, coloured as every pseudo-code block is (the
+ * `pseudo` skill's notation, through the kit's tokenizer), each claim with its code's links.
+ * It replaced the textbook convention the sketch round set (`.atelier/2026-10/sketch-block/
+ * 2026-10-01-final/textbook-keywords.tsx`); a sketch written to that still draws, in what
+ * colour the tokenizer finds in it.
  */
 
 const TINT: Readonly<Record<TextRow['kind'], string>> = {
@@ -40,49 +45,6 @@ const SIGN: Readonly<Record<TextRow['kind'], string>> = { context: '', added: '+
 
 const SRC_LABEL = { captured: 'As written', derived: 'Derived' } as const
 
-/*
- * The textbook convention, as the sketch round set it: these keywords bold, a name called
- * with arguments italic, `←` muted, and a backticked identifier as inline code. Nothing is
- * coloured but the inline code, so a sketch is never mistaken for highlighted code.
- */
-const KEYWORDS = /\b(?:for each|in|if|then|else|repeat|until|while|return|on|raise)\b/
-const PSEUDO = new RegExp(`${KEYWORDS.source}|[A-Za-z_][\\w.]*(?=\\()|←`, 'g')
-const KEYWORD = new RegExp(`^${KEYWORDS.source}$`)
-
-/** One piece of a sketch's line, by what it matched: `←`, a keyword, or a called name. */
-function Piece({ word }: { word: string }) {
-  if (word === '←') return <span className="text-muted">{word}</span>
-  if (KEYWORD.test(word)) {
-    return (
-      <b data-keyword className="font-semibold">
-        {word}
-      </b>
-    )
-  }
-  return <i>{word}</i>
-}
-
-function Pseudo({ text }: { text: string }) {
-  return text.split(/(`[^`]+`)/).map((part, i) => {
-    if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) {
-      return (
-        <code key={i} className="bg-code-tint px-0.5 text-code-ink">
-          {part.slice(1, -1)}
-        </code>
-      )
-    }
-    const out: ReactNode[] = []
-    let last = 0
-    for (const m of part.matchAll(PSEUDO)) {
-      if (m.index > last) out.push(part.slice(last, m.index))
-      out.push(<Piece key={m.index} word={m[0]} />)
-      last = m.index + m[0].length
-    }
-    if (last < part.length) out.push(part.slice(last))
-    return <Fragment key={i}>{out}</Fragment>
-  })
-}
-
 /** How many lines a diff adds and removes, which its head counts as the code block's switch does. */
 function Counts({ rows }: { rows: readonly TextRow[] }) {
   const added = rows.filter((r) => r.kind === 'added').length
@@ -97,7 +59,7 @@ function Counts({ rows }: { rows: readonly TextRow[] }) {
 /**
  * A text's box: its head, then its lines. `lit` lights a range on `raised` and fades the
  * rest by `dim`; `gaps` opens room before a line so a claim beside it sits level. A sketch
- * is framed dashed in muted, the page's only dashed edge, and set to the textbook convention.
+ * is framed by the kit's pseudo mark, the page's only dashed edge, instead of a ruled box.
  */
 function TextBox({
   block,
@@ -123,10 +85,10 @@ function TextBox({
       ? runs[block.text.before ?? '']?.[r.before ?? -1]
       : runs[block.text.after]?.[r.after ?? -1]
   const on = (n: number) => lit !== null && n >= lit.from && n <= lit.to
-  return (
+  const box = (
     <div
       data-text={sketch ? 'sketch' : diff ? 'diff' : 'text'}
-      className={`min-w-0 bg-ground ${sketch ? 'border-[1.5px] border-dashed border-muted' : 'border border-rule-strong'}`}
+      className={`min-w-0 bg-ground ${sketch ? '' : 'border border-rule-strong'}`}
     >
       <div className="flex items-baseline gap-2 border-b border-rule px-3 py-1.5">
         <span className="shrink-0 font-mono text-label text-muted uppercase">{label}</span>
@@ -158,13 +120,7 @@ function TextBox({
                   className="min-h-[1lh] min-w-0 pr-2.5 break-words whitespace-pre-wrap text-ink [overflow-wrap:anywhere]"
                   style={hang(r.text, diff ? '0rem' : '0.75rem')}
                 >
-                  {r.text === '' ? (
-                    ' '
-                  ) : sketch ? (
-                    <Pseudo text={r.text} />
-                  ) : (
-                    coloured(r.text, runsOf(r), 0)
-                  )}
+                  {r.text === '' ? ' ' : coloured(r.text, runsOf(r), 0)}
                 </span>
               </div>
             </Fragment>
@@ -173,6 +129,7 @@ function TextBox({
       </div>
     </div>
   )
+  return sketch ? <PseudoMark>{box}</PseudoMark> : box
 }
 
 /** A text with its claims beside it, or alone when it has none. */

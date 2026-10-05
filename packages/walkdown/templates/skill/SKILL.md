@@ -84,12 +84,16 @@ what someone who had been hands-on would know.
 - **A sketch where the code is spread out.** When the change's code runs across files and
   the reader needs its shape before its lines, put a `sketch` in the top page's body, the
   one place it may go. Each group of its lines is a supporting claim of the top page with
-  `code`, so its row links to the real code it stands for. Write it to the textbook
-  convention, so it cannot be mistaken for real code: the keywords `for each`, `in`,
-  `if … then`, `else`, `repeat … until`, `while`, `return`, `on` and `raise`; `←` for
-  assignment; indentation for blocks; a name called with its arguments, `decide(results)`;
-  a real identifier in backticks; everything else plain words. Keep it to a screen. A
-  sketch that says as much as the code is the code again, and a snippet does that better.
+  `code`, so its row links to the real code it stands for. Write its `text` in the
+  notation the `pseudo` skill sets out, installed beside this one by `walkdown init`, and
+  read it before writing one: rules lines for concurrency and retries, handlers for what
+  fails, holes for what is not worth showing, and a call only for a name the code has, so a
+  reader can find it in the linked code. Keep it to a screen. A sketch that says as much
+  as the code is the code again, and a snippet does that better.
+- **Pseudo-code in prose is a ```` ```pseudo ```` fence.** Where a body needs a few lines
+  of how something works and no group needs a claim of its own, fence them as `pseudo` in
+  the markdown. The page draws them in the same colour and dashed mark as a sketch. The
+  sketch is still the one figure of the whole change's shape.
 - **Lists as lists.** Where a paragraph lists things, such as the surfaces a change
   touches or the cases a guard covers, write them as a bulleted list, one to a line. This
   holds in any markdown: a body, a claim's `line`, a caption, a table cell. `check` does
