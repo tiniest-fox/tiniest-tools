@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 
 /*
- * The small pieces a record is described with: a named field, an outcome pill, a tag. Drawn
+ * The small pieces a record is described with: a named field, an outcome pill, a tag, and the
+ * mark that says a block is pseudo-code. Drawn
  * as stillroom's Exhibits and Log rounds settled them (`.atelier/2026-10/stillroom-exhibits/`
  * and `stillroom-log/`, `2026-10-02-final`). Styled by `controls.css`.
  */
@@ -66,5 +67,20 @@ export function Tag({ title, children }: { title?: string; children: ReactNode }
     <span className="tf-tag" title={title}>
       {children}
     </span>
+  )
+}
+
+/**
+ * Pseudo-code's mark: its block inside a dashed edge with `pseudo` set in it, so it is never
+ * read as code that runs. The same in every tool; what it holds is the tool's.
+ */
+export function PseudoMark({ children }: { children: ReactNode }) {
+  return (
+    <div className="tf-pseudo" data-pseudo="">
+      <span className="tf-pseudo-label" aria-hidden="true">
+        pseudo
+      </span>
+      {children}
+    </div>
   )
 }

@@ -66,12 +66,18 @@ catalogs:
     remark-gfm:
       specifier: ^4.0.1
       version: 4.0.1
+    remark-parse:
+      specifier: ^11.0.0
+      version: 11.0.0
     tailwindcss:
       specifier: ^4.3.3
       version: 4.3.3
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
+    unified:
+      specifier: ^11.0.5
+      version: 11.0.5
     yaml:
       specifier: ^2.8.0
       version: 2.9.1
@@ -179,9 +185,18 @@ importers:
       react:
         specifier: 'catalog:'
         version: 19.3.0
+      remark-gfm:
+        specifier: 'catalog:'
+        version: 4.0.1
+      remark-parse:
+        specifier: 'catalog:'
+        version: 11.0.0
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+      unified:
+        specifier: 'catalog:'
+        version: 11.0.5
 
   packages/stillroom:
     dependencies:

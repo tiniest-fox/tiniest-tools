@@ -1,8 +1,9 @@
 /*
  * The shared controls' rules: the tab strip (`tabs.tsx`), the chip strip (`chips.tsx`), the
- * caption bar (`caption.tsx`), the tooltip (`tooltip.tsx`), the code view (`code.tsx`) and
- * syntax colour (`syntax.ts`), and the field, pill and tag (`marks.tsx`). A tool that draws
- * any of them loads this beside `base.css`, `fonts.css` and its theme.
+ * caption bar (`caption.tsx`), the tooltip (`tooltip.tsx`), the code view (`code.tsx`),
+ * syntax colour (`syntax.ts`), the field, pill, tag and pseudo mark (`marks.tsx`), and the
+ * annotated overlay (`annotated.tsx`). A tool that draws any of them loads this beside
+ * `base.css`, `fonts.css` and its theme.
  *
  * Values are as stillroom's take-tab rounds drew them (`.atelier/2026-10/stillroom-exhibits/`,
  * `stillroom-how/`, `stillroom-log/`, each `2026-10-02-final`). Colours come only from
@@ -302,6 +303,41 @@
   color: var(--tf-color-syntax-comment);
   font-style: italic;
 }
+/* Pseudo-code's own (`pseudo.ts`). A rule is set at mono's 500, its heaviest cut: a 600
+   would be a weight the browser smears out of the 500. */
+.tf-syn-rule {
+  color: var(--tf-color-syntax-rule);
+  font-weight: 500;
+}
+.tf-syn-hole {
+  color: var(--tf-color-syntax-hole);
+}
+
+/* ── the pseudo mark ─────────────────────────────────────────────────────────── */
+
+/*
+ * What says a block is pseudo-code and not code: the dashed muted edge walkdown's sketch
+ * was the first to draw, the only dashed edge either page has, and the fence's own word
+ * `pseudo` set in that edge, on whatever ground the block sits on (`--tf-pseudo-ground`).
+ */
+.tf-pseudo {
+  position: relative;
+  border: 1.5px dashed var(--tf-color-muted);
+}
+.tf-pseudo-label {
+  position: absolute;
+  top: -8px;
+  right: 10px;
+  padding: 0 4px;
+  font-family: var(--tf-font-mono);
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.04em;
+  color: var(--tf-color-muted);
+  background: var(--tf-pseudo-ground, var(--tf-color-ground));
+  pointer-events: none;
+  user-select: none;
+}
 
 /* ── the code view ───────────────────────────────────────────────────────────── */
 
@@ -561,4 +597,79 @@
   line-height: 16px;
   color: var(--tf-color-ink);
   white-space: nowrap;
+}
+
+/* ── the annotated overlay ───────────────────────────────────────────────────── */
+
+/*
+ * Lines with rows beside them (`annotated.tsx`), as walkdown's annotated snippet drew them
+ * (`.atelier/2026-09/annotated-code/2026-09-28-final/bracket-pin.tsx`). The placement is
+ * measured from what is drawn, so a size here moves the rows and their wires with it.
+ */
+.tf-annotated-side {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+}
+.tf-annotated-lines {
+  flex: none;
+}
+.tf-annotated-wires {
+  position: absolute;
+  top: 0;
+  overflow: visible;
+}
+.tf-annotated-wire {
+  fill: none;
+  stroke: var(--tf-color-rule-strong);
+  stroke-width: 1;
+}
+.tf-annotated-wire[data-on] {
+  stroke: var(--tf-color-ink);
+  stroke-width: 1.5;
+}
+.tf-annotated-rows {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 0;
+  align-self: stretch;
+}
+.tf-annotated-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tf-annotated-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tf-annotated-item {
+  border-left: 2px solid var(--tf-color-rule);
+}
+.tf-annotated-item[data-on] {
+  border-left-color: var(--tf-color-ink);
+}
+/* The button keeps the text's own line, and the tag inside it is set smaller, so the row
+   under it starts where the text's line box ends rather than the tag's. */
+.tf-annotated-range {
+  appearance: none;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  padding: 4px 0 0 12px;
+}
+.tf-annotated-tag {
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--tf-color-muted);
+}
+.tf-annotated-item[data-on] .tf-annotated-tag {
+  color: var(--tf-color-ink);
 }

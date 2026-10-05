@@ -5,6 +5,7 @@ import { createHighlighterCoreSync } from '@shikijs/core'
 import { createJavaScriptRegexEngine } from '@shikijs/engine-javascript'
 import { languageAliasNames, languageNames } from '@shikijs/langs'
 import githubLight from '@shikijs/themes/github-light-default'
+import { PSEUDO, pseudoRuns } from './pseudo.ts'
 import { SYNTAX_HUES, type Runs, type SyntaxHue } from './syntax.ts'
 
 /*
@@ -39,8 +40,8 @@ const THEME = 'github-light-default'
 const require = createRequire(import.meta.url)
 const KNOWN = new Set<string>([...languageNames, ...languageAliasNames])
 
-/** Whether shiki has a grammar by this name or alias. */
-export const isLanguage = (name: string): boolean => KNOWN.has(name)
+/** Whether shiki has a grammar by this name or alias, or it names pseudo-code (`pseudo.ts`). */
+export const isLanguage = (name: string): boolean => name === PSEUDO || KNOWN.has(name)
 
 /**
  * The grammar a file is written in, by its extension or, for `Dockerfile` and the like, its
@@ -49,7 +50,7 @@ export const isLanguage = (name: string): boolean => KNOWN.has(name)
 export function languageOf(file: string): string | null {
   const base = path.basename(file).toLowerCase()
   const ext = path.extname(base).slice(1)
-  if (ext !== '' && KNOWN.has(ext)) return ext
+  if (ext !== '' && isLanguage(ext)) return ext
   return KNOWN.has(base) ? base : null
 }
 
@@ -110,10 +111,11 @@ function runsOf(tokens: readonly { content: string; color?: string }[]): number[
 
 /**
  * The runs of each line of `text`, split on `\n`, in the grammar `lang` names (a shiki name
- * or alias, as `languageOf` gives one). The text is highlighted whole, so a string or comment
- * open across lines stays one. Null when shiki has no such grammar.
+ * or alias, as `languageOf` gives one, or `pseudo`). The text is highlighted whole, so a
+ * string or comment open across lines stays one. Null when shiki has no such grammar.
  */
 export function highlight(text: string, lang: string): Runs[] | null {
+  if (lang === PSEUDO) return pseudoRuns(text)
   const got = load(lang)
   if (got === null) return null
   const lines = got.hl.codeToTokensBase(text, { lang: got.name, theme: THEME })

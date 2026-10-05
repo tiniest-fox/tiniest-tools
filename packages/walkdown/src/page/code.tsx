@@ -1,14 +1,6 @@
-import type { ReactNode, RefObject } from 'react'
-import {
-  createContext,
-  Fragment,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import type { ReactNode } from 'react'
+import { createContext, Fragment, useContext, useState } from 'react'
+import { Annotated as Overlay, type DrawLines, type Lit } from '@tiniestfox/kit/ui/annotated'
 import { spansOf, type Runs, type SyntaxHue } from '@tiniestfox/kit/ui/syntax'
 import type { Syntax } from '../record/embed.ts'
 import { parseHunkRef } from '../record/walk.ts'
@@ -31,29 +23,6 @@ import { ClaimRow } from './row.tsx'
  */
 
 type CodeView = 'code' | 'diff'
-
-/**
- * The width an element actually gets: the column beside the outline, not the window,
- * decides whether a flow or an annotated snippet is drawn for a phone.
- */
-export function useWidth(ref: RefObject<HTMLElement | null>): number {
-  const [w, setW] = useState(0)
-  useEffect(() => {
-    const el = ref.current
-    if (el === null) return undefined
-    const ro = new ResizeObserver(() => setW(el.clientWidth))
-    ro.observe(el)
-    setW(el.clientWidth)
-    return () => ro.disconnect()
-  }, [ref])
-  return w
-}
-
-/** A range of a hunk's printed lines, or a text's drawn lines, to set off, the rest dimmed. */
-export interface Lit {
-  readonly from: number
-  readonly to: number
-}
 
 /** The runs a view draws: `code` leaves removed lines out, and a run left empty goes with its gap. */
 const shownRuns = (h: FoldedHunk, view: CodeView): HunkLine[][] =>
@@ -96,6 +65,8 @@ const HUE: Readonly<Record<SyntaxHue, string>> = {
   name: 'text-syntax-name',
   call: 'text-syntax-call',
   comment: 'text-syntax-comment italic',
+  rule: 'text-syntax-rule font-medium',
+  hole: 'text-syntax-hole',
 }
 
 /**
@@ -352,363 +323,36 @@ export function StationLines({ code, reading }: { code: StepCode | null; reading
   )
 }
 
-/** The code's or text's width beside its annotations, and the gutter its connectors cross. */
-const CODE_W = 560
-const GUTTER = 24
-/** Narrower than this, the annotations stack under the code. */
-const SIDE_BY_SIDE = CODE_W + 44 + 300
-/** How far the first row may rise over the block's top, rather than open a gap under its head. */
-const RISE = 16
-/** The room between one row's foot and the next row's top. */
-const ROW_GAP = 8
-/** How far the lines a pointed row does not name fade, as the bracket round dialled it. */
-const SIDE_DIM = 0.6
-
-function RangeTag({ annotation, on }: { annotation: Annotation; on: boolean }) {
-  return (
-    <span data-range className={`font-mono text-tag ${on ? 'text-ink' : 'text-muted'}`}>
-      {annotation.tag ?? `lines ${annotation.from}–${annotation.to}`}
-    </span>
-  )
-}
-
-/**
- * The row the reader is pointing at, which lights its lines. A wheel or trackpad scroll
- * carries rows under a pointer that rests over the column, and the browser fires
- * `mouseenter`, and in Chrome a `pointermove`, as each passes, so taking those as pointing
- * would flicker the code's lines from row to row as the page scrolls. A move counts only
- * when the pointer's place in the window differs from the last move anywhere on the page
- * (none seen yet counts as no move), and a scroll of the window clears it.
- */
-function usePointed(): {
-  pointed: number | null
-  point: (i: number, x: number, y: number) => void
-  leave: () => void
-} {
-  const [pointed, setPointed] = useState<number | null>(null)
-  // Kept by the window, which hears a move after the row has, so a row reads the one before.
-  const at = useRef<{ x: number; y: number } | null>(null)
-  useEffect(() => {
-    const scrolled = () => setPointed(null)
-    const moved = (e: PointerEvent) => {
-      at.current = { x: e.clientX, y: e.clientY }
-    }
-    window.addEventListener('scroll', scrolled)
-    window.addEventListener('pointermove', moved)
-    return () => {
-      window.removeEventListener('scroll', scrolled)
-      window.removeEventListener('pointermove', moved)
-    }
-  }, [])
-  return {
-    pointed,
-    point: (i, x, y) => {
-      const was = at.current
-      if (was === null || (was.x === x && was.y === y)) return
-      setPointed(i)
-    },
-    leave: () => setPointed(null),
-  }
-}
-
-/** A shown line's top and foot inside the snippet, with the gaps opened above it taken out. */
-interface Span {
-  readonly top: number
-  readonly foot: number
-}
-
-/** What the layout is worked out from: none of it moves when a gap opens. */
-interface Measured {
-  /** Each shown line by its place in the hunk, in the order drawn. */
-  readonly lines: ReadonlyMap<number, Span>
-  /** Each row's height, and where its title's first line is centred below its top. */
-  readonly rows: readonly { readonly h: number; readonly title: number }[]
-}
-
-const sameMeasure = (a: Measured | null, b: Measured): boolean =>
-  a !== null &&
-  a.lines.size === b.lines.size &&
-  [...b.lines].every(
-    ([at, l]) => a.lines.get(at)?.top === l.top && a.lines.get(at)?.foot === l.foot,
-  ) &&
-  a.rows.length === b.rows.length &&
-  b.rows.every((r, i) => a.rows[i]?.h === r.h && a.rows[i]?.title === r.title)
-
-/**
- * Reads the lines and rows as drawn. A line's place is taken less every gap drawn above it,
- * so what is read does not depend on the gaps it is used to open, and the layout settles in
- * one pass. Rounded, or a fraction of a pixel would open a gap that moves the next reading.
- */
-function measure(box: HTMLElement, rows: readonly (HTMLElement | null)[]): Measured {
-  const top = box.getBoundingClientRect().top
-  const lines = new Map<number, Span>()
-  let opened = 0
-  for (const el of box.querySelectorAll<HTMLElement>('[data-gap], [data-line]')) {
-    const r = el.getBoundingClientRect()
-    if (el.hasAttribute('data-gap')) {
-      opened += r.height
-      continue
-    }
-    lines.set(Number(el.getAttribute('data-line')), {
-      top: Math.round(r.top - top - opened),
-      foot: Math.round(r.bottom - top - opened),
-    })
-  }
-  return {
-    lines,
-    rows: rows.map((el) => {
-      if (el === null) return { h: 0, title: 0 }
-      const r = el.getBoundingClientRect()
-      const t = el.querySelector('[data-title]')?.getClientRects()[0]
-      return {
-        h: Math.round(r.height),
-        title: t === undefined ? 0 : Math.round(t.top + t.height / 2 - r.top),
-      }
-    }),
-  }
-}
-
-/** Where each row sits, the gaps the code opens so it can, and each row's connector. */
-interface Placed {
-  readonly tops: readonly number[]
-  readonly gaps: ReadonlyMap<number, number>
-  readonly wires: readonly ({
-    readonly a: number
-    readonly b: number
-    readonly y: number
-    readonly one: boolean
-  } | null)[]
-  readonly foot: number
-}
-
-/**
- * Each row's title level with the first line of its range. A row that would sit over the
- * one above it is pushed down, and the code opens a gap of the same height before that line,
- * so everything under it moves with the row and no row drifts from its lines. Only the first
- * may rise over the block's top, by `RISE`. The view model hands the annotations over in the
- * order of their lines, so a range can only start on the first line of one already placed, never
- * above it. Such a range cannot be caught up by a gap: one opened before its line would move
- * that earlier range's lines down and leave its row over blank code. So its row drifts under the
- * one above, opening no gap, and its connector slopes inside its bracket instead. A gap
- * therefore only ever opens below every first line already placed.
- */
-function place(annotations: readonly Annotation[], m: Measured | null): Placed {
-  const shown = [...(m?.lines ?? new Map<number, Span>())]
-  const gaps = new Map<number, number>()
-  // The gaps opened so far, and the lowest natural top of any placed range's first line,
-  // whether or not a gap opened for it: a row that is level without one still has lines a
-  // later gap above them would move.
-  let extra = 0
-  let lowest = Number.NEGATIVE_INFINITY
-  let floor = -RISE
-  const tops = annotations.map((n, i) => {
-    const row = m?.rows[i] ?? { h: 0, title: 0 }
-    const first = shown.find(([at]) => at >= n.from && at <= n.to)
-    if (first === undefined || first[1].top <= lowest) {
-      const t = Math.max(floor, 0)
-      floor = t + row.h + ROW_GAP
-      return t
-    }
-    const [at, line] = first
-    const want = line.top + extra + (line.foot - line.top) / 2 - row.title
-    const t = Math.max(floor, want)
-    if (t > want) {
-      gaps.set(at, (gaps.get(at) ?? 0) + t - want)
-      extra += t - want
-    }
-    lowest = line.top
-    floor = t + row.h + ROW_GAP
-    return t
-  })
-  const drawn = (natural: number) =>
-    natural +
-    [...gaps].reduce((s, [at, g]) => s + ((m?.lines.get(at)?.top ?? 0) <= natural ? g : 0), 0)
-  const wires = annotations.map((n, i) => {
-    const on = shown.filter(([at]) => at >= n.from && at <= n.to).map(([, l]) => l)
-    const f = on.at(0)
-    const l = on.at(-1)
-    if (f === undefined || l === undefined) return null
-    const a = drawn(f.top)
-    const b = drawn(l.top) + (l.foot - l.top)
-    const to = (tops[i] ?? 0) + (m?.rows[i]?.title ?? 0)
-    return { a, b, y: Math.min(Math.max(to, a + 3), b - 3), one: on.length === 1 }
-  })
-  return { tops, gaps, wires, foot: floor - ROW_GAP }
-}
-
-/**
- * One row's connector across the gutter. A range of two or more lines is bracketed in the
- * gutter's first half, its spine at the middle, and a level line runs from the spine to the
- * row across the second half; a one-line range has nothing to span, so its line crosses the
- * whole gutter. The line meets the row's title because the title is level with the range.
- */
-function wirePath(w: { a: number; b: number; y: number; one: boolean }): string {
-  const half = GUTTER / 2
-  if (w.one) return `M1,${w.y} H${GUTTER}`
-  return `M1,${w.a + 3} H${half} V${w.b - 3} H1 M${half},${w.y} H${GUTTER}`
-}
-
-/**
- * What an annotated figure draws on its left: its lines, the range a pointed row names
- * lit and the rest faded by `dim`, and side by side, opened by `gaps` so each row sits level.
- * The lines carry `data-line` with their place, and a gap `data-gap`, which is what the
- * layout measures.
- */
-export type DrawLines = (p: {
-  readonly lit: Lit | null
-  readonly dim: number
-  readonly gaps: ReadonlyMap<number, number> | undefined
-}) => ReactNode
-
-interface AnnotatedProps {
-  readonly draw: DrawLines
-  readonly annotations: readonly Annotation[]
-  readonly current: string | null
-  readonly onOpen: OpenPage
-  /** Drawn under an annotation's row: a sketch's links to its code. */
-  readonly under?: ((i: number) => ReactNode) | undefined
-}
-
-/**
- * The code on the left, scrolling with the page, and each annotation's claim row beside it
- * with its title level with its range's first line, tied to it by a bracket and a line
- * (`.atelier/2026-09/annotated-code/2026-09-28-final/bracket-pin.tsx`). Rows are taller than
- * the lines they explain, so the code opens blank gaps between its lines to keep each row
- * level (`place`). Pointing at a row lights its lines, until the pointer leaves it or the
- * page scrolls (`usePointed`).
- *
- * The code was pinned for a while, with the row at the reading line lighting its lines, so
- * that rows pushed ever further below their lines stayed tied to them. Opening gaps in the
- * code keeps every row level instead, and the person picked that over pinning.
- */
-function SideBySide({ draw, annotations, current, onOpen, under }: AnnotatedProps) {
-  const { pointed, point, leave } = usePointed()
-  const litNote = pointed === null ? null : (annotations[pointed] ?? null)
-  const box = useRef<HTMLDivElement>(null)
-  const rows = useRef<(HTMLDivElement | null)[]>([])
-  const [m, setM] = useState<Measured | null>(null)
-  const read = useCallback(() => {
-    const el = box.current
-    if (el === null) return
-    const next = measure(el, rows.current.slice(0, annotations.length))
-    // Only a change sets state, or reading after every render would never settle.
-    setM((was) => (sameMeasure(was, next) ? was : next))
-  }, [annotations.length])
-  // After every render, for the view's switch, and on any resize: a leaf opening in place,
-  // a typeface arriving, the column narrowing.
-  useLayoutEffect(read)
-  useEffect(() => {
-    const el = box.current
-    if (el === null) return undefined
-    const ro = new ResizeObserver(read)
-    ro.observe(el)
-    for (const r of rows.current) if (r !== null) ro.observe(r)
-    return () => ro.disconnect()
-  }, [read])
-  const { tops, gaps, wires, foot } = place(annotations, m)
-  return (
-    <div
-      ref={box}
-      data-annotated
-      className="relative flex items-start"
-      style={{ minHeight: Math.max(foot, 0) }}
-    >
-      <div className="shrink-0" style={{ width: CODE_W }}>
-        {draw({ lit: litNote, dim: SIDE_DIM, gaps })}
-      </div>
-      <svg
-        className="absolute top-0 overflow-visible"
-        style={{ left: CODE_W }}
-        width={GUTTER}
-        height={Math.max(foot, 1)}
-        aria-hidden="true"
-      >
-        {wires.map((w, i) =>
-          w === null ? null : (
-            <path
-              key={i}
-              data-connector={annotations[i]?.row.id}
-              d={wirePath(w)}
-              fill="none"
-              className={pointed === i ? 'stroke-ink' : 'stroke-rule-strong'}
-              strokeWidth={pointed === i ? 1.5 : 1}
-            />
-          ),
-        )}
-      </svg>
-      <div className="relative min-w-0 flex-1 self-stretch" style={{ marginLeft: GUTTER }}>
-        {annotations.map((n, i) => (
-          <div
-            key={n.row.id}
-            ref={(el) => {
-              rows.current[i] = el
-            }}
-            data-annotation={n.row.id}
-            data-lit={pointed === i ? '' : undefined}
-            onPointerMove={(e) => point(i, e.clientX, e.clientY)}
-            onPointerLeave={leave}
-            className="absolute right-0 left-0 flex flex-col"
-            style={{ top: tops[i] ?? 0 }}
-          >
-            <div className="flex">
-              <ClaimRow row={n.row} current={n.row.id === current} onOpen={onOpen} rule={false} />
-            </div>
-            {under?.(i)}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/**
- * Where there is no room beside the code, as on a phone: the rows stack under it, each
- * with its range tag, which a tap lights its lines by. A tap on the row opens it.
- */
-function Stacked({ draw, annotations, current, onOpen, under }: AnnotatedProps) {
-  const [lit, setLit] = useState<number | null>(null)
-  const litNote = lit === null ? null : (annotations[lit] ?? null)
-  return (
-    <div data-annotated>
-      {draw({ lit: litNote, dim: DIM, gaps: undefined })}
-      <div className="mt-3 flex flex-col gap-2">
-        {annotations.map((n, i) => (
-          <div
-            key={n.row.id}
-            data-annotation={n.row.id}
-            className={`border-l-2 ${lit === i ? 'border-ink' : 'border-rule'}`}
-          >
-            <button
-              type="button"
-              aria-pressed={lit === i}
-              onClick={() => setLit(lit === i ? null : i)}
-              className="cursor-pointer pt-1 pl-3"
-            >
-              <RangeTag annotation={n} on={lit === i} />
-            </button>
-            <div className="flex">
-              <ClaimRow row={n.row} current={n.row.id === current} onOpen={onOpen} rule={false} />
-            </div>
-            {under?.(i)}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 /**
  * Lines with claims beside them, as the annotated snippet lays them out, whatever the lines
- * are: code, a quoted text, a sketch. Side by side where there is room, the rows stacked
- * under the lines where there is not, as on a phone.
+ * are: code, a quoted text, a sketch. The layout is the kit's overlay; walkdown's rows are
+ * the annotations' claim rows.
  */
-export function Annotated(props: AnnotatedProps) {
-  const box = useRef<HTMLDivElement>(null)
-  const w = useWidth(box)
+export function Annotated({
+  draw,
+  annotations,
+  current,
+  onOpen,
+  under,
+}: {
+  draw: DrawLines
+  annotations: readonly Annotation[]
+  current: string | null
+  onOpen: OpenPage
+  /** Drawn under an annotation's row: a sketch's links to its code. */
+  under?: ((i: number) => ReactNode) | undefined
+}) {
   return (
-    <div ref={box}>
-      {w === 0 ? null : w < SIDE_BY_SIDE ? <Stacked {...props} /> : <SideBySide {...props} />}
-    </div>
+    <Overlay
+      draw={draw}
+      notes={annotations.map((a) => ({ ...a, id: a.row.id }))}
+      row={(n) => (
+        <div className="flex">
+          <ClaimRow row={n.row} current={n.row.id === current} onOpen={onOpen} rule={false} />
+        </div>
+      )}
+      under={under}
+    />
   )
 }
 

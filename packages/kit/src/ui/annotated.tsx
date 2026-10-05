@@ -1,0 +1,397 @@
+import type { ReactNode, RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+
+/*
+ * Lines with rows beside them, each row's title level with the first of its lines and tied to
+ * them by a bracket and a wire, as walkdown's annotated snippet drew them
+ * (`.atelier/2026-09/annotated-code/2026-09-28-final/bracket-pin.tsx`). Whatever the lines
+ * are, code, a quoted text, a sketch, pseudo-code over its source, and whatever the rows
+ * are: the tool draws both, and this lays them out. walkdown's rows are claims; stillroom's
+ * are a file's ranges. Styled by `controls.css`.
+ *
+ * Moved here from walkdown unchanged but for its styling, so both tools' overlays behave
+ * alike. The layout measures what is drawn, so the lines and rows decide the sizes, and a
+ * size changed here moves the wires.
+ */
+
+/**
+ * The width an element actually gets: the column it is drawn in, not the window, decides
+ * whether the rows sit beside the lines or under them.
+ */
+export function useWidth(ref: RefObject<HTMLElement | null>): number {
+  const [w, setW] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (el === null) return undefined
+    const ro = new ResizeObserver(() => setW(el.clientWidth))
+    ro.observe(el)
+    setW(el.clientWidth)
+    return () => ro.disconnect()
+  }, [ref])
+  return w
+}
+
+/** A range of the drawn lines to set off, the rest dimmed. */
+export interface Lit {
+  readonly from: number
+  readonly to: number
+}
+
+/** One row's place among the lines, by the numbers the lines carry in `data-line`. */
+export interface Note extends Lit {
+  /** Unique among the notes: the row's key, and its `data-annotation`. */
+  readonly id: string
+  /** What the row is tagged with where it stacks under the lines; `lines 3–5` without one. */
+  readonly tag: string | null
+}
+
+/**
+ * What draws the lines: the range a pointed row names `lit` and the rest faded by `dim`, and
+ * side by side, opened by `gaps` so each row sits level. The lines carry `data-line` with
+ * their place, and a gap `data-gap`, which is what the layout measures.
+ */
+export type DrawLines = (p: {
+  readonly lit: Lit | null
+  readonly dim: number
+  readonly gaps: ReadonlyMap<number, number> | undefined
+}) => ReactNode
+
+export interface AnnotatedProps<N extends Note> {
+  readonly draw: DrawLines
+  readonly notes: readonly N[]
+  /**
+   * A note's row. Its title carries `data-title`, which the wire meets and which is held
+   * level with the note's first line; a row without one is held by its top.
+   */
+  readonly row: (note: N, i: number) => ReactNode
+  /** Drawn under a note's row: a sketch's links to its code. */
+  readonly under?: ((i: number) => ReactNode) | undefined
+}
+
+/** The lines' width beside their rows, and the gutter the wires cross. */
+const LINES_W = 560
+const GUTTER = 24
+/** Narrower than this, the rows stack under the lines. */
+const SIDE_BY_SIDE = LINES_W + 44 + 300
+/** How far the first row may rise over the block's top, rather than open a gap under its head. */
+const RISE = 16
+/** The room between one row's foot and the next row's top. */
+const ROW_GAP = 8
+/** How far the lines a pointed row does not name fade, as the bracket round dialled it. */
+const SIDE_DIM = 0.6
+/** How far they fade where the rows stack, as the code-forms round drew a lit range. */
+const STACK_DIM = 0.4
+
+/**
+ * The row the reader is pointing at, which lights its lines. A wheel or trackpad scroll
+ * carries rows under a pointer that rests over the column, and the browser fires
+ * `mouseenter`, and in Chrome a `pointermove`, as each passes, so taking those as pointing
+ * would flicker the lines from row to row as the page scrolls. A move counts only when the
+ * pointer's place in the window differs from the last move anywhere on the page (none seen
+ * yet counts as no move), and a scroll of the window clears it.
+ */
+function usePointed(): {
+  pointed: number | null
+  point: (i: number, x: number, y: number) => void
+  leave: () => void
+} {
+  const [pointed, setPointed] = useState<number | null>(null)
+  // Kept by the window, which hears a move after the row has, so a row reads the one before.
+  const at = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => {
+    const scrolled = () => setPointed(null)
+    const moved = (e: PointerEvent) => {
+      at.current = { x: e.clientX, y: e.clientY }
+    }
+    window.addEventListener('scroll', scrolled)
+    window.addEventListener('pointermove', moved)
+    return () => {
+      window.removeEventListener('scroll', scrolled)
+      window.removeEventListener('pointermove', moved)
+    }
+  }, [])
+  return {
+    pointed,
+    point: (i, x, y) => {
+      const was = at.current
+      if (was === null || (was.x === x && was.y === y)) return
+      setPointed(i)
+    },
+    leave: () => setPointed(null),
+  }
+}
+
+/** A drawn line's top and foot inside the block, with the gaps opened above it taken out. */
+interface Span {
+  readonly top: number
+  readonly foot: number
+}
+
+/** What the layout is worked out from: none of it moves when a gap opens. */
+interface Measured {
+  /** Each drawn line by its place, in the order drawn. */
+  readonly lines: ReadonlyMap<number, Span>
+  /** Each row's height, and where its title's first line is centred below its top. */
+  readonly rows: readonly { readonly h: number; readonly title: number }[]
+}
+
+const sameMeasure = (a: Measured | null, b: Measured): boolean =>
+  a !== null &&
+  a.lines.size === b.lines.size &&
+  [...b.lines].every(
+    ([at, l]) => a.lines.get(at)?.top === l.top && a.lines.get(at)?.foot === l.foot,
+  ) &&
+  a.rows.length === b.rows.length &&
+  b.rows.every((r, i) => a.rows[i]?.h === r.h && a.rows[i]?.title === r.title)
+
+/**
+ * Reads the lines and rows as drawn. A line's place is taken less every gap drawn above it,
+ * so what is read does not depend on the gaps it is used to open, and the layout settles in
+ * one pass. Rounded, or a fraction of a pixel would open a gap that moves the next reading.
+ */
+function measure(box: HTMLElement, rows: readonly (HTMLElement | null)[]): Measured {
+  const top = box.getBoundingClientRect().top
+  const lines = new Map<number, Span>()
+  let opened = 0
+  for (const el of box.querySelectorAll<HTMLElement>('[data-gap], [data-line]')) {
+    const r = el.getBoundingClientRect()
+    if (el.hasAttribute('data-gap')) {
+      opened += r.height
+      continue
+    }
+    lines.set(Number(el.getAttribute('data-line')), {
+      top: Math.round(r.top - top - opened),
+      foot: Math.round(r.bottom - top - opened),
+    })
+  }
+  return {
+    lines,
+    rows: rows.map((el) => {
+      if (el === null) return { h: 0, title: 0 }
+      const r = el.getBoundingClientRect()
+      const t = el.querySelector('[data-title]')?.getClientRects()[0]
+      return {
+        h: Math.round(r.height),
+        title: t === undefined ? 0 : Math.round(t.top + t.height / 2 - r.top),
+      }
+    }),
+  }
+}
+
+/** Where each row sits, the gaps the lines open so it can, and each row's wire. */
+interface Placed {
+  readonly tops: readonly number[]
+  readonly gaps: ReadonlyMap<number, number>
+  readonly wires: readonly ({
+    readonly a: number
+    readonly b: number
+    readonly y: number
+    readonly one: boolean
+  } | null)[]
+  readonly foot: number
+}
+
+/**
+ * Each row's title level with the first line of its range. A row that would sit over the
+ * one above it is pushed down, and the lines open a gap of the same height before that line,
+ * so everything under it moves with the row and no row drifts from its lines. Only the first
+ * may rise over the block's top, by `RISE`. The notes come in the order of their lines, so a
+ * range can only start on the first line of one already placed, never above it. Such a range
+ * cannot be caught up by a gap: one opened before its line would move that earlier range's
+ * lines down and leave its row over blank lines. So its row drifts under the one above,
+ * opening no gap, and its wire slopes inside its bracket instead. A gap therefore only ever
+ * opens below every first line already placed.
+ */
+function place(notes: readonly Lit[], m: Measured | null): Placed {
+  const shown = [...(m?.lines ?? new Map<number, Span>())]
+  const gaps = new Map<number, number>()
+  // The gaps opened so far, and the lowest natural top of any placed range's first line,
+  // whether or not a gap opened for it: a row that is level without one still has lines a
+  // later gap above them would move.
+  let extra = 0
+  let lowest = Number.NEGATIVE_INFINITY
+  let floor = -RISE
+  const tops = notes.map((n, i) => {
+    const row = m?.rows[i] ?? { h: 0, title: 0 }
+    const first = shown.find(([at]) => at >= n.from && at <= n.to)
+    if (first === undefined || first[1].top <= lowest) {
+      const t = Math.max(floor, 0)
+      floor = t + row.h + ROW_GAP
+      return t
+    }
+    const [at, line] = first
+    const want = line.top + extra + (line.foot - line.top) / 2 - row.title
+    const t = Math.max(floor, want)
+    if (t > want) {
+      gaps.set(at, (gaps.get(at) ?? 0) + t - want)
+      extra += t - want
+    }
+    lowest = line.top
+    floor = t + row.h + ROW_GAP
+    return t
+  })
+  const drawn = (natural: number) =>
+    natural +
+    [...gaps].reduce((s, [at, g]) => s + ((m?.lines.get(at)?.top ?? 0) <= natural ? g : 0), 0)
+  const wires = notes.map((n, i) => {
+    const on = shown.filter(([at]) => at >= n.from && at <= n.to).map(([, l]) => l)
+    const f = on.at(0)
+    const l = on.at(-1)
+    if (f === undefined || l === undefined) return null
+    const a = drawn(f.top)
+    const b = drawn(l.top) + (l.foot - l.top)
+    const to = (tops[i] ?? 0) + (m?.rows[i]?.title ?? 0)
+    return { a, b, y: Math.min(Math.max(to, a + 3), b - 3), one: on.length === 1 }
+  })
+  return { tops, gaps, wires, foot: floor - ROW_GAP }
+}
+
+/**
+ * One row's wire across the gutter. A range of two or more lines is bracketed in the
+ * gutter's first half, its spine at the middle, and a level line runs from the spine to the
+ * row across the second half; a one-line range has nothing to span, so its line crosses the
+ * whole gutter. The line meets the row's title because the title is level with the range.
+ */
+function wirePath(w: { a: number; b: number; y: number; one: boolean }): string {
+  const half = GUTTER / 2
+  if (w.one) return `M1,${w.y} H${GUTTER}`
+  return `M1,${w.a + 3} H${half} V${w.b - 3} H1 M${half},${w.y} H${GUTTER}`
+}
+
+/**
+ * The lines on the left, scrolling with the page, and each note's row beside them with its
+ * title level with its range's first line. Rows are taller than the lines they explain, so
+ * the lines open blank gaps to keep each row level (`place`). Pointing at a row lights its
+ * lines, until the pointer leaves it or the page scrolls (`usePointed`).
+ *
+ * The lines were pinned for a while, with the row at the reading line lighting its lines, so
+ * that rows pushed ever further below their lines stayed tied to them. Opening gaps keeps
+ * every row level instead, and the person picked that over pinning.
+ */
+function SideBySide<N extends Note>({ draw, notes, row, under }: AnnotatedProps<N>) {
+  const { pointed, point, leave } = usePointed()
+  const litNote = pointed === null ? null : (notes[pointed] ?? null)
+  const box = useRef<HTMLDivElement>(null)
+  const rows = useRef<(HTMLDivElement | null)[]>([])
+  const [m, setM] = useState<Measured | null>(null)
+  const read = useCallback(() => {
+    const el = box.current
+    if (el === null) return
+    const next = measure(el, rows.current.slice(0, notes.length))
+    // Only a change sets state, or reading after every render would never settle.
+    setM((was) => (sameMeasure(was, next) ? was : next))
+  }, [notes.length])
+  // After every render, for a view's switch, and on any resize: a leaf opening in place,
+  // a typeface arriving, the column narrowing.
+  useLayoutEffect(read)
+  useEffect(() => {
+    const el = box.current
+    if (el === null) return undefined
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    for (const r of rows.current) if (r !== null) ro.observe(r)
+    return () => ro.disconnect()
+  }, [read])
+  const { tops, gaps, wires, foot } = place(notes, m)
+  return (
+    <div
+      ref={box}
+      data-annotated
+      className="tf-annotated-side"
+      style={{ minHeight: Math.max(foot, 0) }}
+    >
+      <div className="tf-annotated-lines" style={{ width: LINES_W }}>
+        {draw({ lit: litNote, dim: SIDE_DIM, gaps })}
+      </div>
+      <svg
+        className="tf-annotated-wires"
+        style={{ left: LINES_W }}
+        width={GUTTER}
+        height={Math.max(foot, 1)}
+        aria-hidden="true"
+      >
+        {wires.map((w, i) =>
+          w === null ? null : (
+            <path
+              key={i}
+              data-connector={notes[i]?.id}
+              data-on={pointed === i ? '' : undefined}
+              d={wirePath(w)}
+              className="tf-annotated-wire"
+            />
+          ),
+        )}
+      </svg>
+      <div className="tf-annotated-rows" style={{ marginLeft: GUTTER }}>
+        {notes.map((n, i) => (
+          <div
+            key={n.id}
+            ref={(el) => {
+              rows.current[i] = el
+            }}
+            data-annotation={n.id}
+            data-lit={pointed === i ? '' : undefined}
+            onPointerMove={(e) => point(i, e.clientX, e.clientY)}
+            onPointerLeave={leave}
+            className="tf-annotated-row"
+            style={{ top: tops[i] ?? 0 }}
+          >
+            {row(n, i)}
+            {under?.(i)}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Where there is no room beside the lines, as on a phone: the rows stack under them, each
+ * with its range tag, which a tap lights its lines by.
+ */
+function Stacked<N extends Note>({ draw, notes, row, under }: AnnotatedProps<N>) {
+  const [lit, setLit] = useState<number | null>(null)
+  const litNote = lit === null ? null : (notes[lit] ?? null)
+  return (
+    <div data-annotated>
+      {draw({ lit: litNote, dim: STACK_DIM, gaps: undefined })}
+      <div className="tf-annotated-stack">
+        {notes.map((n, i) => (
+          <div
+            key={n.id}
+            data-annotation={n.id}
+            data-on={lit === i ? '' : undefined}
+            className="tf-annotated-item"
+          >
+            <button
+              type="button"
+              aria-pressed={lit === i}
+              onClick={() => setLit(lit === i ? null : i)}
+              className="tf-annotated-range"
+            >
+              <span data-range className="tf-annotated-tag">
+                {n.tag ?? `lines ${n.from}–${n.to}`}
+              </span>
+            </button>
+            {row(n, i)}
+            {under?.(i)}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Lines with rows beside them: side by side where there is room, the rows stacked under the
+ * lines where there is not, as on a phone.
+ */
+export function Annotated<N extends Note>(props: AnnotatedProps<N>) {
+  const box = useRef<HTMLDivElement>(null)
+  const w = useWidth(box)
+  return (
+    <div ref={box}>
+      {w === 0 ? null : w < SIDE_BY_SIDE ? <Stacked {...props} /> : <SideBySide {...props} />}
+    </div>
+  )
+}

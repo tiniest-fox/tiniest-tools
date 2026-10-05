@@ -24,8 +24,10 @@ catalog:
   react-dom: "^19.3.0"
   react-markdown: "^10.1.0"
   remark-gfm: "^4.0.1"
+  remark-parse: "^11.0.0"
   tailwindcss: "^4.3.3"
   typescript: "^7.0.2"
+  unified: "^11.0.5"
   yaml: "^2.8.0"
   zod: "^4.1.0"
 

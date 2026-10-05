@@ -441,7 +441,12 @@ describe('an annotated snippet, on the built page', { skip }, () => {
       await tab.mouse.move(x, column.y + 34)
       assert.deepEqual(await inked(), ['n1'])
       assert.deepEqual(await litLines(tab), ['2', '3'])
-      assert.equal(await tab.locator('[data-connector="n1"]').getAttribute('stroke-width'), '1.5')
+      assert.equal(
+        await tab.evaluate(
+          'getComputedStyle(document.querySelector(\'[data-connector="n1"]\')).strokeWidth',
+        ),
+        '1.5px',
+      )
       const dimmed = await tab.evaluate(
         'getComputedStyle(document.querySelector(\'[data-annotated] [data-line="5"]\')).opacity',
       )
