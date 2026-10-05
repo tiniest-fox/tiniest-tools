@@ -12,6 +12,7 @@ import type { Diagnostic } from '@tiniestfox/kit/report'
 import type {
   CardSpec,
   Counted,
+  HopSpec,
   Ref,
   Scored,
   StatSpec,
@@ -27,6 +28,8 @@ import type {
   Cell,
   ExhibitFile,
   ExperimentView,
+  FlowCount,
+  FlowHop,
   FlowStep,
   Lens,
   ScoreLine,
@@ -341,16 +344,36 @@ function statOf(r: Resolver, s: StatSpec, at: string, problems: CardProblem[]): 
   }
 }
 
+/** A step's or hop's rows, said by its lens's name or else its exhibit's. */
+function flowCount(
+  r: Resolver,
+  counting: Counted | null,
+  at: string,
+  problems: CardProblem[],
+): FlowCount | null {
+  if (counting === null) return null
+  return attempt(problems, at, () => {
+    const c = r.counted(counting)
+    return { n: c.picked.length, says: c.lens?.name ?? c.e.file.name }
+  })
+}
+
+function hopOf(r: Resolver, h: HopSpec, at: string, problems: CardProblem[]): FlowHop {
+  const before = problems.length
+  const count = flowCount(r, h.count, `${at}.count`, problems)
+  return {
+    from: h.from,
+    to: h.to,
+    label: h.label,
+    count,
+    facts: h.facts,
+    error: problems.length > before ? (problems.at(-1)?.message ?? null) : null,
+  }
+}
+
 function stepOf(r: Resolver, s: StepSpec, at: string, problems: CardProblem[]): FlowStep {
   const before = problems.length
-  const counting = s.count
-  const count =
-    counting === null
-      ? null
-      : attempt(problems, `${at}.count`, () => {
-          const c = r.counted(counting)
-          return { n: c.picked.length, says: c.lens?.name ?? c.e.file.name }
-        })
+  const count = flowCount(r, s.count, `${at}.count`, problems)
   const ex = s.example
   const example =
     ex === null
@@ -368,6 +391,7 @@ function stepOf(r: Resolver, s: StepSpec, at: string, problems: CardProblem[]): 
     title: s.title,
     line: s.line,
     count,
+    facts: s.facts,
     example,
     error: problems.length > before ? (problems.at(-1)?.message ?? null) : null,
   }
@@ -594,7 +618,8 @@ function cardOf(r: Resolver, c: CardSpec, at: string, problems: CardProblem[]): 
       return { ...base, ...scoresCard(r, c, at, problems, error) }
     case 'flow': {
       const steps = c.steps.map((s, i) => stepOf(r, s, `${at}.steps.${i}`, problems))
-      return { ...base, kind: 'flow', source: null, error: null, steps }
+      const hops = c.hops.map((h, i) => hopOf(r, h, `${at}.hops.${i}`, problems))
+      return { ...base, kind: 'flow', source: null, error: null, steps, hops, paths: c.paths }
     }
     case 'table': {
       const got = attempt(problems, at, () => tableOf(r, c))

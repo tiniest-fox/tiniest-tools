@@ -651,18 +651,47 @@ export interface StatView {
   readonly error: string | null
 }
 
+/** Rows of an exhibit, through a lens or none, and what they are. */
+export interface FlowCount {
+  readonly n: number
+  readonly says: string
+}
+
+/** A chosen value on a step or hop, such as a threshold or a model, by its label. */
+export interface FlowFact {
+  readonly label: string
+  readonly text: string
+}
+
 export interface FlowStep {
   readonly name: string
   readonly title: string
   readonly line: string | null
-  /** Rows of an exhibit, through a lens or none, and what they are. */
-  readonly count: { readonly n: number; readonly says: string } | null
+  readonly count: FlowCount | null
+  /** In the order written. */
+  readonly facts: readonly FlowFact[]
   /** One row, with the exhibit it is from. */
   readonly example: {
     readonly source: string
     readonly row: Readonly<Record<string, Cell>>
   } | null
   readonly error: string | null
+}
+
+/** A fork's or join's hop between two steps, by their names. */
+export interface FlowHop {
+  readonly from: string
+  readonly to: string
+  readonly label: string | null
+  readonly count: FlowCount | null
+  readonly facts: readonly FlowFact[]
+  readonly error: string | null
+}
+
+/** A named route a reader can light: its steps in order, each joined to the next by a hop. */
+export interface FlowPath {
+  readonly name: string
+  readonly steps: readonly string[]
 }
 
 /** A table card: an exhibit of a take, through a lens, drawn by the Exhibits grid. */
@@ -709,7 +738,13 @@ export type CardView = {
       } | null
     }
   | { readonly kind: 'scores'; readonly lines: readonly ScoreLine[] }
-  | { readonly kind: 'flow'; readonly steps: readonly FlowStep[] }
+  | {
+      readonly kind: 'flow'
+      readonly steps: readonly FlowStep[]
+      /** Empty for a straight row of steps; forks and joins otherwise, which never loop. */
+      readonly hops: readonly FlowHop[]
+      readonly paths: readonly FlowPath[]
+    }
   | { readonly kind: 'table'; readonly table: TableCard | null }
   | { readonly kind: 'code'; readonly lines: readonly (readonly SyntaxRun[])[] }
   | {

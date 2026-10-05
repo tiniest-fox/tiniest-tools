@@ -2,10 +2,11 @@ import type { ReactNode, RefObject } from 'react'
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FlowView, LensPass, LensView, Stage, Step } from '../view/model.ts'
 import { keptPlace, lensPasses } from '../view/model.ts'
-import { hopKey } from '../record/flow.ts'
-import type { SpanRun } from '../record/flow.ts'
+import { hopKey } from '@tiniestfox/kit/flow/graph'
+import type { SpanRun } from '@tiniestfox/kit/flow/graph'
 import { Fan } from './fan.tsx'
 import { Icon } from '@tiniestfox/kit/ui/icons'
+import { FlowStations, FlowWires } from '@tiniestfox/kit/ui/flow'
 import { LabelStep } from './label.tsx'
 import type { Lensing } from './lens.tsx'
 import {
@@ -493,14 +494,10 @@ function scrollTo(
   window.scrollBy({ top: by, behavior })
 }
 
-/** A label is centred on its point, or ends at it. */
-const ANCHOR = { middle: '-translate-x-1/2', end: '-translate-x-full' } as const
-
 /**
- * The hops, as an SVG under the stations. The ones touching the step being read are ink.
+ * The hops, drawn by the kit's flow base. The ones touching the step being read are ink.
  * Once the reader is past the first run, the lens's loop hops are coral at 3px: the
- * payload has come round them. `data-hop` and `data-hop-label` are what `walkdown audit`
- * finds them by.
+ * payload has come round them. Under a lens written, its hops are ink and the rest fade.
  */
 function Wires({
   map,
@@ -513,99 +510,23 @@ function Wires({
   pass: number
   lensing: Lensing
 }) {
-  const id = useId()
-  // Under a lens written, its hops are ink and the rest fade; with none, the hops touching
-  // the step being read are ink.
   const lights = hopLit(lensing, pass)
-  const inLens = (w: MapLayout['wires'][number]) => lights(w.from, w.to)
-  const all = map.wires.map((w, i) => {
-    const coral = pass > 1 && w.back && inLens(w)
-    return {
-      w,
-      i,
-      on: coral || (lensing.named ? inLens(w) : w.from === lit || w.to === lit),
-      faded: lensing.named && !inLens(w),
-      hot: coral,
-    }
-  })
-  // Each hop is drawn once. Drawn again under its coral copy, its grey arrowhead would
-  // show round the ink one, scaled by the wider stroke.
-  const wires = [
-    ...all.filter((x) => !x.on),
-    ...all.filter((x) => x.on && !x.hot),
-    ...all.filter((x) => x.hot),
-  ]
-  // A join draws one arrowhead for all its hops, ink when any of them is.
-  const litEnds = new Set(wires.filter((x) => x.on).map((x) => x.w.end))
   return (
-    <>
-      <svg
-        className="pointer-events-none absolute top-0 left-0 overflow-visible"
-        width={1}
-        height={1}
-        aria-hidden="true"
-      >
-        <defs>
-          {/* A marker scales with its wire's stroke, so the coral wire's, twice as wide as
-              an ink one, is drawn at half the size to come out the same. */}
-          {(['off', 'on', 'hot'] as const).map((k) => (
-            <marker
-              key={k}
-              id={`${id}-${k}`}
-              viewBox="0 0 8 8"
-              refX="7"
-              refY="4"
-              markerWidth={k === 'hot' ? 3.5 : 7}
-              markerHeight={k === 'hot' ? 3.5 : 7}
-              orient="auto-start-reverse"
-            >
-              <path
-                d="M0,0 L8,4 L0,8 z"
-                className={k === 'off' ? 'fill-rule-strong' : 'fill-ink'}
-              />
-            </marker>
-          ))}
-        </defs>
-        {/* Lit wires last, so a line into a join is not drawn over in grey. */}
-        {wires.map(({ w, i, on, faded, hot: coral }) => (
-          <path
-            key={i}
-            data-hop
-            data-from={w.from}
-            data-to={w.to}
-            d={w.d}
-            fill="none"
-            className={coral ? 'stroke-coral' : on ? 'stroke-ink' : 'stroke-rule-strong'}
-            strokeWidth={coral ? 3 : on ? 1.5 : 1}
-            opacity={faded ? FADED : 1}
-            strokeDasharray={w.back ? '4 3' : undefined}
-            markerEnd={
-              w.head
-                ? `url(#${id}-${coral ? 'hot' : litEnds.has(w.end) ? 'on' : 'off'})`
-                : undefined
-            }
-          />
-        ))}
-      </svg>
-      {map.wires.map(
-        (w, i) =>
-          w.label !== null && (
-            <span
-              key={i}
-              data-hop-label
-              data-from={w.from}
-              data-to={w.to}
-              style={{ left: w.lx, top: w.ly }}
-              className={`pointer-events-none absolute -translate-y-1/2 ${ANCHOR[w.anchor]} bg-ground px-1 font-mono text-tag whitespace-nowrap ${lensing.named && inLens(w) ? 'text-ink' : 'text-muted'}`}
-            >
-              {/* Only the words fade. A label sits on the bar a fork's hops share, and its
-                  ground has to cover a lit wire there as it does with no lens picked; faded
-                  whole, it would let the wire through and read as naming it. */}
-              <span style={{ opacity: lensing.named && !inLens(w) ? FADED : 1 }}>{w.label}</span>
-            </span>
-          ),
-      )}
-    </>
+    <FlowWires
+      map={map}
+      fade={FADED}
+      labelClassName="px-1 font-mono text-tag"
+      look={(w) => {
+        const inLens = lights(w.from, w.to)
+        const coral = pass > 1 && w.back && inLens
+        const on = coral || (lensing.named ? inLens : w.from === lit || w.to === lit)
+        return {
+          tone: coral ? 'hot' : on ? 'on' : 'off',
+          faded: lensing.named && !inLens,
+          labelInk: lensing.named && inLens,
+        }
+      }}
+    />
   )
 }
 
@@ -743,17 +664,18 @@ function FlowMap({
       >
         <Frames map={map} />
         <Wires map={map} lit={lit} pass={pass} lensing={lensing} />
-        {map.stations.map((s) => (
-          <StationBox
-            key={s.id}
-            station={s}
-            code={code.get(s.id) ?? null}
-            lit={s.id === lit}
-            faded={!shown(s.id)}
-            moved={moved}
-            onGo={onGo}
-          />
-        ))}
+        <FlowStations map={map}>
+          {(s) => (
+            <StationBox
+              station={s}
+              code={code.get(s.id) ?? null}
+              lit={s.id === lit}
+              faded={!shown(s.id)}
+              moved={moved}
+              onGo={onGo}
+            />
+          )}
+        </FlowStations>
         <Ends map={map} lens={lensing.lens} />
       </div>
       <MapButton
@@ -846,8 +768,9 @@ function Ends({ map, lens }: { map: MapLayout; lens: LensView }) {
 }
 
 /**
- * A station: its number, address and title, or a label's words, then its step's key lines
- * when it has some. The station being read is ink, its lines in the ground's colour.
+ * A station's content, in the box the kit's flow base places: its number, address and
+ * title, or a label's words, then its step's key lines when it has some. The station being
+ * read is ink, its lines in the ground's colour.
  */
 function StationBox({
   station,
@@ -872,14 +795,8 @@ function StationBox({
       onClick={() => {
         if (!moved.current) onGo(station.id)
       }}
-      style={{
-        left: station.x,
-        top: station.y,
-        width: station.w,
-        height: station.h,
-        opacity: faded ? FADED : 1,
-      }}
-      className={`absolute flex cursor-pointer flex-col overflow-hidden border px-2 py-1.5 text-left ${lit ? 'border-ink bg-ink text-ground' : 'border-rule-strong bg-ground hover:bg-raised'}`}
+      style={{ opacity: faded ? FADED : 1 }}
+      className={`relative flex h-full w-full cursor-pointer flex-col overflow-hidden border px-2 py-1.5 text-left ${lit ? 'border-ink bg-ink text-ground' : 'border-rule-strong bg-ground hover:bg-raised'}`}
     >
       {station.n === null ? (
         // A label step's station has no address: its words, in mono as on its step.

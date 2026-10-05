@@ -61,11 +61,19 @@ const stat = z
     { message: 'a stat has one of count, summary, score or measure' },
   )
 
+/**
+ * Chosen values, such as a threshold or a model, by a short label. A value may be a number,
+ * as a row's key may, because a threshold is one; it is what was chosen, never a result, so
+ * it has no exhibit to be worked out from and nothing to go stale against.
+ */
+const facts = z.record(text, z.union([text, z.number(), z.boolean()]))
+
 const step = z.strictObject({
   name: text,
   title: text,
   line: text.optional(),
   count: counted.optional(),
+  facts: facts.optional(),
   example: z
     .strictObject({
       of: text,
@@ -144,7 +152,29 @@ const card = z.discriminatedUnion(
       split: text.optional(),
       of: z.array(scored).min(1),
     }),
-    z.strictObject({ kind: z.literal('flow'), ...shared, steps: z.array(step).min(1) }),
+    z.strictObject({
+      kind: z.literal('flow'),
+      ...shared,
+      steps: z.array(step).min(1),
+      /** Forks and joins between steps by name; the steps in a straight row when absent. */
+      hops: z
+        .array(
+          z.strictObject({
+            from: text,
+            to: text,
+            label: text.optional(),
+            count: counted.optional(),
+            facts: facts.optional(),
+          }),
+        )
+        .min(1)
+        .optional(),
+      /** Named routes through the hops, each a reader can light. */
+      paths: z
+        .array(z.strictObject({ name: text, steps: z.array(text).min(1) }))
+        .min(1)
+        .optional(),
+    }),
     z.strictObject({
       kind: z.literal('table'),
       ...shared,
@@ -205,17 +235,37 @@ export type StatSpec = { readonly label: string } & (
   | { readonly kind: 'measure'; readonly phase: string; readonly take: string }
 )
 
+/** A chosen value by its label, in the order written. */
+export interface Fact {
+  readonly label: string
+  readonly text: string
+}
+
 export interface StepSpec {
   readonly name: string
   readonly title: string
   readonly line: string | null
   readonly count: Counted | null
+  readonly facts: readonly Fact[]
   readonly example: {
     readonly of: Ref
     readonly key: string
     readonly match: string | null
     readonly columns: readonly string[] | null
   } | null
+}
+
+export interface HopSpec {
+  readonly from: string
+  readonly to: string
+  readonly label: string | null
+  readonly count: Counted | null
+  readonly facts: readonly Fact[]
+}
+
+export interface PathSpec {
+  readonly name: string
+  readonly steps: readonly string[]
 }
 
 /**
@@ -237,7 +287,13 @@ export type CardSpec = { readonly title: string | null; readonly wide: boolean }
       readonly sum: { readonly column: string; readonly as: Summary } | null
     }
   | { readonly kind: 'scores'; readonly split: string | null; readonly of: readonly Scored[] }
-  | { readonly kind: 'flow'; readonly steps: readonly StepSpec[] }
+  | {
+      readonly kind: 'flow'
+      readonly steps: readonly StepSpec[]
+      /** Empty for a straight row of steps. */
+      readonly hops: readonly HopSpec[]
+      readonly paths: readonly PathSpec[]
+    }
   | { readonly kind: 'table'; readonly count: Counted; readonly columns: readonly string[] | null }
   | {
       readonly kind: 'code'
@@ -365,6 +421,7 @@ function stepOf(n: Reading, s: Entry<'flow'>['steps'][number], j: number): StepS
     title: s.title,
     line: s.line ?? null,
     count: s.count === undefined ? null : n.counted(s.count, `${field}.count`),
+    facts: factsOf(s.facts),
     example:
       s.example === undefined
         ? null
@@ -375,6 +432,104 @@ function stepOf(n: Reading, s: Entry<'flow'>['steps'][number], j: number): StepS
             columns: s.example.columns ?? null,
           },
   }
+}
+
+const factsOf = (written: Record<string, string | number | boolean> | undefined): Fact[] =>
+  Object.entries(written ?? {}).map(([label, v]) => ({ label, text: String(v) }))
+
+function hopOf(n: Reading, h: NonNullable<Entry<'flow'>['hops']>[number], j: number): HopSpec {
+  return {
+    from: h.from,
+    to: h.to,
+    label: h.label ?? null,
+    count: h.count === undefined ? null : n.counted(h.count, `hops.${j}.count`),
+    facts: factsOf(h.facts),
+  }
+}
+
+/**
+ * What makes a flow's hops and paths not a diagram stillroom draws: a name that is no step's,
+ * a hop to itself or written twice, a loop, a step the first one never reaches, a path with a
+ * step no hop leads to from the one before. A flow forks and joins and never loops, because
+ * a take's logic is read once from top to bottom and a count on a loop would count a row
+ * twice. Each is said at its field, `cards.2.hops.1.to`.
+ */
+function flowProblems(n: Reading, c: Entry<'flow'>): void {
+  const say = (field: string, message: string): void => {
+    n.problems.push(`${n.at(field)}: ${message}`)
+  }
+  const names = c.steps.map((s) => s.name)
+  if (c.hops === undefined) {
+    if (c.paths !== undefined)
+      say('paths', 'a path lights a route through hops, and a flow without hops has one route')
+    return
+  }
+  const known = new Set<string>()
+  c.steps.forEach((s, j) => {
+    if (known.has(s.name))
+      say(`steps.${j}.name`, `${s.name} names another step too, so a hop cannot say which`)
+    known.add(s.name)
+  })
+  const out = new Map<string, string[]>(names.map((name) => [name, []]))
+  const written = new Set<string>()
+  c.hops.forEach((h, j) => {
+    const ends: readonly ['from' | 'to', string][] = [
+      ['from', h.from],
+      ['to', h.to],
+    ]
+    const missing = ends.filter(([, name]) => !known.has(name))
+    for (const [end, name] of missing) say(`hops.${j}.${end}`, `${name} is not a step of this flow`)
+    if (missing.length > 0) return
+    const hop = `${h.from}\n${h.to}`
+    if (h.from === h.to) say(`hops.${j}`, `a hop from ${h.from} to itself is a loop`)
+    else if (written.has(hop)) say(`hops.${j}`, `${h.from} → ${h.to} is written twice`)
+    else out.get(h.from)?.push(h.to)
+    written.add(hop)
+  })
+
+  // Depth first from the first step: a hop to a step on the walk that reached it is a loop.
+  const seen = new Set<string>()
+  const walk: string[] = []
+  const loops: string[] = []
+  const visit = (name: string): void => {
+    seen.add(name)
+    walk.push(name)
+    for (const to of out.get(name) ?? []) {
+      const back = walk.indexOf(to)
+      if (back !== -1) loops.push([...walk.slice(back), to].join(' → '))
+      else if (!seen.has(to)) visit(to)
+    }
+    walk.pop()
+  }
+  const start = names[0]
+  if (start !== undefined) visit(start)
+  const unreached = names.filter((name) => !seen.has(name))
+  // A step the start never reaches may still sit on a loop of its own.
+  for (const name of unreached) if (!seen.has(name)) visit(name)
+  for (const loop of loops)
+    say('hops', `${loop} is a loop; a flow forks and joins but never goes back`)
+  if (unreached.length > 0)
+    say(
+      'hops',
+      `no hop from the first step, ${start ?? ''}, reaches ${unreached.join(', ')}; the first step is where the flow starts`,
+    )
+
+  const paths = new Set<string>()
+  c.paths?.forEach((p, j) => {
+    if (paths.has(p.name)) say(`paths.${j}.name`, `${p.name} names another path too`)
+    paths.add(p.name)
+    p.steps.forEach((name, k) => {
+      if (!known.has(name)) say(`paths.${j}.steps.${k}`, `${name} is not a step of this flow`)
+    })
+    p.steps.slice(1).forEach((to, k) => {
+      const from = p.steps[k] ?? ''
+      if (known.has(from) && known.has(to) && !written.has(`${from}\n${to}`))
+        say(
+          `paths.${j}.steps.${k + 1}`,
+          `no hop goes from ${from} to ${to}, so the path is not a route through the flow`,
+        )
+    })
+  })
 }
 
 function codeOf(n: Reading, c: Entry<'code'>): Extract<CardSpec, { kind: 'code' }> {
@@ -429,7 +584,14 @@ function cardOf(n: Reading, c: CardEntry, mark: Marker): CardSpec {
         })),
       }
     case 'flow':
-      return { ...base, kind: 'flow', steps: c.steps.map((s, j) => stepOf(n, s, j)) }
+      flowProblems(n, c)
+      return {
+        ...base,
+        kind: 'flow',
+        steps: c.steps.map((s, j) => stepOf(n, s, j)),
+        hops: (c.hops ?? []).map((h, j) => hopOf(n, h, j)),
+        paths: (c.paths ?? []).map((p) => ({ name: p.name, steps: p.steps })),
+      }
     case 'table':
       return { ...base, kind: 'table', count: n.counted(c, 'of'), columns: c.columns ?? null }
     case 'code':

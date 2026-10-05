@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import type { SpanRun } from '../record/flow.ts'
+import type { SpanRun } from '@tiniestfox/kit/flow/graph'
 import type { Step } from '../view/model.ts'
 
 /*
