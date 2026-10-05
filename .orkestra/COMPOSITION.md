@@ -12,3 +12,9 @@
   both.** The view model is the contract between them (see
   `packages/walkdown/CLAUDE.md`), so a plan never splits one side from the other
   across steps or children.
+
+- **A plan that substantially changes how a tool works ends with a `write-docs`
+  step that brings its skill into line.** That holds above all for a change to a
+  command or to output an agent reads. The skill in the tool's `templates/skill/`
+  is where an agent learns to use the tool, so a skill left stale teaches the old
+  behaviour to every session after the merge.
