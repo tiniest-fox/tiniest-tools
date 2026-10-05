@@ -83,18 +83,21 @@ export function spansOf(text: string, runs: Runs | undefined, cut = 0): Span[] {
 export type FenceRuns = Readonly<Record<string, readonly Runs[]>>
 
 /**
- * A fence's key: its language and its text. A markdown renderer hands a block's text over
- * with the newline that closes its last line, and a parser's value has none, so one trailing
- * newline is dropped here and both sides agree whichever they started from.
+ * A fence's key: its language and its text as the parser's `value` gives it, with no newline
+ * closing its last line. The key is that value verbatim rather than with a trailing newline
+ * trimmed, because a fence whose body ends in a blank line has a value that itself ends in a
+ * newline, and trimming it would key the fence on text the page never holds.
  */
 export function fenceKey(lang: string, text: string): string {
-  return `${lang}\n${text.endsWith('\n') ? text.slice(0, -1) : text}`
+  return `${lang}\n${text}`
 }
 
 /**
  * What a page draws a fence's lines in: the runs the server found for it, or undefined when
  * it found none (no language, one nobody knows, or a page built without them). `className`
- * is the one a markdown renderer gives the block, `language-<lang>`.
+ * is the one a markdown renderer gives the block, `language-<lang>`, and `text` the block as
+ * it hands it over: the parser's value and one newline after it, which is dropped here, and
+ * only one, so a body that ends in a blank line keeps it.
  */
 export function fenceRunsOf(
   table: FenceRuns,
@@ -102,5 +105,6 @@ export function fenceRunsOf(
   text: string,
 ): readonly Runs[] | undefined {
   const lang = /(?:^|\s)language-(\S+)/.exec(className ?? '')?.[1]
-  return lang === undefined ? undefined : table[fenceKey(lang, text)]
+  if (lang === undefined) return undefined
+  return table[fenceKey(lang, text.endsWith('\n') ? text.slice(0, -1) : text)]
 }

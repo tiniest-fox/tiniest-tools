@@ -136,4 +136,14 @@ describe('fence syntax', () => {
     assert.equal(fenceRunsOf(table, undefined, 'no language\n'), undefined)
     assert.equal(fenceRunsOf(table, 'language-ts', 'const b = 2\n'), undefined)
   })
+
+  it('finds a fence whose body ends in a blank line, which the parser keeps', () => {
+    const blank = fenceSyntax(['```ts\nconst c = 3\n\n```'])
+    assert.deepEqual(Object.keys(blank), [fenceKey('ts', 'const c = 3\n')])
+    // The renderer hands the block over as the parser's value and one newline more.
+    assert.deepEqual(
+      fenceRunsOf(blank, 'language-ts', 'const c = 3\n\n'),
+      highlight('const c = 3\n', 'ts'),
+    )
+  })
 })
