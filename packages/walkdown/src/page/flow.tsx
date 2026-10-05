@@ -768,7 +768,8 @@ function Ends({ map, lens }: { map: MapLayout; lens: LensView }) {
 
 /**
  * A station's content, in the box the kit's flow base places: its number, address and
- * title, or a label's words, then its step's key lines when it has some. The station being read is ink, its lines in the ground's colour.
+ * title, or a label's words, then its step's key lines when it has some. The station being
+ * read is ink, its lines in the ground's colour.
  */
 function StationBox({
   station,
