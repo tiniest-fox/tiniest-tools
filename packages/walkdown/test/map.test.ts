@@ -3,13 +3,13 @@ import { describe, it } from 'node:test'
 import {
   fitScale,
   LEAST_STATION,
-  labelWidth,
   layoutMap,
   PAN_BUFFER,
   panBounds,
   pinnedHeight,
   STATION,
 } from '../src/page/map.ts'
+import { labelWidth } from '@tiniestfox/kit/flow/layout'
 import { loadRecord } from '../src/record/load.ts'
 import { flowGraph } from '../src/record/flow.ts'
 import type { FlowView } from '../src/view/model.ts'
