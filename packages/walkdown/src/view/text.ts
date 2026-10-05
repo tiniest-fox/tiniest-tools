@@ -1,6 +1,6 @@
 import { fields, formatReport, heading, section } from '@tiniestfox/kit/report'
 import { replaceRefs } from '../record/refs.ts'
-import { hopKey } from '../record/flow.ts'
+import { hopKey } from '@tiniestfox/kit/flow/graph'
 import type { ClaimKind } from '../record/schema.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type {

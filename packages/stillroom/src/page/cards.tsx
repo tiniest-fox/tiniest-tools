@@ -1,14 +1,13 @@
 import { messageOf } from '@tiniestfox/kit/errors'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import { Pill, Tag } from '@tiniestfox/kit/ui/marks'
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   isMs,
   type CardView,
   type ClassScore,
   type ExperimentView,
   type Findings,
-  type FlowStep,
   type Score,
   type ScoreLine,
   type StatView,
@@ -17,7 +16,7 @@ import {
   type TextMark,
 } from '../experiment/model.ts'
 import { getOverview, getResults } from './api.ts'
-import { jsonLines } from './json.ts'
+import { Flow } from './flow.tsx'
 import { Inline, Prose } from './marks.tsx'
 import { Coloured, DataGrid, n, num, pct } from './parts.tsx'
 import { hrefOf } from './route.ts'
@@ -312,68 +311,6 @@ function Scores({ lines }: { lines: readonly ScoreLine[] }) {
   )
 }
 
-// ── the flow ───────────────────────────────────────────────────────────────────────
-
-/** One row as a line of coloured JSON, the way the row drawer colours a nested value. */
-function RowLine({ row }: { row: FlowStep['example'] }) {
-  if (row === null) return null
-  return <Coloured lines={jsonLines(JSON.stringify(row.row))} lang="json" />
-}
-
-/**
- * The method as walkdown's Rail simplified, laid across one grid: a column for each step and
- * a row for each part, so every part lines up across the steps and every example row's box
- * is one height. A rule runs from each number to the next.
- */
-function Flow({ steps }: { steps: readonly FlowStep[] }) {
-  const parts = ['marker', 'name', 'title', 'line', 'count', 'source', 'example'] as const
-  const at = (i: number, part: (typeof parts)[number]) => ({
-    gridColumn: i + 1,
-    gridRow: parts.indexOf(part) + 1,
-  })
-  return (
-    <div
-      className="sr-flow"
-      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
-    >
-      {steps.map((s, i) => {
-        const last = i === steps.length - 1
-        return (
-          <Fragment key={i}>
-            <div className="sr-flowmarker" style={at(i, 'marker')} data-end={last ? '' : undefined}>
-              <span className="sr-mono">{i + 1}</span>
-              {last ? null : <span className="sr-flowwire" />}
-            </div>
-            <div className="sr-flowcell sr-mono sr-muted" style={at(i, 'name')}>
-              {s.name}
-            </div>
-            <div className="sr-flowcell sr-flowtitle" style={at(i, 'title')}>
-              <Inline text={s.title} />
-            </div>
-            <div className="sr-flowcell sr-muted sr-small" style={at(i, 'line')}>
-              {s.line === null ? null : <Inline text={s.line} />}
-            </div>
-            <div className="sr-flowcell sr-flowcount" style={at(i, 'count')}>
-              {s.count === null ? null : (
-                <>
-                  <b className="sr-mono">{n(s.count.n)}</b>
-                  <span className="sr-small sr-muted">{s.count.says}</span>
-                </>
-              )}
-            </div>
-            <div className="sr-flowcell sr-mono sr-flowsource" style={at(i, 'source')}>
-              {s.error ?? (s.example === null ? null : `one row · ${s.example.source}`)}
-            </div>
-            <div className="sr-flowcell sr-flowrow" style={at(i, 'example')}>
-              <RowLine row={s.example} />
-            </div>
-          </Fragment>
-        )
-      })}
-    </div>
-  )
-}
-
 // ── a table ────────────────────────────────────────────────────────────────────────
 
 /**
@@ -433,7 +370,7 @@ function bodyOf(c: CardView): ReactNode {
     case 'scores':
       return <Scores lines={c.lines} />
     case 'flow':
-      return <Flow steps={c.steps} />
+      return <Flow steps={c.steps} hops={c.hops} paths={c.paths} />
     case 'table':
       return c.table === null ? null : <TableBody t={c.table} />
     case 'code':

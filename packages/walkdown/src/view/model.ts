@@ -4,8 +4,9 @@ import type { DataTable } from '../record/csv.ts'
 import { isNumeric, placesOf } from '../record/csv.ts'
 import type { DataFiles, Payloads, Tables } from '../record/embed.ts'
 import { textKey } from '../record/embed.ts'
-import type { FlowGraph, FlowShape, SpanRun } from '../record/flow.ts'
-import { flowGraph, hopKey, stageBases, stageHops, stepKey } from '../record/flow.ts'
+import type { FlowGraph, FlowShape, SpanRun } from '@tiniestfox/kit/flow/graph'
+import { lightRoute } from '@tiniestfox/kit/flow/graph'
+import { flowGraph, stageBases, stageHops, stepKey } from '../record/flow.ts'
 import { termsOf } from '@tiniestfox/kit/glossary'
 import { proseOf, usesOf } from '../record/glossary.ts'
 import type {
@@ -1427,8 +1428,7 @@ function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[
     { name: null, steps: order, hops: undefined, payload: flow.payload, again: undefined },
   ]
   return written.map((lens): LensView => {
-    const named = new Set([...lens.steps, ...(fan && start !== undefined ? [start] : [])])
-    const lit = order.filter((id) => named.has(id))
+    const named = [...lens.steps, ...(fan && start !== undefined ? [start] : [])]
     const file = lens.payload
     const payload = file === undefined ? undefined : b.payloads[file]
     /*
@@ -1446,23 +1446,13 @@ function lensViews(b: Build, flow: Flow, graph: FlowGraph, steps: readonly Step[
             graph,
             start,
           ).flatMap((h) => h ?? []))
-    const hops = new Set(
-      graph.hops
-        .filter((h) =>
-          taken === undefined
-            ? named.has(h.from) && named.has(h.to)
-            : taken.some((t) => t.from === h.from && t.to === h.to),
-        )
-        .map((h) => hopKey(h.from, h.to)),
-    )
-    const out = (id: string) =>
-      graph.hops.some((h) => h.from === id && hops.has(hopKey(h.from, h.to)))
+    const lit = lightRoute(graph, order, named, taken)
     return {
       name: lens.name,
-      steps: lit,
-      hops,
-      start: fan ? null : (lit[0] ?? null),
-      ends: fan ? [] : lit.filter((id) => !out(id)),
+      steps: lit.steps,
+      hops: lit.hops,
+      start: fan ? null : (lit.steps[0] ?? null),
+      ends: fan ? [] : lit.ends,
       payload:
         file === undefined || payload === undefined
           ? null
