@@ -8,7 +8,7 @@ import {
   readAssets,
   renderPage,
 } from '../html/page.ts'
-import { syntaxOf, textSyntaxOf } from '../html/syntax.ts'
+import { fenceSyntaxOf, syntaxOf, textSyntaxOf } from '../html/syntax.ts'
 import { asString, parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { formatReport } from '@tiniestfox/kit/report'
@@ -55,15 +55,17 @@ export function preparePage({
     throw new Error(`${record} does not check; nothing built`)
   }
   const hunks = namedHunks(checked.record, [...code.hunks, ...code.sources])
+  const payloads = Object.fromEntries(checked.payloads)
   const embedded: Embedded = {
     record: embedImages(checked.record, path.resolve(record)),
     hunks,
-    payloads: Object.fromEntries(checked.payloads),
+    payloads,
     tables: Object.fromEntries(checked.tables),
     files: [...new Set(code.hunks.map((h) => h.file))],
     syntax: syntaxOf(hunks),
     data: Object.fromEntries(checked.data),
     texts: textSyntaxOf(checked.record),
+    fences: fenceSyntaxOf(checked.record, payloads),
   }
   return { embedded, bundle }
 }

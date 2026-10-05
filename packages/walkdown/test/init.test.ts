@@ -20,12 +20,21 @@ describe('init', () => {
       fs.readFileSync(path.join(dir, 'references', 'format.md'), 'utf8'),
       fs.readFileSync(path.join(PKG_ROOT, 'FORMAT.md'), 'utf8'),
     )
+    const pseudo = path.join(path.dirname(dir), 'pseudo')
+    assert.deepEqual(first.pseudo.dir, pseudo)
+    assert.ok(first.pseudo.written.includes('SKILL.md'))
+    assert.match(fs.readFileSync(path.join(pseudo, 'SKILL.md'), 'utf8'), /^name: pseudo$/m)
     const second = writeSkill(dir)
-    assert.deepEqual(second, { dir, written: [], removed: [] })
+    assert.deepEqual(second, {
+      dir,
+      written: [],
+      removed: [],
+      pseudo: { dir: pseudo, written: [], removed: [] },
+    })
   })
 
   it('restores a copy that drifted, and leaves one current copy', () => {
-    const dir = tmpDir('init-drift')
+    const dir = path.join(tmpDir('init-drift'), 'walkdown')
     writeSkill(dir)
     fs.writeFileSync(path.join(dir, 'SKILL.md'), 'edited by hand')
     const again = writeSkill(dir)
@@ -37,7 +46,7 @@ describe('init', () => {
   })
 
   it('removes a reference no longer shipped, and nothing at the top level', () => {
-    const dir = tmpDir('init-prune')
+    const dir = path.join(tmpDir('init-prune'), 'walkdown')
     writeSkill(dir)
     fs.mkdirSync(path.join(dir, 'references'), { recursive: true })
     fs.writeFileSync(path.join(dir, 'references', 'old.md'), 'stale')
@@ -52,6 +61,7 @@ describe('init', () => {
     const root = tmpDir('init-default')
     init([], root)
     assert.ok(fs.existsSync(path.join(root, '.claude', 'skills', 'walkdown', 'SKILL.md')))
+    assert.ok(fs.existsSync(path.join(root, '.claude', 'skills', 'pseudo', 'SKILL.md')))
   })
 
   it('refreshes a copy at the default place from a subdirectory, and creates none', () => {

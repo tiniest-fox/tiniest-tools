@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { createContext, Fragment, useContext, useState } from 'react'
 import { Annotated as Overlay, type DrawLines, type Lit } from '@tiniestfox/kit/ui/annotated'
-import { spansOf, type Runs, type SyntaxHue } from '@tiniestfox/kit/ui/syntax'
 import type { Syntax } from '../record/embed.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type { FoldedHunk, HunkLine, Annotation, StepCode } from '../view/model.ts'
@@ -9,6 +8,7 @@ import { countsOf, lineTag, linesOf } from '../view/model.ts'
 import { indentOf, STATION_CODE, stationRows } from './map.ts'
 import type { OpenPage } from './row.tsx'
 import { ClaimRow } from './row.tsx'
+import { coloured } from './syntax.tsx'
 
 /*
  * Code from the commit, as the code-forms round settled it (`.atelier/2026-09/code-forms/
@@ -56,35 +56,6 @@ export const SyntaxRuns = createContext<Syntax>({})
  * drawn in ink.
  */
 export const TextRuns = createContext<Syntax>({})
-
-const HUE: Readonly<Record<SyntaxHue, string>> = {
-  keyword: 'text-syntax-keyword',
-  string: 'text-syntax-string',
-  constant: 'text-syntax-constant',
-  tag: 'text-syntax-tag',
-  name: 'text-syntax-name',
-  call: 'text-syntax-call',
-  comment: 'text-syntax-comment italic',
-  rule: 'text-syntax-rule font-medium',
-  hole: 'text-syntax-hole',
-}
-
-/**
- * A line's text in its syntax runs, less the `cut` of indent every line of the block
- * loses. Runs are over the line as written, so the cut is taken off the front of them.
- */
-export function coloured(text: string, runs: Runs | undefined, cut: number): ReactNode {
-  if (runs === undefined || runs.length === 0) return text.slice(cut)
-  return spansOf(text, runs, cut).map((s, i) =>
-    s.hue === null ? (
-      s.text
-    ) : (
-      <span key={i} className={HUE[s.hue]}>
-        {s.text}
-      </span>
-    ),
-  )
-}
 
 /** How far the lit lines' others fade, as the code-forms round drew it. */
 const DIM = 0.4

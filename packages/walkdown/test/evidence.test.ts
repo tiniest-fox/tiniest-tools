@@ -7,6 +7,7 @@ import { DESK } from '../src/audit/audit.ts'
 import { launch } from '../src/audit/launch.ts'
 import { buildPage } from '../src/cli/build.ts'
 import { checkRecord } from '../src/cli/check.ts'
+import { textSyntaxOf } from '../src/html/syntax.ts'
 import { PKG_ROOT } from '../src/lib/paths.ts'
 import { parseCsv } from '../src/record/csv.ts'
 import { formatProblem } from '../src/record/problems.ts'
@@ -82,8 +83,8 @@ describe('the evidence fixture', () => {
       sketch.block.annotations.map((a) => [a.tag, a.row.id]),
       [
         ['L1–4', 'group.tasks'],
-        ['L5–6', 'group.run'],
-        ['L7–12', 'group.decide'],
+        ['L5–8', 'group.run'],
+        ['L9–13', 'group.decide'],
       ],
     )
     assert.deepEqual(sketch.links[2], [
@@ -158,6 +159,21 @@ describe('check, on the evidence figures', () => {
       'index.md:18  annotations[0].lines: the text draws 2 lines; 2-3 is outside them',
       'index.md:16  lang: "klingon" is not a language shiki knows: name it as shiki does, `sql`, `json`, `ruby`, or leave `lang` out for plain text',
     ])
+  })
+
+  it('still checks a sketch written to the textbook convention, and colours it as pseudo', () => {
+    const text = 'for each k in kinds\n    tasks ← tasks + judge(k)\nif `A::B` misses then raise'
+    const sketch = fence(
+      'sketch',
+      `outlines: o\ntext: |\n  ${text.replaceAll('\n', '\n  ')}\nannotations: [{ lines: 1-3, claim: a }]`,
+    )
+    const record = snapshot([sketch])
+    assert.deepEqual(problemsOf(record), [])
+    const checked = checkRecord(writeRecord(tmpDir('textbook'), record))
+    assert.ok(checked.ok)
+    const runs = Object.values(textSyntaxOf(checked.record))
+    assert.equal(runs.length, 1)
+    assert.equal(runs[0]?.length, 3)
   })
 
   it('keeps a sketch on the top page, each group a claim with code', () => {
@@ -247,14 +263,29 @@ describe('the evidence figures on the built page', { skip }, () => {
     try {
       const url = pathToFileURL(html).href
       await tab.goto(url)
-      const sketch = tab.locator('[data-text="sketch"]')
+      const sketch = tab.locator('[data-pseudo] [data-text="sketch"]')
       await sketch.waitFor()
-      assert.deepEqual((await sketch.locator('[data-keyword]').allInnerTexts()).slice(0, 3), [
-        'for each',
-        'in',
-        'if',
-      ])
+      const hued = (hue: string) => sketch.locator(`.text-syntax-${hue}`).allInnerTexts()
+      assert.deepEqual((await hued('keyword')).slice(0, 3), ['each', 'in', 'if'])
+      assert.deepEqual(await hued('rule'), ['parallel'])
+      assert.deepEqual((await hued('call')).slice(0, 2), ['judge', 'classify'])
+      assert.equal((await hued('hole')).length, 2)
       assert.equal(await tab.locator('[data-links] button').count(), 4)
+
+      await tab.goto(`${url}#group.run`)
+      const fences = tab.locator('pre')
+      await fences.first().waitFor()
+      assert.ok(
+        (await fences.first().locator('.text-syntax-keyword').count()) > 0,
+        'ts is coloured',
+      )
+      const pseudo = tab.locator('[data-pseudo] pre')
+      // A rule's words, its punctuation plain between them.
+      assert.deepEqual(await pseudo.locator('.text-syntax-rule').allInnerTexts(), [
+        'parallel',
+        'when',
+        'error',
+      ])
 
       await tab.goto(`${url}#plan`)
       const plan = tab.locator('[data-figure="excerpt"]')

@@ -3,6 +3,7 @@ import type { DataTable } from './csv.ts'
 import type { Payload, Walkdown, WalkTable } from './schema.ts'
 import { FORMAT_VERSION } from './vocabulary.ts'
 import { isObject } from '@tiniestfox/kit/json'
+import type { FenceRuns } from '@tiniestfox/kit/ui/syntax'
 
 /*
  * What a built page embeds: the checked record, the hunks it names, the payload files its
@@ -59,6 +60,11 @@ export interface Embedded {
    * colours a hunk. Undefined in a page built before it, whose texts draw in ink.
    */
   readonly texts?: Syntax
+  /**
+   * Syntax colour for each fence in the record's markdown, by the kit's `fenceKey`.
+   * Undefined in a page built before it, whose fences draw in ink.
+   */
+  readonly fences?: FenceRuns
 }
 
 /**
@@ -94,6 +100,9 @@ const isSyntax = (v: unknown): v is Syntax =>
       lines.every((l) => Array.isArray(l) && l.every((n) => typeof n === 'number')),
   )
 
+// The same shape as a hunk's runs, every key holding lines.
+const isFenceRuns = (v: unknown): v is FenceRuns => isSyntax(v)
+
 const isPayloads = (v: unknown): v is Payloads => isObject(v) && Object.values(v).every(isPayload)
 const isData = (v: unknown): v is DataFiles =>
   isObject(v) &&
@@ -114,7 +123,7 @@ const isTables = (v: unknown): v is Tables => isObject(v) && Object.values(v).ev
  */
 export function readEmbedded(raw: unknown): Embedded | null {
   if (!isObject(raw)) return null
-  const { record, hunks, payloads = {}, tables = {}, files, syntax, data, texts } = raw
+  const { record, hunks, payloads = {}, tables = {}, files, syntax, data, texts, fences } = raw
   if (!isRecord(record) || !Array.isArray(hunks) || !hunks.every(isHunk)) return null
   if (!isPayloads(payloads) || !isTables(tables)) return null
   if (files !== undefined && !(Array.isArray(files) && files.every((f) => typeof f === 'string')))
@@ -122,6 +131,7 @@ export function readEmbedded(raw: unknown): Embedded | null {
   if (syntax !== undefined && !isSyntax(syntax)) return null
   if (data !== undefined && !isData(data)) return null
   if (texts !== undefined && !isSyntax(texts)) return null
+  if (fences !== undefined && !isFenceRuns(fences)) return null
   return {
     record,
     hunks,
@@ -131,5 +141,6 @@ export function readEmbedded(raw: unknown): Embedded | null {
     ...(syntax === undefined ? {} : { syntax }),
     ...(data === undefined ? {} : { data }),
     ...(texts === undefined ? {} : { texts }),
+    ...(fences === undefined ? {} : { fences }),
   }
 }
