@@ -1,4 +1,4 @@
-import type { FlowGraph } from './flow.ts'
+import type { FlowGraph } from '@tiniestfox/kit/flow/graph'
 import { flowGraph } from './flow.ts'
 import type { WalkTable, Walkthrough } from './schema.ts'
 

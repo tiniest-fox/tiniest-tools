@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "What every tiniestfox tool shares: its command line, argv, errors, package root, skill install, browser launch, publishing and sealing, a glossary's matcher, markdown's figure fences, the design language its UI is drawn in, and the configs it is checked by.",
+  "description": "What every tiniestfox tool shares: its command line, argv, errors, package root, skill install, browser launch, publishing and sealing, a glossary's matcher, markdown's figure fences, a flow's graph and map, the design language its UI is drawn in, and the configs it is checked by.",
   "license": "MIT",
   "engines": {
     "node": ">=22.18"
@@ -22,6 +22,8 @@
     "./git": "./src/git.ts",
     "./glossary": "./src/glossary.ts",
     "./fences": "./src/fences.ts",
+    "./flow/graph": "./src/flow/graph.ts",
+    "./flow/layout": "./src/flow/layout.ts",
     "./seal": "./src/seal.ts",
     "./publish/naming": "./src/publish/naming.ts",
     "./publish/r2": "./src/publish/r2.ts",
@@ -42,6 +44,7 @@
     "./ui/caption": "./src/ui/caption.tsx",
     "./ui/tooltip": "./src/ui/tooltip.tsx",
     "./ui/marks": "./src/ui/marks.tsx",
+    "./ui/flow": "./src/ui/flow.tsx",
     "./ui/controls.css": "./src/ui/controls.css",
     "./ui/base.css": "./src/ui/base.css",
     "./ui/fonts.css": "./src/ui/fonts.css",

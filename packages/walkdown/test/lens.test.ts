@@ -716,7 +716,7 @@ describe('lenses and payloads on the page', () => {
         assert.equal(await opacity('a'), 1)
         assert.equal(
           await tab
-            .locator('[data-map] [data-hop][data-from="c"][data-to="a"].stroke-coral')
+            .locator('[data-map] [data-hop][data-from="c"][data-to="a"][data-tone="hot"]')
             .count(),
           1,
         )

@@ -317,7 +317,8 @@ id in muted `text-tag` under it and a chevron, and takes `raised` under the poin
 plain row does. The view model works
 out the order, the ranks and the loops, so `read` prints the same numbers. Settled in the
 flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and built in
-`src/page/flow.tsx`, with the map's geometry in `src/page/map.ts`.
+`src/page/flow.tsx`, with the map's geometry in `src/page/map.ts`, both on the kit's flow
+base (`@tiniestfox/kit/flow/layout` and `@tiniestfox/kit/ui/flow`).
 
 **Rail** draws a flow with no fork, no join and no loop. Each step is a claim row, typed
 or leaf as any row is, beside a numbered square (`border-rule-strong`, `text-tag`) on one
@@ -367,8 +368,8 @@ instead, with no number. It keeps to the measure.
 **A span** is a scope some steps run inside, such as a transaction: a 1px solid `ink` box
 around the steps it holds, with no fill. Settled in the spans round
 (`.atelier/2026-09/flow-spans/2026-09-26-final/frame.tsx`) and built in
-`src/page/span.tsx`, with the map's boxes in `src/page/map.ts`. It holds a run of whole
-ranks, so a box never encloses a step it does not hold; `check` refuses a span with a gap,
+`src/page/span.tsx`, with the map's boxes laid out by the kit's flow base. It holds a run
+of whole ranks, so a box never encloses a step it does not hold; `check` refuses a span with a gap,
 one holding one side of a fork, and two spans that partly overlap.
 
 - **The tab** breaks the box's top edge 8px in, on `ground`: the name in ink mono
