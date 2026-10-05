@@ -26,6 +26,10 @@ import { lookup } from '../experiment/request.ts'
  * them, and nothing else on the page shows them. The summary is drawn only on the run that
  * made the call log the take holds now, because a take keeps one table per step, and an
  * earlier run's calls were not kept.
+ *
+ * A script step whose table is a recorded call log is drawn the same way, so a reader compares
+ * it with a sent one directly. Its lines are the agent's script's, so they are sent whenever
+ * there are no blocks to stand for them, as on a run that failed.
  */
 
 /** The most of a stream the page is sent: its end, which is where a failure is. */
@@ -122,24 +126,24 @@ export function callSummaryOf(
     if (typeof s === 'number' || typeof s === 'string')
       status[String(s)] = (status[String(s)] ?? 0) + 1
   }
-  const recorded = rows.some((r) => 'attempts' in r)
+  const counted = rows.some((r) => 'attempts' in r)
   const retried = rows.flatMap((r) => {
     const attempts = r['attempts']
     const from = r['_from']
     return typeof attempts === 'number' && attempts > 1 && typeof from === 'number' ? [from] : []
   })
+  // Time over the calls sent: a cached line's `ms` is the original call's, not this run's. A
+  // recorded log may say nothing of the cache, so a line not marked cached counts as sent.
+  const sent = rows.filter((r) => r['cached'] !== true && !('_error' in r))
+  const times = numbers(sent, (r) => r['ms'])
   return {
     calls: rows.length,
     cached: rows.filter((r) => r['cached'] === true).length,
     errors: rows.filter((r) => '_error' in r).length,
     status,
-    retried: recorded ? retried : null,
-    ms: spreadOf(
-      numbers(
-        rows.filter((r) => r['cached'] === false),
-        (r) => r['ms'],
-      ),
-    ),
+    retried: counted ? retried : null,
+    ms: spreadOf(times),
+    msEmpty: sent.length - times.length,
     tokensIn: tokens(rows, 'tokens_in', paths?.in ?? null),
     tokensOut: tokens(rows, 'tokens_out', paths?.out ?? null),
   }
@@ -147,7 +151,8 @@ export function callSummaryOf(
 
 /** A call step's summary, when this run made the call log the take holds now. */
 function callsOf(takeDir: string, n: number, step: StepRecord): CallSummary | null {
-  if (step.kind !== 'call' || step.made !== n || step.output === null) return null
+  const log = step.kind === 'call' || step.recorded === true
+  if (!log || step.made !== n || step.output === null) return null
   const file = path.join(takeDir, FILES.exhibits, exhibitOf(step.writes))
   if (!fs.existsSync(file) || hashFile(file) !== step.output) return null
   const request = readPipeline(takeDir)?.pipeline?.steps.find(
@@ -167,6 +172,24 @@ function recordOf(file: string): RunFile | null {
   }
 }
 
+function segmentOf(takeDir: string, n: number, s: StepRecord, lines: LogLine[]): Segment {
+  const calls = callsOf(takeDir, n, s)
+  return {
+    step: s.writes,
+    kind: s.kind,
+    recorded: s.recorded === true,
+    outcome: s.outcome,
+    made: s.made,
+    rows: s.rows,
+    of: s.of ?? null,
+    errors: s.errors,
+    reads: Object.keys(s.inputs),
+    error: s.error ?? null,
+    lines: s.kind === 'call' || calls !== null ? [] : lines,
+    calls,
+  }
+}
+
 /** A run of a take, `takeDir`, as segments. */
 export function runLogOf(takeDir: string, n: number): RunLog {
   const runDir = path.join(takeDir, FILES.runs, String(n))
@@ -176,22 +199,11 @@ export function runLogOf(takeDir: string, n: number): RunLog {
   const out = tailOf(path.join(runDir, FILES.stdout))
   const by = byStep(linesOf(err.text, err.cut !== null), linesOf(out.text, out.cut !== null), names)
   const none = by.get(null) ?? []
-  const segments: Segment[] = steps.map((s) => ({
-    step: s.writes,
-    kind: s.kind,
-    outcome: s.outcome,
-    made: s.made,
-    rows: s.rows,
-    of: s.of ?? null,
-    errors: s.errors,
-    reads: Object.keys(s.inputs),
-    error: s.error ?? null,
-    lines: s.kind === 'call' ? [] : (by.get(s.writes) ?? []),
-    calls: callsOf(takeDir, n, s),
-  }))
+  const segments: Segment[] = steps.map((s) => segmentOf(takeDir, n, s, by.get(s.writes) ?? []))
   const unowned: Segment = {
     step: null,
     kind: null,
+    recorded: false,
     outcome: null,
     made: null,
     rows: null,

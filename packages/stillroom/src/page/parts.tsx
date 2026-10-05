@@ -36,8 +36,10 @@ import { Prose } from './marks.tsx'
 // ── numbers ────────────────────────────────────────────────────────────────────────
 
 export const n = (v: number): string => v.toLocaleString('en-US')
-const num = (v: number): string => (Number.isInteger(v) ? n(v) : String(Math.round(v * 100) / 100))
-const pct = (a: number, b: number): string => (b === 0 ? '—' : `${Math.round((a / b) * 100)}%`)
+export const num = (v: number): string =>
+  Number.isInteger(v) ? n(v) : String(Math.round(v * 100) / 100)
+export const pct = (a: number, b: number): string =>
+  b === 0 ? '—' : `${Math.round((a / b) * 100)}%`
 export const ms = (v: number): string =>
   v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(1)} s`
 
@@ -354,6 +356,9 @@ function GridCell({ c, p, total }: { c: Cell; p: Profile | undefined; total: num
   return <span title={String(c)}>{String(c)}</span>
 }
 
+/** The label, and any further answer the gold set accepts beside it. */
+const accepted = (m: GoldMark): string => [m.label, ...m.also].join(' or ')
+
 function GoldCell({ m }: { m: GoldMark | null }) {
   if (m === null) {
     return (
@@ -366,7 +371,7 @@ function GoldCell({ m }: { m: GoldMark | null }) {
   return (
     <span
       className="sr-goldmark"
-      title={`${m.label} · ${m.split}${said}${m.reason === null ? '' : ` — ${m.reason}`}`}
+      title={`${accepted(m)} · ${m.split}${said}${m.reason === null ? '' : ` — ${m.reason}`}`}
     >
       <span data-agrees={m.agrees === null ? undefined : String(m.agrees)}>
         {m.agrees === null ? '' : m.agrees ? '✓' : '✗'}
@@ -471,17 +476,21 @@ const sourceOf = (kind: 'exhibit' | 'input', name: string): Source =>
   kind === 'exhibit' ? { exhibit: name } : { input: name }
 
 /** Batches of rows appended as the grid is scrolled, for one table through one lens. */
-function useRows(take: string, from: Source, lens: string) {
+function useRows(take: string, from: Source, lens: string, columns: readonly string[] | null) {
   const [rows, setRows] = useState<Rows | null>(null)
   const [error, setError] = useState<string | null>(null)
   const loading = useRef(false)
   const [kind, name] = partsOfSource(from)
+  // A list a parent makes on every render, so the effect hangs on its text, not its identity.
+  const cols = columns === null ? null : columns.join('\0')
   useEffect(() => {
     let live = true
     setRows(null)
     setError(null)
     loading.current = true
-    getRows(take, sourceOf(kind, name), lens, null, 0)
+    getRows(take, sourceOf(kind, name), lens, 0, {
+      columns: cols === null ? null : cols.split('\0'),
+    })
       .then(
         (r) => live && setRows(r),
         (e: unknown) => live && setError(messageOf(e)),
@@ -492,11 +501,11 @@ function useRows(take: string, from: Source, lens: string) {
     return () => {
       live = false
     }
-  }, [take, kind, name, lens])
+  }, [take, kind, name, lens, cols])
   const more = (): void => {
     if (rows === null || loading.current || rows.rows.length >= rows.matched) return
     loading.current = true
-    getRows(take, sourceOf(kind, name), lens, null, rows.rows.length)
+    getRows(take, sourceOf(kind, name), lens, rows.rows.length, { columns })
       .then(
         (r) =>
           setRows({
@@ -551,6 +560,8 @@ export interface DataGridProps {
    * card rather than giving it the Sheet's fixed width; not asked for, the Sheet's.
    */
   readonly keyWidth?: string
+  /** The columns shown in place of the lens's, the key column first; not asked for, the lens's. */
+  readonly columns?: readonly string[] | null
 }
 
 /** Where each column sits: its width, whether it is pinned, and which side it reads from. */
@@ -766,8 +777,9 @@ export function DataGrid({
   opened,
   onOpen,
   keyWidth,
+  columns = null,
 }: DataGridProps) {
-  const { rows, error, more } = useRows(take, source, lens?.id ?? '')
+  const { rows, error, more } = useRows(take, source, lens?.id ?? '', columns)
   const profiles = useProfiles(take, source)
   const { anchor, tooltip } = useTooltip()
   if (error !== null)
@@ -905,7 +917,7 @@ export function RowStack({
             data-agrees={m.agrees === null ? undefined : String(m.agrees)}
           >
             {m.agrees === null ? null : <b>{m.agrees ? '✓ agrees' : '✗ disagrees'}</b>}
-            <span className="sr-mono">{m.label}</span>
+            <span className="sr-mono">{accepted(m)}</span>
             <span className="sr-muted">{m.split}</span>
           </div>
           {m.reason === null ? null : <div className="sr-goldreason">{m.reason}</div>}
@@ -977,6 +989,11 @@ function Margin({ s, no, experiment }: { s: Segment; no: number; experiment: str
         <span>
           <OutcomePill s={s} />
         </span>
+        {s.recorded ? (
+          <span title="stillroom checked its shape and did not send these calls">
+            <Pill tone="measured">recorded</Pill>
+          </span>
+        ) : null}
         {s.outcome === 'failed' && s.error !== null ? (
           <span className="sr-segerror">{shortPaths(s.error, experiment)}</span>
         ) : null}
@@ -1009,13 +1026,14 @@ function Margin({ s, no, experiment }: { s: Segment; no: number; experiment: str
 /**
  * One step's part of a run: the margin, then its lines, stderr's before stdout's. A call
  * step's lines are never sent; its blocks stand for them on the run that made the call log,
- * and on any other run its margin stands alone.
+ * and on any other run its margin stands alone. A recorded call log's blocks stand for its
+ * script's lines the same way, which are drawn on a run that has no blocks.
  */
 export function LogSegment({ s, no, experiment }: { s: Segment; no: number; experiment: string }) {
-  const call = s.kind === 'call'
+  const call = s.kind === 'call' || s.calls !== null
   const lines = s.lines.filter((l) => l.kind !== 'blank')
   let body: ReactNode
-  if (call) body = s.calls === null ? null : <CallBlocks c={s.calls} />
+  if (call) body = s.calls === null ? null : <CallBlocks c={s.calls} recorded={s.recorded} />
   else if (lines.length === 0) {
     body = (
       <div className="sr-lognone">
@@ -1051,8 +1069,9 @@ interface Block {
 
 const quiet = (text: string): ReactNode => <span className="sr-muted sr-small">{text}</span>
 
+// `ok` is how a recorded MCP read says it answered, having no HTTP status.
 const statusHue = (code: string): string =>
-  code.startsWith('2') ? 'open' : code.startsWith('4') ? 'warn' : 'breaking'
+  code.startsWith('2') || code === 'ok' ? 'open' : code.startsWith('4') ? 'warn' : 'breaking'
 
 function tokenBlock(name: string, s: Spread): Block {
   return {
@@ -1066,32 +1085,62 @@ function tokenBlock(name: string, s: Spread): Block {
   }
 }
 
+/** A recorded log's calls: none sent here, as the recorded-log round settled it. */
+const recordedBlock = (c: CallSummary): Block => ({
+  name: 'calls',
+  pic: (
+    <ShareBar parts={[{ value: c.calls, hue: 'measured', title: `recorded · ${n(c.calls)}` }]} />
+  ),
+  facts: [
+    ['calls', n(c.calls)],
+    ['recorded', n(c.calls)],
+    ['sent here', '0'],
+  ],
+})
+
+/** Time per call sent, with how many sent calls have no time, which only a recorded log leaves. */
+function msBlock(c: CallSummary, recorded: boolean): Block {
+  if (c.ms === null) {
+    if (recorded) return { name: 'ms', pic: quiet('not recorded'), facts: [['ms', '—']] }
+    return { name: 'ms', pic: quiet('all cached'), facts: [['sent', '0']] }
+  }
+  const empty: [string, string][] =
+    c.msEmpty === 0 ? [] : [['empty', `${n(c.msEmpty)} of ${n(c.calls)}`]]
+  return {
+    name: 'ms',
+    pic: <Hist bins={c.ms.bins} />,
+    facts: [['p50', ms(c.ms.p50)], ['p90', ms(c.ms.p90)], ['max', ms(c.ms.max)], ...empty],
+  }
+}
+
 /**
  * A call step read through its call log rather than its lines: calls over status, retries over
  * time, and tokens in over tokens out when the request file says where a response counts them.
  * Each block has its name, an 18px picture and label / value facts, as the Exhibits profile
  * tip lists them.
  */
-export function CallBlocks({ c }: { c: CallSummary }) {
+export function CallBlocks({ c, recorded }: { c: CallSummary; recorded: boolean }) {
   const sent = c.calls - c.cached
   const codes = entriesByKey(c.status)
   const blocks: Block[] = [
-    {
-      name: 'calls',
-      pic: (
-        <ShareBar
-          parts={[
-            { value: sent, hue: 'measured', title: `sent · ${n(sent)}` },
-            { value: c.cached, hue: 'rule-strong', title: `cached · ${n(c.cached)}` },
-          ]}
-        />
-      ),
-      facts: [
-        ['calls', n(c.calls)],
-        ['sent', n(sent)],
-        ['cached', n(c.cached)],
-      ],
-    },
+    recorded
+      ? recordedBlock(c)
+      : {
+          name: 'calls',
+          pic: (
+            <ShareBar
+              parts={[
+                { value: sent, hue: 'measured', title: `sent · ${n(sent)}` },
+                { value: c.cached, hue: 'rule-strong', title: `cached · ${n(c.cached)}` },
+              ]}
+            />
+          ),
+          facts: [
+            ['calls', n(c.calls)],
+            ['sent', n(sent)],
+            ['cached', n(c.cached)],
+          ],
+        },
     {
       name: 'status',
       pic:
@@ -1111,49 +1160,40 @@ export function CallBlocks({ c }: { c: CallSummary }) {
         ['errors', n(c.errors)],
       ],
     },
-    {
-      name: 'retries',
-      pic:
-        c.retried === null ? (
-          quiet('not recorded')
-        ) : (
-          <ShareBar
-            parts={[
-              {
-                value: c.calls - c.retried.length,
-                hue: 'rule-strong',
-                title: `first try · ${n(c.calls - c.retried.length)}`,
-              },
-              {
-                value: c.retried.length,
-                hue: 'tradeoff',
-                title: `retried · ${n(c.retried.length)}`,
-              },
-            ]}
-          />
-        ),
-      facts:
-        c.retried === null
-          ? [['retried', '—']]
-          : c.retried.length === 0
-            ? [['retried', '0']]
-            : [
-                ['retried', n(c.retried.length)],
-                ['rows', c.retried.join(', ')],
-              ],
-    },
-    {
-      name: 'ms',
-      pic: c.ms === null ? quiet('all cached') : <Hist bins={c.ms.bins} />,
-      facts:
-        c.ms === null
-          ? [['sent', '0']]
-          : [
-              ['p50', ms(c.ms.p50)],
-              ['p90', ms(c.ms.p90)],
-              ['max', ms(c.ms.max)],
-            ],
-    },
+    recorded
+      ? { name: 'retries', pic: quiet('not sent here'), facts: [['retried', '—']] }
+      : {
+          name: 'retries',
+          pic:
+            c.retried === null ? (
+              quiet('not recorded')
+            ) : (
+              <ShareBar
+                parts={[
+                  {
+                    value: c.calls - c.retried.length,
+                    hue: 'rule-strong',
+                    title: `first try · ${n(c.calls - c.retried.length)}`,
+                  },
+                  {
+                    value: c.retried.length,
+                    hue: 'tradeoff',
+                    title: `retried · ${n(c.retried.length)}`,
+                  },
+                ]}
+              />
+            ),
+          facts:
+            c.retried === null
+              ? [['retried', '—']]
+              : c.retried.length === 0
+                ? [['retried', '0']]
+                : [
+                    ['retried', n(c.retried.length)],
+                    ['rows', c.retried.join(', ')],
+                  ],
+        },
+    msBlock(c, recorded),
     ...(c.tokensIn === null ? [] : [tokenBlock('tokens in', c.tokensIn)]),
     ...(c.tokensOut === null ? [] : [tokenBlock('tokens out', c.tokensOut)]),
   ]

@@ -6,6 +6,7 @@ import {
   type Profile,
   type Profiles,
   type Spread,
+  type Summary,
 } from '../experiment/model.ts'
 import { tableOf, type Table } from './table.ts'
 
@@ -36,7 +37,7 @@ const NUMBER = /^-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/
 
 const isEmpty = (v: Cell): boolean => v === null || v === ''
 
-function numberOf(v: Cell, csv: boolean): number | null {
+export function numberOf(v: Cell, csv: boolean): number | null {
   if (typeof v === 'number') return v
   if (csv && typeof v === 'string' && NUMBER.test(v.trim())) return Number(v)
   return null
@@ -51,6 +52,35 @@ function boolOf(v: Cell, csv: boolean): boolean | null {
 /** The value at a fraction of the way through sorted numbers. */
 const at = (sorted: readonly number[], q: number): number =>
   sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0
+
+const PERCENTILE = { median: 0.5, p90: 0.9, p95: 0.95, p99: 0.99 } as const
+
+/** Numbers summed up one way; `null` when there are none, so nothing reads as a zero. */
+export function summaryOf(values: readonly number[], as: Summary): number | null {
+  if (values.length === 0) return null
+  const total = values.reduce((a, b) => a + b, 0)
+  switch (as) {
+    case 'sum':
+      return total
+    case 'mean':
+      return total / values.length
+    // Folded rather than spread: an exhibit's column can be past the arguments a call takes.
+    case 'min':
+      return values.reduce((a, b) => Math.min(a, b))
+    case 'max':
+      return values.reduce((a, b) => Math.max(a, b))
+    case 'median':
+    case 'p90':
+    case 'p95':
+    case 'p99':
+      return at(
+        values.toSorted((a, b) => a - b),
+        PERCENTILE[as],
+      )
+    default:
+      return as satisfies never
+  }
+}
 
 /** Range, mean, percentiles and a histogram of `BINS` equal bins over the range. */
 export function spreadOf(values: readonly number[]): Spread | null {

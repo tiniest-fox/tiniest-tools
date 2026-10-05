@@ -146,11 +146,11 @@ describe('open, over a gold set and inputs', () => {
       splits: { tune: { agree: 1, disagree: 0 }, holdout: { agree: 0, disagree: 1 } },
     })
     assert.deepEqual(all['marks'], [
-      { split: 'tune', label: 'yes', reason: 'obvious', agrees: true },
-      { split: 'holdout', label: 'no', reason: null, agrees: false },
+      { split: 'tune', label: 'yes', also: [], reason: 'obvious', agrees: true },
+      { split: 'holdout', label: 'no', also: [], reason: null, agrees: false },
       null,
       // No answer is not a disagreement.
-      { split: 'tune', label: 'no', reason: 'quiet', agrees: null },
+      { split: 'tune', label: 'no', also: [], reason: 'quiet', agrees: null },
     ])
     const off = await rows('exhibit=stories.csv&gold=disagrees')
     assert.equal(off['matched'], 1)

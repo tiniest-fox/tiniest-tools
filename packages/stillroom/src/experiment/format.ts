@@ -103,6 +103,11 @@ export const phaseFile = z
      * across several takes survives a change of kept take.
      */
     findings: z.strictObject({ items: z.array(text).min(1), 'as-of': asOf }).optional(),
+    /**
+     * What the phase has not settled, drawn on Results under its findings and marked stale the
+     * way they are. A phase's own, because an open question belongs to the phase that raised it.
+     */
+    unknowns: z.strictObject({ items: z.array(text).min(1), 'as-of': asOf }).optional(),
     // Renamed when "take of record" became "kept take", and said by name, because a strict
     // object's own message would only call them unknown.
     record: z.never({ error: 'renamed: the kept take is `kept`' }).optional(),
@@ -132,8 +137,8 @@ const whole = (v: number): boolean => Number.isInteger(v) && v >= 0
 /**
  * A take's one number, and what kind of number it is, because the take card draws each kind
  * its own way: a yield as a count, a pass or labels as a share of a whole, a score on a 0 to 1
- * scale. The value is checked against its kind here, so 31 of 13 or a score of 4 is refused
- * by name rather than drawn.
+ * scale, a time in milliseconds against the kept take's as a ratio. The value is checked
+ * against its kind here, so 31 of 13 or a score of 4 is refused by name rather than drawn.
  */
 const measure = z
   .strictObject({
@@ -142,7 +147,9 @@ const measure = z
     // Retired by kind, which says more than the form did: a percentage is a pass or labels
     // with its total, and a plain number is a score or a yield.
     type: z
-      .never({ error: 'retired: say what the number is with kind (yield, pass, labels, score)' })
+      .never({
+        error: 'retired: say what the number is with kind (yield, pass, labels, score, time)',
+      })
       .optional(),
     value: z.number(),
     of: z.number().optional(),
@@ -151,7 +158,7 @@ const measure = z
     const bad = (message: string): void => {
       ctx.addIssue({ code: 'custom', message })
     }
-    if (m.kind === 'yield' || m.kind === 'score') {
+    if (m.kind === 'yield' || m.kind === 'score' || m.kind === 'time') {
       if (m.of !== undefined)
         bad(`of: only a pass or labels measure has a total, and this is a ${m.kind}`)
     } else if (m.of === undefined) bad(`of: a ${m.kind} measure names its total, as in 31 of 53`)
@@ -160,6 +167,8 @@ const measure = z
     if (m.kind === 'yield' && !whole(m.value)) bad('value: a yield is a whole number, 0 or more')
     if (m.kind === 'score' && !(m.value >= 0 && m.value <= 1))
       bad('value: a score is from 0 to 1, higher better')
+    // Zero would make every ratio against it infinite, and no work takes no time.
+    if (m.kind === 'time' && !(m.value > 0)) bad('value: a time is milliseconds, more than 0')
   })
 
 /** A key `take.yaml` no longer has, refused with where its words go now. */
@@ -209,7 +218,7 @@ export const lensFile = z.record(
 
 /**
  * A take's gold set and the tables that join to one. `files` and `key` say this take files a
- * gold set; the exhibit they name holds the fixed columns `split`, `label` and `reason`, so
+ * gold set; the exhibit they name holds the fixed columns `label`, `also`, `split` and `reason`, so
  * the agent declares two keys rather than every column. `joins` is keyed by exhibit, and each
  * names the gold take, never "the kept take": a join is fixed to the labels it was
  * compared with, whichever take is marked later.
@@ -295,6 +304,8 @@ export const glossaryFile = z.array(
 const stepRecord = z.object({
   writes: z.string(),
   kind: z.string(),
+  /** A script step whose table is a recorded call log; absent for any other step. */
+  recorded: z.literal(true).optional(),
   outcome: z.enum(['ran', 'reused', 'failed', 'not run']),
   fingerprint: z.string().nullable(),
   inputs: z.record(z.string(), z.string()),

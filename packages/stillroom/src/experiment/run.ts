@@ -19,7 +19,7 @@ import { codeHash, hashFile, hashText } from './hash.ts'
 import type { Format, RunKind } from './model.ts'
 import { runCall } from './call.ts'
 import { cutOf, type Cut } from './cut.ts'
-import { exhibitOf, readPipeline, type Pipeline, type Step } from './pipeline.ts'
+import { callLineProblem, exhibitOf, readPipeline, type Pipeline, type Step } from './pipeline.ts'
 import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 import { isErrorRow, runMap, runScript, StepFailed, type StepContext } from './steps.ts'
 
@@ -244,7 +244,14 @@ async function execute(
     }),
   )
   const errors = Object.values(inputs).flatMap((i) => i.errors)
-  return [...(await runScript(ctx, step.command, inputs)), ...errors]
+  const rows = await runScript(ctx, step.command, inputs)
+  if (step.recorded === true) {
+    for (const [i, row] of rows.entries()) {
+      const problem = callLineProblem(row)
+      if (problem !== null) throw new StepFailed(`a recorded call log's line ${i + 1} ${problem}`)
+    }
+  }
+  return [...rows, ...errors]
 }
 
 function outcomeLine(s: StepRecord): string {
@@ -395,7 +402,9 @@ async function oneStep(
     ),
   )
   const file = path.join(r.exhibits, exhibitOf(step.writes))
-  const base = { writes: step.writes, kind: step.kind, fingerprint, inputs }
+  const recorded: { recorded?: true } =
+    step.kind === 'script' && step.recorded === true ? { recorded: true } : {}
+  const base = { writes: step.writes, kind: step.kind, ...recorded, fingerprint, inputs }
   const before = prior.get(step.writes)
   if (
     !step.never &&

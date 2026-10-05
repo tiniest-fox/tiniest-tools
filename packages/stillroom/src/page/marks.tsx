@@ -114,3 +114,30 @@ export function Prose({ text }: { text: string }) {
     </div>
   )
 }
+
+/*
+ * One line of an agent's markdown where the page draws a line rather than a block: the aim's
+ * lead, a verdict, a finding. Code and emphasis are drawn; every other element, a link or a
+ * heading among them, is unwrapped to its words, because the line can sit inside a row that is
+ * itself a link, and a block would break the line.
+ */
+const INLINE: Components = {
+  p: marked,
+  strong: (props) => <strong>{marked(props)}</strong>,
+  em: (props) => <em>{marked(props)}</em>,
+}
+
+export function Inline({ text }: { text: string }) {
+  return (
+    <span className="sr-inline">
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        allowedElements={['p', 'code', 'strong', 'em']}
+        unwrapDisallowed
+        components={INLINE}
+      >
+        {text}
+      </Markdown>
+    </span>
+  )
+}

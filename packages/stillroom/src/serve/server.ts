@@ -186,7 +186,26 @@ function rows(options: ServeOptions, q: URLSearchParams): unknown {
   const filter = goldFilterOf(q.get('gold'))
   const join = joinOf(options, x, take, name)
   if (filter !== null && join === null) throw new Refused(400, `${name} joins to no gold set`)
-  return rowsOf(tableOf(full, format), lens, offset, limit, join === null ? null : { join, filter })
+  const table = tableOf(full, format)
+  // A table card's own columns, in place of the lens's: the rows it lets through are the same.
+  const columns = q.getAll('column')
+  const missing = columns.find((c) => !table.columns.includes(c))
+  if (missing !== undefined) throw new Refused(404, `${name} has no column ${missing}`)
+  const shown =
+    columns.length === 0
+      ? lens
+      : {
+          ...(lens ?? {
+            id: '',
+            name: '',
+            description: null,
+            question: null,
+            where: [],
+            sort: null,
+          }),
+          columns,
+        }
+  return rowsOf(table, shown, offset, limit, join === null ? null : { join, filter })
 }
 
 /** Each column of a table, over every row. */

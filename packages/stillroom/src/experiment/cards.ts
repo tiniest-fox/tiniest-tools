@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { asOf, KEPT, NAME } from './format.ts'
-import { METRICS, type Metric, type TextMark } from './model.ts'
+import { METRICS, SUMMARIES, type Metric, type Summary, type TextMark } from './model.ts'
 
 /*
  * A take's `overview.yaml` and the experiment's `results.yaml`: an ordered list of cards, each
@@ -8,8 +8,9 @@ import { METRICS, type Metric, type TextMark } from './model.ts'
  * card that runs across every column. Strict, as every file the agent writes is.
  *
  * No field takes a number. Every number a card draws is a count over every row of an exhibit,
- * a score against a gold set, or a take's measure, worked out when the page asks, so a card
- * never goes on stating a figure an exhibit no longer has. Prose is for what was learned, and
+ * a column summed up over them, a score against a gold set, or a take's measure, worked out
+ * when the page asks, so a card never goes on stating a figure an exhibit no longer has. Nor is
+ * there a ratio of two stats: that would be the start of an expression language. Prose is for what was learned, and
  * it is the one thing that can go stale, which is what `as-of` is for.
  *
  * A card names an exhibit as `<phase>/<take>/<exhibit>`, or `<phase>/kept/<exhibit>` to follow
@@ -30,10 +31,19 @@ const scored = z.strictObject({
   label: text.optional(),
 })
 
+/** One numeric column of an exhibit, through a lens or none, summed up one way. */
+const summary = z.strictObject({
+  of: text,
+  lens: text.optional(),
+  column: text,
+  as: z.enum(SUMMARIES),
+})
+
 const stat = z
   .strictObject({
     label: text,
     count: counted.optional(),
+    summary: summary.optional(),
     score: z
       .strictObject({
         of: text,
@@ -46,9 +56,10 @@ const stat = z
     /** A take's measure, `<phase>/<take>` or `<phase>/kept`. */
     measure: text.optional(),
   })
-  .refine((s) => [s.count, s.score, s.measure].filter((v) => v !== undefined).length === 1, {
-    message: 'a stat has one of count, score or measure',
-  })
+  .refine(
+    (s) => [s.count, s.summary, s.score, s.measure].filter((v) => v !== undefined).length === 1,
+    { message: 'a stat has one of count, summary, score or measure' },
+  )
 
 const step = z.strictObject({
   name: text,
@@ -112,14 +123,20 @@ const card = z.discriminatedUnion(
   'kind',
   [
     z.strictObject({ kind: z.literal('stats'), ...shared, stats: z.array(stat).min(1) }),
-    z.strictObject({
-      kind: z.literal('bar'),
-      ...shared,
-      of: text,
-      lens: text.optional(),
-      /** Rows are counted by this column's value. */
-      by: text,
-    }),
+    z
+      .strictObject({
+        kind: z.literal('bar'),
+        ...shared,
+        of: text,
+        lens: text.optional(),
+        /** Rows are counted by this column's value, or `column` summed up by it. */
+        by: text,
+        column: text.optional(),
+        as: z.enum(SUMMARIES).optional(),
+      })
+      .refine((b) => (b.column === undefined) === (b.as === undefined), {
+        message: 'a bar card sums up a column with both column and as, or counts rows with neither',
+      }),
     z.strictObject({
       kind: z.literal('scores'),
       ...shared,
@@ -128,7 +145,14 @@ const card = z.discriminatedUnion(
       of: z.array(scored).min(1),
     }),
     z.strictObject({ kind: z.literal('flow'), ...shared, steps: z.array(step).min(1) }),
-    z.strictObject({ kind: z.literal('table'), ...shared, of: text, lens: text.optional() }),
+    z.strictObject({
+      kind: z.literal('table'),
+      ...shared,
+      of: text,
+      lens: text.optional(),
+      /** The columns shown, in order, the key column always first; the lens's when absent. */
+      columns: z.array(text).min(1).optional(),
+    }),
     code,
     z.strictObject({
       kind: z.literal('findings'),
@@ -163,8 +187,15 @@ export interface Scored extends Counted {
   readonly label: string | null
 }
 
+/** A column summed up one way, over the rows of an exhibit a lens or none lets through. */
+export interface Summed extends Counted {
+  readonly column: string
+  readonly as: Summary
+}
+
 export type StatSpec = { readonly label: string } & (
   | { readonly kind: 'count'; readonly count: Counted }
+  | { readonly kind: 'summary'; readonly summary: Summed }
   | {
       readonly kind: 'score'
       readonly score: Scored
@@ -198,10 +229,16 @@ export interface Written {
 
 export type CardSpec = { readonly title: string | null; readonly wide: boolean } & (
   | { readonly kind: 'stats'; readonly stats: readonly StatSpec[] }
-  | { readonly kind: 'bar'; readonly count: Counted; readonly by: string }
+  | {
+      readonly kind: 'bar'
+      readonly count: Counted
+      readonly by: string
+      /** What each bar sums up instead of counting rows; `null` when it counts them. */
+      readonly sum: { readonly column: string; readonly as: Summary } | null
+    }
   | { readonly kind: 'scores'; readonly split: string | null; readonly of: readonly Scored[] }
   | { readonly kind: 'flow'; readonly steps: readonly StepSpec[] }
-  | { readonly kind: 'table'; readonly count: Counted }
+  | { readonly kind: 'table'; readonly count: Counted; readonly columns: readonly string[] | null }
   | {
       readonly kind: 'code'
       readonly file: { readonly at: Ref; readonly from: number; readonly to: number } | null
@@ -294,6 +331,14 @@ function statOf(n: Reading, s: Entry<'stats'>['stats'][number], j: number): Stat
   const field = `stats.${j}`
   if (s.count !== undefined)
     return { label: s.label, kind: 'count', count: n.counted(s.count, `${field}.count`) }
+  if (s.summary !== undefined) {
+    const { column, as } = s.summary
+    return {
+      label: s.label,
+      kind: 'summary',
+      summary: { ...n.counted(s.summary, `${field}.summary`), column, as },
+    }
+  }
   if (s.score !== undefined) {
     return {
       label: s.label,
@@ -364,7 +409,13 @@ function cardOf(n: Reading, c: CardEntry, mark: Marker): CardSpec {
     case 'stats':
       return { ...base, kind: 'stats', stats: c.stats.map((s, j) => statOf(n, s, j)) }
     case 'bar':
-      return { ...base, kind: 'bar', count: n.counted(c, 'of'), by: c.by }
+      return {
+        ...base,
+        kind: 'bar',
+        count: n.counted(c, 'of'),
+        by: c.by,
+        sum: c.column === undefined || c.as === undefined ? null : { column: c.column, as: c.as },
+      }
     case 'scores':
       return {
         ...base,
@@ -380,7 +431,7 @@ function cardOf(n: Reading, c: CardEntry, mark: Marker): CardSpec {
     case 'flow':
       return { ...base, kind: 'flow', steps: c.steps.map((s, j) => stepOf(n, s, j)) }
     case 'table':
-      return { ...base, kind: 'table', count: n.counted(c, 'of') }
+      return { ...base, kind: 'table', count: n.counted(c, 'of'), columns: c.columns ?? null }
     case 'code':
       return codeOf(n, c)
     case 'findings': {

@@ -7,7 +7,7 @@ import type {
   Rows,
   Where,
 } from '../experiment/model.ts'
-import { textOf, type Label } from './gold.ts'
+import { accepts, textOf, type Label } from './gold.ts'
 import type { Table } from './table.ts'
 
 /*
@@ -108,7 +108,7 @@ function markOf(table: Table, join: Join, row: readonly Cell[]): GoldMark | null
   const a = join.answer === null ? -1 : table.columns.indexOf(join.answer)
   const answer = a === -1 ? '' : textOf(row[a])
   // Compared as text, because a CSV cell always is one; a side left empty is not an answer.
-  const agrees = answer === '' || label.label === '' ? null : answer === label.label
+  const agrees = answer === '' || label.label === '' ? null : accepts(label, answer)
   return { ...label, agrees }
 }
 

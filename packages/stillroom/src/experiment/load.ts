@@ -234,19 +234,20 @@ function marked(r: Reader, t: Text): TextMark {
 }
 
 /**
- * A phase's findings, marked against its kept take, whose runs are read by now: a phase's
- * takes are read before the phase is.
+ * A phase's findings or unknowns, marked against its kept take, whose runs are read by now: a
+ * phase's takes are read before the phase is.
  */
 function findingsOf(
   r: Reader,
   phase: string,
   kept: string | null,
   file: z.infer<typeof phaseFile>['findings'],
+  at: 'findings' | 'unknowns',
 ): Findings | null {
   if (file === undefined) return null
   const mark = marked(r, {
     where: r.where(phase, FILES.phase),
-    at: 'findings',
+    at,
     asOf: stampsOf(file['as-of']),
     now: kept === null ? [] : [stampOf(r, `${phase}/${kept}`)],
     follows: 'kept',
@@ -279,7 +280,8 @@ function cardsIn(
     }),
   )
   for (const p of problems) r.say('error', where, p)
-  const after = own === null ? phases.filter((p) => p.findings !== null).length : 0
+  const after =
+    own === null ? phases.filter((p) => p.findings !== null || p.unknowns !== null).length : 0
   for (const band of emptyBands(
     cards.map((c) => c.wide),
     after,
@@ -322,7 +324,8 @@ function phaseOf(r: Reader, id: string): PhaseView {
     purpose: file?.purpose ?? null,
     kept,
     noneKeptBecause: file?.['none-kept-because'] ?? null,
-    findings: findingsOf(r, id, kept, file?.findings),
+    findings: findingsOf(r, id, kept, file?.findings, 'findings'),
+    unknowns: findingsOf(r, id, kept, file?.unknowns, 'unknowns'),
     takes,
   }
 }

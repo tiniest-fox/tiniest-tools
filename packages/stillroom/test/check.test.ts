@@ -107,7 +107,6 @@ it('reads a gold set and its join with nothing to say, and warns about a join it
         'mite/label/take-1/gold.yaml',
         'other.csv: no take "label/none", so its rows are not joined to gold',
       ],
-      ['warning', 'mite/label/gold-1/gold.yaml', 'gold.csv: a gold set needs a "split" column'],
       [
         'warning',
         'mite/label/take-1/gold.yaml',
@@ -285,6 +284,16 @@ it('reads a take’s intent, verdict and measure, and refuses a measure its kind
   ])
   assert.deepEqual(refused('{label: n, kind: score, value: 0.4, of: 1}'), [
     'measure: of: only a pass or labels measure has a total, and this is a score',
+  ])
+  assert.deepEqual(
+    refused('{label: cold, kind: time, value: 1.6}').filter((m) => m.startsWith('measure')),
+    [],
+  )
+  assert.deepEqual(refused('{label: cold, kind: time, value: 0}'), [
+    'measure: value: a time is milliseconds, more than 0',
+  ])
+  assert.deepEqual(refused('{label: cold, kind: time, value: 3, of: 4}'), [
+    'measure: of: only a pass or labels measure has a total, and this is a time',
   ])
 })
 

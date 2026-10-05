@@ -17,8 +17,11 @@ import { parseYaml, yamlProblem } from './yaml.ts'
  */
 
 /** `{{ name }}`, `{{ nested.name }}` or `{{ env.NAME }}`. */
-const PLACEHOLDER = /\{\{\s*([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*)\s*\}\}/g
-const WHOLE = /^\{\{\s*([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*)\s*\}\}$/
+const NAMED = String.raw`\{\{\s*([A-Za-z_][\w-]*(?:\.[A-Za-z_][\w-]*)*)\s*\}\}`
+const PLACEHOLDER = new RegExp(NAMED, 'g')
+const WHOLE = new RegExp(`^${NAMED}$`)
+/** A url's scheme and host, or a placeholder it opens with, which stands for them. */
+const ORIGIN = new RegExp(String.raw`^(?:[A-Za-z][\w+.-]*://[^/?#]*|${NAMED})`)
 const ENV = 'env.'
 
 /** A dotted path into a response, such as `usage.input_tokens`. */
@@ -230,9 +233,23 @@ export interface Filled {
   readonly body: unknown
 }
 
+/**
+ * The url for one row. A placeholder in the scheme and host, or one the url opens with, is
+ * written as it is: it names where the call goes, such as a whole url a row holds, and
+ * encoding it would turn `https://` into `https%3A%2F%2F`. Every placeholder after that fills
+ * a path segment or a query value, and is encoded so a slash or `&` in a value stays inside it.
+ */
+function fillUrl(url: string, f: Fill): string | Missing {
+  const origin = ORIGIN.exec(url)?.[0] ?? ''
+  const head = fillText(origin, f, (s) => s)
+  if (head instanceof Missing) return head
+  const rest = fillText(url.slice(origin.length), f, urlEncode)
+  return rest instanceof Missing ? rest : `${head}${rest}`
+}
+
 /** The request for one row, or why the row cannot be sent. */
 export function requestFor(request: CallRequest, f: Fill): Filled | string {
-  const url = fillText(request.url, f, urlEncode)
+  const url = fillUrl(request.url, f)
   if (url instanceof Missing) return url.why
   const headers: Record<string, string> = {}
   for (const [k, v] of Object.entries(request.headers)) {

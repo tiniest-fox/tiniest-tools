@@ -141,10 +141,11 @@ export interface Stale {
 
 /**
  * What a take's number is, which says how the take card draws it: a yield counts what came
- * out, a pass what got through of a whole, labels what a labelled take found of a whole, and a
- * score is on a 0 to 1 scale where higher is better.
+ * out, a pass what got through of a whole, labels what a labelled take found of a whole, a
+ * score is on a 0 to 1 scale where higher is better, and a time is milliseconds where lower is
+ * better, compared between takes as a ratio.
  */
-export const MEASURE_KINDS = ['yield', 'pass', 'labels', 'score'] as const
+export const MEASURE_KINDS = ['yield', 'pass', 'labels', 'score', 'time'] as const
 export type MeasureKind = (typeof MEASURE_KINDS)[number]
 
 /** The one number a take files, so a phase's takes can be compared card by card. */
@@ -153,7 +154,7 @@ export interface Measure {
   readonly label: string
   readonly kind: MeasureKind
   readonly value: number
-  /** A pass's or labels' total: `value` of `of`. `null` for a yield or a score. */
+  /** A pass's or labels' total: `value` of `of`. `null` for a yield, a score or a time. */
   readonly of: number | null
 }
 
@@ -231,6 +232,8 @@ export interface PhaseView {
   readonly noneKeptBecause: string | null
   /** What the phase learned, from `phase.yaml`, gathered on Results. */
   readonly findings: Findings | null
+  /** What the phase has not settled, from `phase.yaml`, drawn on Results under its findings. */
+  readonly unknowns: Findings | null
   /** Oldest first. */
   readonly takes: readonly TakeView[]
 }
@@ -245,7 +248,7 @@ export interface TextMark {
   readonly why: string | null
 }
 
-/** A phase's findings: its lessons, one a line, and where they stand. */
+/** A phase's findings, or its unknowns: one a line, and where they stand. */
 export interface Findings {
   readonly items: readonly string[]
   readonly mark: TextMark
@@ -266,7 +269,7 @@ export interface ExperimentView {
   readonly asked: string | null
   readonly aim: string | null
   readonly phases: readonly PhaseView[]
-  /** Whether it has a `results.yaml`; Results also shows when any phase has findings. */
+  /** Whether it has a `results.yaml`; Results also shows when any phase has findings or unknowns. */
   readonly results: boolean
   readonly glossary: readonly TermView[]
   /** How many problems the loader found; `stillroom check` lists them, and the page does not. */
@@ -277,16 +280,22 @@ export interface ExperimentView {
 export const GOLD_COLUMNS = {
   split: 'split',
   label: 'label',
+  also: 'also',
   reason: 'reason',
 } as const
+
+/** The split of every label in a gold set with no `split` column: nothing was tuned on it. */
+export const UNSPLIT = 'holdout'
 
 /** What the gold set says about one row of a joined table. */
 export interface GoldMark {
   /** As the gold set has it: `tune` or `holdout`, or whatever else the agent wrote. */
   readonly split: string
   readonly label: string
+  /** Further answers the gold set accepts beside `label`. */
+  readonly also: readonly string[]
   readonly reason: string | null
-  /** Whether this take's answer matches the label; `null` when either side is empty or nothing is compared. */
+  /** Whether this take's answer is the label or one `also` accepts; `null` when either side is empty or nothing is compared. */
   readonly agrees: boolean | null
 }
 
@@ -489,8 +498,10 @@ export interface CallSummary {
   readonly status: Readonly<Record<string, number>>
   /** The rows sent more than once, by `_from`; `null` for a log from before `attempts` was recorded. */
   readonly retried: readonly number[] | null
-  /** Time per call, over the calls sent; `null` when every call was cached. */
+  /** Time per call, over the calls sent; `null` when every call was cached, or none has a time. */
   readonly ms: Spread | null
+  /** Calls sent whose `ms` is empty, which a recorded call log may leave so. */
+  readonly msEmpty: number
   /** `null` when the request file names no token count. */
   readonly tokensIn: Spread | null
   readonly tokensOut: Spread | null
@@ -501,6 +512,8 @@ export interface Segment {
   /** The table the step writes; `null` for the lines no step wrote. */
   readonly step: string | null
   readonly kind: string | null
+  /** A script step whose table is a call log of calls stillroom did not send. */
+  readonly recorded: boolean
   readonly outcome: 'ran' | 'reused' | 'failed' | 'not run' | null
   /** The run that made the step's table, when it was reused. */
   readonly made: number | null
@@ -511,9 +524,15 @@ export interface Segment {
   /** The tables it read. */
   readonly reads: readonly string[]
   readonly error: string | null
-  /** stderr's lines, then stdout's. A call step's are never sent: its blocks stand for them. */
+  /**
+   * stderr's lines, then stdout's. A call step's are never sent, and nor are a recorded log's
+   * when its blocks are: they stand for them.
+   */
   readonly lines: readonly LogLine[]
-  /** A call step's summary, on the run that made the call log the take holds now; `null` otherwise. */
+  /**
+   * A call step's or recorded call log's summary, on the run that made the call log the take
+   * holds now; `null` otherwise.
+   */
   readonly calls: CallSummary | null
 }
 
@@ -535,13 +554,28 @@ export interface RunLog {
  * be drawn says why in `error`, and draws nothing else.
  */
 
-/** Precision, recall and F1 of one answer against a gold set's labels in one split. */
+/** One label's keys in a split, and how many of them the answer got right. */
+export interface ClassScore {
+  readonly label: string
+  readonly keys: number
+  readonly right: number
+}
+
+/**
+ * One answer against a gold set's labels in one split: how many keys it got right, and either
+ * precision, recall and F1 when the gold set says which labels are positive, or recall per
+ * label when it does not.
+ */
 export interface Score {
   readonly split: string
+  /** Keys whose answer is the label or one `also` accepts. */
+  readonly right: number
+  /** Recall per label, in the order the gold set first names each; `null` for a gold set with a positive label. */
+  readonly classes: readonly ClassScore[] | null
   readonly tp: number
   readonly fp: number
   readonly fn: number
-  /** `null` when nothing was predicted positive, or nothing is positive, so the ratio has no value. */
+  /** `null` when nothing was predicted positive, or nothing is positive, so the ratio has no value; always without a positive label. */
   readonly precision: number | null
   readonly recall: number | null
   readonly f1: number | null
@@ -556,16 +590,47 @@ export interface ScoreLine {
   readonly label: string
   readonly source: string
   readonly scores: readonly Score[]
+  /** Whether the gold set has no `split` column, so every label counts as holdout. */
+  readonly unsplit: boolean
   readonly error: string | null
 }
 
-export const METRICS = ['precision', 'recall', 'f1'] as const
+export const METRICS = ['accuracy', 'precision', 'recall', 'f1'] as const
 export type Metric = (typeof METRICS)[number]
+
+/**
+ * How a stat or a bar card sums up one numeric column. The percentiles, the median among them,
+ * are nearest-rank, as the Log's p50 and p90 are, so a stat and the Log never differ on one.
+ */
+export const SUMMARIES = ['median', 'mean', 'min', 'max', 'sum', 'p90', 'p95', 'p99'] as const
+export type Summary = (typeof SUMMARIES)[number]
+
+/** Whether a column holds milliseconds, which is drawn as a time: `ms`, or a name ending `_ms`. */
+export const isMs = (column: string): boolean => column === 'ms' || column.endsWith('_ms')
 
 export type StatValue =
   | { readonly kind: 'count'; readonly n: number; readonly of: number | null }
-  | { readonly kind: 'score'; readonly metric: Metric; readonly v: number | null }
+  | {
+      readonly kind: 'score'
+      readonly metric: Metric
+      readonly v: number | null
+      /** Keys right and labelled keys in the split, which accuracy is drawn as. */
+      readonly right: number
+      readonly keys: number
+      /** The gold set's exhibit. */
+      readonly against: string
+    }
   | { readonly kind: 'measure'; readonly measure: Measure }
+  | {
+      readonly kind: 'summary'
+      readonly as: Summary
+      readonly column: string
+      /** `null` when no row has a value in the column. */
+      readonly v: number | null
+      /** The exhibit, as the card names it, without the lens, which `lens` says. */
+      readonly of: string
+      readonly lens: string | null
+    }
 
 export interface StatView {
   readonly label: string
@@ -582,7 +647,10 @@ export interface FlowStep {
   /** Rows of an exhibit, through a lens or none, and what they are. */
   readonly count: { readonly n: number; readonly says: string } | null
   /** One row, with the exhibit it is from. */
-  readonly example: { readonly source: string; readonly row: Readonly<Record<string, Cell>> } | null
+  readonly example: {
+    readonly source: string
+    readonly row: Readonly<Record<string, Cell>>
+  } | null
   readonly error: string | null
 }
 
@@ -596,6 +664,8 @@ export interface TableCard {
   readonly rows: number
   readonly describe: Readonly<Record<string, string>>
   readonly gold: { readonly from: string; readonly answer: string | null } | null
+  /** The columns the card shows, the key column first; `null` shows the lens's or every column. */
+  readonly columns: readonly string[] | null
 }
 
 export type CardView = {
@@ -608,15 +678,35 @@ export type CardView = {
   | { readonly kind: 'stats'; readonly stats: readonly StatView[] }
   | {
       readonly kind: 'bar'
-      /** Commonest first. */
+      /** Commonest first, or largest first when a column is summed up. */
       readonly bars: readonly { readonly label: string; readonly n: number }[]
-      /** Values past the ones drawn, and their rows. */
+      /**
+       * Values past the ones drawn, and their rows, or, when a column is summed up, the column
+       * summed up the same way over all their rows together.
+       */
       readonly rest: { readonly values: number; readonly n: number }
+      /**
+       * The column each bar sums up, and how, with the whole column's figure over every row the
+       * lens lets through; `null` when the bars count rows.
+       */
+      readonly summary: {
+        readonly as: Summary
+        readonly column: string
+        readonly by: string
+        readonly all: number | null
+        readonly rows: number
+      } | null
     }
   | { readonly kind: 'scores'; readonly lines: readonly ScoreLine[] }
   | { readonly kind: 'flow'; readonly steps: readonly FlowStep[] }
   | { readonly kind: 'table'; readonly table: TableCard | null }
   | { readonly kind: 'code'; readonly lines: readonly (readonly SyntaxRun[])[] }
-  | { readonly kind: 'findings'; readonly items: readonly string[]; readonly mark: TextMark }
+  | {
+      readonly kind: 'findings'
+      readonly items: readonly string[]
+      readonly mark: TextMark
+      /** A phase's unknowns, under its findings on Results; `null` on a card the agent wrote. */
+      readonly unknowns: Findings | null
+    }
   | { readonly kind: 'text'; readonly text: string; readonly mark: TextMark }
 )

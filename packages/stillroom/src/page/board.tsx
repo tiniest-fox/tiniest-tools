@@ -3,7 +3,7 @@ import { TabStrip } from '@tiniestfox/kit/ui/tabs'
 import type { ExperimentView } from '../experiment/model.ts'
 import { hasResults, ResultsTab } from './cards.tsx'
 import { allTakes } from './lookups.ts'
-import { Marked } from './marks.tsx'
+import { Inline } from './marks.tsx'
 import { hrefOf, type Route } from './route.ts'
 import { lastTake, stagesOf, type Stage, type Tone } from './stages.ts'
 
@@ -13,7 +13,7 @@ import { lastTake, stagesOf, type Stage, type Tone } from './stages.ts'
  * paragraph, where the experiment is, then one row per stage in phase order, each with its
  * kept take's line. No takes are listed: a row opens the stage on the Bench, which lists them.
  * Results is a tab beside the phases, as the overview round placed it, once the experiment
- * has a `results.yaml` or a phase has findings: the index stays as it was, one click from the
+ * has a `results.yaml` or a phase has findings or unknowns: the index stays as it was, one click from the
  * answer.
  */
 
@@ -65,7 +65,7 @@ function StageRows({ stages }: { stages: readonly Stage[] }) {
             </span>
             <span className="sr-stateline">
               <span data-quiet={s.kept === null}>
-                <Marked>{s.line}</Marked>
+                <Inline text={s.line} />
               </span>
               {s.newer === null ? null : <span className="sr-muted sr-small">{s.newer}</span>}
             </span>
@@ -111,7 +111,7 @@ export function Board({
             <span className="sr-muted">No aim.md yet.</span>
           ) : (
             <p className="sr-aimline">
-              <Marked>{firstParagraph(x.aim)}</Marked>
+              <Inline text={firstParagraph(x.aim)} />
             </p>
           )}
         </div>

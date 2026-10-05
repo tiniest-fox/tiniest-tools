@@ -61,11 +61,17 @@ export async function getRows(
   take: string,
   source: Source,
   lens: string,
-  gold: GoldFilter | null,
   offset: number,
+  shown: {
+    readonly gold?: GoldFilter | null
+    /** A table card's columns, shown in place of the lens's. */
+    readonly columns?: readonly string[] | null
+  } = {},
 ): Promise<Rows> {
   const q = new URLSearchParams({ take, ...source, lens, offset: String(offset) })
+  const gold = shown.gold ?? null
   if (gold !== null) q.set('gold', gold)
+  for (const c of shown.columns ?? []) q.append('column', c)
   const body = await get(`/api/rows?${q.toString()}`)
   if (!isRows(body)) throw new Error('the server sent something that is not rows')
   return body

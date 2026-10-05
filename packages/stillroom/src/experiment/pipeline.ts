@@ -56,6 +56,7 @@ const scriptStep = z.strictObject({
   script: text,
   reads: z.union([table, z.array(table)]).optional(),
   writes: table,
+  recorded: z.literal(true, { message: 'recorded is true, or left out' }).optional(),
   cache,
 })
 
@@ -74,6 +75,7 @@ const callStep = z.strictObject({
   writes: table,
   keep: z.array(text).min(1).optional(),
   parallel: z.number().int().positive().optional(),
+  repeat: z.number().int().positive().optional(),
   cache,
 })
 
@@ -83,12 +85,14 @@ const callStep = z.strictObject({
  */
 export const CALL_LOG_COLUMNS: Readonly<Record<string, string>> = {
   _from: 'The row’s position in the table the step read, from 1.',
+  _repeat:
+    'Which send of the row this line is, from 1, when the step sends each row more than once.',
   url: 'The url the call went to, with any secret kept as its {{env.NAME}} placeholder.',
   body: 'The body sent, with any secret kept as its placeholder.',
   status: 'The HTTP status the answer came back with.',
   response: 'What came back: parsed when it is JSON, otherwise its text.',
   cached: 'Whether the answer came from the response cache rather than being sent.',
-  ms: 'How long the call took, in milliseconds.',
+  ms: 'How long the call took, in milliseconds. From the cache, the original call’s time, or empty when the cache did not keep it.',
   attempts:
     'How many times it was sent: 0 when the cache answered, more than 1 when it was retried.',
   tokens_in: 'Input tokens, read from the response where the request file’s tokens.in says.',
@@ -126,6 +130,8 @@ export type Step =
       readonly writes: string
       readonly reads: readonly string[]
       readonly command: string
+      /** Its table is a call log of calls stillroom did not send; absent for any other table. */
+      readonly recorded?: true
       readonly never: boolean
     }
   | {
@@ -146,6 +152,12 @@ export type Step =
       /** Columns of the row read, copied into its call log: a key to join the log back on. */
       readonly keep: readonly string[]
       readonly parallel: number
+      /**
+       * How many times each row is sent, one call-log line per send, never from the cache;
+       * absent when each row is sent once. Absent rather than 1 so a pipeline written before
+       * repeats keeps its fingerprint, and its steps are reused.
+       */
+      readonly repeat?: number
       readonly never: boolean
     }
 
@@ -313,6 +325,7 @@ function stepOf(raw: unknown, at: string, takeDir: string): Step | string[] {
       request,
       keep,
       parallel: s.data.parallel ?? DEFAULT_PARALLEL,
+      ...(s.data.repeat === undefined ? {} : { repeat: s.data.repeat }),
       never: s.data.cache === 'never',
     }
   }
@@ -325,6 +338,8 @@ function stepOf(raw: unknown, at: string, takeDir: string): Step | string[] {
       writes: s.data.writes,
       reads: typeof reads === 'string' ? [reads] : reads,
       command: s.data.script,
+      // Only when asked for, so a pipeline written before recorded logs keeps its fingerprint.
+      ...(s.data.recorded === true ? { recorded: true } : {}),
       never: s.data.cache === 'never',
     }
   }
@@ -368,4 +383,42 @@ function wiring(inputs: readonly Input[], steps: readonly Step[], rows: string |
     problems.push(`rows: ${rows} is neither an input nor a table a step writes`)
   }
   return problems
+}
+
+const count =
+  (min: number) =>
+  (v: unknown): boolean =>
+    typeof v === 'number' && Number.isInteger(v) && v >= min
+const finite = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v)
+
+/** What each call-log column holds when a line has it, said the way a problem names it. */
+const SHAPES: Readonly<Record<string, readonly [(v: unknown) => boolean, string]>> = {
+  _from: [count(1), 'a whole number from 1'],
+  _repeat: [count(1), 'a whole number from 1'],
+  url: [(v) => typeof v === 'string' && v !== '', 'text'],
+  status: [(v) => finite(v) || (typeof v === 'string' && v !== ''), 'a number or text'],
+  cached: [(v) => typeof v === 'boolean', 'true or false'],
+  ms: [(v) => v === null || (finite(v) && Number(v) >= 0), 'milliseconds, or null'],
+  attempts: [count(0), 'a whole number from 0'],
+  tokens_in: [(v) => v === null || finite(v), 'a number, or null'],
+  tokens_out: [(v) => v === null || finite(v), 'a number, or null'],
+  _error: [(v) => typeof v === 'string', 'text'],
+}
+
+/**
+ * Why a line of a recorded call log is not a call: it says what was called, in `url`, and
+ * what came back, in `response`, unless it is an error row, which says why in `_error`; and each call-log column it
+ * has holds what a call step would write there. `null` for a line that is a call. Other
+ * columns are the line's own, as a call step's kept columns are.
+ */
+export function callLineProblem(row: Readonly<Record<string, unknown>>): string | null {
+  // An error row is the row as it was, with why it failed: an earlier step's carries no url.
+  if (!('_error' in row)) {
+    if (!('url' in row)) return 'has no url, which says what was called'
+    if (!('response' in row)) return 'has no response, and no _error saying why there is none'
+  }
+  for (const [col, [ok, what]] of Object.entries(SHAPES)) {
+    if (col in row && !ok(row[col])) return `${col} is ${what}, not ${JSON.stringify(row[col])}`
+  }
+  return null
 }
