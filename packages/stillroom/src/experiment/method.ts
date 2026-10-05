@@ -115,8 +115,8 @@ export function linesOf(text: string): string[] {
 type Say = (level: MethodProblem['level'], message: string) => void
 
 /** A file's ranges with their lines now, every problem with them said. */
-function rangesOf(takeDir: string, file: string, ranges: readonly RangeEntry[], say: Say): Range[] {
-  const full = pathIn(takeDir, file)
+function rangesOf(takeDir: string, file: Own, ranges: readonly RangeEntry[], say: Say): Range[] {
+  const full = pathIn(takeDir, file.path)
   const lines = full === null ? [] : linesOf(fs.readFileSync(full, 'utf8'))
   let last = 0
   return ranges.map((r, i) => {
@@ -124,19 +124,53 @@ function rangesOf(takeDir: string, file: string, ranges: readonly RangeEntry[], 
     const { from, to } = spanOf(r.lines)
     if (from < 1 || to < from) say('error', `${at}: lines ${r.lines} run backwards or from 0`)
     else if (to > lines.length)
-      say('error', `${at}: lines ${r.lines}, but ${file} has ${lines.length}`)
+      say('error', `${at}: lines ${r.lines}, but ${file.path} has ${lines.length}`)
     else if (from <= last)
       say('error', `${at}: lines ${r.lines} overlap or come before the range above`)
-    else hashed(at, r, rangeHash(lines.slice(from - 1, to)), file, say)
+    else hashed(at, r, rangeHash(lines.slice(from - 1, to)), file.path, say)
+    if (r.pseudo !== undefined) pseudoOf(at, r.pseudo, file, say)
     last = Math.max(last, to)
-    return { from, to, says: r.says ?? null, lines: lines.slice(from - 1, to) }
+    return {
+      from,
+      to,
+      says: r.says ?? null,
+      pseudo: r.pseudo ?? null,
+      lines: lines.slice(from - 1, to),
+    }
   })
+}
+
+/**
+ * What would make a range's pseudo draw as something other than what was meant. The page
+ * colours it by indentation alone (the kit's `pseudo.ts`), so a tab or a fence inside it
+ * changes which lines read as rules; and it stands for code, which an input is not.
+ */
+function pseudoOf(at: string, pseudo: string, file: Own, say: Say): void {
+  if (file.kind === 'input') {
+    say(
+      'warning',
+      `${at}: pseudo stands for code, and ${file.path} is an input; say what its lines hold in says`,
+    )
+  }
+  if (/^\s*(?:```|~~~)/m.test(pseudo)) {
+    say('error', `${at}: pseudo is the notation alone; drop the fence around it`)
+  }
+  if (/^ *\t/m.test(pseudo)) {
+    say(
+      'warning',
+      `${at}: pseudo is indented with tabs; indent two spaces a level, or its rules lines read wrong`,
+    )
+  }
 }
 
 /** A range's hash against its lines now: missing, or no longer what they hash to. */
 function hashed(
   at: string,
-  r: { readonly lines: number | string; readonly hash?: string | undefined },
+  r: {
+    readonly lines: number | string
+    readonly hash?: string | undefined
+    readonly pseudo?: string | undefined
+  },
   now: string,
   file: string,
   say: Say,
@@ -148,9 +182,11 @@ function hashed(
       `${at}: no hash on ${span}, so nothing notices when ${file} changes there; add hash: "${now}"`,
     )
   } else if (r.hash !== now) {
+    // Its pseudo was written against the old lines too, and is as stale as they are.
+    const words = r.pseudo === undefined ? '' : ', make its pseudo say what they do now'
     say(
       'warning',
-      `${at}: ${span} of ${file} changed after the range was written: point it at the lines it means, then write hash: "${now}"`,
+      `${at}: ${span} of ${file} changed after the range was written: point it at the lines it means${words}, then write hash: "${now}"`,
     )
   }
 }
@@ -282,7 +318,7 @@ class Describer {
       say('error', `ranges: ${file} is not text`)
       return []
     }
-    return rangesOf(this.takeDir, file, ranges, say)
+    return rangesOf(this.takeDir, drawn, ranges, say)
   }
 }
 

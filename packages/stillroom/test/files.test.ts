@@ -13,7 +13,11 @@ const FILES_YAML = `score.py:
   note: Reads every story, then writes them.
   ranges:
     - {lines: 1-2, says: the first two, hash: "21066d10"}
-    - {lines: 5, hash: "222b0bd5"}
+    - lines: 5
+      hash: "222b0bd5"
+      pseudo: |
+        each story in stories
+          write(story)
 inputs/prompt.json:
   note: The template.
 `
@@ -79,8 +83,14 @@ describe('files.yaml', () => {
       note: 'Reads every story, then writes them.',
       readBy: [],
       ranges: [
-        { from: 1, to: 2, says: 'the first two', lines: ['one', 'two'] },
-        { from: 5, to: 5, says: null, lines: ['five'] },
+        { from: 1, to: 2, says: 'the first two', pseudo: null, lines: ['one', 'two'] },
+        {
+          from: 5,
+          to: 5,
+          says: null,
+          pseudo: 'each story in stories\n  write(story)\n',
+          lines: ['five'],
+        },
       ],
     })
     assert.equal(take?.files.find((f) => f.path === 'inputs/prompt.json')?.note, 'The template.')
@@ -223,6 +233,52 @@ request.yaml: {range: [{lines: 1}]}
         'warning',
         'mite/label/take-1/files.yaml',
         `score.py: ranges.1: no hash on line 3, so nothing notices when score.py changes there; add hash: "${rangeHash(['three'])}"`,
+      ],
+    ])
+  })
+
+  it("says a changed range's pseudo goes stale with it, and what would draw pseudo wrong", () => {
+    const { problems } = takeWith({
+      'mite/label/take-1/inputs/notes.txt': 'a\n',
+      'mite/label/take-1/files.yaml': `score.py:
+  ranges:
+    - lines: 1-2
+      hash: "222b0bd5"
+      pseudo: "each x in xs\\n  skip"
+    - lines: 3
+      hash: "${rangeHash(['three'])}"
+      pseudo: "\`\`\`pseudo\\nskip\\n\`\`\`"
+    - lines: 4
+      hash: "${rangeHash(['four'])}"
+      pseudo: "each x in xs\\n\\tskip"
+inputs/notes.txt:
+  ranges:
+    - lines: 1
+      hash: "${rangeHash(['a'])}"
+      pseudo: skip
+`,
+    })
+    const where = 'mite/label/take-1/files.yaml'
+    assert.deepEqual(said(problems), [
+      [
+        'warning',
+        where,
+        'score.py: ranges.0: lines 1-2 of score.py changed after the range was written: point it at the lines it means, make its pseudo say what they do now, then write hash: "21066d10"',
+      ],
+      [
+        'error',
+        where,
+        'score.py: ranges.1: pseudo is the notation alone; drop the fence around it',
+      ],
+      [
+        'warning',
+        where,
+        'score.py: ranges.2: pseudo is indented with tabs; indent two spaces a level, or its rules lines read wrong',
+      ],
+      [
+        'warning',
+        where,
+        'inputs/notes.txt: ranges.0: pseudo stands for code, and inputs/notes.txt is an input; say what its lines hold in says',
       ],
     ])
   })

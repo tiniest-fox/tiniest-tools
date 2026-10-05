@@ -14,6 +14,7 @@ import {
   GOLD_FILTERS,
   SNIPPET_MAX,
   type Counts,
+  type ExperimentPage,
   type ExperimentView,
   type GoldFilter,
   type TakeFile,
@@ -21,6 +22,7 @@ import {
 } from '../experiment/model.ts'
 import { resolveCards } from './cards.ts'
 import { changesOf, fileDiffOf } from './changes.ts'
+import { fencesOf } from './fences.ts'
 import { snippetOf } from './snippet.ts'
 import { highlightedOf } from './file.ts'
 import { runLogOf, tailOf } from './log.ts'
@@ -324,6 +326,17 @@ function results(options: ServeOptions): unknown {
   return resolveCards(options.dir, loaded.view, cards, null).cards
 }
 
+/**
+ * The experiment, and the colour of every fence in its prose. The cards' texts are not part
+ * of the view, but the page draws them in prose, so their fences are coloured here with the
+ * rest rather than by each route that sends cards.
+ */
+function experiment(options: ServeOptions): ExperimentPage {
+  if (!fs.existsSync(options.dir)) throw new Refused(404, `no experiment ${options.name}`)
+  const { view, cards } = loadExperiment(options.dir, options.name)
+  return { ...view, fences: fencesOf(view, [...cards.overviews.values()], cards.results) }
+}
+
 function asset(options: ServeOptions, file: string): string {
   const full = path.join(options.pageDir, file)
   if (!fs.existsSync(full))
@@ -344,11 +357,7 @@ function answer(options: ServeOptions, url: URL): Answer {
     case '/page.css':
       return { type: 'text/css; charset=utf-8', body: asset(options, 'page.css') }
     case '/api/experiment':
-      if (!fs.existsSync(options.dir)) throw new Refused(404, `no experiment ${options.name}`)
-      return {
-        type: JSON_TYPE,
-        body: JSON.stringify(loadExperiment(options.dir, options.name).view),
-      }
+      return { type: JSON_TYPE, body: JSON.stringify(experiment(options)) }
     case '/api/rows':
       return { type: JSON_TYPE, body: JSON.stringify(rows(options, url.searchParams)) }
     case '/api/output':

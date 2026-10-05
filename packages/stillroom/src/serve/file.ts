@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import { highlight, languageOf } from '@tiniestfox/kit/ui/highlight'
-import { spansOf } from '@tiniestfox/kit/ui/syntax'
+import { spansOf, type FenceRuns } from '@tiniestfox/kit/ui/syntax'
 import type { HighlightedFile, SyntaxRun } from '../experiment/model.ts'
 import { linesOf } from '../experiment/method.ts'
+import { fencesOf } from './fences.ts'
 
 /*
  * A file of the take as lines of runs, each run with its syntax hue, worked out here rather
@@ -23,11 +24,16 @@ export function syntaxOf(rel: string, lines: readonly string[]): SyntaxRun[][] {
   )
 }
 
+/** A markdown file's fences, which Method draws in colour when it draws the file rendered. */
+const fencesIn = (rel: string, lines: readonly string[]): FenceRuns =>
+  /\.(md|markdown)$/i.test(rel) ? fencesOf(lines.join('\n')) : {}
+
 /** A text file's lines as runs, its start only when it is large. */
 export function highlightedOf(file: string, rel: string): HighlightedFile {
   const size = fs.statSync(file).size
   if (size <= HEAD) {
-    return { path: rel, lines: syntaxOf(rel, linesOf(fs.readFileSync(file, 'utf8'))), cut: null }
+    const lines = linesOf(fs.readFileSync(file, 'utf8'))
+    return { path: rel, lines: syntaxOf(rel, lines), cut: null, fences: fencesIn(rel, lines) }
   }
   const fd = fs.openSync(file, 'r')
   try {
@@ -35,7 +41,12 @@ export function highlightedOf(file: string, rel: string): HighlightedFile {
     fs.readSync(fd, buf, 0, HEAD, 0)
     // The last line is only part of one, so it is left off with the rest.
     const lines = linesOf(buf.toString('utf8')).slice(0, -1)
-    return { path: rel, lines: syntaxOf(rel, lines), cut: size - HEAD }
+    return {
+      path: rel,
+      lines: syntaxOf(rel, lines),
+      cut: size - HEAD,
+      fences: fencesIn(rel, lines),
+    }
   } finally {
     fs.closeSync(fd)
   }

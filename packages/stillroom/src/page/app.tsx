@@ -1,13 +1,13 @@
 import { messageOf } from '@tiniestfox/kit/errors'
 import { termsOf } from '@tiniestfox/kit/glossary'
 import { useEffect, useMemo, useState } from 'react'
-import type { ExperimentView } from '../experiment/model.ts'
+import type { ExperimentPage, ExperimentView } from '../experiment/model.ts'
 import { getExperiment } from './api.ts'
 import { Bench } from './bench.tsx'
 import { Board } from './board.tsx'
 import { Glossary } from './glossary.tsx'
 import { Header } from './header.tsx'
-import { MarkContext, type Marking } from './marks.tsx'
+import { Fences, MarkContext, type Marking } from './marks.tsx'
 import { hrefOf, parseRoute, type Route } from './route.ts'
 import { benchOf } from './stages.ts'
 
@@ -69,7 +69,7 @@ function Screens({ x, route, go }: { x: ExperimentView; route: Route; go: (r: Ro
 }
 
 export function App() {
-  const [x, setX] = useState<ExperimentView | null>(null)
+  const [x, setX] = useState<ExperimentPage | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [route, go] = useRoute()
   useEffect(() => {
@@ -86,5 +86,9 @@ export function App() {
   }, [])
   if (error !== null) return <p className="sr-message">Could not read the experiment: {error}</p>
   if (x === null) return <p className="sr-message">…</p>
-  return <Screens x={x} route={route} go={go} />
+  return (
+    <Fences runs={x.fences}>
+      <Screens x={x} route={route} go={go} />
+    </Fences>
+  )
 }
