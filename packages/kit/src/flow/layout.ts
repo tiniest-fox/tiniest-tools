@@ -43,6 +43,11 @@ export interface MapSizes {
   /** A station's height, by its step's key. */
   readonly h: (id: string) => number
   readonly gap?: { readonly x: number; readonly y: number }
+  /**
+   * The gap below a rank, before the next one, when it is not `gap.y` for every rank: a tool
+   * whose labels differ in size gives a gap only the room its own labels need.
+   */
+  readonly rankGap?: (rank: number) => number
   /** How wide a hop label draws: `labelWidth` unless the tool's labels are another size. */
   readonly labelWidth?: (label: string) => number
 }
@@ -126,6 +131,8 @@ const SPAN = { inset: 6, open: 18, close: 10, tab: 14, foot: 8, tabIn: 8 } as co
 /** The sizes every part of the layout reads, with the defaults filled in. */
 interface Geometry {
   readonly gap: { readonly x: number; readonly y: number }
+  /** The gap below a rank. */
+  readonly after: (rank: number) => number
   readonly labelWidth: (label: string) => number
 }
 
@@ -195,7 +202,7 @@ function rowsOf(
   for (let r = 0; r < rankCount; r++) {
     y += SPAN.open * opens(r)
     tops.push(y)
-    y += tall(r) + SPAN.close * closes(r) + g.gap.y
+    y += tall(r) + SPAN.close * closes(r) + g.after(r)
   }
   const top = (r: number) => tops[r] ?? 0
   return {
@@ -203,7 +210,7 @@ function rowsOf(
     height: tall,
     above: (r) => top(r) - SPAN.open * opens(r),
     below: (r) => top(r) + tall(r) + SPAN.close * closes(r),
-    h: y - g.gap.y,
+    h: y - g.after(rankCount - 1),
   }
 }
 
@@ -269,9 +276,9 @@ function loopWire(
   { x, lx }: { readonly x: number; readonly lx: number },
 ): Draft {
   const hemmed = (a: Station) => stations.some((o) => o.rank === a.rank && o.x < a.x)
-  const inset = g.gap.y - LOOP_INSET.up
-  const sy = ranks.above(s.rank) - inset
-  const ty = ranks.above(t.rank) - inset
+  const inset = (rank: number) => g.after(rank - 1) - LOOP_INSET.up
+  const sy = ranks.above(s.rank) - inset(s.rank)
+  const ty = ranks.above(t.rank) - inset(t.rank)
   const out = hemmed(s)
     ? { d: `M${s.x + LOOP_INSET.x},${s.y} V${sy} H${x}`, y: sy }
     : { d: `M${s.x},${s.y + s.h / 2} H${x}`, y: s.y + s.h / 2 }
@@ -307,7 +314,7 @@ function stepWire(
 ): Draft {
   const sx = s.x + s.w / 2
   const tx = t.x + t.w / 2
-  const my = ranks.above(t.rank) - g.gap.y / 2
+  const my = ranks.above(t.rank) - g.after(t.rank - 1) / 2
   const d =
     Math.abs(sx - tx) < 1
       ? `M${sx},${s.y + s.h} V${t.y - 1}`
@@ -353,11 +360,11 @@ function skipRouter(stations: readonly Station[], ranks: Rows, margin: number, g
     const down =
       Math.abs(cx - sx) < 1
         ? `M${sx},${s.y + s.h}`
-        : `M${sx},${s.y + s.h} V${ranks.below(s.rank) + g.gap.y / 2} H${cx}`
+        : `M${sx},${s.y + s.h} V${ranks.below(s.rank) + g.after(s.rank) / 2} H${cx}`
     const land =
       Math.abs(cx - tx) < 1
         ? `V${t.y - 1}`
-        : `V${ranks.above(t.rank) - g.gap.y / 2} H${tx} V${t.y - 1}`
+        : `V${ranks.above(t.rank) - g.after(t.rank - 1) / 2} H${tx} V${t.y - 1}`
     return {
       ...h,
       d: `${down} ${land}`,
@@ -372,8 +379,10 @@ function skipRouter(stations: readonly Station[], ranks: Rows, margin: number, g
 
 /** The map: every station placed, every hop routed, every span boxed. */
 export function layoutMap(flow: MapInput, sizes: MapSizes): MapLayout {
+  const gap = sizes.gap ?? MAP_GAP
   const g: Geometry = {
-    gap: sizes.gap ?? MAP_GAP,
+    gap,
+    after: sizes.rankGap ?? (() => gap.y),
     labelWidth: sizes.labelWidth ?? labelWidth,
   }
   const W = sizes.w
@@ -572,4 +581,42 @@ function frames(flow: MapInput, stations: readonly Station[], margin: number): F
       },
     ]
   })
+}
+
+/**
+ * The map turned on its side, so ranks run left to right and a fork's branches stack down:
+ * every point's two coordinates swapped, and with them each station's and box's width and
+ * height. Laid out down and then turned, rather than laid out across, so the one layout
+ * routes both. Turned, a label is measured across the lanes by its height, so a tool that
+ * turns its map hands `layoutMap` its labels' heights as `labelWidth`, and their widths as
+ * `rankGap`. A loop's label is right-aligned for a map that runs down, so it is drawn left
+ * of its loop rather than above it; a flow that can loop is not turned without moving it.
+ */
+export function turnMap<S extends Station>(map: MapLayout<S>): MapLayout<S> {
+  return {
+    ...map,
+    w: map.h,
+    h: map.w,
+    stations: map.stations.map((s) => ({ ...s, x: s.y, y: s.x, w: s.h, h: s.w })),
+    wires: map.wires.map((w) => ({
+      ...w,
+      d: turnPath(w.d),
+      lx: w.ly,
+      ly: w.lx,
+      end: swap(w.end),
+    })),
+    frames: map.frames.map((f) => ({ ...f, x: f.y, y: f.x, w: f.h, h: f.w })),
+  }
+}
+
+/** A point written `x,y`, as `y,x`. */
+const swap = (p: string): string => p.split(',').toReversed().join(',')
+
+/** A wire's path turned: each `M x,y` swapped, and each `V` an `H` and each `H` a `V`. */
+function turnPath(d: string): string {
+  return d.replaceAll(
+    /([MVH])(-?[\d.]+)(?:,(-?[\d.]+))?/g,
+    (_, c: string, a: string, b?: string) =>
+      c === 'V' ? `H${a}` : c === 'H' ? `V${a}` : `M${b ?? ''},${a}`,
+  )
 }
