@@ -251,7 +251,10 @@ export const goldFile = z
 
 /**
  * One range of lines of a file in the take, read from the file whenever the page is drawn and
- * never pasted, so a note cannot quote code the take no longer has. One `says` per range.
+ * never pasted, so a note cannot quote code the take no longer has. One `says` per range, and
+ * one `pseudo`: the range's lines in the kit's pseudo notation, which Method draws beside them.
+ * Pseudo lives on the range rather than once per file so that every group of it stands for
+ * lines the hash watches, and none can point at nothing.
  */
 const range = z.strictObject({
   lines: z.union([
@@ -259,6 +262,7 @@ const range = z.strictObject({
     z.string().regex(/^\d+(-\d+)?$/, { message: 'lines is <from>-<to>, such as 13-14' }),
   ]),
   says: text.optional(),
+  pseudo: text.optional(),
   /** What `check` printed for these lines; a string, because hex can read as a number. */
   hash: z
     .string({ message: 'hash is the text check printed, in quotes' })

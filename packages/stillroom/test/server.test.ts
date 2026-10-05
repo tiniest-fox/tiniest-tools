@@ -198,3 +198,48 @@ describe('open, over a gold set and inputs', () => {
     )
   })
 })
+
+describe('fences', () => {
+  const root = repoWith({
+    ...EXPERIMENT,
+    'mite/aim.md': 'Find the next story.\n\n```ts\nconst a = 1\n```\n',
+    'mite/label/take-1/overview.yaml':
+      'cards:\n  - kind: text\n    text: "How it works:\\n\\n```pseudo\\neach story in stories\\n  skip\\n```\\n"\n',
+    'mite/label/take-1/guide.md': '# Guide\n\n```py\nx = 1\n```\n',
+  })
+  const dir = path.join(root, '.experiments/mite')
+  const server = createServer({ dir, name: 'mite', pageDir: PAGE_DIST })
+  let base = ''
+  before(async () => {
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const address: AddressInfo | string | null = server.address()
+    base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
+  })
+  after(() => server.close())
+
+  const fencesOf = async (url: string): Promise<Record<string, unknown>> => {
+    const body: unknown = await (await fetch(base + url)).json()
+    assert.ok(typeof body === 'object' && body !== null && 'fences' in body)
+    const { fences } = body
+    assert.ok(typeof fences === 'object' && fences !== null)
+    return { ...fences }
+  }
+
+  it("colours the fences in the experiment's prose and its cards' text, keyed as the page looks them up", async () => {
+    const fences = await fencesOf('/api/experiment')
+    assert.deepEqual(Object.keys(fences).toSorted(), [
+      'pseudo\neach story in stories\n  skip',
+      'ts\nconst a = 1',
+    ])
+    // `each` is a keyword: the pseudo is coloured by the kit's tokenizer, not left plain.
+    assert.ok(Array.isArray(fences['pseudo\neach story in stories\n  skip']))
+    assert.notDeepEqual(fences['pseudo\neach story in stories\n  skip'], [[], []])
+  })
+
+  it("colours a markdown file's fences, and no other file's", async () => {
+    assert.deepEqual(Object.keys(await fencesOf('/api/file?take=label/take-1&file=guide.md')), [
+      'py\nx = 1',
+    ])
+    assert.deepEqual(await fencesOf('/api/file?take=label/take-1&file=code.py'), {})
+  })
+})

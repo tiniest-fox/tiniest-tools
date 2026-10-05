@@ -1,8 +1,13 @@
-import { Children, createContext, use, type ReactNode } from 'react'
+import { Children, createContext, Fragment, use, useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Terms } from '@tiniestfox/kit/glossary'
+import { isObject } from '@tiniestfox/kit/json'
+import { Coloured } from '@tiniestfox/kit/ui/code'
+import { PseudoMark } from '@tiniestfox/kit/ui/marks'
+import { PSEUDO } from '@tiniestfox/kit/ui/pseudo'
+import { fenceRunsOf, type FenceRuns } from '@tiniestfox/kit/ui/syntax'
 import { useTooltip } from '@tiniestfox/kit/ui/tooltip'
 import type { TermView } from '../experiment/model.ts'
 
@@ -84,6 +89,48 @@ export function Marked({ children }: { children: ReactNode }) {
 const marked = ({ children }: { children?: ReactNode }): ReactNode => <Marked>{children}</Marked>
 
 /*
+ * The colour of the code fences in the prose below, as the server worked it out
+ * (`serve/fences.ts`): the experiment's at the page's root, and a markdown file's beside it
+ * where Method draws one rendered. A fence the table has no entry for draws in plain ink.
+ */
+const FenceContext = createContext<FenceRuns>({})
+
+/** Its children's prose finds its fences in `runs` too, beside the ones already given. */
+export function Fences({ runs, children }: { runs: FenceRuns; children: ReactNode }) {
+  const was = use(FenceContext)
+  const merged = useMemo(() => ({ ...was, ...runs }), [was, runs])
+  return <FenceContext value={merged}>{children}</FenceContext>
+}
+
+/** A block's code in the colour its fence was given; inline code, and a fence with none, as written. */
+function Code({ className, children }: { className?: string | undefined; children?: ReactNode }) {
+  const table = use(FenceContext)
+  const text = typeof children === 'string' ? children : null
+  const runs = text === null ? undefined : fenceRunsOf(table, className, text)
+  if (text === null || runs === undefined) return <code className={className}>{children}</code>
+  // The renderer hands the block over with the newline that closes its last line.
+  const lines = (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n')
+  return (
+    <code className={className}>
+      {lines.map((line, i) => (
+        <Fragment key={i}>
+          {i > 0 ? '\n' : null}
+          <Coloured text={line} runs={runs[i]} />
+        </Fragment>
+      ))}
+    </code>
+  )
+}
+
+/** Whether a `pre` holds a pseudo fence, by the class its code is given: `language-pseudo`. */
+function holdsPseudo(node: { readonly children: readonly unknown[] } | undefined): boolean {
+  const code = node?.children[0]
+  const props = isObject(code) ? code['properties'] : undefined
+  const names = isObject(props) ? props['className'] : undefined
+  return Array.isArray(names) && names.includes(`language-${PSEUDO}`)
+}
+
+/*
  * Markdown through a library, CommonMark with GFM, because hand-rolling it is the trap. Raw
  * HTML stays text: react-markdown never renders it unless told to, and nothing tells it to.
  */
@@ -103,6 +150,16 @@ const COMPONENTS: Components = {
       {children}
     </a>
   ),
+  code: ({ className, children }) => <Code className={className}>{children}</Code>,
+  // Pseudo-code is marked as such, so it is never read as code the take runs.
+  pre: ({ node, children }) =>
+    holdsPseudo(node) ? (
+      <PseudoMark>
+        <pre>{children}</pre>
+      </PseudoMark>
+    ) : (
+      <pre>{children}</pre>
+    ),
 }
 
 export function Prose({ text }: { text: string }) {

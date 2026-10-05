@@ -18,8 +18,9 @@ import type {
 } from '../experiment/model.ts'
 import { getChanges, getDiff, getFile } from './api.ts'
 import { entryOf, sizeOf } from './lookups.ts'
-import { Prose } from './marks.tsx'
+import { Fences, Prose } from './marks.tsx'
 import { DataGrid, NoteBar } from './parts.tsx'
+import { hasPseudo, PseudoView } from './pseudo.tsx'
 import { hrefOf } from './route.ts'
 
 /*
@@ -30,7 +31,9 @@ import { hrefOf } from './route.ts'
  * (`.atelier/2026-10/stillroom-inputs/2026-10-02-final/`): CSV and JSONL in the grid,
  * markdown rendered, JSON foldable. Above the file, a View picks the file as filed or its
  * diff since another take; a dot on a tab marks a file that changed since the take it came
- * from. No pseudocode or outline is drawn anywhere.
+ * from. A file whose ranges carry pseudo reads by its pseudo, with a switch to its source
+ * (`pseudo.tsx`); pseudo is drawn nowhere else in Method, and never without the lines it
+ * stands for beside it.
  */
 
 const MARGIN = 200
@@ -55,6 +58,7 @@ interface Loaded {
   readonly lines: readonly string[]
   readonly syntax: readonly Runs[]
   readonly cut: number | null
+  readonly fences: HighlightedFile['fences']
 }
 
 /** A text file of the take, as lines and their runs; `null` while it loads. */
@@ -74,6 +78,7 @@ function useFile(take: string, file: TakeFile): { loaded: Loaded | null; error: 
           lines: f.lines.map((l) => l.map((r) => r.text).join('')),
           syntax: f.lines.map(runsOf),
           cut: f.cut,
+          fences: f.fences,
         }),
       (e: unknown) => live && setError(messageOf(e)),
     )
@@ -144,6 +149,7 @@ export function MethodTab({
   const [picked, setPicked] = useState<string | null>(null)
   const [since, setSince] = useState<string | null>(null)
   const [md, setMd] = useState<'rendered' | 'source'>('rendered')
+  const [code, setCode] = useState<CodeReading>('pseudo')
   const changes = useChanges(take.path)
   const file = take.files.find((f) => f.path === (picked ?? firstOf(take)))
   if (file === undefined) {
@@ -179,36 +185,73 @@ export function MethodTab({
         since={chosen?.take ?? null}
         md={md}
         onMd={setMd}
+        code={code}
+        onCode={setCode}
       />
     </div>
   )
 }
 
-/** A file's note bar, with its markdown switch or, on an input, its size and a copy button. */
+/**
+ * How a file whose ranges carry pseudo is read: by its pseudo, which it opens on as a
+ * markdown file opens rendered, the reading the agent wrote for the person, or by its source.
+ * Kept across files, as the markdown switch is.
+ */
+type CodeReading = 'pseudo' | 'source'
+
+/** Two or more ways to read a file, as a switch of their names. */
+function Switch<T extends string>({
+  label,
+  ways,
+  on,
+  onPick,
+}: {
+  label: string
+  ways: readonly T[]
+  on: T
+  onPick: (way: T) => void
+}) {
+  return (
+    <span className="sr-switch" role="group" aria-label={label}>
+      {ways.map((w) => (
+        <button key={w} type="button" aria-pressed={on === w} onClick={() => onPick(w)}>
+          {w}
+        </button>
+      ))}
+    </span>
+  )
+}
+
+/**
+ * A file's note bar, with its markdown or pseudo switch or, on an input, its size and a copy
+ * button.
+ */
 function FileNote({
   file,
   text,
   md,
   onMd,
+  code,
+  onCode,
 }: {
   file: TakeFile
   text: string | null
   md: 'rendered' | 'source'
   onMd: (m: 'rendered' | 'source') => void
+  code: CodeReading
+  onCode: (c: CodeReading) => void
 }) {
   const markdown = isMarkdown(file.path)
   const input = file.kind === 'input'
-  if (file.note === null && !markdown && !input) return null
+  const pseudo = hasPseudo(file)
+  if (file.note === null && !markdown && !input && !pseudo) return null
   return (
     <NoteBar note={file.note}>
       {markdown ? (
-        <span className="sr-switch" role="group" aria-label="Markdown">
-          {(['rendered', 'source'] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={md === m} onClick={() => onMd(m)}>
-              {m}
-            </button>
-          ))}
-        </span>
+        <Switch label="Markdown" ways={['rendered', 'source']} on={md} onPick={onMd} />
+      ) : null}
+      {pseudo ? (
+        <Switch label="Read" ways={['pseudo', 'source']} on={code} onPick={onCode} />
       ) : null}
       {input ? (
         <>
@@ -236,6 +279,8 @@ function FileBody({
   since,
   md,
   onMd,
+  code,
+  onCode,
 }: {
   take: TakeView
   kept: ReadonlySet<string>
@@ -243,6 +288,8 @@ function FileBody({
   since: string | null
   md: 'rendered' | 'source'
   onMd: (m: 'rendered' | 'source') => void
+  code: CodeReading
+  onCode: (c: CodeReading) => void
 }) {
   const { loaded, error } = useFile(take.path, file)
   const text = loaded === null ? null : `${loaded.lines.join('\n')}\n`
@@ -264,7 +311,7 @@ function FileBody({
   } else if (file.kind === 'input' && file.format !== null && file.ranges.length === 0) {
     return (
       <>
-        <FileNote file={file} text={text} md={md} onMd={onMd} />
+        <FileNote file={file} text={text} md={md} onMd={onMd} code={code} onCode={onCode} />
         <DataGrid
           take={take.path}
           source={{ input: file.path.slice(file.path.indexOf('/') + 1) }}
@@ -277,6 +324,8 @@ function FileBody({
     )
   } else if (loaded === null) {
     body = <div className="sr-filenote sr-muted">…</div>
+  } else if (hasPseudo(file) && code === 'pseudo') {
+    body = <PseudoView file={file} syntax={loaded.syntax} />
   } else if (file.ranges.length > 0) {
     body = (
       <CodeView
@@ -290,7 +339,9 @@ function FileBody({
   } else if (isMarkdown(file.path) && md === 'rendered') {
     body = (
       <div className="sr-mdfile">
-        <Prose text={text ?? ''} />
+        <Fences runs={loaded.fences}>
+          <Prose text={text ?? ''} />
+        </Fences>
       </div>
     )
   } else {
@@ -306,7 +357,9 @@ function FileBody({
   }
   return (
     <>
-      {since === null ? <FileNote file={file} text={text} md={md} onMd={onMd} /> : null}
+      {since === null ? (
+        <FileNote file={file} text={text} md={md} onMd={onMd} code={code} onCode={onCode} />
+      ) : null}
       <div className="sr-filebody">
         {body}
         {loaded?.cut === null || loaded === null || since !== null ? null : (

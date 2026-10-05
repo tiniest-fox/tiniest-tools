@@ -3,7 +3,7 @@ import type {
   CardView,
   Changes,
   Counts,
-  ExperimentView,
+  ExperimentPage,
   FileDiff,
   GoldFilter,
   HighlightedFile,
@@ -30,12 +30,13 @@ async function get(url: string): Promise<unknown> {
   return body
 }
 
-function isExperiment(v: unknown): v is ExperimentView {
+function isExperiment(v: unknown): v is ExperimentPage {
   return (
     isObject(v) &&
     typeof v['name'] === 'string' &&
     Array.isArray(v['phases']) &&
-    Array.isArray(v['glossary'])
+    Array.isArray(v['glossary']) &&
+    isObject(v['fences'])
   )
 }
 
@@ -48,7 +49,7 @@ function isRows(v: unknown): v is Rows {
   )
 }
 
-export async function getExperiment(): Promise<ExperimentView> {
+export async function getExperiment(): Promise<ExperimentPage> {
   const body = await get('/api/experiment')
   if (!isExperiment(body)) throw new Error('the server sent something that is not an experiment')
   return body
@@ -91,7 +92,7 @@ const isProfiles = (v: unknown): v is Profiles =>
 const isCounts = (v: unknown): v is Counts =>
   isObject(v) && Object.values(v).every((c) => isObject(c) && typeof c['rows'] === 'number')
 const isFile = (v: unknown): v is HighlightedFile =>
-  isObject(v) && typeof v['path'] === 'string' && Array.isArray(v['lines'])
+  isObject(v) && typeof v['path'] === 'string' && Array.isArray(v['lines']) && isObject(v['fences'])
 const isSnippet = (v: unknown): v is Snippet => isObject(v) && Array.isArray(v['lines'])
 const isChanges = (v: unknown): v is Changes => isObject(v) && Array.isArray(v['since'])
 const isDiff = (v: unknown): v is FileDiff =>

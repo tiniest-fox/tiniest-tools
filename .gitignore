@@ -45,6 +45,7 @@ dist/
 /.claude/skills/atelier-proof/
 /.claude/skills/walkdown/
 /.claude/skills/stillroom/
+/.claude/skills/pseudo/
 
 # Orkestra runtime data
 **/.orkestra/.trak/
