@@ -56,6 +56,8 @@
   --tf-color-syntax-name: #953800;
   --tf-color-syntax-call: #7f4edb;
   --tf-color-syntax-comment: #656d77;
+  --tf-color-syntax-rule: #ad4f05;
+  --tf-color-syntax-hole: #0b766a;
   --tf-color-sand: #d97706;
   --tf-color-sheet: #0a0a0b;
   --tf-color-on-sheet: #fafafa;
@@ -122,6 +124,8 @@
     --tf-color-syntax-name: #ffa657;
     --tf-color-syntax-call: #d2a8ff;
     --tf-color-syntax-comment: #8b949e;
+    --tf-color-syntax-rule: #f3a660;
+    --tf-color-syntax-hole: #63d6c3;
     --tf-color-sand: #d97706;
     --tf-color-sheet: #0a0a0b;
     --tf-color-on-sheet: #fafafa;

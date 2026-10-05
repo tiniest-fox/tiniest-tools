@@ -25,6 +25,8 @@
 @import './tokens.css';
 /* The shared base: the `.tf-icon` rule the kit's `Icon` draws with. */
 @import '@tiniestfox/kit/ui/base.css';
+/* The shared controls' rules: the annotated overlay every annotated figure is laid out by. */
+@import '@tiniestfox/kit/ui/controls.css';
 
 @theme static {
   --color-*: initial;
@@ -117,6 +119,9 @@
   --color-syntax-name: var(--tf-color-syntax-name);
   --color-syntax-call: var(--tf-color-syntax-call);
   --color-syntax-comment: var(--tf-color-syntax-comment);
+  /* Pseudo-code's own: a rules line's words and a `{…}` hole. */
+  --color-syntax-rule: var(--tf-color-syntax-rule);
+  --color-syntax-hole: var(--tf-color-syntax-hole);
 
   /*
    * A data table's chart: its first series blue, its second amber, as bars under the numbers

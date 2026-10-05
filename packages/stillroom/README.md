@@ -34,8 +34,9 @@ stillroom check mite
 stillroom open mite
 ```
 
-`stillroom init` installs the skill that teaches an agent the format and the rules; every
-other command keeps an installed copy current.
+`stillroom init` installs the skill that teaches an agent the format and the rules, and the
+kit's `pseudo` skill, the notation a range's pseudo is written in, beside it; every other
+command keeps an installed copy current.
 
 ## Running it
 

@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { syncSkill } from '@tiniestfox/kit/skill'
+import { syncPseudoSkill, syncSkill, type SharedSkillSync } from '@tiniestfox/kit/skill'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { TEMPLATES } from '../lib/paths.ts'
 
@@ -11,6 +11,10 @@ import { TEMPLATES } from '../lib/paths.ts'
  * (`.agents/skills/stillroom`) names the directory. Run again, it rewrites only what
  * differs, so the copy tracks the installed version and a re-run on a current copy is
  * silent.
+ *
+ * Beside it goes the kit's `pseudo` skill (`.claude/skills/pseudo`), the notation the page
+ * draws a range's pseudo and a ```pseudo fence in, which stillroom's own skill points to
+ * rather than repeating.
  */
 
 const DEFAULT_DIR = path.join('.claude', 'skills', 'stillroom')
@@ -19,10 +23,11 @@ export interface InitResult {
   readonly dir: string
   readonly written: readonly string[]
   readonly removed: readonly string[]
+  readonly pseudo: SharedSkillSync
 }
 
 export function writeSkill(dir: string): InitResult {
-  return { dir, ...syncSkill(path.join(TEMPLATES, 'skill'), dir) }
+  return { dir, ...syncSkill(path.join(TEMPLATES, 'skill'), dir), pseudo: syncPseudoSkill(dir) }
 }
 
 /**
@@ -55,10 +60,15 @@ export function init(argv: string[], cwd: string): void {
   if (named?.startsWith('-') === true) throw new UsageError(`init takes a directory, not ${named}`)
   const dir = named ?? DEFAULT_DIR
   const result = writeSkill(path.resolve(cwd, dir))
-  if (result.written.length === 0 && result.removed.length === 0) {
+  report(dir, result)
+  report(path.join(path.dirname(dir), 'pseudo'), result.pseudo)
+}
+
+function report(dir: string, sync: { written: readonly string[]; removed: readonly string[] }) {
+  if (sync.written.length === 0 && sync.removed.length === 0) {
     console.log(`${dir}: current`)
     return
   }
-  for (const rel of result.written) console.log(`${dir}/${rel}  written`)
-  for (const rel of result.removed) console.log(`${dir}/${rel}  removed — no longer shipped`)
+  for (const rel of sync.written) console.log(`${dir}/${rel}  written`)
+  for (const rel of sync.removed) console.log(`${dir}/${rel}  removed — no longer shipped`)
 }

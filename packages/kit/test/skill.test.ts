@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { it } from 'node:test'
-import { syncSkill } from '../src/skill.ts'
+import { syncPseudoSkill, syncSkill } from '../src/skill.ts'
 
 function tree(files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-skill-'))
@@ -32,4 +32,13 @@ it('removes a reference no longer shipped, and never a file at the top level', (
   assert.deepEqual(syncSkill(source, dest).removed, ['references/gone.md'])
   assert.equal(fs.readFileSync(path.join(dest, 'house.md'), 'utf8'), 'mine')
   assert.equal(fs.existsSync(path.join(dest, 'references', 'gone.md')), false)
+})
+
+it('writes the pseudo skill beside a tool skill, and nothing on a re-run', () => {
+  const tool = path.join(tree({}), '.claude', 'skills', 'walkdown')
+  const first = syncPseudoSkill(tool)
+  assert.equal(first.dir, path.join(path.dirname(tool), 'pseudo'))
+  assert.deepEqual(first.written, ['SKILL.md'])
+  assert.match(fs.readFileSync(path.join(first.dir, 'SKILL.md'), 'utf8'), /^---\nname: pseudo\n/)
+  assert.deepEqual(syncPseudoSkill(tool).written, [])
 })

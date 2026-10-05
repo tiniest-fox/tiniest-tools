@@ -12,6 +12,10 @@
 /**
  * What a run marks, GitHub Light's hues by their job: a capitalised `name` (a component or
  * type), a `call`, and so on. A run's hue is its place here from 1, 0 being plain ink.
+ *
+ * `rule` and `hole` are pseudo-code's own (`pseudo.ts`): a rules line's words and a `{…}`
+ * hand-wave. They come last because a built page embeds runs as these places, so a hue added
+ * anywhere else would recolour every page built before it.
  */
 export const SYNTAX_HUES = [
   'keyword',
@@ -21,6 +25,8 @@ export const SYNTAX_HUES = [
   'name',
   'call',
   'comment',
+  'rule',
+  'hole',
 ] as const
 
 export type SyntaxHue = (typeof SYNTAX_HUES)[number]
@@ -68,4 +74,37 @@ export function spansOf(text: string, runs: Runs | undefined, cut = 0): Span[] {
   }
   push(at, text.length, null)
   return out
+}
+
+/**
+ * The runs of every fenced block in a page's markdown, by `fenceKey`, so the page finds a
+ * block's colour from what it draws rather than from where the block sits in its text.
+ */
+export type FenceRuns = Readonly<Record<string, readonly Runs[]>>
+
+/**
+ * A fence's key: its language and its text as the parser's `value` gives it, with no newline
+ * closing its last line. The key is that value verbatim rather than with a trailing newline
+ * trimmed, because a fence whose body ends in a blank line has a value that itself ends in a
+ * newline, and trimming it would key the fence on text the page never holds.
+ */
+export function fenceKey(lang: string, text: string): string {
+  return `${lang}\n${text}`
+}
+
+/**
+ * What a page draws a fence's lines in: the runs the server found for it, or undefined when
+ * it found none (no language, one nobody knows, or a page built without them). `className`
+ * is the one a markdown renderer gives the block, `language-<lang>`, and `text` the block as
+ * it hands it over: the parser's value and one newline after it, which is dropped here, and
+ * only one, so a body that ends in a blank line keeps it.
+ */
+export function fenceRunsOf(
+  table: FenceRuns,
+  className: string | undefined,
+  text: string,
+): readonly Runs[] | undefined {
+  const lang = /(?:^|\s)language-(\S+)/.exec(className ?? '')?.[1]
+  if (lang === undefined) return undefined
+  return table[fenceKey(lang, text.endsWith('\n') ? text.slice(0, -1) : text)]
 }

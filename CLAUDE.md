@@ -6,7 +6,7 @@ changing anything inside a package, and follow it. This file is what holds every
 
 | package | what it is |
 |---|---|
-| `packages/kit` | what every tool shares: its command line and help, argv, errors, the plain-object guard, data URLs, package root, skill install, the launcher each tool's `scripts/install.sh` puts on PATH, browser launch, publishing a page to R2 and sealing it behind a password, a glossary's term matcher, the scanner that finds figure fences in markdown (`fences`), a flow's graph, map layout and route lighting (`flow/`, drawn by `ui/flow`, each station's content the tool's), the in-page measuring both tools stand on (`dom`), the UI section every tool's screens are themed from (`ui/`: palette, faces, icons, the shared controls — tabs, chips, caption bar, tooltip, code view, field, pill and tag — syntax colour with its server-side highlighter, the sealed page's gate), and the tsconfig, lint and format configs — reach for it before writing one of those again |
+| `packages/kit` | what every tool shares: its command line and help, argv, errors, the plain-object guard, data URLs, package root, skill install, the launcher each tool's `scripts/install.sh` puts on PATH, browser launch, publishing a page to R2 and sealing it behind a password, a glossary's term matcher, the scanner that finds figure fences in markdown (`fences`), a flow's graph, map layout and route lighting (`flow/`, drawn by `ui/flow`, each station's content the tool's), the in-page measuring both tools stand on (`dom`), the UI section every tool's screens are themed from (`ui/`: palette, faces, icons, the shared controls — tabs, chips, caption bar, tooltip, code view, field, pill and tag — syntax colour with its server-side highlighter and the colour of a markdown page's code fences, the pseudo-code notation's tokenizer and mark, the annotated overlay, the sealed page's gate), the `pseudo` skill a tool installs beside its own, and the tsconfig, lint and format configs — reach for it before writing one of those again |
 | `packages/atelier` | design harness: an agent writes screen variants, a person tweaks them live |
 | `packages/walkdown` | walks a change, or a snapshot of some code, from its headline down to the lines it is about |
 | `packages/stillroom` | keeps an agent's data experiment in one folder, runs its code with provenance, and serves a read-only page over it |
@@ -41,6 +41,9 @@ changing anything inside a package, and follow it. This file is what holds every
   hand-drawn in the tool only where Lucide has nothing. A shared component joins `ui/` with
   the change that first moves a tool's control onto it. Layout, sizes and where each colour
   is used stay the tool's own.
+- **There is one pseudo-code notation, the one the kit's `pseudo` skill sets out**, coloured by
+  the kit's tokenizer and drawn in its mark. A tool that teaches pseudo-code installs that
+  skill beside its own and points to it, never restating the notation or adding another.
 - **`pnpm install:all` puts every tool's launcher on PATH at this checkout's latest
   commit**, and `pnpm install:<tool>` does the same for one; both run the root
   `scripts/install.sh`, which takes `--bin <dir>`. It only ever fast-forwards a clean

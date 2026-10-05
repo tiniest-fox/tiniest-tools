@@ -111,6 +111,10 @@ const DIFF = {
  * GitHub Dark's, as published: each already clears 4.5:1 on the dark diff grounds and on
  * `raised`. Not derived from a config, for the reason the diff lines are not: they were
  * measured against grounds every tool shares. Nobody has looked at dark.
+ *
+ * `rule` and `hole`, pseudo-code's own, are the rules-pseudo experiment's: an orange for a
+ * rules line, beside the keyword's red without being it, and a teal for a hole. Each clears
+ * 4.5:1 on the same grounds as written.
  */
 export const SYNTAX: Readonly<Record<Scheme, Readonly<Record<SyntaxHue, string>>>> = {
   light: {
@@ -121,6 +125,8 @@ export const SYNTAX: Readonly<Record<Scheme, Readonly<Record<SyntaxHue, string>>
     name: '#953800',
     call: '#7f4edb',
     comment: '#656d77',
+    rule: '#ad4f05',
+    hole: '#0b766a',
   },
   dark: {
     keyword: '#ff7b72',
@@ -130,6 +136,8 @@ export const SYNTAX: Readonly<Record<Scheme, Readonly<Record<SyntaxHue, string>>
     name: '#ffa657',
     call: '#d2a8ff',
     comment: '#8b949e',
+    rule: '#f3a660',
+    hole: '#63d6c3',
   },
 }
 

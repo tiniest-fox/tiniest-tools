@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /*
  * A tool ships its authoring skill as a directory of text and writes it into a host
@@ -64,4 +65,27 @@ export function syncSkill(sourceDir: string, destDir: string): SkillSync {
   const written = syncTree(sourceDir, destDir, shipped)
   const removed = pruneReferences(destDir, new Set(shipped))
   return { written, removed }
+}
+
+/*
+ * Skills the kit ships for more than one tool, under `src/skills/`. A tool's build copies
+ * them into its `dist/kit/` with the kit's other files that are not TypeScript (`vendor.ts`),
+ * so they sit beside this file's compiled copy as they sit beside it here.
+ */
+const KIT_SKILLS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'skills')
+
+export interface SharedSkillSync extends SkillSync {
+  /** Where the shared skill was written. */
+  readonly dir: string
+}
+
+/**
+ * Writes the `pseudo` skill, the one notation a tool's pages draw pseudo-code in, beside a
+ * tool's own skill directory: `.claude/skills/pseudo` next to `.claude/skills/walkdown`. Each
+ * tool that draws pseudo installs it, and the last to run wins, which is harmless while the
+ * tools release together.
+ */
+export function syncPseudoSkill(toolSkillDir: string): SharedSkillSync {
+  const dir = path.join(path.dirname(path.resolve(toolSkillDir)), 'pseudo')
+  return { dir, ...syncSkill(path.join(KIT_SKILLS, 'pseudo'), dir) }
 }

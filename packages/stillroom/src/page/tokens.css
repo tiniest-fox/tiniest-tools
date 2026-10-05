@@ -56,6 +56,8 @@
   --tf-color-syntax-name: #953800;
   --tf-color-syntax-call: #7f4edb;
   --tf-color-syntax-comment: #656d77;
+  --tf-color-syntax-rule: #ad4f05;
+  --tf-color-syntax-hole: #0b766a;
   --tf-font-body: 'Instrument Sans', system-ui, sans-serif;
   --tf-font-mono: 'Monaspace Neon', ui-monospace, 'SF Mono', Menlo, monospace;
   --tf-font-serif: 'Literata', Georgia, serif;
@@ -117,6 +119,8 @@
     --tf-color-syntax-name: #ffa657;
     --tf-color-syntax-call: #d2a8ff;
     --tf-color-syntax-comment: #8b949e;
+    --tf-color-syntax-rule: #f3a660;
+    --tf-color-syntax-hole: #63d6c3;
     --tf-font-body: 'Instrument Sans', system-ui, sans-serif;
     --tf-font-mono: 'Monaspace Neon', ui-monospace, 'SF Mono', Menlo, monospace;
     --tf-font-serif: 'Literata', Georgia, serif;

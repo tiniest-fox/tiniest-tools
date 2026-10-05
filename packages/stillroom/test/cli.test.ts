@@ -57,8 +57,13 @@ it('fails check on an error, and lists experiments when open has no name', () =>
   assert.match(list.stdout, /^ +mite +mite$/m)
 })
 
-it('writes the skill with init', () => {
+it('writes the skill with init, and the pseudo skill beside it', () => {
   const root = repoWith({})
   assert.equal(stillroom(root, 'init').status, 0)
   assert.ok(fs.existsSync(path.join(root, '.claude/skills/stillroom/SKILL.md')))
+  assert.match(
+    fs.readFileSync(path.join(root, '.claude/skills/pseudo/SKILL.md'), 'utf8'),
+    /^name: pseudo$/m,
+  )
+  assert.match(stillroom(root, 'init').stdout, /^\.claude\/skills\/pseudo: current$/m)
 })

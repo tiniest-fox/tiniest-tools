@@ -1,3 +1,5 @@
+import type { FenceRuns } from '@tiniestfox/kit/ui/syntax'
+
 /*
  * An experiment as the page draws it, and the rows it asks for: the contract between the
  * server, which reads the folder, and the page, which only renders what it is sent. Values
@@ -78,6 +80,8 @@ export interface Range {
   readonly from: number
   readonly to: number
   readonly says: string | null
+  /** The range's lines in the pseudo notation, which Method can draw in their place. */
+  readonly pseudo: string | null
   readonly lines: readonly string[]
 }
 
@@ -276,6 +280,11 @@ export interface ExperimentView {
   readonly problems: number
 }
 
+/** What the page is sent of the experiment: the view, and the colour of its prose's fences. */
+export interface ExperimentPage extends ExperimentView {
+  readonly fences: FenceRuns
+}
+
 /** The fixed columns of a gold set's exhibit, beside the key column its `gold.yaml` names. */
 export const GOLD_COLUMNS = {
   split: 'split',
@@ -421,6 +430,8 @@ export interface HighlightedFile {
   readonly lines: readonly (readonly SyntaxRun[])[]
   /** Bytes left off the end of a file too large to send whole; `null` when it is all here. */
   readonly cut: number | null
+  /** A markdown file's fences, for when it is drawn rendered; empty for any other file. */
+  readonly fences: FenceRuns
 }
 
 /** How one file differs from the same path in another take. */

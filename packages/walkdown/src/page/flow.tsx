@@ -28,7 +28,8 @@ import { Label, Rich, tintOf } from './rich.tsx'
 import type { OpenPage } from './row.tsx'
 import { ClaimRow } from './row.tsx'
 import { nest, SpanBox, SpanTab, stepInset, stepPad } from './span.tsx'
-import { StationLines, StepCodeBlocks, useWidth } from './code.tsx'
+import { useWidth } from '@tiniestfox/kit/ui/annotated'
+import { StationLines, StepCodeBlocks } from './code.tsx'
 
 /*
  * A flow block, as the flow round picked it (`.atelier/2026-09/flow/2026-09-25-final/

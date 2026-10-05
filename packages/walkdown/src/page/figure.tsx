@@ -1,7 +1,8 @@
 import { useContext } from 'react'
 import type { Run, ShownText } from '../view/whitespace.ts'
 import { linesOf } from '../record/texts.ts'
-import { coloured, TextRuns } from './code.tsx'
+import { TextRuns } from './code.tsx'
+import { coloured } from './syntax.tsx'
 import type { SourceLine, Span } from './source.ts'
 import { hangOf, sourceLines } from './source.ts'
 

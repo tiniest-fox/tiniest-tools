@@ -225,6 +225,19 @@ body {
   color: inherit;
   padding: 0;
 }
+/* A pseudo fence sits on the prose's own ground inside the kit's mark, never sunk like code
+   that runs, so the mark's label shares that ground. */
+.sr-prose .tf-pseudo {
+  margin: 14px 0 8px;
+}
+.sr-prose .tf-pseudo:first-child {
+  margin-top: 8px;
+}
+.sr-prose .tf-pseudo pre {
+  margin: 0;
+  background: none;
+  padding: 10px 12px 8px;
+}
 .sr-prose table {
   border-collapse: collapse;
   font-size: 13px;
@@ -1246,6 +1259,32 @@ body {
   padding: 16px 24px;
   font-size: 13.5px;
   line-height: 1.6;
+}
+/* A file read by its pseudo: the groups in the kit's pseudo mark, each range's real lines
+   beside its group. The mark's label sits on the file's ground. */
+.sr-pseudoview {
+  padding: 20px 24px 16px;
+}
+.sr-pseudo {
+  padding: 10px 0;
+}
+.sr-pseudogroup + .sr-pseudogroup {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dotted var(--tf-color-rule);
+}
+.sr-pseudoline {
+  padding: 0 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sr-pseudorow {
+  display: grid;
+  gap: 4px;
+}
+.sr-pseudosays {
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
 /*
