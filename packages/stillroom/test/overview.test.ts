@@ -517,6 +517,152 @@ describe('column summaries, summed bars and table columns', () => {
 const unknowns = (asOf: string): string =>
   `title: Label stories\nkept: take-1\nunknowns:\n  items: ["Whether **rest** is a topic."]\n  as-of: ${asOf}\n`
 
+/** The overview's own problems as check reports them, from the loader and the cards both. */
+const flowSaid = (dir: string): string[] => {
+  const loaded = checkExperiment(dir, 'mite')
+  return [...loaded.problems, ...checkCards(dir, 'mite', loaded)]
+    .filter((p) => p.where === 'mite/label/take-1/overview.yaml')
+    .map((p) => p.message)
+}
+
+/** A flow card of five steps, a to e, with these hops and paths after them. */
+const flowCard = (rest: string): string => `  - kind: flow
+    wide: true
+    steps:
+${['a', 'b', 'c', 'd', 'e'].map((n) => `      - {name: ${n}, title: Step ${n}}\n`).join('')}${rest}`
+
+describe('flows', () => {
+  it('draws a fork and a join with their labels, counts and facts, and its paths', () => {
+    const { card, problems } = withCard(`  - kind: flow
+    wide: true
+    steps:
+      - name: cheap
+        title: Cheap check
+        count: {of: stories.csv}
+        facts: {threshold: 0.8, model: small}
+      - {name: model, title: Ask the model}
+      - {name: keep, title: Keep as is}
+      - {name: done, title: Filed}
+    hops:
+      - {from: cheap, to: model, label: unsure, count: {of: stories.csv, lens: big}, facts: {why: over three readers}}
+      - {from: cheap, to: keep, label: sure}
+      - {from: model, to: done}
+      - {from: keep, to: done}
+    paths:
+      - {name: model route, steps: [cheap, model, done]}
+`)
+    assert.deepEqual(problems, [])
+    assert.ok(card?.kind === 'flow')
+    assert.deepEqual(card.steps.at(0)?.count, { n: 4, says: 'stories.csv' })
+    assert.deepEqual(card.steps.at(0)?.facts, [
+      { label: 'threshold', text: '0.8' },
+      { label: 'model', text: 'small' },
+    ])
+    assert.deepEqual(card.steps.at(1)?.facts, [])
+    assert.deepEqual(card.hops.at(0), {
+      from: 'cheap',
+      to: 'model',
+      label: 'unsure',
+      count: { n: 2, says: 'Big ones' },
+      facts: [{ label: 'why', text: 'over three readers' }],
+      error: null,
+    })
+    assert.deepEqual(card.hops.at(1), {
+      from: 'cheap',
+      to: 'keep',
+      label: 'sure',
+      count: null,
+      facts: [],
+      error: null,
+    })
+    assert.deepEqual(card.paths, [{ name: 'model route', steps: ['cheap', 'model', 'done'] }])
+  })
+
+  it('keeps a flow with no hops a straight row, with no hops or paths sent', () => {
+    const { card, problems } = withCard(
+      '  - kind: flow\n    steps:\n      - {name: a, title: A, count: {of: stories.csv}}\n      - {name: b, title: B}\n',
+    )
+    assert.deepEqual(problems, [])
+    assert.ok(card?.kind === 'flow')
+    assert.deepEqual(
+      card.steps.map((s) => s.name),
+      ['a', 'b'],
+    )
+    assert.deepEqual(card.hops, [])
+    assert.deepEqual(card.paths, [])
+  })
+
+  it('says a hop’s count that cannot be worked out on the hop, as check reports it', () => {
+    const { card, problems } = withCard(
+      flowCard(
+        '    hops:\n      - {from: a, to: b, count: {of: stories.csv, lens: gone}}\n      - {from: b, to: c}\n      - {from: c, to: d}\n      - {from: d, to: e}\n',
+      ),
+    )
+    assert.ok(card?.kind === 'flow')
+    assert.equal(card.hops.at(0)?.error, 'label/take-1 has no lens gone on stories.csv')
+    assert.deepEqual(problems, [
+      'warning cards.5.hops.0.count: label/take-1 has no lens gone on stories.csv',
+    ])
+  })
+
+  it('refuses a loop, a self-hop, a repeated hop, an unreachable step and unknown names, by field', () => {
+    const { dir } = withCard(
+      flowCard(`    hops:
+      - {from: a, to: b}
+      - {from: b, to: c}
+      - {from: c, to: a}
+      - {from: c, to: c}
+      - {from: a, to: b}
+      - {from: d, to: nowhere}
+`),
+    )
+    assert.deepEqual(flowSaid(dir), [
+      'cards.5.hops.3: a hop from c to itself is a loop',
+      'cards.5.hops.4: a → b is written twice',
+      'cards.5.hops.5.to: nowhere is not a step of this flow',
+      'cards.5.hops: a → b → c → a is a loop; a flow forks and joins but never goes back',
+      'cards.5.hops: no hop from the first step, a, reaches d, e; the first step is where the flow starts',
+    ])
+  })
+
+  it('refuses a path through an unknown step or across steps no hop joins, and a repeated name', () => {
+    const { dir } = withCard(
+      flowCard(`    hops:
+      - {from: a, to: b}
+      - {from: a, to: c}
+      - {from: b, to: d}
+      - {from: c, to: d}
+      - {from: d, to: e}
+    paths:
+      - {name: one, steps: [a, b, d, e]}
+      - {name: one, steps: [a, c, e]}
+      - {name: two, steps: [a, gone]}
+`),
+    )
+    assert.deepEqual(flowSaid(dir), [
+      'cards.5.paths.1.name: one names another path too',
+      'cards.5.paths.1.steps.2: no hop goes from c to e, so the path is not a route through the flow',
+      'cards.5.paths.2.steps.1: gone is not a step of this flow',
+    ])
+  })
+
+  it('refuses paths on a flow without hops, and two steps of one name once hops name them', () => {
+    const straight = withCard(
+      '  - kind: flow\n    steps:\n      - {name: a, title: A}\n    paths:\n      - {name: p, steps: [a]}\n',
+    )
+    assert.deepEqual(flowSaid(straight.dir), [
+      'cards.5.paths: a path lights a route through hops, and a flow without hops has one route',
+    ])
+    const twice = withCard(
+      '  - kind: flow\n    steps:\n      - {name: a, title: A}\n      - {name: a, title: Again}\n    hops:\n      - {from: a, to: a}\n',
+    )
+    assert.deepEqual(flowSaid(twice.dir), [
+      'cards.5.steps.1.name: a names another step too, so a hop cannot say which',
+      'cards.5.hops.0: a hop from a to itself is a loop',
+    ])
+  })
+})
+
 describe('unknowns', () => {
   it('reads a phase’s unknowns with no findings, marked against its kept take as findings are', () => {
     const dir = repo({ ...OVERVIEW, 'mite/label/phase.yaml': unknowns('label/take-1 run 1') })
