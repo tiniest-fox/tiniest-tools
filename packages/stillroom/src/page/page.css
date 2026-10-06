@@ -468,6 +468,69 @@ body {
 }
 
 /*
+ * The Bench's tab rows under the header — the phase rail, the take cards, the take tabs and
+ * the open take tab's own strip of sheets, files or runs — each nested in the one above it,
+ * as the tab-nesting round settled it (`.atelier/2026-10/stillroom-tab-nesting/2026-10-05-final/`).
+ *
+ * A row sits under a 5px buffer of the band grey, added to its height so its tabs keep theirs,
+ * and its empty part deepens from that grey to the sunk grey over its top 24px, so the buffer
+ * runs on into the row rather than stopping at an edge. A rule runs under the empty part and
+ * every unopened tab, never under the open one, so only the open tab runs on into what it
+ * opens. The row's last 12px fade into what is under it, separators with them: the band grey
+ * over the next row, and the content's white under the last.
+ *
+ * The fade is an image over each part's own colour, as the header's is, so a hover that tints
+ * the colour keeps it.
+ */
+.sr-phaserail,
+.sr-takecards,
+.sr-taketabs,
+.sr-tabcol > .tf-tabs {
+  --sr-row-into: var(--tf-color-raised);
+  --sr-row-fade: linear-gradient(to bottom, transparent calc(100% - 12px), var(--sr-row-into));
+  border-top: 5px solid var(--tf-color-raised);
+  border-bottom: 0;
+  background: linear-gradient(
+    to bottom,
+    var(--tf-color-raised),
+    var(--tf-tabs-empty) 24px,
+    var(--tf-tabs-empty) calc(100% - 12px),
+    var(--sr-row-into)
+  );
+  box-shadow: inset 0 -1px 0 var(--tf-color-rule);
+}
+.sr-taketabs,
+.sr-tabcol > .tf-tabs {
+  height: calc(var(--tf-tabs-height) + 5px);
+}
+/*
+ * The last row fades into the content's white: the open tab's strip where it has one, the take
+ * tabs on Overview, Notes and a tab with nothing filed, and the take cards while no take is open.
+ */
+.sr-tabcol > .tf-tabs,
+.sr-benchmain:not(:has(.sr-tabcol > .tf-tabs)) .sr-taketabs,
+.sr-bench:not(:has(.sr-taketabs)) .sr-takecards {
+  --sr-row-into: var(--tf-color-ground);
+}
+/* The kit's tab hangs 1px over its strip's rule; the strip has none here, so its foot shows. */
+.sr-phasetab:not([aria-current='true']),
+.sr-takecard:not([aria-current='true']),
+.sr-taketabs .tf-tab:not([aria-selected='true']),
+.sr-tabcol > .tf-tabs .tf-tab:not([aria-selected='true']) {
+  margin-bottom: 0;
+  background: var(--sr-row-fade) var(--tf-tabs-tab);
+  box-shadow: inset 0 -1px 0 var(--tf-color-rule);
+  border-image: linear-gradient(to bottom, var(--tf-color-rule) calc(100% - 12px), transparent) 1;
+}
+.sr-phasetab[aria-current='true'],
+.sr-takecard[aria-current='true'],
+.sr-taketabs .tf-tab[aria-selected='true'],
+.sr-tabcol > .tf-tabs .tf-tab[aria-selected='true'] {
+  margin-bottom: 0;
+  background: var(--sr-row-fade) var(--tf-color-ground);
+}
+
+/*
  * The phase rail, as the phase-rail round settled it
  * (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`): a fixed 240px tab of three lines
  * per phase, never shrunk, so more phases than fit scroll the rail sideways inside itself
@@ -482,12 +545,6 @@ body {
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
-  /* Nested under the header (the tab-nesting round): a buffer of the band grey the header
-     fades into, and the empty part deepening from it to the sunk grey over its top 24px, so
-     the buffer runs on into the rail rather than stopping at an edge. */
-  border-top: 5px solid var(--tf-color-raised);
-  background: linear-gradient(to bottom, var(--tf-color-raised), var(--tf-tabs-empty) 24px);
-  border-bottom: 1px solid var(--tf-color-rule);
 }
 .sr-phasetab {
   box-sizing: border-box;
@@ -498,7 +555,6 @@ body {
   justify-content: center;
   gap: 3px;
   padding: 8px 18px 9px;
-  background: var(--tf-tabs-tab);
   border-right: 1px solid var(--tf-color-rule);
   color: var(--tf-color-muted);
   text-decoration: none;
@@ -520,7 +576,6 @@ body {
   right: 0;
   z-index: 1;
   color: var(--tf-color-ink);
-  background: var(--tf-color-ground);
   box-shadow:
     inset 0 2px 0 var(--tf-color-accent),
     -1px 0 0 var(--tf-color-rule),
@@ -584,11 +639,10 @@ body {
 .sr-takecards {
   grid-column: 1 / -1;
   display: flex;
-  height: 60px;
+  /* The round's 60px band and the buffer above it, so the cards keep their height. */
+  height: 65px;
   overflow-x: auto;
   overflow-y: hidden;
-  background: var(--tf-tabs-empty);
-  border-bottom: 1px solid var(--tf-color-rule);
 }
 .sr-takecard {
   box-sizing: border-box;
@@ -599,7 +653,6 @@ body {
   align-content: start;
   gap: 3px;
   padding: 9px 16px;
-  background: var(--tf-tabs-tab);
   border-right: 1px solid var(--tf-color-rule);
   color: var(--tf-color-muted);
   text-decoration: none;
@@ -613,7 +666,6 @@ body {
   left: 0;
   right: 0;
   z-index: 1;
-  background: var(--tf-color-ground);
   box-shadow:
     inset 0 2px 0 var(--tf-color-accent),
     -1px 0 0 var(--tf-color-rule),
