@@ -89,21 +89,33 @@ body {
 }
 
 /*
- * The header, on every screen, as the Board round settled it: white, atelier's labelled
- * cells at a 120px minimum, the current screen marked along its top edge like every other
- * tab. Its hover is the rows' square 3% tint, so the header and the Board answer a pointer
- * the same way.
+ * The header, on every screen: atelier's labelled cells at a 120px minimum, as the Board round
+ * settled them, drawn as the first row of tabs the way the tab-nesting round settled it
+ * (`.atelier/2026-10/stillroom-tab-nesting/2026-10-05-final/`). The empty part is sunk, the
+ * brand and the unopened screens are raised with a rule at their foot, and the open screen
+ * is white with its accent on top and no rule, so it alone runs on into what it opens.
+ *
+ * The row's last 12px fade into what is under it, separators with them: the band grey on the
+ * Bench, where the phase rail is nested under it, and white on the Board and the Glossary,
+ * where the content is. The fade is an image over each part's own colour rather than its
+ * whole background, so the hover tint changes the colour and keeps the fade.
  */
 .sr-head {
+  --sr-head-into: var(--tf-color-ground);
+  --sr-head-fade: linear-gradient(to bottom, transparent calc(100% - 12px), var(--sr-head-into));
   position: sticky;
   top: 0;
   z-index: 5;
   display: flex;
   align-items: stretch;
   height: 52px;
-  border-bottom: 1px solid var(--tf-color-rule);
-  background: var(--tf-color-ground);
+  background: var(--sr-head-fade) var(--tf-color-sunk);
+  /* Under the empty part; the cells paint over it, so it shows only where the rule is wanted. */
+  box-shadow: inset 0 -1px 0 var(--tf-color-rule);
   font-size: 13px;
+}
+.sr[data-screen='bench'] .sr-head {
+  --sr-head-into: var(--tf-color-raised);
 }
 .sr-cell {
   display: flex;
@@ -114,6 +126,14 @@ body {
   padding: 0 32px;
   min-width: 120px;
   border-right: 1px solid var(--tf-color-rule);
+}
+.sr-head .sr-cell:not([aria-selected='true']) {
+  background: var(--sr-head-fade) var(--tf-color-raised);
+  box-shadow: inset 0 -1px 0 var(--tf-color-rule);
+  border-image: linear-gradient(to bottom, var(--tf-color-rule) calc(100% - 12px), transparent) 1;
+}
+.sr-head .sr-cell[aria-selected='true'] {
+  background: var(--sr-head-fade) var(--tf-color-ground);
 }
 .sr-brand {
   padding-left: 24px;
@@ -151,7 +171,11 @@ body {
   font-weight: 600;
   color: var(--tf-color-ink);
 }
-.sr-head .sr-tab[aria-selected='false']:hover,
+/* The rows' square 3% tint, so the header and the Board answer a pointer the same way; over
+   the raised grey an unopened screen sits on, so it reads as that tab lit rather than a hole. */
+.sr-head .sr-tab[aria-selected='false']:hover {
+  background-color: color-mix(in srgb, var(--tf-color-accent) 3%, var(--tf-color-raised));
+}
 .sr-row:hover {
   background: color-mix(in srgb, var(--tf-color-accent) 3%, var(--tf-color-ground));
 }
@@ -458,7 +482,11 @@ body {
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
-  background: var(--tf-tabs-empty);
+  /* Nested under the header (the tab-nesting round): a buffer of the band grey the header
+     fades into, and the empty part deepening from it to the sunk grey over its top 24px, so
+     the buffer runs on into the rail rather than stopping at an edge. */
+  border-top: 5px solid var(--tf-color-raised);
+  background: linear-gradient(to bottom, var(--tf-color-raised), var(--tf-tabs-empty) 24px);
   border-bottom: 1px solid var(--tf-color-rule);
 }
 .sr-phasetab {

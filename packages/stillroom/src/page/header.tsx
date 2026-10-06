@@ -2,8 +2,9 @@ import type { ExperimentView } from '../experiment/model.ts'
 import type { Route } from './route.ts'
 
 /*
- * One header on every screen, as the Board round settled it: white, atelier's labelled
- * cells, the current screen marked along its top edge. No problems count: `stillroom check`
+ * One header on every screen, as the Board round settled it: atelier's labelled cells, the
+ * current screen marked along its top edge, drawn as a row of tabs as the tab-nesting round
+ * settled it. No problems count: `stillroom check`
  * is where an agent reads them, and the person asked for the header without it. A stage's
  * page is under Stages, which is its way back to the Board. No crumb on the Bench: its open
  * phase tab and selected row already say where the person is.
