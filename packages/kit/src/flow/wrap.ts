@@ -109,8 +109,15 @@ export function wrapRows(flow: WrapInput, sizes: WrapSizes): WrapRows {
     if (inside(r)) {
       j = cur.length - 1
       while (j > 0 && inside(cur[j] ?? 0)) j--
-      // Carried to the next row, the fork has to fit there with `r`, or it breaks after all.
-      if (j === 0 || !fits([...cur.slice(j), r])) j = cur.length
+      /*
+       * Carried to the next row, the whole fork has to fit there, to the first rank after `r`
+       * that a break may come before. Checked only as far as `r`, a fork with one branch longer
+       * than the other is carried, breaks after all, and leaves the row it left short.
+       */
+      let end = r
+      while (end + 1 < count && inside(end + 1)) end++
+      const fork = Array.from({ length: end - (cur[j] ?? 0) + 1 }, (_, i) => (cur[j] ?? 0) + i)
+      if (j === 0 || !fits(fork)) j = cur.length
     }
     rows.push(cur.slice(0, j))
     cur = [...cur.slice(j), r]

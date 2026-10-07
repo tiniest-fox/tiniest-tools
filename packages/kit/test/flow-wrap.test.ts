@@ -126,6 +126,29 @@ describe('a forked flow in rows', () => {
     assert.equal(Math.abs((lanes[0] ?? 0) - (lanes[1] ?? 0)), 7)
   })
 
+  it('leaves no row short for a fork with uneven branches that no row can hold', () => {
+    // check forks into m1 → m2 → m3 and drop, which rejoin at join: ranks 1 to 5, 944px wide.
+    const uneven = inputOf({
+      steps: ['a', 'check', 'm1', 'drop', 'm2', 'm3', 'join', 'c', 'd', 'e'],
+      hops: [
+        { from: 'a', to: 'check' },
+        { from: 'check', to: 'm1' },
+        { from: 'm1', to: 'm2' },
+        { from: 'm2', to: 'm3' },
+        { from: 'm3', to: 'join' },
+        { from: 'check', to: 'drop' },
+        { from: 'drop', to: 'join' },
+        { from: 'join', to: 'c' },
+        { from: 'c', to: 'd' },
+        { from: 'd', to: 'e' },
+      ],
+    })
+    assert.deepEqual(wrapRows(uneven, sizes(900)).rows, [[0, 1, 2, 3], [4, 5, 6, 7], [8]])
+    assert.deepEqual(wrapRows(uneven, sizes(476)).rows, [[0, 1], [2, 3], [4, 5], [6, 7], [8]])
+    // Where the whole fork fits a row, it is carried there whole.
+    assert.deepEqual(wrapRows(uneven, sizes(972)).rows, [[0], [1, 2, 3, 4, 5], [6, 7, 8]])
+  })
+
   it('stacks a fork’s branches down their column, centred on the row', () => {
     const map = layoutWrap(forked, sizes(1188), drawn)
     const at = placed(map)
