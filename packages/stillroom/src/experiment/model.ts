@@ -753,6 +753,8 @@ export type CardView = {
       readonly mark: TextMark
       /** A stage's unknowns, under its findings on Results; `null` on a card the agent wrote. */
       readonly unknowns: Findings | null
+      /** The folder name of the stage whose findings these are; `null` on a card the agent wrote. */
+      readonly stage: string | null
     }
   | { readonly kind: 'text'; readonly text: string; readonly mark: TextMark }
 )

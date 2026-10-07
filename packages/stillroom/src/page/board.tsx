@@ -4,6 +4,7 @@ import type { ExperimentView } from '../experiment/model.ts'
 import { hasResults, ResultsTab } from './cards.tsx'
 import { allTakes } from './lookups.ts'
 import { Inline } from './marks.tsx'
+import { StageTag } from './parts.tsx'
 import { hrefOf, type Route } from './route.ts'
 import { lastTake, stagesOf, type StageState, type Tone } from './stages.ts'
 
@@ -59,7 +60,10 @@ function StageRows({ stages }: { stages: readonly StageState[] }) {
             href={hrefOf({ screen: 'bench', take: null, stage: s.p.id })}
           >
             <span className="sr-mono sr-muted">{s.no}</span>
-            <span className="sr-rowtitle">{s.p.title}</span>
+            <span className="sr-rowtitle">
+              <StageTag id={s.p.id} />
+              {s.p.title}
+            </span>
             <span className="sr-dotcell">
               <Dot tone={s.tone} />
             </span>

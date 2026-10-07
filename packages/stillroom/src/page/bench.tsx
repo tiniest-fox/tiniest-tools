@@ -14,6 +14,7 @@ import { shortDate } from './lookups.ts'
 import { Prose } from './marks.tsx'
 import { hrefOf, type ExhibitAt } from './route.ts'
 import { MethodTab } from './method.tsx'
+import { StageTag } from './parts.tsx'
 import {
   bandOf,
   deltaOf,
@@ -84,6 +85,7 @@ function StageTab({ s, open, tip }: { s: StageState; open: boolean; tip: TipAnch
       <span className="sr-stagetop">
         <span className="sr-mono sr-stageno">{s.no}</span>
         <span className="sr-stagetitle">{s.p.title}</span>
+        <StageTag id={s.p.id} />
       </span>
       {/* Blank rather than absent, so every tab is one height and its lines sit level. */}
       <span className="sr-stagename">{m === null ? '\u00a0' : m.label}</span>
@@ -109,7 +111,12 @@ function StageTab({ s, open, tip }: { s: StageState; open: boolean; tip: TipAnch
 function stageTipOf(s: StageState): TipContent {
   const r = s.kept
   return {
-    title: s.p.title,
+    title: (
+      <>
+        {s.p.title}
+        <StageTag id={s.p.id} />
+      </>
+    ),
     body: (
       <span className="sr-cardtip">
         {s.p.purpose === null ? null : <span>{s.p.purpose}</span>}

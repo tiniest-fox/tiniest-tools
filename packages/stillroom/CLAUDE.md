@@ -49,7 +49,9 @@ tabs are the Exhibits, Inputs, Method and Log rounds' (`stillroom-exhibits`, `st
 and Results are the overview round's (`.atelier/2026-10/stillroom-overview/2026-10-04-final/`). A flow
 card's map is the flow-map round's (`.atelier/2026-10/stillroom-flow-map/2026-10-05-final/`). The header
 as a row of tabs, and every Bench tab row nested in the one above it, is the tab-nesting round's
-(`.atelier/2026-10/stillroom-tab-nesting/2026-10-05-final/`). Tabs,
+(`.atelier/2026-10/stillroom-tab-nesting/2026-10-05-final/`). A stage's folder name as a tag on its
+Bench tab, tab tip, Board row and findings card is the stage-name round's
+(`.atelier/2026-10/stillroom-stage-name/2026-10-07-final/`). Tabs,
 chips, the caption, tooltips, the code view and field, pill and tag are the kit's controls
 (`ui/controls.css`), placed by their custom properties and never restyled.
 A colour or face comes from the kit through `config.ts`; `page.css` reads `--tf-*` and

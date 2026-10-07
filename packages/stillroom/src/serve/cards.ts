@@ -650,6 +650,7 @@ function cardOf(r: Resolver, c: CardSpec, at: string, problems: CardProblem[]): 
         items: c.items,
         mark: c.mark,
         unknowns: null,
+        stage: null,
       }
     case 'text':
       return { ...base, kind: 'text', source: null, error: null, text: c.text, mark: c.mark }

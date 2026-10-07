@@ -18,7 +18,7 @@ import {
 import { getOverview, getResults } from './api.ts'
 import { Flow } from './flow.tsx'
 import { Inline, Prose } from './marks.tsx'
-import { Coloured, DataGrid, n, num, pct } from './parts.tsx'
+import { Coloured, DataGrid, n, num, pct, StageTag } from './parts.tsx'
 import { hrefOf } from './route.ts'
 import { measureText, msText } from './stages.ts'
 
@@ -402,6 +402,7 @@ function Card({ c }: { c: CardView }) {
     <section className="sr-card" data-kind={c.kind}>
       {c.title === null && c.source === null ? null : (
         <header className="sr-cardtitle">
+          {c.kind === 'findings' && c.stage !== null ? <StageTag id={c.stage} /> : null}
           {c.title === null ? null : <b>{c.title}</b>}
           {c.source === null ? null : (
             <span className="sr-mono sr-clip" title={c.source}>
@@ -462,6 +463,7 @@ function stageCards(x: ExperimentView): CardView[] {
             items: p.findings?.items ?? [],
             mark: p.findings?.mark ?? { state: 'current', why: null },
             unknowns: p.unknowns,
+            stage: p.id,
           },
         ],
   )

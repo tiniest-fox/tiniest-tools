@@ -593,6 +593,26 @@ body {
 .sr-stageno {
   font-size: 14px;
 }
+/*
+ * A stage's folder name (`StageTag`), as the stage-name round settled it: after the title on
+ * the tab, where the title is cut first and then the name, and in the tip; before the title on
+ * the Board row; first in the findings card's heading, which spaces it with its own gap.
+ */
+.sr-stagetag {
+  --tf-tag-ink: var(--tf-color-accent-text);
+  flex: none;
+  font-weight: 400;
+}
+.sr-stagetop > .sr-stagetag {
+  max-width: 110px;
+}
+.sr-rowtitle > .sr-stagetag {
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+.tf-tip-title > .sr-stagetag {
+  margin-left: 8px;
+}
 .sr-stagetab[aria-current='true'] .sr-stageno {
   color: var(--tf-color-accent-text);
 }
