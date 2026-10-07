@@ -1,4 +1,6 @@
 ---
+processes:
+  - stillroom
 output:
   What is now established: >
     A table: the question, the answer, and the take and run that show it
