@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { ExperimentView, Measure, PhaseView, TakeView } from '../src/experiment/model.ts'
+import type { ExperimentView, Measure, StageView, TakeView } from '../src/experiment/model.ts'
 import { hrefOf, parseRoute } from '../src/page/route.ts'
 import {
   bandOf,
@@ -19,15 +19,15 @@ const score = (value: number): Measure => ({ label: 'F1', kind: 'score', value, 
 const time = (value: number): Measure => ({ label: 'cold', kind: 'time', value, of: null })
 
 function take(
-  phase: string,
+  stage: string,
   id: string,
   created: string | null,
   measure: Measure | null,
 ): TakeView {
   return {
     id,
-    phase,
-    path: `${phase}/${id}`,
+    stage,
+    path: `${stage}/${id}`,
     created,
     from: null,
     baseline: null,
@@ -49,12 +49,12 @@ function take(
   }
 }
 
-function phaseOf(
+function stageOf(
   id: string,
   takes: TakeView[],
   kept: string | null,
   because: string | null = null,
-): PhaseView {
+): StageView {
   return {
     id,
     title: id,
@@ -67,13 +67,13 @@ function phaseOf(
   }
 }
 
-function experiment(phases: PhaseView[]): ExperimentView {
+function experiment(stages: StageView[]): ExperimentView {
   return {
     name: 'x',
     title: 'x',
     asked: null,
     aim: null,
-    phases,
+    stages,
     results: false,
     glossary: [],
     problems: 0,
@@ -81,15 +81,15 @@ function experiment(phases: PhaseView[]): ExperimentView {
 }
 
 describe('parseRoute and hrefOf for the bench', () => {
-  it('reads a take, a phase alone, and neither', () => {
+  it('reads a take, a stage alone, and neither', () => {
     assert.deepEqual(parseRoute('#bench/judge/take-5'), {
       screen: 'bench',
       take: 'judge/take-5',
-      phase: null,
+      stage: null,
     })
-    assert.deepEqual(parseRoute('#bench/judge'), { screen: 'bench', take: null, phase: 'judge' })
-    assert.deepEqual(parseRoute('#bench'), { screen: 'bench', take: null, phase: null })
-    assert.deepEqual(parseRoute('#bench/'), { screen: 'bench', take: null, phase: null })
+    assert.deepEqual(parseRoute('#bench/judge'), { screen: 'bench', take: null, stage: 'judge' })
+    assert.deepEqual(parseRoute('#bench'), { screen: 'bench', take: null, stage: null })
+    assert.deepEqual(parseRoute('#bench/'), { screen: 'bench', take: null, stage: null })
   })
 
   it('writes back the address it read', () => {
@@ -149,7 +149,7 @@ describe('deltaOf', () => {
 })
 
 describe('measureBar', () => {
-  it('fills a time against the phase’s slowest on a log scale, and leaves one with no span empty', () => {
+  it('fills a time against the stage’s slowest on a log scale, and leaves one with no span empty', () => {
     const takes = [
       take('p', 'a', null, time(1.6)),
       take('p', 'b', null, time(221)),
@@ -167,8 +167,8 @@ describe('measureBar', () => {
 })
 
 describe('bandOf', () => {
-  it('lists a phase’s takes oldest first, whichever is of kept', () => {
-    const p = phaseOf(
+  it('lists a stage’s takes oldest first, whichever is of kept', () => {
+    const p = stageOf(
       'judge',
       [
         take('judge', 'take-2', '2026-10-02T18:00:00Z', yielded(7)),
@@ -187,12 +187,12 @@ describe('bandOf', () => {
 })
 
 describe('noneKeptText', () => {
-  it('says how many takes a phase with none kept holds, or that nothing ran', () => {
+  it('says how many takes a stage with none kept holds, or that nothing ran', () => {
     const [none, one, two] = stagesOf(
       experiment([
-        phaseOf('hand-off', [], null),
-        phaseOf('rerun', [take('rerun', 'take-1', null, null)], null),
-        phaseOf(
+        stageOf('hand-off', [], null),
+        stageOf('rerun', [take('rerun', 'take-1', null, null)], null),
+        stageOf(
           'gold',
           [take('gold', 'take-1', null, null), take('gold', 'take-2', null, null)],
           null,
@@ -207,7 +207,7 @@ describe('noneKeptText', () => {
 })
 
 describe('benchOf', () => {
-  const judge = phaseOf(
+  const judge = stageOf(
     'judge',
     [
       take('judge', 'take-1', '2026-10-02T17:00:00Z', null),
@@ -215,14 +215,14 @@ describe('benchOf', () => {
     ],
     'take-1',
   )
-  const empty = phaseOf('compare', [], null)
+  const empty = stageOf('compare', [], null)
   const x = experiment([judge, empty])
 
-  it('opens a phase with no takes, with no take', () => {
-    assert.deepEqual(benchOf(x, null, 'compare'), { phase: empty, take: null })
+  it('opens a stage with no takes, with no take', () => {
+    assert.deepEqual(benchOf(x, null, 'compare'), { stage: empty, take: null })
   })
 
-  it('opens a phase alone at its first row: the kept take', () => {
+  it('opens a stage alone at its first row: the kept take', () => {
     assert.equal(benchOf(x, null, 'judge')?.take?.id, 'take-1')
   })
 

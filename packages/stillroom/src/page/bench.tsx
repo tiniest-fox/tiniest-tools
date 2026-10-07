@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   statusOf,
   type ExperimentView,
-  type PhaseView,
+  type StageView,
   type TakeView,
 } from '../experiment/model.ts'
 import { OverviewTab } from './cards.tsx'
@@ -14,6 +14,7 @@ import { shortDate } from './lookups.ts'
 import { Prose } from './marks.tsx'
 import { hrefOf, type ExhibitAt } from './route.ts'
 import { MethodTab } from './method.tsx'
+import { StageTag } from './parts.tsx'
 import {
   bandOf,
   deltaOf,
@@ -25,35 +26,35 @@ import {
   shareText,
   stagesOf,
   timeSpanOf,
-  type Stage,
+  type StageState,
   type TimeSpan,
 } from './stages.ts'
 
 /*
  * The bench, as the bench-directions round settled it
  * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`) and the takes round moved
- * its takes: the phases as a tab rail under the header, then the open phase's takes as a band
+ * its takes: the stages as a tab rail under the header, then the open stage's takes as a band
  * of cards across the full width, then the open take's tabs across the full width. The page is
  * the window's height and never scrolls: only the open take tab's body does, so the rail, the band and
  * the tabs stay put.
  */
 
 /**
- * What a phase's tab opens: its kept take, else its newest take, else the phase alone; on the
- * take's Overview when it has one, so a phase opens on its kept take's Overview.
+ * What a stage's tab opens: its kept take, else its newest take, else the stage alone; on the
+ * take's Overview when it has one, so a stage opens on its kept take's Overview.
  */
-const phaseHref = (s: Stage): string => {
+const stageHref = (s: StageState): string => {
   const first = ledgerOf(s).at(0)
   return hrefOf({
     screen: 'bench',
     take: first?.path ?? null,
-    phase: first ? null : s.p.id,
+    stage: first ? null : s.p.id,
   })
 }
 
 /**
- * A share or a score as a short bar, under a phase tab's measure or a card's, at true scale;
- * a time against the phase's slowest.
+ * A share or a score as a short bar, under a stage tab's measure or a card's, at true scale;
+ * a time against the stage's slowest.
  */
 function MeasureBar({ v }: { v: number }) {
   return (
@@ -64,8 +65,8 @@ function MeasureBar({ v }: { v: number }) {
 }
 
 /*
- * The phase rail, as the phase-rail round settled it
- * (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`): each phase a fixed 240px tab
+ * The stage rail, as the phase-rail round settled it
+ * (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`): each stage a fixed 240px tab
  * of three lines, laid out like a take card, so the rail reads as the experiment's summary.
  * The step and title, then the kept take's measure name, then its measure as the card
  * writes it. The name is said once here, so the cards below leave it out. The purpose is the
@@ -75,24 +76,25 @@ function MeasureBar({ v }: { v: number }) {
  * (`.atelier/2026-10/stillroom-time-ratio/2026-10-04-final/`): the kept take is what the
  * cards' ratios are against, so it has nothing to be against itself.
  */
-function PhaseTab({ s, open, tip }: { s: Stage; open: boolean; tip: TipAnchor }) {
+function StageTab({ s, open, tip }: { s: StageState; open: boolean; tip: TipAnchor }) {
   const m = s.kept?.measure ?? null
   const share = m === null ? null : measureShare(m)
   const bar = m === null ? null : measureBar(m, timeSpanOf(s.p.takes))
   return (
-    <a {...tip} className="sr-phasetab" href={phaseHref(s)} aria-current={open}>
-      <span className="sr-phasetop">
-        <span className="sr-mono sr-phaseno">{s.no}</span>
-        <span className="sr-phasetitle">{s.p.title}</span>
+    <a {...tip} className="sr-stagetab" href={stageHref(s)} aria-current={open}>
+      <span className="sr-stagetop">
+        <span className="sr-mono sr-stageno">{s.no}</span>
+        <span className="sr-stagetitle">{s.p.title}</span>
+        <StageTag id={s.p.id} />
       </span>
       {/* Blank rather than absent, so every tab is one height and its lines sit level. */}
-      <span className="sr-phasename">{m === null ? '\u00a0' : m.label}</span>
-      <span className="sr-phasemeasure">
+      <span className="sr-stagename">{m === null ? '\u00a0' : m.label}</span>
+      <span className="sr-stagemeasure">
         {s.kept === null ? (
-          <span className="sr-phasenone">{noneKeptText(s)}</span>
+          <span className="sr-stagenone">{noneKeptText(s)}</span>
         ) : m === null ? null : (
           <>
-            <span className="sr-mono sr-phasevalue">{measureText(m, true)}</span>
+            <span className="sr-mono sr-stagevalue">{measureText(m, true)}</span>
             {share === null ? null : <span className="sr-mono">{shareText(share)}</span>}
             {bar === null ? null : <MeasureBar v={bar} />}
           </>
@@ -103,13 +105,18 @@ function PhaseTab({ s, open, tip }: { s: Stage; open: boolean; tip: TipAnchor })
 }
 
 /**
- * A phase's purpose, then which run its kept take stands on, so a phase whose kept take
+ * A stage's purpose, then which run its kept take stands on, so a stage whose kept take
  * is only a trial reads as one without opening it.
  */
-function phaseTipOf(s: Stage): TipContent {
+function stageTipOf(s: StageState): TipContent {
   const r = s.kept
   return {
-    title: s.p.title,
+    title: (
+      <>
+        {s.p.title}
+        <StageTag id={s.p.id} />
+      </>
+    ),
     body: (
       <span className="sr-cardtip">
         {s.p.purpose === null ? null : <span>{s.p.purpose}</span>}
@@ -125,7 +132,7 @@ function phaseTipOf(s: Stage): TipContent {
   }
 }
 
-function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView }) {
+function StageRail({ stages, open }: { stages: readonly StageState[]; open: StageView }) {
   const rail = useRef<HTMLElement>(null)
   const { anchor, tooltip } = useTooltip()
   // Sticky keeps the open tab at an edge, but scrolling it into view puts it in its own place.
@@ -135,13 +142,13 @@ function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [open.id])
   return (
-    <nav className="sr-phaserail" ref={rail} aria-label="Phases">
+    <nav className="sr-stagerail" ref={rail} aria-label="Stages">
       {stages.map((s) => (
-        <PhaseTab
+        <StageTab
           key={s.p.id}
           s={s}
           open={s.p.id === open.id}
-          tip={anchor(s.p.id, phaseTipOf(s))}
+          tip={anchor(s.p.id, stageTipOf(s))}
         />
       ))}
       {tooltip}
@@ -152,17 +159,17 @@ function PhaseRail({ stages, open }: { stages: readonly Stage[]; open: PhaseView
 // ── the take cards ─────────────────────────────────────────────────────────────────
 
 /*
- * A phase's takes as a band of cards, as the takes round settled it
+ * A stage's takes as a band of cards, as the takes round settled it
  * (`.atelier/2026-10/stillroom-takes/2026-10-03-final/`): oldest on the left, each a fixed
- * cell with its id and date, then the measure drawn by its kind; the phase rail above names
+ * cell with its id and date, then the measure drawn by its kind; the stage rail above names
  * the measure, as the phase-rail round moved it. The band is one fixed height and scrolls
  * sideways inside itself, so the page never does. A take's words are not on its card:
  * intent, then verdict, are its tooltip.
  *
  * A time, as the time-ratio round drew it, keeps the card's shape: its milliseconds, a bar
- * against the phase's slowest, and in the delta slot how many times faster or slower than the
- * kept take, coloured by speed. A take of another kind in the phase draws its own measure with
- * no ratio, and in a phase of times a take with none shows a dash, so it reads as missing
+ * against the stage's slowest, and in the delta slot how many times faster or slower than the
+ * kept take, coloured by speed. A take of another kind in the stage draws its own measure with
+ * no ratio, and in a stage of times a take with none shows a dash, so it reads as missing
  * rather than as a card still loading.
  */
 
@@ -174,9 +181,9 @@ function TakeCard({
   tip,
 }: {
   t: TakeView
-  /** The phase's kept take, which every other card's delta is against. */
+  /** The stage's kept take, which every other card's delta is against. */
   kept: TakeView | null
-  /** The phase's times, when its takes file any. */
+  /** The stage's times, when its takes file any. */
   span: TimeSpan | null
   open: boolean
   tip: TipAnchor
@@ -195,7 +202,7 @@ function TakeCard({
     <a
       {...tip}
       className="sr-takecard"
-      href={hrefOf({ screen: 'bench', take: t.path, phase: null })}
+      href={hrefOf({ screen: 'bench', take: t.path, stage: null })}
       aria-current={open}
     >
       <span className="sr-cardhead">
@@ -204,7 +211,7 @@ function TakeCard({
         <RunWord t={t} />
         <span className="sr-cardwhen">{shortDate(t.created)}</span>
       </span>
-      {/* No measure leaves the card's lower line empty, the id carrying it, but in a phase of times. */}
+      {/* No measure leaves the card's lower line empty, the id carrying it, but in a stage of times. */}
       {m === null ? (
         span === null ? null : (
           <span className="sr-cardmeasure">
@@ -258,12 +265,12 @@ function tipOf(t: TakeView, kept: boolean): TipContent {
   }
 }
 
-function TakeCards({ s, open }: { s: Stage; open: TakeView | null }) {
+function TakeCards({ s, open }: { s: StageState; open: TakeView | null }) {
   const takes = bandOf(s)
   const span = timeSpanOf(takes)
   const band = useRef<HTMLDivElement>(null)
   const { anchor, tooltip } = useTooltip()
-  // Newest is on the right, so the band opens at its end, and again on each phase.
+  // Newest is on the right, so the band opens at its end, and again on each stage.
   useLayoutEffect(() => {
     const el = band.current
     if (el !== null) el.scrollLeft = el.scrollWidth
@@ -271,7 +278,7 @@ function TakeCards({ s, open }: { s: Stage; open: TakeView | null }) {
   if (takes.length === 0)
     return (
       <div className="sr-takecards sr-takesempty">
-        Nothing has run in this phase yet. A take filed under it appears here.
+        Nothing has run in this stage yet. A take filed under it appears here.
       </div>
     )
   return (
@@ -409,19 +416,19 @@ interface Opened {
 
 export function Bench({
   x,
-  phase,
+  stage,
   take,
   exhibit,
 }: {
   x: ExperimentView
-  phase: PhaseView
-  /** `null` for a phase with no takes. */
+  stage: StageView
+  /** `null` for a stage with no takes. */
   take: TakeView | null
   /** The exhibit a card's link opened, on Exhibits; not asked for, the take's first tab. */
   exhibit?: ExhibitAt | undefined
 }) {
   const stages = stagesOf(x)
-  const s = stages.find((st) => st.p.id === phase.id)
+  const s = stages.find((st) => st.p.id === stage.id)
   const [state, setState] = useState<Opened>({ path: '', tab: 'exhibits', run: null, row: null })
   if (s === undefined) return null
   const at = `${take?.path ?? ''}\0${exhibit?.name ?? ''}\0${exhibit?.lens ?? ''}`
@@ -429,10 +436,10 @@ export function Bench({
   const opened: Opened =
     take !== null && state.path === at ? state : { path: at, tab: first, run: null, row: null }
   const set = (o: Partial<Opened>): void => setState({ ...opened, ...o })
-  const keptPaths = new Set(x.phases.flatMap((p) => (p.kept === null ? [] : [`${p.id}/${p.kept}`])))
+  const keptPaths = new Set(x.stages.flatMap((p) => (p.kept === null ? [] : [`${p.id}/${p.kept}`])))
   return (
     <div className="sr-bench">
-      <PhaseRail stages={stages} open={phase} />
+      <StageRail stages={stages} open={stage} />
       <TakeCards s={s} open={take} />
       <main className="sr-benchmain">
         {take === null ? null : (

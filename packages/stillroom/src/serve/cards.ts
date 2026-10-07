@@ -45,12 +45,12 @@ import { snippetOf } from './snippet.ts'
 /*
  * An Overview's or Results' cards with their numbers: each count, summary, bar and score worked out
  * over every row of the exhibit it names, through a lens applied here, and each piece of
- * code coloured here, so the page draws values and runs nothing. `<phase>/kept` is worked out
- * from `phase.yaml` now, so a card follows the kept take whichever it is when the page asks.
+ * code coloured here, so the page draws values and runs nothing. `<stage>/kept` is worked out
+ * from `stage.yaml` now, so a card follows the kept take whichever it is when the page asks.
  *
  * A card that cannot be drawn says why and draws nothing else, rather than a zero that reads
  * as a finding; `check` reports the same reasons, so the agent hears of them before the person
- * sees an empty card. A card on Results that cites a phase with no kept take is the one
+ * sees an empty card. A card on Results that cites a stage with no kept take is the one
  * expected case of that, and is only noted.
  */
 
@@ -91,7 +91,7 @@ interface Exhibit extends Found {
 class Resolver {
   readonly dir: string
   readonly x: ExperimentView
-  /** The overview's own take, `<phase>/<take>`; `null` on Results. */
+  /** The overview's own take, `<stage>/<take>`; `null` on Results. */
   readonly own: string | null
   /** Each file read once per answer, however many cards name it. */
   readonly tables = new Map<string, Table>()
@@ -102,24 +102,24 @@ class Resolver {
     this.own = own
   }
 
-  takeOf(phase: string, take: string): TakeView {
-    const p = this.x.phases.find((q) => q.id === phase)
-    if (p === undefined) throw new Unresolved(`no phase ${phase}`)
+  takeOf(stage: string, take: string): TakeView {
+    const p = this.x.stages.find((q) => q.id === stage)
+    if (p === undefined) throw new Unresolved(`no stage ${stage}`)
     const id = take === KEPT ? p.kept : take
     if (id === null)
-      throw new Unresolved(`${phase} has no kept take yet, so this shows nothing`, 'note')
+      throw new Unresolved(`${stage} has no kept take yet, so this shows nothing`, 'note')
     const found = p.takes.find((t) => t.id === id)
-    if (found === undefined) throw new Unresolved(`no take ${phase}/${id}`)
+    if (found === undefined) throw new Unresolved(`no take ${stage}/${id}`)
     return found
   }
 
   found(ref: Ref): Found {
-    const take = this.takeOf(ref.phase, ref.take)
+    const take = this.takeOf(ref.stage, ref.take)
     const source =
       take.path === this.own
         ? ref.name
         : ref.take === KEPT
-          ? `${ref.phase}/${KEPT} → ${take.id} · ${ref.name}`
+          ? `${ref.stage}/${KEPT} → ${take.id} · ${ref.name}`
           : `${take.path} · ${ref.name}`
     return { take, source }
   }
@@ -127,7 +127,7 @@ class Resolver {
   exhibit(ref: Ref): Exhibit {
     const { take, source } = this.found(ref)
     const file = take.exhibits.find((e) => e.name === ref.name)
-    const full = pathIn(path.join(this.dir, take.phase, take.id, FILES.exhibits), ref.name)
+    const full = pathIn(path.join(this.dir, take.stage, take.id, FILES.exhibits), ref.name)
     if (file === undefined || full === null)
       throw new Unresolved(`${take.path} filed no exhibit ${ref.name}`)
     const { format } = file
@@ -219,11 +219,11 @@ class Resolver {
     if (answer === null)
       throw new Unresolved(`${e.file.name}'s join names no answer column; give the card an answer`)
     this.column(e, answer)
-    const gold = this.x.phases.flatMap((p) => p.takes).find((t) => t.path === join.gold)
+    const gold = this.x.stages.flatMap((p) => p.takes).find((t) => t.path === join.gold)
     const set = gold?.gold ?? null
     if (gold === undefined || set === null) throw new Unresolved(`${join.gold} files no gold set`)
     const goldFile = gold.exhibits.find((f) => f.name === set.files)
-    const full = pathIn(path.join(this.dir, gold.phase, gold.id, FILES.exhibits), set.files)
+    const full = pathIn(path.join(this.dir, gold.stage, gold.id, FILES.exhibits), set.files)
     if (goldFile?.format === null || goldFile === undefined || full === null)
       throw new Unresolved(`${join.gold} has not filed ${set.files}`)
     this.column(e, set.key)
@@ -330,15 +330,15 @@ function statOf(r: Resolver, s: StatSpec, at: string, problems: CardProblem[]): 
       error: null,
     }
   }
-  const take = attempt(problems, at, () => r.takeOf(s.phase, s.take))
-  if (take === null) return failed(`${s.phase}/${s.take}`)
+  const take = attempt(problems, at, () => r.takeOf(s.stage, s.take))
+  if (take === null) return failed(`${s.stage}/${s.take}`)
   if (take.measure === null) {
     problems.push({ level: 'warning', at, message: `${take.path} has no measure` })
     return failed(take.path)
   }
   return {
     label: s.label,
-    source: s.take === KEPT ? `${s.phase}/${KEPT} → ${take.id}` : take.path,
+    source: s.take === KEPT ? `${s.stage}/${KEPT} → ${take.id}` : take.path,
     value: { kind: 'measure', measure: take.measure },
     error: null,
   }
@@ -510,7 +510,7 @@ function codeOf(
     const { at: ref, from, to } = c.file
     const { take, source } = r.found(ref)
     const file = take.files.find((f) => f.path === ref.name)
-    const full = pathIn(path.join(r.dir, take.phase, take.id), ref.name)
+    const full = pathIn(path.join(r.dir, take.stage, take.id), ref.name)
     if (file === undefined || full === null || !file.text)
       throw new Unresolved(`${take.path} has no text file ${ref.name}`)
     const all = linesOf(fs.readFileSync(full, 'utf8'))
@@ -650,6 +650,7 @@ function cardOf(r: Resolver, c: CardSpec, at: string, problems: CardProblem[]): 
         items: c.items,
         mark: c.mark,
         unknowns: null,
+        stage: null,
       }
     case 'text':
       return { ...base, kind: 'text', source: null, error: null, text: c.text, mark: c.mark }

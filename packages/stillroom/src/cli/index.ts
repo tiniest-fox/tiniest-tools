@@ -14,9 +14,9 @@ export const STILLROOM: Tool = {
       run: take,
       forms: [
         {
-          usage: 'take <experiment>/<phase>/<take> [--from <take>]',
+          usage: 'take <experiment>/<stage>/<take> [--from <take>]',
           says: [
-            "scaffold a take: copy the source take's code, pipeline.yaml, inputs, lenses, files.yaml and gold.yaml, leave its notes, exhibits and runs behind, and write a fresh take.yaml that records it as from. The source is the phase's newest take unless --from names one (<take>, or <phase>/<take>)",
+            "scaffold a take: copy the source take's code, pipeline.yaml, inputs, lenses, files.yaml and gold.yaml, leave its notes, exhibits and runs behind, and write a fresh take.yaml that records it as from. The source is the stage's newest take unless --from names one (<take>, or <stage>/<take>)",
           ],
         },
       ],
@@ -25,7 +25,7 @@ export const STILLROOM: Tool = {
       run,
       forms: [
         {
-          usage: 'run <experiment>/<phase>/<take> [--trial | --labelled]',
+          usage: 'run <experiment>/<stage>/<take> [--trial | --labelled]',
           says: [
             "run the take's pipeline.yaml: each step whose code, config or input contents changed runs, from the repository root with STILLROOM_TAKE set, and every other step reuses its exhibit. Keeps the run in runs/<n>/: its kind, commit, timing, input hashes, each step's outcome, and the steps' stderr with the repository root taken out. Prints the take's link on the page. Exits non-zero when a step failed",
             "--trial cuts the table the pipeline names in rows to a small sample, spread across the columns its trial names, to see that the code works; --labelled cuts it to the rows the take's gold set labels, to see how well it scores. With neither, every row runs. The take keeps only its latest run's tables",
@@ -37,7 +37,7 @@ export const STILLROOM: Tool = {
       run: note,
       forms: [
         {
-          usage: 'note <experiment>/<phase>/<take> <text | ->',
+          usage: 'note <experiment>/<stage>/<take> <text | ->',
           says: [
             "append a note, in markdown, to the take's notes.jsonl, stamped with the time and the take's latest run. Notes are only ever added to, so the page can show when each was written. - reads the text from stdin",
           ],

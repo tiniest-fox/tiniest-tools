@@ -6,7 +6,7 @@ import { FILES, KEPT, NAME, TAKE_OWN, type TakeAddress } from './format.ts'
 import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 
 /*
- * `take` scaffolds an attempt: a new folder in a phase, holding a copy of the source take's
+ * `take` scaffolds an attempt: a new folder in a stage, holding a copy of the source take's
  * code, `pipeline.yaml`, inputs, lenses, `files.yaml`, `gold.yaml` and `overview.yaml`, and a
  * fresh `take.yaml` that records where it came from. What belongs to the attempt that wrote
  * it — its notes, its exhibits, its runs — is left behind, so a new take starts with nothing it
@@ -15,12 +15,12 @@ import { ensureIgnored, experimentsDir, foldersIn } from './place.ts'
 
 export interface Scaffolded {
   readonly dir: string
-  /** `<phase>/<take>` it was copied from, or `null` for an empty start. */
+  /** `<stage>/<take>` it was copied from, or `null` for an empty start. */
   readonly from: string | null
   readonly copied: readonly string[]
 }
 
-/** When the take was created, from its `take.yaml`, for finding a phase's newest. */
+/** When the take was created, from its `take.yaml`, for finding a stage's newest. */
 function createdOf(takeDir: string): string {
   const file = path.join(takeDir, FILES.take)
   if (!fs.existsSync(file)) return ''
@@ -29,11 +29,11 @@ function createdOf(takeDir: string): string {
   return typeof value.created === 'string' ? value.created : ''
 }
 
-/** The phase's newest take, the default source: by `created`, then by name. */
-function newestIn(phaseDir: string): string | null {
-  const takes = foldersIn(phaseDir).map((t) => ({
+/** The stage's newest take, the default source: by `created`, then by name. */
+function newestIn(stageDir: string): string | null {
+  const takes = foldersIn(stageDir).map((t) => ({
     t,
-    created: createdOf(path.join(phaseDir, t)),
+    created: createdOf(path.join(stageDir, t)),
   }))
   const sorted = takes.toSorted(
     (a, b) => a.created.localeCompare(b.created) || a.t.localeCompare(b.t),
@@ -41,16 +41,16 @@ function newestIn(phaseDir: string): string | null {
   return sorted.at(-1)?.t ?? null
 }
 
-/** `--from` names a take in the same phase, or `<phase>/<take>` in another. */
+/** `--from` names a take in the same stage, or `<stage>/<take>` in another. */
 function sourceOf(expDir: string, at: TakeAddress, from: string | undefined): string | null {
   if (from === undefined) {
-    const newest = newestIn(path.join(expDir, at.phase))
-    return newest === null ? null : `${at.phase}/${newest}`
+    const newest = newestIn(path.join(expDir, at.stage))
+    return newest === null ? null : `${at.stage}/${newest}`
   }
   const parts = from.split('/')
-  const rel = parts.length === 1 ? `${at.phase}/${from}` : from
+  const rel = parts.length === 1 ? `${at.stage}/${from}` : from
   if (parts.length > 2 || !parts.every((p) => NAME.test(p))) {
-    throw new UsageError(`--from takes <take> or <phase>/<take>, not ${from}`)
+    throw new UsageError(`--from takes <take> or <stage>/<take>, not ${from}`)
   }
   if (!fs.existsSync(path.join(expDir, rel))) {
     throw new UsageError(`--from: no take ${at.experiment}/${rel}`)
@@ -79,7 +79,7 @@ function copyForward(from: string, to: string, rel = ''): string[] {
 /**
  * Only what a pipeline cannot say: what it reads comes from `pipeline.yaml`, and on how much
  * from its latest run. `from` is written so the page marks each file's change against the take
- * it was copied from, which is not always the one before it in the phase.
+ * it was copied from, which is not always the one before it in the stage.
  */
 function takeYaml(at: TakeAddress, from: string | null, now: Date): string {
   return [
@@ -99,12 +99,12 @@ export function scaffoldTake(
   options: { readonly from?: string | undefined; readonly now?: Date },
 ): Scaffolded {
   const expDir = path.join(experimentsDir(root), at.experiment)
-  const dir = path.join(expDir, at.phase, at.take)
+  const dir = path.join(expDir, at.stage, at.take)
   if (fs.existsSync(dir))
-    throw new UsageError(`${at.experiment}/${at.phase}/${at.take} already exists`)
+    throw new UsageError(`${at.experiment}/${at.stage}/${at.take} already exists`)
   if (at.take === KEPT)
     throw new UsageError(
-      `${KEPT} is reserved: an overview or Results card writes <phase>/${KEPT} for the phase's kept take`,
+      `${KEPT} is reserved: an overview or Results card writes <stage>/${KEPT} for the stage's kept take`,
     )
   const from = sourceOf(expDir, at, options.from)
   ensureIgnored(root)

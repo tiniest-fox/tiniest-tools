@@ -59,11 +59,11 @@ export const node = (script: string): string[] => [process.execPath, '-e', scrip
 
 export const EXPERIMENT = {
   'mite/experiment.yaml':
-    'title: Reader interest\nasked: which stories do readers want?\nphases: [label, score]\n',
+    'title: Reader interest\nasked: which stories do readers want?\nstages: [label, score]\n',
   'mite/aim.md': 'Find which **story** a reader wants next.\n',
   'mite/glossary.yaml':
     '- term: story\n  aliases: [stories]\n  definition: a group of headlines about one event\n  not: headline\n',
-  'mite/label/phase.yaml': 'title: Label stories\nkept: take-1\n',
+  'mite/label/stage.yaml': 'title: Label stories\nkept: take-1\n',
   'mite/label/take-1/take.yaml':
     'created: 2026-10-01T10:00:00.000Z\nintent: label the stories by hand\nverdict: labelled 3 stories\n',
   'mite/label/take-1/notes.jsonl':
@@ -77,7 +77,7 @@ export const EXPERIMENT = {
   'mite/label/take-1/runs/1/run.json':
     '{"command":"python code.py","commit":"abc","started":"2026-10-01T10:00:00.000Z","finished":"2026-10-01T10:00:05.000Z","exit":0,"signal":null}\n',
   'mite/label/take-1/runs/1/stdout.log': 'label\n',
-  'mite/score/phase.yaml': 'title: Score\npurpose: score each story\n',
+  'mite/score/stage.yaml': 'title: Score\npurpose: score each story\n',
 }
 
 /**

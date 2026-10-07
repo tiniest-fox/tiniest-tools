@@ -181,7 +181,7 @@ function inputTables(
   const tables = new Map<string, Table>()
   for (const input of pipeline.inputs) {
     const { source } = input
-    if (source.kind === 'take' && source.take === `${at.phase}/${at.take}`) {
+    if (source.kind === 'take' && source.take === `${at.stage}/${at.take}`) {
       throw new UsageError(
         `inputs.${input.name}: ${input.written} is this take's own exhibit; a step reads it by its name`,
       )
@@ -522,8 +522,8 @@ function firstRecord(
 export async function runTake(options: RunOptions): Promise<RunResult> {
   const { root, at } = options
   const kind = options.kind ?? 'full'
-  const address = `${at.experiment}/${at.phase}/${at.take}`
-  const takeDir = path.join(experimentsDir(root), at.experiment, at.phase, at.take)
+  const address = `${at.experiment}/${at.stage}/${at.take}`
+  const takeDir = path.join(experimentsDir(root), at.experiment, at.stage, at.take)
   if (!fs.existsSync(path.join(takeDir, FILES.take))) {
     throw new UsageError(`no take ${address} — \`stillroom take\` makes one`)
   }

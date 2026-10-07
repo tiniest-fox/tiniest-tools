@@ -12,7 +12,7 @@ export const FILES = {
   experiment: 'experiment.yaml',
   aim: 'aim.md',
   glossary: 'glossary.yaml',
-  phase: 'phase.yaml',
+  stage: 'stage.yaml',
   take: 'take.yaml',
   pipeline: 'pipeline.yaml',
   /** Appended to by `stillroom note`, one entry a line, never edited. */
@@ -42,7 +42,7 @@ export const FILES = {
 
 /**
  * The experiment's response cache, shared by its takes. Hidden, so the loader, which reads
- * only folders a name could address, never mistakes it for a phase.
+ * only folders a name could address, never mistakes it for a stage.
  */
 export const RESPONSES = '.responses'
 
@@ -61,11 +61,11 @@ export const TAKE_OWN = [
   FILES.runs,
 ] as const
 
-/** An experiment, phase or take's folder name: one path segment, nothing hidden. */
+/** An experiment, stage or take's folder name: one path segment, nothing hidden. */
 export const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 /**
- * What an overview or Results card writes for a phase's kept take, `<phase>/kept`, so the card
+ * What an overview or Results card writes for a stage's kept take, `<stage>/kept`, so the card
  * follows the current answer. Reserved as a take's name, and refused everywhere a take is
  * named for what it was rather than what it is now: a pipeline input, `from`, a gold join.
  */
@@ -73,7 +73,7 @@ export const KEPT = 'kept'
 
 const text = z.string().min(1)
 
-/** `<phase>/<take>`, as `reads`, `kept` and a gold join name a take; never `<phase>/kept`. */
+/** `<stage>/<take>`, as `reads`, `kept` and a gold join name a take; never `<stage>/kept`. */
 export function isTakePath(s: string): boolean {
   const parts = s.split('/')
   return parts.length === 2 && parts.every((p) => NAME.test(p)) && parts[1] !== KEPT
@@ -88,24 +88,24 @@ export const asOf = z.union([text, z.array(text)]).optional()
 export const experimentFile = z.strictObject({
   title: text,
   asked: text.optional(),
-  phases: z.array(z.string().regex(NAME)),
+  stages: z.array(z.string().regex(NAME)),
 })
 
-export const phaseFile = z
+export const stageFile = z
   .strictObject({
     title: text,
     purpose: text.optional(),
     kept: z.string().regex(NAME).optional(),
     'none-kept-because': text.optional(),
     /**
-     * What the phase learned, rewritten like a verdict whenever its kept take changes, and
+     * What the stage learned, rewritten like a verdict whenever its kept take changes, and
      * gathered on Results. Separate from any take's own findings card, so a lesson drawn
      * across several takes survives a change of kept take.
      */
     findings: z.strictObject({ items: z.array(text).min(1), 'as-of': asOf }).optional(),
     /**
-     * What the phase has not settled, drawn on Results under its findings and marked stale the
-     * way they are. A phase's own, because an open question belongs to the phase that raised it.
+     * What the stage has not settled, drawn on Results under its findings and marked stale the
+     * way they are. A stage's own, because an open question belongs to the stage that raised it.
      */
     unknowns: z.strictObject({ items: z.array(text).min(1), 'as-of': asOf }).optional(),
     // Renamed when "take of record" became "kept take", and said by name, because a strict
@@ -116,7 +116,7 @@ export const phaseFile = z
       .optional(),
   })
   .refine((p) => p.kept === undefined || p['none-kept-because'] === undefined, {
-    message: 'a phase has a kept take or a reason it has none, not both',
+    message: 'a stage has a kept take or a reason it has none, not both',
   })
 
 /**
@@ -179,7 +179,7 @@ export const takeFile = z.strictObject({
   /** The take `take` copied this one from, so a file's change is marked against it. */
   from: z
     .string()
-    .refine((f) => isTakePath(f), { message: 'from names a take as <phase>/<take>' })
+    .refine((f) => isTakePath(f), { message: 'from names a take as <stage>/<take>' })
     .optional(),
   created: text.optional(),
   scope: z.enum(['full', 'trial']).optional(),
@@ -233,7 +233,7 @@ export const goldFile = z
         z.strictObject({
           gold: z.string().refine((g) => isTakePath(g), {
             message:
-              'gold names the take that files the gold set, as <phase>/<take>, never <phase>/kept',
+              'gold names the take that files the gold set, as <stage>/<take>, never <stage>/kept',
           }),
           answer: text.optional(),
         }),
@@ -358,16 +358,16 @@ export function runKindOf(file: RunFile): RunKind {
   return cut ? 'trial' : 'full'
 }
 
-/** A take's address under `.experiments/`: `<experiment>/<phase>/<take>`. */
+/** A take's address under `.experiments/`: `<experiment>/<stage>/<take>`. */
 export interface TakeAddress {
   readonly experiment: string
-  readonly phase: string
+  readonly stage: string
   readonly take: string
 }
 
 export function parseAddress(arg: string): TakeAddress | null {
   const parts = arg.replace(/\/+$/, '').split('/')
   if (parts.length !== 3 || !parts.every((p) => NAME.test(p))) return null
-  const [experiment = '', phase = '', take = ''] = parts
-  return { experiment, phase, take }
+  const [experiment = '', stage = '', take = ''] = parts
+  return { experiment, stage, take }
 }

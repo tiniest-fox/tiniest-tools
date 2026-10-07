@@ -9,9 +9,9 @@ export function take(argv: string[], cwd: string): void {
   const { flags, positional } = parseArgs(argv, { booleans: ['trial'] })
   const [address, ...extra] = positional
   if (address === undefined || extra.length > 0)
-    throw new UsageError('take wants one <experiment>/<phase>/<take>')
+    throw new UsageError('take wants one <experiment>/<stage>/<take>')
   const at = parseAddress(address)
-  if (at === null) throw new UsageError(`not <experiment>/<phase>/<take>: ${address}`)
+  if (at === null) throw new UsageError(`not <experiment>/<stage>/<take>: ${address}`)
   // Kept as a boolean so `--trial <address>` is refused rather than read as its value.
   if (flags['trial'] !== undefined) {
     throw new UsageError('--trial is chosen each time a take runs: `stillroom run <take> --trial`')

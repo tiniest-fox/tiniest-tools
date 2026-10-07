@@ -4,16 +4,17 @@ import type { ExperimentView } from '../experiment/model.ts'
 import { hasResults, ResultsTab } from './cards.tsx'
 import { allTakes } from './lookups.ts'
 import { Inline } from './marks.tsx'
+import { StageTag } from './parts.tsx'
 import { hrefOf, type Route } from './route.ts'
-import { lastTake, stagesOf, type Stage, type Tone } from './stages.ts'
+import { lastTake, stagesOf, type StageState, type Tone } from './stages.ts'
 
 /*
  * The board: the experiment's index, as the Board round settled it
  * (`.atelier/2026-10/stillroom-board/2026-10-02-final/`). The title, the aim's first
- * paragraph, where the experiment is, then one row per stage in phase order, each with its
+ * paragraph, where the experiment is, then one row per stage in stage order, each with its
  * kept take's line. No takes are listed: a row opens the stage on the Bench, which lists them.
- * Results is a tab beside the phases, as the overview round placed it, once the experiment
- * has a `results.yaml` or a phase has findings or unknowns: the index stays as it was, one click from the
+ * Results is a tab beside the stages, as the overview round placed it, once the experiment
+ * has a `results.yaml` or a stage has findings or unknowns: the index stays as it was, one click from the
  * answer.
  */
 
@@ -49,17 +50,20 @@ export function Status({
 const firstParagraph = (aim: string): string => (aim.trim().split(/\n\s*\n/)[0] ?? '').trim()
 
 /** One ruled row per stage, opening it on the Bench. */
-function StageRows({ stages }: { stages: readonly Stage[] }) {
+function StageRows({ stages }: { stages: readonly StageState[] }) {
   return (
     <ol className="sr-rows">
       {stages.map((s) => (
         <li key={s.p.id}>
           <a
             className="sr-row sr-stagerow"
-            href={hrefOf({ screen: 'bench', take: null, phase: s.p.id })}
+            href={hrefOf({ screen: 'bench', take: null, stage: s.p.id })}
           >
             <span className="sr-mono sr-muted">{s.no}</span>
-            <span className="sr-rowtitle">{s.p.title}</span>
+            <span className="sr-rowtitle">
+              <StageTag id={s.p.id} />
+              {s.p.title}
+            </span>
             <span className="sr-dotcell">
               <Dot tone={s.tone} />
             </span>
@@ -93,12 +97,12 @@ export function Board({
   go,
 }: {
   x: ExperimentView
-  tab: 'phases' | 'results'
+  tab: 'stages' | 'results'
   go: (r: Route) => void
 }) {
   const stages = stagesOf(x)
   const results = hasResults(x)
-  const open = results ? tab : 'phases'
+  const open = results ? tab : 'stages'
   const done = stages.filter((s) => s.kept !== null).length
   const finished = done === stages.length
   const last = lastTake(allTakes(x))
@@ -138,9 +142,9 @@ export function Board({
           className="sr-boardtabs"
           controls="board-tab"
           selected={open}
-          onSelect={(t) => go({ screen: 'board', tab: t === 'results' ? 'results' : 'phases' })}
+          onSelect={(t) => go({ screen: 'board', tab: t === 'results' ? 'results' : 'stages' })}
           items={[
-            { id: 'phases', label: 'Phases', count: stages.length },
+            { id: 'stages', label: 'Stages', count: stages.length },
             { id: 'results', label: 'Results' },
           ]}
         />
@@ -150,7 +154,7 @@ export function Board({
           <ResultsTab x={x} />
         </div>
       ) : stages.length === 0 ? (
-        <p className="sr-muted">No phases yet: experiment.yaml lists them.</p>
+        <p className="sr-muted">No stages yet: experiment.yaml lists them.</p>
       ) : (
         <StageRows stages={stages} />
       )}

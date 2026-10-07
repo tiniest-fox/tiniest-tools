@@ -30,8 +30,27 @@ import { Prose } from './marks.tsx'
  * a call step's blocks, and the note bar a file's `files.yaml` note sits in above it. As the
  * Exhibits, Method and Log rounds settled them (`.atelier/2026-10/stillroom-exhibits/`,
  * `stillroom-how/` and `stillroom-log/`, each `2026-10-02-final`). The controls around them —
- * tabs, chips, tooltips — are the kit's.
+ * tabs, chips, tooltips — are the kit's. A stage's name as a tag is here too, because the
+ * Bench, Board and Results all draw it.
  */
+
+// ── a stage's name ─────────────────────────────────────────────────────────────────
+
+/**
+ * A stage's folder name as the kit's tag, in the accent, wherever the page names a stage: its
+ * Bench tab and that tab's tip, its Board row and its findings card on Results. It is the name
+ * the agent uses for the stage, so the person can follow it, as the stage-name round settled it
+ * (`.atelier/2026-10/stillroom-stage-name/2026-10-07-final/`). A label beside the number and
+ * title, never in place of either. The name sits in a span of its own because a flex box cuts
+ * no text with `…`, and the tab cuts a long one.
+ */
+export function StageTag({ id }: { id: string }) {
+  return (
+    <span className="tf-tag sr-stagetag" title={id}>
+      <span className="sr-clip">{id}</span>
+    </span>
+  )
+}
 
 // ── numbers ────────────────────────────────────────────────────────────────────────
 
@@ -282,7 +301,7 @@ export function NoteBar({ note, children }: { note: string | null; children?: Re
 
 /** Where a grid's gold labels come from, for its gold column's tip. */
 export interface GoldSource {
-  /** The take that files the labels, `<phase>/<take>`. */
+  /** The take that files the labels, `<stage>/<take>`. */
   readonly from: string
   /** The column the labels are checked against; `null` for the gold set's own table. */
   readonly answer: string | null

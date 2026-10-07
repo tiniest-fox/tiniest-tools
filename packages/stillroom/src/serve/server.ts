@@ -89,17 +89,17 @@ function takeOf(
   options: ServeOptions,
   address: string | null,
 ): { x: ExperimentView; take: TakeView } {
-  const [phase = '', take = '', ...rest] = (address ?? '').split('/')
-  if (rest.length > 0 || !NAME.test(phase) || !NAME.test(take))
-    throw new Refused(400, 'take is <phase>/<take>')
+  const [stage = '', take = '', ...rest] = (address ?? '').split('/')
+  if (rest.length > 0 || !NAME.test(stage) || !NAME.test(take))
+    throw new Refused(400, 'take is <stage>/<take>')
   const x = loadExperiment(options.dir, options.name).view
-  const found = x.phases.find((p) => p.id === phase)?.takes.find((t) => t.id === take)
+  const found = x.stages.find((p) => p.id === stage)?.takes.find((t) => t.id === take)
   if (found === undefined) throw new Refused(404, `no take ${address ?? ''}`)
   return { x, take: found }
 }
 
 const takeDir = (options: ServeOptions, take: TakeView): string =>
-  path.join(options.dir, take.phase, take.id)
+  path.join(options.dir, take.stage, take.id)
 
 /** A file of the take's own, by its path in the take. */
 function ownFile(
@@ -150,7 +150,7 @@ function joinOf(
     ? take
     : declared === undefined
       ? undefined
-      : x.phases.flatMap((p) => p.takes).find((t) => t.path === declared.gold)
+      : x.stages.flatMap((p) => p.takes).find((t) => t.path === declared.gold)
   if (gold?.gold === null || gold === undefined) return null
   const file = gold.exhibits.find((e) => e.name === gold.gold?.files)
   const full = pathIn(path.join(takeDir(options, gold), FILES.exhibits), gold.gold.files)
@@ -239,9 +239,9 @@ function fileOf(options: ServeOptions, q: URLSearchParams): unknown {
   return highlightedOf(full, rel)
 }
 
-/** Another take, by `<phase>/<take>`. */
+/** Another take, by `<stage>/<take>`. */
 function otherOf(x: ExperimentView, address: string | null): TakeView {
-  const found = x.phases.flatMap((p) => p.takes).find((t) => t.path === address)
+  const found = x.stages.flatMap((p) => p.takes).find((t) => t.path === address)
   if (found === undefined) throw new Refused(404, `no take ${address ?? ''}`)
   return found
 }
@@ -316,7 +316,7 @@ function overview(options: ServeOptions, q: URLSearchParams): unknown {
   return resolveCards(options.dir, loaded.view, cards, take.path).cards
 }
 
-/** The experiment's Results: `results.yaml`'s cards, `<phase>/kept` worked out now. */
+/** The experiment's Results: `results.yaml`'s cards, `<stage>/kept` worked out now. */
 function results(options: ServeOptions): unknown {
   const loaded = loadExperiment(options.dir, options.name)
   if (!loaded.view.results) return []

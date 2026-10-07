@@ -7,7 +7,7 @@ import { trialRows } from '../src/experiment/steps.ts'
 import { loadExperiment } from '../src/experiment/load.ts'
 import { EXPERIMENT, GOLD, repoWith, sink } from './support.ts'
 
-const at = { experiment: 'mite', phase: 'score', take: 'take-1' }
+const at = { experiment: 'mite', stage: 'score', take: 'take-1' }
 const TAKE = 'mite/score/take-1'
 
 /** A step's command: Node on a script in the take, the way an agent's step is written. */
@@ -311,7 +311,7 @@ console.log('{}')
     })
     await assert.rejects(runTake({ root, at, ...quiet() }), /no inputs\/missing.jsonl/)
     await assert.rejects(
-      runTake({ root, at: { ...at, phase: 'label' }, ...quiet() }),
+      runTake({ root, at: { ...at, stage: 'label' }, ...quiet() }),
       /no pipeline.yaml/,
     )
     await assert.rejects(
@@ -349,7 +349,7 @@ console.log(JSON.stringify({ n: JSON.parse(t).inputs.numbers.rows.length }))
 `
 
 const scored = (root: string) =>
-  loadExperiment(path.join(root, '.experiments/mite'), 'mite').view.phases.at(1)?.takes[0]
+  loadExperiment(path.join(root, '.experiments/mite'), 'mite').view.stages.at(1)?.takes[0]
 
 /** A trial over a table of three packages and two kinds, the way judge's candidates spread. */
 const trial = (rows: number, by: readonly string[], size: number | null = null) =>

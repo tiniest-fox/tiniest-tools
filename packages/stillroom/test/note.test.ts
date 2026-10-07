@@ -6,7 +6,7 @@ import { loadExperiment } from '../src/experiment/load.ts'
 import { appendNote } from '../src/experiment/note.ts'
 import { EXPERIMENT, repoWith } from './support.ts'
 
-const at = { experiment: 'mite', phase: 'label', take: 'take-1' }
+const at = { experiment: 'mite', stage: 'label', take: 'take-1' }
 
 describe('note', () => {
   it('appends each note with its time and the latest run, and the take reads them oldest first', () => {
@@ -22,7 +22,7 @@ describe('note', () => {
     const lines = fs.readFileSync(noted.file, 'utf8').trim().split('\n')
     assert.equal(lines.length, 3)
     const { view, problems } = loadExperiment(path.join(root, '.experiments/mite'), 'mite')
-    const notes = view.phases.at(0)?.takes.at(0)?.notes ?? []
+    const notes = view.stages.at(0)?.takes.at(0)?.notes ?? []
     assert.deepEqual(
       notes.map((n) => [n.run, n.text]),
       [

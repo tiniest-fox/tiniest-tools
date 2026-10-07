@@ -595,7 +595,7 @@
   font-family: var(--tf-font-mono);
   font-size: 11px;
   line-height: 16px;
-  color: var(--tf-color-ink);
+  color: var(--tf-tag-ink, var(--tf-color-ink));
   white-space: nowrap;
 }
 

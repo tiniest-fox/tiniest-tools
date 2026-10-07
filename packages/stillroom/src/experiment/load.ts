@@ -13,7 +13,7 @@ import {
   goldFile,
   lensFile,
   noteLine,
-  phaseFile,
+  stageFile,
   runFile,
   runKindOf,
   takeFile,
@@ -31,7 +31,7 @@ import type {
   Lens,
   Measure,
   Note,
-  PhaseView,
+  StageView,
   Run,
   RunKind,
   Stale,
@@ -59,7 +59,7 @@ export interface Loaded {
   readonly view: ExperimentView
   readonly problems: readonly Diagnostic[]
   /**
-   * The cards of each take's `overview.yaml`, by `<phase>/<take>`, and of `results.yaml`, as
+   * The cards of each take's `overview.yaml`, by `<stage>/<take>`, and of `results.yaml`, as
    * the server draws them; each text card's mark is worked out here, the numbers there.
    */
   readonly cards: {
@@ -79,9 +79,9 @@ interface Piped {
 class Reader {
   readonly problems: Diagnostic[] = []
   readonly piped = new Map<string, Piped>()
-  /** Each take's runs as `as-of` compares them, by `<phase>/<take>`. */
+  /** Each take's runs as `as-of` compares them, by `<stage>/<take>`. */
   readonly runs = new Map<string, RunRecord[]>()
-  /** Each take's `overview.yaml` as read, by `<phase>/<take>`, until every take is known. */
+  /** Each take's `overview.yaml` as read, by `<stage>/<take>`, until every take is known. */
   readonly overviews = new Map<string, CardEntries>()
   readonly dir: string
   readonly name: string
@@ -142,31 +142,31 @@ export function loadExperiment(dir: string, name: string): Loaded {
   const r = new Reader(dir, name)
   const file = r.read(experimentFile, [FILES.experiment])
   if (file === null && r.text(FILES.experiment) === null) {
-    r.say('error', r.where(FILES.experiment), 'missing: an experiment needs a title and its phases')
+    r.say('error', r.where(FILES.experiment), 'missing: an experiment needs a title and its stages')
   }
-  const listed = file?.phases ?? []
+  const listed = file?.stages ?? []
   for (const folder of foldersIn(dir)) {
     if (!listed.includes(folder)) {
       r.say(
         'warning',
         r.where(folder),
-        `not in ${FILES.experiment}'s phases, so the page leaves it out`,
+        `not in ${FILES.experiment}'s stages, so the page leaves it out`,
       )
     }
   }
-  const phases = staleReads(
+  const stages = staleReads(
     r,
-    listed.map((id) => phaseOf(r, id)),
+    listed.map((id) => stageOf(r, id)),
   )
   const glossary = glossaryOf(r)
-  checkReads(r, phases)
-  const placed = checkFrom(r, phases)
+  checkReads(r, stages)
+  const placed = checkFrom(r, stages)
   checkJoins(r, placed)
   checkMeasures(r, placed)
   const overviews = new Map(
     [...r.overviews].map(([take, entries]): [string, CardSpec[]] => {
-      const [phase = '', id = ''] = take.split('/')
-      return [take, cardsIn(r, placed, entries, { phase, take: id })]
+      const [stage = '', id = ''] = take.split('/')
+      return [take, cardsIn(r, placed, entries, { stage, take: id })]
     }),
   )
   const results = r.read(cardsFile, [FILES.results])
@@ -179,7 +179,7 @@ export function loadExperiment(dir: string, name: string): Loaded {
     title: file?.title ?? name,
     asked: file?.asked ?? null,
     aim: r.text(FILES.aim),
-    phases: placed,
+    stages: placed,
     results: r.text(FILES.results) !== null,
     glossary,
     problems: r.problems.length,
@@ -192,9 +192,9 @@ function stampOf(r: Reader, take: string): Stamp {
   return { take, run: r.runs.get(take)?.at(-1)?.n ?? null }
 }
 
-/** What a phase's findings and Results follow: each phase's kept take, as stamps. */
-function keptStamps(r: Reader, phases: readonly PhaseView[]): Stamp[] {
-  return phases.flatMap((p) => (p.kept === null ? [] : [stampOf(r, `${p.id}/${p.kept}`)]))
+/** What a stage's findings and Results follow: each stage's kept take, as stamps. */
+function keptStamps(r: Reader, stages: readonly StageView[]): Stamp[] {
+  return stages.flatMap((p) => (p.kept === null ? [] : [stampOf(r, `${p.id}/${p.kept}`)]))
 }
 
 /** A piece of the agent's text: where it is, and what it follows. */
@@ -234,22 +234,22 @@ function marked(r: Reader, t: Text): TextMark {
 }
 
 /**
- * A phase's findings or unknowns, marked against its kept take, whose runs are read by now: a
- * phase's takes are read before the phase is.
+ * A stage's findings or unknowns, marked against its kept take, whose runs are read by now: a
+ * stage's takes are read before the stage is.
  */
 function findingsOf(
   r: Reader,
-  phase: string,
+  stage: string,
   kept: string | null,
-  file: z.infer<typeof phaseFile>['findings'],
+  file: z.infer<typeof stageFile>['findings'],
   at: 'findings' | 'unknowns',
 ): Findings | null {
   if (file === undefined) return null
   const mark = marked(r, {
-    where: r.where(phase, FILES.phase),
+    where: r.where(stage, FILES.stage),
     at,
     asOf: stampsOf(file['as-of']),
-    now: kept === null ? [] : [stampOf(r, `${phase}/${kept}`)],
+    now: kept === null ? [] : [stampOf(r, `${stage}/${kept}`)],
     follows: 'kept',
     list: false,
   })
@@ -258,18 +258,18 @@ function findingsOf(
 
 /**
  * A file's cards, each name a take's part and each text card marked: an overview's against
- * its take's runs, Results' against every phase's kept take. A band of narrow cards that
- * leaves a column empty is said too; on Results, each phase's findings follow the last card.
+ * its take's runs, Results' against every stage's kept take. A band of narrow cards that
+ * leaves a column empty is said too; on Results, each stage's findings follow the last card.
  */
 function cardsIn(
   r: Reader,
-  phases: readonly PhaseView[],
+  stages: readonly StageView[],
   entries: CardEntries,
   own: CardsOf,
 ): CardSpec[] {
-  const where = own === null ? r.where(FILES.results) : r.where(own.phase, own.take, FILES.overview)
-  const now = own === null ? keptStamps(r, phases) : [stampOf(r, `${own.phase}/${own.take}`)]
-  const { cards, problems } = cardsOf(entries, new Set(phases.map((p) => p.id)), own, (asOf, at) =>
+  const where = own === null ? r.where(FILES.results) : r.where(own.stage, own.take, FILES.overview)
+  const now = own === null ? keptStamps(r, stages) : [stampOf(r, `${own.stage}/${own.take}`)]
+  const { cards, problems } = cardsOf(entries, new Set(stages.map((p) => p.id)), own, (asOf, at) =>
     marked(r, {
       where,
       at,
@@ -281,7 +281,7 @@ function cardsIn(
   )
   for (const p of problems) r.say('error', where, p)
   const after =
-    own === null ? phases.filter((p) => p.findings !== null || p.unknowns !== null).length : 0
+    own === null ? stages.filter((p) => p.findings !== null || p.unknowns !== null).length : 0
   for (const band of emptyBands(
     cards.map((c) => c.wide),
     after,
@@ -290,13 +290,13 @@ function cardsIn(
   return cards
 }
 
-function phaseOf(r: Reader, id: string): PhaseView {
+function stageOf(r: Reader, id: string): StageView {
   if (!fs.existsSync(path.join(r.dir, id))) {
-    r.say('note', r.where(id), 'listed as a phase and has no folder yet')
-  } else if (r.text(id, FILES.phase) === null) {
-    r.say('error', r.where(id, FILES.phase), 'missing: a phase needs a title')
+    r.say('note', r.where(id), 'listed as a stage and has no folder yet')
+  } else if (r.text(id, FILES.stage) === null) {
+    r.say('error', r.where(id, FILES.stage), 'missing: a stage needs a title')
   }
-  const file = r.read(phaseFile, [id, FILES.phase])
+  const file = r.read(stageFile, [id, FILES.stage])
   const takes = baselines(
     foldersIn(path.join(r.dir, id))
       .map((take) => takeOf(r, id, take))
@@ -307,14 +307,14 @@ function phaseOf(r: Reader, id: string): PhaseView {
   const kept = file?.kept ?? null
   const keptTake = takes.find((t) => t.id === kept)
   if (kept !== null && keptTake === undefined) {
-    r.say('error', r.where(id, FILES.phase), `kept: no take "${kept}" in this phase`)
+    r.say('error', r.where(id, FILES.stage), `kept: no take "${kept}" in this stage`)
   }
-  // What a later phase builds on has to be every row: a trial's or a labelled run's tables
-  // are a cut of them, and a later phase reading one would build on a sample unawares.
+  // What a later stage builds on has to be every row: a trial's or a labelled run's tables
+  // are a cut of them, and a later stage reading one would build on a sample unawares.
   if (keptTake?.kind === 'trial' || keptTake?.kind === 'labelled') {
     r.say(
       'error',
-      r.where(id, FILES.phase),
+      r.where(id, FILES.stage),
       `kept: ${kept}'s latest run is ${keptTake.kind}; the kept take runs in full, so run it without --${keptTake.kind} once the person agrees`,
     )
   }
@@ -331,22 +331,22 @@ function phaseOf(r: Reader, id: string): PhaseView {
 }
 
 /**
- * Each take's baseline before the experiment's other phases are read: the take before it in
- * the phase. `checkFrom` puts `from` in its place once every take is known.
+ * Each take's baseline before the experiment's other stages are read: the take before it in
+ * the stage. `checkFrom` puts `from` in its place once every take is known.
  */
 function baselines(takes: TakeView[]): TakeView[] {
   return takes.map((t, i) => ({ ...t, baseline: takes[i - 1]?.path ?? null }))
 }
 
-function takeOf(r: Reader, phase: string, id: string): TakeView {
-  const rel = [phase, id]
+function takeOf(r: Reader, stage: string, id: string): TakeView {
+  const rel = [stage, id]
   if (r.text(...rel, FILES.take) === null) {
     r.say('warning', r.where(...rel), `has no ${FILES.take}; \`stillroom take\` writes one`)
   }
   const file = r.read(takeFile, [...rel, FILES.take])
   const recorded = runsOf(r, rel)
   const runs = recorded.map((x) => x.run)
-  keptAndCards(r, phase, id, recorded)
+  keptAndCards(r, stage, id, recorded)
   const read = readPipeline(path.join(r.dir, ...rel))
   for (const p of read?.problems ?? []) r.say('error', r.where(...rel, FILES.pipeline), p)
   const pipeline = read?.pipeline ?? null
@@ -367,7 +367,7 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
   }
   const last = recorded.at(-1)
   if (pipeline !== null) {
-    r.piped.set(`${phase}/${id}`, {
+    r.piped.set(`${stage}/${id}`, {
       pipeline,
       latest: last === undefined ? undefined : { n: last.run.n, file: last.file },
     })
@@ -403,8 +403,8 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
   }
   return {
     id,
-    phase,
-    path: `${phase}/${id}`,
+    stage,
+    path: `${stage}/${id}`,
     created: file?.created ?? null,
     from: file?.from ?? null,
     baseline: null,
@@ -437,24 +437,24 @@ function takeOf(r: Reader, phase: string, id: string): TakeView {
 
 /**
  * What the cards need of a take, kept until every take is read: its runs, for `as-of`, and its
- * `overview.yaml`. A take named `kept` is refused, since a card's `<phase>/kept` means another.
+ * `overview.yaml`. A take named `kept` is refused, since a card's `<stage>/kept` means another.
  */
 function keptAndCards(
   r: Reader,
-  phase: string,
+  stage: string,
   id: string,
   recorded: readonly { run: Run; file: RunFile }[],
 ): void {
   if (id === KEPT) {
     r.say(
       'error',
-      r.where(phase, id),
-      `${KEPT} is reserved: an overview or Results card writes ${phase}/${KEPT} for the phase's kept take; rename the take`,
+      r.where(stage, id),
+      `${KEPT} is reserved: an overview or Results card writes ${stage}/${KEPT} for the stage's kept take; rename the take`,
     )
   }
-  r.runs.set(`${phase}/${id}`, recorded.map(recordOf))
-  const overview = r.read(cardsFile, [phase, id, FILES.overview])
-  if (overview !== null) r.overviews.set(`${phase}/${id}`, overview.cards)
+  r.runs.set(`${stage}/${id}`, recorded.map(recordOf))
+  const overview = r.read(cardsFile, [stage, id, FILES.overview])
+  if (overview !== null) r.overviews.set(`${stage}/${id}`, overview.cards)
 }
 
 /** A run as `as-of` compares it: how it ended, and the hash of each exhibit it left. */
@@ -645,16 +645,16 @@ function cutOf(file: RunFile): string | null {
 }
 
 /**
- * Every pipeline input that may be out of date: one from a take its phase no longer marks as
+ * Every pipeline input that may be out of date: one from a take its stage no longer marks as
  * the kept take, one whose contents are not what the latest run read, or one from a take
  * whose latest run was not full, so that its tables hold only some of the rows. Drawn on the
- * page, and said by `check` — the first only of a kept take; nothing is re-run. A phase
+ * page, and said by `check` — the first only of a kept take; nothing is re-run. A stage
  * with no kept take marks nothing as behind.
  */
-function staleReads(r: Reader, phases: PhaseView[]): PhaseView[] {
-  const keptTakes = new Map(phases.map((p) => [p.id, p.kept]))
-  const kinds = new Map(phases.flatMap((p) => p.takes.map((t) => [t.path, t.kind])))
-  return phases.map((p) => ({
+function staleReads(r: Reader, stages: StageView[]): StageView[] {
+  const keptTakes = new Map(stages.map((p) => [p.id, p.kept]))
+  const kinds = new Map(stages.flatMap((p) => p.takes.map((t) => [t.path, t.kind])))
+  return stages.map((p) => ({
     ...p,
     takes: p.takes.map((t) => {
       const piped = r.piped.get(t.path)
@@ -670,13 +670,13 @@ function staleOf(
   keptTakes: ReadonlyMap<string, string | null>,
   kinds: ReadonlyMap<string, RunKind | null>,
 ): Stale[] {
-  const where = r.where(take.phase, take.id, FILES.pipeline)
+  const where = r.where(take.stage, take.id, FILES.pipeline)
   const stale: Stale[] = []
   for (const input of piped.pipeline.inputs) {
     const { source } = input
     const full =
       source.kind === 'local'
-        ? pathIn(path.join(r.dir, take.phase, take.id, FILES.inputs), source.file)
+        ? pathIn(path.join(r.dir, take.stage, take.id, FILES.inputs), source.file)
         : pathIn(r.dir, `${source.take}/${FILES.exhibits}/${source.exhibit}`)
     if (full === null || !fs.existsSync(full)) {
       if (source.kind === 'local' || fs.existsSync(path.join(r.dir, source.take))) {
@@ -685,21 +685,21 @@ function staleOf(
       continue
     }
     const said = (why: Stale['why'], says: string): void => {
-      // A read of an outtake is a problem only in a kept take, which is what a later phase
+      // A read of an outtake is a problem only in a kept take, which is what a later stage
       // builds on: an outtake itself, such as a comparison, may read another outtake on
       // purpose. The page still marks the read wherever it is.
-      if (why !== 'outtake' || keptTakes.get(take.phase) === take.id) {
+      if (why !== 'outtake' || keptTakes.get(take.stage) === take.id) {
         r.say('warning', where, says)
       }
       if (source.kind === 'take') stale.push({ read: source.take, input: input.name, why, says })
     }
     if (source.kind === 'take') {
-      const [phase = '', id = ''] = source.take.split('/')
-      const kept = keptTakes.get(phase) ?? null
+      const [stage = '', id = ''] = source.take.split('/')
+      const kept = keptTakes.get(stage) ?? null
       if (kept !== null && kept !== id) {
         said(
           'outtake',
-          `inputs.${input.name}: reads ${source.take}, an outtake: ${phase}'s kept take is ${kept}`,
+          `inputs.${input.name}: reads ${source.take}, an outtake: ${stage}'s kept take is ${kept}`,
         )
       }
       const kind = kinds.get(source.take)
@@ -774,15 +774,15 @@ function glossaryOf(r: Reader): TermView[] {
 }
 
 /** Every `reads` names a take that is there. */
-function checkReads(r: Reader, phases: readonly PhaseView[]): void {
-  const known = new Set(phases.flatMap((p) => p.takes.map((t) => t.path)))
-  for (const take of phases.flatMap((p) => p.takes)) {
+function checkReads(r: Reader, stages: readonly StageView[]): void {
+  const known = new Set(stages.flatMap((p) => p.takes.map((t) => t.path)))
+  for (const take of stages.flatMap((p) => p.takes)) {
     for (const read of take.reads) {
       if (!known.has(read)) {
         r.say(
           'error',
-          r.where(take.phase, take.id, FILES.take),
-          `reads: no take "${read}" (write <phase>/<take>)`,
+          r.where(take.stage, take.id, FILES.take),
+          `reads: no take "${read}" (write <stage>/<take>)`,
         )
       }
     }
@@ -791,31 +791,31 @@ function checkReads(r: Reader, phases: readonly PhaseView[]): void {
 
 /**
  * Every `from` names a take that is there, and becomes the take's baseline. A take whose `from`
- * names none keeps the take before it in its phase.
+ * names none keeps the take before it in its stage.
  */
-function checkFrom(r: Reader, phases: readonly PhaseView[]): PhaseView[] {
-  const known = new Set(phases.flatMap((p) => p.takes.map((t) => t.path)))
-  return phases.map((p) => ({
+function checkFrom(r: Reader, stages: readonly StageView[]): StageView[] {
+  const known = new Set(stages.flatMap((p) => p.takes.map((t) => t.path)))
+  return stages.map((p) => ({
     ...p,
     takes: p.takes.map((t) => {
       if (t.from === null) return t
       if (known.has(t.from)) return { ...t, baseline: t.from }
-      r.say('warning', r.where(t.phase, t.id, FILES.take), `from: no take "${t.from}"`)
+      r.say('warning', r.where(t.stage, t.id, FILES.take), `from: no take "${t.from}"`)
       return t
     }),
   }))
 }
 
 /** Every join names a take that files a gold set. */
-function checkJoins(r: Reader, phases: readonly PhaseView[]): void {
-  const takes = phases.flatMap((p) => p.takes)
+function checkJoins(r: Reader, stages: readonly StageView[]): void {
+  const takes = stages.flatMap((p) => p.takes)
   for (const take of takes) {
     for (const [exhibit, join] of Object.entries(take.joins)) {
       const gold = takes.find((t) => t.path === join.gold)
       if (gold?.gold === null || gold === undefined) {
         r.say(
           'warning',
-          r.where(take.phase, take.id, FILES.gold),
+          r.where(take.stage, take.id, FILES.gold),
           gold === undefined
             ? `${exhibit}: no take "${join.gold}", so its rows are not joined to gold`
             : `${exhibit}: ${join.gold} files no gold set (its ${FILES.gold} has no files and key)`,
@@ -826,12 +826,12 @@ function checkJoins(r: Reader, phases: readonly PhaseView[]): void {
 }
 
 /**
- * The takes of one phase measure the same thing. A warning rather than an error: a phase
+ * The takes of one stage measure the same thing. A warning rather than an error: a stage
  * may change what it counts on purpose, but the Bench draws its takes' cards side by side and
  * marks each against the kept take, where "6 flagged" beside "53 labels" reads as a comparison.
  */
-function checkMeasures(r: Reader, phases: readonly PhaseView[]): void {
-  for (const p of phases) {
+function checkMeasures(r: Reader, stages: readonly StageView[]): void {
+  for (const p of stages) {
     const kinds = new Map<string, string[]>()
     for (const t of p.takes) {
       if (t.measure === null) continue

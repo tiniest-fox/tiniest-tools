@@ -7,16 +7,16 @@ by filename, a notebook, stdout pasted into chat. The person keeps asking what t
 this step was, which output is current, and out of how many. stillroom puts all of it in one
 folder the agent keeps, `.experiments/<name>/`, and one read-only page over it.
 
-- **The agent** writes the aim, the phases, and each attempt's intent, verdict and notes as
+- **The agent** writes the aim, the stages, and each attempt's intent, verdict and notes as
   files, starts each attempt with `stillroom take`, and describes its work as steps in the
   take's `pipeline.yaml`. `stillroom run` runs them: it reads and writes the tables, wires in
   other takes' outputs, runs rows in parallel, sends API calls from a request file and caches
   their responses, keeps failed rows as error rows, re-runs only
   the steps whose code or inputs changed, and keeps every output with the run that made it.
-- **The person** runs `stillroom open <name>` and reads the Board (every phase, one row
+- **The person** runs `stillroom open <name>` and reads the Board (every stage, one row
   each, opening a page that lists its takes, and the experiment's Results: the answer, the
-  final list, its scores against the gold set, the method and each phase's findings), the
-  Bench (a phase's takes compared as a band of cards, each drawing its measure by what kind of
+  final list, its scores against the gold set, the method and each stage's findings), the
+  Bench (a stage's takes compared as a band of cards, each drawing its measure by what kind of
   number it is, then one take: its Overview, intent, verdict, notes and runs, how its code
   works, its inputs, and its outputs as tables, through the agent's lenses and against a
   hand-labelled gold set) and the Glossary. Every number on an Overview or Results is worked

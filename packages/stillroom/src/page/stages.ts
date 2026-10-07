@@ -2,21 +2,21 @@ import {
   statusOf,
   type ExperimentView,
   type Measure,
-  type PhaseView,
+  type StageView,
   type TakeView,
 } from '../experiment/model.ts'
 import { defaultTake, keptOf, shortDate, takeAt } from './lookups.ts'
 
 /*
- * What the Board and the Bench say about a phase: its state, read from its kept
- * take, and a take's one line. The page calls a phase a stage, as the Board round did.
+ * What the Board and the Bench say about a stage: its state, read from its kept
+ * take, and a take's one line.
  */
 
 /** How a stage's dot is drawn: its kept take, or why there is none to read. */
 export type Tone = 'kept' | 'unrun' | 'empty'
 
-export interface Stage {
-  readonly p: PhaseView
+export interface StageState {
+  readonly p: StageView
   /** Its place, from 1. */
   readonly no: number
   readonly kept: TakeView | null
@@ -38,7 +38,7 @@ const open = (takes: readonly TakeView[]): number =>
 export const lineOf = (t: TakeView): string =>
   t.verdict ?? t.intent ?? (statusOf(t) === 'not run' ? 'Not run yet.' : t.id)
 
-function stageOf(p: PhaseView, i: number): Stage {
+function stateOf(p: StageView, i: number): StageState {
   const kept = keptOf(p) ?? null
   const after =
     kept === null
@@ -70,7 +70,7 @@ function stageOf(p: PhaseView, i: number): Stage {
   }
 }
 
-export const stagesOf = (x: ExperimentView): Stage[] => x.phases.map(stageOf)
+export const stagesOf = (x: ExperimentView): StageState[] => x.stages.map(stateOf)
 
 /** The newest take's date, of any in `takes`; `null` when none has one. */
 export function lastTake(takes: readonly TakeView[]): string | null {
@@ -79,7 +79,7 @@ export function lastTake(takes: readonly TakeView[]): string | null {
 }
 
 /** A stage's takes as its page lists them: the kept take first, then newest first. */
-export function ledgerOf(s: Stage): TakeView[] {
+export function ledgerOf(s: StageState): TakeView[] {
   const newest = newestFirst(s.p.takes)
   return s.kept === null ? newest : [s.kept, ...newest.filter((t) => t !== s.kept)]
 }
@@ -122,7 +122,7 @@ export function measureShare(m: Measure): number | null {
   return m.of === null || m.of === 0 ? null : m.value / m.of
 }
 
-/** The fastest and slowest of a phase's time measures, which a time's bar is drawn between. */
+/** The fastest and slowest of a stage's time measures, which a time's bar is drawn between. */
 export interface TimeSpan {
   readonly fastest: number
   readonly slowest: number
@@ -140,8 +140,8 @@ export function timeSpanOf(takes: readonly TakeView[]): TimeSpan | null {
 
 /**
  * How far a bar under the measure fills: a share, a score on its own scale, a yield none. A
- * time fills against the phase's slowest on a log scale, longer being slower, because the
- * times of one phase can be a hundred times apart and a straight scale would leave the fast
+ * time fills against the stage's slowest on a log scale, longer being slower, because the
+ * times of one stage can be a hundred times apart and a straight scale would leave the fast
  * ones a sliver each.
  */
 export function measureBar(m: Measure, span: TimeSpan | null = null): number | null {
@@ -207,42 +207,42 @@ export function deltaOf(m: Measure | null, base: Measure | null): Delta | null {
   }
 }
 
-/** What a phase tab says where a kept take's measure would be: "1 take, none kept". */
-export const noneKeptText = (s: Stage): string => {
+/** What a stage tab says where a kept take's measure would be: "1 take, none kept". */
+export const noneKeptText = (s: StageState): string => {
   const n = s.p.takes.length
   return n === 0 ? 'nothing run' : `${n} ${n === 1 ? 'take' : 'takes'}, none kept`
 }
 
-/** A phase's takes as its card band draws them: oldest on the left, newest on the right. */
-export const bandOf = (s: Stage): TakeView[] =>
+/** A stage's takes as its card band draws them: oldest on the left, newest on the right. */
+export const bandOf = (s: StageState): TakeView[] =>
   s.p.takes.toSorted((a, b) => (a.created ?? '').localeCompare(b.created ?? ''))
 
-/** What the Bench opens: a phase, and a take in it unless the phase has none. */
+/** What the Bench opens: a stage, and a take in it unless the stage has none. */
 export interface BenchAt {
-  readonly phase: PhaseView
+  readonly stage: StageView
   readonly take: TakeView | null
 }
 
 /**
- * The Bench's phase and take for an address. A take it names; else a phase it names, at its
- * table's first row; else the default take; else, with no takes anywhere, the first phase.
+ * The Bench's stage and take for an address. A take it names; else a stage it names, at its
+ * table's first row; else the default take; else, with no takes anywhere, the first stage.
  * A name that matches nothing falls through to the next, so an old or mistyped link still
- * opens something. `null` only for an experiment with no phases.
+ * opens something. `null` only for an experiment with no stages.
  */
 export function benchOf(
   x: ExperimentView,
   take: string | null,
-  phase: string | null,
+  stage: string | null,
 ): BenchAt | null {
   const named = take === null ? undefined : takeAt(x, take)
-  const t = named ?? (phase === null ? defaultTake(x) : undefined)
-  const p = x.phases.find((q) => q.id === (t?.phase ?? phase))
+  const t = named ?? (stage === null ? defaultTake(x) : undefined)
+  const p = x.stages.find((q) => q.id === (t?.stage ?? stage))
   if (p !== undefined) {
-    if (t !== undefined) return { phase: p, take: t }
+    if (t !== undefined) return { stage: p, take: t }
     const s = stagesOf(x).find((st) => st.p === p)
-    return { phase: p, take: (s === undefined ? undefined : ledgerOf(s).at(0)) ?? null }
+    return { stage: p, take: (s === undefined ? undefined : ledgerOf(s).at(0)) ?? null }
   }
-  if (phase !== null) return benchOf(x, null, null)
-  const first = x.phases.at(0)
-  return first === undefined ? null : { phase: first, take: null }
+  if (stage !== null) return benchOf(x, null, null)
+  const first = x.stages.at(0)
+  return first === undefined ? null : { stage: first, take: null }
 }

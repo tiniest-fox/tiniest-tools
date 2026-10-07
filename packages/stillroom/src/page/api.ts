@@ -34,7 +34,7 @@ function isExperiment(v: unknown): v is ExperimentPage {
   return (
     isObject(v) &&
     typeof v['name'] === 'string' &&
-    Array.isArray(v['phases']) &&
+    Array.isArray(v['stages']) &&
     Array.isArray(v['glossary']) &&
     isObject(v['fences'])
   )
@@ -127,5 +127,5 @@ export const getLog = (take: string, run: number): Promise<RunLog> =>
 export const getOverview = (take: string): Promise<CardView[]> =>
   getShaped(`/api/overview?${query({ take })}`, 'an overview', isCards)
 
-/** The experiment's Results cards; each phase's findings are the experiment's own. */
+/** The experiment's Results cards; each stage's findings are the experiment's own. */
 export const getResults = (): Promise<CardView[]> => getShaped('/api/results', 'results', isCards)

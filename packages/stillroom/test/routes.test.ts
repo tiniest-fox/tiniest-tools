@@ -171,7 +171,7 @@ describe('the Bench routes', () => {
   const view = () => loadExperiment(dir, 'mite').view
   const takeAt = (address: string): TakeView => {
     const found = view()
-      .phases.flatMap((p) => p.takes)
+      .stages.flatMap((p) => p.takes)
       .find((t) => t.path === address)
     assert.ok(found !== undefined, address)
     return found
@@ -418,7 +418,7 @@ describe('a take’s counts', () => {
       server.close()
     }
     const take = loadExperiment(dir, 'mite')
-      .view.phases.flatMap((p) => p.takes)
+      .view.stages.flatMap((p) => p.takes)
       .find((t) => t.path === 'score/take-1')
     assert.deepEqual(
       take?.exhibits.map((e) => [e.name, e.step]),

@@ -11,11 +11,11 @@ export function note(argv: string[], cwd: string): void {
   const [address, text, ...extra] = argv
   if (address === undefined || text === undefined || extra.length > 0) {
     throw new UsageError(
-      'note wants one <experiment>/<phase>/<take> and its text, quoted, or - to read it from stdin',
+      'note wants one <experiment>/<stage>/<take> and its text, quoted, or - to read it from stdin',
     )
   }
   const at = parseAddress(address)
-  if (at === null) throw new UsageError(`not <experiment>/<phase>/<take>: ${address}`)
+  if (at === null) throw new UsageError(`not <experiment>/<stage>/<take>: ${address}`)
   // `-` reads the note from stdin, for markdown longer than a shell argument is comfortable.
   const said = text === '-' ? fs.readFileSync(0, 'utf8') : text
   const noted = appendNote(rootOf(cwd), at, said)

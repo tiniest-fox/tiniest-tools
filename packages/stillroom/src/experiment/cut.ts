@@ -35,7 +35,7 @@ export interface Cut {
 }
 
 interface Labels {
-  /** `<phase>/<take>`, as the join names it. */
+  /** `<stage>/<take>`, as the join names it. */
   readonly gold: string
   readonly key: string
   readonly set: GoldSet

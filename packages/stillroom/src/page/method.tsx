@@ -110,9 +110,9 @@ function useChanges(take: string): Changes | null {
 const firstOf = (take: TakeView): string =>
   take.files.find((f) => f.path === 'pipeline.yaml')?.path ?? take.files.at(0)?.path ?? ''
 
-/** How a chip names another take: by its id in this phase, by its path in another. */
+/** How a chip names another take: by its id in this stage, by its path in another. */
 const nameOf = (take: TakeView, other: string): string =>
-  other.startsWith(`${take.phase}/`) ? other.slice(take.phase.length + 1) : other
+  other.startsWith(`${take.stage}/`) ? other.slice(take.stage.length + 1) : other
 
 /** A file's tab: its format, its path, and a dot when it changed since the take's baseline. */
 function fileTabOf(take: TakeView, f: TakeFile, baseline: Since | undefined): TabItem {
@@ -143,7 +143,7 @@ export function MethodTab({
   kept,
 }: {
   take: TakeView
-  /** Every phase's kept take, `<phase>/<take>`, so a read of one says so. */
+  /** Every stage's kept take, `<stage>/<take>`, so a read of one says so. */
   kept: ReadonlySet<string>
 }) {
   const [picked, setPicked] = useState<string | null>(null)
@@ -402,7 +402,7 @@ function inputMarks(
     const [, input = '', read = ''] = m
     if (!take.reads.includes(read)) return
     const stale = take.stale.filter((st) => st.input === input)
-    // Every read says what it is, so every one has words to click: a read of a phase that
+    // Every read says what it is, so every one has words to click: a read of a stage that
     // keeps nothing yet is an outtake too, but not a stale one.
     const words =
       stale.length > 0
@@ -414,7 +414,7 @@ function inputMarks(
       i + 1,
       <a
         className={stale.length === 0 ? 'sr-inputmark' : 'sr-inputmark sr-warn'}
-        href={hrefOf({ screen: 'bench', take: read, phase: null })}
+        href={hrefOf({ screen: 'bench', take: read, stage: null })}
         title={stale.length === 0 ? `Open ${read}` : stale.map((st) => st.says).join('\n')}
       >
         {words}
