@@ -28,6 +28,12 @@ const PORTS = 1000
 export const portOf = (name: string): number =>
   FIRST_PORT + (Number.parseInt(hashText(name).slice(0, 8), 16) % PORTS)
 
+/**
+ * Where `open` with no name, the index of every experiment, starts looking for a port: just
+ * below the experiments' own, so it is the same on every `open` and takes none of theirs first.
+ */
+export const INDEX_PORT = FIRST_PORT - 1
+
 /** A take's address on its experiment's page, at the port `open` tries first. */
 export const takeUrl = (name: string, hash: string): string =>
   `http://127.0.0.1:${portOf(name)}/${hash}`

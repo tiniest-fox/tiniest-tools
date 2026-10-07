@@ -90,3 +90,26 @@ export const byStep = (exhibits: readonly ExhibitFile[]): ExhibitFile[] =>
 /** A record's entries by key. */
 export const entriesByKey = <T>(record: Readonly<Record<string, T>>): [string, T][] =>
   Object.entries(record).toSorted(([a], [b]) => a.localeCompare(b))
+
+/** When anything last happened in an experiment: a take made, a run started or finished, a note. */
+export function activityOf(x: ExperimentView): number | null {
+  let latest: number | null = null
+  for (const t of allTakes(x))
+    for (const s of [
+      t.created,
+      ...t.runs.map((r) => r.finished ?? r.started),
+      ...t.notes.map((n) => n.at),
+    ]) {
+      const v = s === null ? Number.NaN : Date.parse(s)
+      if (!Number.isNaN(v) && (latest === null || v > latest)) latest = v
+    }
+  return latest
+}
+
+/** The index's order: most recent activity first, and an experiment with none last. */
+export function recentFirst(all: readonly ExperimentView[]): ExperimentView[] {
+  // Zero for none sorts it last, since every real time is after 1970; -Infinity would make
+  // two experiments with none compare as NaN.
+  const at = new Map(all.map((x) => [x, activityOf(x) ?? 0]))
+  return all.toSorted((a, b) => (at.get(b) ?? 0) - (at.get(a) ?? 0))
+}

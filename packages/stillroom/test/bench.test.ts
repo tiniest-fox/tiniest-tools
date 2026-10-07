@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { ExperimentView, Measure, StageView, TakeView } from '../src/experiment/model.ts'
+import type { ExperimentView, Measure, Run, StageView, TakeView } from '../src/experiment/model.ts'
+import { recentFirst } from '../src/page/lookups.ts'
 import { hrefOf, parseRoute } from '../src/page/route.ts'
 import {
   bandOf,
@@ -10,6 +11,7 @@ import {
   measureText,
   noneKeptText,
   stagesOf,
+  stripOf,
   timeSpanOf,
 } from '../src/page/stages.ts'
 
@@ -230,5 +232,111 @@ describe('benchOf', () => {
     assert.equal(benchOf(x, 'judge/take-2', null)?.take?.id, 'take-2')
     assert.equal(benchOf(x, 'judge/take-9', null)?.take?.id, 'take-1')
     assert.equal(benchOf(x, null, 'nowhere')?.take?.id, 'take-1')
+  })
+})
+
+const ran = (
+  t: TakeView,
+  started: string,
+  finished: string | null,
+  exit: number | null,
+): TakeView => {
+  const run: Run = {
+    n: t.runs.length + 1,
+    command: 'node step.ts',
+    kind: 'full',
+    cut: null,
+    commit: null,
+    started,
+    finished,
+    exit,
+    signal: null,
+  }
+  return { ...t, runs: [...t.runs, run] }
+}
+
+describe('stripOf', () => {
+  const at = '2026-10-07T10:00:00Z'
+  it('draws each stage by what it holds, and marks the first being worked as current', () => {
+    const x = experiment([
+      stageOf('a', [take('a', 'take-1', at, null)], 'take-1'),
+      stageOf('b', [ran(take('b', 'take-1', at, null), at, null, null)], null),
+      stageOf('c', [ran(take('c', 'take-1', at, null), at, at, 1)], null),
+      stageOf('d', [take('d', 'take-1', at, null)], null),
+      stageOf('e', [], null),
+    ])
+    assert.deepEqual(
+      stripOf(x).map((s) => [s.p.id, s.tone, s.current]),
+      [
+        ['a', 'kept', false],
+        ['b', 'running', true],
+        ['c', 'failed', false],
+        ['d', 'takes', false],
+        ['e', 'unrun', false],
+      ],
+    )
+  })
+
+  it('reads a failed run as failed only when the newest take ran last and failed', () => {
+    const failed = ran(take('a', 'take-1', at, null), at, at, 1)
+    const fixed = ran(take('a', 'take-2', at, null), at, at, 0)
+    assert.equal(stripOf(experiment([stageOf('a', [failed, fixed], null)]))[0]?.tone, 'takes')
+    assert.equal(stripOf(experiment([stageOf('a', [fixed, failed], null)]))[0]?.tone, 'failed')
+  })
+
+  it('marks the first stage not started when nothing is being worked, and none when all are kept', () => {
+    const kept = stageOf('a', [take('a', 'take-1', at, null)], 'take-1')
+    const fresh = experiment([kept, stageOf('b', [], null), stageOf('c', [], null)])
+    assert.deepEqual(
+      stripOf(fresh).map((s) => s.current),
+      [false, true, false],
+    )
+    assert.deepEqual(
+      stripOf(experiment([kept])).map((s) => s.current),
+      [false],
+    )
+  })
+})
+
+describe('recentFirst', () => {
+  const named = (name: string, stages: StageView[]): ExperimentView => ({
+    ...experiment(stages),
+    name,
+  })
+  it('lists the most recent activity first, counting runs and notes, and none last', () => {
+    const old = named('old', [
+      stageOf('a', [take('a', 'take-1', '2026-10-01T10:00:00Z', null)], null),
+    ])
+    const ranLate = named('ran-late', [
+      stageOf(
+        'a',
+        [
+          ran(
+            take('a', 'take-1', '2026-09-01T10:00:00Z', null),
+            '2026-10-05T10:00:00Z',
+            null,
+            null,
+          ),
+        ],
+        null,
+      ),
+    ])
+    const noted = named('noted', [
+      stageOf(
+        'a',
+        [
+          {
+            ...take('a', 'take-1', null, null),
+            notes: [{ at: '2026-10-03T10:00:00Z', run: null, text: 'n' }],
+          },
+        ],
+        null,
+      ),
+    ])
+    const empty = named('empty', [])
+    assert.deepEqual(
+      recentFirst([empty, old, noted, ranLate]).map((x) => x.name),
+      ['ran-late', 'noted', 'old', 'empty'],
+    )
   })
 })

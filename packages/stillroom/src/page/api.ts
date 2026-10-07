@@ -4,6 +4,7 @@ import type {
   Changes,
   Counts,
   ExperimentPage,
+  ExperimentView,
   FileDiff,
   GoldFilter,
   HighlightedFile,
@@ -17,6 +18,9 @@ import type {
  * The page's reads, from the server `open` runs. What arrives is the server's own
  * JSON, drawn from the types in `model.ts`; the guards check its shape at the door rather
  * than trusting a cast, so a stale bundle against a newer server fails here, by name.
+ *
+ * Every address is relative: the same page is served at `/` for one experiment and at
+ * `/<name>/` under the index of all of them, and reads the routes beside wherever it is.
  */
 
 async function get(url: string): Promise<unknown> {
@@ -50,7 +54,7 @@ function isRows(v: unknown): v is Rows {
 }
 
 export async function getExperiment(): Promise<ExperimentPage> {
-  const body = await get('/api/experiment')
+  const body = await get('api/experiment')
   if (!isExperiment(body)) throw new Error('the server sent something that is not an experiment')
   return body
 }
@@ -73,7 +77,7 @@ export async function getRows(
   const gold = shown.gold ?? null
   if (gold !== null) q.set('gold', gold)
   for (const c of shown.columns ?? []) q.append('column', c)
-  const body = await get(`/api/rows?${q.toString()}`)
+  const body = await get(`api/rows?${q.toString()}`)
   if (!isRows(body)) throw new Error('the server sent something that is not rows')
   return body
 }
@@ -102,30 +106,38 @@ const isCards = (v: unknown): v is CardView[] =>
 const isLog = (v: unknown): v is RunLog =>
   isObject(v) && typeof v['run'] === 'number' && Array.isArray(v['segments'])
 
+const isExperiments = (v: unknown): v is ExperimentView[] =>
+  Array.isArray(v) &&
+  v.every((x) => isObject(x) && typeof x['name'] === 'string' && Array.isArray(x['stages']))
+
+/** Every experiment, for the index; served only when `open` was given no name. */
+export const getExperiments = (): Promise<ExperimentView[]> =>
+  getShaped('api/experiments', 'a list of experiments', isExperiments)
+
 export const getProfiles = (take: string, source: Source): Promise<Profiles> =>
-  getShaped(`/api/profile?${query({ take, ...source })}`, 'profiles', isProfiles)
+  getShaped(`api/profile?${query({ take, ...source })}`, 'profiles', isProfiles)
 
 export const getCounts = (take: string): Promise<Counts> =>
-  getShaped(`/api/counts?${query({ take })}`, 'counts', isCounts)
+  getShaped(`api/counts?${query({ take })}`, 'counts', isCounts)
 
 export const getFile = (take: string, file: string): Promise<HighlightedFile> =>
-  getShaped(`/api/file?${query({ take, file })}`, 'a file', isFile)
+  getShaped(`api/file?${query({ take, file })}`, 'a file', isFile)
 
 export const getSnippet = (text: string): Promise<Snippet> =>
-  getShaped(`/api/snippet?${query({ text })}`, 'a snippet', isSnippet)
+  getShaped(`api/snippet?${query({ text })}`, 'a snippet', isSnippet)
 
 export const getChanges = (take: string): Promise<Changes> =>
-  getShaped(`/api/changes?${query({ take })}`, 'changes', isChanges)
+  getShaped(`api/changes?${query({ take })}`, 'changes', isChanges)
 
 export const getDiff = (take: string, since: string, file: string): Promise<FileDiff> =>
-  getShaped(`/api/diff?${query({ take, since, file })}`, 'a diff', isDiff)
+  getShaped(`api/diff?${query({ take, since, file })}`, 'a diff', isDiff)
 
 export const getLog = (take: string, run: number): Promise<RunLog> =>
-  getShaped(`/api/log?${query({ take, run: String(run) })}`, 'a run log', isLog)
+  getShaped(`api/log?${query({ take, run: String(run) })}`, 'a run log', isLog)
 
 /** A take's Overview, every number on its cards worked out on the server. */
 export const getOverview = (take: string): Promise<CardView[]> =>
-  getShaped(`/api/overview?${query({ take })}`, 'an overview', isCards)
+  getShaped(`api/overview?${query({ take })}`, 'an overview', isCards)
 
 /** The experiment's Results cards; each stage's findings are the experiment's own. */
-export const getResults = (): Promise<CardView[]> => getShaped('/api/results', 'results', isCards)
+export const getResults = (): Promise<CardView[]> => getShaped('api/results', 'results', isCards)

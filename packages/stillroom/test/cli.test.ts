@@ -49,12 +49,9 @@ it('refuses run with a command, and take with --trial, saying what replaced them
   assert.match(take.stderr, /stillroom run <take> --trial/)
 })
 
-it('fails check on an error, and lists experiments when open has no name', () => {
+it('fails check on an error', () => {
   const root = repoWith({ ...EXPERIMENT, 'mite/experiment.yaml': 'title: x\n' })
   assert.equal(stillroom(root, 'check', 'mite').status, 1)
-  const list = stillroom(root, 'open')
-  assert.equal(list.status, 0)
-  assert.match(list.stdout, /^ +mite +mite$/m)
 })
 
 it('writes the skill with init, and the pseudo skill beside it', () => {

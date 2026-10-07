@@ -1,38 +1,41 @@
 import fs from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
-import { asString, parseArgs } from '@tiniestfox/kit/args'
+import { asString, parseArgs, type Flags } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { formatReport, section, table } from '@tiniestfox/kit/report'
 import { NAME } from '../experiment/format.ts'
 import { loadExperiment } from '../experiment/load.ts'
-import { experimentsDir, foldersIn, portOf, rootOf } from '../experiment/place.ts'
+import { experimentsDir, foldersIn, INDEX_PORT, portOf, rootOf } from '../experiment/place.ts'
 import { PAGE_DIST } from '../lib/paths.ts'
-import { createServer } from '../serve/server.ts'
+import { createIndexServer, createServer } from '../serve/server.ts'
 
 /*
  * `open <experiment>` serves the page in the foreground until it is stopped, on a port that is
  * the experiment's own so that a link to one of its takes stays good from one `open` to the
- * next. With no name it lists the experiments there are, which is all a screen listing them
- * would say.
+ * next. With no name it serves every experiment from one port instead, an index at `/` and each
+ * experiment under `/<name>/`, so one long-running server shows whichever the person wants.
  */
 
 /** Ports tried past the experiment's own, so a second `open` beside the first still starts. */
 const TRIES = 20
 
-function list(root: string): void {
-  const dir = experimentsDir(root)
+/** What the index is serving, each experiment with its address under it. */
+function list(dir: string, base: string): void {
   const names = foldersIn(dir)
-  if (names.length === 0) {
-    console.log(formatReport([`no experiments in ${dir}`]))
-    return
-  }
-  const rows = names.map((n) => [n, loadExperiment(path.join(dir, n), n).view.title])
+  const rows = names.map((n) => [
+    n,
+    loadExperiment(path.join(dir, n), n).view.title,
+    `${base}${n}/`,
+  ])
   console.log(
     formatReport([
-      ...section('experiments', [dir], table(['name', 'title'], rows)).slice(1),
+      `experiments  ${base}`,
+      ...(names.length === 0
+        ? ['', `no experiments in ${dir} yet: reload once there is one`]
+        : section('experiments', [dir], table(['name', 'title', 'page'], rows)).slice(1)),
       '',
-      'stillroom open <name> serves one',
+      'reads the folders on every request: reload to see the latest run · ctrl-c stops it',
     ]),
   )
 }
@@ -54,25 +57,35 @@ function listen(
   })
 }
 
+/** The port asked for with `--port`, or `undefined` when none was. */
+function portFlagOf(flags: Flags): number | undefined {
+  const given = asString(flags['port'])
+  if (given === undefined) return undefined
+  const port = Number(given)
+  if (!Number.isInteger(port) || port < 0 || port > 65535)
+    throw new UsageError(`--port takes a port, not ${given}`)
+  return port
+}
+
 export async function open(argv: string[], cwd: string): Promise<void> {
   const { flags, positional } = parseArgs(argv)
   const [name, ...extra] = positional
   if (extra.length > 0) throw new UsageError('open takes one <experiment>')
   const root = rootOf(cwd)
+  const asked = portFlagOf(flags)
   if (name === undefined) {
-    list(root)
+    const dir = experimentsDir(root)
+    const server = createIndexServer({ dir, pageDir: PAGE_DIST })
+    const bound = await listen(server, asked ?? INDEX_PORT, asked === undefined ? TRIES : 0)
+    list(dir, `http://127.0.0.1:${bound}/`)
     return
   }
   const dir = path.join(experimentsDir(root), name)
   if (!NAME.test(name) || !fs.existsSync(dir)) {
-    throw new UsageError(`no experiment ${name} — \`stillroom open\` lists them`)
+    throw new UsageError(`no experiment ${name} — \`stillroom open\` serves every one there is`)
   }
-  const portFlag = asString(flags['port'])
-  const port = portFlag === undefined ? portOf(name) : Number(portFlag)
-  if (!Number.isInteger(port) || port < 0 || port > 65535)
-    throw new UsageError(`--port takes a port, not ${portFlag ?? ''}`)
   const server = createServer({ dir, name, pageDir: PAGE_DIST })
-  const bound = await listen(server, port, portFlag === undefined ? TRIES : 0)
+  const bound = await listen(server, asked ?? portOf(name), asked === undefined ? TRIES : 0)
   console.log(
     formatReport([
       `${name}  http://127.0.0.1:${bound}/`,

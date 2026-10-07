@@ -10,6 +10,7 @@ import { profilesOf } from '../exhibit/profile.ts'
 import { tableOf } from '../exhibit/table.ts'
 import { FILES, NAME } from '../experiment/format.ts'
 import { loadExperiment } from '../experiment/load.ts'
+import { foldersIn } from '../experiment/place.ts'
 import {
   GOLD_FILTERS,
   SNIPPET_MAX,
@@ -43,6 +44,11 @@ import { runLogOf, tailOf } from './log.ts'
  * the take as runs of syntax, what changed in the take's files since another take, and a
  * run's output cut into its steps; and an Overview's or Results' cards, each number on them
  * worked out over every row.
+ *
+ * `createIndexServer` serves every experiment under `.experiments/` from one port: an index
+ * at `/`, and each experiment's page and routes under `/<name>/`, answered exactly as a
+ * server of that experiment alone answers them. The page reads its routes by relative
+ * address, so one bundle works at either depth.
  */
 
 export interface ServeOptions {
@@ -52,6 +58,16 @@ export interface ServeOptions {
   /** Where the bundled `page.js` and `page.css` are. */
   readonly pageDir: string
 }
+
+/** What the index server serves: every experiment in one folder. */
+export interface IndexOptions {
+  /** The folder holding the experiments, `.experiments/`. */
+  readonly dir: string
+  readonly pageDir: string
+}
+
+/** Which screen the shell boots, and whether an index stands above it to go back to. */
+type Shell = { readonly view: 'experiment'; readonly indexed: boolean } | { readonly view: 'index' }
 
 const BATCH = 200
 const MAX_BATCH = 2000
@@ -67,8 +83,10 @@ class Refused extends Error {
   }
 }
 
-function shell(name: string): string {
+function shell(name: string, boot: Shell): string {
   const title = name.replaceAll(/[<>&"]/g, '')
+  const data =
+    boot.view === 'index' ? ' data-view="index"' : boot.indexed ? ' data-indexed="true"' : ''
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -78,7 +96,7 @@ function shell(name: string): string {
 <link rel="stylesheet" href="/page.css">
 </head>
 <body class="tf-root">
-<div id="root"></div>
+<div id="root"${data}></div>
 <script src="/page.js"></script>
 </body>
 </html>
@@ -337,21 +355,29 @@ function experiment(options: ServeOptions): ExperimentPage {
   return { ...view, fences: fencesOf(view, [...cards.overviews.values()], cards.results) }
 }
 
-function asset(options: ServeOptions, file: string): string {
+function asset(options: { readonly pageDir: string }, file: string): string {
   const full = path.join(options.pageDir, file)
   if (!fs.existsSync(full))
     throw new Refused(500, `${full} is missing: run \`pnpm bundle\` in packages/stillroom`)
   return fs.readFileSync(full, 'utf8')
 }
 
-type Answer = { readonly type: string; readonly body: string }
+type Answer = {
+  readonly type: string
+  readonly body: string
+  /** Where to send the browser instead; the body is then only for a client that stays. */
+  readonly location?: string
+}
 
 const JSON_TYPE = 'application/json; charset=utf-8'
 
-function answer(options: ServeOptions, url: URL): Answer {
+function answer(options: ServeOptions, url: URL, indexed = false): Answer {
   switch (url.pathname) {
     case '/':
-      return { type: 'text/html; charset=utf-8', body: shell(options.name) }
+      return {
+        type: 'text/html; charset=utf-8',
+        body: shell(options.name, { view: 'experiment', indexed }),
+      }
     case '/page.js':
       return { type: 'text/javascript; charset=utf-8', body: asset(options, 'page.js') }
     case '/page.css':
@@ -391,7 +417,38 @@ function answer(options: ServeOptions, url: URL): Answer {
   }
 }
 
-export function createServer(options: ServeOptions): http.Server {
+/** Every experiment in the folder, as the index lists them. */
+const experimentsIn = (dir: string): ExperimentView[] =>
+  foldersIn(dir).map((n) => loadExperiment(path.join(dir, n), n).view)
+
+function answerIndex(options: IndexOptions, url: URL): Answer {
+  switch (url.pathname) {
+    case '/':
+      return { type: 'text/html; charset=utf-8', body: shell('experiments', { view: 'index' }) }
+    case '/page.js':
+      return { type: 'text/javascript; charset=utf-8', body: asset(options, 'page.js') }
+    case '/page.css':
+      return { type: 'text/css; charset=utf-8', body: asset(options, 'page.css') }
+    case '/api/experiments':
+      return { type: JSON_TYPE, body: JSON.stringify(experimentsIn(options.dir)) }
+  }
+  const [, name = '', ...rest] = url.pathname.split('/')
+  if (!foldersIn(options.dir).includes(name)) throw new Refused(404, `no experiment ${name}`)
+  // Without the slash the page's relative reads would resolve beside the experiment, at `/`.
+  if (rest.length === 0) return { type: JSON_TYPE, body: '{}', location: `/${name}/${url.search}` }
+  const inner = new URL(`/${rest.join('/')}${url.search}`, url)
+  return answer({ dir: path.join(options.dir, name), name, pageDir: options.pageDir }, inner, true)
+}
+
+/** Serves one experiment: its page at `/` and its routes under `/api/`. */
+export const createServer = (options: ServeOptions): http.Server =>
+  serving((url) => answer(options, url))
+
+/** Serves every experiment in `.experiments/`, each under `/<name>/`, with an index at `/`. */
+export const createIndexServer = (options: IndexOptions): http.Server =>
+  serving((url) => answerIndex(options, url))
+
+function serving(answering: (url: URL) => Answer): http.Server {
   return http.createServer((req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { allow: 'GET, HEAD', 'content-type': JSON_TYPE })
@@ -401,9 +458,13 @@ export function createServer(options: ServeOptions): http.Server {
       return
     }
     try {
-      const { type, body } = answer(options, new URL(req.url ?? '/', 'http://localhost'))
+      const { type, body, location } = answering(new URL(req.url ?? '/', 'http://localhost'))
       // Read fresh on every request, so nothing may be kept between them.
-      res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
+      const headers = { 'content-type': type, 'cache-control': 'no-store' }
+      res.writeHead(
+        location === undefined ? 200 : 308,
+        location === undefined ? headers : { ...headers, location },
+      )
       res.end(req.method === 'HEAD' ? undefined : body)
     } catch (err) {
       const status = err instanceof Refused ? err.status : 500

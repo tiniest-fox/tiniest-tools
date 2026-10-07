@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import { PAGE_DIST } from '../src/lib/paths.ts'
-import { createServer } from '../src/serve/server.ts'
+import { createIndexServer, createServer } from '../src/serve/server.ts'
 import { EXPERIMENT, GOLD, repoWith, snapshot } from './support.ts'
 
 describe('open', () => {
@@ -241,5 +241,50 @@ describe('fences', () => {
       'py\nx = 1',
     ])
     assert.deepEqual(await fencesOf('/api/file?take=label/take-1&file=code.py'), {})
+  })
+})
+
+describe('open with no name', () => {
+  const root = repoWith(EXPERIMENT)
+  const server = createIndexServer({ dir: path.join(root, '.experiments'), pageDir: PAGE_DIST })
+  let base = ''
+  before(async () => {
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const address: AddressInfo | string | null = server.address()
+    base = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
+  })
+  after(() => server.close())
+
+  it('lists every experiment, and serves each under its name as it is served alone', async () => {
+    const was = snapshot(root)
+    const index = await fetch(`${base}/`)
+    assert.match(await index.text(), /<div id="root" data-view="index">/)
+    const list: unknown = await (await fetch(`${base}/api/experiments`)).json()
+    assert.ok(Array.isArray(list))
+    assert.deepEqual(
+      list.map((x: unknown) => (typeof x === 'object' && x !== null && 'name' in x ? x.name : x)),
+      ['mite'],
+    )
+    const page = await fetch(`${base}/mite/`)
+    assert.match(await page.text(), /<div id="root" data-indexed="true">/)
+    const x: unknown = await (await fetch(`${base}/mite/api/experiment`)).json()
+    assert.ok(typeof x === 'object' && x !== null && 'title' in x)
+    assert.equal(x.title, 'Reader interest')
+    assert.equal(
+      await (await fetch(`${base}/mite/api/output?take=label/take-1&run=1`)).text(),
+      'label\n',
+    )
+    assert.deepEqual(snapshot(root), was)
+  })
+
+  it('sends an experiment without its slash to the address with one', async () => {
+    const res = await fetch(`${base}/mite?x=1`, { redirect: 'manual' })
+    assert.equal(res.status, 308)
+    assert.equal(res.headers.get('location'), '/mite/?x=1')
+  })
+
+  it('refuses a name with no experiment, and a write', async () => {
+    assert.equal((await fetch(`${base}/nope/`)).status, 404)
+    assert.equal((await fetch(`${base}/mite/api/experiment`, { method: 'POST' })).status, 405)
   })
 })
