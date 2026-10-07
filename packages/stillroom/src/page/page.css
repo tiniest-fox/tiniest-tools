@@ -1803,44 +1803,7 @@ body {
   grid-template-columns: minmax(6rem, 150px) 1fr 5.25rem;
 }
 
-/* The flow: steps across one grid, a rule from each number to the next. */
-.sr-flow {
-  display: grid;
-  row-gap: 4px;
-  align-items: start;
-}
-.sr-flowmarker {
-  display: flex;
-  align-items: center;
-  margin-bottom: 4px;
-}
-.sr-flowmarker > .sr-mono {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  font-size: 11px;
-  border: 1px solid var(--tf-color-rule-strong);
-  background: var(--tf-color-ground);
-}
-.sr-flowmarker[data-end] > .sr-mono {
-  border-color: var(--tf-color-accent);
-  background: var(--tf-color-accent);
-  color: var(--tf-color-on-accent);
-}
-.sr-flowwire {
-  flex: 1;
-  border-top: 1px solid var(--tf-color-rule-strong);
-}
-.sr-flowcell {
-  min-width: 0;
-  padding-right: 18px;
-}
-.sr-flowcell.sr-mono {
-  font-size: 11px;
-}
+/* A flow's station, as the map draws it and the probe measures it. */
 .sr-flowtitle {
   font-size: 14px;
   font-weight: 600;
@@ -1860,12 +1823,6 @@ body {
   color: var(--tf-color-faint);
   overflow-wrap: anywhere;
 }
-/* Stretched to its row, so every step's example box is one height whatever its length. */
-.sr-flowrow {
-  align-self: stretch;
-  display: flex;
-}
-
 .sr-flowfacts {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -1884,9 +1841,8 @@ body {
 }
 
 /*
- * A forked flow's map, as the flow-map round settled it: a window at most 420px tall that pans
- * both ways, the map in it scaled down to fit no further than 75%, and under it the zoom and,
- * when part of the map is out of view, how to see it. `flowmap.ts` holds the sizes.
+ * A flow's map, in rows that wrap as the flow-wrap round settled it: the card grows to hold
+ * every row, so nothing scales or pans. `flowmap.ts` holds the sizes.
  */
 .sr-flowmap {
   --tf-strip-pad: 0px;
@@ -1897,37 +1853,8 @@ body {
   top: 0;
   visibility: hidden;
 }
-.sr-flowwin {
-  position: relative;
-  overflow: auto;
-  overscroll-behavior: contain;
-  cursor: grab;
-  border-top: 1px solid var(--tf-color-rule);
-  border-bottom: 1px solid var(--tf-color-rule);
-}
-.tf-chips + .sr-flowwin {
-  border-top: 0;
-}
-.sr-flowwin[data-grabbing] {
-  cursor: grabbing;
-  user-select: none;
-}
 .sr-flowplane {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-}
-.sr-flowfoot {
-  display: flex;
-  gap: 10px;
-  margin-top: 6px;
-  font-family: var(--tf-font-mono);
-  font-size: 10.5px;
-  color: var(--tf-color-faint);
-}
-.sr-flowfoot > span:last-child {
-  margin-left: auto;
+  position: relative;
 }
 .sr-station {
   box-sizing: border-box;
@@ -2031,10 +1958,6 @@ body {
   border-radius: 4px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.sr-flowrow .sr-value {
-  padding: 6px 8px;
-  font-size: 10.5px;
 }
 
 /*

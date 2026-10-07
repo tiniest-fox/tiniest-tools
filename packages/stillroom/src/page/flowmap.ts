@@ -1,32 +1,42 @@
 import { flowGraph, hopKey, lightRoute, type FlowGraph } from '@tiniestfox/kit/flow/graph'
-import { layoutMap, turnMap, type MapLayout } from '@tiniestfox/kit/flow/layout'
+import type { MapLayout } from '@tiniestfox/kit/flow/layout'
+import {
+  layoutWrap,
+  wrapRows,
+  type WrapInput,
+  type WrapSizes,
+  type WrapStation,
+} from '@tiniestfox/kit/flow/wrap'
 import type { FlowHop, FlowPath, FlowStep } from '../experiment/model.ts'
 
 /*
- * A forked flow card's map, as the flow-map round settled it (`.atelier/2026-10/
- * stillroom-flow-map/2026-10-05-final/`): the kit's layout turned across, so steps run left to
- * right and a fork stacks its branches down, with each gap between steps as wide as the
- * labels of the hops that cross it. The kit lays out down and then turns, so a label's height
- * is what it hands the layout as its width across the lanes, and its width sizes the gap.
- * Plain TypeScript, so `node --test` reaches what the page lights and where it puts things.
+ * A flow card's map, as the flow-map round drew its stations and lighting (`.atelier/2026-10/
+ * stillroom-flow-map/2026-10-05-final/`) and the flow-wrap round laid it out (`.atelier/
+ * 2026-10/stillroom-flow-wrap/2026-10-07-final/`): the kit's rows that wrap, so steps run left
+ * to right, a fork stacks its branches down, and a flow longer than its card goes on in the next
+ * row rather than shrinking or panning. A flow with no hops is drawn the same way, its steps
+ * joined in order. Plain TypeScript, so `node --test` reaches what the page lights and where it
+ * puts things.
  */
 
-/** The sizes the round settled, in pixels, and the zoom a wide map stops shrinking at. */
+/** The sizes the rounds settled, in pixels. */
 export const MAP = {
-  /** Every station's width. */
-  station: 240,
+  /** A row takes another step only while every station stays this wide. */
+  narrowest: 160,
+  /** Stations stretch to fill a row up to this. */
+  widest: 280,
+  /** Kept clear either side of the rows, where the return wires turn. */
+  pad: 14,
   /** Between two branches stacked down. */
   lanes: 12,
   /** A hop's label wraps at this width. */
   labelWrap: 120,
-  /** Kept clear either side of a label in its gap. */
-  labelRoom: 10,
   /** A gap that no labelled hop crosses. */
   bare: 36,
-  /** The map's window is never taller. */
-  maxH: 420,
-  /** A map wider than its card shrinks to this, then pans. */
-  floor: 0.75,
+  /** A gap a labelled hop crosses: room for the label at its widest. */
+  labelled: 130,
+  /** Between two rows, where the return wires run. */
+  rows: 44,
   /** What every station, hop and label off a lit path is drawn at. */
   fade: 0.3,
 } as const
@@ -36,17 +46,21 @@ export const labelled = (h: FlowHop): boolean =>
   h.label !== null || h.count !== null || h.facts.length > 0 || h.error !== null
 
 /**
- * The card's graph. A hop's label, as the graph and layout carry it, is the hop's key: the
- * label the page draws is several lines, and the layout only needs to find its size.
+ * The card's graph, its steps joined in the order written when it has no hops. A hop's label,
+ * as the graph and layout carry it, is the hop's key: the label the page draws is several
+ * lines, and the layout only needs to find its size.
  */
 export function graphOf(steps: readonly FlowStep[], hops: readonly FlowHop[]): FlowGraph {
   return flowGraph({
     steps: steps.map((s) => s.name),
-    hops: hops.map((h) => ({
-      from: h.from,
-      to: h.to,
-      label: labelled(h) ? hopKey(h.from, h.to) : null,
-    })),
+    hops:
+      hops.length === 0
+        ? undefined
+        : hops.map((h) => ({
+            from: h.from,
+            to: h.to,
+            label: labelled(h) ? hopKey(h.from, h.to) : null,
+          })),
   })
 }
 
@@ -78,58 +92,34 @@ export interface Box {
   readonly h: number
 }
 
-/**
- * The map across. `station` is each station's drawn height by its step's name, and `label`
- * each labelled hop's drawn size by its key. The layout gives every station the tallest one's
- * room across the lanes, so a branch's wires run straight; the page draws each box at its own
- * height, centred in that room.
- */
-export function layoutAcross(
-  graph: FlowGraph,
-  station: (name: string) => number,
-  label: (key: string) => Box,
-): MapLayout {
-  const rank = (id: string) => graph.rank.get(id) ?? 0
-  const tall = Math.max(0, ...graph.order.map(station))
-  const ins = (id: string) => graph.hops.filter((h) => h.to === id).length
-  const outs = (id: string) => graph.hops.filter((h) => h.from === id).length
-  const gap = (r: number): number => {
-    const crossing = graph.hops.flatMap((h) =>
-      h.label === null || rank(h.from) !== r || rank(h.to) !== r + 1
-        ? []
-        : [
-            /*
-             * The kit puts a label halfway across its gap, but a hop into a join from a step
-             * with no other hop out labels its own leg a quarter of the way across, so that
-             * gap needs twice the label's width to keep it off the station it leaves.
-             */
-            ins(h.to) > 1 && outs(h.from) === 1
-              ? 2 * (label(h.label).w + 2 * MAP.labelRoom)
-              : label(h.label).w + 2 * MAP.labelRoom,
-          ],
-    )
-    return crossing.length === 0 ? MAP.bare : Math.max(...crossing)
-  }
-  const down = layoutMap(
-    {
-      steps: graph.order.map((id) => ({ id, rank: rank(id) })),
-      hops: graph.hops,
-      spans: [],
-    },
-    {
-      w: tall,
-      h: () => MAP.station,
-      gap: { x: MAP.lanes, y: MAP.bare },
-      rankGap: gap,
-      labelWidth: (key) => label(key).h,
-    },
-  )
-  return turnMap(down)
-}
+const inputOf = (graph: FlowGraph): WrapInput => ({
+  steps: graph.order.map((id) => ({ id, rank: graph.rank.get(id) ?? 0 })),
+  hops: graph.hops,
+})
+
+const sizesOf = (width: number): WrapSizes => ({
+  width,
+  pad: MAP.pad,
+  min: MAP.narrowest,
+  max: MAP.widest,
+  gap: { bare: MAP.bare, label: MAP.labelled },
+  rowGap: MAP.rows,
+  stack: MAP.lanes,
+})
+
+/** Every station's width in a card `width` wide, which the page measures its stations at. */
+export const stationWidth = (graph: FlowGraph, width: number): number =>
+  wrapRows(inputOf(graph), sizesOf(width)).w
 
 /**
- * The zoom a map `w` wide draws at in a window `vw` wide: whole when it fits, else what fits
- * it, but never under the floor, past which it pans instead.
+ * The map in rows across a card `width` wide. `station` is each station's drawn height at
+ * `stationWidth` by its step's name, and `label` each labelled hop's drawn size by its key.
  */
-export const zoomOf = (w: number, vw: number): number =>
-  vw <= 0 || w <= 0 ? 1 : Math.max(MAP.floor, Math.min(1, vw / w))
+export function layoutRows(
+  graph: FlowGraph,
+  width: number,
+  station: (name: string) => number,
+  label: (key: string) => Box,
+): MapLayout<WrapStation> {
+  return layoutWrap(inputOf(graph), sizesOf(width), { h: station, label })
+}

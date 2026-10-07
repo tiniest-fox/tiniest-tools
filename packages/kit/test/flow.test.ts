@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { flowGraph, hopKey, lightRoute } from '../src/flow/graph.ts'
 import type { MapSizes } from '../src/flow/layout.ts'
-import { layoutMap, MAP_GAP, turnMap } from '../src/flow/layout.ts'
+import { layoutMap, MAP_GAP } from '../src/flow/layout.ts'
 
 /** A check, a fork on its outcome, and a join where the two sides meet again. */
 const forked = {
@@ -186,24 +186,5 @@ describe('a flow’s map', () => {
     // The fork's hops turn halfway down the gap they cross.
     const fork = map.wires.find((w) => w.to === 'model')
     assert.match(fork?.d ?? '', / V80 /)
-  })
-})
-
-describe('a map turned across', () => {
-  it('swaps every coordinate, so ranks run left to right and branches stack down', () => {
-    const down = mapOf(forked)
-    const across = turnMap(down)
-    assert.equal(across.w, down.h)
-    assert.equal(across.h, down.w)
-    for (const [i, s] of across.stations.entries()) {
-      const d = down.stations[i]
-      assert.deepEqual([s.x, s.y, s.w, s.h], [d?.y, d?.x, d?.h, d?.w])
-    }
-    const fork = down.wires.find((w) => w.to === 'model')
-    const turned = across.wires.find((w) => w.to === 'model')
-    assert.equal(fork?.d, 'M114,40 V55 H178 V69')
-    assert.equal(turned?.d, 'M40,114 H55 V178 H69')
-    assert.equal(turned.end, '69,178')
-    assert.deepEqual([turned.lx, turned.ly], [fork.ly, fork.lx])
   })
 })

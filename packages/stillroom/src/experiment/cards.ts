@@ -156,7 +156,7 @@ const card = z.discriminatedUnion(
       kind: z.literal('flow'),
       ...shared,
       steps: z.array(step).min(1),
-      /** Forks and joins between steps by name; the steps in a straight row when absent. */
+      /** Forks and joins between steps by name; the steps joined in order when absent. */
       hops: z
         .array(
           z.strictObject({
@@ -290,7 +290,7 @@ export type CardSpec = { readonly title: string | null; readonly wide: boolean }
   | {
       readonly kind: 'flow'
       readonly steps: readonly StepSpec[]
-      /** Empty for a straight row of steps. */
+      /** Empty for steps joined in the order written. */
       readonly hops: readonly HopSpec[]
       readonly paths: readonly PathSpec[]
     }

@@ -24,6 +24,7 @@
     "./fences": "./src/fences.ts",
     "./flow/graph": "./src/flow/graph.ts",
     "./flow/layout": "./src/flow/layout.ts",
+    "./flow/wrap": "./src/flow/wrap.ts",
     "./seal": "./src/seal.ts",
     "./publish/naming": "./src/publish/naming.ts",
     "./publish/r2": "./src/publish/r2.ts",
