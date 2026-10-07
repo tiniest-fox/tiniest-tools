@@ -9,7 +9,7 @@ import { rowsOf } from '../src/exhibit/lens.ts'
 import { readTable } from '../src/exhibit/table.ts'
 import { checkExperiment } from '../src/experiment/check.ts'
 import { loadExperiment } from '../src/experiment/load.ts'
-import type { CardView, PhaseView, TakeView } from '../src/experiment/model.ts'
+import type { CardView, StageView, TakeView } from '../src/experiment/model.ts'
 import { readPipeline } from '../src/experiment/pipeline.ts'
 import { scaffoldTake } from '../src/experiment/take.ts'
 import { PAGE_DIST } from '../src/lib/paths.ts'
@@ -50,7 +50,7 @@ const run = (n: number, output: string, exit = 0): string =>
  */
 const OVERVIEW = {
   ...GOLD,
-  'mite/label/phase.yaml':
+  'mite/label/stage.yaml':
     'title: Label stories\nkept: take-1\nfindings:\n  items: [Readers want sleep.]\n  as-of: label/take-1 run 1\n',
   'mite/label/gold-1/gold.yaml': 'files: gold.csv\nkey: story\npositive: ["yes"]\n',
   'mite/label/take-1/runs/1/run.json': run(1, 'aaa'),
@@ -101,21 +101,21 @@ const write = (dir: string, rel: string, text: string): void => {
   fs.writeFileSync(path.join(dir, rel), text)
 }
 
-const phase = (dir: string, id: string): PhaseView | undefined =>
-  loadExperiment(dir, 'mite').view.phases.find((p) => p.id === id)
+const stage = (dir: string, id: string): StageView | undefined =>
+  loadExperiment(dir, 'mite').view.stages.find((p) => p.id === id)
 
 /** The marks of a file's text cards. */
 const textMarks = (specs: readonly { kind: string; mark?: unknown }[] | null | undefined) =>
   (specs ?? []).flatMap((c) => ('mark' in c ? [c.mark] : []))
 
-/** The overview's and Results' text cards' marks, and the phase's findings' mark. */
+/** The overview's and Results' text cards' marks, and the stage's findings' mark. */
 function marks(dir: string) {
   const loaded = loadExperiment(dir, 'mite')
   const text = textMarks
   return {
     overview: text(loaded.cards.overviews.get('label/take-1')),
     results: text(loaded.cards.results),
-    findings: loaded.view.phases.find((p) => p.id === 'label')?.findings?.mark,
+    findings: loaded.view.stages.find((p) => p.id === 'label')?.findings?.mark,
     problems: loaded.problems.map((p) => `${p.where ?? ''}: ${p.message}`),
   }
 }
@@ -161,10 +161,10 @@ describe('as-of', () => {
     assert.deepEqual(marks(dir).overview, [{ state: 'outdated', why: 'take-1 run 2 failed' }])
   })
 
-  it('marks a phase’s findings and Results when the kept take changes, but not the take’s own text', () => {
+  it('marks a stage’s findings and Results when the kept take changes, but not the take’s own text', () => {
     const dir = repo({
       ...OVERVIEW,
-      'mite/label/phase.yaml':
+      'mite/label/stage.yaml':
         'title: Label stories\nkept: gold-1\nfindings:\n  items: [Readers want sleep.]\n  as-of: label/take-1 run 1\n',
     })
     const m = marks(dir)
@@ -284,7 +284,7 @@ describe('cards', () => {
     assert.deepEqual(table.table.gold, { from: 'label/gold-1', answer: 'verdict' })
   })
 
-  it('draws a Results card citing a phase with no kept take empty, saying so, and only notes it', () => {
+  it('draws a Results card citing a stage with no kept take empty, saying so, and only notes it', () => {
     const { cards: c, problems } = cards(repo(OVERVIEW), null)
     assert.equal(c.at(1)?.error, 'score has no kept take yet, so this shows nothing')
     assert.ok(problems.includes('note cards.1: score has no kept take yet, so this shows nothing'))
@@ -513,7 +513,7 @@ describe('column summaries, summed bars and table columns', () => {
   })
 })
 
-/** `label`'s phase.yaml with unknowns and no findings, stamped `asOf`. */
+/** `label`'s stage.yaml with unknowns and no findings, stamped `asOf`. */
 const unknowns = (asOf: string): string =>
   `title: Label stories\nkept: take-1\nunknowns:\n  items: ["Whether **rest** is a topic."]\n  as-of: ${asOf}\n`
 
@@ -664,9 +664,9 @@ describe('flows', () => {
 })
 
 describe('unknowns', () => {
-  it('reads a phase’s unknowns with no findings, marked against its kept take as findings are', () => {
-    const dir = repo({ ...OVERVIEW, 'mite/label/phase.yaml': unknowns('label/take-1 run 1') })
-    const label = phase(dir, 'label')
+  it('reads a stage’s unknowns with no findings, marked against its kept take as findings are', () => {
+    const dir = repo({ ...OVERVIEW, 'mite/label/stage.yaml': unknowns('label/take-1 run 1') })
+    const label = stage(dir, 'label')
     assert.ok(label !== undefined)
     assert.equal(label.findings, null)
     assert.deepEqual(label.unknowns, { items: ['Whether **rest** is a topic.'], mark: current })
@@ -676,10 +676,10 @@ describe('unknowns', () => {
   it('marks unknowns outdated once the kept take moves on, naming the key', () => {
     const dir = repo({
       ...OVERVIEW,
-      'mite/label/phase.yaml': unknowns('label/take-1 run 1'),
+      'mite/label/stage.yaml': unknowns('label/take-1 run 1'),
       'mite/label/take-1/runs/2/run.json': run(2, 'bbb'),
     })
-    assert.deepEqual(phase(dir, 'label')?.unknowns?.mark, {
+    assert.deepEqual(stage(dir, 'label')?.unknowns?.mark, {
       state: 'outdated',
       why: 'label/take-1 run 2 changed stories.jsonl',
     })
@@ -771,7 +771,7 @@ describe('masonry bands', () => {
       'cards.0 to cards.1: 2 narrow cards leave a column empty from 1280px wide (3 and 4 columns); group narrow cards together, or put a wide card first or last',
       'cards.3 to cards.5: 3 narrow cards leave a column empty from 1760px wide (4 columns); group narrow cards together, or put a wide card first or last',
     ])
-    // Results' phase findings follow its last card, and fill its band.
+    // Results' stage findings follow its last card, and fill its band.
     assert.deepEqual(emptyBands([true, false], 3), [])
   })
 })
@@ -780,7 +780,7 @@ describe('kept', () => {
   it('is reserved as a take’s name, and refused in a pipeline input', () => {
     const root = repoWith(OVERVIEW)
     assert.throws(
-      () => scaffoldTake(root, { experiment: 'mite', phase: 'label', take: 'kept' }, {}),
+      () => scaffoldTake(root, { experiment: 'mite', stage: 'label', take: 'kept' }, {}),
       /kept is reserved/,
     )
     const dir = path.join(root, '.experiments/mite')
@@ -809,7 +809,7 @@ describe('the page’s addresses', () => {
     assert.deepEqual(route, {
       screen: 'bench',
       take: 'static/take-2',
-      phase: null,
+      stage: null,
       exhibit: { name: 'flags.jsonl', lens: 'similar' },
     })
     for (const hash of [
@@ -821,10 +821,10 @@ describe('the page’s addresses', () => {
     }
   })
 
-  it('opens a phase with no kept take on its newest take', () => {
-    const dir = repo({ ...OVERVIEW, 'mite/label/phase.yaml': 'title: Label stories\n' })
+  it('opens a stage with no kept take on its newest take', () => {
+    const dir = repo({ ...OVERVIEW, 'mite/label/stage.yaml': 'title: Label stories\n' })
     const x = loadExperiment(dir, 'mite').view
-    const newest = (phase(dir, 'label')?.takes ?? []).toSorted((a: TakeView, b: TakeView) =>
+    const newest = (stage(dir, 'label')?.takes ?? []).toSorted((a: TakeView, b: TakeView) =>
       (b.created ?? '').localeCompare(a.created ?? ''),
     )
     assert.equal(benchOf(x, null, 'label')?.take?.id, newest.at(0)?.id)

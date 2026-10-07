@@ -254,7 +254,7 @@ function trialOf(t: z.infer<typeof trialFile> | undefined): Trial {
 }
 
 /**
- * `inputs/<file>` is this take's own; anything else is `<phase>/<take>/<exhibit>`. A phase
+ * `inputs/<file>` is this take's own; anything else is `<stage>/<take>/<exhibit>`. A stage
  * named `inputs` could not be read from, which is the price of a path that says what it is.
  */
 function inputOf(name: string, written: string): Input | string {
@@ -262,7 +262,7 @@ function inputOf(name: string, written: string): Input | string {
   if (format === null) return 'an input is a CSV or JSONL table'
   const parts = written.split('/')
   if (!parts.every((p) => NAME.test(p))) {
-    return 'write <phase>/<take>/<exhibit>, or inputs/<file> for one of this take’s inputs'
+    return 'write <stage>/<take>/<exhibit>, or inputs/<file> for one of this take’s inputs'
   }
   if (parts[0] === FILES.inputs && parts.length > 1) {
     return {
@@ -272,13 +272,13 @@ function inputOf(name: string, written: string): Input | string {
       source: { kind: 'local', file: parts.slice(1).join('/') },
     }
   }
-  const [phase = '', take = '', ...exhibit] = parts
+  const [stage = '', take = '', ...exhibit] = parts
   if (exhibit.length === 0) {
-    return 'write <phase>/<take>/<exhibit>, or inputs/<file> for one of this take’s inputs'
+    return 'write <stage>/<take>/<exhibit>, or inputs/<file> for one of this take’s inputs'
   }
   // A run says exactly what it read; `kept` would change under it whenever the mark moved.
   if (take === KEPT) {
-    return `an input names one exact take, never ${phase}/${KEPT}; only an overview or Results card follows the kept take`
+    return `an input names one exact take, never ${stage}/${KEPT}; only an overview or Results card follows the kept take`
   }
   return {
     name,
@@ -286,7 +286,7 @@ function inputOf(name: string, written: string): Input | string {
     format,
     source: {
       kind: 'take',
-      take: `${phase}/${take}`,
+      take: `${stage}/${take}`,
       exhibit: exhibit.join('/'),
     },
   }

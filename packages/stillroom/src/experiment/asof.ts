@@ -23,7 +23,7 @@ export interface RunRecord {
   readonly outputs: ReadonlyMap<string, string> | null
 }
 
-/** One stamp: a take, `<phase>/<take>`, and its run; `null` for a take that has not run. */
+/** One stamp: a take, `<stage>/<take>`, and its run; `null` for a take that has not run. */
 export interface Stamp {
   readonly take: string
   readonly run: number | null
@@ -46,7 +46,7 @@ function parsed(written: string): Stamp | null {
   return { take: `${m[1] ?? ''}/${m[2] ?? ''}`, run: m[3] === undefined ? null : Number(m[3]) }
 }
 
-const phaseOf = (take: string): string => take.split('/')[0] ?? ''
+const stageOf = (take: string): string => take.split('/')[0] ?? ''
 
 /** What has overtaken one take's text since its stamped run, or `null` when nothing has. */
 function sinceRun(
@@ -71,7 +71,7 @@ function sinceRun(
 /**
  * Where text stamped `asOf` stands against `now`, the stamps it would carry if written today.
  * `follows` is `take` for a take's own text, which follows that take's runs, and `kept` for a
- * phase's findings or Results, which follow each phase's kept take.
+ * stage's findings or Results, which follow each stage's kept take.
  */
 export function markOf(
   asOf: readonly string[] | null,
@@ -79,26 +79,26 @@ export function markOf(
   runsOf: (take: string) => readonly RunRecord[],
   follows: 'take' | 'kept',
 ): TextMark {
-  // With nothing to follow, as a phase with no kept take, there is nothing to stamp against.
+  // With nothing to follow, as a stage with no kept take, there is nothing to stamp against.
   if (asOf === null)
     return now.length === 0 ? { state: 'current', why: null } : { state: 'unconfirmed', why: null }
   const why: string[] = []
   const stamps: Stamp[] = []
   for (const w of asOf) {
     const s = parsed(w)
-    if (s === null) why.push(`as-of “${w}” is not <phase>/<take> run <n>`)
+    if (s === null) why.push(`as-of “${w}” is not <stage>/<take> run <n>`)
     else stamps.push(s)
   }
   // A take's own text names the take by its id, as its tab does; the rest by its path.
   const name = (take: string): string => (follows === 'take' ? (take.split('/')[1] ?? take) : take)
   for (const n of now) {
-    const phase = phaseOf(n.take)
-    const s = stamps.find((x) => phaseOf(x.take) === phase)
+    const stage = stageOf(n.take)
+    const s = stamps.find((x) => stageOf(x.take) === stage)
     if (s === undefined || s.take !== n.take) {
       why.push(
         follows === 'take'
           ? `written against ${s?.take ?? 'another take'}`
-          : `${phase} now keeps ${n.take.slice(phase.length + 1)}`,
+          : `${stage} now keeps ${n.take.slice(stage.length + 1)}`,
       )
       continue
     }
@@ -106,9 +106,9 @@ export function markOf(
     if (since !== null) why.push(since)
   }
   for (const s of stamps) {
-    const phase = phaseOf(s.take)
-    if (!now.some((n) => phaseOf(n.take) === phase)) {
-      why.push(follows === 'take' ? `written against ${s.take}` : `${phase} keeps no take now`)
+    const stage = stageOf(s.take)
+    if (!now.some((n) => stageOf(n.take) === stage)) {
+      why.push(follows === 'take' ? `written against ${s.take}` : `${stage} keeps no take now`)
     }
   }
   return why.length === 0

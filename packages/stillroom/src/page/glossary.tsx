@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import type { ExperimentView, TakeView, TermView } from '../experiment/model.ts'
-import { phaseNo, usesOf } from './lookups.ts'
+import { stageNo, usesOf } from './lookups.ts'
 import type { Marking } from './marks.tsx'
 
 /*
@@ -49,7 +49,7 @@ function Entry({
         </span>
         {used.map((u) => (
           <button key={u.path} type="button" className="sr-btn sr-link" onClick={() => onTake(u)}>
-            P{phaseNo(x, u.phase)} · {u.id}
+            P{stageNo(x, u.stage)} · {u.id}
           </button>
         ))}
       </div>

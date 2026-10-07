@@ -26,7 +26,7 @@ function takeWith(files: Record<string, string>) {
   const root = repoWith({ ...EXPERIMENT, 'mite/label/take-1/score.py': CODE, ...files })
   const dir = path.join(root, '.experiments/mite')
   const loaded = checkExperiment(dir, 'mite')
-  return { root, dir, ...loaded, take: loaded.view.phases.at(0)?.takes.at(0) }
+  return { root, dir, ...loaded, take: loaded.view.stages.at(0)?.takes.at(0) }
 }
 
 const said = (problems: readonly { level: string; where: string | null; message: string }[]) =>
@@ -100,7 +100,7 @@ describe('files.yaml', () => {
     const root = repoWith({ ...EXPERIMENT, ...JUDGE })
     const { view, problems } = checkExperiment(path.join(root, '.experiments/mite'), 'mite')
     assert.deepEqual(said(problems), [])
-    const take = view.phases.find((p) => p.id === 'score')?.takes.at(0)
+    const take = view.stages.find((p) => p.id === 'score')?.takes.at(0)
     assert.deepEqual(
       take?.files.map((f) => [f.path, f.readBy]),
       [
@@ -133,7 +133,7 @@ exhibits/judgments.jsonl:
       'mite/score/take-1/exhibits/judgments.jsonl': '{"id": 1, "verdict": "keep"}\n',
     })
     const { view, problems } = checkExperiment(path.join(root, '.experiments/mite'), 'mite')
-    const exhibits = view.phases.find((p) => p.id === 'score')?.takes.at(0)?.exhibits ?? []
+    const exhibits = view.stages.find((p) => p.id === 'score')?.takes.at(0)?.exhibits ?? []
     const [calls, judgments] = exhibits
     assert.ok(calls !== undefined && judgments !== undefined)
     assert.equal(calls.columns['id'], "The candidate's id.")
@@ -293,7 +293,7 @@ inputs/notes.txt:
 
     // Copied in the order the folder lists them, score.py after files.yaml, so without their
     // times the copy of the code would look newer than what describes it.
-    scaffoldTake(root, { experiment: 'mite', phase: 'label', take: 'take-2' }, {})
+    scaffoldTake(root, { experiment: 'mite', stage: 'label', take: 'take-2' }, {})
     fs.appendFileSync(path.join(dir, 'label/take-2/take.yaml'), 'intent: the same again\n')
     assert.deepEqual(checkExperiment(dir, 'mite').problems, [])
 
@@ -351,7 +351,7 @@ describe('from', () => {
     const root = repoWith(EXPERIMENT)
     const dir = path.join(root, '.experiments/mite')
     const later = (take: string, from?: string, at = '2026-10-02T00:00:00Z') =>
-      scaffoldTake(root, { experiment: 'mite', phase: 'label', take }, { from, now: new Date(at) })
+      scaffoldTake(root, { experiment: 'mite', stage: 'label', take }, { from, now: new Date(at) })
     later('take-2', undefined, '2026-10-02T00:00:00Z')
     later('take-3', 'take-1', '2026-10-03T00:00:00Z')
     fs.mkdirSync(path.join(dir, 'label/take-4'))
@@ -367,7 +367,7 @@ describe('from', () => {
     )
     const { view, problems } = checkExperiment(dir, 'mite')
     assert.deepEqual(
-      view.phases[0]?.takes.map((t) => [t.id, t.from, t.baseline]),
+      view.stages[0]?.takes.map((t) => [t.id, t.from, t.baseline]),
       [
         ['take-1', null, null],
         ['take-2', 'label/take-1', 'label/take-1'],

@@ -7,7 +7,7 @@ import type { Route } from './route.ts'
  * settled it. No problems count: `stillroom check`
  * is where an agent reads them, and the person asked for the header without it. A stage's
  * page is under Stages, which is its way back to the Board. No crumb on the Bench: its open
- * phase tab and selected row already say where the person is.
+ * stage tab and selected row already say where the person is.
  */
 
 const TABS = [

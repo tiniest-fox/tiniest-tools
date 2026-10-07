@@ -84,7 +84,7 @@ body {
 .sr-tab[aria-selected='true'] {
   color: var(--tf-color-ink);
   font-weight: 600;
-  /* On top, not underneath, as the kit's tabs and the phase rail mark theirs. */
+  /* On top, not underneath, as the kit's tabs and the stage rail mark theirs. */
   box-shadow: inset 0 2px 0 var(--tf-color-accent);
 }
 
@@ -96,7 +96,7 @@ body {
  * is white with its accent on top and no rule, so it alone runs on into what it opens.
  *
  * The row's last 12px fade into what is under it, separators with them: the band grey on the
- * Bench, where the phase rail is nested under it, and white on the Board and the Glossary,
+ * Bench, where the stage rail is nested under it, and white on the Board and the Glossary,
  * where the content is. The fade is an image over each part's own colour rather than its
  * whole background, so the hover tint changes the colour and keeps the fade.
  */
@@ -436,7 +436,7 @@ body {
  * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/table-and-sidebar.tsx`): the
  * window's height and no more, so the open tab and an opened row each scroll on their own
  * and the window never does. Laid out as rows rather than from a measured header, because a
- * phase tab of three lines makes the rail taller than the round's 40px.
+ * stage tab of three lines makes the rail taller than the round's 40px.
  */
 .sr[data-screen='bench'] {
   height: 100vh;
@@ -468,7 +468,7 @@ body {
 }
 
 /*
- * The Bench's tab rows under the header — the phase rail, the take cards, the take tabs and
+ * The Bench's tab rows under the header — the stage rail, the take cards, the take tabs and
  * the open take tab's own strip of sheets, files or runs — each nested in the one above it,
  * as the tab-nesting round settled it (`.atelier/2026-10/stillroom-tab-nesting/2026-10-05-final/`).
  *
@@ -482,7 +482,7 @@ body {
  * The fade is an image over each part's own colour, as the header's is, so a hover that tints
  * the colour keeps it.
  */
-.sr-phaserail,
+.sr-stagerail,
 .sr-takecards,
 .sr-taketabs,
 .sr-tabcol > .tf-tabs {
@@ -513,7 +513,7 @@ body {
   --sr-row-into: var(--tf-color-ground);
 }
 /* The kit's tab hangs 1px over its strip's rule; the strip has none here, so its foot shows. */
-.sr-phasetab:not([aria-current='true']),
+.sr-stagetab:not([aria-current='true']),
 .sr-takecard:not([aria-current='true']),
 .sr-taketabs .tf-tab:not([aria-selected='true']),
 .sr-tabcol > .tf-tabs .tf-tab:not([aria-selected='true']) {
@@ -522,7 +522,7 @@ body {
   box-shadow: inset 0 -1px 0 var(--tf-color-rule);
   border-image: linear-gradient(to bottom, var(--tf-color-rule) calc(100% - 12px), transparent) 1;
 }
-.sr-phasetab[aria-current='true'],
+.sr-stagetab[aria-current='true'],
 .sr-takecard[aria-current='true'],
 .sr-taketabs .tf-tab[aria-selected='true'],
 .sr-tabcol > .tf-tabs .tf-tab[aria-selected='true'] {
@@ -531,13 +531,13 @@ body {
 }
 
 /*
- * The phase rail, as the phase-rail round settled it
+ * The stage rail, as the phase-rail round settled it
  * (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`): a fixed 240px tab of three lines
- * per phase, never shrunk, so more phases than fit scroll the rail sideways inside itself
+ * per stage, never shrunk, so more stages than fit scroll the rail sideways inside itself
  * rather than squeezing every title. Empty part sunk, tabs raised, the open tab on the ground
  * with the accent on top, as on every tab bar on the Bench.
  */
-.sr-phaserail {
+.sr-stagerail {
   grid-column: 1 / -1;
   display: flex;
   align-items: stretch;
@@ -546,7 +546,7 @@ body {
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
 }
-.sr-phasetab {
+.sr-stagetab {
   box-sizing: border-box;
   flex: none;
   width: 240px;
@@ -559,10 +559,10 @@ body {
   color: var(--tf-color-muted);
   text-decoration: none;
 }
-.sr-phasetab:hover {
+.sr-stagetab:hover {
   color: var(--tf-color-ink);
 }
-.sr-phasetab:focus-visible {
+.sr-stagetab:focus-visible {
   outline: 2px solid var(--tf-color-accent);
   outline-offset: -2px;
 }
@@ -570,7 +570,7 @@ body {
  * Sticky at both edges, so the open tab stops at whichever edge the rail scrolls it toward
  * and never leaves the window; the shadow is the tabs passing under it.
  */
-.sr-phasetab[aria-current='true'] {
+.sr-stagetab[aria-current='true'] {
   position: sticky;
   left: 0;
   right: 0;
@@ -582,29 +582,29 @@ body {
     6px 0 10px -6px color-mix(in srgb, var(--tf-color-ink) 18%, transparent),
     -6px 0 10px -6px color-mix(in srgb, var(--tf-color-ink) 18%, transparent);
 }
-.sr-phasetop,
-.sr-phasemeasure {
+.sr-stagetop,
+.sr-stagemeasure {
   display: flex;
   gap: 8px;
   align-items: baseline;
   white-space: nowrap;
   min-width: 0;
 }
-.sr-phaseno {
+.sr-stageno {
   font-size: 14px;
 }
-.sr-phasetab[aria-current='true'] .sr-phaseno {
+.sr-stagetab[aria-current='true'] .sr-stageno {
   color: var(--tf-color-accent-text);
 }
-.sr-phasetitle {
+.sr-stagetitle {
   font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sr-phasetab[aria-current='true'] .sr-phasetitle {
+.sr-stagetab[aria-current='true'] .sr-stagetitle {
   font-weight: 600;
 }
-.sr-phasename {
+.sr-stagename {
   height: 13px;
   line-height: 13px;
   font-size: 10px;
@@ -614,25 +614,25 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sr-phasemeasure {
+.sr-stagemeasure {
   align-items: center;
   font-size: 13px;
 }
-.sr-phasemeasure .sr-mono {
+.sr-stagemeasure .sr-mono {
   font-size: 13px;
 }
-.sr-phasevalue {
+.sr-stagevalue {
   color: var(--tf-color-ink);
 }
-.sr-phasemeasure .sr-cardbar {
+.sr-stagemeasure .sr-cardbar {
   width: 48px;
 }
-.sr-phasenone {
+.sr-stagenone {
   font-style: italic;
 }
 
 /*
- * The take cards: a band of fixed height under the phase rail, two lines each, a flush 220px cell per take
+ * The take cards: a band of fixed height under the stage rail, two lines each, a flush 220px cell per take
  * ruled from the next, scrolling sideways inside itself. The open card is on the ground with
  * the accent on top, as every tab row on the Bench marks its open tab.
  */
@@ -660,7 +660,7 @@ body {
 .sr-takecard:hover {
   color: var(--tf-color-ink);
 }
-/* Sticky at both edges, as the open phase tab is, so the open card never scrolls out of view. */
+/* Sticky at both edges, as the open stage tab is, so the open card never scrolls out of view. */
 .sr-takecard[aria-current='true'] {
   position: sticky;
   left: 0;
@@ -1638,7 +1638,7 @@ body {
 .sr-findings li::marker {
   color: var(--tf-color-faint);
 }
-/* A phase's unknowns under its findings: a dashed rule, a label, and muted lines behind a `?`. */
+/* A stage's unknowns under its findings: a dashed rule, a label, and muted lines behind a `?`. */
 .sr-unknowns {
   margin-top: 10px;
   padding-top: 8px;

@@ -13,8 +13,8 @@ import { METRICS, SUMMARIES, type Metric, type Summary, type TextMark } from './
  * there a ratio of two stats: that would be the start of an expression language. Prose is for what was learned, and
  * it is the one thing that can go stale, which is what `as-of` is for.
  *
- * A card names an exhibit as `<phase>/<take>/<exhibit>`, or `<phase>/kept/<exhibit>` to follow
- * the phase's kept take; in an overview, a bare name is the take's own exhibit.
+ * A card names an exhibit as `<stage>/<take>/<exhibit>`, or `<stage>/kept/<exhibit>` to follow
+ * the stage's kept take; in an overview, a bare name is the take's own exhibit.
  */
 
 const text = z.string().min(1)
@@ -53,7 +53,7 @@ const stat = z
         metric: z.enum(METRICS),
       })
       .optional(),
-    /** A take's measure, `<phase>/<take>` or `<phase>/kept`. */
+    /** A take's measure, `<stage>/<take>` or `<stage>/kept`. */
     measure: text.optional(),
   })
   .refine(
@@ -202,7 +202,7 @@ type CardEntry = z.infer<typeof card>
 
 /** An exhibit or file of a take, as a card names it; `take` may be `kept`. */
 export interface Ref {
-  readonly phase: string
+  readonly stage: string
   readonly take: string
   readonly name: string
 }
@@ -232,7 +232,7 @@ export type StatSpec = { readonly label: string } & (
       readonly split: string
       readonly metric: Metric
     }
-  | { readonly kind: 'measure'; readonly phase: string; readonly take: string }
+  | { readonly kind: 'measure'; readonly stage: string; readonly take: string }
 )
 
 /** A chosen value by its label, in the order written. */
@@ -312,7 +312,7 @@ export type CardSpec = { readonly title: string | null; readonly wide: boolean }
 )
 
 /** Which file the cards are from: a take's overview, whose bare names are its own, or Results. */
-export type CardsOf = { readonly take: string; readonly phase: string } | null
+export type CardsOf = { readonly take: string; readonly stage: string } | null
 
 /** `as-of` as a list, however the agent wrote it. */
 export const stampsOf = (v: string | readonly string[] | undefined): readonly string[] | null =>
@@ -320,28 +320,28 @@ export const stampsOf = (v: string | readonly string[] | undefined): readonly st
 
 /**
  * A name a card gives an exhibit or a file, as a take's part. A name is qualified when it
- * starts with one of the experiment's phases and a take; anything else is the overview's own
+ * starts with one of the experiment's stages and a take; anything else is the overview's own
  * take's, which Results does not have.
  */
-function refOf(written: string, phases: ReadonlySet<string>, own: CardsOf): Ref | string {
-  const [phase = '', take = '', ...rest] = written.split('/')
-  if (rest.length > 0 && phases.has(phase) && NAME.test(take)) {
-    return { phase, take, name: rest.join('/') }
+function refOf(written: string, stages: ReadonlySet<string>, own: CardsOf): Ref | string {
+  const [stage = '', take = '', ...rest] = written.split('/')
+  if (rest.length > 0 && stages.has(stage) && NAME.test(take)) {
+    return { stage, take, name: rest.join('/') }
   }
   if (own === null) {
-    return `${written}: Results names <phase>/<take>/<exhibit>, or <phase>/${KEPT}/<exhibit> for the kept take's`
+    return `${written}: Results names <stage>/<take>/<exhibit>, or <stage>/${KEPT}/<exhibit> for the kept take's`
   }
-  return { phase: own.phase, take: own.take, name: written }
+  return { stage: own.stage, take: own.take, name: written }
 }
 
-/** A take a stat's measure names: `<phase>/<take>` or `<phase>/kept`. */
+/** A take a stat's measure names: `<stage>/<take>` or `<stage>/kept`. */
 function takeOf(
   written: string,
-  phases: ReadonlySet<string>,
-): { phase: string; take: string } | string {
-  const [phase = '', take = '', ...rest] = written.split('/')
-  if (rest.length === 0 && phases.has(phase) && NAME.test(take)) return { phase, take }
-  return `${written}: a measure names a take, <phase>/<take> or <phase>/${KEPT}`
+  stages: ReadonlySet<string>,
+): { stage: string; take: string } | string {
+  const [stage = '', take = '', ...rest] = written.split('/')
+  if (rest.length === 0 && stages.has(stage) && NAME.test(take)) return { stage, take }
+  return `${written}: a measure names a take, <stage>/<take> or <stage>/${KEPT}`
 }
 
 function linesOf(lines: number | string): { from: number; to: number } {
@@ -351,14 +351,14 @@ function linesOf(lines: number | string): { from: number; to: number } {
 
 /** How one card's names are read, and where a name that cannot be one is said. */
 class Reading {
-  readonly phases: ReadonlySet<string>
+  readonly stages: ReadonlySet<string>
   readonly own: CardsOf
   readonly problems: string[]
   /** The card's place in the file, from 0, as a path into it is written: `cards.0`. */
   readonly card: number
 
-  constructor(phases: ReadonlySet<string>, own: CardsOf, problems: string[], place: number) {
-    this.phases = phases
+  constructor(stages: ReadonlySet<string>, own: CardsOf, problems: string[], place: number) {
+    this.stages = stages
     this.own = own
     this.problems = problems
     this.card = place
@@ -370,10 +370,10 @@ class Reading {
 
   /** A name that cannot be read is said, and the card left to say it cannot draw. */
   ref(written: string, field: string): Ref {
-    const r = refOf(written, this.phases, this.own)
+    const r = refOf(written, this.stages, this.own)
     if (typeof r !== 'string') return r
     this.problems.push(`${this.at(field)}: ${r}`)
-    return { phase: '', take: '', name: written }
+    return { stage: '', take: '', name: written }
   }
 
   counted(c: { of: string; lens?: string | undefined }, field: string): Counted {
@@ -408,10 +408,10 @@ function statOf(n: Reading, s: Entry<'stats'>['stats'][number], j: number): Stat
       metric: s.score.metric,
     }
   }
-  const t = takeOf(s.measure ?? '', n.phases)
+  const t = takeOf(s.measure ?? '', n.stages)
   if (typeof t !== 'string') return { label: s.label, kind: 'measure', ...t }
   n.problems.push(`${n.at(`${field}.measure`)}: ${t}`)
-  return { label: s.label, kind: 'measure', phase: '', take: '' }
+  return { label: s.label, kind: 'measure', stage: '', take: '' }
 }
 
 function stepOf(n: Reading, s: Entry<'flow'>['steps'][number], j: number): StepSpec {
@@ -621,12 +621,12 @@ function cardOf(n: Reading, c: CardEntry, mark: Marker): CardSpec {
  */
 export function cardsOf(
   entries: readonly CardEntry[],
-  phases: ReadonlySet<string>,
+  stages: ReadonlySet<string>,
   own: CardsOf,
   mark: Marker,
 ): { cards: CardSpec[]; problems: string[] } {
   const problems: string[] = []
-  const cards = entries.map((c, i) => cardOf(new Reading(phases, own, problems, i), c, mark))
+  const cards = entries.map((c, i) => cardOf(new Reading(stages, own, problems, i), c, mark))
   return { cards, problems }
 }
 
@@ -641,7 +641,7 @@ const WIDTHS = [
  * Narrow cards between two wide ones fill the columns side by side, so a band of fewer narrow
  * cards than there are columns leaves a column empty. Masonry keeps the agent's order rather
  * than moving cards to fill it, so each such band is said, with the window widths it shows at.
- * `after` is how many narrow cards follow the last one, as Results appends each phase's findings.
+ * `after` is how many narrow cards follow the last one, as Results appends each stage's findings.
  */
 export function emptyBands(wide: readonly boolean[], after = 0): string[] {
   const out: string[] = []
@@ -654,8 +654,8 @@ export function emptyBands(wide: readonly boolean[], after = 0): string[] {
       const own = end - start
       const cards =
         own === 0
-          ? `the phases' findings`
-          : `${own === 1 ? `cards.${start}` : `cards.${start} to cards.${end - 1}`}${extra > 0 ? `, with the phases' findings after them,` : ''}`
+          ? `the stages' findings`
+          : `${own === 1 ? `cards.${start}` : `cards.${start} to cards.${end - 1}`}${extra > 0 ? `, with the stages' findings after them,` : ''}`
       const at =
         first.from === null
           ? 'at every width'

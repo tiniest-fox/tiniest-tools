@@ -112,7 +112,7 @@ export interface TakeFile {
 
 /** A table's join to a gold set, as `gold.yaml` declares it. */
 export interface GoldJoin {
-  /** The take that files the gold set, `<phase>/<take>`. */
+  /** The take that files the gold set, `<stage>/<take>`. */
   readonly gold: string
   /** The column holding this take's own answer, compared with the label. */
   readonly answer: string | null
@@ -131,12 +131,12 @@ export interface Note {
 }
 
 export interface Stale {
-  /** The take read, `<phase>/<take>`, as `reads` names it. */
+  /** The take read, `<stage>/<take>`, as `reads` names it. */
   readonly read: string
   /** The pipeline input that reads it. */
   readonly input: string
   /**
-   * `outtake`: its phase keeps another take. `changed`: it is not what the latest run
+   * `outtake`: its stage keeps another take. `changed`: it is not what the latest run
    * read. `not full`: its own latest run covered only some rows.
    */
   readonly why: 'outtake' | 'changed' | 'not full'
@@ -152,9 +152,9 @@ export interface Stale {
 export const MEASURE_KINDS = ['yield', 'pass', 'labels', 'score', 'time'] as const
 export type MeasureKind = (typeof MEASURE_KINDS)[number]
 
-/** The one number a take files, so a phase's takes can be compared card by card. */
+/** The one number a take files, so a stage's takes can be compared card by card. */
 export interface Measure {
-  /** What it counts, such as "flagged"; the takes of one phase are meant to share it. */
+  /** What it counts, such as "flagged"; the takes of one stage are meant to share it. */
   readonly label: string
   readonly kind: MeasureKind
   readonly value: number
@@ -165,15 +165,15 @@ export interface Measure {
 export interface TakeView {
   /** The take's folder name. */
   readonly id: string
-  readonly phase: string
-  /** `<phase>/<take>`, as `reads` and `kept` name it. */
+  readonly stage: string
+  /** `<stage>/<take>`, as `reads` and `kept` name it. */
   readonly path: string
   readonly created: string | null
-  /** The take `take` copied it from, `<phase>/<take>`, as its `take.yaml` records it. */
+  /** The take `take` copied it from, `<stage>/<take>`, as its `take.yaml` records it. */
   readonly from: string | null
   /**
    * What a file's change is marked against: `from` when that take is there, otherwise, for a
-   * take made before `from` was recorded, the take before it in its phase. `null` for a first take.
+   * take made before `from` was recorded, the take before it in its stage. `null` for a first take.
    */
   readonly baseline: string | null
   /**
@@ -227,16 +227,16 @@ export interface TakeView {
   readonly overview: boolean
 }
 
-export interface PhaseView {
+export interface StageView {
   readonly id: string
   readonly title: string
   readonly purpose: string | null
   /** The kept take's folder name. */
   readonly kept: string | null
   readonly noneKeptBecause: string | null
-  /** What the phase learned, from `phase.yaml`, gathered on Results. */
+  /** What the stage learned, from `stage.yaml`, gathered on Results. */
   readonly findings: Findings | null
-  /** What the phase has not settled, from `phase.yaml`, drawn on Results under its findings. */
+  /** What the stage has not settled, from `stage.yaml`, drawn on Results under its findings. */
   readonly unknowns: Findings | null
   /** Oldest first. */
   readonly takes: readonly TakeView[]
@@ -252,7 +252,7 @@ export interface TextMark {
   readonly why: string | null
 }
 
-/** A phase's findings, or its unknowns: one a line, and where they stand. */
+/** A stage's findings, or its unknowns: one a line, and where they stand. */
 export interface Findings {
   readonly items: readonly string[]
   readonly mark: TextMark
@@ -272,8 +272,8 @@ export interface ExperimentView {
   /** The person's request, verbatim. */
   readonly asked: string | null
   readonly aim: string | null
-  readonly phases: readonly PhaseView[]
-  /** Whether it has a `results.yaml`; Results also shows when any phase has findings or unknowns. */
+  readonly stages: readonly StageView[]
+  /** Whether it has a `results.yaml`; Results also shows when any stage has findings or unknowns. */
   readonly results: boolean
   readonly glossary: readonly TermView[]
   /** How many problems the loader found; `stillroom check` lists them, and the page does not. */
@@ -445,7 +445,7 @@ export interface FileChange {
 
 /** What changed in the take's own files since another take. */
 export interface Since {
-  /** The other take, `<phase>/<take>`. */
+  /** The other take, `<stage>/<take>`. */
   readonly take: string
   readonly added: number
   readonly removed: number
@@ -458,7 +458,7 @@ export interface Since {
 export interface Changes {
   /** The take a file's dot is marked against; see `TakeView.baseline`. */
   readonly baseline: string | null
-  /** Each other take in the phase, oldest first, then the baseline when it is in another phase. */
+  /** Each other take in the stage, oldest first, then the baseline when it is in another stage. */
   readonly since: readonly Since[]
 }
 
@@ -696,7 +696,7 @@ export interface FlowPath {
 
 /** A table card: an exhibit of a take, through a lens, drawn by the Exhibits grid. */
 export interface TableCard {
-  /** `<phase>/<take>`, `kept` worked out. */
+  /** `<stage>/<take>`, `kept` worked out. */
   readonly take: string
   readonly exhibit: string
   readonly lens: Lens | null
@@ -751,7 +751,7 @@ export type CardView = {
       readonly kind: 'findings'
       readonly items: readonly string[]
       readonly mark: TextMark
-      /** A phase's unknowns, under its findings on Results; `null` on a card the agent wrote. */
+      /** A stage's unknowns, under its findings on Results; `null` on a card the agent wrote. */
       readonly unknowns: Findings | null
     }
   | { readonly kind: 'text'; readonly text: string; readonly mark: TextMark }

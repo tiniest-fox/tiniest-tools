@@ -91,11 +91,11 @@ function FindingsList({ items }: { items: readonly string[] }) {
 }
 
 /**
- * A phase's unknowns under its findings, as the new-cards round settled them
+ * A stage's unknowns under its findings, as the new-cards round settled them
  * (`.atelier/2026-10/stillroom-new-cards/2026-10-04-final/`): below a dashed rule, a `Still
  * unknown` label with the mark the agent's text carries once overtaken, then each line muted
  * behind a faint `?` where a finding has its bullet, so an open question never reads as a
- * finding. A phase with unknowns and no findings draws only these.
+ * finding. A stage with unknowns and no findings draws only these.
  */
 function UnknownsList({ u, alone }: { u: Findings; alone: boolean }) {
   return (
@@ -322,7 +322,7 @@ function TableBody({ t }: { t: TableCard }) {
   const open = hrefOf({
     screen: 'bench',
     take: t.take,
-    phase: null,
+    stage: null,
     exhibit: { name: t.exhibit, lens: t.lens?.id ?? null },
   })
   return (
@@ -445,11 +445,11 @@ export function OverviewTab({ take }: { take: TakeView }) {
 }
 
 /**
- * Each phase's findings and unknowns as a card of its own, after Results' own cards, in phase
+ * Each stage's findings and unknowns as a card of its own, after Results' own cards, in stage
  * order.
  */
-function phaseCards(x: ExperimentView): CardView[] {
-  return x.phases.flatMap((p, i): CardView[] =>
+function stageCards(x: ExperimentView): CardView[] {
+  return x.stages.flatMap((p, i): CardView[] =>
     p.findings === null && p.unknowns === null
       ? []
       : [
@@ -467,14 +467,14 @@ function phaseCards(x: ExperimentView): CardView[] {
   )
 }
 
-/** Whether the Board has a Results tab: a `results.yaml`, or any phase's findings or unknowns. */
+/** Whether the Board has a Results tab: a `results.yaml`, or any stage's findings or unknowns. */
 export const hasResults = (x: ExperimentView): boolean =>
-  x.results || x.phases.some((p) => p.findings !== null || p.unknowns !== null)
+  x.results || x.stages.some((p) => p.findings !== null || p.unknowns !== null)
 
-/** The Board's Results tab: `results.yaml`'s cards, then each phase's findings and unknowns. */
+/** The Board's Results tab: `results.yaml`'s cards, then each stage's findings and unknowns. */
 export function ResultsTab({ x }: { x: ExperimentView }) {
   const { cards, error } = useCards(null)
   if (error !== null) return <p className="sr-gridnote sr-bad">Could not draw Results: {error}</p>
   if (cards === null) return <p className="sr-gridnote sr-muted">…</p>
-  return <Cards cards={[...cards, ...phaseCards(x)]} />
+  return <Cards cards={[...cards, ...stageCards(x)]} />
 }

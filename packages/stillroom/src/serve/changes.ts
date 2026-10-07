@@ -78,7 +78,7 @@ function diffOf(old: Side, now: Side, hunks: boolean): FileChange & { hunks: Dif
   return { status, added, removed, hunks: out }
 }
 
-const takeDir = (dir: string, take: TakeView): string => path.join(dir, take.phase, take.id)
+const takeDir = (dir: string, take: TakeView): string => path.join(dir, take.stage, take.id)
 
 function sideOf(dir: string, take: TakeView, file: string): Side {
   const has = take.files.some((f) => f.path === file)
@@ -105,14 +105,14 @@ function sinceOf(dir: string, take: TakeView, other: TakeView): Since {
 }
 
 /**
- * What changed since each other take of the phase, oldest first, and since the take's baseline
- * when that is in another phase, so its files' dots have something to be marked against.
+ * What changed since each other take of the stage, oldest first, and since the take's baseline
+ * when that is in another stage, so its files' dots have something to be marked against.
  */
 export function changesOf(dir: string, x: ExperimentView, take: TakeView): Changes {
-  const all = x.phases.flatMap((p) => p.takes)
-  const others = all.filter((t) => t.phase === take.phase && t.path !== take.path)
+  const all = x.stages.flatMap((p) => p.takes)
+  const others = all.filter((t) => t.stage === take.stage && t.path !== take.path)
   const baseline = all.find((t) => t.path === take.baseline)
-  if (baseline !== undefined && baseline.phase !== take.phase) others.push(baseline)
+  if (baseline !== undefined && baseline.stage !== take.stage) others.push(baseline)
   return { baseline: take.baseline, since: others.map((o) => sinceOf(dir, take, o)) }
 }
 

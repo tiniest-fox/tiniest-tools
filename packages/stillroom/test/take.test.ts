@@ -5,7 +5,7 @@ import { describe, it } from 'node:test'
 import { scaffoldTake } from '../src/experiment/take.ts'
 import { EXPERIMENT, GOLD, repoWith } from './support.ts'
 
-const at = (take: string, phase = 'label') => ({ experiment: 'mite', phase, take })
+const at = (take: string, stage = 'label') => ({ experiment: 'mite', stage, take })
 
 describe('take', () => {
   it('copies code, pipeline.yaml, inputs, lenses, files.yaml and gold.yaml forward, records where from, and leaves the note, exhibits and runs', () => {
@@ -43,7 +43,7 @@ describe('take', () => {
     assert.doesNotMatch(take, /label the stories by hand/)
   })
 
-  it("copies from the phase's newest take, or the one --from names", () => {
+  it("copies from the stage's newest take, or the one --from names", () => {
     const root = repoWith(EXPERIMENT)
     scaffoldTake(root, at('take-2'), { now: new Date('2026-10-02T00:00:00Z') })
     fs.writeFileSync(path.join(root, '.experiments/mite/label/take-2/new.py'), 'x')
@@ -55,7 +55,7 @@ describe('take', () => {
     )
   })
 
-  it('starts empty in a new phase, ignores .experiments/, and never overwrites a take', () => {
+  it('starts empty in a new stage, ignores .experiments/, and never overwrites a take', () => {
     const root = repoWith({})
     const made = scaffoldTake(root, at('first', 'new'), {})
     assert.equal(made.from, null)

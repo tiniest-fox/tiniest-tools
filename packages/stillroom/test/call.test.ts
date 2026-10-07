@@ -112,7 +112,7 @@ function experiment(takes: Record<string, string>): string {
   return repoWith(files)
 }
 
-const at = (take: string) => ({ experiment: 'mite', phase: 'score', take })
+const at = (take: string) => ({ experiment: 'mite', stage: 'score', take })
 const quiet = () => ({ stdout: sink().stream, stderr: sink().stream })
 
 const calls = (root: string, take: string): Record<string, unknown>[] =>

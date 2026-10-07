@@ -41,7 +41,7 @@ nothing an agent writes is ever run by the page.
 
 **The design is the review round's** (`.atelier/2026-10/stillroom-review/2026-10-01-final/`),
 the Bench's is the bench-directions round's
-(`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`) with its phases as the
+(`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`) with its stages as the
 phase-rail round's tabs (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`), its takes
 as the takes round's cards (`.atelier/2026-10/stillroom-takes/2026-10-03-final/`), and its take
 tabs are the Exhibits, Inputs, Method and Log rounds' (`stillroom-exhibits`, `stillroom-inputs`,

@@ -282,7 +282,7 @@ export function NoteBar({ note, children }: { note: string | null; children?: Re
 
 /** Where a grid's gold labels come from, for its gold column's tip. */
 export interface GoldSource {
-  /** The take that files the labels, `<phase>/<take>`. */
+  /** The take that files the labels, `<stage>/<take>`. */
   readonly from: string
   /** The column the labels are checked against; `null` for the gold set's own table. */
   readonly answer: string | null

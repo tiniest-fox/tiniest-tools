@@ -31,9 +31,9 @@ export function appendNote(
   text: string,
   now: Date = new Date(),
 ): Noted {
-  const dir = path.join(experimentsDir(root), at.experiment, at.phase, at.take)
+  const dir = path.join(experimentsDir(root), at.experiment, at.stage, at.take)
   if (!fs.existsSync(dir)) {
-    throw new UsageError(`${at.experiment}/${at.phase}/${at.take} does not exist`)
+    throw new UsageError(`${at.experiment}/${at.stage}/${at.take} does not exist`)
   }
   const said = text.trim()
   if (said === '') throw new UsageError('a note says something: give its text')

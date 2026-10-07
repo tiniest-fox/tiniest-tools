@@ -34,14 +34,14 @@ function Screens({ x, route, go }: { x: ExperimentView; route: Route; go: (r: Ro
     glossary: x.glossary,
     onTerm: (term) => go({ screen: 'glossary', term }),
   }
-  const at = route.screen === 'bench' ? benchOf(x, route.take, route.phase) : benchOf(x, null, null)
+  const at = route.screen === 'bench' ? benchOf(x, route.take, route.stage) : benchOf(x, null, null)
   const bench: Route =
     at === null
-      ? { screen: 'bench', take: null, phase: null }
+      ? { screen: 'bench', take: null, stage: null }
       : at.take === null
-        ? { screen: 'bench', take: null, phase: at.phase.id }
-        : { screen: 'bench', take: at.take.path, phase: null }
-  const open = (path: string): void => go({ screen: 'bench', take: path, phase: null })
+        ? { screen: 'bench', take: null, stage: at.stage.id }
+        : { screen: 'bench', take: at.take.path, stage: null }
+  const open = (path: string): void => go({ screen: 'bench', take: path, stage: null })
   return (
     <MarkContext value={m}>
       <div className="sr" data-screen={route.screen}>
@@ -56,12 +56,12 @@ function Screens({ x, route, go }: { x: ExperimentView; route: Route; go: (r: Ro
           />
         ) : route.screen === 'bench' ? (
           at === null ? (
-            <p className="sr-message">No phases yet: experiment.yaml lists them.</p>
+            <p className="sr-message">No stages yet: experiment.yaml lists them.</p>
           ) : (
-            <Bench x={x} phase={at.phase} take={at.take} exhibit={route.exhibit} />
+            <Bench x={x} stage={at.stage} take={at.take} exhibit={route.exhibit} />
           )
         ) : (
-          <Board x={x} tab={route.tab ?? 'phases'} go={go} />
+          <Board x={x} tab={route.tab ?? 'stages'} go={go} />
         )}
       </div>
     </MarkContext>

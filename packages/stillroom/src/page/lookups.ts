@@ -1,22 +1,22 @@
 import type { Terms } from '@tiniestfox/kit/glossary'
-import type { ExhibitFile, ExperimentView, PhaseView, Run, TakeView } from '../experiment/model.ts'
+import type { ExhibitFile, ExperimentView, StageView, Run, TakeView } from '../experiment/model.ts'
 
 /* What the screens ask of an experiment, answered once for all three. */
 
-export const allTakes = (x: ExperimentView): TakeView[] => x.phases.flatMap((p) => p.takes)
+export const allTakes = (x: ExperimentView): TakeView[] => x.stages.flatMap((p) => p.takes)
 
 export const takeAt = (x: ExperimentView, path: string): TakeView | undefined =>
   allTakes(x).find((t) => t.path === path)
 
-/** The phase's place, from 1, as the board numbers its columns. */
-export const phaseNo = (x: ExperimentView, phase: string): number =>
-  x.phases.findIndex((p) => p.id === phase) + 1
+/** The stage's place, from 1, as the board numbers its columns. */
+export const stageNo = (x: ExperimentView, stage: string): number =>
+  x.stages.findIndex((p) => p.id === stage) + 1
 
-export const keptOf = (p: PhaseView): TakeView | undefined => p.takes.find((t) => t.id === p.kept)
+export const keptOf = (p: StageView): TakeView | undefined => p.takes.find((t) => t.id === p.kept)
 
 /** What the bench opens on: the newest kept take that filed something, else the newest take. */
 export function defaultTake(x: ExperimentView): TakeView | undefined {
-  const keptTakes = x.phases.map(keptOf).filter((t): t is TakeView => t !== undefined)
+  const keptTakes = x.stages.map(keptOf).filter((t): t is TakeView => t !== undefined)
   return keptTakes.findLast((t) => t.exhibits.length > 0) ?? keptTakes.at(-1) ?? allTakes(x).at(-1)
 }
 

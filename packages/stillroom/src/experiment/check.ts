@@ -30,8 +30,8 @@ import { CALL_LOG_COLUMNS, callLineProblem, exhibitOf, readPipeline } from './pi
 export function checkExperiment(dir: string, name: string): Loaded {
   const loaded = loadExperiment(dir, name)
   const more: Diagnostic[] = []
-  for (const take of loaded.view.phases.flatMap((p) => p.takes)) {
-    const exhibitsDir = path.join(dir, take.phase, take.id, FILES.exhibits)
+  for (const take of loaded.view.stages.flatMap((p) => p.takes)) {
+    const exhibitsDir = path.join(dir, take.stage, take.id, FILES.exhibits)
     const where = `${name}/${take.path}/${FILES.lenses}`
     for (const [exhibit, lenses] of Object.entries(take.lenses)) {
       const file = take.exhibits.find((e) => e.name === exhibit)
@@ -54,7 +54,7 @@ export function checkExperiment(dir: string, name: string): Loaded {
         dir,
         name,
         take,
-        loaded.view.phases.flatMap((p) => p.takes),
+        loaded.view.stages.flatMap((p) => p.takes),
       ),
     )
     more.push(...staleNotes(dir, name, take))
@@ -69,7 +69,7 @@ function tableAt(
   exhibit: string,
 ): { file: ExhibitFile; full: string } | null {
   const file = take.exhibits.find((e) => e.name === exhibit)
-  const full = pathIn(path.join(dir, take.phase, take.id, FILES.exhibits), exhibit)
+  const full = pathIn(path.join(dir, take.stage, take.id, FILES.exhibits), exhibit)
   return file === undefined || full === null ? null : { file, full }
 }
 
@@ -190,7 +190,7 @@ function joinedProblems(
  * says exactly when its lines moved; a note has no hash, so the files' times are all there is.
  */
 function staleNotes(dir: string, name: string, take: TakeView): Diagnostic[] {
-  const takeDir = path.join(dir, take.phase, take.id)
+  const takeDir = path.join(dir, take.stage, take.id)
   const filed = path.join(takeDir, FILES.files)
   if (!fs.existsSync(filed)) return []
   const written = fs.statSync(filed).mtimeMs
@@ -211,7 +211,7 @@ function staleNotes(dir: string, name: string, take: TakeView): Diagnostic[] {
 /** A column `files.yaml` describes that its exhibit does not have. */
 function describedColumns(dir: string, name: string, take: TakeView): Diagnostic[] {
   const where = `${name}/${take.path}/${FILES.files}`
-  const exhibitsDir = path.join(dir, take.phase, take.id, FILES.exhibits)
+  const exhibitsDir = path.join(dir, take.stage, take.id, FILES.exhibits)
   return take.exhibits.flatMap((file): Diagnostic[] => {
     const full = pathIn(exhibitsDir, file.name)
     const described = Object.keys(file.columns)
@@ -249,7 +249,7 @@ const NAMED_LINES = 3
 
 /** Lines of a recorded call log that are not calls, so its blocks would count them wrong. */
 function recordedProblems(dir: string, name: string, take: TakeView): Diagnostic[] {
-  const takeDir = path.join(dir, take.phase, take.id)
+  const takeDir = path.join(dir, take.stage, take.id)
   const steps = readPipeline(takeDir)?.pipeline?.steps ?? []
   return steps.flatMap((step): Diagnostic[] => {
     if (step.kind !== 'script' || step.recorded !== true) return []
