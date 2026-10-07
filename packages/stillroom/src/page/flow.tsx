@@ -2,23 +2,16 @@ import { hopKey } from '@tiniestfox/kit/flow/graph'
 import type { MapLayout, Wire } from '@tiniestfox/kit/flow/layout'
 import { ChipStrip } from '@tiniestfox/kit/ui/chips'
 import { FlowStations, FlowWires, type WireLook } from '@tiniestfox/kit/ui/flow'
-import {
-  Fragment,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react'
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { FlowFact, FlowHop, FlowPath, FlowStep } from '../experiment/model.ts'
 import {
   endsOf,
   graphOf,
   labelled,
-  layoutAcross,
+  layoutRows,
   lightPath,
   MAP,
-  zoomOf,
+  stationWidth,
   type Box,
   type Lit,
 } from './flowmap.ts'
@@ -27,10 +20,10 @@ import { Inline } from './marks.tsx'
 import { Coloured, n } from './parts.tsx'
 
 /*
- * A flow card: a straight row of steps when it has no hops, and a map otherwise, as the
- * flow-map round settled it (`.atelier/2026-10/stillroom-flow-map/2026-10-05-final/`). The
- * map's layout is `flowmap.ts`'s; this draws it, measures what it holds, and fits it to the
- * card.
+ * A flow card: its steps as stations in rows that wrap, as the flow-wrap round settled it
+ * (`.atelier/2026-10/stillroom-flow-wrap/2026-10-07-final/`), with the flow-map round's
+ * stations, labels and lighting (`.atelier/2026-10/stillroom-flow-map/2026-10-05-final/`). The
+ * layout is `flowmap.ts`'s; this draws it, and measures what it holds at the card's width.
  */
 
 /** One row as a line of coloured JSON, the way the row drawer colours a nested value. */
@@ -51,63 +44,6 @@ function Facts({ facts }: { facts: readonly FlowFact[] }) {
         </Fragment>
       ))}
     </dl>
-  )
-}
-
-/**
- * The method as walkdown's Rail simplified, laid across one grid: a column for each step and
- * a row for each part, so every part lines up across the steps and every example row's box
- * is one height. A rule runs from each number to the next.
- */
-function Row({ steps }: { steps: readonly FlowStep[] }) {
-  const parts = ['marker', 'name', 'title', 'line', 'count', 'facts', 'source', 'example'] as const
-  const at = (i: number, part: (typeof parts)[number]) => ({
-    gridColumn: i + 1,
-    gridRow: parts.indexOf(part) + 1,
-  })
-  return (
-    <div
-      className="sr-flow"
-      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
-    >
-      {steps.map((s, i) => {
-        const last = i === steps.length - 1
-        return (
-          <Fragment key={i}>
-            <div className="sr-flowmarker" style={at(i, 'marker')} data-end={last ? '' : undefined}>
-              <span className="sr-mono">{i + 1}</span>
-              {last ? null : <span className="sr-flowwire" />}
-            </div>
-            <div className="sr-flowcell sr-mono sr-muted" style={at(i, 'name')}>
-              {s.name}
-            </div>
-            <div className="sr-flowcell sr-flowtitle" style={at(i, 'title')}>
-              <Inline text={s.title} />
-            </div>
-            <div className="sr-flowcell sr-muted sr-small" style={at(i, 'line')}>
-              {s.line === null ? null : <Inline text={s.line} />}
-            </div>
-            <div className="sr-flowcell sr-flowcount" style={at(i, 'count')}>
-              {s.count === null ? null : (
-                <>
-                  <b className="sr-mono">{n(s.count.n)}</b>
-                  <span className="sr-small sr-muted">{s.count.says}</span>
-                </>
-              )}
-            </div>
-            <div className="sr-flowcell" style={at(i, 'facts')}>
-              <Facts facts={s.facts} />
-            </div>
-            <div className="sr-flowcell sr-mono sr-flowsource" style={at(i, 'source')}>
-              {s.error ?? (s.example === null ? null : `one row · ${s.example.source}`)}
-            </div>
-            <div className="sr-flowcell sr-flowrow" style={at(i, 'example')}>
-              <RowLine row={s.example} />
-            </div>
-          </Fragment>
-        )
-      })}
-    </div>
   )
 }
 
@@ -177,10 +113,11 @@ interface Measured {
 
 /**
  * Every station and label drawn once off screen at the size it draws on the map, so the
- * layout is given what each really takes. Measured again once the faces load, since a
- * fallback face sets text to another width.
+ * layout is given what each really takes: a station at the width its row gives it, which sets
+ * its height. Measured again once the faces load, since a fallback face sets text to another
+ * width.
  */
-function useMeasured(steps: readonly FlowStep[], hops: readonly FlowHop[]) {
+function useMeasured(steps: readonly FlowStep[], hops: readonly FlowHop[], width: number) {
   const ref = useRef<HTMLDivElement>(null)
   const [measured, setMeasured] = useState<Measured | null>(null)
   useLayoutEffect(() => {
@@ -201,11 +138,11 @@ function useMeasured(steps: readonly FlowStep[], hops: readonly FlowHop[]) {
     return () => {
       live = false
     }
-  }, [steps, hops])
+  }, [steps, hops, width])
   const probe = (
     <div ref={ref} className="sr-flowprobe" aria-hidden="true">
       {steps.map((s) => (
-        <div key={s.name} data-step={s.name} className="sr-station" style={{ width: MAP.station }}>
+        <div key={s.name} data-step={s.name} className="sr-station" style={{ width }}>
           <Station s={s} n={1} end={false} />
         </div>
       ))}
@@ -235,32 +172,6 @@ function useWidth() {
     return () => ro.disconnect()
   }, [])
   return { ref, w }
-}
-
-/** The window panned by a drag, as walkdown's map is. */
-function useDrag(ref: { readonly current: HTMLDivElement | null }) {
-  const [on, setOn] = useState(false)
-  const down = (e: ReactPointerEvent) => {
-    const el = ref.current
-    if (el === null || e.button !== 0) return
-    const x0 = e.clientX
-    const y0 = e.clientY
-    const left = el.scrollLeft
-    const top = el.scrollTop
-    setOn(true)
-    const move = (m: PointerEvent) => {
-      el.scrollLeft = left - (m.clientX - x0)
-      el.scrollTop = top - (m.clientY - y0)
-    }
-    const up = () => {
-      setOn(false)
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-  }
-  return { on, down }
 }
 
 /** How a wire is drawn: every one plain with no path lit, else ink on it and faded off it. */
@@ -307,7 +218,7 @@ function Labels({
   })
 }
 
-/** The map at full size: its wires, their labels, and a station at each step. */
+/** The map: its wires, their labels, and a station at each step. */
 function Plane({
   map,
   hops,
@@ -315,7 +226,6 @@ function Plane({
   order,
   lit,
   ends,
-  heights,
 }: {
   map: MapLayout
   hops: ReadonlyMap<string, FlowHop>
@@ -323,7 +233,6 @@ function Plane({
   order: readonly string[]
   lit: Lit | null
   ends: ReadonlySet<string>
-  heights: ReadonlyMap<string, number> | null
 }) {
   const look = lookOf(lit)
   return (
@@ -338,17 +247,12 @@ function Plane({
         {(s) => {
           const step = steps.get(s.id)
           if (step === undefined) return null
-          const own = heights?.get(s.id) ?? s.h
           const on = lit === null || lit.steps.has(s.id)
           return (
             <div
               className="sr-station"
               data-lit={lit !== null && on ? '' : undefined}
-              style={{
-                marginTop: (s.h - own) / 2,
-                height: own,
-                opacity: on ? 1 : MAP.fade,
-              }}
+              style={{ height: s.h, opacity: on ? 1 : MAP.fade }}
             >
               <Station s={step} n={order.indexOf(s.id) + 1} end={ends.has(s.id)} />
             </div>
@@ -359,7 +263,11 @@ function Plane({
   )
 }
 
-function FlowMap({
+/**
+ * A flow card's body: its steps in rows across the card, a flow with no hops joined in the
+ * order written. The card grows to hold every row.
+ */
+export function Flow({
   steps,
   hops,
   paths,
@@ -370,38 +278,25 @@ function FlowMap({
 }) {
   const [chosen, setChosen] = useState('all')
   const graph = useMemo(() => graphOf(steps, hops), [steps, hops])
-  const { measured, probe } = useMeasured(steps, hops)
   const win = useWidth()
-  const drag = useDrag(win.ref)
+  const width = stationWidth(graph, win.w)
+  const { measured, probe } = useMeasured(steps, hops, width)
   const map = useMemo(
     () =>
-      measured === null
+      measured === null || win.w === 0
         ? null
-        : layoutAcross(
+        : layoutRows(
             graph,
+            win.w,
             (id) => measured.stations.get(id) ?? 0,
             (key) => measured.labels.get(key) ?? { w: 0, h: 0 },
           ),
-    [graph, measured],
+    [graph, measured, win.w],
   )
   const byName = useMemo(() => new Map(steps.map((s) => [s.name, s])), [steps])
   const byKey = useMemo(() => new Map(hops.map((h) => [hopKey(h.from, h.to), h])), [hops])
   const ends = useMemo(() => endsOf(graph), [graph])
   const lit = lightPath(graph, paths.find((p) => p.name === chosen) ?? null)
-  const drawn = { lit, ends, heights: measured?.stations ?? null }
-  const zoom = map === null ? 1 : zoomOf(map.w, win.w)
-  const hidden = map !== null && (map.w * zoom > win.w + 1 || map.h * zoom > MAP.maxH)
-
-  // A map taller than its window opens with the first step centred, not at its empty top.
-  const opened = useRef(false)
-  useLayoutEffect(() => {
-    const el = win.ref.current
-    if (el === null || map === null || win.w === 0 || opened.current) return
-    opened.current = true
-    const first = map.stations.find((s) => s.id === graph.order[0])
-    if (first === undefined) return
-    el.scrollTop = Math.max(0, (first.y + first.h / 2) * zoom - el.clientHeight / 2)
-  }, [map, zoom, graph, win.ref, win.w])
 
   return (
     <div className="sr-flowmap">
@@ -417,45 +312,20 @@ function FlowMap({
           onSelect={setChosen}
         />
       )}
-      <div
-        ref={win.ref}
-        className="sr-flowwin"
-        style={{ maxHeight: MAP.maxH }}
-        data-grabbing={drag.on ? '' : undefined}
-        onPointerDown={drag.down}
-      >
+      <div ref={win.ref} className="sr-flowwin">
         {map === null ? null : (
-          <div style={{ width: map.w * zoom, height: map.h * zoom, position: 'relative' }}>
-            <div
-              className="sr-flowplane"
-              style={{ width: map.w, height: map.h, transform: `scale(${zoom})` }}
-            >
-              <Plane map={map} hops={byKey} steps={byName} order={graph.order} {...drawn} />
-            </div>
+          <div className="sr-flowplane" style={{ width: map.w, height: map.h }}>
+            <Plane
+              map={map}
+              hops={byKey}
+              steps={byName}
+              order={graph.order}
+              lit={lit}
+              ends={ends}
+            />
           </div>
         )}
       </div>
-      <div className="sr-flowfoot">
-        <span>{Math.round(zoom * 100)}%</span>
-        <span>{hidden ? 'drag or scroll to see the rest →' : ''}</span>
-      </div>
     </div>
-  )
-}
-
-/** A flow card's body: the map when it has hops, the straight row when it has none. */
-export function Flow({
-  steps,
-  hops,
-  paths,
-}: {
-  steps: readonly FlowStep[]
-  hops: readonly FlowHop[]
-  paths: readonly FlowPath[]
-}) {
-  return hops.length === 0 ? (
-    <Row steps={steps} />
-  ) : (
-    <FlowMap steps={steps} hops={hops} paths={paths} />
   )
 }

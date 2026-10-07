@@ -741,7 +741,7 @@ export type CardView = {
   | {
       readonly kind: 'flow'
       readonly steps: readonly FlowStep[]
-      /** Empty for a straight row of steps; forks and joins otherwise, which never loop. */
+      /** Empty for steps joined in the order written; forks and joins otherwise, which never loop. */
       readonly hops: readonly FlowHop[]
       readonly paths: readonly FlowPath[]
     }
