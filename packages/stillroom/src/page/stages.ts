@@ -246,3 +246,36 @@ export function benchOf(
   const first = x.stages.at(0)
   return first === undefined ? null : { stage: first, take: null }
 }
+
+/**
+ * How the index draws a stage as one segment of its strip. Kept wins over everything newer,
+ * because the strip says how far the experiment has got, not what is running in it; a run
+ * still going comes before a failed one, because it may yet be what the stage keeps.
+ */
+export type SegmentTone = 'kept' | 'running' | 'failed' | 'takes' | 'unrun'
+
+export interface Segment {
+  readonly p: StageView
+  readonly tone: SegmentTone
+  /** The stage being worked: bold on the strip, and at most one per experiment. */
+  readonly current: boolean
+}
+
+function segmentTone(p: StageView): SegmentTone {
+  if (p.kept !== null) return 'kept'
+  if (p.takes.some((t) => t.runs.some((r) => r.finished === null))) return 'running'
+  const last = p.takes.at(-1)?.runs.at(-1)
+  if (last !== undefined && last.exit !== null && last.exit !== 0) return 'failed'
+  return p.takes.length > 0 ? 'takes' : 'unrun'
+}
+
+/**
+ * An experiment's stages as the index's strip draws them. The current stage is the first with
+ * takes and nothing kept, else the first not started; a finished experiment has none.
+ */
+export function stripOf(x: ExperimentView): Segment[] {
+  const tones = x.stages.map(segmentTone)
+  const worked = tones.findIndex((t) => t !== 'kept' && t !== 'unrun')
+  const current = worked === -1 ? tones.indexOf('unrun') : worked
+  return x.stages.map((p, i) => ({ p, tone: tones[i] ?? 'unrun', current: i === current }))
+}

@@ -2,46 +2,42 @@ import { messageOf } from '@tiniestfox/kit/errors'
 import { useEffect, useState } from 'react'
 import type { ExperimentView } from '../experiment/model.ts'
 import { getExperiments } from './api.ts'
-import { Dot, firstParagraph } from './board.tsx'
-import { allTakes } from './lookups.ts'
-import { Inline } from './marks.tsx'
-import { lastTake, stagesOf } from './stages.ts'
+import { recentFirst } from './lookups.ts'
+import { stripOf } from './stages.ts'
 
 /*
- * The index `open` serves when it is given no name: one ruled row per experiment, drawn as the
- * Board draws a stage, each opening that experiment's page under `<name>/`. Read once when the
- * page loads, like an experiment; a reload lists one created since.
+ * The index `open` serves when it is given no name: one ruled row per experiment, most recent
+ * activity first, each opening that experiment's page under `<name>/`. A row is its folder
+ * name over its title, and a strip with one segment per stage saying how far it has got; the
+ * index round (`.atelier/2026-10/stillroom-index/2026-10-07-final/`) dropped the aim, the
+ * time and the problem count from it. Read once when the page loads, like an experiment; a
+ * reload lists one created since.
  */
 
-/** The aim's first paragraph, as the Board states it, or the request when there is no aim. */
-const lineOf = (x: ExperimentView): string | null => {
-  const text = firstParagraph(x.aim ?? x.asked ?? '')
-  return text === '' ? null : text
+function Strip({ x }: { x: ExperimentView }) {
+  const strip = stripOf(x)
+  if (strip.length === 0) return <span className="sr-muted sr-stripnone">No stages yet</span>
+  return (
+    <span className="sr-strip">
+      {strip.map((s) => (
+        <span key={s.p.id} className="sr-stripstage" data-current={s.current}>
+          <span className="sr-stripbar" data-tone={s.tone} />
+          <span className="sr-mono">{s.p.id}</span>
+        </span>
+      ))}
+    </span>
+  )
 }
 
 function Row({ x }: { x: ExperimentView }) {
-  const stages = stagesOf(x)
-  const done = stages.filter((s) => s.kept !== null).length
-  const line = lineOf(x)
   return (
     <li>
       <a className="sr-row sr-experimentrow" href={`${encodeURIComponent(x.name)}/`}>
-        <span className="sr-mono sr-muted">{x.name}</span>
-        <span className="sr-rowtitle">{x.title}</span>
-        <span className="sr-dotcell">
-          <Dot tone={stages.length > 0 && done === stages.length ? 'kept' : 'unrun'} />
+        <span className="sr-experimentname">
+          <span className="sr-mono sr-muted">{x.name}</span>
+          <span className="sr-rowtitle">{x.title}</span>
         </span>
-        <span className="sr-stateline">
-          <span data-quiet={line === null}>
-            {line === null ? 'No aim.md yet.' : <Inline text={line} />}
-          </span>
-        </span>
-        <span className="sr-rowmeta sr-muted">
-          <span>{lastTake(allTakes(x)) ?? '—'}</span>
-          <span>
-            {done} of {stages.length} {stages.length === 1 ? 'stage' : 'stages'} done
-          </span>
-        </span>
+        <Strip x={x} />
       </a>
     </li>
   )
@@ -68,7 +64,7 @@ export function Index() {
           <p className="sr-muted">No experiments yet: each is a folder under .experiments/.</p>
         ) : (
           <ol className="sr-rows">
-            {all.map((x) => (
+            {recentFirst(all).map((x) => (
               <Row key={x.name} x={x} />
             ))}
           </ol>

@@ -52,7 +52,9 @@ in rows that wrap as the flow-wrap round settled (`.atelier/2026-10/stillroom-fl
 as a row of tabs, and every Bench tab row nested in the one above it, is the tab-nesting round's
 (`.atelier/2026-10/stillroom-tab-nesting/2026-10-05-final/`). A stage's folder name as a tag on its
 Bench tab, tab tip, Board row and findings card is the stage-name round's
-(`.atelier/2026-10/stillroom-stage-name/2026-10-07-final/`). Tabs,
+(`.atelier/2026-10/stillroom-stage-name/2026-10-07-final/`). The index of every experiment, a
+row of name, title and a strip of its stages, is the index round's
+(`.atelier/2026-10/stillroom-index/2026-10-07-final/`). Tabs,
 chips, the caption, tooltips, the code view and field, pill and tag are the kit's controls
 (`ui/controls.css`), placed by their custom properties and never restyled.
 A colour or face comes from the kit through `config.ts`; `page.css` reads `--tf-*` and
