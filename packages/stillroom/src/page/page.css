@@ -139,6 +139,11 @@ body {
   padding-left: 24px;
   flex: 0 0 auto;
 }
+/* Back to the index, when one is served above the experiment. */
+a.sr-brand {
+  color: inherit;
+  text-decoration: none;
+}
 .sr-over {
   font-family: var(--tf-font-mono);
   font-size: 10px;
@@ -355,6 +360,9 @@ body {
 }
 .sr-stagerow {
   grid-template-columns: 24px minmax(0, 20rem) 14px minmax(0, 1fr) auto;
+}
+.sr-experimentrow {
+  grid-template-columns: minmax(0, 10rem) minmax(0, 20rem) 14px minmax(0, 1fr) auto;
 }
 .sr-stagerow > .sr-mono {
   font-size: 12px;

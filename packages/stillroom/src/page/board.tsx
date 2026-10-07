@@ -47,7 +47,7 @@ export function Status({
 }
 
 /** Only the aim's first paragraph: the Board states the aim, it does not hold all of it. */
-const firstParagraph = (aim: string): string => (aim.trim().split(/\n\s*\n/)[0] ?? '').trim()
+export const firstParagraph = (aim: string): string => (aim.trim().split(/\n\s*\n/)[0] ?? '').trim()
 
 /** One ruled row per stage, opening it on the Bench. */
 function StageRows({ stages }: { stages: readonly StageState[] }) {

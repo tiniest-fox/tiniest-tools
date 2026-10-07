@@ -27,7 +27,17 @@ function useRoute(): [Route, (r: Route) => void] {
   return [route, (r) => void (window.location.hash = hrefOf(r))]
 }
 
-function Screens({ x, route, go }: { x: ExperimentView; route: Route; go: (r: Route) => void }) {
+function Screens({
+  x,
+  route,
+  go,
+  indexed,
+}: {
+  x: ExperimentView
+  route: Route
+  go: (r: Route) => void
+  indexed: boolean
+}) {
   const terms = useMemo(() => termsOf(x.glossary), [x])
   const m: Marking = {
     terms,
@@ -45,7 +55,7 @@ function Screens({ x, route, go }: { x: ExperimentView; route: Route; go: (r: Ro
   return (
     <MarkContext value={m}>
       <div className="sr" data-screen={route.screen}>
-        <Header x={x} route={route} bench={bench} go={go} />
+        <Header x={x} route={route} bench={bench} go={go} indexed={indexed} />
         {route.screen === 'glossary' ? (
           <Glossary
             x={x}
@@ -68,7 +78,8 @@ function Screens({ x, route, go }: { x: ExperimentView; route: Route; go: (r: Ro
   )
 }
 
-export function App() {
+/** `indexed`: served under the index of every experiment, which the header goes back to. */
+export function App({ indexed }: { indexed: boolean }) {
   const [x, setX] = useState<ExperimentPage | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [route, go] = useRoute()
@@ -88,7 +99,7 @@ export function App() {
   if (x === null) return <p className="sr-message">…</p>
   return (
     <Fences runs={x.fences}>
-      <Screens x={x} route={route} go={go} />
+      <Screens x={x} route={route} go={go} indexed={indexed} />
     </Fences>
   )
 }

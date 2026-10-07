@@ -13,7 +13,8 @@ folder the agent keeps, `.experiments/<name>/`, and one read-only page over it.
   other takes' outputs, runs rows in parallel, sends API calls from a request file and caches
   their responses, keeps failed rows as error rows, re-runs only
   the steps whose code or inputs changed, and keeps every output with the run that made it.
-- **The person** runs `stillroom open <name>` and reads the Board (every stage, one row
+- **The person** runs `stillroom open <name>`, or `stillroom open` for an index of every
+  experiment, and reads the Board (every stage, one row
   each, opening a page that lists its takes, and the experiment's Results: the answer, the
   final list, its scores against the gold set, the method and each stage's findings), the
   Bench (a stage's takes compared as a band of cards, each drawing its measure by what kind of
@@ -32,6 +33,7 @@ stillroom take mite/score/take-1
 stillroom run mite/score/take-1      # runs .experiments/mite/score/take-1/pipeline.yaml
 stillroom check mite
 stillroom open mite
+stillroom open                       # every experiment, under one index
 ```
 
 `stillroom init` installs the skill that teaches an agent the format and the rules, and the

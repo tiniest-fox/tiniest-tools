@@ -21,22 +21,32 @@ export function Header({
   route,
   bench,
   go,
+  indexed,
 }: {
   x: ExperimentView
   route: Route
   /** Where the Bench cell goes: the Bench as it is open, or as it would open. */
   bench: Route
   go: (r: Route) => void
+  /** Served under the index of every experiment: the brand cell goes back to it. */
+  indexed: boolean
 }) {
   const current = route.screen
   const to = (screen: (typeof TABS)[number]['screen']): Route =>
     screen === 'board' ? { screen } : screen === 'bench' ? bench : { screen, term: null }
   return (
     <header className="sr-head">
-      <div className="sr-cell sr-brand">
-        <span className="sr-over">stillroom</span>
-        <b className="sr-cellname">{x.name}</b>
-      </div>
+      {indexed ? (
+        <a className="sr-cell sr-brand" href="../" title="Every experiment">
+          <span className="sr-over">stillroom</span>
+          <b className="sr-cellname">{x.name}</b>
+        </a>
+      ) : (
+        <div className="sr-cell sr-brand">
+          <span className="sr-over">stillroom</span>
+          <b className="sr-cellname">{x.name}</b>
+        </div>
+      )}
       <nav className="sr-nav" role="tablist">
         {TABS.map((t) => (
           <button

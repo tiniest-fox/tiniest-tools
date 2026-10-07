@@ -62,7 +62,12 @@ export const STILLROOM: Tool = {
             'serve the read-only page in the foreground, on a port the experiment keeps from one open to the next, reading the folder on every request. Ctrl-C stops it',
           ],
         },
-        { usage: 'open', says: ['list the experiments'] },
+        {
+          usage: 'open [--port <n>]',
+          says: [
+            "serve every experiment from one port instead: an index at / that lists them, and each experiment's page under /<name>/. Reads the folders on every request, so an experiment created since shows on a reload",
+          ],
+        },
       ],
     },
     init: {
