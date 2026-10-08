@@ -293,10 +293,10 @@ looser form, so list each inflection the prose uses (`envelope`, `envelopes`). `
 refuses a word two terms claim and warns about a term the prose never uses. Define the
 words of this change, not the codebase's everyday ones.
 
-Put a record at `walkdowns/YYYY-MM-DD/<id>/`, dated by the merge, or by the day it is
-written for a record before its merge or a snapshot, unless the person or your other
-instructions say otherwise. The folder's name is the central claim's id, so the date
-stays out of it.
+Put a record at `.walkdowns/YYYY-MM-DD/<id>/` at the repository root, dated by the merge,
+or by the day it is written for a record before its merge or a snapshot, unless the person
+or your other instructions say otherwise. The folder's name is the central claim's id, so
+the date stays out of it.
 
 Give the record a `slug`, lowercase words joined by `-`: the header strip draws it, and
 `publish` puts the page at `<repository>/<slug>.html`. Keep it when the record changes,
