@@ -861,6 +861,29 @@ page never has one.
 - **On a phone** the strip spans the width, the status takes a second head line, and each
   row puts the level and `file:line` on one line with the message wrapping under them.
 
+## The index
+
+Settled in the index round
+(`.atelier/2026-10/walkdown-index/2026-10-08-final/ledger.tsx`). It is what `walkdown serve`
+draws over a folder of records: a table of contents, so a whole folder fits on a screen
+and a record is found by name. A record's `line` is not shown, and neither is its change
+kind.
+
+- **Masthead:** the coral brand square, `WALKDOWN` in mono `text-label`, the served folder
+  muted in mono `text-tag`, and at the right `n records · m failing`, the failing count in
+  `removed`. A `rule` hairline under it.
+- **Groups:** one per date folder, newest first, headed in muted mono `text-label` and ruled
+  in `rule-strong`. A folder with no date level is one group headed `UNDATED`.
+- **Rows:** one `rule`-ruled row per record, the whole row its link, `raised` under the
+  pointer. The title in `text-small` on one line, cut with …, then the record's path muted
+  in mono `text-tag`, then the mark column, then a muted chevron that turns ink under the
+  pointer.
+- **Failing:** `FAILING` in `removed` mono `text-label`, then `n error(s)` muted in mono
+  `text-tag`. The row gets no bar or tint. A passing row leaves the mark column empty, so
+  the paths line up.
+- **On a phone** a row is two lines: the path and the mark over the title, which wraps to
+  two lines and is then cut with ….
+
 ## Ruled out
 
 | what | why |
@@ -889,6 +912,9 @@ page never has one.
 
 - **Each component's final form:** diff and hops. Each is dialled
   in by its own round before the renderer is built against it.
+- **The index, past what its round drew.** A folder with no records draws one muted line
+  under the masthead, and the index is drawn once per load rather than following the
+  records' rebuilds; neither was drawn in a round.
 - **Dark mode.** The dark tokens exist and clear 4.5:1, but nobody has looked at them.
 - **Terms and the files page, past what the orientation round drew.** Marks inside the
   page's own markdown, tables, the header and payloads; the card over a word low in the

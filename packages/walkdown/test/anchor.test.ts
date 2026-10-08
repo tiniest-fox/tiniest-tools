@@ -190,7 +190,7 @@ describe('a diff record', () => {
   it('written before its pull request checks and builds, its own files outside its diff', () => {
     const { repo, commit } = fixtureRepo()
     // The record is committed after `head`, as it is when it ships inside its own PR.
-    const folder = writeRecord(path.join(repo, 'walkdowns'), {
+    const folder = writeRecord(path.join(repo, '.walkdowns'), {
       ...minimalRecord(commit),
       prs: [],
     })
@@ -201,7 +201,7 @@ describe('a diff record', () => {
     const out = path.join(tmpDir('pre-pr'), 'page.html')
     const embedded = quietly(() => buildPage({ record: folder, repo, out }))
     assert.ok(embedded.files !== undefined)
-    assert.ok(!embedded.files.some((f) => f.startsWith('walkdowns/')), embedded.files.join(', '))
+    assert.ok(!embedded.files.some((f) => f.startsWith('.walkdowns/')), embedded.files.join(', '))
     assert.ok(fs.existsSync(out))
   })
 

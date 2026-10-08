@@ -1,9 +1,18 @@
 import { gate } from '@tiniestfox/kit/ui/gate'
 import { isSealed } from '@tiniestfox/kit/ui/sealed'
 import { createRoot } from 'react-dom/client'
-import { EMBED_ID, EMBED_LIVE, EMBED_SEALED, type Embedded, readEmbedded } from '../record/embed.ts'
+import {
+  EMBED_ID,
+  EMBED_INDEX,
+  EMBED_LIVE,
+  EMBED_SEALED,
+  type Embedded,
+  readEmbedded,
+} from '../record/embed.ts'
+import { readListing } from '../record/listing.ts'
 import { EmbeddedPage, LivePage } from './live.tsx'
 import { MARK } from './mark.ts'
+import { RecordsPage } from './records.tsx'
 
 /*
  * The built page's entry: read the record and hunks `build` embedded, build the view
@@ -15,7 +24,8 @@ import { MARK } from './mark.ts'
  * followed to a sealed page lands on its claim once it is unlocked.
  *
  * A page `walkdown serve` serves is marked live, and follows the server's rebuilds
- * (`live.tsx`). A built page carries that code and never runs it.
+ * (`live.tsx`). A built page carries that code and never runs it. The index `serve` serves
+ * over a folder of records is marked as one, and holds a listing rather than a record.
  */
 
 const NOT_A_RECORD = 'the record embedded in this page is not one this page reads'
@@ -46,6 +56,16 @@ function start(): void {
         mount(root, embedded)
       },
     })
+    return
+  }
+
+  if (element.hasAttribute(EMBED_INDEX)) {
+    const listing = readListing(raw)
+    if (listing === null) {
+      root.textContent = 'walkdown: the listing embedded in this page is not one this page reads.'
+      return
+    }
+    createRoot(root).render(<RecordsPage listing={listing} />)
     return
   }
 
