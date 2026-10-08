@@ -51,7 +51,7 @@ below are what it derives today; a derived one moves when the kit or the config 
 | on-coral | `text-on-coral` | `#000000` | `#000000` | text on a coral fill |
 | added | `text-added` | `#116329` | `#56d364` | added diff line |
 | added-bg | `bg-added-bg` | `#e9f7ec` | `#12261a` | behind an added line |
-| removed | `text-removed` | `#a40e26` | `#f47067` | removed diff line |
+| removed | `text-removed` | `#a40e26` | `#f47067` | removed diff line; outside the diff, a failing check's bar and level word |
 | removed-bg | `bg-removed-bg` | `#fdecec` | `#2d1517` | behind a removed line |
 | syntax-keyword | `text-syntax-keyword` | `#cf222e` | `#ff7b72` | keywords in a code block |
 | syntax-string | `text-syntax-string` | `#0a3069` | `#a5d6ff` | strings |
@@ -805,6 +805,36 @@ code text.
 Tinted added and removed lines, old and new line numbers, the file header in mono, and
 folded hunks drawn as rows that open.
 
+## The check strip
+
+Settled in the check-banner round
+(`.atelier/2026-10/check-banner/2026-10-08-final/check-strip.tsx`). It is what
+`walkdown serve` draws while the record fails `check`, or passes it with warnings; a built
+page never has one.
+
+- **Where:** fixed to the bottom of the window inside the claim column, never over the
+  outline. A strip on `ground` with a `rule-strong` hairline on its open edge; the page
+  scrolls under it.
+- **The page under it** draws the last good record unchanged: no dimming, no "last good
+  version" label.
+- **Failing:** a 2px `removed` bar on the left. The head is mono `text-label`
+  `CHECK · n ERRORS` in `removed`, then muted `failing since HH:MM:SS`, then a chevron.
+  Coral is not used.
+- **Warnings only:** the same strip with a `rule-strong` bar, a muted `CHECK · n WARNINGS`
+  and `passing · HH:MM:SS`. A passing record with no warnings has no strip.
+- **Rows:** one ruled row per diagnostic, mono `text-tag`, in `check`'s columns aligned
+  across rows: the level (`error` in `removed`, `warning` muted), `file:line` muted, the
+  message in ink. A diagnostic with no file runs its message across both columns. Plain
+  text, exactly as `check` prints it; nothing links.
+- **A long list** stops at 33vh and scrolls inside the strip under its head. The head is a
+  button that folds the strip to its one line, and one fold serves the failing and the
+  warnings strip.
+- **Never passed:** the strip under an empty column with no outline and one muted line:
+  "No version of this record has passed walkdown check yet. The page draws on the first
+  save that does." The head's status adds `· no good version yet`.
+- **On a phone** the strip spans the width, the status takes a second head line, and each
+  row puts the level and `file:line` on one line with the message wrapping under them.
+
 ## Ruled out
 
 | what | why |
@@ -882,4 +912,8 @@ folded hunks drawn as rows that open.
   requests in a cell with many of them; and the glossary's `used in` ids, the files
   page's tags, the trail and the outline, which keep their own look. Whether the boxes
   are the pills and filled tiles ruled out above is the person's call.
+- **The check strip, past what its round drew.** Dark mode; the strip beside Split's
+  sticky stop bar and other sticky elements on a claim page; the moment it clears on a good
+  save; whether the warnings strip should start folded; and what the page shows when
+  `serve` stops, which now keeps what it last drew with no mark.
 - **Spacing, shadows and breakpoints,** still Tailwind's defaults.
