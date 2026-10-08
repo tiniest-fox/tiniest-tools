@@ -7,6 +7,7 @@ import { init, refreshSkill } from './init.ts'
 import { publish } from './publish.ts'
 import { read } from './read.ts'
 import { reference } from './reference.ts'
+import { serve } from './serve.ts'
 
 export const WALKDOWN: Tool = {
   name: 'walkdown',
@@ -52,6 +53,17 @@ export const WALKDOWN: Tool = {
           usage: 'build <record> --repo <dir> --out <file.html>',
           says: [
             'one self-contained page of the record, opened from disk with no network. Refuses a record check --repo refuses',
+          ],
+        },
+      ],
+    },
+    serve: {
+      run: serve,
+      forms: [
+        {
+          usage: 'serve <record> --repo <dir> [--port <n>]',
+          says: [
+            "serve the page build would write, and draw it again on every save to the record. While the record fails check, the last good page stays drawn with check's errors under it. Runs until stopped; prints its address and opens nothing",
           ],
         },
       ],

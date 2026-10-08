@@ -1,12 +1,9 @@
 import { gate } from '@tiniestfox/kit/ui/gate'
 import { isSealed } from '@tiniestfox/kit/ui/sealed'
 import { createRoot } from 'react-dom/client'
-import { EMBED_ID, EMBED_SEALED, type Embedded, readEmbedded } from '../record/embed.ts'
-import { buildView } from '../view/model.ts'
-import { SyntaxRuns, TextRuns } from './code.tsx'
-import { FenceColour } from './markdown.tsx'
+import { EMBED_ID, EMBED_LIVE, EMBED_SEALED, type Embedded, readEmbedded } from '../record/embed.ts'
+import { EmbeddedPage, LivePage } from './live.tsx'
 import { MARK } from './mark.ts'
-import { WalkdownPage } from './page.tsx'
 
 /*
  * The built page's entry: read the record and hunks `build` embedded, build the view
@@ -16,28 +13,15 @@ import { WalkdownPage } from './page.tsx'
  * A sealed page holds the record's ciphertext instead, and nothing mounts until the kit's
  * gate has opened it: the page routes on its hash as it first renders, so a claim link
  * followed to a sealed page lands on its claim once it is unlocked.
+ *
+ * A page `walkdown serve` serves is marked live, and follows the server's rebuilds
+ * (`live.tsx`). A built page carries that code and never runs it.
  */
 
 const NOT_A_RECORD = 'the record embedded in this page is not one this page reads'
 
 function mount(root: HTMLElement, embedded: Embedded): void {
-  createRoot(root).render(
-    <SyntaxRuns value={embedded.syntax ?? {}}>
-      <TextRuns value={embedded.texts ?? {}}>
-        <FenceColour value={embedded.fences ?? {}}>
-          <WalkdownPage
-            view={buildView(
-              embedded.record,
-              embedded.hunks,
-              embedded.payloads,
-              embedded.files,
-              embedded,
-            )}
-          />
-        </FenceColour>
-      </TextRuns>
-    </SyntaxRuns>,
-  )
+  createRoot(root).render(<EmbeddedPage embedded={embedded} />)
 }
 
 function start(): void {
@@ -62,6 +46,17 @@ function start(): void {
         mount(root, embedded)
       },
     })
+    return
+  }
+
+  if (element.hasAttribute(EMBED_LIVE)) {
+    // `null` until a version of the record has passed `check`.
+    const initial = raw === null ? null : readEmbedded(raw)
+    if (raw !== null && initial === null) {
+      root.textContent = `walkdown: ${NOT_A_RECORD}.`
+      return
+    }
+    createRoot(root).render(<LivePage initial={initial} />)
     return
   }
 

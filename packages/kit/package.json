@@ -14,6 +14,7 @@
     "./data-url": "./src/data-url.ts",
     "./dom": "./src/dom.ts",
     "./errors": "./src/errors.ts",
+    "./listen": "./src/listen.ts",
     "./paths": "./src/paths.ts",
     "./report": "./src/report.ts",
     "./skill": "./src/skill.ts",

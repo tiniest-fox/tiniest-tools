@@ -23,6 +23,12 @@ import type { FenceRuns } from '@tiniestfox/kit/ui/syntax'
 export const EMBED_ID = 'walkdown-record'
 export const EMBED_FORMAT = 'data-walkdown-format'
 export const EMBED_SEALED = 'data-walkdown-sealed'
+/**
+ * The attribute that marks a page `walkdown serve` is serving: its element holds the last
+ * good record, or `null` when none has passed yet, and the page follows the server's events
+ * from there. A built page never carries it, so it never runs the live mode it ships with.
+ */
+export const EMBED_LIVE = 'data-walkdown-live'
 
 /**
  * Syntax colour for each hunk a built page embeds whose language is known, by hunk id: for

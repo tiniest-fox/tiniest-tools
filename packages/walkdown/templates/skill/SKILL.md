@@ -322,6 +322,13 @@ Build the page with `walkdown build <record> --repo <dir> --out <file.html>` and
 person the file to open. `build` refuses a record `check` reports errors for. Take their
 feedback in chat, change the record, check it and build it again.
 
+While you are still writing the record, give the person
+`walkdown serve <record> --repo <dir>` to run in their own terminal, and never run it
+yourself: it runs until stopped, and a server you start outlives your turn. It prints an
+address; the page there draws again on every save, and while the record fails `check` it
+keeps the last good page with `check`'s errors under it. It writes no file, so `build` is
+still how the person gets a page to hand on.
+
 When they want a link instead of a file, `walkdown publish <record> --repo <dir>` puts the
 page on Cloudflare R2 and prints it. The page is sealed: it opens with the full SHA of the
 record's `head`, which anyone who can read the repository can find, so tell the person that and
