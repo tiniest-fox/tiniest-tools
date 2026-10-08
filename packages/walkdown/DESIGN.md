@@ -197,7 +197,8 @@ page before. The words are in `GLOSSARY.md`. From the top:
    Each keeps to `max-w-measure` except a Split flow.
 3. The supporting claims that are not steps of the flow, as claim rows, typed and plain
    together in the order written. On a page with no sections they sit under a mono label,
-   `CLAIMS · n`, or `NOT IN THE FLOW · n` when the body has a flow. On a page with
+   `CLAIMS · n`, `NOT IN THE FLOW · n` when the body has a flow, or `NOT IN THE ATLAS · n`
+   when it has an atlas, whose entries are drawn in it and not again as rows. On a page with
    sections each **section heading** is sans semibold `text-lead`, `mb-3`, with 48px
    above it and no rule, and the rows it heads sit under it in their own ruled list; rows
    before the first heading have none, and there is no label. Sections head rows only,
@@ -245,7 +246,8 @@ context, then a typed claim's kind, its address, a semibold title, its line, its
 evidence, then its preview, then a chevron. Hover sits on `raised`, or a typed row's
 deeper tint. **The lit row** is the leaf a link landed on (a leaf has no page, so its
 address opens the page its row is on): it takes the hover's ground, and a 2px ink bar
-inside its left edge, and the page scrolls it to the middle of the window. It is one component (`ClaimRow`, `src/page/row.tsx`) wherever a
+inside its left edge, and the page scrolls it to the middle of the window. A leaf that is
+an atlas entry has no row: a link that lands on it picks its card in the atlas instead. It is one component (`ClaimRow`, `src/page/row.tsx`) wherever a
 claim is drawn: a page's rows, Rail's steps, a fan's readers and Split's column. Each place
 keeps its own frame around it; map stations are not rows. Settled in the claim-row round
 (`.atelier/2026-09/claim-row/2026-09-26-final/lead-and-strip.tsx`). The chevron is the
@@ -253,7 +255,7 @@ only open affordance, in every place: right for a page, down for a leaf, none fo
 leaf with nothing to show.
 
 **The preview** is the page's figures drawn small, right of the text. The **lead** is
-144×92, the page's most telling figure by rank: flow, walkthrough, sketch, cases, compare,
+144×92, the page's most telling figure by rank: flow, walkthrough, atlas, sketch, cases, compare,
 before-after, shift, code, excerpt, gallery, image, table. The rest follow in the order the page draws them, the claim's
 code last, as 70×46 **tiles** under the lead, 4px apart. Three figures in all; from four,
 a hairline `+n` tile in muted `text-tag` takes the second tile's place. A row whose page
@@ -286,6 +288,9 @@ letters in 7px mono, ink or muted, wherever its box holds them, and none where i
 - **Compare:** the label column on `raised`, the left option's verdicts as bars ending at
   the line and the first option facing it starting from it, a mark a square beside its bar,
   the `removed-bg` tint behind a cell set aside on, and a shared row one bar across both.
+- **Atlas:** the figure's frame with its `raised` header row, a rail of name bars with
+  the first lit, beside the first entry's card: its name, its lines, its attributes and
+  its excerpt's box.
 - **Image:** the image itself, shrunk to fit. **Gallery:** its first shot, drawn as an
   image is.
 
@@ -695,6 +700,27 @@ pointing.
   and each named, with no explanations, or one at a time. Under the figure, mono labels
   lead a line each: `SET ASIDE BECAUSE` in `removed` while one set-aside option faces the
   chosen, `COST` in `tradeoff`. Only the desk was drawn; no round has settled the phone.
+- **`atlas`** (`src/page/atlas.tsx`, from the entries-figure round,
+  `.atelier/2026-10/entries-figure/2026-10-08-final/rail-and-card.tsx`) is some of the
+  claim's supporting claims as entries, inside the measure: a 12rem rail of their names
+  beside one card for the entry picked, in one `rule-strong` frame with a `rule` between.
+  Over the frame, in mono `text-label` capitals, `ATLAS` in ink, then `· n entries` and
+  the heading in muted. Rail and card share a header row on `raised` and the same `px-4`,
+  so they read as one figure: `ENTRIES` and the count over the rail, the picked entry's
+  group and `‹ n / N ›` over the card. The rail lists names in `text-small` under the
+  author's group headings, in muted mono `text-label` capitals, with no line under a name;
+  the picked name is lit as a lit row is, `raised` with a 2px ink bar inside its left
+  edge. The card is the entry stacked, the same at every width: kind and address in muted
+  mono `text-tag`, the title in the serif at `text-lead`, the line in muted, the evidence,
+  each attribute a muted mono label in a 7rem column beside its value in `text-small`
+  (`—` in muted for none), then the first paragraph of the entry's body, its files, its
+  excerpt as a code block, and an `Open` button on a `rule-strong` hairline that opens
+  its page. A leaf draws its whole markdown and has no button. Every card sits in one
+  grid cell with all but the picked one hidden, so the card holds the tallest entry's
+  height and nothing under the figure moves when another is picked. Under `@xl` of figure
+  the rail becomes one scrolling row of mono `text-tag` chips over the card, the picked
+  one ink-filled. A pane beside the figure, attribute columns, a grouped catalogue of
+  cards and two switchable forms were drawn in the round and not picked.
 - **Captions,** and every `how` line, are markdown through `MarkdownView` in muted
   `text-small`, lists included, as a table's cells are. A title draws backtick code only.
 - **Source wraps under itself.** A long line in a `before-after` or an `excerpt` wraps
@@ -906,6 +932,9 @@ page never has one.
   the strip swapping to the next group as paging runs across, dark mode and the real
   typefaces were built with no round drawing them. `walkdown audit` shoots the gallery as
   the page opens it and never opens the full-screen view.
+- **An atlas, past what its round drew.** Dark mode, a group name long enough to crowd
+  the card's `‹ n / N ›`, the thumbnail and the page `Open` reaches from a phone were
+  built with no round drawing them.
 - **Peach links,** revisited only if a chevron alone does not make what opens clear.
 - **Links, past what the link-callout round drew.** Phone and dark mode; an inline
   reference whose cell is left at the end of a line when it wraps; the header's pull

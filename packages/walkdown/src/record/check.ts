@@ -24,6 +24,7 @@ import { placeIn, placeOf } from './source.ts'
 import type { HunkRef } from './walk.ts'
 import {
   annotationSets,
+  atlasClaims,
   everyClaim,
   flowOf,
   hunkRefsOf,
@@ -85,6 +86,7 @@ export function structural(loaded: Loaded): Problem[] {
     problems.push(...textForms(claim, place, at === ''))
     problems.push(...dataTables(claim, place, loaded.data))
     problems.push(...compares(claim, place))
+    problems.push(...atlases(claim, place))
     problems.push(...sections(claim, place))
   }
 
@@ -299,6 +301,7 @@ function annotations(claim: Claim, place: PlaceIn): Problem[] {
   const out: Problem[] = []
   const own = new Set((claim.claims ?? []).map((c) => c.id))
   const inFlow = flowClaims(claim)
+  const entries = new Set(atlasClaims(claim))
   const annotated = new Set<string>()
   for (const set of annotationSets(claim)) {
     for (const [i, annotation] of set.annotations.entries()) {
@@ -320,6 +323,8 @@ function annotations(claim: Claim, place: PlaceIn): Problem[] {
         )
       } else if (inFlow.has(annotation.claim)) {
         out.push(error(at('claim'), `"${annotation.claim}" is already in this claim's flow`))
+      } else if (entries.has(annotation.claim)) {
+        out.push(error(at('claim'), `"${annotation.claim}" is already an entry of an atlas`))
       } else if (annotated.has(annotation.claim)) {
         out.push(error(at('claim'), `"${annotation.claim}" is already an annotation`))
       }
@@ -565,6 +570,114 @@ function compareForm(f: Extract<Figure, { type: 'compare' }>, at: PlaceIn): Prob
   return out
 }
 
+/**
+ * An atlas's entries are this claim's own supporting claims, each drawn once in the body, so
+ * none is also a flow step, an annotation's claim or an entry of this atlas or another. Every
+ * entry names a group or none does, since a rail with headings over some of its names would
+ * read the rest as the last heading's; and a group's entries are written together, so the
+ * rail's headings and the order `‹ n / N ›` steps through are one order. A value names one of
+ * the atlas's attributes, as the card draws only those.
+ */
+function atlases(claim: Claim, place: PlaceIn): Problem[] {
+  const out: Problem[] = []
+  const own = new Set((claim.claims ?? []).map((c) => c.id))
+  const drawn = { flow: flowClaims(claim), annotated: new Set(annotatedClaims(claim)) }
+  const entered = new Set<string>()
+  for (const [b, block] of (claim.body ?? []).entries()) {
+    if (typeof block === 'string' || block.type !== 'atlas') continue
+    const at = (...fields: Segment[]) => place(['body', b, ...fields])
+    const attributes = new Set<string>()
+    for (const [i, name] of (block.attributes ?? []).entries()) {
+      if (attributes.has(name)) {
+        out.push(error(at('attributes', i), `"${name}" is already an attribute of this atlas`))
+      }
+      attributes.add(name)
+    }
+    out.push(...entryClaims(block, own, drawn, entered, at))
+    out.push(...entryGroups(block, at))
+    out.push(...entryValues(block, attributes, at))
+  }
+  return out
+}
+
+type Atlas = Extract<Figure, { type: 'atlas' }>
+type AtIn = (...fields: Segment[]) => Place
+
+/** Each entry a supporting claim of this one that nothing else in the body draws, once. */
+function entryClaims(
+  block: Atlas,
+  own: ReadonlySet<string>,
+  drawn: { readonly flow: ReadonlySet<string>; readonly annotated: ReadonlySet<string> },
+  entered: Set<string>,
+  at: AtIn,
+): Problem[] {
+  const out: Problem[] = []
+  for (const [e, entry] of block.entries.entries()) {
+    const where = at('entries', e, 'claim')
+    if (!own.has(entry.claim)) {
+      out.push(error(where, `"${entry.claim}" is not one of this claim's supporting claims`))
+    } else if (drawn.flow.has(entry.claim)) {
+      out.push(error(where, `"${entry.claim}" is already in this claim's flow`))
+    } else if (drawn.annotated.has(entry.claim)) {
+      out.push(error(where, `"${entry.claim}" is already an annotation`))
+    } else if (entered.has(entry.claim)) {
+      out.push(error(where, `"${entry.claim}" is already an entry`))
+    }
+    entered.add(entry.claim)
+  }
+  return out
+}
+
+/** Each value under one of the atlas's attributes: the card draws only those. */
+function entryValues(block: Atlas, attributes: ReadonlySet<string>, at: AtIn): Problem[] {
+  const named =
+    attributes.size === 0
+      ? 'this atlas names no `attributes`'
+      : `name one of ${[...attributes].map((a) => `"${a}"`).join(', ')}`
+  return block.entries.flatMap((entry, e) =>
+    Object.keys(entry.values ?? {}).flatMap((name) =>
+      attributes.has(name)
+        ? []
+        : [
+            error(
+              at('entries', e, 'values', name),
+              `"${name}" is not an attribute of this atlas: ${named}`,
+            ),
+          ],
+    ),
+  )
+}
+
+/** A group on every entry or on none, and each group's entries one after another. */
+function entryGroups(block: Atlas, at: AtIn): Problem[] {
+  const out: Problem[] = []
+  const grouped = block.entries.filter((e) => e.group !== undefined).length
+  const closed = new Set<string>()
+  let open: string | undefined
+  for (const [e, entry] of block.entries.entries()) {
+    if (grouped > 0 && grouped < block.entries.length && entry.group === undefined) {
+      out.push(
+        error(
+          at('entries', e),
+          'some entries of this atlas name a `group` and this one does not: name one on every entry, or on none',
+        ),
+      )
+    }
+    if (entry.group === undefined || entry.group === open) continue
+    if (closed.has(entry.group)) {
+      out.push(
+        error(
+          at('entries', e, 'group'),
+          `the entries of group "${entry.group}" are not written together: move this one up to the others`,
+        ),
+      )
+    }
+    if (open !== undefined) closed.add(open)
+    open = entry.group
+  }
+  return out
+}
+
 /** A table's fields, as one written out or one read from a data file has them. */
 function tableForm(table: Extract<Figure, { type: 'table' }>, at: PlaceIn): Problem[] {
   const out: Problem[] = []
@@ -635,7 +748,7 @@ function chartProblems(
  * counts the markers before it as well as the claims.
  */
 function sections(claim: Claim, place: PlaceIn): Problem[] {
-  const drawn = new Set([...flowClaims(claim), ...annotatedClaims(claim)])
+  const drawn = new Set([...flowClaims(claim), ...annotatedClaims(claim), ...atlasClaims(claim)])
   const claims = claim.claims ?? []
   const marks = claim.sections ?? []
   return marks.flatMap((mark, k) => {
@@ -644,7 +757,7 @@ function sections(claim: Claim, place: PlaceIn): Problem[] {
     const why =
       under.length === 0
         ? 'no claim is listed under it'
-        : 'the claims under it are drawn in the body, as flow steps or annotations, not as rows'
+        : 'the claims under it are drawn in the body, as flow steps, annotations or atlas entries, not as rows'
     return [error(place(['claims', mark.at + k]), `section "${mark.heading}" heads no row: ${why}`)]
   })
 }

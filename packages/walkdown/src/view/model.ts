@@ -26,6 +26,7 @@ import { plainRows } from '../record/texts.ts'
 import { CHANGE_WORD, CLAIM_KINDS } from '../record/vocabulary.ts'
 import {
   annotationSets,
+  atlasClaims,
   everyClaim,
   excerptRows,
   flowOf,
@@ -207,6 +208,7 @@ export interface CodeBar {
  */
 export type Preview =
   | { readonly type: 'flow'; readonly flow: FlowView }
+  | { readonly type: 'atlas'; readonly atlas: AtlasView }
   | { readonly type: 'walkthrough'; readonly walk: WalkView }
   | { readonly type: 'code'; readonly files: readonly CodeBar[] }
   | {
@@ -216,10 +218,10 @@ export type Preview =
     }
 
 /**
- * A figure the page draws as the record holds it: not a flow, a walkthrough or a snippet,
- * which are resolved.
+ * A figure the page draws as the record holds it: not a flow, a walkthrough, an atlas or a
+ * snippet, which are resolved.
  */
-export type Picture = Exclude<Figure, { type: 'flow' | 'walkthrough' | 'snippet' }>
+export type Picture = Exclude<Figure, { type: 'flow' | 'walkthrough' | 'atlas' | 'snippet' }>
 
 /**
  * A figure a body draws as the record holds it: cases, a sketch and a comparison are
@@ -227,7 +229,7 @@ export type Picture = Exclude<Figure, { type: 'flow' | 'walkthrough' | 'snippet'
  */
 export type Drawn = Exclude<Picture, { type: 'cases' | 'sketch' | 'compare' }>
 
-/** What a preview is called: its figure's type, `flow` or `code`. */
+/** What a preview is called: its figure's type, `flow`, `atlas` or `code`. */
 export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figure.type : p.type)
 
 /**
@@ -237,6 +239,7 @@ export const previewName = (p: Preview): string => (p.type === 'figure' ? p.figu
 const LEAD_RANK: readonly string[] = [
   'flow',
   'walkthrough',
+  'atlas',
   'sketch',
   'cases',
   'compare',
@@ -778,6 +781,46 @@ export type BodyBlock =
     }
   | { readonly kind: 'data'; readonly data: DataView }
   | { readonly kind: 'compare'; readonly compare: CompareView }
+  | { readonly kind: 'atlas'; readonly atlas: AtlasView }
+
+/** An attribute of an atlas entry: its name, and the entry's value, null for none given. */
+export interface AtlasValue {
+  readonly name: string
+  readonly value: string | null
+}
+
+/**
+ * One entry of an atlas, as its card draws it: the supporting claim's row, which names it,
+ * carries its line and evidence and says what its `Open` link opens; the group it is listed
+ * under; its attributes; the paragraph of its body the card draws; its files; and the lines
+ * of code the author picked to show it.
+ */
+export interface AtlasEntry {
+  readonly row: Row
+  /** Null in an atlas whose entries name no group. */
+  readonly group: string | null
+  /** One per attribute of the atlas, in its order. */
+  readonly values: readonly AtlasValue[]
+  /**
+   * The first paragraph of the claim's body, when the body opens on markdown; a leaf's
+   * markdown whole, since it has no page to read the rest on. Null for a body that opens on
+   * a figure, or none.
+   */
+  readonly about: string | null
+  /** The files the claim's `code` names, in the order first named. */
+  readonly files: readonly string[]
+  readonly excerpt: FoldedHunk | null
+}
+
+/**
+ * An atlas as the page draws it: its entries in the rail's order, the first picked when the
+ * page opens, each drawn on the card one at a time.
+ */
+export interface AtlasView {
+  readonly heading: string | null
+  readonly attributes: readonly string[]
+  readonly entries: readonly AtlasEntry[]
+}
 
 /** One option's answer on one aspect of a comparison. */
 export interface CompareAnswer {
@@ -853,6 +896,8 @@ export interface Page {
   readonly flowed: boolean
   /** Whether the body has a walkthrough, so `rows` are the ones outside it. */
   readonly walked: boolean
+  /** Whether the body has an atlas, so `rows` are the ones outside it. */
+  readonly atlased: boolean
   readonly files: readonly FileChange[]
   /** The neighbours in the parent page's reading order, leaves skipped: they have no page. */
   readonly prev: Link | null
@@ -861,7 +906,13 @@ export interface Page {
 
 /** What the rows outside a flow or a walkthrough are headed: `read` and the page both say it. */
 export const rowsHeading = (p: Page): string =>
-  p.walked ? 'Not in the walkthrough' : p.flowed ? 'Not in the flow' : 'Claims'
+  p.walked
+    ? 'Not in the walkthrough'
+    : p.flowed
+      ? 'Not in the flow'
+      : p.atlased
+        ? 'Not in the atlas'
+        : 'Claims'
 
 /** A commit as the header writes it: cut to 7 characters, a link where a pull request's host gives one. */
 export interface CommitLink {
@@ -1316,6 +1367,7 @@ function previewOf(b: Build, claim: Claim): Preview[] {
       return walk === null ? [] : [{ type: 'walkthrough', walk }]
     }
     if (block.type === 'table') return [{ type: 'figure', figure: tableOf(b, block), shown: null }]
+    if (block.type === 'atlas') return [{ type: 'atlas', atlas: atlasView(b, claim, block) }]
     if (block.type !== 'flow') return [{ type: 'figure', figure: block, shown: shownOf(block) }]
     const flow = flowView(b, claim)
     return flow === null ? [] : [{ type: 'flow', flow }]
@@ -1824,6 +1876,46 @@ export function compareView(f: Extract<Figure, { type: 'compare' }>): CompareVie
   }
 }
 
+/**
+ * The first paragraph of a markdown block: up to its first blank line outside a fence. A
+ * paragraph is what the card has room for, and the page holds the rest.
+ */
+function firstParagraph(markdown: string): string {
+  const lines = markdown.trim().split('\n')
+  const end = lines.findIndex((l) => l.trim() === '')
+  return (end < 0 ? lines : lines.slice(0, end)).join('\n')
+}
+
+/**
+ * An atlas with its entries resolved against the claim's supporting claims. An entry naming
+ * none is dropped, and so is a second naming the same claim: `check` refuses both, and the
+ * view is also built from records nothing checked.
+ */
+function atlasView(b: Build, claim: Claim, f: Extract<Figure, { type: 'atlas' }>): AtlasView {
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  const attributes = f.attributes ?? []
+  const seen = new Set<string>()
+  const entries = f.entries.flatMap((entry): AtlasEntry[] => {
+    const c = byId.get(entry.claim)
+    if (c === undefined || seen.has(entry.claim)) return []
+    seen.add(entry.claim)
+    const leaf = leafText(c)
+    const opening = c.body?.[0]
+    return [
+      {
+        row: rowOf(b, c),
+        group: entry.group ?? null,
+        values: attributes.map((name) => ({ name, value: entry.values?.[name] ?? null })),
+        about:
+          leaf !== undefined ? leaf : typeof opening === 'string' ? firstParagraph(opening) : null,
+        files: [...new Set((c.code ?? []).map((r) => parseHunkRef(r).file))],
+        excerpt: entry.excerpt === undefined ? null : fold(b, entry.excerpt),
+      },
+    ]
+  })
+  return { heading: f.heading ?? null, attributes, entries }
+}
+
 function sketchBlock(
   b: Build,
   claim: Claim,
@@ -1918,12 +2010,17 @@ interface At {
 }
 
 function buildPage(b: Build, claim: Claim, at: At): void {
+  const own = new Set((claim.claims ?? []).map((c) => c.id))
   const flow = flowView(b, claim)
   const walk = walkView(b, claim)
+  // Once each: a claim `check` would refuse for being drawn twice still has one page.
   const drawn = [
-    ...claimsIn(flow?.steps ?? []),
-    ...claimsIn(walk?.steps ?? []),
-    ...annotatedIn(claim),
+    ...new Set([
+      ...claimsIn(flow?.steps ?? []),
+      ...claimsIn(walk?.steps ?? []),
+      ...annotatedIn(claim),
+      ...atlasClaims(claim).filter((id) => own.has(id)),
+    ]),
   ]
   const outside = (claim.claims ?? []).filter((c) => !drawn.includes(c.id))
   const rows = outside.map((c) => rowOf(b, c))
@@ -1933,6 +2030,7 @@ function buildPage(b: Build, claim: Claim, at: At): void {
     if (block.type === 'cases') return casesBlock(b, claim, n, block)
     if (block.type === 'sketch') return sketchBlock(b, claim, n, block)
     if (block.type === 'compare') return { kind: 'compare', compare: compareView(block) }
+    if (block.type === 'atlas') return { kind: 'atlas', atlas: atlasView(b, claim, block) }
     if (block.type === 'excerpt') {
       const text = excerptBlock(b, claim, n, block)
       if (text !== null) return text
@@ -1980,12 +2078,13 @@ function buildPage(b: Build, claim: Claim, at: At): void {
     sections: sectionsOf(claim, rows),
     flowed: flow !== null,
     walked: walk !== null,
+    atlased: atlasClaims(claim).length > 0,
     files: filesOf(b, claim.code ?? []),
   })
 
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  // The flow's or walkthrough's steps, then the annotations' claims, then the rows: the order
-  // the page draws them.
+  // The flow's or walkthrough's steps, then the annotations' claims, then the atlases'
+  // entries, then the rows: the order the page draws them.
   const reading = [...drawn.flatMap((id) => byId.get(id) ?? []), ...outside].filter(
     (c) => !isLeaf(c),
   )

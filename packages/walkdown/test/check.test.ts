@@ -132,7 +132,7 @@ describe('check', () => {
 
   it('refuses a fence whose second word names no figure, and one that says its own `type`', () => {
     assert.deepEqual(messages(withBody('Words.\n\n```yaml tabel\ncolumns: [a]\nrows: []\n```\n')), [
-      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, cases, sketch, snippet, table, compare, image, gallery, flow, walkthrough; a fence of plain `yaml` is prose',
+      'one/one.r.md:8  `yaml tabel` names no figure. A figure fence is `yaml` and one of before-after, shift, excerpt, cases, sketch, snippet, table, compare, atlas, image, gallery, flow, walkthrough; a fence of plain `yaml` is prose',
     ])
     assert.deepEqual(
       messages(withBody('```yaml table\ntype: table\ncolumns: [a]\nrows: []\n```\n')),
@@ -575,7 +575,7 @@ describe('check, on sections and context', () => {
     assert.deepEqual(messages(folder), [
       'index.md:14  claims[0]: section "Empty" heads no row: no claim is listed under it',
       'index.md:19  claims[5]: section "Last" heads no row: no claim is listed under it',
-      'f/index.md:5  claims[0]: section "Steps" heads no row: the claims under it are drawn in the body, as flow steps or annotations, not as rows',
+      'f/index.md:5  claims[0]: section "Steps" heads no row: the claims under it are drawn in the body, as flow steps, annotations or atlas entries, not as rows',
     ])
   })
 

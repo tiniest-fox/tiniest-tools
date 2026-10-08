@@ -58,6 +58,15 @@ export function walkthroughOf(claim: Claim): { walk: Walkthrough; index: number 
     : null
 }
 
+/**
+ * The claims a claim's atlases draw as entries, atlas by atlas in the order written: drawn
+ * in the atlas, so not again as rows.
+ */
+export const atlasClaims = (claim: Claim): string[] =>
+  (claim.body ?? []).flatMap((b) =>
+    typeof b === 'string' || b.type !== 'atlas' ? [] : b.entries.map((e) => e.claim),
+  )
+
 /** A run of a hunk's printed lines, counted from 1, both ends kept. */
 export interface LineRange {
   readonly from: number
@@ -148,7 +157,8 @@ export function sliceProblem(ref: HunkRef): string | null {
 
 /**
  * Every hunk reference a claim holds, with the path to it: its `code`, each snippet's, each
- * flow step's lines and key lines, and each walkthrough step's key lines. `check`, coverage and `build` go through all of
+ * atlas entry's excerpt, each flow step's lines and key lines, and each walkthrough step's
+ * key lines. `check`, coverage and `build` go through all of
  * them, so a reference in a figure resolves as one in a header does.
  */
 export function hunkRefsOf(claim: Claim): { fields: Segment[]; raw: string }[] {
@@ -160,6 +170,12 @@ export function hunkRefsOf(claim: Claim): { fields: Segment[]; raw: string }[] {
     if (typeof block === 'string') continue
     if (block.type === 'snippet') {
       block.code.forEach((raw, i) => out.push({ fields: ['body', b, 'code', i], raw }))
+    }
+    if (block.type === 'atlas') {
+      block.entries.forEach((entry, e) => {
+        if (entry.excerpt !== undefined)
+          out.push({ fields: ['body', b, 'entries', e, 'excerpt'], raw: entry.excerpt })
+      })
     }
     if (block.type === 'walkthrough') {
       for (const [step, code] of Object.entries(block.code ?? {})) {

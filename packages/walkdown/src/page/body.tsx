@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
 import { Fragment } from 'react'
 import type { BodyBlock, Drawn } from '../view/model.ts'
 import type { ShownText } from '../view/whitespace.ts'
+import { AtlasFigure } from './atlas.tsx'
 import { SnippetView } from './code.tsx'
 import { CompareFigure } from './compare.tsx'
 import { DataTableView } from './data.tsx'
@@ -140,6 +142,35 @@ function ExcerptFigure({
   )
 }
 
+/** A table read from its data file, a comparison or an atlas. */
+function resolvedBlock(
+  b: Extract<BodyBlock, { kind: 'data' | 'compare' | 'atlas' }>,
+  i: number,
+  current: string | null,
+  onOpen: OpenPage,
+): ReactNode {
+  if (b.kind === 'data') {
+    return (
+      <div key={i} data-figure="table" className="max-w-measure">
+        <DataTableView data={b.data} />
+      </div>
+    )
+  }
+  if (b.kind === 'compare') {
+    return (
+      // Two answers face each other beside the aspect names, past the measure.
+      <div key={i} data-figure="compare" className="max-w-wide">
+        <CompareFigure c={b.compare} />
+      </div>
+    )
+  }
+  return (
+    <div key={i} data-figure="atlas" className="max-w-measure">
+      <AtlasFigure a={b.atlas} current={current} onOpen={onOpen} />
+    </div>
+  )
+}
+
 /**
  * `current` is the claim a link landed on, a leaf drawn on this page, so its step or row is lit;
  * `arrival` counts the reader's arrivals, so a flow can show it again each time (`FlowBlock`).
@@ -198,20 +229,8 @@ export function Body({
             </div>
           )
         }
-        if (b.kind === 'data') {
-          return (
-            <div key={i} data-figure="table" className="max-w-measure">
-              <DataTableView data={b.data} />
-            </div>
-          )
-        }
-        if (b.kind === 'compare') {
-          return (
-            // Two answers face each other beside the aspect names, past the measure.
-            <div key={i} data-figure="compare" className="max-w-wide">
-              <CompareFigure c={b.compare} />
-            </div>
-          )
+        if (b.kind === 'data' || b.kind === 'compare' || b.kind === 'atlas') {
+          return resolvedBlock(b, i, current, onOpen)
         }
         if (b.kind === 'snippet') {
           return (
