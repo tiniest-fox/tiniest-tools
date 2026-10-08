@@ -9,7 +9,10 @@ import { type Embedded, readEmbedded } from './embed.ts'
  * only the diagnostics, and the page keeps drawing the last good payload it has.
  */
 
-/** Where a served page listens for the server's events, beside the page at `/`. */
+/**
+ * Where a served page listens for the server's events, beside the page at `/`. A page an
+ * index serves under its path reads them beside itself, so the page resolves this relative.
+ */
 export const LIVE_EVENTS = '/events'
 
 /** The outcome of one rebuild, before the server stamps it. */

@@ -342,7 +342,9 @@ While you are still writing the record, give the person
 yourself: it runs until stopped, and a server you start outlives your turn. It prints an
 address; the page there draws again on every save, and while the record fails `check` it
 keeps the last good page with `check`'s errors under it. It writes no file, so `build` is
-still how the person gets a page to hand on.
+still how the person gets a page to hand on. `walkdown serve` with no record lists every
+record in the repository's `.walkdowns/`, each opening its own live page, and `--repo`
+can be left off when the record's commits are in the repository it is run in.
 
 When they want a link instead of a file, `walkdown publish <record> --repo <dir>` puts the
 page on Cloudflare R2 and prints it. The page is sealed: it opens with the full SHA of the

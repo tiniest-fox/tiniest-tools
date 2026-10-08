@@ -29,6 +29,11 @@ export const EMBED_SEALED = 'data-walkdown-sealed'
  * from there. A built page never carries it, so it never runs the live mode it ships with.
  */
 export const EMBED_LIVE = 'data-walkdown-live'
+/**
+ * The attribute that marks the index `walkdown serve` serves over a folder of records: its
+ * element holds a listing (`listing.ts`), not a record, and the page draws the index from it.
+ */
+export const EMBED_INDEX = 'data-walkdown-index'
 
 /**
  * Syntax colour for each hunk a built page embeds whose language is known, by hunk id: for

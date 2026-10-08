@@ -61,9 +61,10 @@ export const WALKDOWN: Tool = {
       run: serve,
       forms: [
         {
-          usage: 'serve <record> --repo <dir> [--port <n>]',
+          usage: 'serve [<record> | <folder>] [--repo <dir>] [--port <n>]',
           says: [
             "serve the page build would write, and draw it again on every save to the record. While the record fails check, the last good page stays drawn with check's errors under it. Runs until stopped; prints its address and opens nothing",
+            'given a folder that is not a record, an index of every record beneath it, each served live under its path and listed as failing while it fails check; given nothing, the repository’s .walkdowns/. --repo defaults to the repository it is run in, and serves every record in an index',
           ],
         },
       ],

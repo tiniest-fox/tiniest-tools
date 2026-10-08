@@ -5,7 +5,8 @@ import path from 'node:path'
 import type { Hunk } from '../git/resolve.ts'
 import { PKG_ROOT } from '../lib/paths.ts'
 import type { Embedded } from '../record/embed.ts'
-import { EMBED_FORMAT, EMBED_ID, EMBED_LIVE, EMBED_SEALED } from '../record/embed.ts'
+import { EMBED_FORMAT, EMBED_ID, EMBED_INDEX, EMBED_LIVE, EMBED_SEALED } from '../record/embed.ts'
+import type { Listing } from '../record/listing.ts'
 import type { Block, Claim, Walkdown } from '../record/schema.ts'
 import { FORMAT_VERSION } from '../record/vocabulary.ts'
 import { everyClaim, hunkRefsOf, parseHunkRef } from '../record/walk.ts'
@@ -117,6 +118,22 @@ export function renderLivePage(embedded: Embedded | null, assets: PageAssets): s
 }
 
 /**
+ * The index `walkdown serve` serves over a folder of records: the same script and
+ * stylesheet, with the listing in place of a record. Every `<` escaped, as a record's is.
+ */
+export function renderIndexPage(listing: Listing, assets: PageAssets): string {
+  return documentOf(
+    {
+      title: escapeText(`walkdown · ${listing.folder}`),
+      head: '',
+      mark: EMBED_INDEX,
+      json: JSON.stringify(listing).replaceAll('<', '\\u003c'),
+    },
+    assets,
+  )
+}
+
+/**
  * The page with its record sealed: the same script and stylesheet, and in place of the
  * record the ciphertext the page's gate opens with the record's `head` SHA.
  *
@@ -144,7 +161,7 @@ interface Parts {
   readonly title: string
   readonly head: string
   /** The attribute that says how the page reads its JSON element, if not as a built page. */
-  readonly mark: typeof EMBED_SEALED | typeof EMBED_LIVE | null
+  readonly mark: typeof EMBED_SEALED | typeof EMBED_LIVE | typeof EMBED_INDEX | null
   readonly json: string
 }
 

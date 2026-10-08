@@ -42,7 +42,9 @@ export function LivePage({ initial }: { initial: Embedded | null }) {
   const [good, setGood] = useState(initial)
   const [live, setLive] = useState<Live | null>(null)
   useEffect(() => {
-    const events = new EventSource(LIVE_EVENTS)
+    // Beside the page, wherever it is mounted: `/events` for a record served at `/`, and
+    // `/<path>/events` for one an index serves under its path.
+    const events = new EventSource(`.${LIVE_EVENTS}`)
     events.addEventListener('message', (e: MessageEvent<string>) => {
       const next = readLive(JSON.parse(e.data))
       if (next === null) return
