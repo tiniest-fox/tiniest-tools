@@ -1,0 +1,172 @@
+
+  walkdown's first commit is six parts in three groups  ·  walkdown
+
+  OUTLINE  ·  in the INDEX menu only
+    atlas
+      walk
+        schema
+        check
+        coverage
+        model
+        hunks
+      fixture
+    ────
+    files · 7
+
+  TOP PAGE atlas  ·  [atlas] · level 0
+    atlas
+    walkdown's first commit is six parts in three groups
+    The record and its checks, the view `read` prints, and what sits beside them.
+
+    Kind    snapshot
+    Commit  5520618d3cfde4dc26acec1659fb995bb9d44568
+
+    Why     The first commit laid down every part walkdown still has, and a reader new to it needs the parts before the lines.
+
+    Each part below is one file or two. Pick one to see what it reads and what it prints.
+
+    Claims · 2
+      · walk  Six parts carry a record from its folder to `read` — Three read and check the record, two make it a view and print it, and one writes the skill.  (▲ 1 risk · 5 plain claims)  → opens [walk]
+        preview: atlas
+      · fixture  The #78 fixture is the record every test reads — It is a real record of orkestra-ts #78, kept as one YAML file.  (1 file)  → opens [fixture]
+        preview: code
+
+  PAGE walk  ·  [walk] · level 1 · next → [fixture]
+    trail: atlas › walk
+    Six parts carry a record from its folder to `read`
+    Three read and check the record, two make it a view and print it, and one writes the skill.
+
+    Atlas · walkdown's parts at its first commit · 6 entries, schema picked when the page opens
+      attributes: Lives in · Reads · Prints
+      ── The record
+      · schema  schema — The format, with a description on every field.  (1 file)  → opens [schema]
+          Lives in: `src/record/schema.ts`
+          Reads: a record's YAML, through zod
+          Prints: the field reference, by `walkdown reference`
+          about: The schema names only what the page draws, so a field it does not name is refused by its name. Every description is written for the agent authoring a record.
+          files: packages/walkdown/src/record/schema.ts
+          Code · packages/walkdown/src/record/schema.ts:13-19
+      · check  check — What the schema cannot say, said once over the whole tree.  (1 file)  → opens [check]
+          Lives in: `src/record/check.ts`
+          Reads: the parsed record
+          Prints: a problem per rule broken, with its place
+          about: Ids are unique, every anchor lands, every edge names a sibling and every image exists.
+          files: packages/walkdown/src/record/check.ts
+          Code · packages/walkdown/src/record/check.ts:8-15
+      · ▲ RISK · coverage  coverage — The half of `check` that needs the repository.  (1 file)  → opens [coverage]
+          Lives in: `src/record/coverage.ts`
+          Reads: the record and the commit's hunks
+          Prints: —
+          about: A hunk no claim names is a warning and never a failure, so a record can leave code out on purpose; nothing stops one leaving it out by mistake.
+          files: packages/walkdown/src/record/coverage.ts
+      ── The view
+      · model  view model — Record to pages to rows, which `read` prints and the page draws.  (2 files)  → opens [model]
+          Lives in: `src/view/model.ts`
+          Reads: a checked record
+          Prints: nothing; `read` and the page both draw it
+          about: The view model is the contract between `read` and the renderer: a level `read` shows is a level the page has.
+          files: packages/walkdown/src/view/model.ts · packages/walkdown/src/view/text.ts
+          Code · packages/walkdown/src/view/model.ts:45-55
+      · hunks  hunks — The one pinned `git diff` call, and the hunk ids it numbers.  (1 file)  → opens [hunks]
+          Lives in: `src/git/hunks.ts`
+          Reads: `git diff` over the commit
+          Prints: each hunk's id, by `walkdown hunks`
+          about: A hunk id is `path#n`, so a flag that moved a hunk boundary would change every id after it.
+          files: packages/walkdown/src/git/hunks.ts
+      ── Beside them
+      · init  init — Writes the skill into a folder an agent reads.
+          Lives in: `src/cli/init.ts`
+          Reads: nothing
+          Prints: the skill, into the folder it is given
+          about: It copies `templates/skill/` as text, so the skill an agent reads is the one in the package.
+
+  PAGE schema  ·  [schema] · level 2 · next → [check]
+    trail: atlas › walk › schema
+    schema
+    The format, with a description on every field.
+
+    The schema names only what the page draws, so a field it does not name is refused by its name. Every description is written for the agent authoring a record.
+
+    The reference is generated from it.
+
+    Files · 1, folded
+      packages/walkdown/src/record/schema.ts
+        packages/walkdown/src/record/schema.ts:1-30
+
+  PAGE check  ·  [check] · level 2 · ← previous [schema] · next → [coverage]
+    trail: atlas › walk › check
+    check
+    What the schema cannot say, said once over the whole tree.
+
+    Ids are unique, every anchor lands, every edge names a sibling and every image exists.
+
+    Files · 1, folded
+      packages/walkdown/src/record/check.ts
+        packages/walkdown/src/record/check.ts
+
+  PAGE coverage  ·  [coverage] · level 2 · ← previous [check] · next → [model]
+    trail: atlas › walk › coverage
+    ▲ RISK
+    coverage
+    The half of `check` that needs the repository.
+
+    A hunk no claim names is a warning and never a failure, so a record can leave code out on purpose; nothing stops one leaving it out by mistake.
+
+    Files · 1, folded
+      packages/walkdown/src/record/coverage.ts
+        packages/walkdown/src/record/coverage.ts:1-20
+
+  PAGE model  ·  [model] · level 2 · ← previous [coverage] · next → [hunks]
+    trail: atlas › walk › model
+    view model
+    Record to pages to rows, which `read` prints and the page draws.
+
+    The view model is the contract between `read` and the renderer: a level `read` shows is a level the page has.
+
+    Table
+      | Reader | What it gets |
+      |---|---|
+      | read | the view as text |
+      | the page | the same view, drawn |
+
+    Files · 2, folded
+      packages/walkdown/src/view/model.ts
+        packages/walkdown/src/view/model.ts:1-60
+      packages/walkdown/src/view/text.ts
+        packages/walkdown/src/view/text.ts:30-36
+
+  PAGE hunks  ·  [hunks] · level 2 · ← previous [model]
+    trail: atlas › walk › hunks
+    hunks
+    The one pinned `git diff` call, and the hunk ids it numbers.
+
+    A hunk id is `path#n`, so a flag that moved a hunk boundary would change every id after it.
+
+    Files · 1, folded
+      packages/walkdown/src/git/hunks.ts
+        packages/walkdown/src/git/hunks.ts:1-20
+
+  PAGE fixture  ·  [fixture] · level 1 · ← previous [walk]
+    trail: atlas › fixture
+    The #78 fixture is the record every test reads
+    It is a real record of orkestra-ts #78, kept as one YAML file.
+
+    Files · 1, folded
+      packages/walkdown/fixtures/78/record.yaml
+        packages/walkdown/fixtures/78/record.yaml:1-6
+
+  FILES  ·  [files] · 7 files · only the files the record’s hunk ids name: pass --repo for every file the commit changed
+    ⌂
+    └── packages/walkdown/
+        ├── fixtures/78/
+        │   └── record.yaml  → fixture
+        └── src/
+            ├── git/
+            │   └── hunks.ts  → hunks
+            ├── record/
+            │   ├── check.ts  → walk, check
+            │   ├── coverage.ts  → coverage
+            │   └── schema.ts  → walk, schema
+            └── view/
+                ├── model.ts  → walk, model
+                └── text.ts  → model

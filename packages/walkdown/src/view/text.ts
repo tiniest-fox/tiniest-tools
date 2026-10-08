@@ -4,6 +4,8 @@ import { hopKey } from '@tiniestfox/kit/flow/graph'
 import type { ClaimKind } from '../record/schema.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type {
+  AtlasEntry,
+  AtlasView,
   BodyBlock,
   CompareAnswer,
   CompareView,
@@ -254,16 +256,7 @@ function renderPage(p: Page, md: Refs, header: Header | null): string[] {
  * shows it in place under the row rather than on a page of its own.
  */
 function rowLines(r: Row, lead: string, md: Refs): string[] {
-  const evidence = [
-    ...r.claims.map((n) =>
-      n.kind === 'plain'
-        ? count(n.count, 'plain claim')
-        : `${GLYPH[n.kind]} ${count(n.count, n.kind)}`,
-    ),
-    r.files > 0 ? count(r.files, 'file') : null,
-  ]
-    .filter((x) => x !== null)
-    .join(' · ')
+  const evidence = evidenceOf(r)
   const kind = r.kind === null ? '' : `${GLYPH[r.kind]} ${r.kind.toUpperCase()} · `
   const does =
     r.opens !== null ? `→ opens [${r.opens}]` : r.shows !== null ? '⌄ shows in place' : ''
@@ -286,6 +279,20 @@ function rowLines(r: Row, lead: string, md: Refs): string[] {
     ...previewLine(r),
     ...(r.shows === null ? [] : indent(md(r.shows).trimEnd(), '      ')),
   ]
+}
+
+/** The evidence a row's icons carry, in words: `⇄ 1 tradeoff · 3 files`. */
+function evidenceOf(r: Row): string {
+  return [
+    ...r.claims.map((n) =>
+      n.kind === 'plain'
+        ? count(n.count, 'plain claim')
+        : `${GLYPH[n.kind]} ${count(n.count, n.kind)}`,
+    ),
+    r.files > 0 ? count(r.files, 'file') : null,
+  ]
+    .filter((x) => x !== null)
+    .join(' · ')
 }
 
 /**
@@ -314,6 +321,7 @@ function renderBlock(b: BodyBlock, md: Refs): string[] {
   if (b.kind === 'sketch') return renderSketch(b, md)
   if (b.kind === 'data') return renderData(b.data, md)
   if (b.kind === 'compare') return renderCompare(b.compare, md)
+  if (b.kind === 'atlas') return renderAtlas(b.atlas, md)
   return renderFigure(b.figure, b.shown, md)
 }
 
@@ -386,6 +394,48 @@ function renderCompare(c: CompareView, md: Refs): string[] {
       o.because === null ? [] : hung(`  set aside because, facing ${o.name}: `, md(o.because)),
     ),
     ...(c.cost === null ? [] : hung('  cost: ', md(c.cost))),
+  ]
+}
+
+/**
+ * An atlas: each entry as its card draws it, under its group's heading as the rail lists it.
+ * The page shows one card at a time, the first when it opens; `read` prints every card.
+ */
+function renderAtlas(a: AtlasView, md: Refs): string[] {
+  const first = a.entries[0]?.row.id
+  const head = [
+    'Atlas',
+    ...(a.heading === null ? [] : [a.heading]),
+    `${a.entries.length} ${a.entries.length === 1 ? 'entry' : 'entries'}${first === undefined ? '' : `, ${first} picked when the page opens`}`,
+  ].join(' · ')
+  const out = [head]
+  if (a.attributes.length > 0) out.push(`  attributes: ${a.attributes.join(' · ')}`)
+  let group: string | null = null
+  for (const e of a.entries) {
+    if (e.group !== null && e.group !== group) out.push(`  ── ${e.group}`)
+    group = e.group
+    out.push(...nested(entryLines(e, md)))
+  }
+  return out
+}
+
+/** One atlas card: the entry's row, its values, its paragraph, its files and its excerpt. */
+function entryLines(e: AtlasEntry, md: Refs): string[] {
+  const r = e.row
+  const kind = r.kind === null ? '' : `${GLYPH[r.kind]} ${r.kind.toUpperCase()} · `
+  const evidence = evidenceOf(r)
+  const tail = `${evidence === '' ? '' : `  (${evidence})`}${r.opens === null ? '' : `  → opens [${r.opens}]`}`
+  const line = r.line === null ? null : md(r.line).trimEnd()
+  const head =
+    line === null || line.includes('\n')
+      ? [`· ${kind}${r.id}  ${r.title}${tail}`, ...(line === null ? [] : hung('  — ', line))]
+      : [`· ${kind}${r.id}  ${r.title} — ${line}${tail}`]
+  return [
+    ...head,
+    ...e.values.map((v) => `    ${v.name}: ${v.value ?? '—'}`),
+    ...(e.about === null ? [] : hung('    about: ', md(e.about))),
+    ...(e.files.length === 0 ? [] : [`    files: ${e.files.join(' · ')}`]),
+    ...(e.excerpt === null ? [] : nested(codeBlock(e.excerpt), '    ')),
   ]
 }
 

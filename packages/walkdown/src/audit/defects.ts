@@ -16,6 +16,7 @@ export const DEFECT_KINDS = [
   'empty-header',
   'wrapped-code',
   'clipped-text',
+  'sideways-scroll',
 ] as const
 
 export type DefectKind = (typeof DEFECT_KINDS)[number]
@@ -32,6 +33,7 @@ export const DEFECT_MEANING: Readonly<Record<DefectKind, string>> = {
   'empty-header': 'a table header row with nothing in it',
   'wrapped-code': 'a code line that wraps, so the wrap reads as a new line',
   'clipped-text': 'text cut off where nothing scrolls to it',
+  'sideways-scroll': 'a page wider than a phone’s window, so it scrolls sideways',
 }
 
 /** One defect, where the probe found it on the page it was given. */

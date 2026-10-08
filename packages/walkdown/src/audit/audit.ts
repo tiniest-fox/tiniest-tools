@@ -19,8 +19,14 @@ import { launch } from './launch.ts'
  * would have to guess which buttons are rows.
  */
 
-/** Desk width, as the page is designed at. A phone pass is not asked for. */
+/**
+ * Desk width, as the page is designed at. Only an atlas is walked at a phone's width too
+ * (`atlasStates`): its rail becomes a row of chips there, a layout of its own.
+ */
 export const DESK = { width: 1440, height: 900 } as const
+
+/** A phone's window, as the entries-figure round drew it. */
+export const PHONE = { width: 390, height: 844 } as const
 
 /** Where the probe is bundled: beside the page's own script. */
 export const PROBE = path.join(PAGE_ASSETS, 'audit.js')
@@ -166,7 +172,16 @@ function boxOf(raw: unknown): Box | null {
  * flow's map fills the window's height, so stretching it would shoot a map nobody sees.
  * A flow is shot as far as the window reaches.
  */
-async function shootOne(tab: Tab, root: string, i: number, type: string, file: string) {
+async function shootOne(
+  tab: Tab,
+  root: string,
+  i: number,
+  type: string,
+  {
+    file,
+    size = DESK,
+  }: { file: string; size?: { readonly width: number; readonly height: number } },
+) {
   const at = async (fn: string): Promise<Box | null> => {
     await tab.evaluate(`window.walkdownAudit.showFigure(${JSON.stringify(root)}, ${i})`)
     await settle(tab)
@@ -174,10 +189,10 @@ async function shootOne(tab: Tab, root: string, i: number, type: string, file: s
   }
   const box = await at('figureBox')
   const tall = box !== null && type !== 'flow' && box.whole > box.height + 1
-  if (tall) await tab.setViewportSize({ ...DESK, height: Math.ceil(box.whole) + DESK.height })
+  if (tall) await tab.setViewportSize({ ...size, height: Math.ceil(box.whole) + size.height })
   const shot = tall ? await at('figureBox') : box
   if (shot !== null) await tab.screenshot({ path: file, clip: shot })
-  if (tall) await tab.setViewportSize(DESK)
+  if (tall) await tab.setViewportSize(size)
   return shot !== null
 }
 
@@ -187,7 +202,7 @@ async function shoot(tab: Tab, root: string, n: number, page: Page, out: string)
     const type = (await figures.nth(i).getAttribute('data-figure')) ?? 'figure'
     const name = `${String(n).padStart(2, '0')}-${slug(page.address)}-${i + 1}-${type}.png`
     const file = path.join(out, name)
-    const shot = await shootOne(tab, root, i, type, file)
+    const shot = await shootOne(tab, root, i, type, { file })
     return shot ? [{ page: page.address, n: i + 1, type, state: null, file }] : []
   })
   return taken.flat()
@@ -216,6 +231,7 @@ export async function auditPage(html: string, view: View, out: string): Promise<
       const states = [
         ...(await flowStates(tab, root, n, page, out)),
         ...(await walkStates(tab, root, n, page, out)),
+        ...(await atlasStates(tab, root, n, page, out)),
       ]
       return {
         shots: [...shots, ...states.flatMap((s) => s.shots)],
@@ -294,7 +310,7 @@ async function flowStates(tab: Tab, root: string, n: number, page: Page, out: st
         out,
         `${String(n).padStart(2, '0')}-${slug(page.address)}-${i + 1}-flow-${slug(state)}.png`,
       )
-      const shot = await shootOne(tab, root, i, 'flow', file)
+      const shot = await shootOne(tab, root, i, 'flow', { file })
       const shots = shot ? [{ page: page.address, n: i + 1, type: 'flow', state, file }] : []
       return { shots, defects: found.map((f) => place(f, page, shots)) }
     })
@@ -339,12 +355,84 @@ async function walkStates(tab: Tab, root: string, n: number, page: Page, out: st
         out,
         `${String(n).padStart(2, '0')}-${slug(page.address)}-${i + 1}-walkthrough-${slug(state)}.png`,
       )
-      const shot = await shootOne(tab, root, i, 'walkthrough', file)
+      const shot = await shootOne(tab, root, i, 'walkthrough', { file })
       const shots = shot ? [{ page: page.address, n: i + 1, type: 'walkthrough', state, file }] : []
       return { shots, defects: found.map((f) => place(f, page, shots)) }
     })
     await restart()
     return taken
+  })
+  return each.flat()
+}
+
+/** How far the page runs past the window's right edge, in pixels: 0 when it does not. */
+async function overrun(tab: Tab): Promise<number> {
+  const over: unknown = await tab.evaluate(
+    'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+  )
+  return typeof over === 'number' ? Math.max(0, over) : 0
+}
+
+/**
+ * Every atlas on the page with each of its entries picked, and probed and shot there: each
+ * entry draws its own card. Then the same at a phone's width, where the rail is a row of
+ * chips, with the page checked for scrolling sideways. The atlas is left on its first entry,
+ * at desk width, for the walk to go on from. Clicks are dispatched, as a lens's are: at
+ * either width one of the two ways to pick is not drawn.
+ */
+async function atlasStates(tab: Tab, root: string, n: number, page: Page, out: string) {
+  const figures = tab.locator(root).locator('[data-figure]')
+  const types = await inTurn(upTo(await figures.count()), (i) =>
+    figures.nth(i).getAttribute('data-figure'),
+  )
+  const atlases = upTo(types.length).filter((i) => types[i] === 'atlas')
+  const each = await inTurn(atlases, async (i): Promise<Taken[]> => {
+    const figure = figures.nth(i)
+    const names = figure.locator('[data-entry]')
+    const chips = figure.locator('[data-chip]')
+    const ids = await inTurn(upTo(await names.count()), async (k) =>
+      String(await names.nth(k).getAttribute('data-entry')),
+    )
+    const take = async (
+      state: string,
+      size: typeof DESK | typeof PHONE,
+      extra: readonly Found[],
+    ): Promise<Taken> => {
+      const found = [...(await probe(tab, root)).filter((f) => f.figure === i), ...extra]
+      const file = path.join(
+        out,
+        `${String(n).padStart(2, '0')}-${slug(page.address)}-${i + 1}-atlas-${slug(state)}.png`,
+      )
+      const shot = await shootOne(tab, root, i, 'atlas', { file, size })
+      const shots = shot ? [{ page: page.address, n: i + 1, type: 'atlas', state, file }] : []
+      return { shots, defects: found.map((f) => place(f, page, shots)) }
+    }
+    const desk = await inTurn(ids.slice(1), async (id, k) => {
+      await names.nth(k + 1).dispatchEvent('click')
+      await settle(tab)
+      return take(`entry ${id}`, DESK, [])
+    })
+    await tab.setViewportSize(PHONE)
+    const phone = await inTurn(ids, async (id, k) => {
+      await chips.nth(k).dispatchEvent('click')
+      await settle(tab)
+      const over = await overrun(tab)
+      const wide: Found[] =
+        over === 0
+          ? []
+          : [
+              {
+                kind: 'sideways-scroll',
+                figure: i,
+                detail: `the page runs ${over}px past a ${PHONE.width}px window`,
+              },
+            ]
+      return take(`phone, entry ${id}`, PHONE, wide)
+    })
+    await chips.nth(0).dispatchEvent('click')
+    await tab.setViewportSize(DESK)
+    await settle(tab)
+    return [...desk, ...phone]
   })
   return each.flat()
 }

@@ -282,8 +282,10 @@ function literalMarkdown(root: Element): Found[] {
   return [...root.querySelectorAll('[data-figure]')].flatMap((figure) =>
     textNodesIn(figure).flatMap((text) => {
       const parent = text.parentElement
-      // Code is shown as written, and a before-after draws its source's own punctuation.
-      if (parent === null || parent.closest('pre, code, [data-figure-side]') !== null) return []
+      // Code is shown as written, a code block's lines included, and a before-after draws its
+      // source's own punctuation.
+      if (parent === null || parent.closest('pre, code, [data-figure-side], [data-code]') !== null)
+        return []
       const hit = MARKDOWN.map((re) => re.exec(text.data)?.[0]).find((m) => m !== undefined)
       if (hit === undefined) return []
       return [found('literal-markdown', parent, root, `"${short(hit)}" in "${short(text.data)}"`)]

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import type { Figure } from '../record/schema.ts'
 import { stepLetters } from '../view/letters.ts'
 import type {
+  AtlasEntry,
+  AtlasView,
   CodeBar,
   CompareRow,
   FlowView,
@@ -22,6 +24,7 @@ import { layoutMap } from './map.ts'
  * drawn from their own content too: panes as a before-after's, and an image shrunk. A
  * gallery is its first shot, shrunk as an image is. A comparison is drawn by the table's
  * rule: its grey label column, the line down its middle, and each verdict a bar against it.
+ * An atlas is its rail of names beside the first entry's card, drawn from its own entries.
  *
  * A part carries up to six letters in 7px mono wherever its box can hold them, and none
  * where it cannot, so the tiles are usually unlettered. A thumbnail carries `data-thumb`
@@ -77,8 +80,170 @@ function drawing(p: Preview, w: number, h: number): ReactNode {
     )
   }
   if (p.type === 'walkthrough') return <WalkThumb walk={p.walk} w={w} h={h} />
+  if (p.type === 'atlas') return <AtlasThumb atlas={p.atlas} w={w} h={h} />
   if (p.type === 'code') return <CodeThumb files={p.files} w={w} h={h} />
   return <FigureThumb figure={p.figure} shown={p.shown} w={w} h={h} />
+}
+
+// ── atlases ──────────────────────────────────────────────────────────────
+
+/**
+ * An atlas as it opens: one frame, the rail on the left with a bar per name as long as the
+ * name, under a muted bar per group, the first lit with its ink bar; and beside it the first
+ * entry's card, its header on `raised`, its name in ink, its line muted, then a label and a
+ * value per attribute and a box for its excerpt. Names that do not fit are left off the foot.
+ */
+/** Where an atlas thumbnail's frame sits, and how its rail's rows are spaced. */
+interface AtlasBox {
+  readonly pad: number
+  readonly fw: number
+  readonly fh: number
+  readonly rail: number
+  readonly headH: number
+}
+
+/** The rail's names, under a muted bar per group, the first lit; those past the foot left off. */
+function atlasRail(atlas: AtlasView, box: AtlasBox): ReactNode[] {
+  const { pad, fh, rail, headH } = box
+  const pitch = Math.max(3, Math.min(7, (fh - headH - 2) / Math.max(1, atlas.entries.length * 1.4)))
+  const bar = Math.max(0.8, Math.min(2, pitch * 0.35))
+  const longest = Math.max(1, ...atlas.entries.map((e) => e.row.title.length))
+  const rows: ReactNode[] = []
+  let y = pad + headH + 2
+  let group: string | null = null
+  for (const [i, e] of atlas.entries.entries()) {
+    const heads = e.group !== null && e.group !== group
+    group = e.group
+    if (y + (heads ? 2 : 1) * pitch > pad + fh) break
+    if (heads) {
+      rows.push(
+        <rect
+          key={`g${i}`}
+          x={pad + 3}
+          y={y + pitch * 0.4}
+          width={Math.min(rail - 6, e.group.length * 0.9 + 3)}
+          height={bar * 0.7}
+          className="fill-muted/60"
+        />,
+      )
+      y += pitch
+    }
+    if (i === 0) {
+      rows.push(
+        <g key="lit">
+          <rect x={pad} y={y} width={rail} height={pitch} className="fill-raised" />
+          <rect x={pad} y={y} width={1} height={pitch} className="fill-ink" />
+        </g>,
+      )
+    }
+    rows.push(
+      <rect
+        key={i}
+        x={pad + 3}
+        y={y + (pitch - bar) / 2}
+        width={Math.max(3, (e.row.title.length / longest) * (rail - 8))}
+        height={bar}
+        className={i === 0 ? 'fill-ink' : 'fill-ink/60'}
+      />,
+    )
+    y += pitch
+  }
+  return rows
+}
+
+/** The first entry's card: its name, two lines, a label and a value per attribute, its excerpt. */
+function atlasCard(first: AtlasEntry | undefined, box: AtlasBox): ReactNode[] {
+  const { pad, fw, fh, rail, headH } = box
+  const cx = pad + rail + 4
+  const cw = fw - rail - 8
+  let cy = pad + headH + 3
+  const card: ReactNode[] = [
+    <rect key="name" x={cx} y={cy} width={cw * 0.4} height={2.5} className="fill-ink" />,
+  ]
+  cy += 5
+  for (const k of [0, 1]) {
+    card.push(
+      <rect
+        key={`line${k}`}
+        x={cx}
+        y={cy}
+        width={cw * (k === 0 ? 0.9 : 0.55)}
+        height={1.2}
+        className="fill-muted/60"
+      />,
+    )
+    cy += 3
+  }
+  cy += 2
+  const facts = first?.values.length ?? 0
+  for (let k = 0; k < facts && cy + 3 < pad + fh; k++) {
+    card.push(
+      <g key={`fact${k}`}>
+        <rect x={cx} y={cy} width={cw * 0.2} height={1.2} className="fill-muted/60" />
+        <rect
+          x={cx + cw * 0.28}
+          y={cy}
+          width={cw * (0.6 - k * 0.1)}
+          height={1.2}
+          className="fill-ink/60"
+        />
+      </g>,
+    )
+    cy += 3.5
+  }
+  cy += 2
+  if (first !== undefined && first.excerpt !== null && cy + 6 < pad + fh) {
+    card.push(
+      <rect
+        key="code"
+        x={cx}
+        y={cy}
+        width={cw}
+        height={Math.min(12, pad + fh - cy - 2)}
+        strokeWidth={0.5}
+        className="fill-none stroke-rule-strong"
+      />,
+    )
+  }
+  return card
+}
+
+function AtlasThumb({ atlas, w, h }: { atlas: AtlasView; w: number; h: number }) {
+  const pad = 4
+  const fw = w - 2 * pad
+  const fh = h - 2 * pad
+  const box: AtlasBox = { pad, fw, fh, rail: Math.round(fw * 0.32), headH: Math.min(6, fh * 0.1) }
+  return (
+    <g>
+      <rect x={pad} y={pad} width={fw} height={box.headH} className="fill-raised" />
+      {atlasRail(atlas, box)}
+      {atlasCard(atlas.entries.at(0), box)}
+      <rect
+        x={pad}
+        y={pad}
+        width={fw}
+        height={fh}
+        strokeWidth={1}
+        className="fill-none stroke-rule-strong"
+      />
+      <line
+        x1={pad + box.rail}
+        x2={pad + box.rail}
+        y1={pad}
+        y2={pad + fh}
+        strokeWidth={0.5}
+        className="stroke-rule"
+      />
+      <line
+        x1={pad}
+        x2={pad + fw}
+        y1={pad + box.headH}
+        y2={pad + box.headH}
+        strokeWidth={0.5}
+        className="stroke-rule"
+      />
+    </g>
+  )
 }
 
 // ── walkthroughs ──────────────────────────────────────────────────────────
