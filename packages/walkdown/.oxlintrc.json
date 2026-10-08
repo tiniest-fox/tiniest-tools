@@ -16,9 +16,9 @@
       }
     },
     {
-      // `src/lib`, `src/record`, `src/git`, `src/view`, `src/reference` and `src/html` are
-      // the bottom of the package: a command imports them, never the reverse.
-      "files": ["src/lib/**/*.ts", "src/record/**/*.ts", "src/git/**/*.ts", "src/view/**/*.ts", "src/reference/**/*.ts", "src/html/**/*.ts"],
+      // `src/lib`, `src/record`, `src/git`, `src/view`, `src/reference`, `src/html` and
+      // `src/serve` are the bottom of the package: a command imports them, never the reverse.
+      "files": ["src/lib/**/*.ts", "src/record/**/*.ts", "src/git/**/*.ts", "src/view/**/*.ts", "src/reference/**/*.ts", "src/html/**/*.ts", "src/serve/**/*.ts"],
       "rules": {
         "eslint/no-restricted-imports": [
           "error",

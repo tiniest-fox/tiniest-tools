@@ -14,6 +14,7 @@ import { UsageError } from '@tiniestfox/kit/errors'
 import { formatReport } from '@tiniestfox/kit/report'
 import { coverage } from '../record/coverage.ts'
 import type { Embedded } from '../record/embed.ts'
+import type { Problem } from '../record/problems.ts'
 import { checkRecord, codeOf, printProblems } from './check.ts'
 
 const USAGE = 'walkdown build <record> --repo <dir> --out <file.html>'
@@ -33,26 +34,27 @@ export interface Prepared {
   readonly bundle: PageAssets
 }
 
+/** A record checked as `check --repo` checks it: what its page embeds, or why there is none. */
+export type Readied =
+  | { readonly ok: true; readonly embedded: Embedded; readonly problems: readonly Problem[] }
+  | { readonly ok: false; readonly problems: readonly Problem[] }
+
 /**
- * Checks the record as `check --repo` does and gathers what its page embeds, or throws.
- * The bundled page is read before anything else, so a missing bundle costs no git call.
+ * Checks the record as `check --repo` does and gathers what its page embeds. The one way a
+ * record becomes a page: `build` writes what this returns and `serve` serves it, so the two
+ * cannot disagree about what a record holds. Throws only what `codeOf` throws, for a
+ * repository or a ref git cannot read.
  */
-export function preparePage({
-  record,
-  repo,
-  assets = PAGE_ASSETS,
-}: Omit<BuildOptions, 'out'>): Prepared {
-  const bundle = readAssets(assets)
+export function prepareRecord({ record, repo }: Omit<BuildOptions, 'out' | 'assets'>): Readied {
   const checked = checkRecord(path.resolve(record))
   const code = checked.ok ? codeOf(repo, checked.record) : null
   const problems = [
     ...checked.problems,
     ...(checked.ok && code !== null ? coverage(checked.record, checked.sources, code) : []),
   ]
-  printProblems(problems)
   // A published page with holes in it is worse than no page; a warning is not a hole.
   if (!checked.ok || code === null || problems.some((p) => p.level === 'error')) {
-    throw new Error(`${record} does not check; nothing built`)
+    return { ok: false, problems }
   }
   const hunks = namedHunks(checked.record, [...code.hunks, ...code.sources])
   const payloads = Object.fromEntries(checked.payloads)
@@ -67,7 +69,23 @@ export function preparePage({
     texts: textSyntaxOf(checked.record),
     fences: fenceSyntaxOf(checked.record, payloads),
   }
-  return { embedded, bundle }
+  return { ok: true, embedded, problems }
+}
+
+/**
+ * The record prepared, with the bundle it is drawn by, or throws once `check`'s lines are
+ * printed. The bundled page is read before anything else, so a missing bundle costs no git call.
+ */
+export function preparePage({
+  record,
+  repo,
+  assets = PAGE_ASSETS,
+}: Omit<BuildOptions, 'out'>): Prepared {
+  const bundle = readAssets(assets)
+  const readied = prepareRecord({ record, repo })
+  printProblems(readied.problems)
+  if (!readied.ok) throw new Error(`${record} does not check; nothing built`)
+  return { embedded: readied.embedded, bundle }
 }
 
 /** Writes a page, saying where and how large. */

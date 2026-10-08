@@ -672,8 +672,12 @@ interface Focus {
   readonly arrival: number
 }
 
-/** The page for a view: the outline, and the page its address names. */
-export function WalkdownPage({ view }: { view: View }) {
+/**
+ * The page for a view: the outline, and the page its address names. `footer` is what
+ * `walkdown serve` keeps at the bottom of the claim column, `null` when it has nothing to
+ * show; a built page passes none, and is drawn without the column that holds it.
+ */
+export function WalkdownPage({ view, footer }: { view: View; footer?: ReactNode }) {
   const pages = useMemo(() => new Map(view.pages.map((p) => [p.id, p])), [view])
   const terms = useMemo(() => termsOf(view.glossary), [view])
   const { route, go } = useRoute()
@@ -733,6 +737,28 @@ export function WalkdownPage({ view }: { view: View }) {
   const stands = view.outlineStands
   const menu = <IndexMenu stands={stands}>{(close) => outline(close)}</IndexMenu>
 
+  const main = (
+    <main
+      className={`min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-10 ${stands ? 'lg:pr-8 lg:pl-4' : ''}`}
+    >
+      {/* Keyed by page, so leaves, lenses and folds start closed on every page opened. */}
+      <div key={auto ?? page.id} data-page={auto ?? page.id} className="max-w-wide">
+        {auto === null ? (
+          <ClaimView view={view} page={page} lit={lit} route={route} menu={menu} onOpen={onOpen} />
+        ) : (
+          <>
+            <AutoHead root={view.outline.page} auto={auto} menu={menu} stands={stands} />
+            {auto === 'glossary' ? (
+              <GlossaryPage terms={view.glossary} focus={entry} onOpen={onRef} />
+            ) : (
+              <FilesPage files={view.files} onOpen={onRef} />
+            )}
+          </>
+        )}
+      </div>
+    </main>
+  )
+
   return (
     <RefContext value={{ refs: view.refs, onOpen: onRef }}>
       <MarkContext value={view.glossary.length === 0 ? null : marking}>
@@ -746,32 +772,17 @@ export function WalkdownPage({ view }: { view: View }) {
               {outline()}
             </aside>
           )}
-          <main
-            className={`min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-10 ${stands ? 'lg:pr-8 lg:pl-4' : ''}`}
-          >
-            {/* Keyed by page, so leaves, lenses and folds start closed on every page opened. */}
-            <div key={auto ?? page.id} data-page={auto ?? page.id} className="max-w-wide">
-              {auto === null ? (
-                <ClaimView
-                  view={view}
-                  page={page}
-                  lit={lit}
-                  route={route}
-                  menu={menu}
-                  onOpen={onOpen}
-                />
-              ) : (
-                <>
-                  <AutoHead root={view.outline.page} auto={auto} menu={menu} stands={stands} />
-                  {auto === 'glossary' ? (
-                    <GlossaryPage terms={view.glossary} focus={entry} onOpen={onRef} />
-                  ) : (
-                    <FilesPage files={view.files} onOpen={onRef} />
-                  )}
-                </>
-              )}
+          {footer === undefined ? (
+            main
+          ) : (
+            // Its own column, so the footer sticks to the window's bottom under the claim page
+            // and never covers the outline. Present even when empty, so the page under it
+            // keeps its state when the footer comes and goes.
+            <div className="flex min-w-0 flex-1 flex-col">
+              {main}
+              {footer}
             </div>
-          </main>
+          )}
         </div>
       </MarkContext>
     </RefContext>

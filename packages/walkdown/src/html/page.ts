@@ -5,7 +5,7 @@ import path from 'node:path'
 import type { Hunk } from '../git/resolve.ts'
 import { PKG_ROOT } from '../lib/paths.ts'
 import type { Embedded } from '../record/embed.ts'
-import { EMBED_FORMAT, EMBED_ID, EMBED_SEALED } from '../record/embed.ts'
+import { EMBED_FORMAT, EMBED_ID, EMBED_LIVE, EMBED_SEALED } from '../record/embed.ts'
 import type { Block, Claim, Walkdown } from '../record/schema.ts'
 import { FORMAT_VERSION } from '../record/vocabulary.ts'
 import { everyClaim, hunkRefsOf, parseHunkRef } from '../record/walk.ts'
@@ -93,8 +93,24 @@ export function renderPage(embedded: Embedded, assets: PageAssets): string {
     {
       title: escapeText(embedded.record.title),
       head: '',
-      sealed: false,
+      mark: null,
       json: embedJson(embedded),
+    },
+    assets,
+  )
+}
+
+/**
+ * The page `walkdown serve` serves: the built page's script and stylesheet, the last good
+ * record, or `null` before one has passed, and the mark that turns its live mode on.
+ */
+export function renderLivePage(embedded: Embedded | null, assets: PageAssets): string {
+  return documentOf(
+    {
+      title: escapeText(embedded?.record.title ?? 'walkdown'),
+      head: '',
+      mark: EMBED_LIVE,
+      json: embedded === null ? 'null' : embedJson(embedded),
     },
     assets,
   )
@@ -115,7 +131,7 @@ export function renderSealedPage(sealed: Sealed, assets: PageAssets): string {
     {
       title: 'walkdown',
       head: '<meta name="robots" content="noindex, nofollow">\n',
-      sealed: true,
+      mark: EMBED_SEALED,
       // Base64 and JSON punctuation only: nothing in it can end the element.
       json: JSON.stringify(sealed),
     },
@@ -127,15 +143,16 @@ interface Parts {
   /** Already escaped. */
   readonly title: string
   readonly head: string
-  readonly sealed: boolean
+  /** The attribute that says how the page reads its JSON element, if not as a built page. */
+  readonly mark: typeof EMBED_SEALED | typeof EMBED_LIVE | null
   readonly json: string
 }
 
-function documentOf({ title, head, sealed, json }: Parts, assets: PageAssets): string {
+function documentOf({ title, head, mark, json }: Parts, assets: PageAssets): string {
   // A bundler already escapes `</script` in strings; this keeps it true of any bundle.
   const script = assets.script.replaceAll('</script', '<\\/script')
   const style = assets.style.replaceAll('</style', '<\\/style')
-  const attrs = `${EMBED_FORMAT}="${FORMAT_VERSION}"${sealed ? ` ${EMBED_SEALED}` : ''}`
+  const attrs = `${EMBED_FORMAT}="${FORMAT_VERSION}"${mark === null ? '' : ` ${mark}`}`
   return `<!doctype html>
 <html lang="en">
 <head>
