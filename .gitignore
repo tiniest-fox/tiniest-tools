@@ -53,3 +53,5 @@ dist/
 **/.orkestra/records/
 **/.orkestra/.worktrees/
 **/.orkestra/.local/
+
+**/.orkestra/.processes.json*
