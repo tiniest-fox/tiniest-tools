@@ -251,7 +251,9 @@ are easier to agree as a picture.
   link to `#` and its id, `[the size guard](#guard.size)`, in any markdown, opens it.
 
 Titles state the answer, not the question: "The step prompt opens on its own
-instruction", not "What changed in step.md".
+instruction", not "What changed in step.md". An atlas entry is the exception: its title
+is its short name, "trak" or "plan", because the atlas rail and the phone's chips draw it
+and have room for no more, and its answer goes in its `line`.
 
 Every row orients its reader. The reader knows the codebase at a high level and may know
 parts of it deeply, but assume they have only a passing familiarity with the area this
