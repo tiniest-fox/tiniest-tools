@@ -4,8 +4,9 @@ The workspace's `CLAUDE.md` holds what is true everywhere — style, docs and no
 working here. This file is what is particular to atelier.
 
 atelier — a local design harness. `src/` is the CLI and Vite plugin, `app/` is the
-gallery chrome, `templates/` is what gets seeded into a host repo. `.atelier/` is
-scratch space for exploration, and it is **committed** — this repo's own mockups are
+gallery chrome, `templates/` is what gets seeded into a host repo. The workspace root's
+`.atelier/` is scratch space for exploration, the chrome's studies among every other
+package's, and it is **committed** — this repo's own mockups are
 the record of how the chrome was decided, and shipped code cites them by path, so a
 comment saying *settled in `.atelier/…`* points at something everyone has. That is the
 default `init` now writes into a host repo too. What stays out of git is everything in
@@ -70,11 +71,12 @@ So when using atelier here:
   one kind of design — static specimens, with every state turned into a knob. Notice
   when you are following a groove rather than a decision, and say which it was.
 - **Drive the browser with `playwright-cli`. Never write a Playwright script.** The
-  `playwright-cli` skill is installed and documents the whole command set — sessions,
-  snapshots, `eval`, tracing. Read it there rather than working from memory. What it
-  cannot know about this repo: it defaults to branded Chrome, which is not installed
-  here, so `.playwright/cli.config.json` pins it to the bundled chromium, and the
-  artifacts it names itself land in a gitignored `.playwright-cli/`. **The ones you
+  `playwright-cli` skill is installed at the workspace root and documents the whole
+  command set — sessions, snapshots, `eval`, tracing. Read it there rather than working
+  from memory. What it cannot know about this repo: it defaults to branded Chrome, which
+  is not installed here, so the root's `.playwright/cli.config.json`, which it finds by
+  looking upward from wherever it runs, pins it to the bundled chromium, and the artifacts
+  it names itself land in a gitignored `.playwright-cli/`. **The ones you
   name do not** — `--filename` resolves against the working directory, so a bare
   `--filename=shot.png` drops a PNG in the repo root. Pass an absolute path under
   `.playwright-cli/` whenever you name a file. For a single picture of a design,

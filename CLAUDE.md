@@ -51,8 +51,11 @@ changing anything inside a package, and follow it. This file is what holds every
   `scripts/install.sh` still installs that tool alone, without updating anything.
 - **Each tool's skill is installed at the root** by `pnpm skills`, so a session started
   here finds it. They are generated and ignored; change a skill in its package's
-  `templates/`. The root's `.atelier/` holds studies that belong to no one package; a
-  package with its own keeps its own.
+  `templates/`. The root's `.atelier/` holds every package's studies, under one
+  `atelier.config.json`, so `atelier dev` here serves them all; a package keeps none of its
+  own, and `atelier init` is run here, never inside a package, where it would split them
+  again. walkdown's sample records sit in the root's `walkdowns/`, and the `playwright-cli`
+  skill and its `.playwright/` config are the root's too.
 - **Both histories were rewritten under `packages/<name>` when they moved in**, so a
   commit id from before 2026-09-29 names a commit in the old atelier or walkdown
   repository, not this one.

@@ -11,6 +11,5 @@ description = "Every package's verify, one after another (all must pass, zero wa
 run = "pnpm verify"
 
 [tasks."atelier:dev"]
-description = "Serve atelier's gallery + control panel against its own .atelier"
-dir = "packages/atelier"
-run = "node bin/atelier.ts dev"
+description = "Serve atelier's gallery + control panel against the root .atelier, every package's studies"
+run = "node packages/atelier/bin/atelier.ts dev"

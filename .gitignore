@@ -15,9 +15,8 @@ dist/
 .orkestra/.local/
 .orkestra/records/
 
-# atelier, for the root's .atelier/. `atelier init` writes these lines beside every .atelier/
-# and appends any that are missing, so a package with its own .atelier/ carries the same
-# block in its own .gitignore.
+# atelier, for the root's .atelier/, which holds every package's studies. `atelier init`
+# writes these lines beside the .atelier/ it makes and appends any that are missing.
 #
 # The studies are committed: they are the record of how something was decided, and shipped
 # code cites them by path. What stays out is everything that is not that argument.
