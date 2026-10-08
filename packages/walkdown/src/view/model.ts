@@ -2083,8 +2083,8 @@ function buildPage(b: Build, claim: Claim, at: At): void {
   })
 
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
-  // The flow's or walkthrough's steps, then the annotations' claims, then the rows: the order
-  // the page draws them.
+  // The flow's or walkthrough's steps, then the annotations' claims, then the atlases'
+  // entries, then the rows: the order the page draws them.
   const reading = [...drawn.flatMap((id) => byId.get(id) ?? []), ...outside].filter(
     (c) => !isLeaf(c),
   )
