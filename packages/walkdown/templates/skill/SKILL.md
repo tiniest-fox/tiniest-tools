@@ -42,7 +42,8 @@ what someone who had been hands-on would know.
   attributes, or for measurements read from a CSV with a bar or line chart drawn into it,
   an `image` for a screenshot
   or a drawing, a `gallery` for several screenshots of one change in named groups (widths,
-  states), a `flow` for a value followed through steps, with each step's code, a
+  states), an `atlas` for peers a reader explores one at a time, such as a system's
+  components, a `flow` for a value followed through steps, with each step's code, a
   `walkthrough` for a decision the reader answers one question at a time.
 - **About three figures that explain the change, and as many that show as it needs.**
   The header on the top page does not count. A record with many flows, walkthroughs,
@@ -71,6 +72,7 @@ what someone who had been hands-on would know.
   - a decision: a `walkthrough`;
   - a new flow through the system: a `flow` with `before` and `after` lenses;
   - a pipeline: a rail `flow`;
+  - a part of the codebase made of components a reader takes one at a time: an `atlas`;
   - UI work: a `gallery`.
 
   A walkthrough or a flow is decided by the reader's question, not by the graph's shape.
@@ -233,6 +235,15 @@ are easier to agree as a picture.
   under its row, so a step one case never reaches belongs to another lens. Keep a stage
   at every lit step the payload passes, a second pass round a loop included, where the
   flow has one: the reader scrolls on into it.
+- Peers a reader explores one at a time, such as a system's components, are an atlas.
+  Each entry is one of its claim's own supporting claims, drawn in the atlas and never
+  again as a row, so it cannot also be a flow step or an annotation's claim. Its `group`,
+  its `values` and its `excerpt` go in the atlas fence, by entry, not in the entry's own
+  header. Name the `attributes` once per atlas: the few things every entry is described
+  by, each given a value by every entry. The card draws only the first paragraph of the
+  entry's body, so open the body on a prose paragraph that says what the entry is and why
+  a reader would open it; the rest of the body and its supporting claims wait on its
+  page. Where the entries happen in an order, they are a flow's steps, not an atlas.
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a
   claim with that `kind`, placed in the tree where it applies.
 - Everything else is claims under claims.
@@ -302,7 +313,8 @@ unnamed hunk is a part of the change the record does not account for.
 Hand the record to a subagent that did not write it. It reads the output of
 `walkdown read <record> --repo <dir>` — the record as text: its outline, then page by
 page, each page headed with its level and its context printed as `where:`, then the
-glossary and the changed files — and answers the agreed questions in two passes:
+glossary and the changed files; an atlas prints every entry's card in full, under its
+group, though the page shows one at a time — and answers the agreed questions in two passes:
 
 1. From the pages at levels 0 and 1 only: the top page and the pages that open from it.
 2. From the whole record.
@@ -311,7 +323,8 @@ A key question it can answer only in the second pass is buried: move what answer
 higher up. The crit also flags every row, at any level, that does not say why it is worth
 opening and how it bears on the change, that states what an example or evidence could
 show, that leaves a snippet or text plain where a line wants pointing at, that leans on a term the reader would have to look
-up and the glossary does not define, that reads only to someone who already knows the mechanism, or that lacks context where its area is not obvious to someone new to it. It flags a
+up and the glossary does not define, that reads only to someone who already knows the mechanism, an atlas card whose
+paragraph does not say what its entry is, or that lacks context where its area is not obvious to someone new to it. It flags a
 top-page section whose heading does not say what a reader would look for under it.
 Rewrite each row and heading it flags. Then fix whatever the crit got wrong or could not answer, and run `check`
 again.

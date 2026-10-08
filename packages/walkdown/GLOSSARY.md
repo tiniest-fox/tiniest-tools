@@ -24,7 +24,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | line | the one-sentence blurb under a title. Optional: a claim without one draws its title alone |
 | body | an ordered list of blocks: the markdown under a claim file's header |
 | block | a markdown chunk, or a figure |
-| figure | a block to look at: `before-after`, `shift`, `excerpt`, `cases`, `sketch`, `snippet`, `table`, `image`, `gallery`, `flow` or `walkthrough`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
+| figure | a block to look at: `before-after`, `shift`, `excerpt`, `cases`, `sketch`, `snippet`, `table`, `image`, `gallery`, `atlas`, `flow` or `walkthrough`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one flow or walkthrough |
 | walkthrough | a figure of a decision: steps as a flow's are, and options out of each, walked one at a time. It never goes back. A claim has at most one flow or walkthrough |
 | option | a hop of a walkthrough, drawn as a card: a label, a rule, what taking it means, and what it narrows |
@@ -34,6 +34,8 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | table address | in a walkthrough table, what an option narrows and a step reads or writes: `row.column`, a column, a row or a field |
 | narrowing | what an option pins in the table, by table address; drawn in place of the cell's placeholder once the pick is made |
 | example | one real case reaching an outcome: its input, the values that sent it there, and what came of it. Keyed by the outcome, or by the option into it, `from → to` |
+| atlas | a figure laying out some of its claim's supporting claims as entries a reader browses one at a time, peers rather than steps in an order: an atlas rail of their names beside one atlas card for the entry picked. Its entries are drawn in it and not again as rows |
+| atlas entry | a supporting claim an atlas names: its `group`, its value for each attribute and its `excerpt` are written in the atlas fence, not in its own header. It may not also be a flow step, an annotation's claim or another entry |
 | step | a supporting claim a flow or a walkthrough names, or a label step. The first is the start |
 | label step | a flow step that is words rather than a claim, set in mono: a value, or a point the flow passes. Unnumbered, with no address; it opens a claim's page only when it names one. Hops name it by its words |
 | span | a scope over a run of a flow's steps, such as a transaction: a name, an optional short line, and the steps it holds, whole ranks in reading order. Drawn as a box around them; one may sit inside another |
@@ -79,14 +81,14 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | trail | the line over a claim page's title: back through the reader's history, the claim's place in the tree, then prev and next through its siblings |
 | section | a heading over some of a page's rows, written `- section: <heading>` among a claim's `claims`; the top page's also label the outline |
 | context | where in the pipeline a claim runs, as a breadcrumb of words over its row and its page's title |
-| lit row | the row of a leaf a link landed on: a leaf has no page, so its address opens the page its row is on |
+| lit row | the row of a leaf a link landed on: a leaf has no page, so its address opens the page its row is on. A leaf atlas entry has no row; its address picks its atlas card |
 | mark | a term's faint dotted underline, on every occurrence in the page's prose. Hover shows its card, a tap does on a phone |
 | card | a term's word, aliases and definition, over the page by a mark, with a link to its entry |
 | glossary page | the auto-page at `#glossary`: each term, its aliases, its definition and the claims that use it |
 | files page | the auto-page at `#files`: every file the diff changed, and every file a source reference names, as a drawn tree under a house, each file tagged with the claims that show it |
 | auto-page | a page the outline lists under the claim tree, after a rule, that no claim is: the glossary page and the files page |
 | address | a claim's `id`, printed small; on a built page, also what follows `#` in the page's URL |
-| reading order | a flow's or a walkthrough's steps by rank, then the branch that ends soonest (the fewest hops to a step with none out; one that only loops back never ends), then the order written, then the claims its snippets' annotations name, then the supporting claims outside both in the order written. "Step n of N", prev and next, and `read` follow it |
+| reading order | a flow's or a walkthrough's steps by rank, then the branch that ends soonest (the fewest hops to a step with none out; one that only loops back never ends), then the order written, then the claims its snippets' annotations name, then the page's atlas entries in the atlas's order, then the supporting claims outside all of these in the order written. "Step n of N", prev and next, and `read` follow it |
 | rank | a step's longest path from the start, over hops that are not loops |
 | Rail | how a flow with no fork, no join and no loop is drawn: numbered rows on a rule |
 | Split | how any other flow is drawn: a pinned map of stations beside the steps |
@@ -95,6 +97,8 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | station | a step's box on Split's map; 232px wide on a map with code, and as tall as its key lines need |
 | code block | a snippet's or a step's code drawn from one hunk id: the file and its `Ln–m` over the lines, and a `code \| diff` switch |
 | source block | a code block drawn from a source reference: no tint and no switch, `@ <short sha>` where the switch would sit; a whole file shows its path alone |
+| atlas rail | an atlas's list of its entries' names under their group headings, beside the atlas card, the picked one lit; on a phone, a scrolling row of chips over it. Not Rail, the flow's form |
+| atlas card | the one entry an atlas draws in full: its group and `‹ n / N ›` in its header, then the entry's row facts, its attribute values, the first paragraph of its body (a leaf's whole markdown), its files, its excerpt and `Open` to its page. As tall as the tallest entry's. Not a term's card |
 | lens strip | the buttons over a flow with lenses, one per lens, the picked one ink-filled |
 | START, END | where a lens begins, at its first step in reading order, and where it ends, after each lit step no lit hop leaves. A fan has no START |
 | flow's bar | the flow's heading, its lens strip and, on a phone, Split's stop bar, pinned while the flow scrolls under it |
