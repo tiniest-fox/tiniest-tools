@@ -9,10 +9,7 @@
 // `kit-vendor`. A checkout runs the source.
 {
   "extends": "@tiniestfox/kit/tsconfig.base.json",
-  // `.atelier/` is deliberately absent. Explorations are dated scratch — a round from
-  // three weeks ago is a record of what was decided, not code under maintenance, and
-  // putting it under `tsc` would turn every stale variant into a chore. `templates/` is
-  // absent for a different reason: those files carry `__NAME__` placeholders and import
+  // `templates/` is deliberately absent: those files carry `__NAME__` placeholders and import
   // `atelier`, an alias that only exists once they have been copied into a host repo.
   "include": ["bin", "src", "test"]
 }
