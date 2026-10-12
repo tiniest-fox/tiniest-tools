@@ -579,6 +579,14 @@ so read it before writing one and again before opening the next.
    are rewritten to full ids once the page loads, so what you copy back out of the bar
    is unambiguous. "Start with Split Rail" is better said as a link to Split Rail.
 
+   **Add `full` when the design deserves the whole window.** `?d=<design>&full` is that
+   design expanded: the chrome gone and the design filling the browser window, at its own
+   size — a widget keeps its declared width, nothing is magnified. `full=<specimen>` is
+   one specimen alone. The person gets there themselves from the View · Expand cell in
+   the header or the icon ending a specimen's caption line, and leaves with Escape. There
+   is no panel while expanded, so link to it when the question is how the thing looks,
+   and to plain focus when the question is a knob.
+
    **Leave it running.** Adding, editing or removing a design reloads the open page, so a
    later round needs no restart. Running `atelier dev` again is safe and does nothing: it
    finds the one already serving this `.atelier`, prints that URL and exits. So you never

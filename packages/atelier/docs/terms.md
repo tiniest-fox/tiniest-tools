@@ -240,6 +240,11 @@ and that is deliberate rather than a leftover: *collection* is what it holds, *i
 a list view is called. Focus is one `Screen` and two pictures; which you get is decided by
 `meta.frame`, not by the URL.
 
+**Expanded** is a mode of focus and of a catalogue entry rather than a screen: the same
+thing with the chrome gone and the browser window to itself, at the size it already had.
+Its address is `full` beside the screen's own — empty for the whole page, sheet or entry,
+a specimen's key for that specimen alone. The grid has no expanded mode.
+
 Two surfaces hold the chrome and the division between them is a rule rather than a layout.
 The **spine** is the column down the left edge and holds **places you could go**; the
 **header** is the strip across the top and every cell in it is **about the thing on screen**.
@@ -257,8 +262,8 @@ design by name — and both are rewritten to full ids once the page loads. A set
 never what a loose ref lands on; `?p=checkout/final` is how you reach it. `?s=` carries a specific set
 of knob values.
 
-Inside a frame, `?i=<specimen>` names one specimen. The chrome has no equivalent, because a
-specimen is not something you focus.
+Inside a frame, `?i=<specimen>` names one specimen. The chrome names one only as
+`full=<specimen>`, because a specimen is something you expand, not something you focus.
 
 ## What a design exports
 
