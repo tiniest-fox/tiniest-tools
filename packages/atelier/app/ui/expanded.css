@@ -1,0 +1,123 @@
+/*
+ * The expanded view — a design taking the browser window. Imported by Expanded.tsx.
+ *
+ * Settled in `.atelier/2026-10/expand-view/`: v1 chose Bare Until Asked, so the
+ * design runs to the window's edges and the only chrome is a pill that is usually
+ * not there.
+ */
+
+/* Laid over the design, so it carries its own ground and lift. Fixed rather than
+   placed in the canvas: the canvas scrolls, and the way out must not scroll away. */
+.at-full__bar {
+  position: fixed;
+  z-index: var(--z-header);
+  top: var(--space-12);
+  right: var(--space-12);
+  display: flex;
+  align-items: center;
+  max-width: min(60%, 420px);
+  height: 30px;
+  padding-left: var(--space-12);
+  border: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+  box-shadow: var(--shadow-menu);
+  transition: opacity 160ms ease;
+}
+
+/*
+ * Slow out, quick in: it leaves while you are not looking and is back before the
+ * pointer has gone anywhere.
+ *
+ * Faded rather than removed, and not while it is under the pointer or holds focus.
+ * Under the pointer because a pointer resting on the close has stopped moving and
+ * would otherwise watch its target vanish. Holding focus because that is the only
+ * way the close is reachable with keys alone: Tab lands on it and it shows. Which is
+ * why this is `opacity` and not `display` or `visibility` — either would take the
+ * button out of the tab order exactly when it is needed.
+ *
+ * `pointer-events` goes with it, so the corner of the design under a bar nobody can
+ * see still takes its own clicks.
+ */
+.at-full__bar[data-asleep]:not(:hover, :focus-within) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 600ms ease;
+}
+
+.at-full__name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--tf-font-serif);
+  font-weight: var(--tf-font-weight-serif);
+  font-size: var(--text-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tf-color-ink);
+}
+
+.at-full__close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 100%;
+  margin-left: var(--space-8);
+  padding: 0;
+  border: 0;
+  border-left: var(--rule) solid var(--tf-color-rule);
+  background: none;
+  color: var(--tf-color-muted);
+}
+
+.at-full__close:hover {
+  background: var(--tf-color-sunk);
+  color: var(--tf-color-ink);
+}
+
+/* Header and spine are gone, so the body is the only row there is. Without this it
+   lands in the row the header left, which is `auto`, and the canvas collapses to
+   its content instead of filling the window. */
+.at-app[data-full] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* No margin and no border: a page runs to the window's edges. A viewport narrower
+   than the window is still a column centred on the studio's ground, which is the
+   stage's own centring with nothing added. */
+.at-stage[data-full] {
+  min-height: 100%;
+  padding: 0;
+}
+
+.at-stage[data-full] > .at-stage__surface {
+  border: 0;
+  box-shadow: none;
+}
+
+/*
+ * One thing at its own size, alone: a specimen, a catalogue entry, a page that fits
+ * its content. Centred both ways with no paper edge — the window is the paper, so it
+ * takes the paper's ground.
+ *
+ * `margin: auto` on the child rather than `align-items: center` here, because a
+ * centred flex item taller than its container overflows off the top, where no
+ * scrollbar reaches. An auto margin collapses to zero instead and the top stays put.
+ */
+.at-stage[data-full='alone'],
+.at-alone {
+  display: flex;
+  min-height: 100%;
+  background: var(--frame-bg);
+}
+
+.at-stage[data-full='alone'] > .at-stage__surface,
+.at-alone__paper {
+  margin: auto;
+}
+
+.at-alone__paper {
+  /* Content-box like the sheet's paper, so the padding lands outside the declared
+     width and the specimen is exactly as wide as it is on the sheet. */
+  box-sizing: content-box;
+  flex: none;
+}

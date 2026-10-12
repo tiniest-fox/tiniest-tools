@@ -179,6 +179,10 @@ plus its own.
   size on one canvas under one panel, each with its name, claim and argument beside it, so
   candidates are compared at identical settings rather than at whatever each was last left
   at. `←` / `→` step designs, `Esc` returns to the gallery.
+- **Expanded** gives the design in focus, or a catalogue entry, the whole browser window:
+  no chrome, no panel, nothing magnified. **View · Expand** in the header expands a page or
+  a whole sheet; the icon ending a specimen's caption line expands that specimen alone,
+  where `←` / `→` step its siblings. `Esc` returns to where you expanded from.
 - **Places** are a column down the left edge, not cells in the top strip: the collection,
   the catalogue of what the source tree declares, and `.atelier/proof/` when it holds
   anything. Each is a screen with an address of its own.

@@ -27,6 +27,7 @@ import {
   type Specimens,
   type Values,
 } from './lib/controls'
+import { isRelayedKey } from './lib/full'
 import { parseMessage } from './lib/messages'
 import { fingerprint, read, type ReadOptions } from './lib/read'
 import { pinAt, placeAll, type Anchor, type PinAt, type PinRead } from './lib/pin'
@@ -454,6 +455,54 @@ function usePinning(pinning: boolean): void {
   }, [pinning])
 }
 
+/** How often a moving pointer is reported. The chrome only needs to know it has not stopped. */
+const STIR_EVERY = 200
+
+/**
+ * Expanded: relay the pointer and the chrome's keys, since nothing else can.
+ *
+ * The design is the whole window then, so both land in this document and the chrome
+ * above hears neither — see `atelier:expanded`.
+ *
+ * **Bubble, not capture, and that is the opposite of `usePinning` on purpose.** Pin
+ * mode takes the click away from the design; this must not take anything. A design
+ * that closes its own dialog on Escape, or walks its own tabs on the arrows, calls
+ * `preventDefault` and the key stays its own. Typing is left alone for the same
+ * reason the chrome's own listener leaves it alone.
+ */
+function useExpandedRelay(on: boolean): void {
+  useEffect(() => {
+    if (!on || parent === window) return undefined
+
+    let last = 0
+    const onMove = () => {
+      const now = Date.now()
+      if (now - last < STIR_EVERY) return
+      last = now
+      parent.postMessage({ type: 'atelier:stir', designId }, '*')
+    }
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isRelayedKey(event.key)) return
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)
+      ) {
+        return
+      }
+      parent.postMessage({ type: 'atelier:key', designId, key: event.key }, '*')
+    }
+
+    window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [on])
+}
+
 /**
  * Answer the chrome's standing placement request, and again whenever anything moves.
  *
@@ -520,6 +569,8 @@ function Frame() {
   const [values, setValues] = useState<Values>({})
   /** The chrome has put this frame in pin mode — see `atelier:pinning`. */
   const [pinning, setPinning] = useState(false)
+  /** The chrome has made this frame the whole window — see `atelier:expanded`. */
+  const [expanded, setExpanded] = useState(false)
   /** The anchors the chrome is holding, so their boxes can be re-answered on reflow. */
   const [anchors, setAnchors] = useState<Anchor[]>([])
   /*
@@ -572,6 +623,9 @@ function Frame() {
       if (message.type === 'atelier:pinning' && message.designId === designId) {
         setPinning(message.on)
       }
+      if (message.type === 'atelier:expanded' && message.designId === designId) {
+        setExpanded(message.on)
+      }
       /*
        * Where these anchors are now.
        *
@@ -605,6 +659,8 @@ function Frame() {
   }, [])
 
   usePinning(pinning)
+
+  useExpandedRelay(expanded)
 
   usePlacement(anchors, loaded, values)
 

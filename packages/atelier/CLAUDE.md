@@ -92,7 +92,8 @@ So when using atelier here:
   above: the two answer different questions, and only one of them has an arithmetic
   answer.
 - **Navigate by URL — the chrome is addressable.** A bare URL is the library, `?p=<round>`
-  a round's grid, `?d=<design>` a design in focus, `?s=` a specific set of knob
+  a round's grid, `?d=<design>` a design in focus, `full` beside it that design
+  expanded to the whole window, `?s=` a specific set of knob
   values. Both refs are loose, the same way the CLI's are — `?p=checkout` is that
   study's newest round and `?d=ledger` is a design by name — and both are
   rewritten to their full ids once the page loads, so what you copy out of the bar is

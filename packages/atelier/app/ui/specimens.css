@@ -127,6 +127,37 @@
   color: var(--tf-color-accent);
 }
 
+/*
+ * Expand this one alone. The last thing on the caption line, pushed to its end —
+ * and the case is bounded to its paper's outer width, so the end of the line is the
+ * paper's right edge.
+ *
+ * Always drawn, where the take beside it waits for hover: `.atelier/2026-10/expand-view/`
+ * v2 turned a hover-only control down. A glyph with no border, so a row of them is
+ * four small marks rather than four buttons. `center` because the line is laid out
+ * on the baseline and an icon has none worth using.
+ */
+.at-sheet__expand {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  /* The glyph is 12px in a 22px target; pulled out by the difference so the glyph
+     itself, not its hit area, is what lines up with the paper. */
+  margin: 0 -5px 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tf-color-muted);
+  cursor: pointer;
+}
+
+.at-sheet__expand:hover {
+  color: var(--tf-color-accent-text);
+}
+
 /* Nothing reserved: the band holds it. */
 .at-sheet__claim {
   margin: 0 0 var(--space-6);
