@@ -1,6 +1,7 @@
 import { forCell, handoffOf, type Controls, type ResolvedFrame, type Values } from '../lib/controls'
 import type { Anchor, PinRead } from '../lib/pin'
 import { DesignFrame } from './DesignFrame'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import './specimens.css'
 
 /**
@@ -48,6 +49,8 @@ export function Specimens({
   cells,
   values,
   onCopy,
+  onExpand,
+  expanded = false,
   proof = false,
   pinning = false,
   pinsFor,
@@ -59,6 +62,14 @@ export function Specimens({
   values: Values
   /** Copy one widget's handoff. The panel's own Copy JSON is the whole design. */
   onCopy: (cell: SheetCell, json: string) => void
+  /**
+   * Expand one specimen alone. Offered for a cell that has a key, since the key is
+   * its address — a design that produces only itself is expanded whole, from the
+   * header.
+   */
+  onExpand?: (specimen: string) => void
+  /** The sheet is the expanded view, so its frames relay — see `DesignFrame`. */
+  expanded?: boolean
   /**
    * Pin mode, passed straight through to every paper on the sheet.
    *
@@ -173,6 +184,17 @@ export function Specimens({
                 >
                   json
                 </button>
+                {/*
+                 * Ending the caption line, flush with the paper's right edge, and
+                 * always there — unlike the take beside it. A control that appeared
+                 * on hover was drawn and turned down: `.atelier/2026-10/expand-view/`,
+                 * v2, With the Name. The rule is that the control sits with the name
+                 * of the thing it expands, which is this line for a specimen and the
+                 * header for a page or a whole sheet.
+                 */}
+                {onExpand && cell.specimen !== null && (
+                  <ExpandOne name={cell.name} specimen={cell.specimen} onExpand={onExpand} />
+                )}
               </div>
 
               {/*
@@ -221,6 +243,7 @@ export function Specimens({
               grows
               label={cell.name}
               pinning={pinning}
+              expanded={expanded}
               pins={pinsFor?.(cell.designId, cell.specimen)}
               onPin={(pin) => onPin?.(cell, pin)}
               onOrphans={onOrphans}
@@ -228,6 +251,56 @@ export function Specimens({
           </div>
         </section>
       ))}
+    </div>
+  )
+}
+
+/** The caption line's last control. Its own component so the key arrives narrowed. */
+function ExpandOne({
+  name,
+  specimen,
+  onExpand,
+}: {
+  name: string
+  specimen: string
+  onExpand: (specimen: string) => void
+}) {
+  return (
+    <button
+      type="button"
+      className="at-sheet__expand"
+      title={`Expand ${name}`}
+      aria-label={`Expand ${name}`}
+      onClick={() => onExpand(specimen)}
+    >
+      <Icon name="expand" size={12} />
+    </button>
+  )
+}
+
+/**
+ * One specimen with the window to itself — the expanded view of a single cell.
+ *
+ * At its declared width, like everything on the sheet: expanding gives a widget
+ * more room, never more pixels. No caption, no paper edge and no handoff, which
+ * stay on the sheet; the window takes the ground the paper would have had, declared
+ * or not, so the specimen stands on what it was drawn for.
+ */
+export function Alone({ cell, values }: { cell: SheetCell; values: Values }) {
+  return (
+    <div className="at-alone" style={cell.frame.ground ? { background: cell.frame.ground } : {}}>
+      <div className="at-alone__paper" style={{ width: cell.frame.width, padding: cell.frame.pad }}>
+        <DesignFrame
+          designId={cell.designId}
+          specimen={cell.specimen}
+          values={values}
+          width={cell.frame.width}
+          height={1}
+          grows
+          expanded
+          label={cell.name}
+        />
+      </div>
     </div>
   )
 }
