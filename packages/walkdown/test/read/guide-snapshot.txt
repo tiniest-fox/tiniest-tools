@@ -1,0 +1,176 @@
+
+  How stillroom keeps a take's notes  ·  walkdown
+
+  OUTLINE
+    guide-snapshot
+      n.write  ↓ a concept on the top page
+      n.read  ↓ a concept on the top page
+    ────
+    files · 4
+
+  TOP PAGE guide-snapshot  ·  [guide-snapshot] · level 0
+    guide-snapshot
+    How stillroom keeps a take's notes
+    `stillroom note` appends each note to a file the loader reads a line at a time.
+
+    Kind    snapshot
+    Commit  9b86dd337662fd163c7316bc566bacdadd7898e0
+
+    Why     A take's notes are written by one command and read by one function, in two places a reader new to stillroom would not think to look.
+
+    Flow · 2 steps · a straight line, drawn as Rail
+      START → step 1
+      Step 1 of 2  n.write  Writing a note — One command, which appends one line of JSON holding the time, the run and the text.  (1 plain claim)  ↓ scrolls to concept 01
+      Step 2 of 2  n.read  Reading the notes back — The loader parses each line against a schema and keeps the ones that read.  (▲ 1 risk)  ↓ scrolls to concept 02
+        → END
+
+    Guide · 2 concepts · 4 files chosen · 82 of 1,076 lines
+      at rest, no code and no long prose: a claim or a file opens in place, one at a time
+
+      Whole guide · 1
+        · n.history  The file is a history because nothing but an append writes it  ⌄ opens in place
+            A note is never read back, rewritten or reordered once it is on its line.
+
+      Tabs · Code · 4 files, up on arrival · Ideas · 3
+
+      01  n.write  Writing a note · flow 1 · 2 files
+          One command, which appends one line of JSON holding the time, the run and the text.
+        · n.stamp  The time and the run are worked out where the note is written  ⌄ opens in place · code
+            The caller passes only the take and the text.
+
+            Snippet
+              Code · packages/stillroom/src/experiment/note.ts L38–43 · @ 9b86dd3
+                38     const said = text.trim()
+                39     if (said === '') throw new UsageError('a note says something: give its text')
+                40     const run = latestRun(dir)
+                41     const file = path.join(dir, FILES.notes)
+                42     fs.appendFileSync(file, `${JSON.stringify({ at: now.toISOString(), run, text: said })}\n`)
+                43     return { file, run }
+
+        ⌂
+        └── packages/stillroom/src/
+            ├── cli/
+            │   └── note.ts
+            │         The `note` command, which hands its two arguments to `appendNote`.
+            │         opens onto, whole, in a frame that scrolls
+            │            1 import fs from 'node:fs'
+            │            2 import path from 'node:path'
+            │            3 import { UsageError } from '@tiniestfox/kit/errors'
+            │            4 import { parseAddress } from '../experiment/format.ts'
+            │            5 import { appendNote } from '../experiment/note.ts'
+            │            6 import { rootOf } from '../experiment/place.ts'
+            │            7
+            │            8 export function note(argv: string[], cwd: string): void {
+            │            9   // Read as given rather than through the flag parser: a markdown note may well open with
+            │           10   // `- `, which the parser would take for a flag and swallow.
+            │           11   const [address, text, ...extra] = argv
+            │           12   if (address === undefined || text === undefined || extra.length > 0) {
+            │           13     throw new UsageError(
+            │           14       'note wants one <experiment>/<phase>/<take> and its text, quoted, or - to read it from stdin',
+            │           15     )
+            │           16   }
+            │           17   const at = parseAddress(address)
+            │           18   if (at === null) throw new UsageError(`not <experiment>/<phase>/<take>: ${address}`)
+            │           19   // `-` reads the note from stdin, for markdown longer than a shell argument is comfortable.
+            │           20   const said = text === '-' ? fs.readFileSync(0, 'utf8') : text
+            │           21   const noted = appendNote(rootOf(cwd), at, said)
+            │           22   console.log(
+            │           23     `${path.relative(cwd, noted.file) || '.'}  noted${noted.run === null ? '' : ` after run ${noted.run}`}`,
+            │           24   )
+            │           25 }
+            │         all 25 lines shown
+            └── experiment/
+                └── note.ts
+                      `appendNote` stamps a note with the time and the take's latest run, and appends it as one line.
+                      opens onto
+                        20 /** The take's latest run by number, from its `runs/` folders. */
+                        21 function latestRun(takeDir: string): number | null {
+                        22   const ns = foldersIn(path.join(takeDir, FILES.runs))
+                        23     .filter((n) => /^\d+$/.test(n))
+                        24     .map(Number)
+                        25   return ns.length === 0 ? null : Math.max(...ns)
+                        26 }
+                           ⋯ 1 line
+                        28 export function appendNote(
+                        29   root: string,
+                        30   at: TakeAddress,
+                        31   text: string,
+                        32   now: Date = new Date(),
+                        33 ): Noted {
+                        34   const dir = path.join(experimentsDir(root), at.experiment, at.phase, at.take)
+                        35   if (!fs.existsSync(dir)) {
+                        36     throw new UsageError(`${at.experiment}/${at.phase}/${at.take} does not exist`)
+                        37   }
+                        38   const said = text.trim()
+                        39   if (said === '') throw new UsageError('a note says something: give its text')
+                        40   const run = latestRun(dir)
+                        41   const file = path.join(dir, FILES.notes)
+                        42   fs.appendFileSync(file, `${JSON.stringify({ at: now.toISOString(), run, text: said })}\n`)
+                        43   return { file, run }
+                        44 }
+                      24 of 44 lines shown
+
+      02  n.read  Reading the notes back · flow 2 · 2 files
+          The loader parses each line against a schema and keeps the ones that read.
+        · ▲ RISK · n.order  An edit is noticed only by a date out of order  ⌄ opens in place
+            A line dated before the one above it is reported; any other edit is not.
+        ⌂
+        └── packages/stillroom/src/experiment/
+            ├── format.ts
+            │     `noteLine` is the schema of one line of `notes.jsonl`.
+            │     opens onto
+            │        98 export const noteLine = z.strictObject({
+            │        99   at: z.string().refine((s) => !Number.isNaN(Date.parse(s)), {
+            │       100     message: 'at is a time, as stillroom note writes it',
+            │       101   }),
+            │       102   run: z.number().int().positive().nullable(),
+            │       103   text,
+            │       104 })
+            │     7 of 329 lines shown
+            └── load.ts
+                  `notesOf` reads the file into the take and reports a line that is out of order.
+                  opens onto
+                    389 function notesOf(r: Reader, rel: string[]): Note[] {
+                    390   const raw = r.text(...rel, FILES.notes)
+                    391   if (raw === null) return []
+                    392   const where = r.where(...rel, FILES.notes)
+                    393   const notes: Note[] = []
+                    394   raw.split('\n').forEach((line, i) => {
+                    395     if (line.trim() === '') return
+                    396     const parsed = parsedJson(line)
+                    397     const note = parsed.ok ? noteLine.safeParse(parsed.value) : null
+                    398     if (note === null || !note.success) {
+                    399       const why = note === null ? 'not JSON' : (note.error.issues[0]?.message ?? 'not a note')
+                    400       r.say('error', where, `line ${i + 1}: ${why}; add notes with stillroom note`)
+                    401       return
+                    402     }
+                    403     const last = notes.at(-1)
+                    404     if (last !== undefined && Date.parse(note.data.at) < Date.parse(last.at)) {
+                    405       r.say(
+                    406         'error',
+                    407         where,
+                    408         `line ${i + 1}: earlier than the note above it; notes are only appended`,
+                    409       )
+                    410     }
+                    411     notes.push(note.data)
+                    412   })
+                    413   return notes
+                    414 }
+                  26 of 678 lines shown
+
+      Ideas · 3, by kind, each tagged with where the guide lists it
+        Ideas · 2
+          · n.history  [whole guide]  ⌄ opens in place
+          · n.stamp  [concept 01]  ⌄ opens in place
+        Risks · 1
+          · n.order  [concept 02]  ⌄ opens in place
+
+  FILES  ·  [files] · 4 files · every file the commit changed
+    ⌂
+    └── packages/stillroom/src/
+        ├── cli/
+        │   └── note.ts  → n.write
+        └── experiment/
+            ├── format.ts  → n.read
+            ├── load.ts  → n.read
+            └── note.ts  → n.write, n.stamp

@@ -13,6 +13,8 @@ export const FIXTURE_DECISION = path.join(PKG_ROOT, 'fixtures', 'decision')
 export const FIXTURE_EVIDENCE = path.join(PKG_ROOT, 'fixtures', 'evidence')
 export const FIXTURE_COMPARE = path.join(PKG_ROOT, 'fixtures', 'compare')
 export const FIXTURE_ATLAS = path.join(PKG_ROOT, 'fixtures', 'atlas')
+export const FIXTURE_GUIDE = path.join(PKG_ROOT, 'fixtures', 'guide')
+export const FIXTURE_GUIDE_SNAPSHOT = path.join(PKG_ROOT, 'fixtures', 'guide-snapshot')
 
 export function tmpDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), `walkdown-${prefix}-`))

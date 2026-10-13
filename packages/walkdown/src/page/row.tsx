@@ -20,7 +20,9 @@ import { Thumb } from './thumb.tsx'
  * A row that opens a page is a button with a right chevron. A leaf's row is a button
  * whose chevron points down, and a click shows its markdown under it; it starts closed.
  * A leaf with no markdown has nothing to show, so its row is text with no chevron. A claim
- * with no line draws its title alone, so a title-only claim is a row of one title.
+ * with no line draws its title alone, so a title-only claim is a row of one title. A guide's
+ * concept, drawn as a step of the top page's flow, is a button with a down arrow: it has no
+ * page, and a click scrolls down the page to it.
  */
 
 /** Opens a page by its id, in place of the page the click was on. */
@@ -268,7 +270,9 @@ export function ClaimRow({
 }) {
   const leaf = useLeaf()
   const opens = row.opens
-  const inert = opens === null && row.shows === null
+  // A guide's concept has no page: as a flow step, its row scrolls to it on the page it is on.
+  const scrolls = row.concept !== null
+  const inert = opens === null && row.shows === null && !scrolls
   const pad = step === null ? 'py-3 pr-2 pl-3' : 'py-1 pr-2'
   // On the element that owns the ground, or the ground would paint over it.
   const bar = current ? 'shadow-[inset_2px_0_0_var(--color-ink)]' : ''
@@ -287,8 +291,10 @@ export function ClaimRow({
         <button
           type="button"
           aria-current={current ? 'true' : undefined}
-          aria-expanded={opens === null ? leaf.shown : undefined}
-          onClick={() => (opens === null ? leaf.toggle() : onOpen(opens))}
+          aria-expanded={opens === null && !scrolls ? leaf.shown : undefined}
+          onClick={() =>
+            opens !== null ? onOpen(opens) : scrolls ? onOpen(row.id) : leaf.toggle()
+          }
           className={`block w-full cursor-pointer text-left ${pad} ${bar} ${hoverOf(row.kind, current)}`}
         >
           {/* Over the text and the preview both: it is often long. */}
@@ -297,7 +303,11 @@ export function ClaimRow({
             <RowText row={row} step={step} />
             <Preview row={row} />
             <span className="pt-0.75">
-              <Chevron leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
+              {scrolls ? (
+                <Icon name="hop" />
+              ) : (
+                <Chevron leaf={opens !== null ? null : leaf.shown ? 'open' : 'shut'} />
+              )}
             </span>
           </span>
         </button>

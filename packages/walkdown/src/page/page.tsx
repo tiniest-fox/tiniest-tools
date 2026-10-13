@@ -6,6 +6,7 @@ import { rowsHeading } from '../view/model.ts'
 import { FilesPage, GlossaryPage } from './auto.tsx'
 import { Body } from './body.tsx'
 import { Files } from './evidence.tsx'
+import { GuideFigure } from './guide.tsx'
 import { HeaderBlock, HeaderStrip } from './header.tsx'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import { MarkdownView, RefContext } from './markdown.tsx'
@@ -25,7 +26,8 @@ import { MarkContext } from './terms.tsx'
  * Each page has an address: `#` and its claim's id, and none for the top page. Opening a
  * page sets it, so the browser's back is the way back, a reload stays where it was and a
  * link can be shared. A leaf has no page, so its id opens the page its row is on, with
- * the row lit. `#glossary` and `#files` are the two pages the outline lists under the tree.
+ * the row lit; on a top page with a guide, a concept's id scrolls to it and the id of a claim
+ * the guide opens in place opens its frame. `#glossary` and `#files` are the two pages the outline lists under the tree.
  * On a phone the outline is a menu, `INDEX`, at the right of the header strip or the trail,
  * and so it is at desk width for a record with too few pages to need it standing
  * (`outlineStands`, `view/model.ts`).
@@ -196,7 +198,8 @@ function Rows({ page, lit, onOpen }: { page: Page; lit: string | null; onOpen: O
 
 /**
  * A claim page under its title: its line, what follows the line (the top page's header),
- * its body, the rows not in its flow, then its files. `lit` is the leaf a link landed on.
+ * its body, the rows not in its flow, the top page's guide, then its files. `lit` is what a
+ * link landed on that has no page: a leaf, or on a guide a concept or a claim it opens in place.
  */
 function ClaimPage({
   page,
@@ -221,6 +224,9 @@ function ClaimPage({
       {lead}
       <Body body={page.body} current={lit} arrival={arrival} onOpen={onOpen} />
       <Rows page={page} lit={lit} onOpen={onOpen} />
+      {page.guide !== null && (
+        <GuideFigure guide={page.guide} lit={lit} arrival={arrival} onOpen={onOpen} />
+      )}
       <div className="max-w-measure">
         <Files files={page.files} />
       </div>
@@ -419,8 +425,9 @@ function Outline({
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set())
   const here = path.join('\n')
   useEffect(() => setFlipped(new Set()), [here])
+  // A concept is not a page to be on, so the pages under it are listed until it is folded.
   const isOpen = (n: OutlineNode): boolean =>
-    n.page === root.page || path.includes(n.page) !== flipped.has(n.page)
+    n.page === root.page || (n.concept || path.includes(n.page)) !== flipped.has(n.page)
   const toggle = (id: string) => {
     const next = new Set(flipped)
     if (!next.delete(id)) next.add(id)
@@ -558,9 +565,13 @@ function useScrollOnArrival(route: Route, target: string | null): void {
          * the one read, with the lit row faded under it. Its entry, not the row, since a
          * step's stage and code sit in the same entry.
          */
-        const row = document.querySelector(target)
+        // The first of its lines that finds something: one string, so the effect's key is stable.
+        const row = target
+          .split('\n')
+          .map((q) => document.querySelector(q))
+          .find((el) => el !== null)
         const entry = row?.closest('[data-reading]') ?? row
-        if (entry !== null) {
+        if (entry != null) {
           const by = entry.getBoundingClientRect().top - (window.innerHeight * READING_LINE - 8)
           window.scrollBy({ top: by })
         }
@@ -666,6 +677,11 @@ function AutoHead({
   )
 }
 
+/** What an address with no page of its own lands on: a leaf's row, or in a guide a concept or a claim. */
+const litSelector = (lit: string): string =>
+  // The guide's first: a concept is also a row, as a step of the flow above it.
+  [`[data-at="${CSS.escape(lit)}"]`, `[data-row="${CSS.escape(lit)}"]`].join('\n')
+
 /** The glossary entry a mark sent the reader to, for the arrival it sent them on. */
 interface Focus {
   readonly entry: number
@@ -690,7 +706,7 @@ export function WalkdownPage({ view, footer }: { view: View; footer?: ReactNode 
   useScrollOnArrival(
     route,
     lit !== null
-      ? `[data-row="${CSS.escape(lit)}"]`
+      ? litSelector(lit)
       : place?.auto === 'glossary' && entry !== null
         ? `[data-entry="${entry}"]`
         : null,
@@ -698,12 +714,11 @@ export function WalkdownPage({ view, footer }: { view: View; footer?: ReactNode 
 
   if (place === null) return null
   const { page, auto } = place
-  // An id the view has no page for opens nothing.
-  const onOpen: OpenPage = (id) => {
-    if (pages.has(id)) go(pages.get(id)?.kind === 'top' ? '' : id)
-  }
   // A reference opens any claim, a leaf's being the page its row is on, lit.
   const onRef = (id: string) => go(id === view.outline.page ? '' : id)
+  // A row opens its claim the same way; one with no page, a guide's concept, opens the page
+  // it is drawn on and is scrolled to. An id the record has no claim for opens nothing.
+  const onOpen: OpenPage = (id) => void (view.refs.has(id) && onRef(id))
   const marking: Marking = {
     terms,
     glossary: view.glossary,

@@ -350,6 +350,8 @@ describe('serve over a folder of records', () => {
         [null, 'decision', false],
         [null, 'evidence', false],
         [null, 'gallery', false],
+        [null, 'guide', false],
+        [null, 'guide-snapshot', false],
         [null, 'orkestra-ts-78', true],
         [null, 'orkestra-ts-91', false],
       ],

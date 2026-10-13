@@ -118,9 +118,11 @@ text.
 - **May appear:** the brand square, the corner tab over the headline, the current hop,
   the `here` marker, and, once the reader has scrolled into a lens's second pass, the
   loop hop it came round by at 3px; in a walkthrough's table, at 15%, the cells the
-  step on screen reads.
+  step on screen reads; under the guide's tab that is up, as a 2px rule.
 - **Under the pointer:** a coral fill that can be pressed darkens to `coral-hover`, and
   a walkthrough's last pick, an ink chip, turns `coral-hover`.
+- **As text**, in `coral-text`: a guide concept's number, and the tag on an idea that
+  goes down to its concept.
 - **Must not appear:** as text in `coral` (use `coral-text`); on links, which stay
   ink; as the mark of something that opens, which is a chevron.
 
@@ -759,6 +761,48 @@ pointing.
   sit beside it, so it takes `max-w-wide`, not the measure.
 - **`flow`** is drawn as Rail, Split or Fan (see [Flow](#flow)).
 
+## The guide
+
+Settled over the change-guide rounds (`.atelier/2026-10/change-guide-*`); the last picks
+are `change-guide-header`, `change-guide-page-row` and `change-guide-whole-file`.
+
+- **Where:** at the foot of the top page, under the body and so under the flow, at the
+  page's full width. Today's header stands over it unchanged.
+- **At rest:** no code and no long prose. A row is a chevron, the claim's kind icon, its
+  title in `text-small`, and its first figure in a word in a hairline tag. The flow above
+  it is not the guide's and draws as the record writes it.
+- **Whole change:** the claims that belong to no concept, under a `rule-strong` line and a
+  mono label; `Whole guide` on a snapshot.
+- **Tabs:** `Changes · n files` and `Ideas · n` in mono `text-label`, the one that is up
+  in ink over a 2px coral rule; `Code` in place of `Changes` on a snapshot. At the right
+  end of the row, the totals in mono `text-tag`: `38 files · +276 −157` in the diff's
+  colours, or `4 files chosen · 82 of 1,076 lines`.
+- **Tally:** over a change's tree only, `14 new · 13 changed · 11 deleted`, each with its
+  status mark.
+- **Concept:** a header that sticks to the window's top while its section is read: a 16px
+  chevron that folds it, its number in mono `coral-text`, its title in Fraunces
+  `text-title-phone`, `flow n` in a hairline tag when it is a step of the flow, then its
+  file count and counts at the right, and its line under it in `text-small` muted. Its
+  claims and then its files hang off a hairline dropped from the chevron.
+- **Tree:** directories as `tree` folds them, each a fixed row with a folder icon in mono
+  `text-meta` muted; never a control.
+- **File row:** a chevron, a 14px status square (`added` with `+`, `series-amber` with
+  `•`, `removed` with `−`, the glyph in ground), the file's name in mono `text-meta`, its
+  sentence under it in `text-small` muted, and `+a −r` at the right. A snapshot's row is
+  the name and the sentence alone.
+- **Frame:** an opened claim or file keeps its row, which becomes the frame's head on
+  `raised` with a close mark at its right; the frame is a `rule-strong` hairline box that
+  grows under it over 200ms. One is open at a time, and the row clicked holds its place in
+  the window while the other closes.
+- **Opened file:** its chosen runs on `code-tint`, a change's lines signed and tinted as a
+  diff, a snapshot's plain; `⋯ n lines` on a ground band between runs; and a foot in mono
+  `text-tag`, `22 of 125 changed lines shown`. A file with no lines chosen is held to two
+  thirds of the window's height and scrolls inside its frame.
+- **Page row:** a claim that opens its own page is the claim row every page draws, line
+  and thumbnail included: the one row at rest that carries a sentence.
+- **Ideas:** every claim under a mono heading for its kind, plain ones first, each tagged
+  `concept 02 ↓` in `coral-text`, which goes to the concept without opening the claim.
+
 ## Code
 
 Settled in the code-forms round (`.atelier/2026-09/code-forms/2026-09-27-final/
@@ -898,6 +942,11 @@ kind.
 
 ## Still to settle
 
+- **The guide.** Nobody has looked at a page row or a whole file's frame at 390px, where a
+  scrolling box sits inside a scrolling page; at a file with many chosen runs, which runs
+  to its full height uncapped; at a guide with one concept; or at the totals where the
+  tabs row is too narrow and they wrap under the tabs. A concept's header and a forked
+  flow's map both stick, and were drawn only where the flow ends before the first concept.
 - **Code.** Split draws a step's lines twice, in the station and in the column; the
   person picked it anyway, and reading the rewritten #5043 will show whether it grates.
   The bracket form's code taller than the window, and a range that starts on or above one already

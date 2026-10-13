@@ -16,4 +16,4 @@ was built on or around. The story is a capability and the path that serves it.
   - What existing callers now see, as `breaking` claims.
   - What was left for later, as `open` claims.
 - **Not a row of its own.** A tour of every file touched: name the plumbing in the claim
-  it serves, by its hunks.
+  it serves, by its hunks, or in a guide list its file under the concept it serves.

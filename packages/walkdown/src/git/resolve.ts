@@ -70,3 +70,45 @@ export function resolveRef(
 
 export const indexHunks = (hunks: readonly Hunk[]): Map<string, Hunk> =>
   new Map(hunks.map((h) => [h.id, h]))
+
+/** What a diff did to one file: whether it is new, changed or gone, and how many lines moved. */
+export interface FileFact {
+  readonly status: 'added' | 'modified' | 'deleted'
+  readonly added: number
+  readonly removed: number
+}
+
+/** Each file a diff changes, by path, in the diff's order. */
+export type FileFacts = Readonly<Record<string, FileFact>>
+
+/** A side of a hunk header that holds nothing: `0,0`. */
+const empty = (start: string | undefined, count: string | undefined): boolean =>
+  start === '0' && count === '0'
+
+const SIDES = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/
+
+/**
+ * What the diff did to each file, from its hunks alone. A new file's one hunk starts from
+ * nothing, `-0,0`, and a deleted file's ends in nothing, `+0,0`: the parser keeps a path per
+ * hunk and not the `/dev/null` side, and the pinned diff call takes no flag to say it another
+ * way. A file with no hunks, an empty or a binary one, is not here.
+ */
+export function fileFacts(hunks: readonly Hunk[]): FileFacts {
+  const out: Record<string, FileFact> = {}
+  for (const h of hunks) {
+    if (h.at !== undefined) continue
+    const sides = SIDES.exec(h.header)
+    const status = empty(sides?.[1], sides?.[2])
+      ? 'added'
+      : empty(sides?.[3], sides?.[4])
+        ? 'deleted'
+        : 'modified'
+    const was = out[h.file]
+    out[h.file] = {
+      status: was === undefined ? status : 'modified',
+      added: (was?.added ?? 0) + h.lines.filter((l) => l.startsWith('+')).length,
+      removed: (was?.removed ?? 0) + h.lines.filter((l) => l.startsWith('-')).length,
+    }
+  }
+  return out
+}

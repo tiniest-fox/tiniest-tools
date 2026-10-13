@@ -9,7 +9,7 @@ import { EMBED_FORMAT, EMBED_ID, EMBED_INDEX, EMBED_LIVE, EMBED_SEALED } from '.
 import type { Listing } from '../record/listing.ts'
 import type { Block, Claim, Walkdown } from '../record/schema.ts'
 import { FORMAT_VERSION } from '../record/vocabulary.ts'
-import { everyClaim, hunkRefsOf, parseHunkRef } from '../record/walk.ts'
+import { everyClaim, guideFiles, hunkRefsOf, parseHunkRef } from '../record/walk.ts'
 
 /*
  * One self-contained page: the bundled stylesheet and script inlined, and the record with
@@ -39,7 +39,7 @@ export function readAssets(dir: string = PAGE_ASSETS): PageAssets {
 /**
  * The hunks and source files the record names, in the diff's order, each whole: a slice
  * is applied in the browser. A claim's code, a snippet and a flow step's code all name
- * them. Code nobody points at stays out of the page.
+ * them, and so do the lines a guide chooses. Code nobody points at stays out of the page.
  */
 export function namedHunks(record: Walkdown, hunks: readonly Hunk[]): Hunk[] {
   const named = new Set(
@@ -47,7 +47,12 @@ export function namedHunks(record: Walkdown, hunks: readonly Hunk[]): Hunk[] {
       hunkRefsOf(claim).map(({ raw }) => parseHunkRef(raw).id),
     ),
   )
-  return hunks.filter((h) => named.has(h.id))
+  // A guide's file with no lines chosen is drawn whole: every hunk of it, or for a snapshot
+  // the file, which is one hunk whose id is its path.
+  const whole = new Set(
+    guideFiles(record).flatMap((g) => (g.file.lines === undefined ? [g.file.path] : [])),
+  )
+  return hunks.filter((h) => named.has(h.id) || whole.has(h.file))
 }
 
 /**

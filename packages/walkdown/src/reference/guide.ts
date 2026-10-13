@@ -15,6 +15,13 @@ import { fieldSections, LAYOUT } from './generate.ts'
 
 export const EXAMPLE = fileURLToPath(new URL('./example/orkestra-ts-78', import.meta.url))
 
+/**
+ * The second example: a record whose top page carries a guide. It is the fixture the tests
+ * read, a change of this repository, so the reference shows a guide that `check --repo`
+ * resolves, and one record is kept true rather than two.
+ */
+const GUIDE_EXAMPLE = path.join(PKG_ROOT, 'fixtures', 'guide')
+
 /*
  * Where `pnpm guide` writes it: FORMAT.md for this repository, and the skill's reference,
  * which `walkdown init` ships because the skill may be installed where FORMAT.md is not.
@@ -42,14 +49,15 @@ function fenced(lang: string, text: string): string[] {
   return [`${fence}${lang}`, text, fence]
 }
 
-export function guide(): string {
-  const loaded = loadRecord(EXAMPLE)
-  const name = path.basename(EXAMPLE)
+/** A record folder as the reference shows it: its tree, then each of its files in reading order. */
+function exampleOf(dir: string): string[] {
+  const loaded = loadRecord(dir)
+  const name = path.basename(dir)
   // In reading order: each claim's file before the claims it lists.
   const files: string[] = []
   for (const { file } of loaded.ok ? loaded.sources.values() : []) {
     files.push(`### \`${name}/${file}\``, '')
-    files.push(...fenced('markdown', fs.readFileSync(path.join(EXAMPLE, file), 'utf8').trimEnd()))
+    files.push(...fenced('markdown', fs.readFileSync(path.join(dir, file), 'utf8').trimEnd()))
     files.push('')
   }
   // Then the payload files the flows name and the table files the walkthroughs name, which
@@ -57,17 +65,28 @@ export function guide(): string {
   const data = loaded.ok ? [...loaded.payloadSources.keys(), ...loaded.tableSources.keys()] : []
   for (const file of data) {
     files.push(`### \`${name}/${file}\``, '')
-    files.push(...fenced('yaml', fs.readFileSync(path.join(EXAMPLE, file), 'utf8').trimEnd()))
+    files.push(...fenced('yaml', fs.readFileSync(path.join(dir, file), 'utf8').trimEnd()))
     files.push('')
   }
   // Then the glossary, beside the root index.md.
-  if (fs.existsSync(path.join(EXAMPLE, GLOSSARY_FILE))) {
+  if (fs.existsSync(path.join(dir, GLOSSARY_FILE))) {
     files.push(`### \`${name}/${GLOSSARY_FILE}\``, '')
-    files.push(
-      ...fenced('yaml', fs.readFileSync(path.join(EXAMPLE, GLOSSARY_FILE), 'utf8').trimEnd()),
-    )
+    files.push(...fenced('yaml', fs.readFileSync(path.join(dir, GLOSSARY_FILE), 'utf8').trimEnd()))
     files.push('')
   }
+  return [
+    ...fenced(
+      '',
+      filesUnder(dir)
+        .map((f) => `${name}/${f}`)
+        .join('\n'),
+    ),
+    '',
+    ...files,
+  ]
+}
+
+export function guide(): string {
   return [
     '# The walkdown record format',
     '',
@@ -100,6 +119,13 @@ export function guide(): string {
     'claims, draws as one row that opens nothing and keeps its kind. A row that opens a',
     'page keeps its line, since that is where it says why it is worth opening.',
     '',
+    'When you record a change, reach first for a `guide` on the top page: the change split',
+    'into a few concepts, each a sentence, the claims about it and its files with a line on',
+    'each. A reader takes in the whole change from it without opening anything, and opens a',
+    'claim or a file in place when they want it. Put the claims about the whole change',
+    'beside the concepts, and a flow through the concepts above the guide where the change',
+    'has an order.',
+    '',
     'A page with many rows can group them: a `- section: <heading>` item in `claims`',
     'heads the rows listed after it, up to the next section. The top page’s sections also',
     'label the outline a reader moves around the record by.',
@@ -112,14 +138,14 @@ export function guide(): string {
     '',
     '## Example',
     '',
-    ...fenced(
-      '',
-      filesUnder(EXAMPLE)
-        .map((f) => `${name}/${f}`)
-        .join('\n'),
-    ),
+    ...exampleOf(EXAMPLE),
+    '## Example: a guide',
     '',
-    ...files,
+    'A record of a change whose top page is a guide: a flow through its concepts, then the',
+    '`guide` fence that lists each concept’s files. Each concept is a claim folder holding the',
+    'claims about it.',
+    '',
+    ...exampleOf(GUIDE_EXAMPLE),
     '## Fields',
     '',
     'Every field, from the schema. A field marked *(optional)* may be left out.',

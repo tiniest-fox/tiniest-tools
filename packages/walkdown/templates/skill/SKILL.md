@@ -44,7 +44,8 @@ what someone who had been hands-on would know.
   or a drawing, a `gallery` for several screenshots of one change in named groups (widths,
   states), an `atlas` for peers a reader explores one at a time, such as a system's
   components, a `flow` for a value followed through steps, with each step's code, a
-  `walkthrough` for a decision the reader answers one question at a time.
+  `walkthrough` for a decision the reader answers one question at a time, and on the top
+  page a `guide`: the change as numbered concepts, each with its claims and its files.
 - **About three figures that explain the change, and as many that show as it needs.**
   The header on the top page does not count. A record with many flows, walkthroughs,
   sketches and shifts shows off the format rather than explaining the change: the reader
@@ -66,6 +67,13 @@ what someone who had been hands-on would know.
   says everything there is to see in it. Step code, on a flow or a walkthrough, is a line or two the reader
   takes in beside the step: write it as `key` lines alone. A paragraph of code beside a
   step is hard to parse; it belongs in a snippet on the step's own page.
+- **Reach for a guide first when you record a change.** A `guide` on the top page lays the
+  change out as a few numbered concepts: each is one sentence, the claims about it, and
+  its files in a directory tree with a line on each. At rest it shows no code and no long
+  prose, so a reader takes in the whole change before opening anything, and opens a claim
+  or a file in place, one at a time, when they want it. It is one more figure, the last
+  block of the central claim's body, under whatever else the body holds; a record whose
+  change does not split into concepts is written without one.
 - **The telling figure goes on the top page.** One figure explains the change better
   than any other. Pick it by the shape of the change's core idea, not by its kind. These
   are likely defaults, not a lookup table:
@@ -195,7 +203,8 @@ grounding the rest of the shape is written against. It decides which claims need
 not a file to keep.
 
 Propose the shape as a markdown outline in chat, before writing any file: the telling
-figure and its type, the top page's sections, each claim's title with its kind, figure
+figure and its type, the top page's sections, or its guide's concepts with the files under
+each, each claim's title with its kind, figure
 type and `context` where it has one, the hunks and line ranges each code form draws, and
 the terms the glossary will define. Add a mermaid sketch where a flow's steps and forks
 are easier to agree as a picture.
@@ -244,8 +253,37 @@ are easier to agree as a picture.
   entry's body, so open the body on a prose paragraph that says what the entry is and why
   a reader would open it; the rest of the body and its supporting claims wait on its
   page. Where the entries happen in an order, they are a flow's steps, not an atlas.
+- A guide's concepts are the central claim's own supporting claims, named in the `guide`
+  fence. Split the change by idea, not by directory: every file that serves one idea goes
+  under it, its tests included, and a file is listed under one concept only. A concept is
+  a heading: its title is its name in a few words, its `line` the one sentence under it,
+  and it has no body, no `code` and no `kind`. What you would have put in its body goes
+  in the claims under it, which are the rows listed in it: the rows the reference for the
+  change's kind proposes go there, or stay with the central claim when they are about the
+  whole change. Where the change has an order,
+  put a `flow` over the guide whose steps are the concepts; each then carries its step's
+  number, and the step scrolls to it. A concept may be a step of that flow and nothing
+  else a figure draws: not an annotation's claim, an atlas entry or the claim a label step
+  opens. `check` refuses a guide anywhere but last in the central claim's body, a second
+  one, and a concept that breaks any of these.
+- Each file in a concept takes one sentence, `says`, which is all a reader sees of it
+  until they open it, and the `lines` they see when they do: hunk ids of that file, sliced
+  to what matters, or in a snapshot source references to it. Leave `lines` out only for a
+  file that is short or new, which then opens whole. Write a file's `lines` in its own
+  order, and lines that touch as one reference. Listing a file accounts for all of its
+  hunks, whichever lines you chose. A change's guide lists only files the diff changes,
+  and `check --repo` refuses any other: code the diff leaves untouched is a source
+  reference in a claim's snippet. A changed file left out of every concept is one the
+  guide does not account for, and `check --repo` warns about it.
+- A claim listed in a guide opens in place, in a frame under its own row, when everything
+  under it is a leaf that its own figures draw: an annotated snippet, a flow of leaves.
+  Give it claims outside its figures and it opens its own page instead, and is drawn as
+  a full row with its line and a thumbnail. Keep most claims in a guide small enough to
+  open in place. A claim about the whole change, not one concept, stays a supporting
+  claim of the central claim: the guide draws those in a block above the concepts.
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a
-  claim with that `kind`, placed in the tree where it applies.
+  claim with that `kind`, placed in the tree where it applies: in a guide, under the
+  concept it concerns. The guide's second tab lists every claim by kind.
 - Everything else is claims under claims.
 - A claim that leans on one elsewhere in the tree names it rather than retelling it: a
   link to `#` and its id, `[the size guard](#guard.size)`, in any markdown, opens it.
@@ -282,7 +320,8 @@ while you draft.
 A page with many rows can group them under headings: a `- section: <heading>` item in a
 claim's `claims` heads the rows listed after it. The top page's sections also label the
 outline a reader moves around the record by, so name them for what a reader looks for.
-A section heads rows only, never the body or a flow's steps.
+A section heads rows only, never the body or a flow's steps. A top page with a guide
+takes no sections, and `check` refuses one there: its concepts are its sections.
 
 Words this area uses that a reader new to it would not know go in the record's glossary:
 `glossary.yaml` beside the root `index.md`, a list of terms, each with the `aliases` the
@@ -306,9 +345,10 @@ publish over each other.
 ### 4. Draft and check
 
 Write the record, then run `walkdown check <record> --repo <dir>`. Fix every error; each
-is named by file and line. `check` also warns about hunks no claim names. Leaving
-mechanical hunks unnamed is fine: lockfiles, generated files, formatting churn. Any other
-unnamed hunk is a part of the change the record does not account for.
+is named by file and line. `check` also warns about hunks no claim names, and about
+changed files no concept of a guide lists. Leaving mechanical hunks unnamed, and their
+files out of a guide, is fine: lockfiles, generated files, formatting churn. Any other
+unnamed hunk or unlisted file is a part of the change the record does not account for.
 
 ### 5. Crit
 
@@ -316,7 +356,8 @@ Hand the record to a subagent that did not write it. It reads the output of
 `walkdown read <record> --repo <dir>` — the record as text: its outline, then page by
 page, each page headed with its level and its context printed as `where:`, then the
 glossary and the changed files; an atlas prints every entry's card in full, under its
-group, though the page shows one at a time — and answers the agreed questions in two passes:
+group, though the page shows one at a time, and a guide prints every claim and file
+opened, though the page opens one at a time — and answers the agreed questions in two passes:
 
 1. From the pages at levels 0 and 1 only: the top page and the pages that open from it.
 2. From the whole record.
@@ -327,7 +368,7 @@ opening and how it bears on the change, that states what an example or evidence 
 show, that leaves a snippet or text plain where a line wants pointing at, that leans on a term the reader would have to look
 up and the glossary does not define, that reads only to someone who already knows the mechanism, an atlas card whose
 paragraph does not say what its entry is, or that lacks context where its area is not obvious to someone new to it. It flags a
-top-page section whose heading does not say what a reader would look for under it.
+top-page section, or a guide's concept, whose heading does not say what a reader would look for under it.
 Rewrite each row and heading it flags. Then fix whatever the crit got wrong or could not answer, and run `check`
 again.
 

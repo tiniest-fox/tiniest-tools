@@ -61,6 +61,7 @@ function invented(
         files: 0,
         opens: null,
         shows: null,
+        concept: null,
         preview: [],
       },
       n: i + 1,

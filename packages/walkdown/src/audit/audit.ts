@@ -139,7 +139,12 @@ const quoted = (s: string): string => `"${s.replaceAll('\\', '\\\\').replaceAll(
  * click opens the glossary page rather than the leaf. Every row pads its top.
  */
 export async function showLeaves(tab: Tab, root: string, left = 500): Promise<void> {
-  const shut = tab.locator(root).locator('button[aria-expanded="false"]').first()
+  // A guide's rows are not leaves: one is open at a time, so opening each in turn would
+  // never run out of shut ones. `guideStates` opens them.
+  const shut = tab
+    .locator(root)
+    .locator('button[aria-expanded="false"]:not([data-guide] *)')
+    .first()
   if (left === 0 || (await shut.count()) === 0) return
   await shut.click({ position: { x: 2, y: 2 } })
   await showLeaves(tab, root, left - 1)
@@ -232,6 +237,7 @@ export async function auditPage(html: string, view: View, out: string): Promise<
         ...(await flowStates(tab, root, n, page, out)),
         ...(await walkStates(tab, root, n, page, out)),
         ...(await atlasStates(tab, root, n, page, out)),
+        ...(await guideStates(tab, root, n, page, out)),
       ]
       return {
         shots: [...shots, ...states.flatMap((s) => s.shots)],
@@ -435,4 +441,47 @@ async function atlasStates(tab: Tab, root: string, n: number, page: Page, out: s
     return [...desk, ...phone]
   })
   return each.flat()
+}
+
+/**
+ * A guide with each claim it opens in place and each of its files opened in turn, and
+ * probed and shot there: at rest the guide draws no figure, so its frames are seen only
+ * open. One is open at a time, so opening the next closes the last, and the last is closed
+ * for the walk to go on from. Clicks are dispatched, as a lens's are: a concept's header
+ * sticks, and may sit over the row.
+ */
+async function guideStates(tab: Tab, root: string, n: number, page: Page, out: string) {
+  if (page.guide === null) return []
+  const rows = tab.locator(root).locator('[data-guide] [data-guide-opens]')
+  const each = await inTurn(upTo(await rows.count()), async (k): Promise<Taken> => {
+    const row = rows.nth(k)
+    const holder = row.locator('xpath=..')
+    const name =
+      (await holder.getAttribute('data-guide-row')) ??
+      (await holder.getAttribute('data-guide-file')) ??
+      String(k)
+    const state = `${(await row.getAttribute('data-guide-opens')) ?? 'row'} ${name}`
+    await row.dispatchEvent('click')
+    await settle(tab)
+    const figures = tab.locator(root).locator('[data-figure]')
+    const inside = await inTurn(
+      upTo(await figures.count()),
+      async (i) => (await figures.nth(i).locator('xpath=ancestor::*[@data-frame]').count()) > 0,
+    )
+    const at = upTo(inside.length).filter((i) => inside[i] === true)
+    const found = (await probe(tab, root)).filter((f) => f.figure !== null && at.includes(f.figure))
+    const shots = await inTurn(at, async (i): Promise<Shot[]> => {
+      const type = (await figures.nth(i).getAttribute('data-figure')) ?? 'figure'
+      const file = path.join(
+        out,
+        `${String(n).padStart(2, '0')}-${slug(page.address)}-guide-${slug(state)}-${i + 1}-${type}.png`,
+      )
+      const shot = await shootOne(tab, root, i, type, { file })
+      return shot ? [{ page: page.address, n: i + 1, type, state, file }] : []
+    })
+    await row.dispatchEvent('click')
+    await settle(tab)
+    return { shots: shots.flat(), defects: found.map((f) => place(f, page, shots.flat())) }
+  })
+  return each
 }
