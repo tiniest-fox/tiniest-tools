@@ -25,7 +25,7 @@ which is now the frozen notes in `notes/2026-07/`.
 
 `templates/examples/` is seeded into every project's `.atelier/2026-01/` by `init`, and
 those examples are the only shipped code that renders. Nothing in `verify` proves they
-still do — it never renders, and a browser step would make the tight loop minutes
+still do — it never renders them, and a browser step that did would make the tight loop minutes
 long for a risk that only materialises on a contract change. So **run `pnpm check:examples`
 after changing `templates/atelier.ts`, what a design exports, or anything in `app/` the
 designs touch.** It renders the shipped examples and writes their shots. **Look at what came
@@ -37,10 +37,14 @@ change to that component, to the dev server's forward to the host, or to what `e
 captures is checked against a stand-in host server reached through a `port` command, and
 an export of it is opened with both servers stopped.
 
-**No check draws the chrome.** A `check:examples` shot is of a design alone, so the header
-is in none of them, and nothing static runs an export. A change to a gallery control, the
-Export cell included, is proved by driving the live gallery and doing the thing — for that
-cell, exporting from it. A running `atelier dev` picks up an `app/` change on reload but
+**Almost no check draws the chrome.** A `check:examples` shot is of a design alone, so the
+header is in none of them, and nothing static runs an export. A change to a gallery control,
+the Export cell included, is proved by driving the live gallery and doing the thing — for
+that cell, exporting from it. The exception is `test/panel-scroll.test.ts`, which boots the
+gallery in Chromium and measures the tweaks panel holding a manifest too long for it: how
+nested flex boxes share a height is settled by a browser and by no reading of a stylesheet.
+It guards that one thing, and is not a reason to believe any other part of the chrome is
+covered. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 
 **The chrome's colours, faces and radius come from the kit.** `src/lib/theme.ts` is
@@ -54,7 +58,8 @@ name from the kit's map, and only `Mark` is drawn here. The type and spacing sca
 
 **`pnpm verify` here covers formatting, types across both halves, lint, dead code, the
 build and the tests under `test/`**, which are `node:test` over the CLI's logic — refs,
-`--set`, `init` — and never render anything; rendering is what `check:examples` is for. `bin/atelier.ts dev` works straight
+`--set`, `init` — and, the panel's scrolling apart, never render anything; rendering is
+what `check:examples` is for. `bin/atelier.ts dev` works straight
 from a checkout. Both lint configs are commented with the reasoning behind every rule that
 differs between `src/` and `app/`.
 
@@ -82,7 +87,8 @@ So when using atelier here:
   `.playwright-cli/` whenever you name a file. For a single picture of a design,
   `atelier shot` is still shorter than any of it. `playwright init-skills` also ships a
   component-testing skill, deliberately not kept: the tests here are `node:test` over the
-  CLI's logic, and a skill arguing for browser component tests is a decision nobody has made. Do not re-add it by re-running
+  CLI's logic, the one that measures the panel in a browser is there for a bug nothing else
+  could show, and a skill arguing for browser component tests is a decision nobody has made. Do not re-add it by re-running
   that command without saying so.
 - **Ask `atelier read` before you reach for a picture.** It reports what is actually on
   screen — computed colour against the backdrop actually painted behind it, real geometry,
