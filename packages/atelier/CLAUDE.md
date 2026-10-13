@@ -25,7 +25,7 @@ which is now the frozen notes in `notes/2026-07/`.
 
 `templates/examples/` is seeded into every project's `.atelier/2026-01/` by `init`, and
 those examples are the only shipped code that renders. Nothing in `verify` proves they
-still do — it never renders, and a browser step would make the tight loop minutes
+still do — it never renders them, and a browser step that did would make the tight loop minutes
 long for a risk that only materialises on a contract change. So **run `pnpm check:examples`
 after changing `templates/atelier.ts`, what a design exports, or anything in `app/` the
 designs touch.** It renders the shipped examples and writes their shots. **Look at what came
