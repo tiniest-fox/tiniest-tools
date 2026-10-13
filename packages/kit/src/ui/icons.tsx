@@ -15,6 +15,7 @@ import {
   File,
   FileCode,
   FileText,
+  Folder,
   GitBranch,
   GitPullRequest,
   GripVertical,
@@ -103,6 +104,8 @@ export type IconName =
   | 'pin'
   | 'blocks'
   | 'file'
+  // walkdown's guide: a directory row of a concept's tree.
+  | 'folder'
   // stillroom's bench: the Details sidebar folding to its rail, and opening from it.
   | 'fold'
   | 'unfold'
@@ -153,6 +156,7 @@ export const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   pin: MapPin,
   blocks: Blocks,
   file: File,
+  folder: Folder,
   // The panel drawn with its chevron, so the glyph says which way the sidebar will go.
   fold: PanelRightClose,
   unfold: PanelRightOpen,

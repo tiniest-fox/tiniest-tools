@@ -1,4 +1,4 @@
-import type { Claim, Excerpt, Flow, Walkdown, Walkthrough } from './schema.ts'
+import type { Claim, Excerpt, Flow, Guide, Walkdown, Walkthrough } from './schema.ts'
 import type { Segment } from './source.ts'
 import { diffRows, linesOf, plainRows } from './texts.ts'
 import type { TextRow } from './texts.ts'
@@ -66,6 +66,61 @@ export const atlasClaims = (claim: Claim): string[] =>
   (claim.body ?? []).flatMap((b) =>
     typeof b === 'string' || b.type !== 'atlas' ? [] : b.entries.map((e) => e.claim),
   )
+
+/** A claim's guide block, if its body has one, with where it sits. */
+export function guideOf(claim: Claim): { guide: Guide; index: number } | null {
+  const index = (claim.body ?? []).findIndex((b) => typeof b !== 'string' && b.type === 'guide')
+  const block = claim.body?.[index]
+  return block !== undefined && typeof block !== 'string' && block.type === 'guide'
+    ? { guide: block, index }
+    : null
+}
+
+/** One file a guide lists, with the concept it is under and where both are written. */
+export interface GuideEntry {
+  /** The concept's claim. */
+  readonly concept: string
+  readonly file: Guide['concepts'][number]['files'][number]
+  /** The path to the file, from the central claim. */
+  readonly fields: readonly Segment[]
+}
+
+/** Every file the record's guide lists, concept by concept in the order written. */
+export function guideFiles(root: Walkdown): GuideEntry[] {
+  const found = guideOf(root)
+  if (found === null) return []
+  return found.guide.concepts.flatMap((concept, c) =>
+    concept.files.map((file, f) => ({
+      concept: concept.claim,
+      file,
+      fields: ['body', found.index, 'concepts', c, 'files', f],
+    })),
+  )
+}
+
+/**
+ * The claims a claim's figures draw themselves, so they are not rows: its flow's or
+ * walkthrough's steps and the claims their labels open, its annotations' claims and its
+ * atlases' entries.
+ */
+export function figureClaims(claim: Claim): string[] {
+  const steps = [...(flowOf(claim)?.flow.steps ?? []), ...(walkthroughOf(claim)?.walk.steps ?? [])]
+  return [
+    ...steps.flatMap((s) => (typeof s === 'string' ? [s] : (s.claim ?? []))),
+    ...annotationSets(claim).flatMap((set) => set.annotations.map((n) => n.claim)),
+    ...atlasClaims(claim),
+  ]
+}
+
+/**
+ * Whether a claim listed in a guide opens in place, in a frame grown from its row: nothing
+ * under it needs a page, because its own figures draw every claim under it and each of those
+ * is a leaf. Any other claim opens its page, since a frame holds no rows that open pages.
+ */
+export function opensInPlace(claim: Claim): boolean {
+  const drawn = new Set(figureClaims(claim))
+  return (claim.claims ?? []).every((c) => drawn.has(c.id) && isLeaf(c))
+}
 
 /** A run of a hunk's printed lines, counted from 1, both ends kept. */
 export interface LineRange {
@@ -135,6 +190,9 @@ export function sourceFiles(root: Walkdown): string[] {
       return ref.source ? [ref.file] : []
     }),
   )
+  // A snapshot's guide reads every file it lists whole: one with no lines chosen is drawn
+  // whole, and one with some still says how many lines the file has.
+  if (root.base === undefined) files.push(...guideFiles(root).map((g) => g.file.path))
   return [...new Set(files)]
 }
 
@@ -157,8 +215,8 @@ export function sliceProblem(ref: HunkRef): string | null {
 
 /**
  * Every hunk reference a claim holds, with the path to it: its `code`, each snippet's, each
- * atlas entry's excerpt, each flow step's lines and key lines, and each walkthrough step's
- * key lines. `check`, coverage and `build` go through all of
+ * atlas entry's excerpt, each flow step's lines and key lines, each walkthrough step's
+ * key lines, and the lines a guide chooses from each of its files. `check`, coverage and `build` go through all of
  * them, so a reference in a figure resolves as one in a header does.
  */
 export function hunkRefsOf(claim: Claim): { fields: Segment[]; raw: string }[] {
@@ -176,6 +234,15 @@ export function hunkRefsOf(claim: Claim): { fields: Segment[]; raw: string }[] {
         if (entry.excerpt !== undefined)
           out.push({ fields: ['body', b, 'entries', e, 'excerpt'], raw: entry.excerpt })
       })
+    }
+    if (block.type === 'guide') {
+      block.concepts.forEach((concept, c) =>
+        concept.files.forEach((file, f) =>
+          (file.lines ?? []).forEach((raw, i) =>
+            out.push({ fields: ['body', b, 'concepts', c, 'files', f, 'lines', i], raw }),
+          ),
+        ),
+      )
     }
     if (block.type === 'walkthrough') {
       for (const [step, code] of Object.entries(block.code ?? {})) {

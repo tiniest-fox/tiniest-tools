@@ -36,7 +36,7 @@ there, so a checkout runs `pnpm bundle` before its first `build`.
 | `src/audit/` | `walkdown audit`: Playwright loaded on demand (`launch.ts`), the walk that opens every claim page of a built page by its address and shoots each figure (`audit.ts`), and the probe that measures defects inside the page (`probe.ts`, bundled, checked by `tsconfig.page.json`; never shipped in a built page) | `html/`, `view/`, `lib/` |
 | `src/lib/` | the package's own paths. Argv, errors, the command line, the skill install and the browser launch are `@tiniestfox/kit`'s | the kit |
 | `templates/skill/` | what `walkdown init` writes | copied as text |
-| `fixtures/` | records the tests read: #78, one invented to show a branching flow, one invented around #4864's screenshots to show a gallery, and a snapshot of walkdown's first commit to show an atlas. Orkestra's walkdown process serves them against this checkout, so a fixture whose commits are in another repository lists as failing there | — |
+| `fixtures/` | records the tests read: #78, one invented to show a branching flow, one invented around #4864's screenshots to show a gallery, a snapshot of walkdown's first commit to show an atlas, and a change of this repository and a snapshot of it to show a guide (`guide`, which `FORMAT.md` also shows as its second example, and `guide-snapshot`). Orkestra's walkdown process serves them against this checkout, so a fixture whose commits are in another repository lists as failing there | — |
 
 **A command imports the library, never the reverse.** Lint enforces it.
 

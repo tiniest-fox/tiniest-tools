@@ -44,7 +44,8 @@ what someone who had been hands-on would know.
   or a drawing, a `gallery` for several screenshots of one change in named groups (widths,
   states), an `atlas` for peers a reader explores one at a time, such as a system's
   components, a `flow` for a value followed through steps, with each step's code, a
-  `walkthrough` for a decision the reader answers one question at a time.
+  `walkthrough` for a decision the reader answers one question at a time, and on the top
+  page a `guide`: the change as numbered concepts, each with its claims and its files.
 - **About three figures that explain the change, and as many that show as it needs.**
   The header on the top page does not count. A record with many flows, walkthroughs,
   sketches and shifts shows off the format rather than explaining the change: the reader
@@ -66,6 +67,13 @@ what someone who had been hands-on would know.
   says everything there is to see in it. Step code, on a flow or a walkthrough, is a line or two the reader
   takes in beside the step: write it as `key` lines alone. A paragraph of code beside a
   step is hard to parse; it belongs in a snippet on the step's own page.
+- **Reach for a guide first when you record a change.** A `guide` on the top page lays the
+  change out as a few numbered concepts: each is one sentence, the claims about it, and
+  its files in a directory tree with a line on each. At rest it shows no code and no long
+  prose, so a reader takes in the whole change before opening anything, and opens a claim
+  or a file in place, one at a time, when they want it. It is one more figure, the last
+  block of the central claim's body, under whatever else the body holds; a record whose
+  change does not split into concepts is written without one.
 - **The telling figure goes on the top page.** One figure explains the change better
   than any other. Pick it by the shape of the change's core idea, not by its kind. These
   are likely defaults, not a lookup table:
@@ -244,8 +252,28 @@ are easier to agree as a picture.
   entry's body, so open the body on a prose paragraph that says what the entry is and why
   a reader would open it; the rest of the body and its supporting claims wait on its
   page. Where the entries happen in an order, they are a flow's steps, not an atlas.
+- A guide's concepts are the central claim's own supporting claims, named in the `guide`
+  fence. Split the change by idea, not by directory: every file that serves one idea goes
+  under it, its tests included, and a file is listed under one concept only. A concept is
+  a heading: its title is its name in a few words, its `line` the one sentence under it,
+  and it has no body, no `code` and no `kind`. What you would have put in its body goes
+  in the claims under it, which are the rows listed in it. Where the change has an order,
+  put a `flow` over the guide whose steps are the concepts; each then carries its step's
+  number, and the step scrolls to it.
+- Each file in a concept takes one sentence, `says`, which is all a reader sees of it
+  until they open it, and the `lines` they see when they do: hunk ids of that file, sliced
+  to what matters, or in a snapshot source references to it. Leave `lines` out only for a
+  file that is short or new, which then opens whole. Every changed file belongs in a
+  concept; `check --repo` warns about one that is in none.
+- A claim listed in a guide opens in place, in a frame under its own row, when everything
+  under it is a leaf that its own figures draw: an annotated snippet, a flow of leaves.
+  Give it claims outside its figures and it opens its own page instead, and is drawn as
+  a full row with its line and a thumbnail. Keep most claims in a guide small enough to
+  open in place. A claim about the whole change, not one concept, stays a supporting
+  claim of the central claim: the guide draws those in a block above the concepts.
 - A tradeoff, something left open, a risk, a breaking change or a measurement is a
-  claim with that `kind`, placed in the tree where it applies.
+  claim with that `kind`, placed in the tree where it applies: in a guide, under the
+  concept it concerns. The guide's second tab lists every claim by kind.
 - Everything else is claims under claims.
 - A claim that leans on one elsewhere in the tree names it rather than retelling it: a
   link to `#` and its id, `[the size guard](#guard.size)`, in any markdown, opens it.
@@ -316,7 +344,8 @@ Hand the record to a subagent that did not write it. It reads the output of
 `walkdown read <record> --repo <dir>` — the record as text: its outline, then page by
 page, each page headed with its level and its context printed as `where:`, then the
 glossary and the changed files; an atlas prints every entry's card in full, under its
-group, though the page shows one at a time — and answers the agreed questions in two passes:
+group, though the page shows one at a time, and a guide prints every claim and file
+opened, though the page opens one at a time — and answers the agreed questions in two passes:
 
 1. From the pages at levels 0 and 1 only: the top page and the pages that open from it.
 2. From the whole record.

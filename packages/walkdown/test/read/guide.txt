@@ -1,0 +1,811 @@
+
+  A take's notes are appended one at a time, each with its time and run  ·  walkdown
+
+  OUTLINE
+    guide
+      w.edit
+      s.append  ↓ a concept on the top page
+      s.read  ↓ a concept on the top page
+      s.page  ↓ a concept on the top page
+      s.moved  ↓ a concept on the top page
+      s.skill  ↓ a concept on the top page
+      s.tests  ↓ a concept on the top page
+    ────
+    files · 38
+
+  TOP PAGE guide  ·  [guide] · level 0
+    guide
+    A take's notes are appended one at a time, each with its time and run
+    A new command writes them, the loader reads them and refuses an edit, and the page draws them as a dated list.
+
+    Kind     diff
+    Change   new functionality
+    Commits  a70380174a2fd4aa2696f9f96cf060f8893cb47d..ed521a715135ee6896b28e3d97480a5218797f44
+
+    Why     A take's notes were one markdown file an agent rewrote, so the page could not say when anything in them was written, or which run it was about.
+    Before  A take kept its notes in `notes.md`, which the page showed whole under the take's intent and verdict.
+    After   `stillroom note` appends each note to `notes.jsonl` with its time and the take's latest run, `check` refuses a file that was edited, and the Notes tab shows the notes alone, oldest first.
+
+    Flow · 3 steps · a straight line, drawn as Rail
+      START → step 1
+      Step 1 of 3  s.append  One command adds a note — `stillroom note` appends one line to the take's `notes.jsonl`: the time, the take's latest run, and the text.  (5 plain claims)  ↓ scrolls to concept 01
+      Step 2 of 3  s.read  The loader reads them and refuses an edit — `notes.jsonl` is read a line at a time into the take, and a line out of order is reported.  (▲ 1 risk · 1 plain claim)  ↓ scrolls to concept 02
+      Step 3 of 3  s.page  The page shows the notes alone — The Notes tab is the dated list, oldest first; what a take is for and what it found stay on its card.  (1 plain claim)  ↓ scrolls to concept 03
+        → END
+
+    Guide · 6 concepts · 38 files · +276 −157
+      at rest, no code and no long prose: a claim or a file opens in place, one at a time
+
+      Whole change · 2
+        · ✕ BREAKING · w.retired  A take that still holds `notes.md` no longer checks  ⌄ opens in place
+            `check` reports it as an error and the page no longer reads it.
+
+            Add the file's contents as one note with `stillroom note <experiment>/<phase>/<take> -`, then
+            delete it. The eleven takes in this repository were moved that way, in
+            the same commit [→ guide].
+
+        · ⇄ TRADEOFF · w.edit  Appending is checked by the dates in the file, not enforced by the file system — Nothing stops an edit to `notes.jsonl`; `check` notices one only when it leaves a note dated before the one above it.  (▲ 1 risk · 1 plain claim)  → opens [w.edit]
+          preview: compare
+
+      Tabs · Changes · 38 files, up on arrival · Ideas · 14
+      14 new · 13 changed · 11 deleted
+
+      01  s.append  One command adds a note · flow 1 · 3 files · +81
+          `stillroom note` appends one line to the take's `notes.jsonl`: the time, the take's latest run, and the text.
+        · a.stamp  A note is stamped where it is written, not where it is read  ⌄ opens in place · annotated code
+            `appendNote` works out the time and the run itself, so the file is a history without anyone keeping it.
+
+            Snippet · annotated, 3 annotations beside the code
+              Code · packages/stillroom/src/experiment/note.ts L28–44 · diff +17 −0
+                28 + export function appendNote(
+                29 +   root: string,
+                30 +   at: TakeAddress,
+                31 +   text: string,
+                32 +   now: Date = new Date(),
+                33 + ): Noted {
+                34 +   const dir = path.join(experimentsDir(root), at.experiment, at.phase, at.take)
+                35 +   if (!fs.existsSync(dir)) {
+                36 +     throw new UsageError(`${at.experiment}/${at.phase}/${at.take} does not exist`)
+                37 +   }
+                38 +   const said = text.trim()
+                39 +   if (said === '') throw new UsageError('a note says something: give its text')
+                40 +   const run = latestRun(dir)
+                41 +   const file = path.join(dir, FILES.notes)
+                42 +   fs.appendFileSync(file, `${JSON.stringify({ at: now.toISOString(), run, text: said })}\n`)
+                43 +   return { file, run }
+                44 + }
+              L38–39  a.stamp.empty  A note of only whitespace is refused
+              L40  a.stamp.run  The run is the highest-numbered folder under `runs/` — `null` before the take has run, which the page writes as "before any run".
+              L42  a.stamp.line  One `appendFileSync` of one line — The file is never read back or rewritten, so two notes cannot overwrite each other.
+
+        · a.dash  The command reads its arguments itself  ⌄ opens in place
+            A markdown note may open with `- `, which the flag parser would take for a flag.
+
+            So `note` takes exactly two arguments, the take and the text, and `-` as the text reads the
+            note from stdin.
+
+        ⌂
+        └── packages/stillroom/src/
+            ├── cli/
+            │   ├── index.ts  changed  +12
+            │   │     Registers `note` with its usage line.
+            │   │     opens onto
+            │   │       36 +     note: {
+            │   │       37 +       run: note,
+            │   │       38 +       forms: [
+            │   │       39 +         {
+            │   │       40 +           usage: 'note <experiment>/<phase>/<take> <text | ->',
+            │   │       41 +           says: [
+            │   │       42 +             "append a note, in markdown, to the take's notes.jsonl, stamped with the time and the take's latest run. Notes are only ever added to, so the page can show when each was written. - reads the text from stdin",
+            │   │       43 +           ],
+            │   │       44 +         },
+            │   │       45 +       ],
+            │   │       46 +     },
+            │   │     11 of 12 changed lines shown
+            │   └── note.ts  new  +25
+            │         New. The `note` command; it reads its arguments itself and takes `-` for stdin.
+            │         opens onto, whole, in a frame that scrolls
+            │            1 + import fs from 'node:fs'
+            │            2 + import path from 'node:path'
+            │            3 + import { UsageError } from '@tiniestfox/kit/errors'
+            │            4 + import { parseAddress } from '../experiment/format.ts'
+            │            5 + import { appendNote } from '../experiment/note.ts'
+            │            6 + import { rootOf } from '../experiment/place.ts'
+            │            7 +
+            │            8 + export function note(argv: string[], cwd: string): void {
+            │            9 +   // Read as given rather than through the flag parser: a markdown note may well open with
+            │           10 +   // `- `, which the parser would take for a flag and swallow.
+            │           11 +   const [address, text, ...extra] = argv
+            │           12 +   if (address === undefined || text === undefined || extra.length > 0) {
+            │           13 +     throw new UsageError(
+            │           14 +       'note wants one <experiment>/<phase>/<take> and its text, quoted, or - to read it from stdin',
+            │           15 +     )
+            │           16 +   }
+            │           17 +   const at = parseAddress(address)
+            │           18 +   if (at === null) throw new UsageError(`not <experiment>/<phase>/<take>: ${address}`)
+            │           19 +   // `-` reads the note from stdin, for markdown longer than a shell argument is comfortable.
+            │           20 +   const said = text === '-' ? fs.readFileSync(0, 'utf8') : text
+            │           21 +   const noted = appendNote(rootOf(cwd), at, said)
+            │           22 +   console.log(
+            │           23 +     `${path.relative(cwd, noted.file) || '.'}  noted${noted.run === null ? '' : ` after run ${noted.run}`}`,
+            │           24 +   )
+            │           25 + }
+            │         all 25 changed lines shown
+            └── experiment/
+                └── note.ts  new  +44
+                      New. `appendNote` stamps a note with the time and the take's latest run and appends it as one line.
+                      opens onto
+                        20 + /** The take's latest run by number, from its `runs/` folders. */
+                        21 + function latestRun(takeDir: string): number | null {
+                        22 +   const ns = foldersIn(path.join(takeDir, FILES.runs))
+                        23 +     .filter((n) => /^\d+$/.test(n))
+                        24 +     .map(Number)
+                        25 +   return ns.length === 0 ? null : Math.max(...ns)
+                        26 + }
+                           ⋯ 1 line
+                        28 + export function appendNote(
+                        29 +   root: string,
+                        30 +   at: TakeAddress,
+                        31 +   text: string,
+                        32 +   now: Date = new Date(),
+                        33 + ): Noted {
+                        34 +   const dir = path.join(experimentsDir(root), at.experiment, at.phase, at.take)
+                        35 +   if (!fs.existsSync(dir)) {
+                        36 +     throw new UsageError(`${at.experiment}/${at.phase}/${at.take} does not exist`)
+                        37 +   }
+                        38 +   const said = text.trim()
+                        39 +   if (said === '') throw new UsageError('a note says something: give its text')
+                        40 +   const run = latestRun(dir)
+                        41 +   const file = path.join(dir, FILES.notes)
+                        42 +   fs.appendFileSync(file, `${JSON.stringify({ at: now.toISOString(), run, text: said })}\n`)
+                        43 +   return { file, run }
+                        44 + }
+                      24 of 44 changed lines shown
+
+      02  s.read  The loader reads them and refuses an edit · flow 2 · 4 files · +70 −4
+          `notes.jsonl` is read a line at a time into the take, and a line out of order is reported.
+        · ▲ RISK · r.order  Only the order of the dates says the file was appended to  ⌄ opens in place · code
+            A line dated before the one above it is an error; that is the whole of the check.
+
+            Snippet
+              Code · packages/stillroom/src/experiment/load.ts L403–410 · diff +8 −0
+                403 +     const last = notes.at(-1)
+                404 +     if (last !== undefined && Date.parse(note.data.at) < Date.parse(last.at)) {
+                405 +       r.say(
+                406 +         'error',
+                407 +         where,
+                408 +         `line ${i + 1}: earlier than the note above it; notes are only appended`,
+                409 +       )
+                410 +     }
+
+        · r.skip  A line that does not read is reported and skipped  ⌄ opens in place
+            One bad line hides none of the notes around it.
+        ⌂
+        └── packages/stillroom/src/experiment/
+            ├── format.ts  changed  +17 −1
+            │     `notes.jsonl` takes the `notes` name, `notes.md` becomes retired, and `noteLine` is the schema of one line.
+            │     opens onto
+            │        18 −   notes: 'notes.md',
+            │        18 +   /** Appended to by `stillroom note`, one entry a line, never edited. */
+            │        19 +   notes: 'notes.jsonl',
+            │        20 +   /** Retired: a take's notes are entries `stillroom note` appends to `notes.jsonl` now. */
+            │           ⋯ 73 lines
+            │        94 + /**
+            │        95 +  * One line of `notes.jsonl`, as `stillroom note` writes it: when, after which run, and what.
+            │        96 +  * `run` is the take's latest run when the note was added, `null` before it had run.
+            │        97 +  */
+            │        98 + export const noteLine = z.strictObject({
+            │        99 +   at: z.string().refine((s) => !Number.isNaN(Date.parse(s)), {
+            │       100 +     message: 'at is a time, as stillroom note writes it',
+            │       101 +   }),
+            │       102 +   run: z.number().int().positive().nullable(),
+            │       103 +   text,
+            │       104 + })
+            │     15 of 18 changed lines shown
+            ├── hash.ts  changed  +1
+            │     `notes.md` stays out of a step's hash, so moving off it re-runs nothing.
+            │     opens onto, whole, in a frame that scrolls
+            │       44     FILES.take,
+            │       45     FILES.notes,
+            │       46     // Retired, but a take moved off one should not re-run every step for the move.
+            │       47 +   FILES.retiredNotes,
+            │       48     FILES.retiredNote,
+            │       49     FILES.retiredHow,
+            │       50     FILES.retiredInputNotes,
+            │     all 1 changed line shown
+            ├── load.ts  changed  +42 −1
+            │     `notesOf` reads the file a line at a time; a take still holding `notes.md` is an error.
+            │     opens onto
+            │       279 −     notes: r.text(...rel, FILES.notes),
+            │       281 +     notes: notesOf(r, rel),
+            │           ⋯ 86 lines
+            │       368 +   if (r.text(...rel, FILES.retiredNotes) !== null) {
+            │       369 +     r.say(
+            │       370 +       'error',
+            │       371 +       r.where(...rel, FILES.retiredNotes),
+            │       372 +       `retired: notes are appended with \`stillroom note\` now, so each one keeps when it was added. Add its contents as one note, then delete ${FILES.retiredNotes}`,
+            │       373 +     )
+            │       374 +   }
+            │           ⋯ 14 lines
+            │       389 + function notesOf(r: Reader, rel: string[]): Note[] {
+            │       390 +   const raw = r.text(...rel, FILES.notes)
+            │       391 +   if (raw === null) return []
+            │       392 +   const where = r.where(...rel, FILES.notes)
+            │       393 +   const notes: Note[] = []
+            │       394 +   raw.split('\n').forEach((line, i) => {
+            │       395 +     if (line.trim() === '') return
+            │       396 +     const parsed = parsedJson(line)
+            │       397 +     const note = parsed.ok ? noteLine.safeParse(parsed.value) : null
+            │       398 +     if (note === null || !note.success) {
+            │       399 +       const why = note === null ? 'not JSON' : (note.error.issues[0]?.message ?? 'not a note')
+            │       400 +       r.say('error', where, `line ${i + 1}: ${why}; add notes with stillroom note`)
+            │       401 +       return
+            │       402 +     }
+            │       403 +     const last = notes.at(-1)
+            │       404 +     if (last !== undefined && Date.parse(note.data.at) < Date.parse(last.at)) {
+            │       405 +       r.say(
+            │       406 +         'error',
+            │       407 +         where,
+            │       408 +         `line ${i + 1}: earlier than the note above it; notes are only appended`,
+            │       409 +       )
+            │       410 +     }
+            │       411 +     notes.push(note.data)
+            │       412 +   })
+            │       413 +   return notes
+            │       414 + }
+            │     35 of 43 changed lines shown
+            └── model.ts  changed  +10 −2
+                  A take's `notes` are a list of `Note`, no longer one string.
+                  opens onto
+                    121 + /** One note on a take: when it was added, after which run, and what it says in markdown. */
+                    122 + export interface Note {
+                    123 +   readonly at: string
+                    124 +   /** The take's latest run when the note was added; `null` before it had run. */
+                    125 +   readonly run: number | null
+                    126 +   readonly text: string
+                    127 + }
+                    128 +
+                        ⋯ 66 lines
+                    187 −   /** Running notes from `notes.md`, only ever added to. */
+                    188 −   readonly notes: string | null
+                    195 +   /** What `stillroom note` appended to `notes.jsonl`, oldest first; empty when none. */
+                    196 +   readonly notes: readonly Note[]
+                  all 12 changed lines shown
+
+      03  s.page  The page shows the notes alone · flow 3 · 3 files · +23 −27
+          The Notes tab is the dated list, oldest first; what a take is for and what it found stay on its card.
+        · p.only  Intent and verdict leave the Notes tab  ⌄ opens in place · before → after
+
+            Shift
+              before
+                The tab drew a take's intent, its verdict, the takes that read it, and then `notes.md` whole.
+              after
+                It draws each note under its date and "after run #n", then the takes that read it. Intent and verdict are shown when the reader points at the take's card.
+
+        ⌂
+        └── packages/stillroom/src/page/
+            ├── bench.tsx  changed  +19 −25
+            │     The Notes tab counts the notes and draws each under its date and run; intent and verdict leave it.
+            │     opens onto
+            │       294 +     notes: take.notes.length,
+            │           ⋯ 66 lines
+            │       348 +       {take.notes.length === 0 ? (
+            │       349 +         <div className="sr-notessection">{none('No notes yet.')}</div>
+            │       350 +       ) : (
+            │       351 +         take.notes.map((n, i) => (
+            │       352 +           <section key={i} className="sr-notessection">
+            │       353 +             <span className="sr-label sr-notewhen" title={n.at}>
+            │       354 +               {shortDate(n.at)}
+            │       355 +               <span className="sr-muted">
+            │       356 +                 {' · '}
+            │       357 +                 {n.run === null ? 'before any run' : `after run #${n.run}`}
+            │       358 +               </span>
+            │       359               </span>
+            │       358 −           )}
+            │       359 −         </span>
+            │       360 −         {take.verdict === null ? (
+            │       361 −           none(take.runs.length === 0 ? 'Not run yet.' : 'None written.')
+            │       362 −         ) : (
+            │       363 −           <Prose text={take.verdict} />
+            │       364 −         )}
+            │       365 −       </section>
+            │       360 +             <Prose text={n.text} />
+            │       361 +           </section>
+            │       362 +         ))
+            │       363 +       )}
+            │     24 of 44 changed lines shown
+            ├── lookups.ts  changed  +3 −1
+            │     A glossary term's uses are found in each note's text.
+            │     opens onto, whole, in a frame that scrolls
+            │       59   export function usesOf(x: ExperimentView, terms: Terms): TakeView[][] {
+            │       60     const uses: TakeView[][] = x.glossary.map(() => [])
+            │       61     for (const take of allTakes(x)) {
+            │       62 −     const words = [take.intent, take.verdict, take.notes].filter((w) => w !== null).join('\n\n')
+            │       62 +     const words = [take.intent, take.verdict, ...take.notes.map((n) => n.text)]
+            │       63 +       .filter((w) => w !== null)
+            │       64 +       .join('\n\n')
+            │       65       for (const hit of terms.find(plainOf(words))) {
+            │       66         const list = uses[hit.entry]
+            │       67         if (list !== undefined && !list.includes(take)) list.push(take)
+            │     all 4 changed lines shown
+            └── page.css  changed  +1 −1
+                  A comment follows the tab's new contents.
+                  opens onto, whole, in a frame that scrolls
+                    895     text-decoration: underline;
+                    896   }
+                    897
+                    898 − /* Notes: intent, verdict and notes.md, one under another, at a reading width. */
+                    898 + /* Notes: each note under its date and run, oldest first, at a reading width. */
+                    899   .sr-notestab {
+                    900     flex: 1;
+                    901     min-height: 0;
+                  all 2 changed lines shown
+
+      04  s.moved  The notes already written are carried over · 22 files · +11 −107
+          Each take's `notes.md` in this repository became one entry in a `notes.jsonl` beside it.
+        · m.dated  A moved note is dated at the move, not when it was first written  ⌄ opens in place
+            The old files held no times, so each entry carries the time it was added by `stillroom note`.
+        ⌂
+        └── .experiments/kit-candidates/
+            ├── compare/
+            │   ├── take-1/
+            │   │   ├── notes.jsonl  new  +1
+            │   │   │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+            │   │   │     opens onto, whole, in a frame that scrolls
+            │   │   │       1 + {"at":"2026-10-03T19:24:09.929Z","run":3,"text":"Score the static flag, the judge's verdict and a threshold on kit_score against the 78 hand labels.\n\nOn hold-out (39 rows, 6 positives):\n\n- The static flag catches every positive and is mostly wrong: precision 0.25, recall 1.\n- The judge's verdict is precise and misses half: precision 1, recall 0.5.\n- kit_score ≥ 0.18, the threshold that scored best on tune, gets precision 0.75, recall 1, F1 0.86.\n\nOn tune the same threshold scores F1 0.75 and the verdict 0.20, so the verdict's hold-out score rests on few rows.\n\nThe verdict and the probabilities disagree because most positives sit at kit_score 0.44–0.53. The judge splits its probability between keep and a kit verdict, so the argmax lands on keep. The identical `init.ts` pairs are the clearest case. Both term-marking `Marking` types score low (0.10 and 0.18), and walkdown's `CodeTerm` scores 0.03, so a threshold that catches those would flag much more.\n\nThe shortlist over all 295 candidates at kit_score ≥ 0.18 holds 47 rows. Its top nine are seven thin wrappers that already call the kit, plus atelier's `slugify` (a real use-kit) and walkdown's `refreshSkill`. The gold set holds only two thin wrappers (both `launch`), so the gold precision overstates the shortlist's. The shortlist also holds pairs no gold row covers, such as walkdown's and stillroom's `parseCsv`.\n\nRe-run on 2026-10-03 against judge/take-2's re-run. The tuned threshold is 0.17, not 0.18; every hold-out F1 is unchanged, and the shortlist is 48 rows."}
+            │   │   │     all 1 changed line shown
+            │   │   └── notes.md  deleted  −15
+            │   │         Deleted; its text is the entry in `notes.jsonl` beside it.
+            │   │         opens onto, whole, in a frame that scrolls
+            │   │            1 − Score the static flag, the judge's verdict and a threshold on kit_score against the 78 hand labels.
+            │   │            2 −
+            │   │            3 − On hold-out (39 rows, 6 positives):
+            │   │            4 −
+            │   │            5 − - The static flag catches every positive and is mostly wrong: precision 0.25, recall 1.
+            │   │            6 − - The judge's verdict is precise and misses half: precision 1, recall 0.5.
+            │   │            7 − - kit_score ≥ 0.18, the threshold that scored best on tune, gets precision 0.75, recall 1, F1 0.86.
+            │   │            8 −
+            │   │            9 − On tune the same threshold scores F1 0.75 and the verdict 0.20, so the verdict's hold-out score rests on few rows.
+            │   │           10 −
+            │   │           11 − The verdict and the probabilities disagree because most positives sit at kit_score 0.44–0.53. The judge splits its probability between keep and a kit verdict, so the argmax lands on keep. The identical `init.ts` pairs are the clearest case. Both term-marking `Marking` types score low (0.10 and 0.18), and walkdown's `CodeTerm` scores 0.03, so a threshold that catches those would flag much more.
+            │   │           12 −
+            │   │           13 − The shortlist over all 295 candidates at kit_score ≥ 0.18 holds 47 rows. Its top nine are seven thin wrappers that already call the kit, plus atelier's `slugify` (a real use-kit) and walkdown's `refreshSkill`. The gold set holds only two thin wrappers (both `launch`), so the gold precision overstates the shortlist's. The shortlist also holds pairs no gold row covers, such as walkdown's and stillroom's `parseCsv`.
+            │   │           14 −
+            │   │           15 − Re-run on 2026-10-03 against judge/take-2's re-run. The tuned threshold is 0.17, not 0.18; every hold-out F1 is unchanged, and the shortlist is 48 rows.
+            │   │         all 15 changed lines shown
+            │   ├── take-2/
+            │   │   ├── notes.jsonl  new  +1
+            │   │   │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+            │   │   │     opens onto, whole, in a frame that scrolls
+            │   │   │       1 + {"at":"2026-10-03T19:24:09.929Z","run":2,"text":"Which fix for thin wrappers works: the static exclusion (static/take-2), the reworded questions (judge/take-3), or both? Each combination with its own threshold, chosen on tune. This take reads takes that are not of record on purpose, so check's warnings about it are expected.\n\n| combination | threshold | hold-out P / R / F1 | all rows F1 | shortlist |\n|---|---|---|---|---|\n| static/take-1 + judge/take-2 | 0.18 | 0.75 / 1 / 0.86 | 0.80 | 47 |\n| static/take-2 + judge/take-2 | 0.18 | 0.86 / 1 / 0.92 | 0.86 | 36 |\n| static/take-1 + judge/take-3 | 0.12 | 0.67 / 1 / 0.80 | 0.76 | 60 |\n| static/take-2 + judge/take-3 | 0.12 | 0.67 / 1 / 0.80 | 0.76 | 55 |\n\nThe static exclusion helps. It removes two false positives from the gold rows (both `launch`es) and eleven rows from the shortlist, and the top of what remains is the real duplicates: `slugify`, both `refreshSkill`s, the `init.ts` pairs and both `Marked`s. The reworded questions hurt: they push the `writeSkill` positives under, so the threshold chosen on tune drops to 0.12 and lets more through.\n\nThe gold set holds only two thin wrappers, so most of the static exclusion's effect shows in the shortlist's size rather than in the scores.\n\nRe-run on 2026-10-03 against the re-run judge takes. The static exclusion with judge/take-2's questions still scores hold-out F1 0.92, now with a 37-row shortlist. The reworded questions (judge/take-3) now score 0.86 on either static take, at a threshold of 0.13, up from 0.80."}
+            │   │   │     all 1 changed line shown
+            │   │   └── notes.md  deleted  −14
+            │   │         Deleted; its text is the entry in `notes.jsonl` beside it.
+            │   │         opens onto, whole, in a frame that scrolls
+            │   │            1 − Which fix for thin wrappers works: the static exclusion (static/take-2), the reworded questions (judge/take-3), or both? Each combination with its own threshold, chosen on tune. This take reads takes that are not of record on purpose, so check's warnings about it are expected.
+            │   │            2 −
+            │   │            3 − | combination | threshold | hold-out P / R / F1 | all rows F1 | shortlist |
+            │   │            4 − |---|---|---|---|---|
+            │   │            5 − | static/take-1 + judge/take-2 | 0.18 | 0.75 / 1 / 0.86 | 0.80 | 47 |
+            │   │            6 − | static/take-2 + judge/take-2 | 0.18 | 0.86 / 1 / 0.92 | 0.86 | 36 |
+            │   │            7 − | static/take-1 + judge/take-3 | 0.12 | 0.67 / 1 / 0.80 | 0.76 | 60 |
+            │   │            8 − | static/take-2 + judge/take-3 | 0.12 | 0.67 / 1 / 0.80 | 0.76 | 55 |
+            │   │            9 −
+            │   │           10 − The static exclusion helps. It removes two false positives from the gold rows (both `launch`es) and eleven rows from the shortlist, and the top of what remains is the real duplicates: `slugify`, both `refreshSkill`s, the `init.ts` pairs and both `Marked`s. The reworded questions hurt: they push the `writeSkill` positives under, so the threshold chosen on tune drops to 0.12 and lets more through.
+            │   │           11 −
+            │   │           12 − The gold set holds only two thin wrappers, so most of the static exclusion's effect shows in the shortlist's size rather than in the scores.
+            │   │           13 −
+            │   │           14 − Re-run on 2026-10-03 against the re-run judge takes. The static exclusion with judge/take-2's questions still scores hold-out F1 0.92, now with a 37-row shortlist. The reworded questions (judge/take-3) now score 0.86 on either static take, at a threshold of 0.13, up from 0.80.
+            │   │         all 14 changed lines shown
+            │   └── take-3/
+            │       ├── notes.jsonl  new  +1
+            │       │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+            │       │     opens onto, whole, in a frame that scrolls
+            │       │       1 + {"at":"2026-10-03T19:24:17.312Z","run":2,"text":"Does the judge's `thin_wrapper` question do the static wrapper rule's job? The filter drops a candidate with `thin_wrapper` ≥ 0.5 unless it is 0.9 or more similar to another tool's symbol, the same exemption as the static rule. 0.5 was not tuned: it sits in the gap between 0.85 and 0.49. This take reads static/take-1 and judge/take-4, which are not of record, on purpose to make the comparison, so check's warnings about them are expected.\n\n| combination | threshold | hold-out P / R / F1 | shortlist |\n|---|---|---|---|\n| static/take-2 + judge/take-5 (record chain) | 0.17 | 0.86 / 1 / 0.92 | 42 |\n| static/take-1 + judge/take-4, thin_wrapper filter | 0.17 | 0.86 / 1 / 0.92 | 44 |\n| static/take-2 + judge/take-5, thin_wrapper filter | 0.17 | 0.86 / 1 / 0.92 | 42 |\n\nOn the gold rows the question and the rule are indistinguishable. Over all candidates they differ by two rows: the question keeps atelier's `seal` and walkdown's `tokensCss`, which the static rule drops. Using both is the static rule alone.\n\nThe record chain's shortlist is 42 rows, where compare/take-2's static/take-2 + judge/take-2 was 36. The verdict probabilities moved when the question was added, and the threshold chosen on tune moved from 0.18 to 0.17.\n\nRe-run on 2026-10-03 against the re-run judge takes. Every combination still scores hold-out kit_score F1 0.92, at threshold 0.18; shortlists are 40, 42 and 40. The judge's verdict alone now scores 0.50 on hold-out in every combination, down from 0.80; judge/take-4 and take-5 now send 13 and 4 symbols to the kit, against 16 and 7."}
+            │       │     all 1 changed line shown
+            │       └── notes.md  deleted  −13
+            │             Deleted; its text is the entry in `notes.jsonl` beside it.
+            │             opens onto, whole, in a frame that scrolls
+            │                1 − Does the judge's `thin_wrapper` question do the static wrapper rule's job? The filter drops a candidate with `thin_wrapper` ≥ 0.5 unless it is 0.9 or more similar to another tool's symbol, the same exemption as the static rule. 0.5 was not tuned: it sits in the gap between 0.85 and 0.49. This take reads static/take-1 and judge/take-4, which are not of record, on purpose to make the comparison, so check's warnings about them are expected.
+            │                2 −
+            │                3 − | combination | threshold | hold-out P / R / F1 | shortlist |
+            │                4 − |---|---|---|---|
+            │                5 − | static/take-2 + judge/take-5 (record chain) | 0.17 | 0.86 / 1 / 0.92 | 42 |
+            │                6 − | static/take-1 + judge/take-4, thin_wrapper filter | 0.17 | 0.86 / 1 / 0.92 | 44 |
+            │                7 − | static/take-2 + judge/take-5, thin_wrapper filter | 0.17 | 0.86 / 1 / 0.92 | 42 |
+            │                8 −
+            │                9 − On the gold rows the question and the rule are indistinguishable. Over all candidates they differ by two rows: the question keeps atelier's `seal` and walkdown's `tokensCss`, which the static rule drops. Using both is the static rule alone.
+            │               10 −
+            │               11 − The record chain's shortlist is 42 rows, where compare/take-2's static/take-2 + judge/take-2 was 36. The verdict probabilities moved when the question was added, and the threshold chosen on tune moved from 0.18 to 0.17.
+            │               12 −
+            │               13 − Re-run on 2026-10-03 against the re-run judge takes. Every combination still scores hold-out kit_score F1 0.92, at threshold 0.18; shortlists are 40, 42 and 40. The judge's verdict alone now scores 0.50 on hold-out in every combination, down from 0.80; judge/take-4 and take-5 now send 13 and 4 symbols to the kit, against 16 and 7.
+            │             all 13 changed lines shown
+            ├── gold/take-1/
+            │   ├── notes.jsonl  new  +1
+            │   │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+            │   │     opens onto, whole, in a frame that scrolls
+            │   │       1 + {"at":"2026-10-02T20:39:06.210Z","run":3,"text":"A gold set to score both passes against, labelled by hand after reading each symbol's source and, for a similar pair, its counterpart.\n\nThe first two strata were random draws of 30 flagged and 30 unflagged symbols. Of those 60 only 2 are positives (stillroom's `Marking` and walkdown's `CodeTerm`), too few to score a judge on positives. A third stratum therefore takes every row the static pass called similar to another package's, 18 new rows, and holds 12 of the 14 positives. Positives are concentrated where similarity is, so the gold set over-represents that stratum on purpose. Its precision and recall are true of this mix, not of a random draw.\n\nTwo labels are calls a reader could make the other way:\n\n- atelier's `sendJson` is labelled keep. stillroom's server writes JSON inline, but four lines are not worth a kit module.\n- `TermView` is labelled keep in both tools. Each adds its own field to the shared core, the kit's `Worded`.\n\nThe pairs from the similar stratum straddle splits: one of walkdown's and stillroom's identical `init.ts` symbols can be in tune and its twin in holdout. So the holdout split is not independent of tune for those rows."}
+            │   │     all 1 changed line shown
+            │   └── notes.md  deleted  −10
+            │         Deleted; its text is the entry in `notes.jsonl` beside it.
+            │         opens onto, whole, in a frame that scrolls
+            │            1 − A gold set to score both passes against, labelled by hand after reading each symbol's source and, for a similar pair, its counterpart.
+            │            2 −
+            │            3 − The first two strata were random draws of 30 flagged and 30 unflagged symbols. Of those 60 only 2 are positives (stillroom's `Marking` and walkdown's `CodeTerm`), too few to score a judge on positives. A third stratum therefore takes every row the static pass called similar to another package's, 18 new rows, and holds 12 of the 14 positives. Positives are concentrated where similarity is, so the gold set over-represents that stratum on purpose. Its precision and recall are true of this mix, not of a random draw.
+            │            4 −
+            │            5 − Two labels are calls a reader could make the other way:
+            │            6 −
+            │            7 − - atelier's `sendJson` is labelled keep. stillroom's server writes JSON inline, but four lines are not worth a kit module.
+            │            8 − - `TermView` is labelled keep in both tools. Each adds its own field to the shared core, the kit's `Worded`.
+            │            9 −
+            │           10 − The pairs from the similar stratum straddle splits: one of walkdown's and stillroom's identical `init.ts` symbols can be in tune and its twin in holdout. So the holdout split is not independent of tune for those rows.
+            │         all 10 changed lines shown
+            ├── judge/
+            │   ├── take-1/
+            │   │   ├── notes.jsonl  new  +1
+            │   │   │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+            │   │   │     opens onto, whole, in a frame that scrolls
+            │   │   │       1 + {"at":"2026-10-03T19:24:09.928Z","run":3,"text":"A trial: does the request work, what does a call cost, and does the judge say anything other than keep.\n\n30 calls, all 200, 56,314 input tokens, which comes to a fraction of a cent at $0.042 per million. The judge sent 2 of the 30 to the kit: atelier's `publish/naming.ts#ownerName` (use-kit, 0.88) and stillroom's `Marked` (extract, 0.27). walkdown's `cli/init.ts#init`, identical to stillroom's, came back keep at confidence 0.25, the first sign that the verdict is cautious where the probabilities are split.\n\nRe-run on 2026-10-03, after the call log gained attempts and token columns; the response cache was gone, so all 30 calls were sent again: 30 attempts, no retries, 56,314 tokens in, 2,401 out. The judge now sends 1 of 30 to the kit (atelier's ownerName, use-kit); stillroom's Marked, an extract last time, now keeps."}
+            │   │   │     all 1 changed line shown
+            │   │   └── notes.md  deleted  −5
+            │   │         Deleted; its text is the entry in `notes.jsonl` beside it.
+            │   │         opens onto, whole, in a frame that scrolls
+            │   │           1 − A trial: does the request work, what does a call cost, and does the judge say anything other than keep.
+            │   │           2 −
+            │   │           3 − 30 calls, all 200, 56,314 input tokens, which comes to a fraction of a cent at $0.042 per million. The judge sent 2 of the 30 to the kit: atelier's `publish/naming.ts#ownerName` (use-kit, 0.88) and stillroom's `Marked` (extract, 0.27). walkdown's `cli/init.ts#init`, identical to stillroom's, came back keep at confidence 0.25, the first sign that the verdict is cautious where the probabilities are split.
+            │   │           4 −
+            │   │           5 − Re-run on 2026-10-03, after the call log gained attempts and token columns; the response cache was gone, so all 30 calls were sent again: 30 attempts, no retries, 56,314 tokens in, 2,401 out. The judge now sends 1 of 30 to the kit (atelier's ownerName, use-kit); stillroom's Marked, an extract last time, now keeps.
+            │   │         all 5 changed lines shown
+            │   ├── take-2/
+            │   │   ├── notes.jsonl  new  +1
+            │   │   │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+            │   │   │     opens onto, whole, in a frame that scrolls
+            │   │   │       1 + {"at":"2026-10-03T19:24:09.928Z","run":2,"text":"Every candidate, with the trial's request unchanged.\n\n295 calls, all 200, 543,695 input tokens, with 30 answered from the response cache the trial filled. That costs about $0.023. The judge sent 13 to the kit: 10 use-kit and 3 extract.\n\nMost use-kit verdicts land on thin wrappers that already call the kit. Examples are atelier's `publish/naming.ts` (`repoName`, `slug`, `bucketFor`, `ownerName`, each a one-line call to the kit's own with atelier's name), every tool's `PKG_ROOT` (`packageRoot(import.meta.url)`) and walkdown's `launch`. The judge reads a wrapper beside the kit function it wraps as the tool keeping its own copy. The three extracts are both `refreshSkill`s and stillroom's `Marked`, all real.\n\nThe gold set holds symbols the static pass did not flag, and this take judges only flagged ones, so check warns that some gold keys match no row of judgments.jsonl. That is expected.\n\nRe-run on 2026-10-03, after the call log gained attempts and token columns; the response cache was gone, so 265 calls were sent again and 30 came from the cache judge/take-1 had just refilled: no retries, 543,695 tokens in, 23,611 out. The judge now sends 14 to the kit, 11 use-kit and 3 extract. The extracts are both refreshSkills and walkdown's Marked rather than stillroom's; walkdown's CLAIM_KINDS is a new use-kit."}
+            │   │   │     all 1 changed line shown
+            │   │   └── notes.md  deleted  −9
+            │   │         Deleted; its text is the entry in `notes.jsonl` beside it.
+            │   │         opens onto, whole, in a frame that scrolls
+            │   │           1 − Every candidate, with the trial's request unchanged.
+            │   │           2 −
+            │   │           3 − 295 calls, all 200, 543,695 input tokens, with 30 answered from the response cache the trial filled. That costs about $0.023. The judge sent 13 to the kit: 10 use-kit and 3 extract.
+            │   │           4 −
+            │   │           5 − Most use-kit verdicts land on thin wrappers that already call the kit. Examples are atelier's `publish/naming.ts` (`repoName`, `slug`, `bucketFor`, `ownerName`, each a one-line call to the kit's own with atelier's name), every tool's `PKG_ROOT` (`packageRoot(import.meta.url)`) and walkdown's `launch`. The judge reads a wrapper beside the kit function it wraps as the tool keeping its own copy. The three extracts are both `refreshSkill`s and stillroom's `Marked`, all real.
+            │   │           6 −
+            │   │           7 − The gold set holds symbols the static pass did not flag, and this take judges only flagged ones, so check warns that some gold keys match no row of judgments.jsonl. That is expected.
+            │   │           8 −
+            │   │           9 − Re-run on 2026-10-03, after the call log gained attempts and token columns; the response cache was gone, so 265 calls were sent again and 30 came from the cache judge/take-1 had just refilled: no retries, 543,695 tokens in, 23,611 out. The judge now sends 14 to the kit, 11 use-kit and 3 extract. The extracts are both refreshSkills and walkdown's Marked rather than stillroom's; walkdown's CLAIM_KINDS is a new use-kit.
+            │   │         all 9 changed lines shown
+            │   ├── take-3/
+            │   │   ├── notes.jsonl  new  +1
+            │   │   │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+            │   │   │     opens onto, whole, in a frame that scrolls
+            │   │   │       1 + {"at":"2026-10-03T19:24:09.928Z","run":2,"text":"Asked: could the judge be told to recognise thin wrappers instead? Same 295 candidates as judge/take-2. The verdict now says a call into a kit import already uses the kit, and a fourth question, `wraps_kit`, asks for it directly.\n\n295 calls, all 200, 578,210 input tokens, none cached because every request's questions changed. That costs about $0.024. The wrappers moved: every `publish/naming.ts` wrapper, `PKG_ROOT`, `launch` and `tokensCss` now comes back keep with `wraps_kit` 0.57–0.96.\n\nThe fix overshoots. Both `writeSkill`s, true positives, also read as wrappers (`wraps_kit` 0.89 and 0.87) and move to keep at 0.84 and 0.75. The judge cannot tell a wrapper the tool needs from one written twice, because the state shows the twin only through `nearest_in_other_tool`. Only 4 candidates keep a kit verdict, down from 13. atelier's `seal` is now `use-kit` with `wraps_kit` 0.24, although it is three lines over the kit's `sealText` and `gateScript`.\n\nThe gold set holds symbols the static pass did not flag, and this take judges only flagged ones, so check warns that some gold keys match no row of judgments.jsonl. That is expected.\n\nRe-run on 2026-10-03, after the call log gained attempts and token columns; the response cache was gone, so all 295 calls were sent again: no retries, 578,210 tokens in, 29,502 out. The same 4 symbols keep a kit verdict, against take-2's 14 on its re-run. The wrappers still keep, and both writeSkills keep with wraps_kit 0.88 and 0.89."}
+            │   │   │     all 1 changed line shown
+            │   │   └── notes.md  deleted  −9
+            │   │         Deleted; its text is the entry in `notes.jsonl` beside it.
+            │   │         opens onto, whole, in a frame that scrolls
+            │   │           1 − Asked: could the judge be told to recognise thin wrappers instead? Same 295 candidates as judge/take-2. The verdict now says a call into a kit import already uses the kit, and a fourth question, `wraps_kit`, asks for it directly.
+            │   │           2 −
+            │   │           3 − 295 calls, all 200, 578,210 input tokens, none cached because every request's questions changed. That costs about $0.024. The wrappers moved: every `publish/naming.ts` wrapper, `PKG_ROOT`, `launch` and `tokensCss` now comes back keep with `wraps_kit` 0.57–0.96.
+            │   │           4 −
+            │   │           5 − The fix overshoots. Both `writeSkill`s, true positives, also read as wrappers (`wraps_kit` 0.89 and 0.87) and move to keep at 0.84 and 0.75. The judge cannot tell a wrapper the tool needs from one written twice, because the state shows the twin only through `nearest_in_other_tool`. Only 4 candidates keep a kit verdict, down from 13. atelier's `seal` is now `use-kit` with `wraps_kit` 0.24, although it is three lines over the kit's `sealText` and `gateScript`.
+            │   │           6 −
+            │   │           7 − The gold set holds symbols the static pass did not flag, and this take judges only flagged ones, so check warns that some gold keys match no row of judgments.jsonl. That is expected.
+            │   │           8 −
+            │   │           9 − Re-run on 2026-10-03, after the call log gained attempts and token columns; the response cache was gone, so all 295 calls were sent again: no retries, 578,210 tokens in, 29,502 out. The same 4 symbols keep a kit verdict, against take-2's 14 on its re-run. The wrappers still keep, and both writeSkills keep with wraps_kit 0.88 and 0.89.
+            │   │         all 9 changed lines shown
+            │   ├── take-4/
+            │   │   ├── notes.jsonl  new  +1
+            │   │   │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+            │   │   │     opens onto, whole, in a frame that scrolls
+            │   │   │       1 + {"at":"2026-10-03T19:24:09.929Z","run":2,"text":"Asked: why not add a judge question that asks whether a symbol is a thin wrapper with no meaningful functional additions? judge/take-3 asked one, but it also reworded the verdict, so the question's own effect was never seen. This take keeps judge/take-2's questions exactly and adds `thin_wrapper` alone, on the same 295 candidates.\n\n295 calls, all 200, 582,340 input tokens, about $0.024. The question separates cleanly:\n\n- 11 symbols score 0.85–0.96: atelier's four `publish/naming.ts` wrappers, all three `PKG_ROOT`s, both `launch`es and both `writeSkill`s.\n- The next symbol scores 0.49 (stillroom's `tokensCss`), and walkdown's `tokensCss` scores 0.45.\n- atelier's `seal`, three lines combining two kit calls, scores 0.09.\n\nThe `writeSkill`s really are thin wrappers. What makes them kit candidates is that the same wrapper is written twice, which this question does not ask about.\n\nAdding a question moved the verdict's own probabilities on 142 of 295 rows: median 0, 90th percentile 0.03, at most 0.15. It flipped three verdicts near the boundary to a kit verdict: walkdown's `Marked`, stillroom's `InitResult` and walkdown's `CLAIM_KINDS`. The questions in a request are not independent of one another in practice.\n\nThe gold set holds symbols the static pass did not flag, and this take judges only flagged ones, so check warns that some gold keys match no row of judgments.jsonl. That is expected.\n\nRe-run on 2026-10-03, after the call log gained attempts and token columns; the response cache was gone, so all 295 calls were sent again: no retries, 582,340 tokens in, 28,626 out. The same 11 symbols score 0.83–0.96 on thin_wrapper; stillroom's tokensCss is next at 0.55, walkdown's at 0.48, and atelier's seal scores 0.10. 13 kit verdicts against take-2's 14 on its re-run: the three flips above did not recur, take-2's walkdown Marked and CLAIM_KINDS keep here, and stillroom's Run is a new use-kit. Which verdicts near the boundary flip changes between runs, so the questions' effect on one another is smaller than one run showed."}
+            │   │   │     all 1 changed line shown
+            │   │   └── notes.md  deleted  −15
+            │   │         Deleted; its text is the entry in `notes.jsonl` beside it.
+            │   │         opens onto, whole, in a frame that scrolls
+            │   │            1 − Asked: why not add a judge question that asks whether a symbol is a thin wrapper with no meaningful functional additions? judge/take-3 asked one, but it also reworded the verdict, so the question's own effect was never seen. This take keeps judge/take-2's questions exactly and adds `thin_wrapper` alone, on the same 295 candidates.
+            │   │            2 −
+            │   │            3 − 295 calls, all 200, 582,340 input tokens, about $0.024. The question separates cleanly:
+            │   │            4 −
+            │   │            5 − - 11 symbols score 0.85–0.96: atelier's four `publish/naming.ts` wrappers, all three `PKG_ROOT`s, both `launch`es and both `writeSkill`s.
+            │   │            6 − - The next symbol scores 0.49 (stillroom's `tokensCss`), and walkdown's `tokensCss` scores 0.45.
+            │   │            7 − - atelier's `seal`, three lines combining two kit calls, scores 0.09.
+            │   │            8 −
+            │   │            9 − The `writeSkill`s really are thin wrappers. What makes them kit candidates is that the same wrapper is written twice, which this question does not ask about.
+            │   │           10 −
+            │   │           11 − Adding a question moved the verdict's own probabilities on 142 of 295 rows: median 0, 90th percentile 0.03, at most 0.15. It flipped three verdicts near the boundary to a kit verdict: walkdown's `Marked`, stillroom's `InitResult` and walkdown's `CLAIM_KINDS`. The questions in a request are not independent of one another in practice.
+            │   │           12 −
+            │   │           13 − The gold set holds symbols the static pass did not flag, and this take judges only flagged ones, so check warns that some gold keys match no row of judgments.jsonl. That is expected.
+            │   │           14 −
+            │   │           15 − Re-run on 2026-10-03, after the call log gained attempts and token columns; the response cache was gone, so all 295 calls were sent again: no retries, 582,340 tokens in, 28,626 out. The same 11 symbols score 0.83–0.96 on thin_wrapper; stillroom's tokensCss is next at 0.55, walkdown's at 0.48, and atelier's seal scores 0.10. 13 kit verdicts against take-2's 14 on its re-run: the three flips above did not recur, take-2's walkdown Marked and CLAIM_KINDS keep here, and stillroom's Run is a new use-kit. Which verdicts near the boundary flip changes between runs, so the questions' effect on one another is smaller than one run showed.
+            │   │         all 15 changed lines shown
+            │   └── take-5/
+            │       ├── notes.jsonl  new  +1
+            │       │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+            │       │     opens onto, whole, in a frame that scrolls
+            │       │       1 + {"at":"2026-10-03T19:24:09.929Z","run":2,"text":"The judge take for static/take-2, which is now static's take of record. judge/take-2 and take-4 read static/take-1. This take asks judge/take-4's questions of static/take-2's 283 candidates, so the record chain runs static/take-2 → judge/take-5 → compare/take-3.\n\nAll 283 requests were answered from the response cache: each was byte-identical to one judge/take-4 sent, so nothing was spent. 7 candidates get a kit verdict.\n\nThe gold set holds symbols the static pass did not flag, and this take judges only flagged ones, so check warns that some gold keys match no row of judgments.jsonl. That is expected.\n\nRe-run on 2026-10-03, after the call log gained attempts and token columns. All 283 calls came from the cache judge/take-4's re-run had just filled, so nothing was spent: 0 attempts, 560,515 tokens in and 27,453 out as the cached responses record them. 4 of 283 now go to the kit: both refreshSkills, atelier's slugify and stillroom's Run."}
+            │       │     all 1 changed line shown
+            │       └── notes.md  deleted  −7
+            │             Deleted; its text is the entry in `notes.jsonl` beside it.
+            │             opens onto, whole, in a frame that scrolls
+            │               1 − The judge take for static/take-2, which is now static's take of record. judge/take-2 and take-4 read static/take-1. This take asks judge/take-4's questions of static/take-2's 283 candidates, so the record chain runs static/take-2 → judge/take-5 → compare/take-3.
+            │               2 −
+            │               3 − All 283 requests were answered from the response cache: each was byte-identical to one judge/take-4 sent, so nothing was spent. 7 candidates get a kit verdict.
+            │               4 −
+            │               5 − The gold set holds symbols the static pass did not flag, and this take judges only flagged ones, so check warns that some gold keys match no row of judgments.jsonl. That is expected.
+            │               6 −
+            │               7 − Re-run on 2026-10-03, after the call log gained attempts and token columns. All 283 calls came from the cache judge/take-4's re-run had just filled, so nothing was spent: 0 attempts, 560,515 tokens in and 27,453 out as the cached responses record them. 4 of 283 now go to the kit: both refreshSkills, atelier's slugify and stillroom's Run.
+            │             all 7 changed lines shown
+            └── static/
+                ├── take-1/
+                │   ├── notes.jsonl  new  +1
+                │   │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+                │   │     opens onto, whole, in a frame that scrolls
+                │   │       1 + {"at":"2026-10-02T20:39:06.255Z","run":2,"text":"The first pass: flag every exported symbol of atelier, walkdown and stillroom that a script can see might belong in the kit.\n\nIt read 250 files and found 1,116 exported symbols, 104 of them the kit's own. Of the 1,012 tool symbols it flagged 295: atelier 155 of 443, walkdown 97 of 397, stillroom 43 of 172. The portable signal (a function or class of five or more lines that imports nothing relative) flagged 221, a name another package also exports flagged 107, and similarity of 0.5 or more flagged 18 against another tool and 2 against the kit.\n\nThe similarity signal finds the real duplicates. walkdown's and stillroom's `cli/init.ts` are identical but for the tool's name (similarity 1), and the two pages' term marking (`page/terms.tsx`, `page/marks.tsx`) is the same mechanism. The portable signal is noise: most portable functions are tool logic that just happens to import nothing, such as atelier's control helpers."}
+                │   │     all 1 changed line shown
+                │   └── notes.md  deleted  −5
+                │         Deleted; its text is the entry in `notes.jsonl` beside it.
+                │         opens onto, whole, in a frame that scrolls
+                │           1 − The first pass: flag every exported symbol of atelier, walkdown and stillroom that a script can see might belong in the kit.
+                │           2 −
+                │           3 − It read 250 files and found 1,116 exported symbols, 104 of them the kit's own. Of the 1,012 tool symbols it flagged 295: atelier 155 of 443, walkdown 97 of 397, stillroom 43 of 172. The portable signal (a function or class of five or more lines that imports nothing relative) flagged 221, a name another package also exports flagged 107, and similarity of 0.5 or more flagged 18 against another tool and 2 against the kit.
+                │           4 −
+                │           5 − The similarity signal finds the real duplicates. walkdown's and stillroom's `cli/init.ts` are identical but for the tool's name (similarity 1), and the two pages' term marking (`page/terms.tsx`, `page/marks.tsx`) is the same mechanism. The portable signal is noise: most portable functions are tool logic that just happens to import nothing, such as atelier's control helpers.
+                │         all 5 changed lines shown
+                └── take-2/
+                    ├── notes.jsonl  new  +1
+                    │     The take's notes as one entry, dated when they were moved and placed after its latest run.
+                    │     opens onto, whole, in a frame that scrolls
+                    │       1 + {"at":"2026-10-02T20:39:06.262Z","run":1,"text":"Asked: could thin wrappers that already use the kit be excluded statically? The judge's verdict in judge/take-2 sent most of them to `use-kit`.\n\nA thin wrapper here is a function or const of four code lines or fewer that calls something imported from the kit. 18 symbols match, and 14 of them were flagged. The rule unflags 12 of those, leaving 283 candidates instead of 295. The 12 are atelier's four `publish/naming.ts` wrappers and `seal`, all three `PKG_ROOT`s, both `launch`es and both `tokensCss`es.\n\nWithout an exemption the rule would also unflag walkdown's and stillroom's `writeSkill`, which are hand-labelled extract. Each is a three-line call to the kit's `syncSkill`, and it is the same three lines in both tools. Wrappers 0.9 or more similar to another tool's symbol are therefore kept. The two `launch`es (0.74) differ in the tool name they pass and stay excluded, as their comments say they should. The 0.9 line was set by looking at these two pairs, so it is fitted to the gold rows rather than chosen on tune."}
+                    │     all 1 changed line shown
+                    └── notes.md  deleted  −5
+                          Deleted; its text is the entry in `notes.jsonl` beside it.
+                          opens onto, whole, in a frame that scrolls
+                            1 − Asked: could thin wrappers that already use the kit be excluded statically? The judge's verdict in judge/take-2 sent most of them to `use-kit`.
+                            2 −
+                            3 − A thin wrapper here is a function or const of four code lines or fewer that calls something imported from the kit. 18 symbols match, and 14 of them were flagged. The rule unflags 12 of those, leaving 283 candidates instead of 295. The 12 are atelier's four `publish/naming.ts` wrappers and `seal`, all three `PKG_ROOT`s, both `launch`es and both `tokensCss`es.
+                            4 −
+                            5 − Without an exemption the rule would also unflag walkdown's and stillroom's `writeSkill`, which are hand-labelled extract. Each is a three-line call to the kit's `syncSkill`, and it is the same three lines in both tools. Wrappers 0.9 or more similar to another tool's symbol are therefore kept. The two `launch`es (0.74) differ in the tool name they pass and stay excluded, as their comments say they should. The 0.9 line was set by looking at these two pairs, so it is fitted to the gold rows rather than chosen on tune.
+                          all 5 changed lines shown
+
+      05  s.skill  The skill teaches the command · 1 file · +16 −9
+          stillroom's skill tells an agent to add notes with `stillroom note` and never to edit them.
+        ⌂
+        └── packages/stillroom/templates/skill/
+            └── SKILL.md  changed  +16 −9
+                  Says notes are added with `stillroom note`, never edited, and that `notes.md` is retired.
+                  opens onto
+                    427 + - `stillroom note <experiment>/<phase>/<take> "<markdown>"` — add a note to the take, dated
+                    428 +   and placed after its latest run; `-` in place of the text reads it from stdin. Write one
+                    429 +   whenever you learn something about the take that its verdict has no room for. Notes are
+                    430 +   never edited: a correction is a later note.
+                        ⋯ 45 lines
+                    470 − - **The aim and an intent are written once and never edited**, and `notes.md` is only ever
+                    471 −   added to. stillroom does not enforce it; you do. What you learn later goes in a later take.
+                    476 + - **The aim and an intent are written once and never edited**, and notes are only ever
+                    477 +   added to: `stillroom note` appends each one with its time and run, and `check` refuses
+                    478 +   `notes.jsonl` edited by hand. The aim and intent stillroom does not enforce; you do. What you learn later goes in a later take.
+                  9 of 25 changed lines shown
+
+      06  s.tests  Tests pin the append and the refusals · 5 files · +75 −10
+          A new test file covers the command and the loader; four others follow the renamed file.
+        · t.dates  The tests pass `appendNote` its time, so nothing waits on a clock
+        ⌂
+        └── packages/stillroom/test/
+            ├── bench.test.ts  changed  +1 −1
+            │     A take built for the Bench has a list of notes.
+            │     opens onto, whole, in a frame that scrolls
+            │       34       stale: [],
+            │       35       intent: null,
+            │       36       verdict: null,
+            │       37 −     notes: null,
+            │       37 +     notes: [],
+            │       38       measure,
+            │       39       runs: [],
+            │       40       exhibits: [],
+            │     all 2 changed lines shown
+            ├── check.test.ts  changed  +3 −3
+            │     The file `check` is shown as unknown is no longer `notes.md`.
+            │     opens onto, whole, in a frame that scrolls
+            │        24       ...EXPERIMENT,
+            │        25       'mite/label/phase.yaml': 'title: Label\nkept: take-9\nextra: 1\n',
+            │        26       'mite/label/take-1/take.yaml': 'reads: [score/none]\n',
+            │        27 −     'mite/label/take-1/notes.md': '',
+            │        27 +     'mite/label/take-1/notes.jsonl': '{"at":"2026-10-01T00:00:00Z","run":null,"text":"kept"}\n',
+            │        28       'mite/label/take-1/lenses.yaml':
+            │        29         'stories.csv:\n  - {id: a, name: A, where: [{col: readres, op: gt, value: 1}]}\n  - {id: a, name: B, where: [{col: readers, op: eq}]}\nother.csv: []\n',
+            │        30       'mite/glossary.yaml':
+            │           ⋯ 12 lines
+            │        43     has(/^error mite\/label\/take-1\/lenses.yaml .*compares against a value/)
+            │        44     has(/^error mite\/glossary.yaml "Story" is claimed/)
+            │        45     // The phase file failed, so its kept take is not read; the notes beside it still are.
+            │        46 −   assert.equal(view.phases.at(0)?.takes.at(0)?.notes, '')
+            │        46 +   assert.equal(view.phases.at(0)?.takes.at(0)?.notes.at(0)?.text, 'kept')
+            │        47   })
+            │        48
+            │        49   it('refuses phase.yaml’s renamed record and no-record-because, naming the key each became', () => {
+            │           ⋯ 85 lines
+            │       135   const PIPED = {
+            │       136     ...EXPERIMENT,
+            │       137     'mite/score/take-1/take.yaml': 'intent: count them\nverdict: counted\n',
+            │       138 −   'mite/score/take-1/notes.md': 'Counted.\n',
+            │       138 +   'mite/score/take-1/notes.jsonl': '{"at":"2026-10-01T00:00:00Z","run":1,"text":"Counted."}\n',
+            │       139     'mite/score/take-1/pipeline.yaml': `inputs:
+            │       140     stories: label/take-1/stories.csv
+            │       141   steps:
+            │     all 6 changed lines shown
+            ├── note.test.ts  new  +64
+            │     New. Appending, the two refusals of `appendNote`, and the three things `check` refuses.
+            │     opens onto
+            │       18 +     appendNote(root, at, 'first', new Date('2026-10-01T09:00:00Z'))
+            │       19 +     const noted = appendNote(root, at, '- a list\n- of two\n', new Date('2026-10-01T10:00:00Z'))
+            │       20 +     assert.equal(noted.run, 10)
+            │          ⋯ 39 lines
+            │       60 +     has(/^error mite\/label\/take-1\/notes.jsonl line 2: earlier than the note above it/)
+            │       61 +     has(/^error mite\/label\/take-1\/notes.jsonl line 3: not JSON/)
+            │       62 +     has(/^error mite\/label\/take-1\/notes.md retired: notes are appended with `stillroom note`/)
+            │     6 of 64 changed lines shown
+            ├── routes.test.ts  changed  +5 −5
+            │     The served experiment's takes carry `notes.jsonl`.
+            │     opens onto, whole, in a frame that scrolls
+            │       112     'mite/score/take-1/parse.mjs': PARSE,
+            │       113     'mite/score/take-1/inputs/rows.jsonl': '{"id": "a"}\n{"id": "b"}\n',
+            │       114     'mite/score/take-1/inputs/kit.md': '# The kit\n',
+            │       115 −   'mite/score/take-1/notes.md': 'one\n',
+            │       115 +   'mite/score/take-1/notes.jsonl': '{"at":"2026-10-01T00:00:00Z","run":1,"text":"one"}\n',
+            │       116     'mite/score/take-1/exhibits/calls.jsonl': CALL_LOG,
+            │       117     'mite/score/take-1/runs/1/run.json': run([
+            │       118       step('prepared', 'script', 'ran', 1),
+            │           ⋯ 21 lines
+            │       140     ),
+            │       141     'mite/score/take-2/inputs/rows.jsonl': '{"id": "a"}\n{"id": "b"}\n',
+            │       142     'mite/score/take-2/inputs/new.md': 'one\ntwo\n',
+            │       143 −   'mite/score/take-2/notes.md': 'two\n',
+            │       143 +   'mite/score/take-2/notes.jsonl': '{"at":"2026-10-02T00:00:00Z","run":null,"text":"two"}\n',
+            │       144   }
+            │       145
+            │       146   const TAKE_3 = Object.fromEntries(
+            │           ⋯ 3 lines
+            │       150         k.replace('take-2', 'take-3'),
+            │       151         k.endsWith('take.yaml')
+            │       152           ? 'created: 2026-10-03T00:00:00Z\nfrom: score/take-2\nintent: the same\n'
+            │       153 −         : k.endsWith('notes.md')
+            │       154 −           ? 'notes differ, and are not counted\n'
+            │       153 +         : k.endsWith('notes.jsonl')
+            │       154 +           ? '{"at":"2026-10-03T00:00:00Z","run":null,"text":"notes differ, and are not counted"}\n'
+            │       155             : v,
+            │       156       ]),
+            │       157   )
+            │           ⋯ 41 lines
+            │       199         '/api/file?take=score/take-1&file=../take-2/parse.mjs',
+            │       200         '/api/changes?take=score/take-2',
+            │       201         '/api/diff?take=score/take-2&since=score/take-1&file=parse.mjs',
+            │       202 −       '/api/diff?take=score/take-2&since=score/take-1&file=notes.md',
+            │       202 +       '/api/diff?take=score/take-2&since=score/take-1&file=notes.jsonl',
+            │       203         '/api/diff?take=score/take-2&since=score/nope&file=parse.mjs',
+            │       204         '/api/log?take=score/take-1&run=1',
+            │       205         '/api/log?take=score/take-1&run=9',
+            │     all 10 changed lines shown
+            └── support.ts  changed  +2 −1
+                  The shared experiment's take holds one note in `notes.jsonl`.
+                  opens onto, whole, in a frame that scrolls
+                    66     'mite/label/phase.yaml': 'title: Label stories\nkept: take-1\n',
+                    67     'mite/label/take-1/take.yaml':
+                    68       'created: 2026-10-01T10:00:00.000Z\nintent: label the stories by hand\nverdict: labelled 3 stories\n',
+                    69 −   'mite/label/take-1/notes.md': 'Labelled 3 stories by hand.\n',
+                    69 +   'mite/label/take-1/notes.jsonl':
+                    70 +     '{"at":"2026-10-01T00:00:00Z","run":null,"text":"Labelled 3 stories by hand."}\n',
+                    71     'mite/label/take-1/code.py': 'print("label")\n',
+                    72     'mite/label/take-1/inputs/prompt.json': '{"template": "{{story}}"}\n',
+                    73     'mite/label/take-1/lenses.yaml':
+                  all 3 changed lines shown
+
+      Ideas · 14, by kind, each tagged with where the guide lists it
+        Ideas · 10
+          · w.edit.tool  [whole change]  ⌄ opens in place
+          · a.stamp  [concept 01]  ⌄ opens in place
+          · a.stamp.empty  [concept 01]
+          · a.stamp.run  [concept 01]  ⌄ opens in place
+          · a.stamp.line  [concept 01]  ⌄ opens in place
+          · a.dash  [concept 01]  ⌄ opens in place
+          · r.skip  [concept 02]  ⌄ opens in place
+          · p.only  [concept 03]  ⌄ opens in place
+          · m.dated  [concept 04]  ⌄ opens in place
+          · t.dates  [concept 06]
+        Tradeoffs · 1
+          · w.edit  [whole change]  → opens [w.edit]
+        Risks · 2
+          · w.edit.clock  [whole change]  ⌄ opens in place
+          · r.order  [concept 02]  ⌄ opens in place
+        Breaking changes · 1
+          · w.retired  [whole change]  ⌄ opens in place
+
+  PAGE w.edit  ·  [w.edit] · level 1
+    trail: guide › w.edit
+    ⇄ TRADEOFF
+    Appending is checked by the dates in the file, not enforced by the file system
+    Nothing stops an edit to `notes.jsonl`; `check` notices one only when it leaves a note dated before the one above it.
+
+    Compare · how an edit to the notes is kept out · a decision: Dates in order, chosen, against 1 option set aside
+      Catches a reordered or back-dated note
+        Dates in order · ✓ yes
+        A read-only file · ✓ yes
+      Catches a note reworded in place
+        Dates in order · ✕ no
+        A read-only file · ✓ yes
+      Survives a fresh checkout
+        Dates in order · ✓ yes
+        A read-only file · ✕ no · set aside on this
+      set aside because, facing A read-only file: git keeps no write bit a checkout could not undo, so the guard would be gone on the next clone.
+      cost: An edit that keeps every time as it was goes unnoticed.
+
+    Signing each line was the third way, and costs more than it would catch here: the reader is
+    the person who owns the folder.
+
+    Claims · 2
+      · ▲ RISK · w.edit.clock  A clock set back makes an honest append look like an edit — The check compares each note's time with the one above it and knows nothing else about them.  ⌄ shows in place
+            You would see it as `line 2: earlier than the note above it` on a file nobody edited.
+      · w.edit.tool  An edit that keeps the dates in order is not noticed — Changing a note's text in place leaves every time as it was.
+
+  FILES  ·  [files] · 38 files · every file the commit changed
+    ⌂
+    ├── .experiments/kit-candidates/
+    │   ├── compare/
+    │   │   ├── take-1/
+    │   │   │   ├── notes.jsonl  → s.moved
+    │   │   │   └── notes.md  → s.moved
+    │   │   ├── take-2/
+    │   │   │   ├── notes.jsonl  → s.moved
+    │   │   │   └── notes.md  → s.moved
+    │   │   └── take-3/
+    │   │       ├── notes.jsonl  → s.moved
+    │   │       └── notes.md  → s.moved
+    │   ├── gold/take-1/
+    │   │   ├── notes.jsonl  → s.moved
+    │   │   └── notes.md  → s.moved
+    │   ├── judge/
+    │   │   ├── take-1/
+    │   │   │   ├── notes.jsonl  → s.moved
+    │   │   │   └── notes.md  → s.moved
+    │   │   ├── take-2/
+    │   │   │   ├── notes.jsonl  → s.moved
+    │   │   │   └── notes.md  → s.moved
+    │   │   ├── take-3/
+    │   │   │   ├── notes.jsonl  → s.moved
+    │   │   │   └── notes.md  → s.moved
+    │   │   ├── take-4/
+    │   │   │   ├── notes.jsonl  → s.moved
+    │   │   │   └── notes.md  → s.moved
+    │   │   └── take-5/
+    │   │       ├── notes.jsonl  → s.moved
+    │   │       └── notes.md  → s.moved
+    │   └── static/
+    │       ├── take-1/
+    │       │   ├── notes.jsonl  → s.moved
+    │       │   └── notes.md  → s.moved
+    │       └── take-2/
+    │           ├── notes.jsonl  → s.moved
+    │           └── notes.md  → s.moved
+    └── packages/stillroom/
+        ├── src/
+        │   ├── cli/
+        │   │   ├── index.ts  → s.append
+        │   │   └── note.ts  → s.append
+        │   ├── experiment/
+        │   │   ├── format.ts  → s.read
+        │   │   ├── hash.ts  → s.read
+        │   │   ├── load.ts  → s.read, r.order
+        │   │   ├── model.ts  → s.read
+        │   │   └── note.ts  → s.append, a.stamp
+        │   └── page/
+        │       ├── bench.tsx  → s.page
+        │       ├── lookups.ts  → s.page
+        │       └── page.css  → s.page
+        ├── templates/skill/
+        │   └── SKILL.md  → s.skill
+        └── test/
+            ├── bench.test.ts  → s.tests
+            ├── check.test.ts  → s.tests
+            ├── note.test.ts  → s.tests
+            ├── routes.test.ts  → s.tests
+            └── support.ts  → s.tests

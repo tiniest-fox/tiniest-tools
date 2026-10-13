@@ -12,9 +12,11 @@ import { fenceSyntaxOf, syntaxOf, textSyntaxOf } from '../html/syntax.ts'
 import { asString, parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { formatReport } from '@tiniestfox/kit/report'
+import { fileFacts } from '../git/resolve.ts'
 import { coverage } from '../record/coverage.ts'
 import type { Embedded } from '../record/embed.ts'
 import type { Problem } from '../record/problems.ts'
+import { guideOf } from '../record/walk.ts'
 import { checkRecord, codeOf, printProblems } from './check.ts'
 
 const USAGE = 'walkdown build <record> --repo <dir> --out <file.html>'
@@ -68,6 +70,10 @@ export function prepareRecord({ record, repo }: Omit<BuildOptions, 'out' | 'asse
     data: Object.fromEntries(checked.data),
     texts: textSyntaxOf(checked.record),
     fences: fenceSyntaxOf(checked.record, payloads),
+    // Counted here, where the whole diff is in hand: the page gets only the hunks named.
+    ...(guideOf(checked.record) !== null && code.base !== null
+      ? { facts: fileFacts(code.hunks) }
+      : {}),
   }
   return { ok: true, embedded, problems }
 }

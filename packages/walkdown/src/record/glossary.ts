@@ -1,7 +1,7 @@
 import type { Terms } from '@tiniestfox/kit/glossary'
 import { blank, CODE_SPAN, markdownOf, markdownOfHeader, withoutFences } from './refs.ts'
 import type { Flow, Payload, Walkdown } from './schema.ts'
-import { everyClaim, flowOf } from './walk.ts'
+import { everyClaim, flowOf, guideFiles } from './walk.ts'
 
 /*
  * Where the record's prose uses its terms. Which words are terms is the kit's matcher
@@ -47,7 +47,8 @@ export interface Prose {
 /**
  * Every piece of prose the page marks, by the claim it belongs to, in the record's order:
  * each claim's context, title, line, body and figure text, the header on the central
- * claim, and a payload's `does` and outcome on the claim whose flow names it.
+ * claim, a payload's `does` and outcome on the claim whose flow names it, and a guide's
+ * sentence on each file on the concept that lists it.
  */
 export function proseOf(record: Walkdown, payloads: Readonly<Record<string, Payload>>): Prose[] {
   const out: Prose[] = []
@@ -60,6 +61,8 @@ export function proseOf(record: Walkdown, payloads: Readonly<Record<string, Payl
     for (const { text } of markdownOf(claim)) add(claim.id, text)
     for (const text of payloadProse(flowOf(claim)?.flow, payloads)) add(claim.id, text)
   }
+  // A guide's line on each file, drawn in the concept that lists it.
+  for (const { concept, file } of guideFiles(record)) add(concept, file.says)
   return out
 }
 

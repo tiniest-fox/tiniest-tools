@@ -1,5 +1,5 @@
-import type { Hunk } from '../git/resolve.ts'
-import { indexHunks, resolveRef } from '../git/resolve.ts'
+import type { FileFact, FileFacts, Hunk } from '../git/resolve.ts'
+import { fileFacts, indexHunks, resolveRef } from '../git/resolve.ts'
 import type { DataTable } from '../record/csv.ts'
 import { isNumeric, placesOf } from '../record/csv.ts'
 import type { DataFiles, Payloads, Tables } from '../record/embed.ts'
@@ -15,6 +15,7 @@ import type {
   Excerpt,
   Figure,
   Flow,
+  Guide,
   Table,
   TextAnnotation,
   Walkdown,
@@ -28,11 +29,15 @@ import {
   annotationSets,
   atlasClaims,
   everyClaim,
+  figureClaims,
   excerptRows,
   flowOf,
+  guideFiles,
+  guideOf,
   hunkRefsOf,
   isLeaf,
   leafText,
+  opensInPlace,
   parseHunkRef,
   parseRange,
   walkthroughOf,
@@ -189,6 +194,11 @@ export interface Row {
   readonly opens: string | null
   /** A leaf's markdown, shown under its row. Null when the row opens a page, or has none. */
   readonly shows: string | null
+  /**
+   * For a concept of the top page's guide, its number: it has no page, and a click on its
+   * row, as a flow step, scrolls to it. Null for every other claim.
+   */
+  readonly concept: number | null
   /** The page's figures drawn small, the lead first (`previewOrder`). Empty for a leaf. */
   readonly preview: readonly Preview[]
 }
@@ -218,10 +228,13 @@ export type Preview =
     }
 
 /**
- * A figure the page draws as the record holds it: not a flow, a walkthrough, an atlas or a
- * snippet, which are resolved.
+ * A figure the page draws as the record holds it: not a flow, a walkthrough, an atlas, a
+ * snippet or a guide, which are resolved.
  */
-export type Picture = Exclude<Figure, { type: 'flow' | 'walkthrough' | 'atlas' | 'snippet' }>
+export type Picture = Exclude<
+  Figure,
+  { type: 'flow' | 'walkthrough' | 'atlas' | 'snippet' | 'guide' }
+>
 
 /**
  * A figure a body draws as the record holds it: cases, a sketch and a comparison are
@@ -868,6 +881,185 @@ export interface SectionView {
   readonly first: string
 }
 
+/** One run of an opened file's lines in a guide, and what was left out before it. */
+export interface FilePart {
+  /** The hunk its lines are from, by id, or a snapshot's file: its syntax colour is keyed by it. */
+  readonly hunk: string
+  readonly lines: readonly HunkLine[]
+  /** How many lines are left out between the part before and this one; null for the first. */
+  readonly gap: number | null
+}
+
+/** A file a concept lists: its row at rest, and the code it opens onto. */
+export interface GuideFile {
+  readonly path: string
+  /** One sentence, drawn under its name. */
+  readonly says: string
+  /** Whether no lines were chosen from it, so it opens whole, in a frame that scrolls. */
+  readonly whole: boolean
+  /** What the diff did to it. Null for a snapshot, and where the diff was not read. */
+  readonly status: FileFact['status'] | null
+  /** The lines the whole diff adds to it and removes from it. Null as `status` is. */
+  readonly counts: { readonly added: number; readonly removed: number } | null
+  /** The references its code is read from: the lines chosen, or every hunk, or the file. */
+  readonly refs: readonly string[]
+  /** What it opens onto, in the file's order. Null without the commit's hunks. */
+  readonly parts: readonly FilePart[] | null
+  /** How many changed lines the parts show, or for a snapshot how many lines. Null unread. */
+  readonly shown: number | null
+  /** How many lines the diff changed in the file, or for a snapshot how long it is. */
+  readonly total: number | null
+}
+
+/**
+ * The foot of an opened file: `22 of 125 changed lines shown`, or `all 16 changed lines
+ * shown` when nothing was left out; a snapshot counts the file's lines, not its changes.
+ * Null for a file that was not read.
+ */
+export function fileFoot(f: GuideFile, diff: boolean): string | null {
+  if (f.shown === null) return null
+  const one = (f.total ?? f.shown) === 1
+  const noun = `${diff ? 'changed ' : ''}${one ? 'line' : 'lines'}`
+  const shown = f.shown.toLocaleString('en-US')
+  if (f.total === null) return `${shown} ${noun} shown`
+  return f.shown === f.total
+    ? `all ${shown} ${noun} shown`
+    : `${shown} of ${f.total.toLocaleString('en-US')} ${noun} shown`
+}
+
+/** A claim as a guide lists it, in a concept, in the whole-change block or among the ideas. */
+export interface GuideRow {
+  readonly row: Row
+  /**
+   * What its frame holds when it opens in place, under its line: its body, its code folded
+   * by file, and its first figure in a word for the tag on its row. Null for a claim that
+   * opens its page instead, which is drawn as a full row.
+   */
+  readonly opened: {
+    readonly body: readonly BodyBlock[]
+    readonly files: readonly FileChange[]
+    readonly figure: string | null
+  } | null
+  /** The claims its frame draws, by id: an address naming one opens this row's frame. */
+  readonly inside: readonly string[]
+}
+
+/** Whether a row that opens in place has anything to open onto: a bare title has not. */
+export const opensFrame = (g: GuideRow): boolean =>
+  g.opened !== null &&
+  (g.row.line !== null || g.opened.body.length > 0 || g.opened.files.length > 0)
+
+/** A claim in the guide's list by kind, with the concept it is under: null for the whole change. */
+export interface GuideIdea extends GuideRow {
+  readonly concept: number | null
+}
+
+/** One numbered section of a guide: a supporting claim's title and line over its claims and files. */
+export interface GuideConcept {
+  /** The claim's id: the concept's address, which scrolls to it. */
+  readonly id: string
+  /** From 1, in the order written: drawn `01`. */
+  readonly n: number
+  readonly title: string
+  readonly line: string | null
+  /** Its number as a step of the top page's flow, drawn `flow 3`; null when it is not one. */
+  readonly step: number | null
+  /** Its supporting claims, in the order written. */
+  readonly rows: readonly GuideRow[]
+  /** Its files in the order written, and as the tree the page draws. */
+  readonly files: readonly GuideFile[]
+  readonly tree: FileDir<GuideFile>
+  /** Its files' counts, added up. Null where none is known. */
+  readonly counts: { readonly added: number; readonly removed: number } | null
+}
+
+/** The guide's weight, said once at the right of its tabs. */
+export type GuideTotals =
+  | {
+      readonly kind: 'change'
+      /** Every file the diff changes, or the files listed where the diff was not read. */
+      readonly files: number
+      readonly added: number | null
+      readonly removed: number | null
+    }
+  | {
+      readonly kind: 'snapshot'
+      /** The files the guide lists. */
+      readonly files: number
+      /** The lines chosen, of the lines those files hold. Null where they were not read. */
+      readonly chosen: number | null
+      readonly total: number | null
+    }
+
+const plural = (n: number, noun: string): string =>
+  `${n.toLocaleString('en-US')} ${noun}${n === 1 ? '' : 's'}`
+
+/** The totals as the page and `read` both write them: `35 files · +525 −106`. */
+export function totalsWords(t: GuideTotals): string {
+  if (t.kind === 'change') {
+    return t.added === null || t.removed === null
+      ? plural(t.files, 'file')
+      : `${plural(t.files, 'file')} · +${t.added.toLocaleString('en-US')} −${t.removed.toLocaleString('en-US')}`
+  }
+  return t.chosen === null || t.total === null
+    ? `${plural(t.files, 'file')} chosen`
+    : `${plural(t.files, 'file')} chosen · ${t.chosen.toLocaleString('en-US')} of ${plural(t.total, 'line')}`
+}
+
+/**
+ * The top page's guide: the claims about the whole change, then its concepts, and every
+ * claim again by kind. Nothing in it is a page: a claim or a file opens in place, one at a
+ * time, and a claim that cannot (`GuideRow.opened`) leaves for its page.
+ */
+export interface GuideView {
+  /** Whether the record is of a change: a snapshot's guide has no statuses, counts or tally. */
+  readonly diff: boolean
+  /** The central claim's supporting claims that are neither concepts nor drawn by its figures. */
+  readonly whole: readonly GuideRow[]
+  readonly concepts: readonly GuideConcept[]
+  /** How many files the concepts list between them. */
+  readonly listed: number
+  readonly totals: GuideTotals
+  /** The listed files by what the diff did to them. Null for a snapshot, and unread. */
+  readonly tally: {
+    readonly added: number
+    readonly modified: number
+    readonly deleted: number
+  } | null
+  /** Every claim under the central claim that is not a concept, in the guide's order. */
+  readonly ideas: readonly GuideIdea[]
+}
+
+/** What a guide calls its parts: a change's, or a snapshot's, which has no change to speak of. */
+export const guideWords = (g: GuideView): { readonly tab: string; readonly whole: string } =>
+  g.diff ? { tab: 'Changes', whole: 'Whole change' } : { tab: 'Code', whole: 'Whole guide' }
+
+/** What a file's status is called in the tally and on its row. */
+export const STATUS_WORD: Readonly<Record<FileFact['status'], string>> = {
+  added: 'new',
+  modified: 'changed',
+  deleted: 'deleted',
+}
+
+/** The ideas tab's groups, in its order: plain claims first, as `Ideas`. */
+export const IDEA_KINDS: readonly { readonly kind: EvidenceKind; readonly heading: string }[] = [
+  { kind: 'plain', heading: 'Ideas' },
+  { kind: 'tradeoff', heading: 'Tradeoffs' },
+  { kind: 'risk', heading: 'Risks' },
+  { kind: 'breaking', heading: 'Breaking changes' },
+  { kind: 'open', heading: 'Open questions' },
+  { kind: 'measured', heading: 'Measured' },
+]
+
+/** The guide's ideas under each kind that has any, in the tab's order. */
+export const ideasByKind = (
+  g: GuideView,
+): { readonly heading: string; readonly ideas: readonly GuideIdea[] }[] =>
+  IDEA_KINDS.map(({ kind, heading }) => ({
+    heading,
+    ideas: g.ideas.filter((i) => (i.row.kind ?? 'plain') === kind),
+  })).filter((group) => group.ideas.length > 0)
+
 export interface Page {
   /** The claim's id: what `#` names in the address bar, and what a reference opens. */
   readonly id: string
@@ -899,6 +1091,11 @@ export interface Page {
   /** Whether the body has an atlas, so `rows` are the ones outside it. */
   readonly atlased: boolean
   readonly files: readonly FileChange[]
+  /**
+   * The top page's guide, drawn under its body: it draws the claims that would be `rows`,
+   * which are then empty. Null on every other page, and on a top page without one.
+   */
+  readonly guide: GuideView | null
   /** The neighbours in the parent page's reading order, leaves skipped: they have no page. */
   readonly prev: Link | null
   readonly next: Link | null
@@ -951,6 +1148,11 @@ export interface OutlineNode {
   readonly title: string
   /** The top page's section heading drawn before this child; null elsewhere, or none. */
   readonly section: string | null
+  /**
+   * Whether this is a concept of the top page's guide rather than a page: its entry scrolls
+   * the top page to it and is never the lit one. Under it, the claims it lists that have pages.
+   */
+  readonly concept: boolean
   readonly children: readonly OutlineNode[]
 }
 
@@ -981,20 +1183,21 @@ export interface FilesView {
 }
 
 /** A directory of the files page's tree: `tree`'s shape, a lone directory folded into its parent. */
-export interface FileDir {
+export interface FileDir<F = ChangedFile> {
   /** `src/`'s `src`, or `app/controllers` for a folded run; `.` for the root. */
   readonly name: string
-  readonly dirs: readonly FileDir[]
-  readonly files: readonly { readonly name: string; readonly file: ChangedFile }[]
+  readonly dirs: readonly FileDir<F>[]
+  readonly files: readonly { readonly name: string; readonly file: F }[]
 }
 
 /**
- * The files as a tree by directory, directories before files, each by name. A directory
+ * Files as a tree by directory, directories before files, each by name: the files page's, and
+ * each concept's in a guide. A directory
  * that holds one directory and nothing else is folded into it, `app/controllers/`, as
  * `tree` folds it, so a deep path does not cost a line per level.
  */
-export function fileTree(files: readonly ChangedFile[]): FileDir {
-  const root: OpenDir = { name: '.', dirs: [], files: [] }
+export function fileTree<F extends { readonly path: string }>(files: readonly F[]): FileDir<F> {
+  const root: OpenDir<F> = { name: '.', dirs: [], files: [] }
   for (const file of files) {
     const parts = file.path.split('/')
     let dir = root
@@ -1011,15 +1214,15 @@ export function fileTree(files: readonly ChangedFile[]): FileDir {
   return foldDir(root, true)
 }
 
-interface OpenDir {
+interface OpenDir<F> {
   name: string
-  dirs: OpenDir[]
-  files: { name: string; file: ChangedFile }[]
+  dirs: OpenDir<F>[]
+  files: { name: string; file: F }[]
 }
 
 const byName = (a: { name: string }, b: { name: string }): number => (a.name < b.name ? -1 : 1)
 
-function foldDir(d: OpenDir, top: boolean): FileDir {
+function foldDir<F>(d: OpenDir<F>, top: boolean): FileDir<F> {
   const dirs = d.dirs.toSorted(byName).map((x) => foldDir(x, false))
   const only = dirs[0]
   if (!top && only !== undefined && dirs.length === 1 && d.files.length === 0) {
@@ -1042,7 +1245,9 @@ export interface View {
   /**
    * Whether the outline stands in its column beside the page at desk width. A record with
    * no more than `FEW_PAGES` claim pages under the top page draws none there: the top page's
-   * rows already list them, and the tree stays in the `INDEX` menu.
+   * rows already list them, and the tree stays in the `INDEX` menu. A guide of two concepts
+   * or more always has it standing: the concepts are one long page, and the outline is the
+   * way between them.
    */
   readonly outlineStands: boolean
   /**
@@ -1073,12 +1278,23 @@ interface Build {
   readonly rows: WeakMap<Claim, Row>
   readonly flows: WeakMap<Claim, FlowView | null>
   readonly walks: WeakMap<Claim, WalkView | null>
+  /** Whether the record has a `base`, so its guide is of a change and not of a snapshot. */
+  readonly diff: boolean
+  /** What the diff did to each file; null when it is not known, and for a snapshot. */
+  readonly facts: FileFacts | null
+  /** The guide's concepts, by claim id, each with its number from 1. Empty without a guide. */
+  readonly concepts: ReadonlyMap<string, number>
+  /** The claims the guide lists that open in place, by id: none of them has a page. */
+  readonly framed: ReadonlySet<string>
+  readonly guideRows: WeakMap<Claim, GuideRow>
 }
 
 /** The files beside a record the view reads: walkthroughs' tables, and tables' data. */
 export interface Attached {
   readonly tables?: Tables | undefined
   readonly data?: DataFiles | undefined
+  /** What the diff did to each file, for a caller whose `hunks` are only those named. */
+  readonly facts?: FileFacts | undefined
 }
 
 /**
@@ -1093,9 +1309,20 @@ export function buildView(
   hunks: readonly Hunk[] | null,
   payloads: Payloads,
   changed?: readonly string[],
-  { tables = {}, data = {} }: Attached = {},
+  { tables = {}, data = {}, facts }: Attached = {},
 ): View {
+  const placed = guidePlaces(record)
   const build: Build = {
+    diff: record.base !== undefined,
+    // Without `changed`, the hunks given are the whole diff, so its files can be counted here.
+    facts:
+      facts ??
+      (hunks !== null && changed === undefined && record.base !== undefined
+        ? fileFacts(hunks)
+        : null),
+    concepts: placed.concepts,
+    framed: placed.framed,
+    guideRows: new WeakMap(),
     hunks: hunks === null ? null : indexHunks(hunks),
     payloads,
     tables,
@@ -1120,8 +1347,8 @@ export function buildView(
     questions: record.questions ?? [],
     pages: build.pages,
     outline: outlineOf(build.pages),
-    outlineStands: build.pages.length - 1 > FEW_PAGES,
-    refs: refTargets(record),
+    outlineStands: build.pages.length - 1 > FEW_PAGES || placed.concepts.size > 1,
+    refs: refTargets(record, placed),
     glossary: glossaryOf(record, payloads),
     files: filesView(
       record,
@@ -1149,9 +1376,13 @@ function glossaryOf(record: Walkdown, payloads: Payloads): TermView[] {
 
 /** Every file changed, or those the record names when `changed` is not known. */
 function filesView(record: Walkdown, changed: readonly string[] | undefined): FilesView {
-  const claims = new Map<string, string[]>()
+  // A file the guide lists is shown by its concept, whichever lines the guide chose from it.
+  const claims = new Map<string, string[]>(
+    guideFiles(record).map((g) => [g.file.path, [g.concept]]),
+  )
   for (const { claim } of everyClaim(record)) {
-    for (const { raw } of hunkRefsOf(claim)) {
+    for (const { fields, raw } of hunkRefsOf(claim)) {
+      if (fields[2] === 'concepts') continue
       const file = parseHunkRef(raw).file
       const list = claims.get(file) ?? []
       if (!list.includes(claim.id)) list.push(claim.id)
@@ -1218,11 +1449,15 @@ const refTarget = (claim: Claim, page: string): RefTarget => ({
 })
 
 /** Each claim's id, and what a reference to it opens. */
-function refTargets(record: Walkdown): Map<string, RefTarget> {
+function refTargets(record: Walkdown, placed: GuidePlaces): Map<string, RefTarget> {
   const out = new Map([[record.id, refTarget(record, record.id)]])
+  // A concept and a claim the guide opens in place have no page, as a leaf has none: each
+  // opens the top page, where it is scrolled to or opened.
+  const pageless = (c: Claim): boolean =>
+    isLeaf(c) || placed.concepts.has(c.id) || placed.framed.has(c.id)
   const visit = (claim: Claim, page: string): void => {
     for (const child of claim.claims ?? []) {
-      const own = isLeaf(child) ? page : child.id
+      const own = pageless(child) ? page : child.id
       out.set(child.id, refTarget(child, own))
       visit(child, own)
     }
@@ -1254,10 +1489,13 @@ function outlineOf(pages: readonly Page[]): OutlineNode {
     page: p.id,
     title: p.title,
     section,
+    concept: false,
     children: (kids.get(p.id) ?? []).map((c) => nodeOf(c, null)),
   })
   const top = pages[0]
-  if (top === undefined) return { page: '', title: '', section: null, children: [] }
+  if (top === undefined) {
+    return { page: '', title: '', section: null, concept: false, children: [] }
+  }
   const headed = new Map<string, string>()
   let heading: string | null = null
   for (const r of top.rows) {
@@ -1267,9 +1505,23 @@ function outlineOf(pages: readonly Page[]): OutlineNode {
       heading = null
     }
   }
+  // A guide's concepts follow the whole-change claims that have pages, each holding the
+  // pages of the claims it lists: those pages' trails name the concept as their parent.
+  const concepts = (top.guide?.concepts ?? []).map(
+    (c): OutlineNode => ({
+      page: c.id,
+      title: c.title,
+      section: null,
+      concept: true,
+      children: (kids.get(c.id) ?? []).map((p) => nodeOf(p, null)),
+    }),
+  )
   return {
     ...nodeOf(top, null),
-    children: (kids.get(top.id) ?? []).map((c) => nodeOf(c, headed.get(c.id) ?? null)),
+    children: [
+      ...(kids.get(top.id) ?? []).map((c) => nodeOf(c, headed.get(c.id) ?? null)),
+      ...concepts,
+    ],
   }
 }
 
@@ -1368,6 +1620,8 @@ function previewOf(b: Build, claim: Claim): Preview[] {
     }
     if (block.type === 'table') return [{ type: 'figure', figure: tableOf(b, block), shown: null }]
     if (block.type === 'atlas') return [{ type: 'atlas', atlas: atlasView(b, claim, block) }]
+    // Only the central claim has one, and it has no row.
+    if (block.type === 'guide') return []
     if (block.type !== 'flow') return [{ type: 'figure', figure: block, shown: shownOf(block) }]
     const flow = flowView(b, claim)
     return flow === null ? [] : [{ type: 'flow', flow }]
@@ -1379,6 +1633,9 @@ function rowOf(b: Build, claim: Claim): Row {
   const known = b.rows.get(claim)
   if (known !== undefined) return known
   const shows = leafText(claim)
+  const concept = b.concepts.get(claim.id) ?? null
+  // A concept and a claim the guide opens in place have no page, and so no preview of one.
+  const pageless = shows !== undefined || concept !== null || b.framed.has(claim.id)
   const row: Row = {
     id: claim.id,
     kind: claim.kind ?? null,
@@ -1387,10 +1644,11 @@ function rowOf(b: Build, claim: Claim): Row {
     line: claim.line ?? null,
     claims: kindCounts(claim),
     files: new Set((claim.code ?? []).map((r) => parseHunkRef(r).file)).size,
-    opens: shows === undefined ? claim.id : null,
-    shows: shows ?? null,
+    opens: pageless ? null : claim.id,
+    shows: concept === null ? (shows ?? null) : null,
+    concept,
     // A leaf has no figure and no code, so nothing to preview.
-    preview: shows === undefined ? previewOf(b, claim) : [],
+    preview: pageless ? [] : previewOf(b, claim),
   }
   b.rows.set(claim, row)
   return row
@@ -2009,7 +2267,17 @@ interface At {
   readonly next: Link | null
 }
 
-function buildPage(b: Build, claim: Claim, at: At): void {
+/** What a claim's page draws that is its own: its flow and walkthrough, body, rows and files. */
+interface Content {
+  readonly flow: FlowView | null
+  readonly walk: WalkView | null
+  /** The claims its figures draw, once each, in the order the page draws them. */
+  readonly drawn: readonly string[]
+  readonly body: readonly BodyBlock[]
+}
+
+/** A claim's body as a page draws it. A guide is not a body block: the page draws it last. */
+function contentOf(b: Build, claim: Claim): Content {
   const own = new Set((claim.claims ?? []).map((c) => c.id))
   const flow = flowView(b, claim)
   const walk = walkView(b, claim)
@@ -2022,48 +2290,61 @@ function buildPage(b: Build, claim: Claim, at: At): void {
       ...atlasClaims(claim).filter((id) => own.has(id)),
     ]),
   ]
-  const outside = (claim.claims ?? []).filter((c) => !drawn.includes(c.id))
-  const rows = outside.map((c) => rowOf(b, c))
-  const body = (claim.body ?? []).map((block, n): BodyBlock => {
-    if (typeof block === 'string') return { kind: 'markdown', text: block }
-    if (block.type === 'snippet') return snippetBlock(b, claim, block)
-    if (block.type === 'cases') return casesBlock(b, claim, n, block)
-    if (block.type === 'sketch') return sketchBlock(b, claim, n, block)
-    if (block.type === 'compare') return { kind: 'compare', compare: compareView(block) }
-    if (block.type === 'atlas') return { kind: 'atlas', atlas: atlasView(b, claim, block) }
+  const body = (claim.body ?? []).flatMap((block, n): BodyBlock[] => {
+    if (typeof block === 'string') return [{ kind: 'markdown', text: block }]
+    if (block.type === 'guide') return []
+    if (block.type === 'snippet') return [snippetBlock(b, claim, block)]
+    if (block.type === 'cases') return [casesBlock(b, claim, n, block)]
+    if (block.type === 'sketch') return [sketchBlock(b, claim, n, block)]
+    if (block.type === 'compare') return [{ kind: 'compare', compare: compareView(block) }]
+    if (block.type === 'atlas') return [{ kind: 'atlas', atlas: atlasView(b, claim, block) }]
     if (block.type === 'excerpt') {
       const text = excerptBlock(b, claim, n, block)
-      if (text !== null) return text
+      if (text !== null) return [text]
     }
     if (block.type === 'table') {
       const data = dataView(b, block)
-      if (data !== null) return { kind: 'data', data }
+      if (data !== null) return [{ kind: 'data', data }]
     }
     // A second one is refused by `check`; unchecked, every walkthrough block draws the first.
     if (block.type === 'walkthrough') {
-      return { kind: 'walkthrough', walk: walk ?? { steps: [], numbered: 0, table: null } }
+      return [{ kind: 'walkthrough', walk: walk ?? { steps: [], numbered: 0, table: null } }]
     }
     if (block.type !== 'flow') {
       const colour: readonly [string, string] | null =
         block.type === 'before-after' && block.lang !== undefined
           ? [textKey(claim.id, n, 'before'), textKey(claim.id, n, 'after')]
           : null
-      return { kind: 'figure', figure: block, shown: shownOf(block), colour }
+      return [{ kind: 'figure', figure: block, shown: shownOf(block), colour }]
     }
     // A second flow is refused by `check`; unchecked, every flow block draws the first.
-    return {
-      kind: 'flow',
-      flow: flow ?? {
-        steps: [],
-        hops: [],
-        shape: 'rail',
-        numbered: 0,
-        spans: [],
-        lenses: [],
-        named: false,
+    return [
+      {
+        kind: 'flow',
+        flow: flow ?? {
+          steps: [],
+          hops: [],
+          shape: 'rail',
+          numbered: 0,
+          spans: [],
+          lenses: [],
+          named: false,
+        },
       },
-    }
+    ]
   })
+  return { flow, walk, drawn, body }
+}
+
+function buildPage(b: Build, claim: Claim, at: At): void {
+  const { flow, walk, drawn, body } = contentOf(b, claim)
+  // A guide is the top page's alone: its concepts are not rows, and it draws the rest itself.
+  const found = at.kind === 'top' ? guideOf(claim) : null
+  const outside = (claim.claims ?? []).filter(
+    (c) => !drawn.includes(c.id) && !(found !== null && b.concepts.has(c.id)),
+  )
+  const guide = found === null ? null : guideView(b, claim, found.guide, flow, outside)
+  const rows = guide === null ? outside.map((c) => rowOf(b, c)) : []
 
   b.pages.push({
     ...at,
@@ -2080,25 +2361,244 @@ function buildPage(b: Build, claim: Claim, at: At): void {
     walked: walk !== null,
     atlased: atlasClaims(claim).length > 0,
     files: filesOf(b, claim.code ?? []),
+    guide,
   })
 
   const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  const paged = (c: Claim): boolean => !isLeaf(c) && !b.concepts.has(c.id) && !b.framed.has(c.id)
   // The flow's or walkthrough's steps, then the annotations' claims, then the atlases'
   // entries, then the rows: the order the page draws them.
-  const reading = [...drawn.flatMap((id) => byId.get(id) ?? []), ...outside].filter(
-    (c) => !isLeaf(c),
-  )
+  const reading = [...drawn.flatMap((id) => byId.get(id) ?? []), ...outside].filter(paged)
   const trail = [...at.trail, { page: claim.id, title: claim.title }]
-  reading.forEach((child, i) =>
-    buildPage(b, child, {
-      kind: 'claim',
-      level: at.level + 1,
-      trail,
-      row: rowOf(b, child),
-      prev: link(reading[i - 1]),
-      next: link(reading[i + 1]),
-    }),
+  const under = (children: readonly Claim[], level: number, above: readonly Link[]): void =>
+    children.forEach((child, i) =>
+      buildPage(b, child, {
+        kind: 'claim',
+        level,
+        trail: above,
+        row: rowOf(b, child),
+        prev: link(children[i - 1]),
+        next: link(children[i + 1]),
+      }),
+    )
+  under(reading, at.level + 1, trail)
+  // Then each concept's claims that have pages, a level down: the concept is in their trail,
+  // where it leads back to the top page scrolled to it, though it has no page of its own.
+  for (const concept of guide?.concepts ?? []) {
+    const c = byId.get(concept.id)
+    under((c?.claims ?? []).filter(paged), at.level + 2, [
+      ...trail,
+      { page: concept.id, title: concept.title },
+    ])
+  }
+}
+
+/** Which claims the guide gives no page: its concepts, numbered, and the claims it opens in place. */
+interface GuidePlaces {
+  readonly concepts: ReadonlyMap<string, number>
+  readonly framed: ReadonlySet<string>
+}
+
+/**
+ * Worked out before any row is built, since a row says whether it opens a page. A concept
+ * is one of the central claim's supporting claims, counted once; the claims the guide lists
+ * are those under a concept and those of the central claim that no figure of its draws.
+ */
+function guidePlaces(record: Walkdown): GuidePlaces {
+  const found = guideOf(record)
+  if (found === null) return { concepts: new Map(), framed: new Set() }
+  const own = new Map(record.claims.map((c) => [c.id, c]))
+  const concepts = new Map<string, number>()
+  for (const { claim } of found.guide.concepts) {
+    if (own.has(claim) && !concepts.has(claim)) concepts.set(claim, concepts.size + 1)
+  }
+  const drawn = new Set(figureClaims(record))
+  const listed = record.claims.flatMap((c) =>
+    concepts.has(c.id) ? (c.claims ?? []) : drawn.has(c.id) ? [] : [c],
   )
+  return { concepts, framed: new Set(listed.filter(opensInPlace).map((c) => c.id)) }
+}
+
+/** What a claim's frame is tagged with on its row: its first figure, in a word or two. */
+function figureWord(body: readonly BodyBlock[]): string | null {
+  const first = body.find((x) => x.kind !== 'markdown')
+  if (first === undefined) return null
+  if (first.kind === 'snippet') return first.annotations.length > 0 ? 'annotated code' : 'code'
+  if (first.kind === 'figure')
+    return first.figure.type === 'shift' ? 'before → after' : first.figure.type
+  return first.kind === 'data' ? 'table' : first.kind
+}
+
+/** A claim as the guide lists it: its row, and what its frame holds if it opens in place. */
+function guideRow(b: Build, claim: Claim): GuideRow {
+  const known = b.guideRows.get(claim)
+  if (known !== undefined) return known
+  const body = opensInPlace(claim) ? contentOf(b, claim).body : null
+  const row: GuideRow = {
+    row: rowOf(b, claim),
+    opened:
+      body === null
+        ? null
+        : { body, files: filesOf(b, claim.code ?? []), figure: figureWord(body) },
+    inside: body === null ? [] : (claim.claims ?? []).map((c) => c.id),
+  }
+  b.guideRows.set(claim, row)
+  return row
+}
+
+/** A hunk's lines the new file keeps: what the file is as long as, past the hunk's start. */
+const newLines = (h: Hunk): number => h.lines.filter((l) => !l.startsWith('-')).length
+
+/**
+ * The chosen lines of a guide's file as the runs an opened file draws, each with the lines
+ * left out before it. Within a hunk those are printed lines; between two hunks they are the
+ * rest of the first, the file's lines the diff never touched, counted in the new file's
+ * numbers, and the start of the second. A reference that does not resolve is left out:
+ * `check` refuses it, and the view is also built from records nothing checked.
+ */
+function fileParts(hunks: ReadonlyMap<string, Hunk>, refs: readonly string[]): FilePart[] {
+  const runs = refs.flatMap((raw) => {
+    const ref = parseHunkRef(raw)
+    const found = resolveRef(hunks, ref.id, ref.ranges)
+    if (!found.ok) return []
+    const { hunk } = found.extract
+    return found.extract.runs.flatMap((r) =>
+      r.lines.length === 0 ? [] : [{ hunk, lines: numbered(hunk, r.from, r.lines) }],
+    )
+  })
+  return runs.map((run, i) => {
+    const before = runs[i - 1]
+    const from = (run.lines[0]?.at ?? 1) - 1
+    if (before === undefined) return { hunk: run.hunk.id, lines: run.lines, gap: null }
+    const kept = before.lines.at(-1)?.at ?? 0
+    const gap =
+      before.hunk === run.hunk
+        ? from - kept
+        : before.hunk.lines.length -
+          kept +
+          Math.max(0, run.hunk.newStart - (before.hunk.newStart + newLines(before.hunk))) +
+          from
+    return { hunk: run.hunk.id, lines: run.lines, gap }
+  })
+}
+
+function guideFile(b: Build, file: Guide['concepts'][number]['files'][number]): GuideFile {
+  const whole = file.lines === undefined
+  const fact = b.diff ? (b.facts?.[file.path] ?? null) : null
+  const base = { path: file.path, says: file.says, whole, status: fact?.status ?? null }
+  const counts = fact === null ? null : { added: fact.added, removed: fact.removed }
+  if (b.hunks === null) {
+    return { ...base, counts, refs: file.lines ?? [], parts: null, shown: null, total: null }
+  }
+  // With no lines chosen: every hunk of the file in the diff's order, or a snapshot's file.
+  const every = b.diff
+    ? [...b.hunks.values()]
+        .filter((h) => h.file === file.path && h.at === undefined)
+        .toSorted((x, y) => x.index - y.index)
+        .map((h) => h.id)
+    : [file.path]
+  const refs = file.lines ?? every
+  const parts = fileParts(b.hunks, refs)
+  const lines = parts.flatMap((p) => p.lines)
+  return {
+    ...base,
+    counts,
+    refs,
+    parts,
+    shown: b.diff ? lines.filter((l) => l.kind !== 'context').length : lines.length,
+    total: b.diff
+      ? counts === null
+        ? null
+        : counts.added + counts.removed
+      : (b.hunks.get(file.path)?.lines.length ?? null),
+  }
+}
+
+const sum = (ns: readonly number[]): number => ns.reduce((a, n) => a + n, 0)
+
+function guideView(
+  b: Build,
+  claim: Claim,
+  guide: Guide,
+  flow: FlowView | null,
+  outside: readonly Claim[],
+): GuideView {
+  const byId = new Map((claim.claims ?? []).map((c) => [c.id, c]))
+  // A fan's readers are unnumbered on the page, so a concept among them carries no number.
+  const steps = new Map(
+    flow === null || flow.shape === 'fan'
+      ? []
+      : flow.steps.flatMap((s) => (s.row === null || s.n === null ? [] : [[s.row.id, s.n]])),
+  )
+  const listed = new Set<string>()
+  const concepts = guide.concepts.flatMap((written): GuideConcept[] => {
+    const c = byId.get(written.claim)
+    const n = b.concepts.get(written.claim)
+    if (c === undefined || n === undefined || listed.has(c.id)) return []
+    listed.add(c.id)
+    const files = written.files.map((f) => guideFile(b, f))
+    const counted = files.flatMap((f) => f.counts ?? [])
+    return [
+      {
+        id: c.id,
+        n,
+        title: c.title,
+        line: c.line ?? null,
+        step: steps.get(c.id) ?? null,
+        rows: (c.claims ?? []).map((x) => guideRow(b, x)),
+        files,
+        tree: fileTree(files),
+        counts:
+          counted.length === 0
+            ? null
+            : {
+                added: sum(counted.map((x) => x.added)),
+                removed: sum(counted.map((x) => x.removed)),
+              },
+      },
+    ]
+  })
+  const files = concepts.flatMap((c) => c.files)
+  const read = files.every((f) => f.shown !== null && f.total !== null)
+  const facts = b.diff && b.facts !== null ? Object.values(b.facts) : null
+  const totals: GuideTotals = b.diff
+    ? {
+        kind: 'change',
+        files: facts?.length ?? files.length,
+        added: facts === null ? null : sum(facts.map((f) => f.added)),
+        removed: facts === null ? null : sum(facts.map((f) => f.removed)),
+      }
+    : {
+        kind: 'snapshot',
+        files: files.length,
+        chosen: read ? sum(files.map((f) => f.shown ?? 0)) : null,
+        total: read ? sum(files.map((f) => f.total ?? 0)) : null,
+      }
+  const statuses = files.flatMap((f) => f.status ?? [])
+  const count = (status: FileFact['status']): number => statuses.filter((x) => x === status).length
+  // Every claim under the central claim but the concepts themselves: the whole-change
+  // claims and what is under them, then each concept's, in the order the guide draws them.
+  const ideas: GuideIdea[] = []
+  const gather = (c: Claim, concept: number | null): void => {
+    ideas.push({ ...guideRow(b, c), concept })
+    for (const child of c.claims ?? []) gather(child, concept)
+  }
+  for (const c of claim.claims ?? []) if (!b.concepts.has(c.id)) gather(c, null)
+  for (const concept of concepts) {
+    for (const c of byId.get(concept.id)?.claims ?? []) gather(c, concept.n)
+  }
+  return {
+    diff: b.diff,
+    whole: outside.map((c) => guideRow(b, c)),
+    concepts,
+    listed: files.length,
+    totals,
+    tally:
+      statuses.length === 0
+        ? null
+        : { added: count('added'), modified: count('modified'), deleted: count('deleted') },
+    ideas,
+  }
 }
 
 /**

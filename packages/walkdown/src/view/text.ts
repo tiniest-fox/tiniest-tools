@@ -16,6 +16,10 @@ import type {
   FilesView,
   FlowView,
   FoldedHunk,
+  GuideConcept,
+  GuideFile,
+  GuideRow,
+  GuideView,
   Header,
   HunkLine,
   LensView,
@@ -34,15 +38,21 @@ import type {
 } from './model.ts'
 import {
   countsOf,
+  fileFoot,
   fileTree,
+  guideWords,
+  ideasByKind,
   lineTag,
   linesOf,
+  opensFrame,
   previewName,
   previewTiles,
   lensPasses,
   rowsHeading,
   sameWords,
   stageWhere,
+  STATUS_WORD,
+  totalsWords,
 } from './model.ts'
 import type { PayloadDiff } from './payload.ts'
 import { foldedText, foldLines } from './payload.ts'
@@ -206,9 +216,10 @@ function renderChanged(files: FilesView): string[] {
   return section('FILES', ['[files]', count(files.files.length, 'file'), which], out)
 }
 
+// A concept has no page: its entry scrolls the top page to it, and `read` says which it is.
 const outlineLines = (n: OutlineNode, depth: number): string[] => [
   ...(n.section === null ? [] : [`${'  '.repeat(depth)}── ${n.section}`]),
-  `${'  '.repeat(depth)}${n.page}`,
+  `${'  '.repeat(depth)}${n.page}${n.concept ? '  ↓ a concept on the top page' : ''}`,
   ...n.children.flatMap((c) => outlineLines(c, depth + 1)),
 ]
 
@@ -240,6 +251,7 @@ function renderPage(p: Page, md: Refs, header: Header | null): string[] {
       }),
     )
   }
+  if (p.guide !== null) out.push('', ...renderGuide(p.guide, md))
   if (p.files.length > 0) out.push('', ...renderFiles(p.files))
   const about = [
     `[${p.id}]`,
@@ -259,7 +271,13 @@ function rowLines(r: Row, lead: string, md: Refs): string[] {
   const evidence = evidenceOf(r)
   const kind = r.kind === null ? '' : `${GLYPH[r.kind]} ${r.kind.toUpperCase()} · `
   const does =
-    r.opens !== null ? `→ opens [${r.opens}]` : r.shows !== null ? '⌄ shows in place' : ''
+    r.opens !== null
+      ? `→ opens [${r.opens}]`
+      : r.concept !== null
+        ? `↓ scrolls to concept ${conceptNo(r.concept)}`
+        : r.shows !== null
+          ? '⌄ shows in place'
+          : ''
   const tail = `${evidence === '' ? '' : `  (${evidence})`}${does === '' ? '' : `  ${does}`}`
   // A line that is one line of text stays on the row's own; one holding a list hangs under it.
   // A claim with no line is its title alone.
@@ -279,6 +297,149 @@ function rowLines(r: Row, lead: string, md: Refs): string[] {
     ...previewLine(r),
     ...(r.shows === null ? [] : indent(md(r.shows).trimEnd(), '      ')),
   ]
+}
+
+/** A file's or a concept's counts as the guide draws them: `+12 −3`, a side with nothing left out. */
+const countsWords = (c: { readonly added: number; readonly removed: number }): string =>
+  [c.added > 0 ? `+${c.added}` : null, c.removed > 0 ? `−${c.removed}` : null]
+    .filter((x) => x !== null)
+    .join(' ')
+
+/** A concept's number as its header draws it: `02`. */
+const conceptNo = (n: number): string => String(n).padStart(2, '0')
+
+/**
+ * The guide, as the top page draws it under its flow: the claims about the whole change,
+ * the tabs with the totals at their right, then each concept under its number with its
+ * claims and its files as a tree, and after them the other tab's list of every claim by kind.
+ * The page shows a claim's frame and a file's code only once it is opened, one at a time;
+ * `read` prints each opened, under its row.
+ */
+function renderGuide(g: GuideView, md: Refs): string[] {
+  const words = guideWords(g)
+  const out = [
+    `Guide · ${count(g.concepts.length, 'concept')} · ${totalsWords(g.totals)}`,
+    '  at rest, no code and no long prose: a claim or a file opens in place, one at a time',
+  ]
+  if (g.whole.length > 0) {
+    out.push('', `  ${words.whole} · ${g.whole.length}`)
+    out.push(...g.whole.flatMap((row) => nested(guideRowLines(row, md), '    ')))
+  }
+  out.push(
+    '',
+    `  Tabs · ${words.tab} · ${count(g.listed, 'file')}, up on arrival · Ideas · ${g.ideas.length}`,
+  )
+  if (g.tally !== null) {
+    const { added, modified, deleted } = g.tally
+    out.push(
+      `  ${added} ${STATUS_WORD.added} · ${modified} ${STATUS_WORD.modified} · ${deleted} ${STATUS_WORD.deleted}`,
+    )
+  }
+  for (const c of g.concepts) out.push('', ...nested(conceptLines(c, g.diff, md)))
+  out.push('', `  Ideas · ${g.ideas.length}, by kind, each tagged with where the guide lists it`)
+  for (const group of ideasByKind(g)) {
+    out.push(`    ${group.heading} · ${group.ideas.length}`)
+    for (const idea of group.ideas) {
+      const where =
+        idea.concept === null ? words.whole.toLowerCase() : `concept ${conceptNo(idea.concept)}`
+      const does = idea.opened === null ? `→ opens [${idea.row.id}]` : '⌄ opens in place'
+      out.push(
+        `      · ${idea.row.id}  [${where}]${opensFrame(idea) || idea.opened === null ? `  ${does}` : ''}`,
+      )
+    }
+  }
+  return out
+}
+
+/**
+ * A claim as the guide lists it. One that opens its page is the full row every page draws,
+ * the one row at rest that carries a sentence; one that opens in place is its kind and title
+ * alone, with what its frame holds printed under it.
+ */
+function guideRowLines(g: GuideRow, md: Refs): string[] {
+  const r = g.row
+  if (g.opened === null) return rowLines(r, '· ', md)
+  const kind = r.kind === null ? '' : `${GLYPH[r.kind]} ${r.kind.toUpperCase()} · `
+  const tag = g.opened.figure === null ? '' : ` · ${g.opened.figure}`
+  return [
+    `· ${kind}${r.id}  ${r.title}${opensFrame(g) ? `  ⌄ opens in place${tag}` : ''}`,
+    ...(r.line === null ? [] : hung('    ', md(r.line).trimEnd())),
+    // A block of markdown is one string of several lines, each of which sits in the frame.
+    ...g.opened.body.flatMap((block) => [
+      '',
+      ...nested(
+        renderBlock(block, md).flatMap((l) => l.split('\n')),
+        '    ',
+      ),
+    ]),
+    ...(g.opened.files.length === 0 ? [] : ['', ...nested(renderFiles(g.opened.files), '    ')]),
+    ...(g.opened.body.length + g.opened.files.length > 0 ? [''] : []),
+  ]
+}
+
+/** A concept: its header, its claims, then its files as the tree the page draws. */
+function conceptLines(c: GuideConcept, diff: boolean, md: Refs): string[] {
+  const counts = c.counts === null ? '' : ` · ${countsWords(c.counts)}`
+  const out = [
+    `${conceptNo(c.n)}  ${c.id}  ${c.title}${c.step === null ? '' : ` · flow ${c.step}`} · ${count(c.files.length, 'file')}${counts}`,
+    ...(c.line === null ? [] : hung('    ', md(c.line).trimEnd())),
+  ]
+  if (c.rows.length > 0) out.push(...c.rows.flatMap((row) => nested(guideRowLines(row, md))))
+  const walk = (d: GuideConcept['tree'], lead: string): void => {
+    const kids = [
+      ...d.dirs.map((dir) => ({ dir, file: null })),
+      ...d.files.map((file) => ({ dir: null, file })),
+    ]
+    kids.forEach((k, i) => {
+      const last = i === kids.length - 1
+      const elbow = `${lead}${last ? '└── ' : '├── '}`
+      const under = `${lead}${last ? '    ' : '│   '}`
+      if (k.dir !== null) {
+        out.push(`${elbow}${k.dir.name}/`)
+        walk(k.dir, under)
+      } else {
+        out.push(
+          ...guideFileLines(k.file.file, k.file.name, diff).map((l, n) =>
+            n === 0 ? `${elbow}${l}` : `${under}${l}`.trimEnd(),
+          ),
+        )
+      }
+    })
+  }
+  out.push('  ⌂')
+  walk(c.tree, '  ')
+  return out
+}
+
+/**
+ * A file's row, its sentence, and the code it opens onto: each chosen run numbered as the
+ * page numbers it, a change's lines signed, `⋯ N lines` where lines are left out, and the
+ * foot that says how much of the file that is. Without the repository the lines are named
+ * and not read.
+ */
+function guideFileLines(f: GuideFile, name: string, diff: boolean): string[] {
+  const status = f.status === null ? '' : `  ${STATUS_WORD[f.status]}`
+  const counts = f.counts === null ? '' : `  ${countsWords(f.counts)}`
+  const out = [`${name}${status}${counts}`, `  ${f.says}`]
+  if (f.parts === null) {
+    const named = f.refs.length === 0 ? (diff ? 'every hunk' : 'the whole file') : f.refs.join(', ')
+    return [...out, `  opens onto ${named}: not read, pass --repo`]
+  }
+  const width = Math.max(
+    1,
+    ...f.parts.flatMap((p) => p.lines.map((l) => String(l.new ?? l.old ?? 0).length)),
+  )
+  const sign = { context: ' ', added: '+', removed: '−' } as const
+  out.push(`  opens onto${f.whole ? ', whole, in a frame that scrolls' : ''}`)
+  for (const part of f.parts) {
+    if (part.gap !== null) out.push(`    ${' '.repeat(width)} ⋯ ${count(part.gap, 'line')}`)
+    for (const l of part.lines) {
+      const n = String(l.new ?? l.old ?? '').padStart(width)
+      out.push(`    ${n} ${diff ? `${sign[l.kind]} ` : ''}${l.text}`.trimEnd())
+    }
+  }
+  const foot = fileFoot(f, diff)
+  return foot === null ? out : [...out, `  ${foot}`]
 }
 
 /** The evidence a row's icons carry, in words: `⇄ 1 tradeoff · 3 files`. */

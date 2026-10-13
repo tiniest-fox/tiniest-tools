@@ -1,4 +1,4 @@
-import type { Hunk } from '../git/resolve.ts'
+import type { FileFacts, Hunk } from '../git/resolve.ts'
 import type { DataTable } from './csv.ts'
 import type { Payload, Walkdown, WalkTable } from './schema.ts'
 import { FORMAT_VERSION } from './vocabulary.ts'
@@ -76,6 +76,12 @@ export interface Embedded {
    * Undefined in a page built before it, whose fences draw in ink.
    */
   readonly fences?: FenceRuns
+  /**
+   * What the diff did to each file it changes, counted over the whole diff: a guide says how
+   * many of a file's changed lines it shows, and `hunks` holds only those the record names.
+   * Undefined in a page whose record has no guide, and for a snapshot.
+   */
+  readonly facts?: FileFacts
 }
 
 /**
@@ -114,6 +120,18 @@ const isSyntax = (v: unknown): v is Syntax =>
 // The same shape as a hunk's runs, every key holding lines.
 const isFenceRuns = (v: unknown): v is FenceRuns => isSyntax(v)
 
+const STATUSES: ReadonlySet<unknown> = new Set(['added', 'modified', 'deleted'])
+
+const isFacts = (v: unknown): v is FileFacts =>
+  isObject(v) &&
+  Object.values(v).every(
+    (f) =>
+      isObject(f) &&
+      STATUSES.has(f['status']) &&
+      typeof f['added'] === 'number' &&
+      typeof f['removed'] === 'number',
+  )
+
 const isPayloads = (v: unknown): v is Payloads => isObject(v) && Object.values(v).every(isPayload)
 const isData = (v: unknown): v is DataFiles =>
   isObject(v) &&
@@ -135,6 +153,7 @@ const isTables = (v: unknown): v is Tables => isObject(v) && Object.values(v).ev
 export function readEmbedded(raw: unknown): Embedded | null {
   if (!isObject(raw)) return null
   const { record, hunks, payloads = {}, tables = {}, files, syntax, data, texts, fences } = raw
+  const facts = raw['facts']
   if (!isRecord(record) || !Array.isArray(hunks) || !hunks.every(isHunk)) return null
   if (!isPayloads(payloads) || !isTables(tables)) return null
   if (files !== undefined && !(Array.isArray(files) && files.every((f) => typeof f === 'string')))
@@ -143,6 +162,7 @@ export function readEmbedded(raw: unknown): Embedded | null {
   if (data !== undefined && !isData(data)) return null
   if (texts !== undefined && !isSyntax(texts)) return null
   if (fences !== undefined && !isFenceRuns(fences)) return null
+  if (facts !== undefined && !isFacts(facts)) return null
   return {
     record,
     hunks,
@@ -153,5 +173,6 @@ export function readEmbedded(raw: unknown): Embedded | null {
     ...(data === undefined ? {} : { data }),
     ...(texts === undefined ? {} : { texts }),
     ...(fences === undefined ? {} : { fences }),
+    ...(facts === undefined ? {} : { facts }),
   }
 }

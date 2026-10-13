@@ -6,6 +6,7 @@ import { hopKey } from '@tiniestfox/kit/flow/graph'
 import { flowGraph, stageBases, stageHops, stepKey } from './flow.ts'
 import { termsOf, wordsOf } from '@tiniestfox/kit/glossary'
 import { GLOSSARY_FILE, proseOf, usesOf } from './glossary.ts'
+import { guideProblems } from './guide.ts'
 import type { Problem } from './problems.ts'
 import { error, warning } from './problems.ts'
 import { markdownOf, markdownOfHeader, markdownOfPayload, markdownOfTable, refsIn } from './refs.ts'
@@ -27,6 +28,7 @@ import {
   atlasClaims,
   everyClaim,
   flowOf,
+  guideOf,
   hunkRefsOf,
   isLeaf,
   parseHunkRef,
@@ -87,7 +89,11 @@ export function structural(loaded: Loaded): Problem[] {
     problems.push(...dataTables(claim, place, loaded.data))
     problems.push(...compares(claim, place))
     problems.push(...atlases(claim, place))
-    problems.push(...sections(claim, place))
+    problems.push(
+      ...guideProblems(claim, at, root, (path, fields) => placeOf(sources, path, fields)),
+    )
+    // With a guide the concepts are the top page's sections, and the guide's checks say so.
+    if (guideOf(claim) === null) problems.push(...sections(claim, place))
   }
 
   problems.push(...deadRefs(markdownOfHeader(root), ids, (fields) => placeOf(sources, '', fields)))

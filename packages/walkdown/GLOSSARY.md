@@ -24,7 +24,7 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | line | the one-sentence blurb under a title. Optional: a claim without one draws its title alone |
 | body | an ordered list of blocks: the markdown under a claim file's header |
 | block | a markdown chunk, or a figure |
-| figure | a block to look at: `before-after`, `shift`, `excerpt`, `cases`, `sketch`, `snippet`, `table`, `image`, `gallery`, `atlas`, `flow` or `walkthrough`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
+| figure | a block to look at: `before-after`, `shift`, `excerpt`, `cases`, `sketch`, `snippet`, `table`, `image`, `gallery`, `atlas`, `flow`, `walkthrough` or, on the central claim, `guide`. Written as a fence, ```` ```yaml flow ````, holding its fields as YAML |
 | flow | a figure naming some of its claim's supporting claims as steps, with hops between them. A claim has at most one flow or walkthrough |
 | walkthrough | a figure of a decision: steps as a flow's are, and options out of each, walked one at a time. It never goes back. A claim has at most one flow or walkthrough |
 | option | a hop of a walkthrough, drawn as a card: a label, a rule, what taking it means, and what it narrows |
@@ -34,6 +34,11 @@ no longer walkdown's words, and neither is "path" or "view" for a lens.
 | table address | in a walkthrough table, what an option narrows and a step reads or writes: `row.column`, a column, a row or a field |
 | narrowing | what an option pins in the table, by table address; drawn in place of the cell's placeholder once the pick is made |
 | example | one real case reaching an outcome: its input, the values that sent it there, and what came of it. Keyed by the outcome, or by the option into it, `from → to` |
+| guide | a figure on the central claim only, drawn last on the top page: the claims about the whole change, then numbered concepts, and every claim again by kind on a second tab. At rest it shows no code and no long prose. Not the format guide, `FORMAT.md` |
+| concept | a supporting claim of the central claim that the guide names: a numbered heading over the claims under it and a directory tree of its files. It has no page, body, `code` or `kind`; its address scrolls to it |
+| guide file | a file a concept lists: its path, one sentence (`says`) and the lines chosen from it. Listed with no lines, it opens whole. A file belongs to one concept |
+| frame | what a guide's claim or file opens into, in place: its own row becomes the head and the rest grows under it. One is open at a time |
+| page row | a claim a guide lists that opens its own page instead of a frame, because it has claims outside its figures or its figures draw a claim with a page: drawn as the claim row every page draws |
 | atlas | a figure laying out some of its claim's supporting claims as entries a reader browses one at a time, peers rather than steps in an order: an atlas rail of their names beside one atlas card for the entry picked. Its entries are drawn in it and not again as rows |
 | atlas entry | a supporting claim an atlas names: its `group`, its value for each attribute and its `excerpt` are written in the atlas fence, not in its own header. It may not also be a flow step, an annotation's claim or another entry |
 | step | a supporting claim a flow or a walkthrough names, or a label step. The first is the start |

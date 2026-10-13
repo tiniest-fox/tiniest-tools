@@ -6,7 +6,7 @@ import type { Claim, Walkdown } from './schema.ts'
 import type { Segment } from './source.ts'
 import type { Sources } from './source.ts'
 import { placeOf } from './source.ts'
-import { everyClaim, hunkRefsOf, parseHunkRef, parseRange } from './walk.ts'
+import { everyClaim, guideFiles, guideOf, hunkRefsOf, parseHunkRef, parseRange } from './walk.ts'
 
 /*
  * The half of `check` that needs the repository: every hunk id and source reference
@@ -30,6 +30,8 @@ export function coverage(root: Walkdown, sources: Sources, code: RecordCode): Pr
     problems.push(...annotationProblems(claim, byId, (fields) => placeOf(sources, path, fields)))
   }
 
+  problems.push(...guideCoverage(root, sources, code, byId, named))
+
   const uncovered = code.hunks.filter((h) => !named.has(h.id))
   if (uncovered.length > 0) {
     const files = [...new Set(uncovered.map((h) => h.file))]
@@ -50,6 +52,62 @@ export function coverage(root: Walkdown, sources: Sources, code: RecordCode): Pr
     )
   }
   return problems
+}
+
+/**
+ * A guide against the commit. In a record with a `base`, each file it lists is one the diff
+ * changes, and listing it accounts for all of that file's hunks, whichever lines were chosen:
+ * choosing part of a file is the design, not a gap. A changed file no concept lists is a
+ * warning, as a hunk nothing names is. In a snapshot, a file listed with no lines is read
+ * whole, so it has to be a text file at `head`.
+ */
+function guideCoverage(
+  root: Walkdown,
+  sources: Sources,
+  code: RecordCode,
+  byId: ReadonlyMap<string, unknown>,
+  named: Set<string>,
+): Problem[] {
+  const listed = guideFiles(root)
+  const at = guideOf(root)?.index
+  if (at === undefined) return []
+  const out: Problem[] = []
+  if (root.base === undefined) {
+    for (const { file, fields } of listed) {
+      if (file.lines === undefined && !byId.has(file.path)) {
+        out.push(
+          error(
+            placeOf(sources, '', [...fields, 'path']),
+            `no text file ${file.path} at this commit`,
+          ),
+        )
+      }
+    }
+    return out
+  }
+  const changed = new Set(code.hunks.map((h) => h.file))
+  for (const { file, fields } of listed) {
+    if (!changed.has(file.path)) {
+      out.push(
+        error(
+          placeOf(sources, '', [...fields, 'path']),
+          `${file.path} is not a file this diff changes`,
+        ),
+      )
+    }
+  }
+  const paths = new Set(listed.map((g) => g.file.path))
+  for (const h of code.hunks) if (paths.has(h.file)) named.add(h.id)
+  const outside = [...changed].filter((f) => !paths.has(f))
+  if (outside.length > 0) {
+    out.push(
+      warning(
+        placeOf(sources, '', ['body', at]),
+        `${outside.length} changed file${outside.length === 1 ? ' is' : 's are'} in no concept of the guide: ${outside.join(', ')}`,
+      ),
+    )
+  }
+  return out
 }
 
 /**
