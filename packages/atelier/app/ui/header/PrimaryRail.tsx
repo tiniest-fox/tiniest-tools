@@ -96,6 +96,16 @@ export type PrimaryRailProps = {
    * survivor is `widget`; see `notes/2026-08/the-spine.md`.
    */
   tweakless?: boolean
+  /** Expand what is on screen to fill the window — `main.tsx` decides what that is. */
+  onExpand: () => void
+  /**
+   * What is on screen can be expanded: a design, or a catalogue entry that renders.
+   *
+   * False for an entry that is blocked or broke — an explanation is on screen then,
+   * not a component. Inert rather than absent, by the rule `tweakless` keeps: a
+   * broken entry recovers when a knob changes, which is a step within the screen.
+   */
+  expandable?: boolean
 }
 
 export function PrimaryRail({
@@ -120,6 +130,8 @@ export function PrimaryRail({
   exporting,
   panelTab,
   tweakless = false,
+  onExpand,
+  expandable = true,
 }: PrimaryRailProps) {
   const menu = useMenu()
   /*
@@ -323,6 +335,25 @@ export function PrimaryRail({
           inert={tweakless}
           on={tweaksOpen && !tweakless}
           onClick={onTweaks}
+        />
+      )}
+
+      {/* Last, after Panel, and labelled like its neighbours — settled in
+          `.atelier/2026-10/expand-view/`, v2, With the Name. A page and a whole
+          sheet are named up here, so this is where the control that expands them
+          sits; a single specimen is named in its caption and has its own there.
+
+          Wherever there is one thing on screen, a catalogue entry included. Never
+          on a round's grid: expanding is something you do to a design you are
+          already looking at. */}
+      {inFocus && (
+        <Cell
+          label="View"
+          value="Expand"
+          icon="expand"
+          inert={!expandable}
+          title="Fill the window with this · Esc to leave"
+          onClick={onExpand}
         />
       )}
     </header>

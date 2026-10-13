@@ -1,5 +1,6 @@
 import type { Controls, Meta, Primitive, SpecimenDeclarations, Values } from './controls'
 import type { Anchor, Placed, PinRead } from './pin'
+import { isRelayedKey, type RelayedKey } from './full'
 import { isObject } from '@tiniestfox/kit/json'
 
 /**
@@ -125,6 +126,24 @@ export type AtelierMessage =
    * chrome can match answers to pins without either side inventing an id.
    */
   | { type: 'atelier:placed'; designId: string; placed: Placed[] }
+  /**
+   * chrome → frame: you are the whole window now, so say what happens in you.
+   *
+   * Expanded, the design covers the chrome's document edge to edge, and a pointer or
+   * a key over an iframe belongs to the iframe's document: the chrome hears neither.
+   * That is harmless in focus, where the header is a click away, and fatal here — the
+   * bar that holds the close only shows when the pointer moves, and Escape is the
+   * other way out. So the frame is told the mode, the way it is told `pinning`, and
+   * relays the two things below while it holds.
+   */
+  | { type: 'atelier:expanded'; designId: string; on: boolean }
+  /** frame → chrome: the pointer moved over the design. Throttled at the source. */
+  | { type: 'atelier:stir'; designId: string }
+  /**
+   * frame → chrome: a key the chrome acts on was pressed inside the design, and the
+   * design did not take it for itself.
+   */
+  | { type: 'atelier:key'; designId: string; key: RelayedKey }
 
 /**
  * A message, or null for anything else on the wire — a browser extension, a dev
@@ -219,7 +238,16 @@ export function parseMessage(data: unknown): AtelierMessage | null {
     }
 
     case 'atelier:pinning':
+    case 'atelier:expanded':
       return { type, designId, on: data['on'] === true }
+
+    case 'atelier:stir':
+      return { type, designId }
+
+    // Only the three the chrome acts on: anything else is what the person typed
+    // into a design, which is not the chrome's.
+    case 'atelier:key':
+      return isRelayedKey(data['key']) ? { type, designId, key: data['key'] } : null
 
     case 'atelier:scrolled': {
       const x = data['x']

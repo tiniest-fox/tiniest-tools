@@ -290,9 +290,11 @@ export function Tweaks({
 
       {/*
        * The panes are the structure: every scope's heading is a fixed row, and
-       * only the open one flexes — so the list of scopes never scrolls out of
-       * reach, the knobs scroll inside what the headings leave, and the rows
-       * below the open section sit against the footer whichever one is open.
+       * only the open one flexes — so the knobs scroll inside what the headings
+       * leave, and the rows below the open section sit against the footer
+       * whichever one is open. That holds while the headings leave the open
+       * section a usable height; past that the whole list scrolls instead,
+       * which `tweaks.css` sets out at `.at-tweaks__panes`.
        */}
       <div className="at-tweaks__panes">
         {sections.length === 0 && (

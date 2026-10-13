@@ -55,6 +55,15 @@ type Props = {
    * the design cleanly stays the product, so nothing is drawn at all when it is off.
    */
   pinning?: boolean
+  /**
+   * This frame is the expanded view, so it relays the pointer and the chrome's keys.
+   *
+   * Said to the frame rather than listened for here, like `pinning` and for its
+   * reason: the chrome cannot hear a pointer or a key inside an iframe. What comes
+   * back is not this component's to read — `main.tsx` listens for it, because it
+   * means the same thing whichever frame on an expanded sheet sent it.
+   */
+  expanded?: boolean
   /** A point was pinned. Null when it landed on nothing — see `pinAt`. */
   onPin?: (pin: PinRead | null) => void
   /**
@@ -96,6 +105,7 @@ export function DesignFrame({
   fits = false,
   interactive = true,
   pinning = false,
+  expanded = false,
   onPin,
   pins,
   onOrphans,
@@ -222,6 +232,15 @@ export function DesignFrame({
     if (!ready) return
     ref.current?.contentWindow?.postMessage({ type: 'atelier:pinning', designId, on: pinning }, '*')
   }, [ready, designId, pinning])
+
+  // On `ready` as well, for the reason above: a frame that reloads forgets the mode.
+  useEffect(() => {
+    if (!ready) return
+    ref.current?.contentWindow?.postMessage(
+      { type: 'atelier:expanded', designId, on: expanded },
+      '*',
+    )
+  }, [ready, designId, expanded])
 
   /*
    * A stack trace is the right thing to see in focus, where you are debugging.

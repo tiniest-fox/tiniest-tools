@@ -55,7 +55,9 @@ import { TabRail } from './ui/header/TabRail'
 import { Toasts, useToast } from './ui/Toast'
 import { Tweaks } from './ui/Tweaks'
 import { Panel, type Mode, type Side } from './ui/Panel'
-import { Specimens, type SheetCell } from './ui/Specimens'
+import { Alone, Specimens, type SheetCell } from './ui/Specimens'
+import { ExpandedBar } from './ui/Expanded'
+import { settleFull, stepKey } from './lib/full'
 import { DesignFrame } from './ui/DesignFrame'
 import { Notes } from './ui/Notes'
 import { Spine } from './ui/Spine'
@@ -110,6 +112,8 @@ function useUrlState() {
        * catalogue addressable without a second flag saying which screen you are on.
        */
       cat: params.get('cat'),
+      // The same three states, for the same reason — see `app/lib/full.ts`.
+      full: params.get('full'),
       // A round id contains its study's, so one parameter locates both.
       round,
       design: resolveDesign(params.get('d'), studies, round),
@@ -243,6 +247,22 @@ function App() {
    * one you navigate *into* repeatedly rather than switch between.
    */
   const [cat, setCat] = useState<string | null>(url.cat)
+  /*
+   * Whether what is on screen has the window to itself — null for no, empty for the
+   * whole of it, a specimen's key for that specimen alone.
+   *
+   * **A mode of the screens below, not one of them.** `screen` never says
+   * `expanded`: a catalogue entry in focus borrowed a design's screen name once and
+   * every rail keyed on it lit up for the wrong thing. This sits beside `focusId` and
+   * `cat` and only changes what surrounds the canvas.
+   *
+   * In the URL, not in component state alone, because editing the design you are
+   * looking at remounts this whole component — and a view that drops back to the
+   * studio every time you save is one nobody would leave open while working.
+   */
+  const [full, setFull] = useState<string | null>(url.full)
+  /** How many times the chrome itself moved while expanded. See `ExpandedBar`. */
+  const [nudge, setNudge] = useState(0)
   /**
    * Glyphs the panel sets beside knob names, for the entry it is showing.
    *
@@ -397,9 +417,12 @@ function App() {
       if (!atIndex && roundId) params.set('p', roundId)
       if (!atIndex && focusId) params.set('d', focusId)
     }
+    // After both branches, because both can be expanded — and written here at all
+    // for the reason above: what this effect does not write, it erases.
+    if (full !== null) params.set('full', full)
     const query = params.toString()
     history.replaceState(null, '', query ? `${location.pathname}?${query}` : location.pathname)
-  }, [roundId, focusId, atIndex, cat])
+  }, [roundId, focusId, atIndex, cat, full])
 
   const setValues = useCallback((designId: string, values: Values) => {
     setValuesMap((prev) => ({ ...prev, [designId]: values }))
@@ -487,7 +510,13 @@ function App() {
 
   // The trail's steps are history entries, so the browser's own back is the same gesture.
   useEffect(() => {
-    const onPop = () => setCat(new URLSearchParams(location.search).get('cat'))
+    // `full` with it: an entry pushed from the trail never carries one, so going
+    // back from an expanded entry has to leave the mode as well as the component.
+    const onPop = () => {
+      const params = new URLSearchParams(location.search)
+      setCat(params.get('cat'))
+      setFull(params.get('full'))
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -587,6 +616,57 @@ function App() {
   }, [focusMinWidth, viewport])
 
   /*
+   * What can take the window: a design in focus, or a catalogue entry that renders.
+   *
+   * Not a blocked or a broken entry — what is on screen then is an explanation, and
+   * there is nothing squeezed about a paragraph. Not a grid either: you expand a
+   * design you are already looking at.
+   */
+  const expandable =
+    screen === 'focus' || (catEntry !== null && blockedEntry === null && catBroke === null)
+  const expanded = full !== null && expandable
+
+  /** The specimens focus is showing that can be addressed alone, in sheet order. */
+  const specimenKeys = useMemo(
+    () => focusCells.flatMap((cell) => (cell.specimen === null ? [] : [cell.specimen])),
+    [focusCells],
+  )
+  /** The one specimen that has the window, when one does. */
+  const aloneCell =
+    expanded && screen === 'focus'
+      ? (focusCells.find((cell) => cell.specimen !== null && cell.specimen === full) ?? null)
+      : null
+
+  /*
+   * Keep `full` true of the screen, in the two ways it can stop being.
+   *
+   * Carried somewhere that cannot be expanded, it is dropped — leaving focus for the
+   * grid, or an entry breaking under it. That is here once rather than in every
+   * navigation above, which would be eight places to forget one.
+   *
+   * Naming a specimen that is not there, it becomes the whole sheet — but only once
+   * the specimens are known. They arrive with the design's declaration, so judging
+   * at mount would reject every valid key; `focusPending` is the wait. A page and a
+   * catalogue entry have none, so any key on either settles to the whole at once.
+   */
+  useEffect(() => {
+    if (full === null) return
+    if (!expandable) {
+      setFull(null)
+      return
+    }
+    const known = screen === 'focus' && focusPending ? null : screen === 'focus' ? specimenKeys : []
+    const settled = settleFull(full, known)
+    if (settled !== full) setFull(settled)
+  }, [full, expandable, screen, focusPending, specimenKeys])
+
+  /** Into the expanded view. Counts as movement, so the bar shows the way back out. */
+  const expand = useCallback((key: string) => {
+    setFull(key)
+    setNudge((n) => n + 1)
+  }, [])
+
+  /*
    * Every way into the collection is also a way *out of the catalogue*, and each of these
    * has to say so. The two are exclusive screens sharing one header, so a cell that only
    * moved the collection's own state left `cat` set and the catalogue simply stayed up —
@@ -659,12 +739,24 @@ function App() {
     setAtIndex(false)
   }, [])
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
-
-      if (event.key === 'Escape') {
+  /*
+   * The three keys the chrome acts on, wherever they were pressed.
+   *
+   * A function of the key rather than of the event, because it has two callers: this
+   * document's own `keydown`, and a frame relaying one while expanded — when the
+   * design is the whole window, the key lands in the design's document and never
+   * reaches this one. See `atelier:expanded`.
+   */
+  const navigate = useCallback(
+    (key: string) => {
+      if (key === 'Escape') {
+        // Ahead of the two below, or one press drops two levels. Out of expanded is
+        // out to the screen it was entered from — one level, whether it was the
+        // whole sheet or one specimen of it.
+        if (expanded) {
+          setFull(null)
+          return
+        }
         // The round is as far out as an export goes, so Escape stops there
         // rather than stranding the reader on a library of one.
         //
@@ -679,16 +771,61 @@ function App() {
         } else if (!atIndex && exported === null) goIndex()
         return
       }
-      if (!focusDesign) return
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      if (key !== 'ArrowLeft' && key !== 'ArrowRight') return
+      const by = key === 'ArrowLeft' ? -1 : 1
+      // One specimen alone steps its siblings, not the round's designs: the thing
+      // beside a specimen is the next specimen.
+      if (aloneCell !== null && aloneCell.specimen !== null) {
+        setFull(stepKey(specimenKeys, aloneCell.specimen, by))
+        setNudge((n) => n + 1)
+        return
+      }
+      // The screen, not `focusDesign`: the last design stays held under the
+      // catalogue, and an arrow there would walk a rail nobody can see.
+      if (screen !== 'focus' || !focusDesign) return
       const index = designs.findIndex((v) => v.id === focusDesign.id)
-      const next = event.key === 'ArrowLeft' ? index - 1 : index + 1
-      const wrapped = designs[(next + designs.length) % designs.length]
+      const wrapped = designs[(index + by + designs.length) % designs.length]
       if (wrapped) setFocusId(wrapped.id)
+      // The name in the bar just changed, and nothing else on screen says so.
+      if (expanded) setNudge((n) => n + 1)
+    },
+    [
+      expanded,
+      aloneCell,
+      specimenKeys,
+      screen,
+      designs,
+      focusId,
+      focusDesign,
+      atIndex,
+      inProof,
+      goGrid,
+      goIndex,
+      goProof,
+    ],
+  )
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      navigate(event.key)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [designs, focusId, focusDesign, atIndex, inProof, goGrid, goIndex, goProof])
+  }, [navigate])
+
+  // Only while expanded. In focus the chrome is a click away and a design keeps its
+  // own keys, as it always has; the frames are not even told to relay.
+  useEffect(() => {
+    if (!expanded) return undefined
+    function onMessage(event: MessageEvent) {
+      const message = parseMessage(event.data)
+      if (message?.type === 'atelier:key') navigate(message.key)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [expanded, navigate])
 
   // A menu has room to show a preset the design was never drawn for rather than
   // skipping it silently the way a cycling cell had to. It used to say why, in
@@ -824,6 +961,12 @@ function App() {
    */
   const showPanel =
     !tweaks.hidden &&
+    /*
+     * Expanded is for looking: to tweak, close and tweak. Gated here rather than
+     * hidden in a stylesheet, because `pinning` below is derived from this — a panel
+     * that was only invisible would leave the design swallowing clicks for it.
+     */
+    !expanded &&
     (catCardId !== null || (screen === 'focus' && focusDesign !== null && !inProof)) &&
     /*
      * A locked export has no knobs to offer — and it still has the record.
@@ -1368,8 +1511,15 @@ function App() {
    * harness overruling it. These three lines used to carry a branch each for
    * that case; now the branch is one screen up.
    */
-  const stageWidth = Math.max(320, stageSize.width - STAGE_INSET)
-  const stageHeight = Math.max(320, (stageSize.height || 800) - STAGE_INSET)
+  /*
+   * Expanded, the stage keeps no margin and no border, so there is nothing to take
+   * off: the page gets the window. Viewport and zoom still apply as they were left —
+   * there is no control for either while expanded, and closing returns to the same
+   * picture.
+   */
+  const inset = expanded ? 0 : STAGE_INSET
+  const stageWidth = Math.max(320, stageSize.width - inset)
+  const stageHeight = Math.max(320, (stageSize.height || 800) - inset)
   const frameWidth = viewport === 0 ? Math.floor(stageWidth) : viewport
   const fitScale = stageSize.width ? Math.min(1, stageWidth / frameWidth) : 1
   const scale = zoom === 0 ? fitScale : zoom
@@ -1452,95 +1602,113 @@ function App() {
   )
 
   return (
-    <div className="at-app">
+    <div className="at-app" data-full={expanded ? '' : undefined}>
+      {/* The whole of the chrome while expanded. Spine, header, rails and panel are
+          not hidden under it — they are not rendered, so nothing of them can take a
+          click, a key or a row of the grid. */}
+      {expanded && (
+        <ExpandedBar
+          name={
+            aloneCell?.name ?? (catEntry === null ? focusName : catEntry.split('/').pop()) ?? ''
+          }
+          nudge={nudge}
+          onClose={() => setFull(null)}
+        />
+      )}
       {/* Beside the header, not under it — the spine is the outermost thing on the
           page, and `.at-app` becomes a two-column grid when one is present. It
           holds the four destinations that used to be the strip's first four cells;
           `notes/2026-08/the-spine.md` is why. */}
-      <Spine
-        /* The screen, not `atIndex` — that state means the URL carries no round and
+      {!expanded && (
+        <Spine
+          /* The screen, not `atIndex` — that state means the URL carries no round and
            no design, which the catalogue satisfies too, and wiring it here lit
            Studies while you were standing in the catalogue. */
-        atCollection={screen === 'index'}
-        onIndex={goIndex}
-        catalogueCount={catalogue.length}
-        catIndex={cat === ''}
-        onCatalogue={() => {
-          openCat('')
-        }}
-        proofCount={proofDesigns.length}
-        atProof={screen === 'proof'}
-        onProof={goProof}
-        worktrees={worktreeOptions}
-        worktree={here?.root ?? ''}
-        worktreeLabel={here?.branch ?? '—'}
-      />
-      <Header
-        screen={screen}
-        onEntry={catEntry !== null}
-        /*
-         * No cell for a proof, on its own screen or in focus on one. The Study
-         * cell names the round-level screen you would step back to, and a proof
-         * has none — Escape and the spine's own entry are both already the way
-         * back, so a cell pointing at the same place is a route that looks like a
-         * choice.
-         */
-        studyTitle={inProof || screen === 'catalogue' ? null : (study?.title ?? null)}
-        summary={summary}
-        viewport={viewport}
-        viewports={viewportOptions}
-        viewportLabel={viewport === 0 ? 'Full' : String(viewport)}
-        onViewport={setViewport}
-        zoom={zoom}
-        zooms={ZOOMS.map((z) => ({ label: z.label, value: z.value, icon: z.icon }))}
-        zoomLabel={ZOOMS.find((z) => z.value === zoom)?.label ?? 'Fit'}
-        onZoom={setZoom}
-        /* Whatever focus is drawing at 1:1 — a design that produces specimens
+          atCollection={screen === 'index'}
+          onIndex={goIndex}
+          catalogueCount={catalogue.length}
+          catIndex={cat === ''}
+          onCatalogue={() => {
+            openCat('')
+          }}
+          proofCount={proofDesigns.length}
+          atProof={screen === 'proof'}
+          onProof={goProof}
+          worktrees={worktreeOptions}
+          worktree={here?.root ?? ''}
+          worktreeLabel={here?.branch ?? '—'}
+        />
+      )}
+      {!expanded && (
+        <Header
+          screen={screen}
+          onEntry={catEntry !== null}
+          /*
+           * No cell for a proof, on its own screen or in focus on one. The Study
+           * cell names the round-level screen you would step back to, and a proof
+           * has none — Escape and the spine's own entry are both already the way
+           * back, so a cell pointing at the same place is a route that looks like a
+           * choice.
+           */
+          studyTitle={inProof || screen === 'catalogue' ? null : (study?.title ?? null)}
+          summary={summary}
+          viewport={viewport}
+          viewports={viewportOptions}
+          viewportLabel={viewport === 0 ? 'Full' : String(viewport)}
+          onViewport={setViewport}
+          zoom={zoom}
+          zooms={ZOOMS.map((z) => ({ label: z.label, value: z.value, icon: z.icon }))}
+          zoomLabel={ZOOMS.find((z) => z.value === zoom)?.label ?? 'Fit'}
+          onZoom={setZoom}
+          /* Whatever focus is drawing at 1:1 — a design that produces specimens
            counts whether or not it declared a frame of its own, since the frames
            that matter are its specimens'. Reading only `focusFrame` left
            viewport and zoom live over a screen that ignores both. */
-        widget={focusCells.length > 0}
-        onGrid={goGrid}
-        tweaksOpen={!tweaks.hidden}
-        tweakless={inProof || blockedEntry !== null}
-        onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
-        onPrompt={copyPrompt}
-        promptTarget={promptTarget}
-        exporting={exporting}
-        panelTab={catCardId !== null ? 'Props' : tab === 'notes' ? 'Notes' : 'Tweaks'}
-        rail={
-          /* The catalogue's own, and first: it is not a study, so none of the rails
+          widget={focusCells.length > 0}
+          onGrid={goGrid}
+          tweaksOpen={!tweaks.hidden}
+          tweakless={inProof || blockedEntry !== null}
+          onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
+          onPrompt={copyPrompt}
+          promptTarget={promptTarget}
+          exporting={exporting}
+          panelTab={catCardId !== null ? 'Props' : tab === 'notes' ? 'Notes' : 'Tweaks'}
+          onExpand={() => expand('')}
+          expandable={expandable}
+          rail={
+            /* The catalogue's own, and first: it is not a study, so none of the rails
              below apply to it. A trail rather than tabs — those offer siblings to
              switch between, and this names ancestors to go back to. */
-          screen === 'catalogue' ? (
-            <Trail crumbs={trailTo(cat ?? '')} onOpen={openCat} />
-          ) : /* Both rails in focus, outermost first: which round you are in, then
+            screen === 'catalogue' ? (
+              <Trail crumbs={trailTo(cat ?? '')} onOpen={openCat} />
+            ) : /* Both rails in focus, outermost first: which round you are in, then
              which of its designs. Two levels of the hierarchy stacked in the
              order they nest, so the strip nearest the canvas is the one whose
              tabs change what the canvas draws. */
-          screen === 'grid' ? (
-            roundsRail
-          ) : screen === 'focus' ? (
-            <>
-              {roundsRail}
-              <TabRail
-                label="Designs"
-                activeId={focusId}
-                onSelect={openFocus}
-                items={designs.map((v) => {
-                  const about = describe(v.name, metaMap[v.id])
-                  return {
-                    id: v.id,
-                    primary: about.name,
-                    secondary: about.claim,
-                    title: '← / → to step',
-                  }
-                })}
-              />
-            </>
-          ) : null
-        }
-      />
+            screen === 'grid' ? (
+              roundsRail
+            ) : screen === 'focus' ? (
+              <>
+                {roundsRail}
+                <TabRail
+                  label="Designs"
+                  activeId={focusId}
+                  onSelect={openFocus}
+                  items={designs.map((v) => {
+                    const about = describe(v.name, metaMap[v.id])
+                    return {
+                      id: v.id,
+                      primary: about.name,
+                      secondary: about.claim,
+                      title: '← / → to step',
+                    }
+                  })}
+                />
+              </>
+            ) : null
+          }
+        />
+      )}
 
       {/*
        * Attached, the card is a column of this grid and the canvas reflows into
@@ -1591,10 +1759,17 @@ function App() {
             which left the raw stack sitting directly under the screen explaining it.
           */}
           {screen === 'catalogue' && catEntry !== null && blockedEntry === null && (
-            <div className="at-stage" style={catBroke === null ? undefined : { display: 'none' }}>
+            <div
+              className="at-stage"
+              /* A component at its own size, so expanded it sits the way one
+                 specimen does: centred, the window its paper. */
+              data-full={expanded ? 'alone' : undefined}
+              style={catBroke === null ? undefined : { display: 'none' }}
+            >
               <div className="at-stage__surface">
                 <DesignFrame
                   designId={CATALOGUE + catEntry}
+                  expanded={expanded}
                   values={valuesMap[CATALOGUE + catEntry] ?? {}}
                   width={frameWidth}
                   height={frameHeight}
@@ -1663,14 +1838,24 @@ function App() {
            * caption: a page fills its frame, and there is no margin to put one
            * in that is not taken from the design.
            */}
-          {screen === 'focus' && focusDesign && focusCells.length > 0 && (
+          {screen === 'focus' && focusDesign && aloneCell !== null && (
+            <Alone cell={aloneCell} values={valuesMap[focusDesign.id] ?? {}} />
+          )}
+
+          {screen === 'focus' && focusDesign && aloneCell === null && focusCells.length > 0 && (
             <Specimens
               cells={focusCells}
               values={valuesMap[focusDesign.id] ?? {}}
               onCopy={copyCell}
+              /* On the expanded sheet too: from the whole to one of it is the same
+                 step wherever the sheet is drawn. */
+              onExpand={expand}
+              expanded={expanded}
               proof={inProof}
               pinning={pinning}
-              pinsFor={pinsFor}
+              /* No markers while expanded: it is for looking, and a pin is an
+                 invitation back to a panel that is not there. */
+              pinsFor={expanded ? undefined : pinsFor}
               onOrphans={noteOrphans}
               /* The *design's* name, not the cell's. A specimen cell's `name` is
                  that specimen's caption, so passing it wrote lines reading
@@ -1684,10 +1869,17 @@ function App() {
           )}
 
           {screen === 'focus' && focusDesign && focusCells.length === 0 && (
-            <div className="at-stage">
+            <div
+              className="at-stage"
+              /* A fit shrinks to its content, so it is one thing at its own size
+                 and sits like a specimen alone; a page fills the window. Pending
+                 counts as a fit here for the reason it does below. */
+              data-full={expanded ? (focusFits || focusPending ? 'alone' : 'page') : undefined}
+            >
               <div className="at-stage__surface">
                 <DesignFrame
                   designId={focusDesign.id}
+                  expanded={expanded}
                   values={valuesMap[focusDesign.id] ?? {}}
                   width={frameWidth}
                   height={frameHeight}
@@ -1699,7 +1891,7 @@ function App() {
                   grows={focusFits || focusPending}
                   fits={focusFits || focusPending}
                   pinning={pinning}
-                  pins={pinsFor(focusDesign.id, null)}
+                  pins={expanded ? undefined : pinsFor(focusDesign.id, null)}
                   onOrphans={noteOrphans}
                   onPin={(pin) => onPin(focusDesign.id, focusName ?? focusDesign.name, null, pin)}
                 />
