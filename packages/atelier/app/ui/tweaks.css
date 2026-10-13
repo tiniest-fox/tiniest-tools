@@ -116,18 +116,28 @@
 
 /* ---------- the panes ---------- */
 
+/*
+ * The scroller of last resort. While the shut headings leave the open section
+ * room, nothing here overflows and this never scrolls: the knobs scroll inside
+ * their own section, below. It takes over only once a manifest has more scopes
+ * than that — then the list of headings is itself longer than the card, and
+ * without this they are painted through the foot and out of the window, the
+ * document growing to hold them.
+ */
 .at-tweaks__panes {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
 }
 
 /*
  * Shut, a pane is its heading and nothing else. Open, it takes everything the
- * shut ones leave and the slack lives inside it — so the scopes below are always
+ * shut ones leave and the slack lives inside it — so the scopes below are
  * against the footer rather than floating wherever the open section happened to
- * end, and the list of scopes reads as a table of contents that never moves.
+ * end, and the list of scopes reads as a table of contents that stays put for
+ * as long as it fits.
  */
 .at-tweaks__pane {
   display: flex;
@@ -136,8 +146,22 @@
   min-height: 0;
 }
 
+/*
+ * The floor is what "as long as it fits" means. The open pane shrinks to make
+ * room for the headings, but not past its own heading and a few knobs: below
+ * that it would be a section you cannot use, and with enough scopes it went to
+ * nothing at all. At the floor the headings stop being pinned and `__panes`
+ * scrolls the whole list, open section included, while the knobs still scroll
+ * inside it.
+ *
+ * A length, so a section of two knobs keeps some slack under them when the
+ * panel is this crowded. The section's own height would be the better floor, and
+ * a flex item cannot have it: capping its content minimum also caps how far it
+ * grows, and growing into the slack is every uncrowded panel.
+ */
 .at-tweaks__pane[data-open] {
   flex: 1 1 auto;
+  min-height: 192px;
 }
 
 .at-tweaks__pane + .at-tweaks__pane {
