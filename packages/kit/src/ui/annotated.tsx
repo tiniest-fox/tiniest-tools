@@ -76,8 +76,9 @@ const SIDE_BY_SIDE = LINES_W + 44 + 300
 /**
  * Narrower than `SIDE_BY_SIDE`, the whole side-by-side layout is scaled down to the column,
  * down to this; narrower still, the rows stack under the lines. Scaling keeps the wires and
- * the pointing a stacked list loses, and the narrow-column round chose it
- * (`.atelier/2026-10/annotated-narrow/2026-10-21-final/scaled-to-column.tsx`), with this floor.
+ * the pointing a stacked list loses, and the narrow-column round chose it with this floor
+ * (`.atelier/2026-10/annotated-narrow/2026-10-21-final/notes.md`; the design file there still
+ * holds the 0.8 it was drawn at, which the person's choice overrode).
  */
 const MIN_SCALE = 0.75
 /** How far the first row may rise over the block's top, rather than open a gap under its head. */
