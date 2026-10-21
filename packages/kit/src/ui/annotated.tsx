@@ -71,8 +71,15 @@ export interface AnnotatedProps<N extends Note> {
 /** The lines' width beside their rows, and the gutter the wires cross. */
 const LINES_W = 560
 const GUTTER = 24
-/** Narrower than this, the rows stack under the lines. */
+/** The width the lines and rows are laid out for side by side. */
 const SIDE_BY_SIDE = LINES_W + 44 + 300
+/**
+ * Narrower than `SIDE_BY_SIDE`, the whole side-by-side layout is scaled down to the column,
+ * down to this; narrower still, the rows stack under the lines. Scaling keeps the wires and
+ * the pointing a stacked list loses, and the narrow-column round chose it
+ * (`.atelier/2026-10/annotated-narrow/2026-10-21-final/scaled-to-column.tsx`), with this floor.
+ */
+const MIN_SCALE = 0.75
 /** How far the first row may rise over the block's top, rather than open a gap under its head. */
 const RISE = 16
 /** The room between one row's foot and the next row's top. */
@@ -148,20 +155,22 @@ const sameMeasure = (a: Measured | null, b: Measured): boolean =>
  * Reads the lines and rows as drawn. A line's place is taken less every gap drawn above it,
  * so what is read does not depend on the gaps it is used to open, and the layout settles in
  * one pass. Rounded, or a fraction of a pixel would open a gap that moves the next reading.
+ * The window's rectangles are scaled where the layout is, so each is divided by `k` to read
+ * in the layout's own units, which is what the gaps and tops are set in.
  */
-function measure(box: HTMLElement, rows: readonly (HTMLElement | null)[]): Measured {
+function measure(box: HTMLElement, rows: readonly (HTMLElement | null)[], k: number): Measured {
   const top = box.getBoundingClientRect().top
   const lines = new Map<number, Span>()
   let opened = 0
   for (const el of box.querySelectorAll<HTMLElement>('[data-gap], [data-line]')) {
     const r = el.getBoundingClientRect()
     if (el.hasAttribute('data-gap')) {
-      opened += r.height
+      opened += r.height / k
       continue
     }
     lines.set(Number(el.getAttribute('data-line')), {
-      top: Math.round(r.top - top - opened),
-      foot: Math.round(r.bottom - top - opened),
+      top: Math.round((r.top - top) / k - opened),
+      foot: Math.round((r.bottom - top) / k - opened),
     })
   }
   return {
@@ -171,8 +180,8 @@ function measure(box: HTMLElement, rows: readonly (HTMLElement | null)[]): Measu
       const r = el.getBoundingClientRect()
       const t = el.querySelector('[data-title]')?.getClientRects()[0]
       return {
-        h: Math.round(r.height),
-        title: t === undefined ? 0 : Math.round(t.top + t.height / 2 - r.top),
+        h: Math.round(r.height / k),
+        title: t === undefined ? 0 : Math.round((t.top + t.height / 2 - r.top) / k),
       }
     }),
   }
@@ -268,7 +277,13 @@ function wirePath(w: { a: number; b: number; y: number; one: boolean }): string 
  * that rows pushed ever further below their lines stayed tied to them. Opening gaps keeps
  * every row level instead, and the person picked that over pinning.
  */
-function SideBySide<N extends Note>({ draw, notes, row, under }: AnnotatedProps<N>) {
+function SideBySide<N extends Note>({
+  draw,
+  notes,
+  row,
+  under,
+  k,
+}: AnnotatedProps<N> & { readonly k: number }) {
   const { pointed, point, leave } = usePointed()
   const litNote = pointed === null ? null : (notes[pointed] ?? null)
   const box = useRef<HTMLDivElement>(null)
@@ -277,10 +292,10 @@ function SideBySide<N extends Note>({ draw, notes, row, under }: AnnotatedProps<
   const read = useCallback(() => {
     const el = box.current
     if (el === null) return
-    const next = measure(el, rows.current.slice(0, notes.length))
+    const next = measure(el, rows.current.slice(0, notes.length), k)
     // Only a change sets state, or reading after every render would never settle.
     setM((was) => (sameMeasure(was, next) ? was : next))
-  }, [notes.length])
+  }, [notes.length, k])
   // After every render, for a view's switch, and on any resize: a leaf opening in place,
   // a typeface arriving, the column narrowing.
   useLayoutEffect(read)
@@ -383,15 +398,50 @@ function Stacked<N extends Note>({ draw, notes, row, under }: AnnotatedProps<N>)
 }
 
 /**
- * Lines with rows beside them: side by side where there is room, the rows stacked under the
- * lines where there is not, as on a phone.
+ * Side by side in a column narrower than it is laid out for: drawn at its full width and
+ * shrunk by `k` as one piece. A transform leaves the layout box at full size, so the box
+ * around it is held to the scaled height, or the page under it would sit as far down as the
+ * unscaled overlay reaches. Nothing is clipped, so the first row may still rise over the top.
+ */
+function Scaled<N extends Note>(props: AnnotatedProps<N> & { readonly k: number }) {
+  const inner = useRef<HTMLDivElement>(null)
+  const [h, setH] = useState(0)
+  // Before paint, or the first frame draws the box at no height and the page jumps.
+  useLayoutEffect(() => {
+    const el = inner.current
+    if (el === null) return undefined
+    const ro = new ResizeObserver(() => setH(el.offsetHeight))
+    ro.observe(el)
+    setH(el.offsetHeight)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div className="tf-annotated-scaled" style={{ height: h * props.k }}>
+      <div ref={inner} style={{ width: SIDE_BY_SIDE, transform: `scale(${props.k})` }}>
+        <SideBySide {...props} />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Lines with rows beside them: side by side where there is room, scaled down to the column
+ * where there is a little less, and the rows stacked under the lines where there is not, as
+ * on a phone.
  */
 export function Annotated<N extends Note>(props: AnnotatedProps<N>) {
   const box = useRef<HTMLDivElement>(null)
   const w = useWidth(box)
+  const k = w / SIDE_BY_SIDE
   return (
     <div ref={box}>
-      {w === 0 ? null : w < SIDE_BY_SIDE ? <Stacked {...props} /> : <SideBySide {...props} />}
+      {w === 0 ? null : k >= 1 ? (
+        <SideBySide {...props} k={1} />
+      ) : k >= MIN_SCALE ? (
+        <Scaled {...props} k={k} />
+      ) : (
+        <Stacked {...props} />
+      )}
     </div>
   )
 }

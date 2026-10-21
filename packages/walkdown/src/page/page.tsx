@@ -28,7 +28,7 @@ import { MarkContext } from './terms.tsx'
  * link can be shared. A leaf has no page, so its id opens the page its row is on, with
  * the row lit; on a top page with a guide, a concept's id scrolls to it and the id of a claim
  * the guide opens in place opens its frame. `#glossary` and `#files` are the two pages the outline lists under the tree.
- * On a phone the outline is a menu, `INDEX`, at the right of the header strip or the trail,
+ * Below `xl`, as on a phone, the outline is a menu, `INDEX`, at the right of the header strip or the trail,
  * and so it is at desk width for a record with too few pages to need it standing
  * (`outlineStands`, `view/model.ts`).
  */
@@ -527,7 +527,7 @@ function IndexMenu({
 }) {
   const [open, setOpen] = useState(false)
   return (
-    <div data-index className={`relative shrink-0 ${stands ? 'lg:hidden' : ''}`}>
+    <div data-index className={`relative shrink-0 ${stands ? 'xl:hidden' : ''}`}>
       <button
         type="button"
         aria-haspopup="true"
@@ -667,7 +667,7 @@ function AutoHead({
 }) {
   return (
     <div
-      className={`mb-6 flex max-w-measure items-center border-b border-rule pb-2 font-mono text-tag text-muted ${stands ? 'lg:hidden' : ''}`}
+      className={`mb-6 flex max-w-measure items-center border-b border-rule pb-2 font-mono text-tag text-muted ${stands ? 'xl:hidden' : ''}`}
     >
       <span className="min-w-0 flex-1 truncate">
         {root} · {auto}
@@ -754,7 +754,7 @@ export function WalkdownPage({ view, footer }: { view: View; footer?: ReactNode 
 
   const main = (
     <main
-      className={`min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-10 ${stands ? 'lg:pr-8 lg:pl-4' : ''}`}
+      className={`min-w-0 flex-1 px-4 py-6 sm:px-10 sm:py-10 ${stands ? 'xl:pr-8 xl:pl-4' : ''}`}
     >
       {/* Keyed by page, so leaves, lenses and folds start closed on every page opened. */}
       <div key={auto ?? page.id} data-page={auto ?? page.id} className="max-w-wide">
@@ -782,7 +782,7 @@ export function WalkdownPage({ view, footer }: { view: View; footer?: ReactNode 
             <aside
               data-outline-root
               aria-label="Outline"
-              className="sticky top-0 hidden h-screen w-outline shrink-0 self-start overflow-y-auto border-r border-rule px-2 pt-5 pb-6 lg:block"
+              className="sticky top-0 hidden h-screen w-outline shrink-0 self-start overflow-y-auto border-r border-rule px-2 pt-5 pb-6 xl:block"
             >
               {outline()}
             </aside>

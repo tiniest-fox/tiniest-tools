@@ -546,7 +546,7 @@ the outline. There are no drawers and no spines.
   their own: leaves, drawn only on their parent's page, are left out. Its root is the
   central claim, which never folds; under it the claims are in each page's reading order,
   each labelled by its address alone in mono `text-tag`, indented 12px a level, with no
-  kind icons. It stands at desk width (`lg`, 1024px, and up) in a sticky column the
+  kind icons. It stands from `xl` (1280px) up in a sticky column the
   window's height, `w-outline` (256px: 240px and 8px each side), with a hairline `rule`
   on its right, and scrolls on its own.
 - **A short record stands no outline.** With ten claim pages or fewer under the top page
@@ -569,7 +569,8 @@ the outline. There are no drawers and no spines.
   Back is the browser's history, so it goes where the reader came from, not up the tree;
   it is `rule-strong` and inert on the first page the reader opened. Prev and next are
   inert past either end.
-- **On a phone,** below `lg`, and at desk for a short record, the outline is a menu:
+- **Below `xl`,** on a phone or a narrow desk window, and at any width for a short record,
+  the outline is a menu:
   `INDEX` in mono `text-tag`, ink, with a chevron, at the right of the header strip on the
   top page and of the trail on any other. It drops the same tree under it in a 256px box on a `rule-strong` edge with
   `shadow-menu`. Choosing a claim closes it.
@@ -854,7 +855,12 @@ code text.
   1px `rule-strong`. Pointing at a row lights its lines on `raised`, dims the others to
   60% and draws its connector in ink at 1.5px, until the pointer leaves the row or the page
   scrolls; a pointer resting while rows scroll under it lights nothing. Rows have no range
-  tag and no left edge. Under 904px the rows stack under the code, each on a 2px `rule`
+  tag and no left edge. In a column under 904px the whole of it, code, gutter and rows, is
+  drawn at 904px and scaled down as one piece to fit, down to 0.75
+  (`.atelier/2026-10/annotated-narrow/2026-10-21-final/scaled-to-column.tsx`); the outline
+  standing only from `xl` keeps a desk window's column wide enough to draw it at full size
+  (`.atelier/2026-10/outline-breakpoint/2026-10-21-final/at-xl.tsx`). Narrower than 678px
+  the rows stack under the code, each on a 2px `rule`
   left edge under a muted `Ln–m` tag, which a tap lights its lines by (dimming the others to
   40%, the edge turning ink); a tap on the row opens it.
 - **A step's code** draws in full under its claim row: on Rail inside the measure, 12px

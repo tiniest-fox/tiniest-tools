@@ -641,6 +641,15 @@
   display: flex;
   flex-direction: column;
 }
+/* Scaled to a column narrower than the layout, from its top left. Its content counts for no
+   width, or the overlay's full width would hold a flex column open past the room it has and
+   it would never scale. */
+.tf-annotated-scaled {
+  contain: inline-size;
+}
+.tf-annotated-scaled > div {
+  transform-origin: 0 0;
+}
 .tf-annotated-stack {
   display: flex;
   flex-direction: column;
