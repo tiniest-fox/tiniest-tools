@@ -1,0 +1,49 @@
+// The rules come from the kit (`oxlint.base.json`, which says why the load-bearing ones
+// are there). What is here is margin's layout: which directories may print, and which
+// may not import which.
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@tiniestfox/kit/oxlint.base.json"],
+  "ignorePatterns": ["templates/", "node_modules/", "dist/"],
+  "overrides": [
+    {
+      // The CLI's whole output is stdout. Everything else hands its result back and lets
+      // a command decide whether it is worth printing.
+      "files": ["bin/**/*.ts", "src/cli/**/*.ts"],
+      "rules": {
+        "eslint/no-console": "off"
+      }
+    },
+    {
+      // `src/lib`, `src/record`, `src/ref` and `src/serve` are the bottom of the package: a
+      // command imports them, never the reverse.
+      "files": ["src/lib/**/*.ts", "src/record/**/*.ts", "src/ref/**/*.ts", "src/serve/**/*.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/cli/**"],
+                "message": "A command imports the library, not the other way round. Take the value as an argument instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["test/**/*.ts"],
+      "rules": {
+        "eslint/max-lines-per-function": "off",
+        "eslint/max-nested-callbacks": "off",
+        // `describe` and `it` from node:test return a promise the runner owns; awaiting it
+        // is not how that API is used, and the rule cannot know that without being told.
+        "typescript/no-floating-promises": [
+          "error",
+          { "allowForKnownSafeCalls": [{ "from": "package", "package": "node:test", "name": ["describe", "it", "test"] }] }
+        ]
+      }
+    }
+  ]
+}

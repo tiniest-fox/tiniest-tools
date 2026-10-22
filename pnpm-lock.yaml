@@ -198,6 +198,49 @@ importers:
         specifier: 'catalog:'
         version: 11.0.5
 
+  packages/margin:
+    dependencies:
+      '@shikijs/core':
+        specifier: 'catalog:'
+        version: 4.4.3
+      '@shikijs/engine-javascript':
+        specifier: 'catalog:'
+        version: 4.4.3
+      '@shikijs/langs':
+        specifier: 'catalog:'
+        version: 4.4.3
+      '@shikijs/themes':
+        specifier: 'catalog:'
+        version: 4.4.3
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+    devDependencies:
+      '@tiniestfox/kit':
+        specifier: workspace:*
+        version: link:../kit
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.3
+      knip:
+        specifier: 'catalog:'
+        version: 6.38.0
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.60.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.75.0(oxlint-tsgolint@7.0.2003)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2003
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   packages/stillroom:
     dependencies:
       '@shikijs/core':

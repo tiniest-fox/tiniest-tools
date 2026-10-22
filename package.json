@@ -4,9 +4,10 @@
   "type": "module",
   "scripts": {
     "verify": "pnpm -r --workspace-concurrency=1 verify",
-    "skills": "node packages/atelier/bin/atelier.ts init && node packages/walkdown/bin/walkdown.ts init && node packages/stillroom/bin/stillroom.ts init",
+    "skills": "node packages/atelier/bin/atelier.ts init && node packages/walkdown/bin/walkdown.ts init && node packages/stillroom/bin/stillroom.ts init && node packages/margin/bin/margin.ts init",
     "install:all": "sh scripts/install.sh",
     "install:atelier": "sh scripts/install.sh atelier",
+    "install:margin": "sh scripts/install.sh margin",
     "install:stillroom": "sh scripts/install.sh stillroom",
     "install:walkdown": "sh scripts/install.sh walkdown"
   }
