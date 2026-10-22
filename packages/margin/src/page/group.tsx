@@ -102,12 +102,6 @@ export function GroupPage({ group, numberOf }: { group: Group; numberOf: (id: st
   const at = groups.findIndex((g) => g.id === group.id)
   return (
     <article data-group={group.id}>
-      {/* The record's introduction, once, before the first group it introduces. */}
-      {at === 0 && r.review.text.trim() !== '' && (
-        <div className="mg-intro">
-          <Prose text={r.review.text} />
-        </div>
-      )}
       <header className="mg-group-head">
         <span className="mg-group-num mg-serif" data-other={group.other ? '' : undefined}>
           {group.other ? '·' : at + 1}

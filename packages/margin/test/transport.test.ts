@@ -44,6 +44,7 @@ const prJson = (head: string, login = 'author'): string =>
     headRefName: 'feature',
     headRefOid: head,
     isCrossRepository: false,
+    body: 'What the author wrote.',
   })
 
 /*

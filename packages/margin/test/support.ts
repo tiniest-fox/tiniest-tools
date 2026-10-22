@@ -158,6 +158,7 @@ export const REVIEW: Review = {
   pr: {
     number: 7,
     title: 'Change the app',
+    body: 'What the author wrote.',
     url: 'https://github.com/o/r/pull/7',
     author: 'author',
     baseBranch: 'main',

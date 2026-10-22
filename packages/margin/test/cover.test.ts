@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { changeKey } from '../src/record/code.ts'
-import { cover } from '../src/record/cover.ts'
+import { cover, overlaps } from '../src/record/cover.ts'
 import { folderFiles, loadRecord } from '../src/record/load.ts'
 import type { MarginRecord } from '../src/record/model.ts'
 import { formatProblem } from '../src/record/problems.ts'
@@ -96,5 +96,46 @@ notes:
       'tidy.md:6  pieces[0].lines[1]: src/util.ts has 9 lines at the head; 90-95 runs past them',
       'tidy.md:8  notes[0]: 1 of src/util.ts is in no piece of this group: a note is drawn beside lines its group shows',
     ])
+  })
+
+  it('refuses notes that meet and two concerns on one line, but not a concern inside a note', () => {
+    const met = {
+      ...RECORD,
+      'core.md': `---
+title: The core change
+pieces:
+  - path: src/app.ts
+    reason: Where the change lives.
+    lines: [3-7, 19-24]
+notes:
+  - path: src/app.ts
+    lines: 3-5
+    text: The first.
+  - path: src/app.ts
+    lines: 6-7
+    text: Beside the first, not on it.
+  - path: src/app.ts
+    lines: 5-6
+    text: Over both.
+concerns:
+  - path: src/app.ts
+    line: 5
+    text: Inside a note, which is allowed.
+  - path: src/app.ts
+    line: 21
+    text: One.
+  - path: src/app.ts
+    line: 21
+    text: Two on the same line.
+---
+`,
+    }
+    const record = loaded(met)
+    assert.deepEqual(cover(record, code).problems, [])
+    assert.deepEqual(overlaps(record, code).map(formatProblem), [
+      'core.md:14  notes[2]: 5-6 of src/app.ts meets notes[0] (3-5): notes on the same lines cannot be told apart; merge them, or give each its own lines',
+      'core.md:24  concerns[2]: 21 of src/app.ts meets concerns[1] (21): one line carries one concern; merge them',
+    ])
+    assert.deepEqual(overlaps(loaded(RECORD), code), [])
   })
 })

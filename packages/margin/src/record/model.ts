@@ -140,6 +140,8 @@ export interface Review {
   readonly pr: {
     readonly number: number
     readonly title: string
+    /** The pull request's description as its author wrote it, markdown; '' when there is none. */
+    readonly body: string
     readonly url: string
     readonly author: string
     readonly baseBranch: string

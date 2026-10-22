@@ -2,7 +2,7 @@ import { asBoolean, parseArgs } from '@tiniestfox/kit/args'
 import type { Diagnostic } from '@tiniestfox/kit/report'
 import { diagnostics, failed, formatReport, json, summary } from '@tiniestfox/kit/report'
 import fs from 'node:fs'
-import { cover } from '../record/cover.ts'
+import { cover, overlaps } from '../record/cover.ts'
 import { folderFiles, loadRecord } from '../record/load.ts'
 import { toDiagnostic } from '../record/problems.ts'
 import { readCode } from '../ref/code.ts'
@@ -11,7 +11,7 @@ import { targetOf } from './target.ts'
 
 /*
  * `margin check` reads the record folder and lays it over the pull request's diff: every
- * problem at its file and line, and as notes the changed lines no group names, which the
+ * problem at its file and line — notes that overlap among them — and as notes the changed lines no group names, which the
  * page puts under Other. `push` runs the same check and refuses on an error.
  */
 
@@ -29,9 +29,11 @@ export function checkRecord(t: Target): Diagnostic[] {
   const loaded = loadRecord(folderFiles(t.dir))
   if (!loaded.ok) return loaded.problems.map(toDiagnostic)
   const paths = loaded.record.groups.flatMap((g) => g.pieces.map((p) => p.path))
-  const covered = cover(loaded.record, readCode(t.repo, t.base, t.head, { paths }))
+  const code = readCode(t.repo, t.base, t.head, { paths })
+  const covered = cover(loaded.record, code)
   return [
     ...covered.problems.map(toDiagnostic),
+    ...overlaps(loaded.record, code).map(toDiagnostic),
     ...covered.uncovered.map(
       (u): Diagnostic => ({
         level: 'note',

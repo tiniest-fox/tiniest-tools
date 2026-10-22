@@ -56,6 +56,7 @@ export async function buildReview(o: ReviewOptions, opening?: Opening): Promise<
     pr: {
       number: view.number,
       title: view.title,
+      body: view.body,
       url: view.url,
       author: view.author.login,
       baseBranch: view.baseRefName,

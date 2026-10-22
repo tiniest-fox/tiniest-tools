@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Progress, Review } from '../record/model.ts'
 import { getProgress, getReview } from './api.ts'
+import { CoverPage } from './cover.tsx'
 import { GroupPage } from './group.tsx'
 import { Loading } from './loading.tsx'
 import { numberOf } from './pieces.ts'
@@ -11,27 +12,27 @@ import { ReviewProvider } from './state.tsx'
 /*
  * The reviewer's page: the steps while `review` builds the review, then the record as the
  * chosen study draws it (`.atelier/2026-10/pr-review-page/2026-10-22-final/group-rail-v2.tsx`),
- * a rail of groups beside one group at a time; or, for a record that no longer matches the
+ * a rail of groups beside the cover or one group at a time; or, for a record that no longer matches the
  * head, the report in its place.
  */
 
 /** How often the steps are asked for while the review is built. */
 const POLL_MS = 250
 
-/** The group a page address names, `#<group id>`; the first without one. */
+/** The cover's index: the page before the first group. */
+const COVER = -1
+
+/** The group a page address names, `#<group id>`; the cover without one. */
 function indexFromHash(review: Review): number {
   const id = decodeURIComponent(window.location.hash.slice(1))
-  return Math.max(
-    0,
-    review.groups.findIndex((g) => g.id === id),
-  )
+  return review.groups.findIndex((g) => g.id === id)
 }
 
 /** The record, one group at a time, with the rail beside it. */
 export function ReviewPage({ review }: { review: Review }) {
   const [index, setIndex] = useState(() => indexFromHash(review))
   const all = review.groups
-  const group = all.at(index) ?? all.at(0)
+  const group = index === COVER ? undefined : all.at(index)
   // A new group starts at its heading, wherever the last one was left.
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -39,14 +40,15 @@ export function ReviewPage({ review }: { review: Review }) {
   useEffect(() => {
     document.title = `#${review.pr.number} ${review.title} · margin`
   }, [review])
-  if (group === undefined) return null
   const go = (i: number): void => {
-    const to = Math.max(0, Math.min(all.length - 1, i))
-    const id = all.at(to)?.id
-    if (id !== undefined) window.history.replaceState(null, '', `#${id}`)
+    const to = Math.max(COVER, Math.min(all.length - 1, i))
+    const id = to === COVER ? undefined : all.at(to)?.id
+    const { pathname, search } = window.location
+    window.history.replaceState(null, '', id === undefined ? `${pathname}${search}` : `#${id}`)
     setIndex(to)
   }
   const name = (i: number): string => {
+    if (i === COVER) return 'Overview'
     const g = i < 0 ? undefined : all.at(i)
     if (g === undefined) return ''
     return g.other ? 'Other' : `${i + 1} · ${g.title}`
@@ -58,12 +60,16 @@ export function ReviewPage({ review }: { review: Review }) {
       <div className="mg">
         <Rail index={index} go={go} />
         <main className="mg-main" data-frame="wide">
-          <GroupPage key={group.id} group={group} numberOf={numbered} />
+          {group === undefined ? (
+            <CoverPage go={go} />
+          ) : (
+            <GroupPage key={group.id} group={group} numberOf={numbered} />
+          )}
           <footer className="mg-steps-foot">
             <button
               type="button"
               className="mg-btn"
-              style={{ visibility: index > 0 ? 'visible' : 'hidden' }}
+              style={{ visibility: index > COVER ? 'visible' : 'hidden' }}
               onClick={() => go(index - 1)}
             >
               ← {name(index - 1)}

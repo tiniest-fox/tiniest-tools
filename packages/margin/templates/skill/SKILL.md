@@ -46,8 +46,11 @@ with its number, `margin check 412`; with `--base <ref>`, `diff` and `check` nee
 
 ## The folder
 
-`index.md` lists the groups in reading order. Its body introduces the change in a paragraph
-or two: what it does and the order to read it in.
+`index.md` lists the groups in reading order. Its body is the review's cover: the page the
+reviewer opens on, set large above the list of groups and the pull request's own
+description. Write it as guidance for the whole change in a paragraph or two: what it does,
+what the reviewer should judge it on, and the order to read it in. Do not repeat the
+description; the cover shows it below.
 
 ```markdown
 ---
@@ -95,6 +98,9 @@ back on every save is one nobody would keep open.
   beside it. The reviewer can comment there too; the comment reaches the review's summary.
 - **A note or a concern names lines its group shows.** A concern names one line. A concern
   inside a note's range is drawn under that note; you do not link them.
+- **Notes in one group never overlap**, and no line carries two concerns: notes sit in one
+  column, each tied to its lines by a bar, and two over the same lines cannot be told apart.
+  `margin check` refuses them. Merge the two, or give each its own lines.
 - **Every reason is one line**: what this file does for this group, not what the file is.
 
 ## What makes a good record
@@ -103,6 +109,10 @@ back on every save is one nobody would keep open.
   question as one idea is the right size; a group that is "the changes to `main.tsx`" is not.
 - A group may join pieces of several files when one idea runs through them. Order pieces as
   the idea is read: where the value is made, then where it is used.
+- Annotate generously. A note is where the record earns its keep: a piece with changed lines
+  and no note leaves the reviewer reading them cold. Aim for a note on every block of
+  changed lines a reviewer would pause on — a branch, a query, a guard, a number, a call
+  whose order matters, a test's setup — usually several per piece, not one per group.
 - Write notes about what the code cannot say: why this and not the obvious alternative, what
-  breaks if it changes. Never narrate what the lines already say.
+  breaks if it changes, what the other case does. Never narrate what the lines already say.
 - Mark a concern only where you would want a reviewer's eyes. Each one costs attention.
