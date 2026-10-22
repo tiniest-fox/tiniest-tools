@@ -69,6 +69,17 @@
         "src/**/*.css",
         "test/**/*.ts"
       ]
+    },
+    "packages/margin": {
+      "entry": [
+        "bin/margin.ts",
+        "test/**/*.test.ts"
+      ],
+      "project": [
+        "bin/**/*.ts",
+        "src/**/*.ts",
+        "test/**/*.ts"
+      ]
     }
   }
 }

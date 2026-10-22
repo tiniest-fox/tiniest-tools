@@ -1,0 +1,52 @@
+{
+  "name": "@tiniestfox/margin",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Review a pull request as its author's agent explained it. The agent writes a record of the change grouped by concept and pushes it to a hidden ref beside the PR; a reviewer reads it locally, comments on lines, and submits a GitHub review through gh.",
+  "license": "MIT",
+  "bin": {
+    "margin": "dist/bin/margin.js"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "bin",
+    "src",
+    "dist",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && kit-vendor dist",
+    "check": "tsc --noEmit",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin src test",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin src test",
+    "fmt": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --write bin src test",
+    "fmt:check": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --check bin src test",
+    "knip": "knip --directory ../.. --workspace packages/margin",
+    "test": "node --test 'test/**/*.test.ts'",
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build && pnpm test",
+    "prepack": "pnpm build",
+    "prepublishOnly": "pnpm verify"
+  },
+  "dependencies": {
+    "@shikijs/core": "catalog:",
+    "@shikijs/engine-javascript": "catalog:",
+    "@shikijs/langs": "catalog:",
+    "@shikijs/themes": "catalog:",
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tiniestfox/kit": "workspace:*",
+    "@types/node": "catalog:",
+    "knip": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "typescript": "catalog:"
+  }
+}

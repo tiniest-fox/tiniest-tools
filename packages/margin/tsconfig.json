@@ -1,0 +1,8 @@
+// The checker for everything that runs in Node. The options, and why each is there, are
+// the kit's (`@tiniestfox/kit/tsconfig.base.json`); what is here is which files.
+//
+// `templates/` is absent: it is copied as text into a host repo.
+{
+  "extends": "@tiniestfox/kit/tsconfig.base.json",
+  "include": ["bin", "src", "test"]
+}
