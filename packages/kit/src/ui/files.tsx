@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import { Fragment, useEffect, useState } from 'react'
 import type { FileDir } from '../file-tree.ts'
 import { Icon } from './icons.tsx'
@@ -180,6 +180,8 @@ export function FileRow({
   status,
   about,
   counts,
+  tags,
+  trail,
   data,
   headData,
   children,
@@ -190,6 +192,10 @@ export function FileRow({
   status: { readonly status: FileStatus; readonly title: string } | null
   about: ReactNode
   counts: { readonly added: number; readonly removed: number } | null
+  /** After the name, on its line: where else the file is, say. */
+  tags?: ReactNode
+  /** At the right, before the counts: what the tool tallies on the file. */
+  trail?: ReactNode
   data?: DataAttrs | undefined
   headData?: DataAttrs | undefined
   children: ReactNode
@@ -204,6 +210,7 @@ export function FileRow({
           <span className="tf-file-line">
             {status !== null && <StatusMark status={status.status} title={status.title} />}
             <span className="tf-file-name">{name}</span>
+            {tags}
             {counts !== null && (
               <span className="tf-file-counts" data-narrow>
                 <Counts counts={counts} />
@@ -212,6 +219,7 @@ export function FileRow({
           </span>
           <span className="tf-file-about">{about}</span>
         </span>
+        {trail !== undefined && <span className="tf-file-trail">{trail}</span>}
         {counts !== null && (
           <span className="tf-file-counts" data-desk>
             <Counts counts={counts} />
@@ -224,16 +232,25 @@ export function FileRow({
   )
 }
 
+// A custom property, which React's CSSProperties has no key for; widened, not cast.
+const depthStyle = (depth: number): CSSProperties & Record<`--${string}`, string> => ({
+  '--tf-tree-depth': String(depth),
+})
+
 /**
  * Files as a tree: a directory is a row, never a control, and what it holds hangs off a
- * hairline under it. Each file is drawn by `file`, a `FileRow` as a rule.
+ * hairline under it. Each file is drawn by `file`, a `FileRow` as a rule. Each nest sets
+ * `--tf-tree-depth`, how many it is inside, so a tool can take an open frame back out of the
+ * indent to the tree's full width.
  */
 export function FileTree<F>({
   dir,
   file,
+  depth = 0,
 }: {
   dir: FileDir<F>
   file: (f: F, name: string) => ReactNode
+  depth?: number
 }) {
   return (
     <>
@@ -243,8 +260,8 @@ export function FileTree<F>({
             <Icon name="folder" size={12} />
             {d.name}/
           </div>
-          <div className="tf-tree-nest">
-            <FileTree dir={d} file={file} />
+          <div className="tf-tree-nest" style={depthStyle(depth + 1)}>
+            <FileTree dir={d} file={file} depth={depth + 1} />
           </div>
         </div>
       ))}

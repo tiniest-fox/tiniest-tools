@@ -809,8 +809,10 @@
 .tf-status[data-status='added'] {
   background: var(--tf-color-added);
 }
+/* `--tf-status-modified` lets a tool whose amber already means a worry draw changed in another
+   palette colour; walkdown keeps the amber. */
 .tf-status[data-status='modified'] {
-  background: var(--tf-color-series-amber);
+  background: var(--tf-status-modified, var(--tf-color-series-amber));
 }
 .tf-status[data-status='deleted'] {
   background: var(--tf-color-removed);
@@ -852,6 +854,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--tf-color-ink);
+}
+.tf-file-trail {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
 }
 .tf-file-counts[data-narrow] {
   flex-shrink: 0;
@@ -955,6 +964,7 @@
   flex-shrink: 0;
 }
 .tf-diff-num {
+  position: relative;
   flex-shrink: 0;
   padding-right: 8px;
   text-align: right;
@@ -1009,4 +1019,26 @@
   position: sticky;
   left: 0;
   width: 100cqi;
+}
+/* A gap opened inside a run carries the run's tint, and a dotted line down the gutter where
+   the numbers would be, held at the left as the gutter is. */
+.tf-diff-gap[data-run='added'] {
+  background: var(--tf-color-added-bg);
+}
+.tf-diff-gap[data-run='removed'] {
+  background: var(--tf-color-removed-bg);
+}
+.tf-diff-gap-gutter {
+  position: sticky;
+  left: 0;
+  display: block;
+  height: 100%;
+}
+.tf-diff-gap[data-run] .tf-diff-gap-gutter::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 14px;
+  bottom: 3px;
+  border-left: 1.5px dotted var(--tf-color-faint);
 }

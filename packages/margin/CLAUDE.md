@@ -16,14 +16,17 @@ build → test`.
 
 Node runs `bin/margin.ts` and everything under `src/` directly, stripping the types, so
 relative imports end in `.ts`. `tsconfig.build.json` emits `dist/` for the published
-package only.
+package only. `scripts/bundle-page.ts` (`pnpm bundle`, and part of `pnpm build`) bundles the
+page's script and stylesheet into `dist/page/`, with the typefaces inlined; `review` serves
+them from there, so a checkout runs `pnpm bundle` before its first `review`.
 
 | directory | what it holds | imports |
 |---|---|---|
 | `src/cli/` | one file per command, and how the author's commands find the pull request, its base and the record folder (`target.ts`); the only place that prints | everything below |
 | `src/record/` | the format (`format.ts`: the schemas and the range syntax), what the loader assembles and what the page is sent (`model.ts`, values only, because the page imports it), the loader, a file as the review reads it (`code.ts`), and coverage, which lays a record over the code and gathers Other (`cover.ts`) | the kit |
 | `src/ref/` | everything that talks to git or GitHub: the code read out of git with its syntax (`code.ts`), where the author's folder lives, the record's push and fetch on `refs/margin/<n>`, the staleness test, and `gh` | `record/` |
-| `src/serve/` | the review `review` builds, the server and its one write, and how drafts become one GitHub review (`submit.ts`) | `record/`, `ref/` |
+| `src/serve/` | the review `review` builds and the steps it reports while it does (`opening.ts`), the server and its one write, and how drafts become one GitHub review (`submit.ts`) | `record/`, `ref/` |
+| `src/page/` | the reviewer's page: the steps while the review is built, the rail of groups with the submit at its foot, one group's tree of files, a piece's code with the agent's notes beside it, the stale report, and the drafts kept in browser storage; what it works out without a browser (`pieces.ts`, `drafts.ts`) is plain `.ts` and tested; `config.ts` is margin's `ToolConfig` and `tokens.css` is generated from it (`pnpm tokens`); checked by `tsconfig.page.json` | `record/model.ts`, the kit's `ui/` and `file-tree` |
 | `src/lib/` | the package's own paths | the kit |
 | `templates/skill/` | what `margin init` writes | copied as text |
 
@@ -42,5 +45,15 @@ person, so it takes only a request carrying the token minted for the run and emb
 served page, from no other origin, addressed to the loopback host. Every other route is a
 GET. A test holds each refusal.
 
-**The reviewer's page is not built yet.** `review` serves a shell carrying the token, and
-`/review.json`; the page will come from `dist/page/` once it exists.
+**The page opens before the review is ready.** `review` listens and opens the browser first,
+then builds the review, so the page polls `/progress.json` for the steps and reads
+`/review.json` once it is built. A review that cannot be built is shown on the page as well
+as in the terminal.
+
+**The design is the PR review round's** (`.atelier/2026-10/pr-review-page/2026-10-22-final/`):
+`group-rail-v2.tsx` for the page, and a file beside it for each state picked after it —
+stale, loading, failed submit, own PR, posted, the opened gap's fill, the short rail, and the
+changed mark against concern amber. The tree, its frames, the diff lines and the compact notes
+are the kit's (`ui/files`, `ui/diff-lines`, `ui/annotated` with `guide="bar"`); a colour or
+face comes from the kit through `config.ts`, and `page.css` reads `--tf-*`. Amber means a
+concern and nothing else on the page.

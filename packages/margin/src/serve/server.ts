@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { messageOf } from '@tiniestfox/kit/errors'
-import type { Review, Submission } from '../record/model.ts'
+import type { Progress, Review, Submission } from '../record/model.ts'
 import { SubmissionSchema } from './submit.ts'
 
 /*
@@ -14,10 +14,18 @@ import { SubmissionSchema } from './submit.ts'
  * origin cannot read it, and the custom header it travels in forces a preflight this server
  * never answers. A request naming another origin is refused. And every request must name
  * this server by its loopback address, so a hostile name rebound to 127.0.0.1 reads nothing.
+ *
+ * The server starts before the review is built, so the browser can open at once: the page
+ * polls `/progress.json` for the steps, and `/review.json` waits for the review.
  */
 
 export interface ServeOptions {
-  readonly review: Review
+  /** The pull request's number, which the page's title carries before the review is built. */
+  readonly pr: number
+  /** The review once built; a rejection is the reason it could not be. */
+  readonly review: Promise<Review>
+  /** How far the build has got. */
+  readonly progress: () => Progress
   /** Where the bundled `page.js` and `page.css` are, once the page is built. */
   readonly pageDir: string
   /** The token the page must send with a submit; minted per run by `mintToken`. */
@@ -44,7 +52,7 @@ class Refused extends Error {
 }
 
 function shell(o: ServeOptions): string {
-  const title = `#${o.review.pr.number} ${o.review.title}`.replaceAll(/[<>&"]/g, '')
+  const title = `#${o.pr}`
   const built = fs.existsSync(path.join(o.pageDir, 'page.js'))
   const body = built
     ? '<div id="root"></div>\n<script src="/page.js"></script>'
@@ -94,7 +102,11 @@ function readBody(req: http.IncomingMessage): Promise<string> {
 }
 
 /** The checks a submit passes before anything is posted. */
-function guard(req: http.IncomingMessage, o: ServeOptions, self: { origins: string[] }): void {
+async function guard(
+  req: http.IncomingMessage,
+  o: ServeOptions,
+  self: { origins: string[] },
+): Promise<void> {
   const origin = req.headers.origin
   if (origin !== undefined && !self.origins.includes(origin))
     throw new Refused(
@@ -106,7 +118,7 @@ function guard(req: http.IncomingMessage, o: ServeOptions, self: { origins: stri
     throw new Refused(403, "a submit without this run's token is refused")
   if (!(req.headers['content-type'] ?? '').startsWith('application/json'))
     throw new Refused(415, 'a submit is JSON')
-  if (!o.review.freshness.fresh)
+  if (!(await o.review).freshness.fresh)
     throw new Refused(409, 'the record is stale: ask the author to regenerate it before reviewing')
 }
 
@@ -115,7 +127,7 @@ async function submitted(
   o: ServeOptions,
   self: { origins: string[] },
 ): Promise<unknown> {
-  guard(req, o, self)
+  await guard(req, o, self)
   let raw: unknown
   try {
     raw = JSON.parse(await readBody(req))
@@ -168,7 +180,8 @@ async function answer(
   if (req.method !== 'GET' && req.method !== 'HEAD')
     throw new Refused(405, 'only GET, and POST /submit')
   if (route === '/') send(res, 200, 'text/html; charset=utf-8', shell(o))
-  else if (route === '/review.json') json(res, 200, o.review)
+  else if (route === '/progress.json') json(res, 200, o.progress())
+  else if (route === '/review.json') json(res, 200, await o.review)
   else if (route === '/page.js')
     send(res, 200, 'text/javascript; charset=utf-8', asset(o, 'page.js'))
   else if (route === '/page.css') send(res, 200, 'text/css; charset=utf-8', asset(o, 'page.css'))

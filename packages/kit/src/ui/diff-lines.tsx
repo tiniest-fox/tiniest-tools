@@ -20,6 +20,12 @@ import { Fragment } from 'react'
  * `--tf-diff-sign` and `--tf-diff-sign-align` the sign column, `--tf-diff-pad` the room
  * after the text, `--tf-diff-ink` the text's colour, `--tf-diff-ground` the pinned gutter's
  * ground under its tint. Styled by `controls.css`.
+ *
+ * `fillGaps` carries a run of added or removed lines across a gap opened inside it: the gap
+ * takes the run's tint, with a dotted line down the gutter where the numbers would be, so the
+ * run still reads as one, as the PR review study's gap round chose
+ * (`.atelier/2026-10/pr-review-page/2026-10-22-final/gap-fill.tsx`). A gap anywhere else stays
+ * blank. Without it every gap is blank, as walkdown's are.
  */
 
 /** What a diff did to a line. */
@@ -45,6 +51,11 @@ export interface DiffLine {
   readonly faded?: number | undefined
   /** Blank height opened above it, so a note beside it sits level. */
   readonly gap?: number | undefined
+  /**
+   * Drawn in the number cell over the number, placed by the tool: a mark on the line, a
+   * control that acts on it. The cell is its containing block.
+   */
+  readonly mark?: ReactNode
   /** Drawn under the line, across the box: a comment, a draft. */
   readonly under?: ReactNode
 }
@@ -63,6 +74,12 @@ export type DiffRow = DiffLine | DiffElided
 
 const SIGN: Readonly<Record<DiffKind, string>> = { context: '', added: '+', removed: '−' }
 
+/** The run a gap opens inside: the kind of both lines either side of it, when they share a tint. */
+function runOf(above: DiffRow | undefined, below: DiffLine): 'added' | 'removed' | undefined {
+  if (above === undefined || above.kind === 'elided' || below.kind === 'context') return undefined
+  return above.kind === below.kind && above.tint && below.tint ? below.kind : undefined
+}
+
 /**
  * The rows, in a box that scrolls across. `digits` sizes the number column, the widest
  * number's length, so it does not jump between blocks of one file.
@@ -71,16 +88,18 @@ export function DiffLines({
   rows,
   digits,
   pinned = false,
+  fillGaps = false,
 }: {
   rows: readonly DiffRow[]
   digits: number
   pinned?: boolean
+  fillGaps?: boolean
 }) {
   const num = { width: `calc(${digits}ch + var(--tf-diff-num-pad, 0.75rem))` }
   return (
     <div className="tf-diff" data-pinned={pinned ? '' : undefined}>
       <div className="tf-diff-wide">
-        {rows.map((r) =>
+        {rows.map((r, i) =>
           r.kind === 'elided' ? (
             <div
               key={r.key}
@@ -98,7 +117,16 @@ export function DiffLines({
             </div>
           ) : (
             <Fragment key={r.key}>
-              {(r.gap ?? 0) > 0 && <div data-gap style={{ height: r.gap }} />}
+              {(r.gap ?? 0) > 0 && (
+                <div
+                  data-gap
+                  data-run={fillGaps ? runOf(rows[i - 1], r) : undefined}
+                  className="tf-diff-gap"
+                  style={{ height: r.gap }}
+                >
+                  {fillGaps && <span className="tf-diff-gap-gutter" style={num} />}
+                </div>
+              )}
               <div
                 data-line={r.at}
                 data-kind={r.kind}
@@ -109,6 +137,7 @@ export function DiffLines({
               >
                 <span className="tf-diff-gutter">
                   <span className="tf-diff-num" style={num}>
+                    {r.mark}
                     {r.num}
                   </span>
                   <span className="tf-diff-sign" data-kind={r.kind}>

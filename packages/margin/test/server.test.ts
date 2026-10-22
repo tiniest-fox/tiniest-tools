@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { after, describe, it } from 'node:test'
+import { isObject } from '@tiniestfox/kit/json'
 import { listen } from '@tiniestfox/kit/listen'
-import type { Review, Submission } from '../src/record/model.ts'
+import type { Progress, Review, Submission } from '../src/record/model.ts'
+import { Opening } from '../src/serve/opening.ts'
 import { createServer, TOKEN_HEADER } from '../src/serve/server.ts'
 import { REVIEW, tmpDir } from './support.ts'
 
@@ -45,7 +47,9 @@ async function serving(
 ): Promise<{ port: number; posted: Submission[]; close: () => void }> {
   const posted: Submission[] = []
   const server = createServer({
-    review,
+    pr: review.pr.number,
+    review: Promise.resolve(review),
+    progress: () => ({ pr: review.pr.number, steps: [], ready: true, failed: null }),
     pageDir: tmpDir('page'),
     token: TOKEN,
     submit: (s) => {
@@ -136,6 +140,78 @@ describe('server', async () => {
       assert.equal(stale.posted.length, 0)
     } finally {
       stale.close()
+    }
+  })
+})
+
+const isProgress = (v: unknown): v is Progress =>
+  isObject(v) && Array.isArray(v['steps']) && typeof v['ready'] === 'boolean'
+
+async function progressAt(port: number): Promise<Progress> {
+  const got: unknown = JSON.parse(
+    (await request(port, { method: 'GET', path: '/progress.json' })).body,
+  )
+  assert.ok(isProgress(got), 'progress.json sends progress')
+  return got
+}
+
+describe('server, before the review is built', () => {
+  it('serves the page and the steps at once, and the review once it is built', async () => {
+    const opening = new Opening(7)
+    const building = Promise.withResolvers<Review>()
+    const server = createServer({
+      pr: 7,
+      review: building.promise,
+      progress: () => opening.progress(),
+      pageDir: tmpDir('page'),
+      token: TOKEN,
+      submit: () => Promise.reject(new Error('not here')),
+    })
+    const port = await listen(server, 0, 0)
+    try {
+      opening.start('read', 'c0ffee1')
+      assert.equal((await request(port, { method: 'GET', path: '/' })).status, 200)
+      const progress = await progressAt(port)
+      assert.deepEqual(
+        progress.steps.map((s) => `${s.name} ${s.state}`),
+        ['fetch done', 'read now', 'check next', 'draw next'],
+      )
+      assert.equal(progress.ready, false)
+      const review = request(port, { method: 'GET', path: '/review.json' })
+      opening.finish()
+      building.resolve(REVIEW)
+      assert.deepEqual(JSON.parse((await review).body), REVIEW)
+    } finally {
+      server.close()
+    }
+  })
+
+  it('names the step that failed, and the review route says why', async () => {
+    const opening = new Opening(7)
+    const failed = Promise.reject(new Error('no record for #7'))
+    // Handled here, as `review` handles it, so it is not an unhandled rejection before a route asks.
+    failed.catch(() => undefined)
+    const server = createServer({
+      pr: 7,
+      review: failed,
+      progress: () => opening.progress(),
+      pageDir: tmpDir('page'),
+      token: TOKEN,
+      submit: () => Promise.reject(new Error('not here')),
+    })
+    const port = await listen(server, 0, 0)
+    try {
+      opening.start('fetch', 'refs/margin/7')
+      opening.fail('no record for #7')
+      const progress = await progressAt(port)
+      assert.equal(progress.failed, 'no record for #7')
+      assert.equal(progress.steps[0]?.state, 'failed')
+      await opening.failureShown
+      const got = await request(port, { method: 'GET', path: '/review.json' })
+      assert.equal(got.status, 500)
+      assert.match(got.body, /no record for #7/)
+    } finally {
+      server.close()
     }
   })
 })

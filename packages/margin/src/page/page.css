@@ -1,0 +1,802 @@
+/*
+ * The page's styles, ported from the chosen PR review round
+ * (`.atelier/2026-10/pr-review-page/2026-10-22-final/`, `_round.css` and `_v3.css` under the
+ * saved values of `group-rail-v2.tsx` and each state picked beside it), where every value was
+ * argued. Colours and faces are the kit's `--tf-*` properties under margin's config
+ * (`tokens.css`, from `config.ts`); nothing here writes one out. The tree, its frames, the
+ * diff lines and the compact notes are the kit's controls (`ui/controls.css`), set through
+ * their custom properties; what is laid over them here is where this page puts them: frames
+ * out to the tree's full width with their heads held at the top, and the notes' rows.
+ *
+ * Amber means a concern and nothing else: a changed file's mark is grey (the changed-vs-concern
+ * round), and only a concern's chip, dot, mark and row are amber.
+ */
+@import './tokens.css';
+@import '@tiniestfox/kit/ui/base.css';
+@import '@tiniestfox/kit/ui/controls.css';
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+
+.mg {
+  --tf-status-modified: var(--tf-color-faint);
+  --tf-files-measure: 72ch;
+  --tf-diff-size: 12px;
+  /* Room left of the numbers for a concern's dot, which sits in the same cell. */
+  --tf-diff-num-pad: 1.25rem;
+  display: flex;
+  min-height: 100vh;
+  font-size: var(--tf-text-base);
+  line-height: 1.5;
+}
+/* Zero specificity, so every button class below keeps its own padding and border. */
+:where(.mg) :where(button) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:where(.mg) :where(textarea) {
+  font: inherit;
+  color: inherit;
+}
+.mg code {
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+}
+.mg-serif {
+  font-family: var(--tf-font-serif);
+  font-weight: var(--tf-font-weight-serif);
+}
+.mg-muted {
+  color: var(--tf-color-muted);
+}
+.mg-faint {
+  color: var(--tf-color-faint);
+}
+.mg-label {
+  font: 500 10px/1 var(--tf-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tf-color-muted);
+}
+
+/* ── buttons, links, chips ── */
+
+.mg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--tf-color-rule-strong);
+  background: var(--tf-color-ground);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 120ms,
+    border-color 120ms;
+}
+.mg-btn:hover:not(:disabled) {
+  background: var(--tf-color-raised);
+  border-color: var(--tf-color-faint);
+}
+.mg-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.mg-btn-primary {
+  background: var(--tf-color-accent);
+  border-color: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+  font-weight: 600;
+}
+.mg-btn-primary:hover:not(:disabled) {
+  background: var(--tf-color-accent-hover);
+  border-color: var(--tf-color-accent-hover);
+}
+.mg-btn-quiet {
+  border-color: transparent;
+  background: transparent;
+}
+.mg-btn-quiet:hover:not(:disabled) {
+  background: var(--tf-color-sunk);
+  border-color: transparent;
+}
+.mg-btn-wide {
+  justify-content: center;
+  height: 36px;
+}
+.mg-link {
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  color: var(--tf-color-accent-text);
+  text-decoration: none;
+}
+.mg-link:hover {
+  background: var(--tf-color-sunk);
+}
+.mg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--tf-color-rule);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--tf-color-muted);
+  white-space: nowrap;
+}
+.mg-chip-concern {
+  border-color: transparent;
+  background: var(--tf-color-risk-wash);
+  color: var(--tf-color-risk-text);
+}
+.mg-chip-draft {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--tf-color-accent) 18%, var(--tf-color-ground));
+  color: var(--tf-color-accent-text);
+}
+.mg-chip-split {
+  border-style: dashed;
+}
+.mg-spin {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--tf-color-rule);
+  border-top-color: var(--tf-color-accent);
+  animation: mg-spin 0.8s linear infinite;
+}
+.mg-spin-on-accent {
+  border-color: color-mix(in srgb, var(--tf-color-on-accent) 35%, transparent);
+  border-top-color: var(--tf-color-on-accent);
+}
+@keyframes mg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── the rail ── */
+
+.mg-rail {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 296px;
+  height: 100vh;
+  border-right: 1px solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+}
+.mg-rail-pr {
+  flex: none;
+  padding: 22px 24px 20px;
+  border-bottom: 1px solid var(--tf-color-rule);
+}
+.mg-rail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  white-space: nowrap;
+  font: 11px var(--tf-font-mono);
+  color: var(--tf-color-muted);
+}
+.mg-rail-title {
+  margin-top: 8px;
+  font-size: 18px;
+  line-height: 1.3;
+}
+.mg-fresh {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--tf-color-open-text);
+}
+.mg-stale {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--tf-color-risk-text);
+  font-weight: 600;
+}
+.mg-yours {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 20px;
+  background: var(--tf-color-measured-wash);
+  color: var(--tf-color-measured-text);
+}
+/* In a short window the groups scroll on their own, faded at the edges, and the foot stays whole. */
+.mg-rail-nav {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  min-height: 0;
+  padding: 12px 0;
+  overflow-y: auto;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 14px,
+    #000 calc(100% - 28px),
+    transparent 100%
+  );
+}
+.mg-ritem {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 4px;
+  align-items: baseline;
+  padding: 11px 24px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.mg-ritem:hover {
+  background: var(--tf-color-sunk);
+}
+.mg-ritem[data-on] {
+  background: color-mix(in srgb, var(--tf-color-accent) 12%, var(--tf-color-ground));
+}
+.mg-ritem[data-on] .mg-ritem-name {
+  font-weight: 600;
+}
+.mg-ritem-n {
+  font-size: 16px;
+  color: var(--tf-color-accent-text);
+}
+.mg-ritem-counts {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 11.5px;
+}
+.mg-ritem-other {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--tf-color-rule);
+}
+.mg-rail-foot {
+  display: grid;
+  flex: none;
+  gap: 10px;
+  padding: 18px 24px 22px;
+  border-top: 1px solid var(--tf-color-rule);
+  background: var(--tf-color-ground);
+}
+.mg-rail-gone {
+  padding: 20px 24px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* ── submit ── */
+
+.mg-submit {
+  display: grid;
+  gap: 12px;
+}
+.mg-summary {
+  width: 100%;
+  min-height: 84px;
+  padding: 8px 10px;
+  border: 1px solid var(--tf-color-rule-strong);
+  border-radius: 6px;
+  resize: vertical;
+  background: var(--tf-color-ground);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.mg-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--tf-color-rule-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.mg-seg button {
+  padding: 7px 0;
+  border-left: 1px solid var(--tf-color-rule);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.mg-seg button:first-child {
+  border-left: 0;
+}
+.mg-seg button:hover:not([data-on]) {
+  background: var(--tf-color-raised);
+}
+.mg-seg button[data-on] {
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+  font-weight: 600;
+}
+.mg-tally {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--tf-color-muted);
+}
+.mg-error {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--tf-color-breaking-wash);
+  border-left: 3px solid var(--tf-color-breaking);
+  border-radius: 6px;
+  background: var(--tf-color-breaking-tint);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.mg-error b {
+  color: var(--tf-color-breaking-text);
+}
+.mg-error summary {
+  cursor: pointer;
+  color: var(--tf-color-muted);
+}
+.mg-error pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--tf-color-rule);
+  border-radius: 4px;
+  background: var(--tf-color-ground);
+  font: 11.5px/1.45 var(--tf-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mg-receipt {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.mg-receipt-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 11px/1 var(--tf-font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tf-color-open-text);
+}
+.mg-receipt-tick {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--tf-color-open);
+  color: var(--tf-color-ground);
+}
+.mg-receipt .mg-link {
+  justify-self: start;
+  margin-left: -8px;
+  font-size: 13px;
+}
+
+/* ── a group ── */
+
+.mg-main {
+  flex: 1;
+  min-width: 0;
+  padding: 32px 36px 48px;
+}
+.mg-intro {
+  max-width: 68ch;
+  margin: 0 0 28px 42px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--tf-color-rule);
+  color: var(--tf-color-muted);
+}
+.mg-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.mg-group-num {
+  min-width: 28px;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--tf-color-accent-text);
+}
+.mg-group-num[data-other] {
+  color: var(--tf-color-faint);
+}
+.mg-group-name {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+.mg-group-counts {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin-left: auto;
+  font-size: 12px;
+}
+.mg-group-text {
+  max-width: 68ch;
+  margin: 8px 0 0 42px;
+}
+.mg-prose p,
+.mg-group-text p {
+  margin: 0 0 8px;
+}
+.mg-prose pre {
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--tf-color-sunk);
+  overflow-x: auto;
+}
+.mg-prose a {
+  color: var(--tf-color-accent-text);
+}
+.mg-steps-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--tf-color-rule);
+}
+
+/* ── the tree, its frames full width under the group number ── */
+
+.mg-tree {
+  margin-top: 24px;
+  padding-top: 10px;
+}
+.mg-tree-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+/* One nest's indent at desk width: its margin, padding and rule (`.tf-tree-nest`). */
+.mg-tree {
+  --mg-nest: 23px;
+}
+.mg-tree .tf-frame[data-open='true'] {
+  position: relative;
+  z-index: 1;
+  margin: 8px 0 20px calc(-1 * var(--tf-tree-depth, 0) * var(--mg-nest));
+}
+/* Open, the row is the frame's white head, held at the top while its code is read, and kept
+   where it sat in the tree. */
+.mg-tree .tf-frame[data-open='true'] > .tf-frame-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding-left: calc(8px + var(--tf-tree-depth, 0) * var(--mg-nest));
+  background: var(--tf-color-ground);
+}
+
+/* No close mark: the study dropped it, and the head row and its chevron close the frame. */
+.mg-tree .tf-frame-close {
+  display: none;
+}
+
+/* ── code and the agent's notes ── */
+
+.mg-code .tf-annotated-lines {
+  border-right: 1px solid var(--tf-color-rule);
+}
+.mg-note {
+  padding: 1px 10px 1px 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.tf-annotated-row[data-lit] .mg-note {
+  background: var(--tf-color-raised);
+}
+.mg-note[data-concern] {
+  padding: 3px 10px 3px 4px;
+  background: var(--tf-color-risk-tint);
+}
+.tf-annotated-row[data-lit] .mg-note[data-concern] {
+  background: var(--tf-color-risk-wash);
+}
+.mg-concern-label {
+  display: block;
+  font: 600 9.5px/14px var(--tf-font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tf-color-risk-text);
+}
+.mg-attached {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-left: 2px solid var(--tf-color-risk);
+  background: var(--tf-color-risk-tint);
+}
+.mg-note-text {
+  display: block;
+}
+.mg-act {
+  display: inline-block;
+  margin: 2px 0 0 -8px;
+  font-size: 12px;
+}
+/* A lone concern's line: a dot in the gutter, level with the line. */
+.mg-dot {
+  position: absolute;
+  top: 7px;
+  left: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tf-color-risk);
+}
+/* The + rides in the gutter over the sign, so it stays put when the code scrolls sideways. */
+.mg-plus {
+  position: absolute;
+  top: 1px;
+  right: -14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+  font: 600 13px/1 var(--tf-font-body);
+  opacity: 0;
+}
+.tf-diff-row:hover .mg-plus,
+.mg-plus:focus-visible {
+  opacity: 1;
+}
+
+/* ── comments under a line ── */
+
+.mg-comment {
+  max-width: min(72ch, calc(100cqi - 72px));
+  margin: 4px 12px 8px 60px;
+  border: 1px solid var(--tf-color-rule);
+  border-radius: 6px;
+  background: var(--tf-color-ground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  font-family: var(--tf-font-body);
+  font-size: var(--tf-text-md);
+  white-space: normal;
+}
+.mg-comment-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--tf-color-rule);
+  font-size: 12px;
+  color: var(--tf-color-muted);
+}
+.mg-comment-head b {
+  font-weight: 600;
+  color: var(--tf-color-ink);
+}
+.mg-comment-tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.mg-comment-body {
+  padding: 8px 10px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.mg-comment textarea {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+}
+.mg-comment-out {
+  padding: 6px 10px;
+  border-top: 1px dashed var(--tf-color-rule);
+  background: var(--tf-color-raised);
+  font-size: 12px;
+  color: var(--tf-color-muted);
+}
+.mg-comment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--tf-color-rule);
+}
+.mg-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+  font: 600 9px/18px var(--tf-font-body);
+  text-align: center;
+}
+
+/* ── a stale record ── */
+
+.mg-report {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  max-width: 68ch;
+}
+.mg-report h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+}
+.mg-report p {
+  margin: 0;
+  line-height: 1.5;
+}
+.mg-found {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.mg-found li {
+  display: grid;
+  grid-template-columns: 112px auto;
+  column-gap: 12px;
+  row-gap: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.mg-found li > .mg-muted {
+  grid-column: 2;
+}
+.mg-found-kind {
+  grid-row: span 2;
+  font: 600 10px/20px var(--tf-font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tf-color-risk-text);
+}
+.mg-box {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--tf-color-rule);
+  border-radius: 6px;
+  font-size: 13.5px;
+}
+.mg-box pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--tf-color-sunk);
+  font: 12.5px/1.5 var(--tf-font-mono);
+}
+.mg-box .mg-btn {
+  justify-self: start;
+}
+.mg-olddraft {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--tf-color-accent);
+  background: var(--tf-color-raised);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.mg-olddraft code {
+  font-size: 11.5px;
+  color: var(--tf-color-muted);
+}
+
+/* ── loading ── */
+
+.mg-skels {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.mg-skel-groups {
+  display: grid;
+  gap: 22px;
+  padding: 8px 24px 20px;
+}
+.mg-rail .mg-rail-foot.mg-skels {
+  margin-top: auto;
+}
+.mg-skel {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--tf-color-sunk),
+    var(--tf-color-raised),
+    var(--tf-color-sunk)
+  );
+  background-size: 200% 100%;
+  animation: mg-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes mg-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.mg-steps {
+  display: grid;
+  gap: 18px;
+  max-width: 560px;
+  margin-top: 48px;
+}
+.mg-steps h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.mg-steps ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mg-steps li {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 10px;
+  align-items: start;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.mg-steps li code {
+  display: block;
+  color: var(--tf-color-muted);
+}
+.mg-steps-mark {
+  display: grid;
+  place-items: center;
+  height: 20px;
+}
+.mg-steps li[data-state='done'] .mg-steps-mark {
+  color: var(--tf-color-open-text);
+}
+.mg-steps li[data-state='failed'] .mg-steps-mark {
+  color: var(--tf-color-breaking-text);
+}
+.mg-steps li[data-state='next'] {
+  color: var(--tf-color-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-spin,
+  .mg-skel {
+    animation: none;
+  }
+}

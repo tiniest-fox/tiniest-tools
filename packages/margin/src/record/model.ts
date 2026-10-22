@@ -180,3 +180,28 @@ export interface Submission {
   readonly summary: string
   readonly verdict: Verdict
 }
+
+/** The four steps `review` takes before the page can draw, in the order it takes them. */
+export type StepName = 'fetch' | 'read' | 'check' | 'draw'
+
+export interface Step {
+  readonly name: StepName
+  /** What the step does, in the page's words. */
+  readonly label: string
+  /** What it works on: the refs, the commit, the head; empty until it starts. */
+  readonly detail: string
+  readonly state: 'done' | 'now' | 'next' | 'failed'
+}
+
+/**
+ * How far `review` has got, which the page shows while the review is built. The page opens
+ * as soon as `review` starts, so it can arrive before any step has.
+ */
+export interface Progress {
+  readonly pr: number
+  readonly steps: readonly Step[]
+  /** Set once the review is built; the page then reads `/review.json`. */
+  readonly ready: boolean
+  /** Why the review could not be built, as the terminal says it; null while it can be. */
+  readonly failed: string | null
+}

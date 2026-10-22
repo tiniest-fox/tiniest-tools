@@ -15,9 +15,10 @@ group shows are gathered under Other.
   request's own repository.
 - **The reviewer** runs `margin review <pr>` in a clone of the repository. margin fetches the
   record and the pull request's head, checks the record still describes that head, and
-  serves the review locally. Comments are drafted on lines and submitted as one GitHub
-  review — line comments, a summary, and approve or request changes — through the
-  reviewer's own `gh`.
+  opens the review in a browser: a rail of the record's groups, Other last, beside one group
+  at a time. Comments are drafted on any line, kept in the browser until they are sent, and
+  submitted from the foot of the rail as one GitHub review — line comments, a summary, and
+  approve or request changes — through the reviewer's own `gh`.
 
 A record stays valid at a new head while every range it names reads as it did and no new
 hunk appears; otherwise margin reports it stale, and the author's agent writes it again.
