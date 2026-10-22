@@ -12,8 +12,8 @@ import { ReviewProvider } from './state.tsx'
 /*
  * The reviewer's page: the steps while `review` builds the review, then the record as the
  * chosen study draws it (`.atelier/2026-10/pr-review-page/2026-10-22-final/group-rail-v2.tsx`),
- * a rail of groups beside the cover or one group at a time; or, for a record that no longer matches the
- * head, the report in its place.
+ * a rail of groups beside the cover or one group at a time; or, for a record that no longer
+ * matches the head, the report in its place.
  */
 
 /** How often the steps are asked for while the review is built. */

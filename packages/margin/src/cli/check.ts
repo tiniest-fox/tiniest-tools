@@ -11,8 +11,9 @@ import { targetOf } from './target.ts'
 
 /*
  * `margin check` reads the record folder and lays it over the pull request's diff: every
- * problem at its file and line — notes that overlap among them — and as notes the changed lines no group names, which the
- * page puts under Other. `push` runs the same check and refuses on an error.
+ * problem at its file and line, notes that overlap among them, and as notes the changed lines
+ * no group names, which the page puts under Other. `push` runs the same check and refuses on
+ * an error.
  */
 
 /** What the record says against the diff, as diagnostics. */

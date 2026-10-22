@@ -18,8 +18,8 @@ group shows are gathered under Other.
   opens the review in a browser on its cover — the record's introduction, its groups in
   reading order and the pull request's own description — then a rail of the record's
   groups, Other last, beside one group at a time. Comments are drafted on any line, kept in
-  the browser until they are sent, and submitted from the foot of the rail as one GitHub review — line comments, a summary, and
-  approve or request changes — through the reviewer's own `gh`. On the reviewer's own pull
+  the browser until they are sent, and submitted from the foot of the rail as one GitHub
+  review — line comments, a summary, and approve or request changes — through the reviewer's own `gh`. On the reviewer's own pull
   request it posts comments only. `review` serves on the same port from one run to the
   next, so drafts left in the browser are there when the same review is opened again.
 

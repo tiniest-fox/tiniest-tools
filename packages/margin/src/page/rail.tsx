@@ -8,8 +8,8 @@ import { useReview, type Phase } from './state.tsx'
 
 /*
  * The rail beside the group, as the chosen study draws it: the pull request and whether the
- * record matches its head; the cover, then every group with its counts, Other last; and the review at the
- * foot. In a short window the list of groups scrolls on its own and the foot stays whole. A
+ * record matches its head; the cover, then every group with its counts, Other last; and the
+ * review at the foot. In a short window the list of groups scrolls on its own and the foot stays whole. A
  * refused submit shows under its button with gh's own words, and a posted review leaves a
  * receipt where the form was (`.atelier/2026-10/pr-review-page/2026-10-22-final/`).
  */
