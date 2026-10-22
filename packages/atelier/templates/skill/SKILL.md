@@ -353,7 +353,8 @@ so read it before writing one and again before opening the next.
 
    This is where the four decisions above cash out: read whichever of `controls.md`,
    `specimens.md` and `existing-code.md` your answers pointed at, and read them now
-   rather than after the first draft.
+   rather than after the first draft. Read `references/habits.md` whatever the answers:
+   the defaults generated designs fall into, each shipped only with a stated reason.
 
    **A self-contained round is written in parallel, one subagent per position.** Which
    shape the round is is `references/controls.md`'s distinction, and it decides this.
@@ -389,7 +390,7 @@ so read it before writing one and again before opening the next.
    It reads its own seeded file, which is a working design and therefore the contract;
    `shared.tsx`, which is the round's fixtures and defaults; and `.atelier/CLAUDE.md`,
    which arrives on its own. Anything past that — `specimens`, an injection, a design
-   owning its own dark ground — the prompt has to name, because the seed does not show it
+   owning its own dark ground, `references/habits.md` — the prompt has to name, because the seed does not show it
    and nothing else will say it was wanted.
 
    **Hand the four decisions over as answers.** They are settled from the brief, and
