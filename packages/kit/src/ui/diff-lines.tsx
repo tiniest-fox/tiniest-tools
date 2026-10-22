@@ -18,7 +18,8 @@ import { Fragment } from 'react'
  * block's value as the default, for a tool to set where it puts the lines:
  * `--tf-diff-size` the type, `--tf-diff-num-pad` what the number column adds to its digits,
  * `--tf-diff-sign` and `--tf-diff-sign-align` the sign column, `--tf-diff-pad` the room
- * after the text, `--tf-diff-ink` the text's colour. Styled by `controls.css`.
+ * after the text, `--tf-diff-ink` the text's colour, `--tf-diff-ground` the pinned gutter's
+ * ground under its tint. Styled by `controls.css`.
  */
 
 /** What a diff did to a line. */
