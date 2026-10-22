@@ -65,6 +65,7 @@ export async function buildReview(o: ReviewOptions, opening?: Opening): Promise<
       head: now.head,
       base: now.base,
     },
+    remote: o.remote,
     viewer,
     own: viewer === view.author.login,
     record: { commit: fetched.stamp.commit, head: fetched.stamp.head },

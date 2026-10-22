@@ -166,6 +166,7 @@ export const REVIEW: Review = {
     head: 'h'.repeat(40),
     base: 'b'.repeat(40),
   },
+  remote: 'origin',
   viewer: 'reviewer',
   own: false,
   record: { commit: 'c'.repeat(40), head: 'h'.repeat(40) },

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { fileTree } from '@tiniestfox/kit/file-tree'
 import { FileRow, FileTree } from '@tiniestfox/kit/ui/files'
 import type { Group, Piece } from '../record/model.ts'
+import { AskHere } from './ask.tsx'
 import { PieceCode } from './code.tsx'
 import { concernsIn, draftsIn, elsewhere, named } from './pieces.ts'
 import { Inline, Prose } from './prose.tsx'
@@ -126,6 +127,8 @@ export function GroupPage({ group, numberOf }: { group: Group; numberOf: (id: st
           <Prose text={group.text} />
         )}
       </div>
+      {/* Other has no account of its own to ask about; its lines each still take a question. */}
+      {!group.other && <AskHere key={group.id} where={{ kind: 'group', id: group.id }} />}
       <Files key={group.id} group={group} numberOf={numberOf} />
     </article>
   )

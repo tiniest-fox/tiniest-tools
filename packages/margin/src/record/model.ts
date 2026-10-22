@@ -174,6 +174,8 @@ export interface Review {
     /** The merge base of the base branch and the head, the diff's old side. */
     readonly base: string
   }
+  /** The remote the record and head were fetched from, which `margin review` is run with again. */
+  readonly remote: string
   /** The reviewer's GitHub login. */
   readonly viewer: string
   /** The pull request is the reviewer's own: the review can only comment. */

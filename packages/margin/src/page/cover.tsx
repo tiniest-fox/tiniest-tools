@@ -1,3 +1,4 @@
+import { AskHere } from './ask.tsx'
 import { Tallies } from './group.tsx'
 import type { Review } from '../record/model.ts'
 import { linesIn, named, numberOf } from './pieces.ts'
@@ -30,6 +31,7 @@ export function CoverPage({ go }: { go: (i: number) => void }) {
           <Prose text={review.text} />
         </div>
       )}
+      <AskHere where={{ kind: 'cover' }} />
       <section className="mg-cover-order">
         <div className="mg-label">
           {groups.length} group{groups.length === 1 ? '' : 's'} · {files} file
