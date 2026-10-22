@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { Progress, Review } from '../record/model.ts'
 import { getProgress, getReview } from './api.ts'
 import { CoverPage } from './cover.tsx'
@@ -8,6 +8,7 @@ import { numberOf } from './pieces.ts'
 import { Rail } from './rail.tsx'
 import { StalePage } from './stale.tsx'
 import { ReviewProvider } from './state.tsx'
+import { Marks } from './terms.tsx'
 
 /*
  * The reviewer's page: the steps while `review` builds the review, then the record as the
@@ -31,12 +32,22 @@ function indexFromHash(review: Review): number {
 /** The record, one group at a time, with the rail beside it. */
 export function ReviewPage({ review }: { review: Review }) {
   const [index, setIndex] = useState(() => indexFromHash(review))
+  // The glossary entry a mark's click asked for; a new object each click, so a second click
+  // on the same term scrolls to it again.
+  const [term, setTerm] = useState<{ readonly entry: number } | null>(null)
   const all = review.groups
   const group = index === COVER ? undefined : all.at(index)
-  // A new group starts at its heading, wherever the last one was left.
+  // A new group starts at its heading, wherever the last one was left; a term's click lands
+  // on its entry. Here rather than in the cover, because a parent's effect runs after its
+  // children's and would scroll back to the top.
   useEffect(() => {
-    window.scrollTo({ top: 0 })
-  }, [index])
+    const entry =
+      index === COVER && term !== null
+        ? document.querySelector(`[data-term="${term.entry}"]`)
+        : null
+    if (entry === null) window.scrollTo({ top: 0 })
+    else entry.scrollIntoView({ block: 'start' })
+  }, [index, term])
   useEffect(() => {
     document.title = `#${review.pr.number} ${review.title} · margin`
   }, [review])
@@ -45,8 +56,15 @@ export function ReviewPage({ review }: { review: Review }) {
     const id = to === COVER ? undefined : all.at(to)?.id
     const { pathname, search } = window.location
     window.history.replaceState(null, '', id === undefined ? `${pathname}${search}` : `#${id}`)
+    setTerm(null)
     setIndex(to)
   }
+  const onTerm = useCallback((entry: number): void => {
+    const { pathname, search } = window.location
+    window.history.replaceState(null, '', `${pathname}${search}`)
+    setTerm({ entry })
+    setIndex(COVER)
+  }, [])
   const name = (i: number): string => {
     if (i === COVER) return 'Overview'
     const g = i < 0 ? undefined : all.at(i)
@@ -57,34 +75,36 @@ export function ReviewPage({ review }: { review: Review }) {
     id === 'other' ? 'Other' : String(numberOf(review, id) ?? id)
   return (
     <ReviewProvider review={review}>
-      <div className="mg">
-        <Rail index={index} go={go} />
-        <main className="mg-main" data-frame="wide">
-          {group === undefined ? (
-            <CoverPage go={go} />
-          ) : (
-            <GroupPage key={group.id} group={group} numberOf={numbered} />
-          )}
-          <footer className="mg-steps-foot">
-            <button
-              type="button"
-              className="mg-btn"
-              style={{ visibility: index > COVER ? 'visible' : 'hidden' }}
-              onClick={() => go(index - 1)}
-            >
-              ← {name(index - 1)}
-            </button>
-            <button
-              type="button"
-              className="mg-btn"
-              style={{ visibility: index < all.length - 1 ? 'visible' : 'hidden' }}
-              onClick={() => go(index + 1)}
-            >
-              {name(index + 1)} →
-            </button>
-          </footer>
-        </main>
-      </div>
+      <Marks glossary={review.glossary} onTerm={onTerm}>
+        <div className="mg">
+          <Rail index={index} go={go} />
+          <main className="mg-main" data-frame="wide">
+            {group === undefined ? (
+              <CoverPage go={go} />
+            ) : (
+              <GroupPage key={group.id} group={group} numberOf={numbered} />
+            )}
+            <footer className="mg-steps-foot">
+              <button
+                type="button"
+                className="mg-btn"
+                style={{ visibility: index > COVER ? 'visible' : 'hidden' }}
+                onClick={() => go(index - 1)}
+              >
+                ← {name(index - 1)}
+              </button>
+              <button
+                type="button"
+                className="mg-btn"
+                style={{ visibility: index < all.length - 1 ? 'visible' : 'hidden' }}
+                onClick={() => go(index + 1)}
+              >
+                {name(index + 1)} →
+              </button>
+            </footer>
+          </main>
+        </div>
+      </Marks>
     </ReviewProvider>
   )
 }

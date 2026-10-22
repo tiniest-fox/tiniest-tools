@@ -3,6 +3,7 @@ import type { Diagnostic } from '@tiniestfox/kit/report'
 import { diagnostics, failed, formatReport, json, summary } from '@tiniestfox/kit/report'
 import fs from 'node:fs'
 import { cover, overlaps } from '../record/cover.ts'
+import { glossaryProblems } from '../record/glossary.ts'
 import { folderFiles, loadRecord } from '../record/load.ts'
 import { toDiagnostic } from '../record/problems.ts'
 import { readCode } from '../ref/code.ts'
@@ -11,7 +12,8 @@ import { targetOf } from './target.ts'
 
 /*
  * `margin check` reads the record folder and lays it over the pull request's diff: every
- * problem at its file and line, notes that overlap among them, and as notes the changed lines
+ * problem at its file and line, notes that overlap among them, the glossary's words claimed
+ * twice and its terms nothing uses, and as notes the changed lines
  * no group names, which the page puts under Other. `push` runs the same check and refuses on
  * an error.
  */
@@ -35,6 +37,7 @@ export function checkRecord(t: Target): Diagnostic[] {
   return [
     ...covered.problems.map(toDiagnostic),
     ...overlaps(loaded.record, code).map(toDiagnostic),
+    ...glossaryProblems(loaded.record).map(toDiagnostic),
     ...covered.uncovered.map(
       (u): Diagnostic => ({
         level: 'note',

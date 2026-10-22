@@ -104,3 +104,34 @@ export const GroupHeader = z.strictObject({
     .describe('lines the agent thinks a reviewer should look hard at, drawn as marks'),
 })
 export type GroupHeader = z.infer<typeof GroupHeader>
+
+/** The record's terms, beside `index.md`. Optional: a record without it defines none. */
+export const GLOSSARY_FILE = 'glossary.yaml'
+
+/*
+ * walkdown's shape, field for field, so an agent that has written one writes the other
+ * unchanged.
+ */
+const GlossaryEntry = z.strictObject({
+  term: z
+    .string()
+    .min(1)
+    .describe(
+      'the word or phrase as the record writes it; marked in its prose as a whole word, in any case',
+    ),
+  aliases: z
+    .array(z.string().min(1))
+    .min(1)
+    .optional()
+    .describe(
+      'other ways the record writes the same thing, each matched as the term is; list every inflection the prose uses',
+    ),
+  definition: z
+    .string()
+    .min(1)
+    .describe('what the term means in this change, in a sentence or two, for the reviewer'),
+})
+
+/** `glossary.yaml`: a list of terms, in the order the cover lists them. */
+export const GlossaryFile = z.array(GlossaryEntry)
+export type GlossaryFile = z.infer<typeof GlossaryFile>

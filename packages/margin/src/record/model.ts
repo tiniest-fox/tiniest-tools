@@ -48,12 +48,24 @@ export interface RecordGroup {
   readonly file: string
 }
 
+/** One entry of `glossary.yaml`. */
+export interface RecordTerm {
+  readonly term: string
+  readonly aliases: readonly string[]
+  /** Markdown, never itself marked. */
+  readonly definition: string
+  /** Where each of its words was written: the term's, then each alias's. */
+  readonly at: readonly Place[]
+}
+
 /** A record folder, read and checked against its schema. */
 export interface MarginRecord {
   readonly title: string | null
   /** `index.md`'s body, markdown. */
   readonly text: string
   readonly groups: readonly RecordGroup[]
+  /** `glossary.yaml`'s entries in order; empty for a record without one. */
+  readonly glossary: readonly RecordTerm[]
 }
 
 /** A line of a file as the review draws it. */
@@ -135,6 +147,17 @@ export type Freshness =
   | { readonly fresh: true }
   | { readonly fresh: false; readonly reasons: readonly StaleReason[] }
 
+/** A glossary entry as the page draws it, with where the record's prose uses it. */
+export interface Term {
+  readonly term: string
+  readonly aliases: readonly string[]
+  readonly definition: string
+  /** The groups whose prose uses it, in reading order. */
+  readonly groups: readonly string[]
+  /** The introduction uses it; it belongs to no group. */
+  readonly introduction: boolean
+}
+
 /** Everything the reviewer's page draws, as the server sends it. */
 export interface Review {
   readonly pr: {
@@ -163,6 +186,8 @@ export interface Review {
   readonly text: string
   /** The record's groups in reading order, then Other; empty when the record is stale. */
   readonly groups: readonly Group[]
+  /** The record's terms, in the order `glossary.yaml` lists them. */
+  readonly glossary: readonly Term[]
 }
 
 /** Which way a review goes. On the reviewer's own pull request it is always `comment`. */

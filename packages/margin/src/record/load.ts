@@ -2,13 +2,31 @@ import fs from 'node:fs'
 import path from 'node:path'
 import YAML, { LineCounter } from 'yaml'
 import type { z } from 'zod'
-import { GROUP_ID, GroupHeader, IndexHeader, OTHER, parseRange, type Range } from './format.ts'
-import type { MarginRecord, Place, PlacedRange, RecordGroup, RecordPiece, Remark } from './model.ts'
+import {
+  GLOSSARY_FILE,
+  GlossaryFile,
+  GROUP_ID,
+  GroupHeader,
+  IndexHeader,
+  OTHER,
+  parseRange,
+  type Range,
+} from './format.ts'
+import type {
+  MarginRecord,
+  Place,
+  PlacedRange,
+  RecordGroup,
+  RecordPiece,
+  RecordTerm,
+  Remark,
+} from './model.ts'
 import { error, type Problem } from './problems.ts'
 import { placeIn, type Segment, type YamlSource } from './source.ts'
 
 /*
- * A record is a flat folder: `index.md`, and a `<group>.md` for each group its header lists.
+ * A record is a flat folder: `index.md`, a `<group>.md` for each group its header lists, and
+ * `glossary.yaml` when the record defines its terms.
  * The same folder is read from disk while the author's agent writes it, and from a commit's
  * tree once it travels on `refs/margin/<n>`, so the loader reads through `RecordFiles` and
  * knows neither. Every problem is found in one run and names a file and a line.
@@ -59,6 +77,7 @@ export function loadRecord(files: RecordFiles): Loaded {
     return { ok: false, problems }
   }
   const groups = groupsOf(files, parsed.data.groups, head.src, problems)
+  const glossary = glossaryOf(files, problems)
   for (const name of files.names()) {
     if (!name.endsWith('.md') || name === INDEX) continue
     if (!parsed.data.groups.includes(name.slice(0, -3)))
@@ -67,7 +86,7 @@ export function loadRecord(files: RecordFiles): Loaded {
   if (problems.length > 0) return { ok: false, problems }
   return {
     ok: true,
-    record: { title: parsed.data.title ?? null, text: head.body, groups },
+    record: { title: parsed.data.title ?? null, text: head.body, groups, glossary },
   }
 }
 
@@ -138,6 +157,28 @@ function groupOf(id: string, text: string, problems: Problem[]): RecordGroup | n
   return { id, title: h.title, text: head.body, pieces, notes, concerns, file }
 }
 
+/** `glossary.yaml`'s entries, each word placed; none when there is no file or it is wrong. */
+function glossaryOf(files: RecordFiles, problems: Problem[]): RecordTerm[] {
+  const text = files.read(GLOSSARY_FILE)
+  if (text === null) return []
+  const yaml = parseYaml(text.replace(/\r\n?/g, '\n'), 0, GLOSSARY_FILE, problems)
+  if (yaml === null) return []
+  const parsed = GlossaryFile.safeParse(yaml.raw)
+  if (!parsed.success) {
+    issues(parsed.error, GLOSSARY_FILE, yaml.src, problems)
+    return []
+  }
+  return parsed.data.map((e, i) => ({
+    term: e.term,
+    aliases: e.aliases ?? [],
+    definition: e.definition,
+    at: [
+      placeIn(GLOSSARY_FILE, yaml.src, [i, 'term']),
+      ...(e.aliases ?? []).map((_, k) => placeIn(GLOSSARY_FILE, yaml.src, [i, 'aliases', k])),
+    ],
+  }))
+}
+
 /** Ranges as written, parsed, each bad one a problem at its own line. */
 class Ranges {
   private readonly file: string
@@ -183,21 +224,32 @@ function split(
     problems.push(error(at(file, 1), 'the header is never closed: end it with a `---` line'))
     return null
   }
-  const counter = new LineCounter()
-  const doc = YAML.parseDocument(lines.slice(1, end).join('\n'), { lineCounter: counter })
-  const [first] = doc.errors
-  if (first !== undefined) {
-    const line = (first.linePos?.[0].line ?? 1) + 1
-    const message = (first.message.split('\n')[0] ?? '').replace(/ at line \d+, column \d+:?$/, '')
-    problems.push(error(at(file, line), `not YAML: ${message}`))
-    return null
-  }
-  const raw: unknown = doc.toJS()
+  const yaml = parseYaml(lines.slice(1, end).join('\n'), 1, file, problems)
+  if (yaml === null) return null
   const body = lines
     .slice(end + 1)
     .join('\n')
     .trim()
-  return { src: { doc, lines: counter, offset: 1 }, raw, body }
+  return { ...yaml, body }
+}
+
+/** YAML whose first line is the file's line `offset + 1`, or null with the problem said. */
+function parseYaml(
+  text: string,
+  offset: number,
+  file: string,
+  problems: Problem[],
+): { src: YamlSource; raw: unknown } | null {
+  const counter = new LineCounter()
+  const doc = YAML.parseDocument(text, { lineCounter: counter })
+  const [first] = doc.errors
+  if (first !== undefined) {
+    const line = (first.linePos?.[0].line ?? 1) + offset
+    const message = (first.message.split('\n')[0] ?? '').replace(/ at line \d+, column \d+:?$/, '')
+    problems.push(error(at(file, line), `not YAML: ${message}`))
+    return null
+  }
+  return { src: { doc, lines: counter, offset }, raw: doc.toJS() }
 }
 
 const at = (file: string, line: number): Place => ({ file, line, path: '' })

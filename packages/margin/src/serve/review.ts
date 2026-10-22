@@ -1,5 +1,6 @@
 import { mergeBase } from '@tiniestfox/kit/diff'
 import { cover } from '../record/cover.ts'
+import { usesOf } from '../record/glossary.ts'
 import { loadRecord } from '../record/load.ts'
 import type { Freshness, Group, MarginRecord, Review, StepName } from '../record/model.ts'
 import { formatProblem } from '../record/problems.ts'
@@ -71,6 +72,7 @@ export async function buildReview(o: ReviewOptions, opening?: Opening): Promise<
     title: loaded.record.title ?? view.title,
     text: loaded.record.text,
     groups: drawn.groups,
+    glossary: usesOf(loaded.record),
   }
 }
 

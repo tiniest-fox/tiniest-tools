@@ -19,13 +19,14 @@ to judge, not a comment posted in anyone's name.
 
 | word | meaning |
 |---|---|
-| record | the folder you write: `index.md` and one `<group>.md` per group |
+| record | the folder you write: `index.md`, one `<group>.md` per group, and `glossary.yaml` if it defines terms |
 | group | one concept the change serves: its title, its text, and the code that shows it |
 | piece | one file's code inside a group, with a reason; a file may be a piece of several groups |
 | range | lines of a file, by their numbers at the head: `12`, `12-30`; a removed line is `old 7` |
 | note | a remark drawn beside the lines it names |
 | concern | one line you think may be wrong, drawn as a mark on it |
 | Other | where every changed line no group shows goes, closed by default on the page |
+| glossary | `glossary.yaml`: the words the change uses that a reviewer may not know, each defined once |
 
 ## Steps
 
@@ -34,7 +35,8 @@ to judge, not a comment posted in anyone's name.
    (`.git/margin/<branch>/`, which nothing can commit). Write ranges by reading them off it.
 2. **Write the record** in that folder.
 3. **Check it.** `margin check` names each problem by file and line, and lists the changed
-   lines no group shows. Fix every error. Read the notes: a changed line left for Other is a
+   lines no group shows. Fix every error. A warning is a term nothing uses: correct its
+   words or take it out. Read the notes: a changed line left for Other is a
    line nobody explained, so leave one there only when it explains itself.
 4. **Push it.** `margin push` checks again, and refuses unless the branch is pushed and HEAD
    is the pull request's head. Push after every change to the branch: a record whose ranges
@@ -102,6 +104,33 @@ back on every save is one nobody would keep open.
   column, each tied to its lines by a bar, and two over the same lines cannot be told apart.
   `margin check` refuses them. Merge the two, or give each its own lines.
 - **Every reason is one line**: what this file does for this group, not what the file is.
+
+## The glossary
+
+`glossary.yaml`, beside `index.md`, defines the words the change uses that a reviewer
+reading this area for the first time would not know: a name the change coins, an area's
+jargon, a word used in a narrower sense than usual. Leave the file out when there are none.
+
+```yaml
+- term: expanded
+  aliases: [expand, full view]
+  definition: The design filling the window, with the studio's chrome stepped aside.
+- term: relay
+  definition: The listener that hands a key pressed in the design to the studio.
+```
+
+- **A term is marked wherever the record's prose uses it**: the introduction, each group's
+  text, each reason, note and concern. The reviewer hovers it for the definition, and the
+  Overview lists every term with the groups that use it. Titles, code, definitions and the
+  pull request's description are never marked.
+- **A term matches as a whole word, in any case, and nothing looser.** List each other form
+  the prose uses as an alias. A code span is marked only when its whole text is a term:
+  `` `relay` `` is, `` `relay.send()` `` is not. A word in a fence or in a link's words is
+  never marked.
+- **A word belongs to one entry.** `margin check` refuses a word two entries claim, and
+  warns about a term nothing in the prose uses.
+- **Define a word only where it saves the reviewer a question.** Write the definition for
+  someone who knows the codebase but not this change, in a sentence or two.
 
 ## What makes a good record
 

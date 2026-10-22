@@ -173,4 +173,5 @@ export const REVIEW: Review = {
   title: 'Change the app',
   text: '',
   groups: [],
+  glossary: [],
 }

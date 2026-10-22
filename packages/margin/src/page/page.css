@@ -873,3 +873,79 @@ body {
     animation: none;
   }
 }
+/* A term the record defines: the rule colour, never amber, which means a concern. */
+.mg-term {
+  cursor: pointer;
+  text-decoration: underline dotted var(--tf-color-rule-strong);
+  text-underline-offset: 4px;
+}
+.mg-term:hover {
+  text-decoration-color: var(--tf-color-accent);
+}
+.mg-termlink {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--tf-font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  color: var(--tf-color-accent-text);
+}
+.mg-cover-glossary {
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 1px solid var(--tf-color-rule);
+}
+.mg-cover-glossary dl {
+  margin: 10px 0 0;
+}
+.mg-gloss {
+  padding: 10px 10px 12px;
+  scroll-margin-top: 16px;
+}
+.mg-gloss + .mg-gloss {
+  border-top: 1px solid var(--tf-color-rule);
+}
+.mg-gloss dt {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.mg-gloss-term {
+  font-weight: 600;
+}
+.mg-gloss-aliases {
+  font-size: 12px;
+}
+.mg-gloss dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.mg-gloss dd p {
+  margin: 0;
+}
+.mg-gloss-uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.mg-gloss-use {
+  display: inline-flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tf-color-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.mg-gloss-use:hover {
+  color: var(--tf-color-ink);
+}
+.mg-gloss-use .mg-cover-n {
+  font-size: 13px;
+}
