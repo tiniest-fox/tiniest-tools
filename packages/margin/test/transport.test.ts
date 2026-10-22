@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { loadRecord } from '../src/record/load.ts'
@@ -44,6 +45,34 @@ const prJson = (head: string, login = 'author'): string =>
     headRefOid: head,
     isCrossRepository: false,
   })
+
+/*
+ * The author rewrites the head and force-pushes; the remote forgets everything no ref
+ * holds; the reviewer clones only afterwards, so the old head reaches them through the
+ * record's ref or not at all.
+ */
+function forcePushed(h: ReturnType<typeof hosted>, edit: (old: string[]) => string[]): string {
+  const dir = writeRecord(path.join(tmpDir('record'), 'r'))
+  pushRecord({ repo: h.author, dir, pr: PR, remote: 'origin', head: h.head, base: h.base })
+  const app = path.join(h.author, 'src/app.ts')
+  fs.writeFileSync(
+    app,
+    `${edit(fs.readFileSync(app, 'utf8').split('\n').slice(0, -1)).join('\n')}\n`,
+  )
+  git(h.author, ['commit', '-q', '-a', '--amend', '-m', 'feature, amended'])
+  const amended = git(h.author, ['rev-parse', 'HEAD'])
+  git(h.author, ['push', '-q', '--force', 'origin', 'feature'])
+  git(h.remote, ['update-ref', `refs/pull/${PR}/head`, amended])
+  git(h.remote, ['reflog', 'expire', '--expire=now', '--all'])
+  git(h.remote, ['gc', '-q', '--prune=now'])
+  return amended
+}
+
+function lateClone(h: ReturnType<typeof hosted>): string {
+  const clone = path.join(tmpDir('late'), 'clone')
+  git(h.author, ['clone', '-q', h.remote, clone])
+  return clone
+}
 
 describe('transport', () => {
   it('pushes a record to refs/margin/<n> that another clone fetches and reads back', () => {
@@ -163,6 +192,66 @@ describe('transport', () => {
     await assert.rejects(
       buildReview({ repo: h.reviewer, gh, pr: PR, remote: 'origin' }),
       /comes from a fork/,
+    )
+  })
+
+  it('keeps a record fresh after a same-tree amend is force-pushed and the remote collected', async () => {
+    const h = hosted()
+    const amended = forcePushed(h, (old) => old)
+    assert.notEqual(amended, h.head)
+    const repo = lateClone(h)
+    const gh = fakeGh({ 'pr view': prJson(amended), 'api user': 'reviewer\n' })
+    const review = await buildReview({ repo, gh, pr: PR, remote: 'origin' })
+    assert.deepEqual(review.freshness, { fresh: true })
+    assert.equal(review.pr.head, amended)
+    assert.equal(review.record.head, h.head)
+  })
+
+  it('reports an edited named line stale after a force-push, rather than failing', async () => {
+    const h = hosted()
+    const amended = forcePushed(h, (old) =>
+      old.map((l) => (l === 'added 1' ? 'added 1, edited' : l)),
+    )
+    const repo = lateClone(h)
+    const gh = fakeGh({ 'pr view': prJson(amended), 'api user': 'reviewer\n' })
+    const review = await buildReview({ repo, gh, pr: PR, remote: 'origin' })
+    assert.ok(!review.freshness.fresh)
+    assert.deepEqual(
+      review.freshness.reasons.map((r) => r.where),
+      ['core.md:6', 'core.md:14'],
+    )
+  })
+
+  it('makes the head and merge base parents of the record, after the previous record', () => {
+    const h = hosted()
+    const dir = writeRecord(path.join(tmpDir('record'), 'r'))
+    const first = pushRecord({
+      repo: h.author,
+      dir,
+      pr: PR,
+      remote: 'origin',
+      head: h.head,
+      base: h.base,
+    })
+    assert.equal(
+      git(h.remote, ['rev-list', '--parents', '-n', '1', `refs/margin/${PR}`]),
+      `${first.stamp.commit} ${h.head} ${h.base}`,
+    )
+    writeRecord(dir, {
+      ...RECORD,
+      'index.md': RECORD['index.md']?.replace('introduced', 'retold') ?? '',
+    })
+    const second = pushRecord({
+      repo: h.author,
+      dir,
+      pr: PR,
+      remote: 'origin',
+      head: h.head,
+      base: h.base,
+    })
+    assert.equal(
+      git(h.remote, ['rev-list', '--parents', '-n', '1', `refs/margin/${PR}`]),
+      `${second.stamp.commit} ${first.stamp.commit} ${h.head} ${h.base}`,
     )
   })
 })

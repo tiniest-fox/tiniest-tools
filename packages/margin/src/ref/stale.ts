@@ -1,4 +1,4 @@
-import { diffHunks } from '@tiniestfox/kit/diff'
+import { diffHunks, resolveCommit } from '@tiniestfox/kit/diff'
 import type { Hunk } from '@tiniestfox/kit/hunk'
 import {
   countsOf,
@@ -39,6 +39,8 @@ export function staleness(
   now: Anchor,
 ): Staleness {
   if (then.head === now.head && then.base === now.base) return { fresh: true, record }
+  const missing = missingOf(repo, then)
+  if (missing.length > 0) return { fresh: false, reasons: missing }
   const paths = [...new Set(record.groups.flatMap(pathsOf))]
   const before = readCode(repo, then.base, then.head, { paths })
   const after = readCode(repo, now.base, now.head, { paths })
@@ -53,6 +55,32 @@ export function staleness(
   return reasons.length > 0
     ? { fresh: false, reasons }
     : { fresh: true, record: { ...record, groups } }
+}
+
+/**
+ * The record's own commits that are not here. `push` makes them reachable from the record's
+ * ref, so this is a record pushed by an older margin whose head the author has since
+ * rewritten: nothing can carry its ranges, and only a new record answers it.
+ */
+function missingOf(repo: string, then: Anchor): StaleReason[] {
+  const trailers: [string, string][] = [
+    ['Head', then.head],
+    ['Base', then.base],
+  ]
+  return trailers.flatMap(([key, sha]) => {
+    try {
+      resolveCommit(repo, sha)
+      return []
+    } catch {
+      return [
+        {
+          kind: 'missing' as const,
+          where: `${key}: ${sha.slice(0, 10)}`,
+          message: `the commit the record was written at is gone from the repository; the author regenerates the record and runs margin push`,
+        },
+      ]
+    }
+  })
 }
 
 const pathsOf = (g: RecordGroup): string[] => [

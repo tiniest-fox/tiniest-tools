@@ -121,8 +121,12 @@ export interface Group {
 
 /** Why a record no longer describes the pull request's head. */
 export interface StaleReason {
-  readonly kind: 'range' | 'hunk'
-  /** The record's file and line for a range; the file and head line for a new hunk. */
+  /** `missing`: the commit the record was written at is not in the reviewer's clone. */
+  readonly kind: 'range' | 'hunk' | 'missing'
+  /**
+   * The record's file and line for a range; the file and head line for a new hunk; the
+   * trailer and its commit for a missing one.
+   */
   readonly where: string
   readonly message: string
 }

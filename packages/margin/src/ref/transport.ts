@@ -10,6 +10,14 @@ import { git } from './git.ts'
  * push is a new commit on top of the last, so earlier records stay readable and a push that
  * races another is refused rather than overwriting it. Hidden refs are skipped by a plain
  * `git fetch`, so the reviewer's side names each one it needs.
+ *
+ * The head and merge base the trailers name are the record commit's parents too, after the
+ * previous record. A trailer alone keeps nothing alive: once the author rebases and
+ * force-pushes, the old head is on no branch, a fresh clone never receives it and the
+ * remote's garbage collection may drop it — and the staleness test diffs from it. As
+ * parents they travel with every fetch of the ref and live as long as it does. So the
+ * first parent is the previous record only when it carries a `Head:` trailer; the first
+ * record's first parent is its head, and whatever walks the stack stops there.
  */
 
 export const recordRef = (pr: number): string => `refs/margin/${pr}`
@@ -56,7 +64,8 @@ export function pushRecord(o: PushOptions): Pushed {
       return { pushed: false, stamp: last }
   }
   const message = `margin: record for #${o.pr}\n\nHead: ${o.head}\nBase: ${o.base}\n`
-  const parent = remote === null ? [] : ['-p', remote]
+  const parents = [...new Set([...(remote === null ? [] : [remote]), o.head, o.base])]
+  const parent = parents.flatMap((p) => ['-p', p])
   const commit = git(o.repo, ['commit-tree', tree, ...parent, '-F', '-'], message)
   git(o.repo, ['update-ref', ref, commit])
   try {

@@ -94,4 +94,15 @@ describe('staleness', () => {
       },
     ])
   })
+
+  it('reports a record whose head is not in the repository as stale, rather than failing', () => {
+    const { repo, base, head } = scratchRepo()
+    const gone = 'f'.repeat(40)
+    const result = staleness(repo, record(), { head: gone, base }, { head, base })
+    assert.equal(result.fresh, false)
+    assert.deepEqual(
+      result.reasons.map((r) => [r.kind, r.where]),
+      [['missing', `Head: ${gone.slice(0, 10)}`]],
+    )
+  })
 })
