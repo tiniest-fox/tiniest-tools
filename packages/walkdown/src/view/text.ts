@@ -1,18 +1,20 @@
 import { fields, formatReport, heading, section } from '@tiniestfox/kit/report'
 import { replaceRefs } from '../record/refs.ts'
 import { hopKey } from '@tiniestfox/kit/flow/graph'
+import type { FileDir } from '@tiniestfox/kit/file-tree'
+import { fileTree } from '@tiniestfox/kit/file-tree'
 import type { ClaimKind } from '../record/schema.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type {
   AtlasEntry,
   AtlasView,
   BodyBlock,
+  ChangedFile,
   CompareAnswer,
   CompareView,
   DataView,
   Drawn,
   FileChange,
-  FileDir,
   FilesView,
   FlowView,
   FoldedHunk,
@@ -39,7 +41,6 @@ import type {
 import {
   countsOf,
   fileFoot,
-  fileTree,
   guideWords,
   ideasByKind,
   lineTag,
@@ -195,7 +196,7 @@ function renderChanged(files: FilesView): string[] {
     ? 'every file the commit changed'
     : 'only the files the record’s hunk ids name: pass --repo for every file the commit changed'
   const out = ['⌂']
-  const walk = (d: FileDir, lead: string): void => {
+  const walk = (d: FileDir<ChangedFile>, lead: string): void => {
     const kids = [
       ...d.dirs.map((dir) => ({ dir, file: null })),
       ...d.files.map((file) => ({ dir: null, file })),

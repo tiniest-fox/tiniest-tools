@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
-import { createContext, Fragment, useContext, useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { Annotated as Overlay, type DrawLines, type Lit } from '@tiniestfox/kit/ui/annotated'
+import type { DiffRow } from '@tiniestfox/kit/ui/diff-lines'
+import { DiffLines } from '@tiniestfox/kit/ui/diff-lines'
 import type { Syntax } from '../record/embed.ts'
 import { parseHunkRef } from '../record/walk.ts'
 import type { FoldedHunk, HunkLine, Annotation, StepCode } from '../view/model.ts'
@@ -32,18 +34,6 @@ const shownRuns = (h: FoldedHunk, view: CodeView): HunkLine[][] =>
         .map((r) => (view === 'code' ? r.filter((l) => l.kind !== 'removed') : [...r]))
         .filter((r) => r.length > 0)
 
-const TINT: Readonly<Record<HunkLine['kind'], string>> = {
-  context: '',
-  added: 'bg-added-bg',
-  removed: 'bg-removed-bg',
-}
-const INK: Readonly<Record<HunkLine['kind'], string>> = {
-  context: 'text-ink',
-  added: 'text-added',
-  removed: 'text-removed',
-}
-const SIGN: Readonly<Record<HunkLine['kind'], string>> = { context: '', added: '+', removed: '−' }
-
 /**
  * The syntax colour `build` worked out for the page's hunks (`src/html/syntax.ts`). Empty
  * where the page was built before it, or the component is drawn without a built page.
@@ -66,7 +56,8 @@ const DIM = 0.4
  * is tinted and signed as a diff marks it, and a removed line shows its old number. The
  * text is in its syntax colours in both views, so the kind is the tint's and the sign's to
  * say: a removed line in `removed` ink would lose its syntax, and one in syntax colours on
- * `removed-bg` still reads as removed.
+ * `removed-bg` still reads as removed. The rows are the kit's diff lines, which margin draws
+ * too.
  */
 function CodeLines({
   hunk,
@@ -86,51 +77,27 @@ function CodeLines({
   // Dedented over every line, not the view's, so switching views does not shift the text.
   const cut = indentOf(linesOf(hunk))
   const digits = Math.max(1, ...linesOf(hunk).map((l) => String(l.new ?? l.old ?? 0).length))
-  const num = { width: `calc(${digits}ch + 0.75rem)` }
   const on = (l: HunkLine) => lit !== null && l.at >= lit.from && l.at <= lit.to
-  return (
-    <div className="relative overflow-x-auto font-mono text-code">
-      <div className="w-max min-w-full py-1">
-        {runs.map((run, k) => (
-          <div key={k}>
-            {k > 0 && (
-              <div data-elided className="flex text-muted select-none">
-                <span className="shrink-0" style={num} />
-                <span className="w-3 shrink-0" />
-                <span>⋯</span>
-              </div>
-            )}
-            {run.map((l) => {
-              const tint = view === 'diff' || l.kind === 'added' ? TINT[l.kind] : ''
-              const text = l.text.slice(cut)
-              const gap = gaps?.get(l.at) ?? 0
-              return (
-                <Fragment key={l.at}>
-                  {gap > 0 && <div data-gap style={{ height: gap }} />}
-                  <div
-                    data-line={l.at}
-                    data-kind={l.kind}
-                    className={`flex ${on(l) ? 'bg-raised' : tint}`}
-                    style={lit !== null && !on(l) ? { opacity: dim } : undefined}
-                  >
-                    <span className="shrink-0 pr-2 text-right text-muted select-none" style={num}>
-                      {view === 'diff' && l.kind === 'removed' ? l.old : l.new}
-                    </span>
-                    <span className={`w-3 shrink-0 text-center select-none ${INK[l.kind]}`}>
-                      {view === 'diff' ? SIGN[l.kind] : ''}
-                    </span>
-                    <span className="pr-3 whitespace-pre text-ink">
-                      {text === '' ? ' ' : coloured(l.text, syntax?.[l.at - 1], cut)}
-                    </span>
-                  </div>
-                </Fragment>
-              )
-            })}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
+  const rows: DiffRow[] = []
+  runs.forEach((run, k) => {
+    if (k > 0) rows.push({ kind: 'elided', key: `run.${k}`, label: <span>⋯</span> })
+    for (const l of run) {
+      const text = l.text.slice(cut)
+      rows.push({
+        kind: l.kind,
+        key: l.at,
+        at: l.at,
+        num: view === 'diff' && l.kind === 'removed' ? l.old : l.new,
+        tint: view === 'diff' || l.kind === 'added',
+        sign: view === 'diff',
+        text: text === '' ? ' ' : coloured(l.text, syntax?.[l.at - 1], cut),
+        lit: on(l),
+        faded: lit !== null && !on(l) ? dim : undefined,
+        gap: gaps?.get(l.at),
+      })
+    }
+  })
+  return <DiffLines rows={rows} digits={digits} />
 }
 
 /** The `code | diff` switch: two mono words, the one showing in ink and underlined. */
