@@ -8,6 +8,8 @@ import type { FlowGraph, FlowShape, SpanRun } from '@tiniestfox/kit/flow/graph'
 import { lightRoute } from '@tiniestfox/kit/flow/graph'
 import { flowGraph, stageBases, stageHops, stepKey } from '../record/flow.ts'
 import { termsOf } from '@tiniestfox/kit/glossary'
+import type { FileDir } from '@tiniestfox/kit/file-tree'
+import { fileTree } from '@tiniestfox/kit/file-tree'
 import { proseOf, usesOf } from '../record/glossary.ts'
 import type {
   Claim,
@@ -1180,55 +1182,6 @@ export interface FilesView {
    */
   readonly complete: boolean
   readonly files: readonly ChangedFile[]
-}
-
-/** A directory of the files page's tree: `tree`'s shape, a lone directory folded into its parent. */
-export interface FileDir<F = ChangedFile> {
-  /** `src/`'s `src`, or `app/controllers` for a folded run; `.` for the root. */
-  readonly name: string
-  readonly dirs: readonly FileDir<F>[]
-  readonly files: readonly { readonly name: string; readonly file: F }[]
-}
-
-/**
- * Files as a tree by directory, directories before files, each by name: the files page's, and
- * each concept's in a guide. A directory
- * that holds one directory and nothing else is folded into it, `app/controllers/`, as
- * `tree` folds it, so a deep path does not cost a line per level.
- */
-export function fileTree<F extends { readonly path: string }>(files: readonly F[]): FileDir<F> {
-  const root: OpenDir<F> = { name: '.', dirs: [], files: [] }
-  for (const file of files) {
-    const parts = file.path.split('/')
-    let dir = root
-    for (const part of parts.slice(0, -1)) {
-      let next = dir.dirs.find((d) => d.name === part)
-      if (next === undefined) {
-        next = { name: part, dirs: [], files: [] }
-        dir.dirs.push(next)
-      }
-      dir = next
-    }
-    dir.files.push({ name: parts.at(-1) ?? file.path, file })
-  }
-  return foldDir(root, true)
-}
-
-interface OpenDir<F> {
-  name: string
-  dirs: OpenDir<F>[]
-  files: { name: string; file: F }[]
-}
-
-const byName = (a: { name: string }, b: { name: string }): number => (a.name < b.name ? -1 : 1)
-
-function foldDir<F>(d: OpenDir<F>, top: boolean): FileDir<F> {
-  const dirs = d.dirs.toSorted(byName).map((x) => foldDir(x, false))
-  const only = dirs[0]
-  if (!top && only !== undefined && dirs.length === 1 && d.files.length === 0) {
-    return { ...only, name: `${d.name}/${only.name}` }
-  }
-  return { name: d.name, dirs, files: d.files.toSorted(byName) }
 }
 
 export interface View {

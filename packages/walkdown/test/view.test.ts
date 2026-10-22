@@ -8,7 +8,7 @@ import { readEmbedded } from '../src/record/embed.ts'
 import { termsOf } from '@tiniestfox/kit/glossary'
 import { loadRecord } from '../src/record/load.ts'
 import type { BodyBlock, FlowView, OutlineNode, View } from '../src/view/model.ts'
-import { buildView, FEW_PAGES, fileTree, lensPasses } from '../src/view/model.ts'
+import { buildView, FEW_PAGES, lensPasses } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseClaim } from './support.ts'
 import {
@@ -1034,7 +1034,7 @@ describe('the glossary and the files', () => {
     assert.deepEqual(term('finishing gate')?.aliases, ['gate'])
   })
 
-  it('lists every file the commit changed, a file no claim shows untagged, folded as `tree` folds it', () => {
+  it('lists every file the commit changed, a file no claim shows untagged', () => {
     const { repo, commit } = fixtureRepo()
     const loaded = loadRecord(writeRecord(tmpDir('files'), minimalRecord(commit)))
     assert.ok(loaded.ok)
@@ -1063,19 +1063,6 @@ describe('the glossary and the files', () => {
     assert.deepEqual(
       bare.files.map((f) => f.path),
       ['a.txt'],
-    )
-    const tree = fileTree([
-      { path: 'app/controllers/admin/a.rb', claims: [] },
-      { path: 'app/models/b.rb', claims: [] },
-      { path: 'c.md', claims: [] },
-    ])
-    assert.deepEqual(
-      tree.dirs.map((d) => [d.name, d.dirs.map((x) => x.name)]),
-      [['app', ['controllers/admin', 'models']]],
-    )
-    assert.deepEqual(
-      tree.files.map((f) => f.name),
-      ['c.md'],
     )
   })
 

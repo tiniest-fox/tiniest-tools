@@ -1,8 +1,9 @@
 /*
  * The shared controls' rules: the tab strip (`tabs.tsx`), the chip strip (`chips.tsx`), the
  * caption bar (`caption.tsx`), the tooltip (`tooltip.tsx`), the code view (`code.tsx`),
- * syntax colour (`syntax.ts`), the field, pill, tag and pseudo mark (`marks.tsx`), and the
- * annotated overlay (`annotated.tsx`). A tool that draws any of them loads this beside
+ * syntax colour (`syntax.ts`), the field, pill, tag and pseudo mark (`marks.tsx`), the
+ * annotated overlay (`annotated.tsx`), the file tree and its frames (`files.tsx`), and diff
+ * lines (`diff-lines.tsx`). A tool that draws any of them loads this beside
  * `base.css`, `fonts.css` and its theme.
  *
  * Values are as stillroom's take-tab rounds drew them (`.atelier/2026-10/stillroom-exhibits/`,
@@ -641,6 +642,31 @@
   display: flex;
   flex-direction: column;
 }
+/* The bar guide: the lines take the room the rows' column leaves, and scroll inside it. */
+.tf-annotated-side[data-annotated='bar'] .tf-annotated-lines {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+.tf-annotated-side[data-annotated='bar'] .tf-annotated-wire {
+  stroke: var(--tf-color-accent);
+  stroke-width: 2;
+  opacity: 0.55;
+}
+.tf-annotated-side[data-annotated='bar'] .tf-annotated-wire[data-tone='risk'] {
+  stroke: var(--tf-color-risk);
+}
+.tf-annotated-side[data-annotated='bar'] .tf-annotated-wire[data-on] {
+  opacity: 1;
+}
+/* A mark: the line a worry is about, picked out on the bar of the row it hangs under. */
+.tf-annotated-mark {
+  fill: none;
+  stroke: var(--tf-color-risk);
+  stroke-width: 3;
+}
+.tf-annotated-side[data-annotated='bar'] .tf-annotated-row {
+  padding-left: 4px;
+}
 /* Scaled to a column narrower than the layout, from its top left. Its content counts for no
    width, or the overlay's full width would hold a flex column open past the room it has and
    it would never scale. */
@@ -681,4 +707,338 @@
 }
 .tf-annotated-item[data-on] .tf-annotated-tag {
   color: var(--tf-color-ink);
+}
+
+/* ── the file tree and its frames ────────────────────────────────────────────── */
+
+/*
+ * A tree of files whose rows open into frames (`files.tsx`), as walkdown's guide drew it
+ * (`.atelier/2026-10/change-guide-claims/`, `change-guide-whole-file/`). Sizes are the
+ * guide's, which was settled in rem on a 16px root; desk width is walkdown's `lg`, 64rem.
+ * A file's reason keeps to `--tf-files-measure`, the tool's measure, unlimited without one.
+ */
+.tf-grow {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+.tf-grow[data-tall] {
+  grid-template-rows: 1fr;
+}
+.tf-grow-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.tf-turn {
+  display: block;
+  color: var(--tf-color-muted);
+  transition: rotate 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.tf-turn[data-open] {
+  rotate: 90deg;
+}
+/* Only where a pointer can hover, or a tap would leave the row lit. */
+@media (hover: hover) {
+  [data-turns]:hover .tf-turn,
+  [data-turns]:hover .tf-frame-close {
+    color: var(--tf-color-ink);
+  }
+  .tf-frame-head:hover {
+    background: var(--tf-color-raised);
+  }
+}
+.tf-frame-close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 12px;
+  height: 20px;
+  color: var(--tf-color-muted);
+}
+.tf-frame-close:not([data-open]) {
+  visibility: hidden;
+}
+.tf-frame {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid transparent;
+  transition: margin 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.tf-frame[data-open='true'] {
+  margin: 8px 0;
+  border-color: var(--tf-color-rule-strong);
+  background: var(--tf-color-ground);
+}
+.tf-frame-head {
+  appearance: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tf-frame-head[aria-expanded='true'] {
+  border-bottom-color: var(--tf-color-rule);
+  background: var(--tf-color-raised);
+}
+.tf-status {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-synthesis-weight: none;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--tf-color-ground);
+}
+.tf-status[data-status='added'] {
+  background: var(--tf-color-added);
+}
+/* `--tf-status-modified` lets a tool whose amber already means a worry draw changed in another
+   palette colour; walkdown keeps the amber. */
+.tf-status[data-status='modified'] {
+  background: var(--tf-status-modified, var(--tf-color-series-amber));
+}
+.tf-status[data-status='deleted'] {
+  background: var(--tf-color-removed);
+}
+.tf-counts {
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.tf-counts-add {
+  color: var(--tf-color-added);
+}
+.tf-counts-del {
+  color: var(--tf-color-removed);
+}
+.tf-file-turn {
+  display: flex;
+  align-items: center;
+  height: 20px;
+}
+.tf-file-main {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+.tf-file-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.tf-file-name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tf-color-ink);
+}
+.tf-file-trail {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+}
+.tf-file-counts[data-narrow] {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.tf-file-counts[data-desk] {
+  display: none;
+  flex-shrink: 0;
+  width: 80px;
+  text-align: right;
+}
+.tf-file-about {
+  display: block;
+  max-width: var(--tf-files-measure, none);
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--tf-color-muted);
+}
+.tf-tree-dir {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tf-color-muted);
+}
+.tf-tree-nest {
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 1px solid var(--tf-color-rule);
+}
+@media (min-width: 64rem) {
+  .tf-frame-head {
+    min-height: 0;
+    padding-block: 6px;
+  }
+  .tf-frame-head[data-wide] {
+    gap: 12px;
+  }
+  .tf-file-counts[data-narrow] {
+    display: none;
+  }
+  .tf-file-counts[data-desk] {
+    display: block;
+  }
+  .tf-tree-dir {
+    min-height: 0;
+    padding-block: 4px;
+  }
+  .tf-tree-nest {
+    padding-left: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-grow,
+  .tf-turn,
+  .tf-frame {
+    transition: none;
+  }
+}
+
+/* ── diff lines ──────────────────────────────────────────────────────────────── */
+
+/*
+ * A diff's rows (`diff-lines.tsx`), as walkdown's code block drew them
+ * (`.atelier/2026-09/code-forms/2026-09-27-final/in-the-box.tsx`); the custom properties
+ * there say what a tool may set. Pinned, the gutter is held at the box's left over the
+ * text scrolling under it, on the row's own tint, as the PR review study drew it.
+ */
+.tf-diff {
+  position: relative;
+  overflow-x: auto;
+  font-family: var(--tf-font-mono);
+  font-size: var(--tf-diff-size, 12.5px);
+  line-height: 20px;
+  color: var(--tf-diff-ink, var(--tf-color-ink));
+}
+.tf-diff-wide {
+  width: max-content;
+  min-width: 100%;
+  padding-block: 4px;
+}
+.tf-diff-row,
+.tf-diff-elided {
+  display: flex;
+}
+.tf-diff-row[data-tint='added'] {
+  background: var(--tf-color-added-bg);
+}
+.tf-diff-row[data-tint='removed'] {
+  background: var(--tf-color-removed-bg);
+}
+.tf-diff-row[data-lit] {
+  background: var(--tf-color-raised);
+}
+.tf-diff-gutter {
+  display: flex;
+  flex-shrink: 0;
+}
+.tf-diff-num {
+  position: relative;
+  flex-shrink: 0;
+  padding-right: 8px;
+  text-align: right;
+  color: var(--tf-color-muted);
+  user-select: none;
+}
+.tf-diff-sign {
+  flex-shrink: 0;
+  width: var(--tf-diff-sign, 12px);
+  text-align: var(--tf-diff-sign-align, center);
+  user-select: none;
+}
+.tf-diff-sign[data-kind='added'] {
+  color: var(--tf-color-added);
+}
+.tf-diff-sign[data-kind='removed'] {
+  color: var(--tf-color-removed);
+}
+.tf-diff-text {
+  padding-right: var(--tf-diff-pad, 12px);
+  white-space: pre;
+}
+.tf-diff-elided {
+  color: var(--tf-color-muted);
+  user-select: none;
+}
+.tf-diff-elided[data-ruled] {
+  margin-block: 4px;
+  border-block: 1px solid var(--tf-color-rule);
+  background: var(--tf-color-ground);
+}
+/* The box's width is the room it is given, never its lines', so `100cqi` is what shows. */
+.tf-diff[data-pinned] {
+  container-type: inline-size;
+}
+.tf-diff[data-pinned] .tf-diff-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--tf-diff-ground, var(--tf-color-ground));
+}
+.tf-diff[data-pinned] [data-tint='added'] .tf-diff-gutter {
+  background-image: linear-gradient(var(--tf-color-added-bg), var(--tf-color-added-bg));
+}
+.tf-diff[data-pinned] [data-tint='removed'] .tf-diff-gutter {
+  background-image: linear-gradient(var(--tf-color-removed-bg), var(--tf-color-removed-bg));
+}
+.tf-diff[data-pinned] [data-lit] .tf-diff-gutter {
+  background: var(--tf-color-raised);
+}
+.tf-diff[data-pinned] .tf-diff-under {
+  position: sticky;
+  left: 0;
+  width: 100cqi;
+}
+/* A gap opened inside a run carries the run's tint, and a dotted line down the gutter where
+   the numbers would be, held at the left as the gutter is. */
+.tf-diff-gap[data-run='added'] {
+  background: var(--tf-color-added-bg);
+}
+.tf-diff-gap[data-run='removed'] {
+  background: var(--tf-color-removed-bg);
+}
+.tf-diff-gap-gutter {
+  position: sticky;
+  left: 0;
+  display: block;
+  height: 100%;
+}
+.tf-diff-gap[data-run] .tf-diff-gap-gutter::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 14px;
+  bottom: 3px;
+  border-left: 1.5px dotted var(--tf-color-faint);
 }

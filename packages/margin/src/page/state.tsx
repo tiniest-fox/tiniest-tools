@@ -1,0 +1,150 @@
+import type { ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import type { Review, Verdict } from '../record/model.ts'
+import { postSubmit, type Posted } from './api.ts'
+import {
+  draftKey,
+  EMPTY,
+  keptJson,
+  parseKept,
+  storeKey,
+  type Kept,
+  type PageDraft,
+} from './drafts.ts'
+
+/*
+ * One review's state: the drafts, the line being written on, the summary and the verdict,
+ * kept in browser storage as they change, and where the submit has got to. A refused submit
+ * keeps everything; a posted one clears storage and leaves a receipt where the form was.
+ */
+
+/** What this browser kept under `key`; nothing where storage is refused. */
+export function loadKept(key: string): Kept {
+  try {
+    return parseKept(window.localStorage.getItem(key))
+  } catch {
+    return EMPTY
+  }
+}
+
+function saveKept(key: string, kept: Kept): void {
+  const json = keptJson(kept)
+  try {
+    if (json === null) window.localStorage.removeItem(key)
+    else window.localStorage.setItem(key, json)
+  } catch {
+    // Storage refused, private browsing or full: the drafts live as long as the page.
+  }
+}
+
+/** The token the server embedded in the page, which a submit must carry. */
+const token = (): string =>
+  document.querySelector('meta[name="margin-token"]')?.getAttribute('content') ?? ''
+
+/** Where the submit is. */
+export type Phase =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'posting' }
+  | { readonly kind: 'failed'; readonly status: number; readonly error: string }
+  | {
+      readonly kind: 'posted'
+      readonly url: string
+      readonly at: Date
+      readonly verdict: Verdict
+      readonly line: number
+      readonly outside: number
+    }
+
+export interface ReviewState {
+  readonly review: Review
+  readonly drafts: readonly PageDraft[]
+  readonly summary: string
+  readonly verdict: Verdict
+  /** The draft key of the line being written on, or null. */
+  readonly editing: string | null
+  readonly phase: Phase
+  readonly edit: (key: string | null) => void
+  readonly save: (d: PageDraft) => void
+  readonly remove: (key: string) => void
+  readonly setSummary: (s: string) => void
+  readonly setVerdict: (v: Verdict) => void
+  /** Whether there is anything GitHub would take. */
+  readonly postable: boolean
+  readonly submit: () => void
+  /** After a post: an empty form for another review of the same pull request. */
+  readonly again: () => void
+}
+
+const Ctx = createContext<ReviewState | null>(null)
+
+export function useReview(): ReviewState {
+  const r = useContext(Ctx)
+  if (r === null) throw new Error('useReview outside its provider')
+  return r
+}
+
+export function ReviewProvider({ review, children }: { review: Review; children: ReactNode }) {
+  const key = storeKey(review)
+  const [kept, setKept] = useState<Kept>(() => loadKept(key))
+  const [editing, setEditing] = useState<string | null>(null)
+  const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
+  // Nothing is written once a review has posted: storage was cleared and stays clear.
+  useEffect(() => {
+    if (phase.kind !== 'posted') saveKept(key, kept)
+  }, [key, kept, phase.kind])
+
+  const verdict: Verdict = review.own ? 'comment' : kept.verdict
+  const postable = kept.drafts.length > 0 || kept.summary.trim() !== '' || verdict === 'approve'
+
+  const submit = useCallback(() => {
+    setPhase({ kind: 'posting' })
+    const drafts = kept.drafts.map(({ path, line, side, body }) => ({ path, line, side, body }))
+    const settle = (got: Posted): void => {
+      if (!got.ok) {
+        setPhase({ kind: 'failed', status: got.status, error: got.error })
+        return
+      }
+      const outside = kept.drafts.filter((d) => d.outside).length
+      setPhase({
+        kind: 'posted',
+        url: got.url,
+        at: new Date(),
+        verdict,
+        line: kept.drafts.length - outside,
+        outside,
+      })
+      saveKept(key, EMPTY)
+      setKept(EMPTY)
+      setEditing(null)
+    }
+    void postSubmit({ drafts, summary: kept.summary, verdict }, token()).then(settle)
+  }, [kept, verdict, key])
+
+  const value = useMemo<ReviewState>(
+    () => ({
+      review,
+      drafts: kept.drafts,
+      summary: kept.summary,
+      verdict,
+      editing,
+      phase,
+      edit: setEditing,
+      save: (d) => {
+        setKept((k) => ({
+          ...k,
+          drafts: [...k.drafts.filter((x) => draftKey(x) !== draftKey(d)), d],
+        }))
+        setEditing(null)
+      },
+      remove: (k) =>
+        setKept((was) => ({ ...was, drafts: was.drafts.filter((x) => draftKey(x) !== k) })),
+      setSummary: (summary) => setKept((k) => ({ ...k, summary })),
+      setVerdict: (v) => setKept((k) => ({ ...k, verdict: v })),
+      postable,
+      submit,
+      again: () => setPhase({ kind: 'idle' }),
+    }),
+    [review, kept, verdict, editing, phase, postable, submit],
+  )
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}

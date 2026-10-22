@@ -209,6 +209,8 @@
 @layer base {
   :root {
     color-scheme: light dark;
+    /* A guide file's reason keeps to the measure, as the page's prose does (`ui/files`). */
+    --tf-files-measure: var(--container-measure);
   }
 
   html {

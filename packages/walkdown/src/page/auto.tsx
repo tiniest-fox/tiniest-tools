@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import type { ChangedFile, FileDir, FilesView, TermView } from '../view/model.ts'
-import { fileTree } from '../view/model.ts'
+import type { FileDir } from '@tiniestfox/kit/file-tree'
+import { fileTree } from '@tiniestfox/kit/file-tree'
+import type { ChangedFile, FilesView, TermView } from '../view/model.ts'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import { MarkdownView } from './markdown.tsx'
 import { CODE } from './rich.tsx'
@@ -140,9 +141,9 @@ function Tags({ file, onOpen }: { file: ChangedFile; onOpen: (claim: string) => 
 }
 
 /** Every row of the tree, depth first, each a pair of grid cells: the name, then its tags. */
-function treeRows(root: FileDir, onOpen: (claim: string) => void): ReactNode[] {
+function treeRows(root: FileDir<ChangedFile>, onOpen: (claim: string) => void): ReactNode[] {
   const rows: ReactNode[] = []
-  const walk = (d: FileDir, trail: readonly boolean[]): void => {
+  const walk = (d: FileDir<ChangedFile>, trail: readonly boolean[]): void => {
     const kids = [
       ...d.dirs.map((dir) => ({ dir, file: null })),
       ...d.files.map((file) => ({ dir: null, file })),
