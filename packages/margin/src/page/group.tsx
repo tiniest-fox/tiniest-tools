@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { fileTree } from '@tiniestfox/kit/file-tree'
 import { FileRow, FileTree } from '@tiniestfox/kit/ui/files'
 import type { Group, Piece } from '../record/model.ts'
+import { AskHere } from './ask.tsx'
 import { PieceCode } from './code.tsx'
 import { concernsIn, draftsIn, elsewhere, named } from './pieces.ts'
 import { Inline, Prose } from './prose.tsx'
@@ -102,12 +103,6 @@ export function GroupPage({ group, numberOf }: { group: Group; numberOf: (id: st
   const at = groups.findIndex((g) => g.id === group.id)
   return (
     <article data-group={group.id}>
-      {/* The record's introduction, once, before the first group it introduces. */}
-      {at === 0 && r.review.text.trim() !== '' && (
-        <div className="mg-intro">
-          <Prose text={r.review.text} />
-        </div>
-      )}
       <header className="mg-group-head">
         <span className="mg-group-num mg-serif" data-other={group.other ? '' : undefined}>
           {group.other ? '·' : at + 1}
@@ -132,6 +127,8 @@ export function GroupPage({ group, numberOf }: { group: Group; numberOf: (id: st
           <Prose text={group.text} />
         )}
       </div>
+      {/* Other has no account of its own to ask about; its lines each still take a question. */}
+      {!group.other && <AskHere key={group.id} where={{ kind: 'group', id: group.id }} />}
       <Files key={group.id} group={group} numberOf={numberOf} />
     </article>
   )

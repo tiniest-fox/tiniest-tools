@@ -272,6 +272,11 @@ body {
   align-items: center;
   font-size: 11.5px;
 }
+.mg-ritem-cover {
+  margin-bottom: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--tf-color-rule);
+}
 .mg-ritem-other {
   margin-top: 8px;
   padding-top: 14px;
@@ -402,12 +407,80 @@ body {
   min-width: 0;
   padding: 32px 36px 48px;
 }
-.mg-intro {
-  max-width: 68ch;
-  margin: 0 0 28px 42px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--tf-color-rule);
+
+/* ── the cover ── */
+
+.mg-cover {
+  max-width: 72ch;
+  margin: 8px 0 0 42px;
+}
+.mg-cover-meta {
+  font: 12px/1.4 var(--tf-font-mono);
   color: var(--tf-color-muted);
+}
+.mg-cover-title {
+  margin: 10px 0 0;
+  font-size: 34px;
+  line-height: 1.15;
+}
+.mg-cover-lede {
+  margin-top: 18px;
+  font-size: 17px;
+  line-height: 1.6;
+}
+.mg-cover-lede p {
+  margin: 0 0 12px;
+}
+.mg-cover-order {
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 1px solid var(--tf-color-rule);
+}
+.mg-cover-order ol {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mg-cover-group {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 4px;
+  text-align: left;
+  font-size: 15px;
+}
+.mg-cover-group:hover {
+  background: var(--tf-color-sunk);
+}
+.mg-cover-n {
+  font-size: 20px;
+  color: var(--tf-color-accent-text);
+}
+.mg-cover-counts {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+.mg-cover-body {
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 1px solid var(--tf-color-rule);
+  font-size: 14px;
+  color: var(--tf-color-muted);
+}
+.mg-cover-body .mg-prose {
+  margin-top: 12px;
+}
+.mg-cover-body h1,
+.mg-cover-body h2,
+.mg-cover-body h3 {
+  margin: 16px 0 6px;
+  font-size: 15px;
+  color: var(--tf-color-ink);
 }
 .mg-group-head {
   display: flex;
@@ -638,6 +711,125 @@ body {
   text-align: center;
 }
 
+/* ── a question for the reviewer's own session ── */
+/* Its colour is the kit's measured blue: green reads as added lines, and accent is a draft's. */
+
+.mg-ask {
+  max-width: min(72ch, calc(100cqi - 72px));
+  margin: 4px 12px 8px 60px;
+  border: 1px solid var(--tf-color-rule);
+  border-radius: 6px;
+  background: var(--tf-color-ground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  font-family: var(--tf-font-body);
+  font-size: var(--tf-text-md);
+  white-space: normal;
+}
+/* A group's or the cover's sits in the text column, not under a line. */
+.mg-ask-wide {
+  max-width: 72ch;
+  margin: 4px 0 20px 42px;
+}
+.mg-cover .mg-ask-wide {
+  margin: 8px 0 28px 0;
+}
+.mg-ask-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--tf-color-rule);
+  font-size: 12px;
+  color: var(--tf-color-muted);
+}
+.mg-ask-head b {
+  font-weight: 600;
+  color: var(--tf-color-measured-text);
+}
+.mg-ask-local {
+  margin-left: auto;
+}
+.mg-ask textarea {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+}
+.mg-ask-refused {
+  padding: 6px 10px;
+  border-top: 1px solid var(--tf-color-rule);
+  font-size: 12px;
+  color: var(--tf-color-muted);
+}
+.mg-ask-prompt {
+  max-height: 260px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-top: 1px solid var(--tf-color-rule);
+  background: var(--tf-color-sunk);
+  font: 12px/1.5 var(--tf-font-mono);
+  white-space: pre-wrap;
+}
+.mg-ask-copied {
+  border-color: var(--tf-color-measured);
+  background: var(--tf-color-measured-wash);
+  color: var(--tf-color-measured-text);
+}
+/* The ? sits beside the + in the gutter, over the number while the line is hovered. */
+.mg-ask-q {
+  position: absolute;
+  top: 1px;
+  right: 6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  background: var(--tf-color-measured);
+  color: var(--tf-color-ground);
+  font: 700 12px/1 var(--tf-font-body);
+  opacity: 0;
+}
+.tf-diff-row:hover .mg-ask-q,
+.mg-ask-q:focus-visible,
+.mg-ask-q[data-on] {
+  opacity: 1;
+}
+.mg-ask-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 18px 42px;
+  padding: 4px 10px;
+  border: 1px dashed var(--tf-color-rule-strong);
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--tf-color-muted);
+}
+.mg-ask-open:hover {
+  border-color: var(--tf-color-measured);
+  color: var(--tf-color-measured-text);
+}
+.mg-cover .mg-ask-open {
+  margin: 4px 0 24px 0;
+}
+.mg-ask-glyph {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--tf-color-measured);
+  color: var(--tf-color-ground);
+  font: 700 10px/1 var(--tf-font-body);
+}
+
 /* ── a stale record ── */
 
 .mg-report {
@@ -799,4 +991,80 @@ body {
   .mg-skel {
     animation: none;
   }
+}
+/* A term the record defines: the rule colour, never amber, which means a concern. */
+.mg-term {
+  cursor: pointer;
+  text-decoration: underline dotted var(--tf-color-rule-strong);
+  text-underline-offset: 4px;
+}
+.mg-term:hover {
+  text-decoration-color: var(--tf-color-accent);
+}
+.mg-termlink {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--tf-font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  color: var(--tf-color-accent-text);
+}
+.mg-cover-glossary {
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 1px solid var(--tf-color-rule);
+}
+.mg-cover-glossary dl {
+  margin: 10px 0 0;
+}
+.mg-gloss {
+  padding: 10px 10px 12px;
+  scroll-margin-top: 16px;
+}
+.mg-gloss + .mg-gloss {
+  border-top: 1px solid var(--tf-color-rule);
+}
+.mg-gloss dt {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.mg-gloss-term {
+  font-weight: 600;
+}
+.mg-gloss-aliases {
+  font-size: 12px;
+}
+.mg-gloss dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.mg-gloss dd p {
+  margin: 0;
+}
+.mg-gloss-uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.mg-gloss-use {
+  display: inline-flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tf-color-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.mg-gloss-use:hover {
+  color: var(--tf-color-ink);
+}
+.mg-gloss-use .mg-cover-n {
+  font-size: 13px;
 }

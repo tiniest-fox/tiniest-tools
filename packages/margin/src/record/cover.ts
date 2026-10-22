@@ -287,3 +287,60 @@ function spans(
   }
   return out.map(formatRange)
 }
+
+/**
+ * Notes in one group whose lines meet, and concerns on the same line: each is a problem at
+ * the later one. Notes sit in one column beside the code, each held level with its first
+ * line and tied to its lines by a bar, so two over the same lines draw as one bar with two
+ * texts and neither says which lines are its own. A concern inside a note is not an overlap:
+ * it hangs under that note by design. Only `check` and `push` ask, so a record pushed before
+ * the rule still draws rather than reading as stale.
+ */
+export function overlaps(record: MarginRecord, code: Code): Problem[] {
+  return record.groups.flatMap((g) => [
+    ...meeting(
+      g.notes,
+      code,
+      'notes on the same lines cannot be told apart; merge them, or give each its own lines',
+    ),
+    ...meeting(g.concerns, code, 'one line carries one concern; merge them'),
+  ])
+}
+
+/** The remarks of one kind in one group that meet an earlier one, each a problem saying `why`. */
+function meeting(remarks: readonly Remark[], code: Code, why: string): Problem[] {
+  const problems: Problem[] = []
+  const seen: { remark: Remark; from: number; to: number }[] = []
+  for (const remark of remarks) {
+    const file = code.files.get(remark.path)
+    const span = file === undefined ? null : spanOf(file, remark.range)
+    if (span === null) continue
+    const met = seen.find(
+      (s) => s.remark.path === remark.path && s.from <= span.to && span.from <= s.to,
+    )
+    if (met === undefined) seen.push({ remark, ...span })
+    else
+      problems.push(
+        error(
+          remark.at,
+          `${formatRange(remark.range)} of ${remark.path} meets ${met.remark.at.path} (${formatRange(met.remark.range)}): ${why}`,
+        ),
+      )
+  }
+  return problems
+}
+
+/**
+ * The first and last of the file's rows a range names exactly: head lines by their number,
+ * or removed lines by theirs. Not `select`'s rows, which keep the removed lines just outside
+ * a range beside it, so `1-5` and `6-9` would meet on the lines removed between them.
+ */
+function spanOf(file: FileCode, range: Range): { from: number; to: number } | null {
+  const rows = file.rows.flatMap((r, i) => {
+    const n = range.side === 'new' ? r.new : r.sign === '-' ? r.old : null
+    return n !== null && n >= range.from && n <= range.to ? [i] : []
+  })
+  const from = rows.at(0)
+  const to = rows.at(-1)
+  return from === undefined || to === undefined ? null : { from, to }
+}

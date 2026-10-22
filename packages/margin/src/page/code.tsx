@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Annotated, type DrawLines } from '@tiniestfox/kit/ui/annotated'
 import { Coloured } from '@tiniestfox/kit/ui/code'
 import { DiffLines, type DiffRow } from '@tiniestfox/kit/ui/diff-lines'
+import { AskBox, AskMark, isAsking } from './ask.tsx'
 import type { Draft, GapRow, Group, LineRow, Piece } from '../record/model.ts'
 import { draftKey, type PageDraft } from './drafts.ts'
 import { anchorOf, notesOf, type PieceNote } from './pieces.ts'
@@ -16,7 +17,7 @@ import { useReview } from './state.tsx'
  * with its first line, the code opening a gap where earlier notes would push one down. A
  * concern inside a note's range hangs under that note and thickens its bar at the line; one
  * outside every note is a row of its own, amber, and its line carries a dot in the gutter.
- * A + in the gutter opens a draft under any line.
+ * A + in the gutter opens a draft under any line, and a ? beside it a question.
  */
 
 type Anchor = Pick<Draft, 'path' | 'line' | 'side'>
@@ -159,6 +160,45 @@ function gapLabel(row: GapRow, numberOf: (id: string) => string): string {
   return `${lines} · changes here are in ${parts.join(' and ')}`
 }
 
+/** A line as a question names it. */
+const lineWhere = (anchor: Anchor) =>
+  ({
+    kind: 'line',
+    path: anchor.path,
+    side: anchor.side,
+    from: anchor.line,
+    to: anchor.line,
+  }) as const
+
+/** What opens under a line: its editor or its draft, and a question below either. */
+function Under({
+  anchor,
+  outside,
+  draft,
+  where,
+}: {
+  anchor: Anchor
+  outside: boolean
+  draft: PageDraft | undefined
+  where: ReturnType<typeof lineWhere>
+}) {
+  const r = useReview()
+  const written =
+    r.editing === draftKey(anchor) ? (
+      <Editor anchor={anchor} outside={outside} />
+    ) : draft !== undefined ? (
+      <DraftCard draft={draft} />
+    ) : null
+  // A question opens under the line's draft rather than in its place: the draft is still there.
+  const asked = isAsking(r.asking, where) ? <AskBox where={where} wide={false} /> : null
+  return (
+    <>
+      {written}
+      {asked}
+    </>
+  )
+}
+
 export function PieceCode({
   group,
   piece,
@@ -182,13 +222,13 @@ export function PieceCode({
     const anchor = anchorOf(piece.path, row)
     const key = draftKey(anchor)
     const lit = p.lit !== null && i >= p.lit.from && i <= p.lit.to
+    const where = lineWhere(anchor)
     const draft = drafts.get(key)
-    const under =
-      r.editing === key ? (
-        <Editor anchor={anchor} outside={!row.inDiff} />
-      ) : draft !== undefined ? (
-        <DraftCard draft={draft} />
-      ) : undefined
+    // The kit draws a box for any `under` given, so a line with nothing open gives none.
+    const opened = r.editing === key || draft !== undefined || isAsking(r.asking, where)
+    const under = opened ? (
+      <Under anchor={anchor} outside={!row.inDiff} draft={draft} where={where} />
+    ) : undefined
     return {
       kind: KIND[row.sign],
       key: i,
@@ -211,6 +251,7 @@ export function PieceCode({
           >
             +
           </button>
+          <AskMark where={where} />
         </>
       ),
       under,

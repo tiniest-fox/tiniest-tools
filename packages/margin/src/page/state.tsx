@@ -11,6 +11,7 @@ import {
   type Kept,
   type PageDraft,
 } from './drafts.ts'
+import type { Where } from './prompt.ts'
 
 /*
  * One review's state: the drafts, the line being written on, the summary and the verdict,
@@ -63,6 +64,11 @@ export interface ReviewState {
   /** The draft key of the line being written on, or null. */
   readonly editing: string | null
   readonly phase: Phase
+  /** Where the open question is about, or null. A question is never kept: closing it drops it. */
+  readonly asking: Where | null
+  /** Opens a question's box, or closes it with null; it closes the line being written on. */
+  readonly ask: (w: Where | null) => void
+  /** Opens a draft's editor, or closes it with null; it closes any open question. */
   readonly edit: (key: string | null) => void
   readonly save: (d: PageDraft) => void
   readonly remove: (key: string) => void
@@ -87,6 +93,7 @@ export function ReviewProvider({ review, children }: { review: Review; children:
   const key = storeKey(review)
   const [kept, setKept] = useState<Kept>(() => loadKept(key))
   const [editing, setEditing] = useState<string | null>(null)
+  const [asking, setAsking] = useState<Where | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   // Nothing is written once a review has posted: storage was cleared and stays clear.
   useEffect(() => {
@@ -128,7 +135,16 @@ export function ReviewProvider({ review, children }: { review: Review; children:
       verdict,
       editing,
       phase,
-      edit: setEditing,
+      asking,
+      // One box under the lines at a time: a question and a draft are different acts.
+      ask: (w) => {
+        setAsking(w)
+        if (w !== null) setEditing(null)
+      },
+      edit: (k) => {
+        setEditing(k)
+        if (k !== null) setAsking(null)
+      },
       save: (d) => {
         setKept((k) => ({
           ...k,
@@ -144,7 +160,7 @@ export function ReviewProvider({ review, children }: { review: Review; children:
       submit,
       again: () => setPhase({ kind: 'idle' }),
     }),
-    [review, kept, verdict, editing, phase, postable, submit],
+    [review, kept, verdict, editing, asking, phase, postable, submit],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

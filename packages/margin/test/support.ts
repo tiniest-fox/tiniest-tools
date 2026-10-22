@@ -158,6 +158,7 @@ export const REVIEW: Review = {
   pr: {
     number: 7,
     title: 'Change the app',
+    body: 'What the author wrote.',
     url: 'https://github.com/o/r/pull/7',
     author: 'author',
     baseBranch: 'main',
@@ -165,6 +166,7 @@ export const REVIEW: Review = {
     head: 'h'.repeat(40),
     base: 'b'.repeat(40),
   },
+  remote: 'origin',
   viewer: 'reviewer',
   own: false,
   record: { commit: 'c'.repeat(40), head: 'h'.repeat(40) },
@@ -172,4 +174,5 @@ export const REVIEW: Review = {
   title: 'Change the app',
   text: '',
   groups: [],
+  glossary: [],
 }

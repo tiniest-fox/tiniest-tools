@@ -37,6 +37,7 @@ export function ghIn(repo: string): Gh {
 const PrView = z.object({
   number: z.number().int(),
   title: z.string(),
+  body: z.string(),
   url: z.string(),
   author: z.object({ login: z.string() }),
   baseRefName: z.string(),
@@ -46,7 +47,7 @@ const PrView = z.object({
 })
 export type PrView = z.infer<typeof PrView>
 
-const FIELDS = 'number,title,url,author,baseRefName,headRefName,headRefOid,isCrossRepository'
+const FIELDS = 'number,title,body,url,author,baseRefName,headRefName,headRefOid,isCrossRepository'
 
 /** A pull request by number, or the one for the branch checked out when `pr` is undefined. */
 export async function prView(gh: Gh, pr: number | undefined): Promise<PrView> {
