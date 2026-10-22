@@ -21,7 +21,10 @@ group shows are gathered under Other.
   its definition wherever the record's prose uses it. Comments are drafted on any line, kept in
   the browser until they are sent, and submitted from the foot of the rail as one GitHub
   review — line comments, a summary, and approve or request changes — through the reviewer's own `gh`. On the reviewer's own pull
-  request it posts comments only. `review` serves on the same port from one run to the
+  request it posts comments only. A question about a line, a group or the whole pull
+  request is copied as a prompt for the reviewer's own Claude session, which checks the
+  record against the code at the head; a question is never kept, posted or sent anywhere
+  but the clipboard. `review` serves on the same port from one run to the
   next, so drafts left in the browser are there when the same review is opened again.
 
 A record stays valid at a new head while every range it names reads as it did and no new

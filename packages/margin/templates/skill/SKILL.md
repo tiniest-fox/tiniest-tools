@@ -1,6 +1,6 @@
 ---
 name: margin
-description: Write a margin record for a pull request — the change explained by concept, with a reason for each file, notes beside the lines they are about and concerns marked on lines — and push it beside the PR so a reviewer reads the review that way instead of file by file. Use when asked to prepare a pull request for review, to explain a PR to its reviewers, or to write or update its margin record.
+description: Write a margin record for a pull request — the change explained by concept, with a reason for each file, notes beside the lines they are about and concerns marked on lines — and push it beside the PR so a reviewer reads the review that way instead of file by file. Use when asked to prepare a pull request for review, to explain a PR to its reviewers, or to write or update its margin record, or to answer a question a reviewer copied from margin's review page.
 ---
 
 # margin
@@ -10,7 +10,8 @@ write a **record**: the change cut into **groups**, one per concept, each showin
 that serves it with a reason for each file, **notes** beside the lines they are about, and
 **concerns** on lines you think a reviewer should look hard at. `margin push` publishes it
 on a hidden ref beside the pull request. The reviewer runs `margin review <pr>`, reads the
-groups, comments on lines and submits a GitHub review.
+groups, comments on lines and submits a GitHub review, and may ask its own session a question
+about a line, a group or the whole pull request.
 
 You write the record. You never write review comments: a concern is a mark for the reviewer
 to judge, not a comment posted in anyone's name.
@@ -145,3 +146,17 @@ jargon, a word used in a narrower sense than usual. Leave the file out when ther
 - Write notes about what the code cannot say: why this and not the obvious alternative, what
   breaks if it changes, what the other case does. Never narrate what the lines already say.
 - Mark a concern only where you would want a reviewer's eyes. Each one costs attention.
+
+## A reviewer's question
+
+The review page copies a reviewer's question as a prompt: the pull request, its head commit,
+where the question is about, and `margin review <n> --json` for the record. If you receive
+one, you are the reviewer's agent, not the author's.
+
+- **The record is the author's claim; the code at the head is the evidence.** Read the code
+  with `git show <head>:<path>` and answer from it. Where the record and the code disagree,
+  say so; never repeat the record as the answer.
+- **A question about a group or the whole pull request reaches past the diff**: read the
+  history and the code around the change, because the answer is often in why it got there.
+- **Do not write a review comment.** The reviewer drafts one by hand on the page if the
+  answer finds a problem.
