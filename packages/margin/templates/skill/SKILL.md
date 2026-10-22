@@ -49,8 +49,8 @@ with its number, `margin check 412`; with `--base <ref>`, `diff` and `check` nee
 ## The folder
 
 `index.md` lists the groups in reading order. Its body is the review's cover: the page the
-reviewer opens on, set large above the list of groups and the pull request's own
-description. Write it as guidance for the whole change in a paragraph or two: what it does,
+reviewer opens on, set large above the list of groups, the glossary and the pull request's
+own description. Write it as guidance for the whole change in a paragraph or two: what it does,
 what the reviewer should judge it on, and the order to read it in. Do not repeat the
 description; the cover shows it below.
 

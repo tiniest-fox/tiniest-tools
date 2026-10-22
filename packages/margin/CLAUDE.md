@@ -23,7 +23,7 @@ them from there, so a checkout runs `pnpm bundle` before its first `review`.
 | directory | what it holds | imports |
 |---|---|---|
 | `src/cli/` | one file per command, and how the author's commands find the pull request, its base and the record folder (`target.ts`); the only place that prints | everything below |
-| `src/record/` | the format (`format.ts`: the schemas and the range syntax), what the loader assembles and what the page is sent (`model.ts`, values only, because the page imports it), the loader, a file as the review reads it (`code.ts`), and coverage, which lays a record over the code, gathers Other and finds notes or concerns that overlap (`cover.ts`) | the kit |
+| `src/record/` | the format (`format.ts`: the schemas and the range syntax), what the loader assembles and what the page is sent (`model.ts`, values only, because the page imports it), the loader, a file as the review reads it (`code.ts`), coverage, which lays a record over the code, gathers Other and finds notes or concerns that overlap (`cover.ts`), and which prose uses each glossary term (`glossary.ts`) | the kit |
 | `src/ref/` | everything that talks to git or GitHub: the code read out of git with its syntax (`code.ts`), where the author's folder lives, the record's push and fetch on `refs/margin/<n>`, the staleness test, and `gh` | `record/` |
 | `src/serve/` | the review `review` builds and the steps it reports while it does (`opening.ts`), the server and its one write, and how drafts become one GitHub review (`submit.ts`) | `record/`, `ref/` |
 | `src/page/` | the reviewer's page: the steps while the review is built, the cover it opens on, the rail of groups with the submit at its foot, one group's tree of files, a piece's code with the agent's notes beside it, the stale report, and the drafts kept in browser storage; what it works out without a browser (`pieces.ts`, `drafts.ts`) is plain `.ts` and tested; `config.ts` is margin's `ToolConfig` and `tokens.css` is generated from it (`pnpm tokens`); checked by `tsconfig.page.json` | `record/model.ts`, the kit's `ui/` and `file-tree` |
@@ -49,6 +49,12 @@ GET. A test holds each refusal.
 then builds the review, so the page polls `/progress.json` for the steps and reads
 `/review.json` once it is built. A review that cannot be built is shown on the page as well
 as in the terminal.
+
+**`check` and the page mark the same prose.** `record/glossary.ts` decides which of the
+record's text a term counts in, and `page/terms.tsx` draws the marks; a term `check` calls
+unused must be one the page leaves unmarked. A change to what the page marks — a new place
+prose is drawn, or a kind of markdown skipped — changes `termsInMarkdown` and `usesOf` with
+it, and a test holds the case.
 
 **The design is the PR review round's** (`.atelier/2026-10/pr-review-page/2026-10-22-final/`):
 `group-rail-v2.tsx` for the page, and a file beside it for each state picked after it —

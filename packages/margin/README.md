@@ -9,15 +9,16 @@ file, the agent's notes beside the lines they are about, and concerns marked on 
 agent thinks a reviewer should look hard at. Every changed line is reachable: the lines no
 group shows are gathered under Other.
 
-- **The author's agent** writes a record, a folder of markdown files under
-  `.git/margin/<branch>/`, checks it against the pull request's diff with `margin check`, and
+- **The author's agent** writes a record, a folder of markdown files and an optional
+  glossary under `.git/margin/<branch>/`, checks it against the pull request's diff with `margin check`, and
   publishes it with `margin push`, which stores it on `refs/margin/<pr>` in the pull
   request's own repository.
 - **The reviewer** runs `margin review <pr>` in a clone of the repository. margin fetches the
   record and the pull request's head, checks the record still describes that head, and
   opens the review in a browser on its cover — the record's introduction, its groups in
-  reading order and the pull request's own description — then a rail of the record's
-  groups, Other last, beside one group at a time. Comments are drafted on any line, kept in
+  reading order, its glossary and the pull request's own description — then a rail of the
+  record's groups, Other last, beside one group at a time. A term the glossary defines shows
+  its definition wherever the record's prose uses it. Comments are drafted on any line, kept in
   the browser until they are sent, and submitted from the foot of the rail as one GitHub
   review — line comments, a summary, and approve or request changes — through the reviewer's own `gh`. On the reviewer's own pull
   request it posts comments only. `review` serves on the same port from one run to the
