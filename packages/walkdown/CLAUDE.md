@@ -27,9 +27,9 @@ there, so a checkout runs `pnpm bundle` before its first `build`.
 |---|---|---|
 | `src/cli/` | one file per command; the only place that prints | everything below |
 | `src/record/` | the schema with its field descriptions (the headers an author writes, and the tree they assemble into), the loader that reads a record folder with the source map that gives each problem a file and a line, the two checks (`structural`, `coverage`), what `check` holds a guide to (`guide.ts`), a flow's graph (`flow.ts`: the record's flow handed to the kit's flow graph, and what a payload's stages take from it), the glossary's prose (`glossary.ts`: where the record's prose uses its terms, through the kit's matcher), and the payload a built page embeds. What the page needs as a value lives in `vocabulary.ts`, not the schema, so zod stays out of the page | `git/` |
-| `src/git/` | the one pinned `git diff` call over `base..head`, the hunk parser, the read of a source reference's file at `head`, and hunk-id resolution | nothing |
+| `src/git/` | `base..head`'s hunks, read through the kit's pinned `git diff` and hunk parser (`@tiniestfox/kit/diff`, `@tiniestfox/kit/hunk`), the read of a source reference's file at `head`, and hunk-id resolution | the kit |
 | `src/view/` | the view model (record → pages → rows, with each flow's reading order), its text rendering, and what `whitespace: shown` draws (`whitespace.ts`: glyphs, byte counts, the character diff) | `record/`, `git/` |
-| `src/page/` | the page's Tailwind theme, mapped onto the kit's `--tf-*` tokens, which `config.ts` sets and `tokens.css` holds, generated (`pnpm tokens`), its React components (the claim page, its rows, figures and flows, term marks and cards (`terms.tsx`), the glossary and files pages (`auto.tsx`), the guide and the frames its rows open (`guide.tsx`)), the map's geometry (`map.ts`: what a station holds and how big that makes it, laid out by the kit's flow base, which also draws the wires), `live.tsx`, which draws a page again as `serve` rebuilds it, with the check strip (`check.tsx`), the index `serve` draws over a folder of records (`records.tsx`), and `main.tsx`, the entry a built page runs; checked by `tsconfig.page.json` | `view/`, `record/` |
+| `src/page/` | the page's Tailwind theme, mapped onto the kit's `--tf-*` tokens, which `config.ts` sets and `tokens.css` holds, generated (`pnpm tokens`), its React components (the claim page, its rows, figures and flows, term marks and cards (`terms.tsx`), the glossary and files pages (`auto.tsx`), the guide and the frames its rows open (`guide.tsx`, on the kit's file tree, frames and diff lines)), the map's geometry (`map.ts`: what a station holds and how big that makes it, laid out by the kit's flow base, which also draws the wires), `live.tsx`, which draws a page again as `serve` rebuilds it, with the check strip (`check.tsx`), the index `serve` draws over a folder of records (`records.tsx`), and `main.tsx`, the entry a built page runs; checked by `tsconfig.page.json` | `view/`, `record/` |
 | `src/html/` | a built page: the bundled assets, the hunks a record names, its sketches and the code fences in its prose, with their syntax colour (`syntax.ts`, through the kit's shiki highlighter, run at build so the page ships no grammar), its images as data URLs, and the HTML with its JSON payload | `record/`, `git/`, `lib/` |
 | `src/serve/` | `walkdown serve`: the local server over a record folder, its watcher, and the events that carry each rebuild to the open page (`live.ts`), and the index over a folder of records, each served live under its path (`index.ts`). What a rebuild is comes in as an argument, `build`'s own preparation | `html/`, `record/` |
 | `src/reference/` | the component reference, generated from the schema, and `FORMAT.md` (`pnpm guide`): the same fields under two annotated example record folders (`src/reference/example/`, then `fixtures/guide/`) | `record/` |
@@ -43,9 +43,10 @@ there, so a checkout runs `pnpm bundle` before its first `build`.
 **Every field of the schema has a description, and the reference is generated from them.**
 A test fails when one is missing. Write a description for the agent authoring a record.
 
-**The `git diff` flags in `src/git/hunks.ts` are pinned on purpose.** A hunk id is
-`path#n`, so anything that moves a hunk boundary changes every id after it in that file.
-Add a flag when git grows a default that moves one; never remove one.
+**The `git diff` flags in the kit's `src/diff.ts` are pinned on purpose.** A hunk id is
+`path#n`, so anything that moves a hunk boundary changes every id after it in that file,
+and margin anchors review comments to the same diff. Add a flag when git grows a default
+that moves one; never remove one.
 
 **The view model is the contract between `read` and the renderer.** The crit reads
 `read`'s text to test the page, so a level `read` shows has to be a level the page has.

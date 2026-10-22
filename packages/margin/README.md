@@ -18,7 +18,9 @@ group shows are gathered under Other.
   opens the review in a browser: a rail of the record's groups, Other last, beside one group
   at a time. Comments are drafted on any line, kept in the browser until they are sent, and
   submitted from the foot of the rail as one GitHub review — line comments, a summary, and
-  approve or request changes — through the reviewer's own `gh`.
+  approve or request changes — through the reviewer's own `gh`. On the reviewer's own pull
+  request it posts comments only. `review` serves on the same port from one run to the
+  next, so drafts left in the browser are there when the same review is opened again.
 
 A record stays valid at a new head while every range it names reads as it did and no new
 hunk appears; otherwise margin reports it stale, and the author's agent writes it again.
