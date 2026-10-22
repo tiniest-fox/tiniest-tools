@@ -643,19 +643,19 @@
   flex-direction: column;
 }
 /* The bar guide: the lines take the room the rows' column leaves, and scroll inside it. */
-.tf-annotated-side[data-guide='bar'] .tf-annotated-lines {
+.tf-annotated-side[data-annotated='bar'] .tf-annotated-lines {
   flex: 1 1 0%;
   min-width: 0;
 }
-.tf-annotated-side[data-guide='bar'] .tf-annotated-wire {
+.tf-annotated-side[data-annotated='bar'] .tf-annotated-wire {
   stroke: var(--tf-color-accent);
   stroke-width: 2;
   opacity: 0.55;
 }
-.tf-annotated-side[data-guide='bar'] .tf-annotated-wire[data-tone='risk'] {
+.tf-annotated-side[data-annotated='bar'] .tf-annotated-wire[data-tone='risk'] {
   stroke: var(--tf-color-risk);
 }
-.tf-annotated-side[data-guide='bar'] .tf-annotated-wire[data-on] {
+.tf-annotated-side[data-annotated='bar'] .tf-annotated-wire[data-on] {
   opacity: 1;
 }
 /* A mark: the line a worry is about, picked out on the bar of the row it hangs under. */
@@ -664,7 +664,7 @@
   stroke: var(--tf-color-risk);
   stroke-width: 3;
 }
-.tf-annotated-side[data-guide='bar'] .tf-annotated-row {
+.tf-annotated-side[data-annotated='bar'] .tf-annotated-row {
   padding-left: 4px;
 }
 /* Scaled to a column narrower than the layout, from its top left. Its content counts for no

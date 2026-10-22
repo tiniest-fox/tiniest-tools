@@ -360,8 +360,9 @@ function SideBySide<N extends Note>({
   return (
     <div
       ref={box}
-      data-annotated
-      data-guide={guide}
+      // The guide rides on `data-annotated`, never an attribute of its own: walkdown's
+      // `[data-guide]` is its guide section, and an overlay inside one must not read as another.
+      data-annotated={guide}
       className="tf-annotated-side"
       style={{ minHeight: Math.max(foot, 0) }}
     >
