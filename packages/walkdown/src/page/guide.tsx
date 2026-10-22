@@ -1,15 +1,21 @@
 import type { ReactNode } from 'react'
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useState } from 'react'
+import type { FileDir } from '@tiniestfox/kit/file-tree'
+import type { DiffRow } from '@tiniestfox/kit/ui/diff-lines'
+import { DiffLines } from '@tiniestfox/kit/ui/diff-lines'
 import { Icon } from '@tiniestfox/kit/ui/icons'
-import type {
-  FileDir,
-  GuideConcept,
-  GuideFile,
-  GuideIdea,
-  GuideRow,
-  GuideView,
-  HunkLine,
-} from '../view/model.ts'
+import {
+  Close,
+  Counts,
+  FileRow as Row,
+  FileTree,
+  Frame,
+  FrameHead,
+  Grow,
+  StatusMark,
+  Turn,
+} from '@tiniestfox/kit/ui/files'
+import type { GuideConcept, GuideFile, GuideIdea, GuideRow, GuideView } from '../view/model.ts'
 import {
   fileFoot,
   guideWords,
@@ -32,7 +38,8 @@ import { coloured } from './syntax.tsx'
  * in `change-guide-header`, `change-guide-page-row` and `change-guide-whole-file`): under
  * the top page's flow, the claims about the whole change, then two tabs. The first holds the
  * concepts, each a numbered header that sticks over its claims and a directory tree of its
- * files; the second lists every claim by kind.
+ * files; the second lists every claim by kind. The tree, its rows and the frames they open
+ * are the kit's (`@tiniestfox/kit/ui/files`), which margin draws too.
  *
  * At rest it shows no code and no long prose. A claim or a file opens in place: its own row
  * becomes the head of a frame that grows under it, and a click on that row closes it again.
@@ -45,35 +52,6 @@ import { coloured } from './syntax.tsx'
 type Open = `claim:${string}` | `file:${string}`
 
 type Tab = 'tree' | 'ideas'
-
-/**
- * What opens under a row, growing from nothing to its height and back, so it reads as the
- * row's own. It stays mounted until it has closed, or there would be nothing to shrink.
- */
-function Grow({ open, children }: { open: boolean; children: ReactNode }) {
-  const [mounted, setMounted] = useState(open)
-  const [tall, setTall] = useState(false)
-  useEffect(() => {
-    if (open) {
-      setMounted(true)
-      // Two frames: one to lay it out at no height, one to start the transition from there.
-      const id = requestAnimationFrame(() => requestAnimationFrame(() => setTall(true)))
-      return () => cancelAnimationFrame(id)
-    }
-    setTall(false)
-    const id = setTimeout(() => setMounted(false), 220)
-    return () => clearTimeout(id)
-  }, [open])
-  if (!mounted) return null
-  return (
-    <div
-      className="grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none"
-      style={{ gridTemplateRows: tall ? '1fr' : '0fr' }}
-    >
-      <div className="min-h-0 overflow-hidden">{children}</div>
-    </div>
-  )
-}
 
 /**
  * Keeps a row where it is in the window while what was open above it closes: with one thing
@@ -104,36 +82,6 @@ function KindMark({ row }: { row: GuideRow['row'] }) {
     </span>
   )
 }
-
-/** The chevron that leads a row which opens in place: right at rest, down while open. */
-function Turn({ open, size = 12 }: { open: boolean; size?: number }) {
-  return (
-    <span
-      className={`block text-muted transition-transform duration-200 group-hover:text-ink motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
-    >
-      <Icon name="chevron" size={size} />
-    </span>
-  )
-}
-
-/** At the right of an open row: the same click closes it, and this says so. */
-function Close({ open }: { open: boolean }) {
-  return (
-    <span
-      data-collapse
-      className={`flex h-5 w-3 shrink-0 items-center text-muted group-hover:text-ink ${open ? '' : 'invisible'}`}
-    >
-      <Icon name="close" size={12} />
-    </span>
-  )
-}
-
-/** The frame a row grows when it opens: a hairline box whose head is the row itself. */
-const frame = (open: boolean): string =>
-  `min-w-0 border transition-[margin] duration-200 motion-reduce:transition-none ${open ? 'my-2 border-rule-strong bg-ground' : 'my-0 border-transparent'}`
-
-const head = (open: boolean): string =>
-  `group flex min-h-11 w-full cursor-pointer items-start gap-2 border-b px-2 py-2 text-left lg:min-h-0 lg:py-1.5 ${open ? 'border-rule bg-raised' : 'border-transparent hover:bg-raised'}`
 
 /** What every row of the guide is handed: what is open, and the ways to change it. */
 interface Reading {
@@ -193,26 +141,13 @@ function IdeaRow({ g, r, tag }: { g: GuideRow; r: Reading; tag?: ReactNode }) {
     )
   }
   return (
-    <div
-      data-guide-row={row.id}
-      data-at={row.id}
-      data-open={open}
-      data-hold={key}
-      className={frame(open)}
-    >
+    <Frame open={open} data={{ 'guide-row': row.id, at: row.id, hold: key }}>
       {/* A tag is a link, so the row is a div that acts as a button, not a button holding one. */}
-      <div
-        role="button"
-        tabIndex={0}
-        aria-expanded={open}
-        data-guide-opens="claim"
-        onClick={() => r.toggle(key)}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
-          e.preventDefault()
-          r.toggle(key)
-        }}
-        className={head(open)}
+      <FrameHead
+        open={open}
+        onToggle={() => r.toggle(key)}
+        nested
+        data={{ 'guide-opens': 'claim' }}
       >
         <span className="flex h-5 w-3 shrink-0 items-center justify-center">
           <Turn open={open} />
@@ -220,7 +155,7 @@ function IdeaRow({ g, r, tag }: { g: GuideRow; r: Reading; tag?: ReactNode }) {
         <KindMark row={row} />
         {text}
         <Close open={open} />
-      </div>
+      </FrameHead>
       <Grow open={open}>
         <div data-frame className="px-2 pt-2 pb-4">
           {row.line !== null && (
@@ -236,7 +171,7 @@ function IdeaRow({ g, r, tag }: { g: GuideRow; r: Reading; tag?: ReactNode }) {
           </div>
         </div>
       </Grow>
-    </div>
+    </Frame>
   )
 }
 
@@ -264,45 +199,6 @@ function IdeaList({
   )
 }
 
-const FILL = { added: 'bg-added', modified: 'bg-series-amber', deleted: 'bg-removed' } as const
-const GLYPH = { added: '+', modified: '•', deleted: '−' } as const
-
-/** What the diff did to a file, before its name: by colour and by shape, so neither carries it alone. */
-function StatusMark({ status }: { status: keyof typeof FILL }) {
-  return (
-    <span
-      data-status={status}
-      title={STATUS_WORD[status]}
-      className={`flex size-3.5 shrink-0 items-center justify-center self-center font-mono text-tag leading-none font-medium text-ground ${FILL[status]}`}
-    >
-      {GLYPH[status]}
-    </span>
-  )
-}
-
-/** `+12 −3`, in the diff's colours; a side with nothing is left out. */
-function Counts({ counts }: { counts: { readonly added: number; readonly removed: number } }) {
-  return (
-    <span className="font-mono text-tag whitespace-nowrap">
-      {counts.added > 0 && <span className="text-added">+{counts.added}</span>}
-      {counts.added > 0 && counts.removed > 0 && ' '}
-      {counts.removed > 0 && <span className="text-removed">−{counts.removed}</span>}
-    </span>
-  )
-}
-
-const GROUND: Readonly<Record<HunkLine['kind'], string>> = {
-  context: '',
-  added: 'bg-added-bg',
-  removed: 'bg-removed-bg',
-}
-const INK: Readonly<Record<HunkLine['kind'], string>> = {
-  context: 'text-muted',
-  added: 'text-added',
-  removed: 'text-removed',
-}
-const SIGN: Readonly<Record<HunkLine['kind'], string>> = { context: '', added: '+', removed: '−' }
-
 /**
  * An opened file: its chosen runs in the file's order, a row saying how many lines were left
  * out wherever some were, and a foot saying how much of the file that is. A change's lines
@@ -316,7 +212,32 @@ function FileCode({ file, diff }: { file: GuideFile; diff: boolean }) {
     1,
     ...parts.flatMap((p) => p.lines.map((l) => String(l.new ?? l.old ?? 0).length)),
   )
-  const num = { width: `calc(${digits}ch + 1rem)` }
+  const rows: DiffRow[] = []
+  parts.forEach((part, i) => {
+    if (part.gap !== null) {
+      rows.push({
+        kind: 'elided',
+        key: `gap.${i}`,
+        mark: '⋯',
+        ruled: true,
+        label: (
+          <span className="pr-4 text-where whitespace-pre">
+            {part.gap.toLocaleString('en-US')} {part.gap === 1 ? 'line' : 'lines'}
+          </span>
+        ),
+      })
+    }
+    for (const l of part.lines) {
+      rows.push({
+        kind: l.kind,
+        key: `${i}.${l.at}`,
+        num: l.new ?? l.old,
+        tint: true,
+        sign: true,
+        text: l.text === '' ? ' ' : coloured(l.text, syntax[part.hunk]?.[l.at - 1], 0),
+      })
+    }
+  })
   const foot = fileFoot(file, diff)
   return (
     <div data-figure="file" data-code={file.path} className="min-w-0 pb-3">
@@ -326,40 +247,10 @@ function FileCode({ file, diff }: { file: GuideFile; diff: boolean }) {
             {file.refs.length === 0 ? file.path : file.refs.join(', ')}
           </div>
         ) : (
-          <div className="overflow-x-auto py-1">
-            <div className="w-max min-w-full font-mono text-code text-code-ink">
-              {parts.map((part, i) => (
-                <div key={i}>
-                  {part.gap !== null && (
-                    <div
-                      data-elided
-                      className="my-1 flex border-y border-rule bg-ground text-muted select-none"
-                    >
-                      <span className="shrink-0 pr-2 text-right" style={num}>
-                        ⋯
-                      </span>
-                      <span className="w-4 shrink-0" />
-                      <span className="pr-4 text-where whitespace-pre">
-                        {part.gap.toLocaleString('en-US')} {part.gap === 1 ? 'line' : 'lines'}
-                      </span>
-                    </div>
-                  )}
-                  {part.lines.map((l) => (
-                    <div key={l.at} data-kind={l.kind} className={`flex ${GROUND[l.kind]}`}>
-                      <span className="shrink-0 pr-2 text-right text-muted select-none" style={num}>
-                        {l.new ?? l.old}
-                      </span>
-                      <span className={`w-4 shrink-0 select-none ${INK[l.kind]}`}>
-                        {SIGN[l.kind]}
-                      </span>
-                      <span className="pr-4 whitespace-pre">
-                        {l.text === '' ? ' ' : coloured(l.text, syntax[part.hunk]?.[l.at - 1], 0)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
+          // The guide's file sets its lines a little wider than a code block's, in the
+          // code ink, with the sign at the left of its column.
+          <div className="[--tf-diff-ink:var(--tf-color-code)] [--tf-diff-num-pad:1rem] [--tf-diff-pad:1rem] [--tf-diff-sign-align:left] [--tf-diff-sign:1rem]">
+            <DiffLines rows={rows} digits={digits} />
           </div>
         )}
       </div>
@@ -391,72 +282,35 @@ function FileRow({
   const key: Open = `file:${file.path}`
   const open = r.open === key
   return (
-    <div data-guide-file={file.path} data-open={open} data-hold={key} className={frame(open)}>
-      <button
-        type="button"
-        aria-expanded={open}
-        data-guide-opens="file"
-        onClick={() => r.toggle(key)}
-        className={`${head(open)} lg:gap-3`}
+    <Row
+      open={open}
+      onToggle={() => r.toggle(key)}
+      name={name}
+      status={
+        file.status === null ? null : { status: file.status, title: STATUS_WORD[file.status] }
+      }
+      about={<Rich text={file.says} marks />}
+      counts={file.counts}
+      data={{ 'guide-file': file.path, hold: key }}
+      headData={{ 'guide-opens': 'file' }}
+    >
+      {/* A file opened whole is held to two thirds of the window and scrolls inside its
+          frame, so the rows after it stay in reach; chosen lines run to their own height. */}
+      <div
+        data-frame
+        data-whole={file.whole}
+        className={`px-2 pt-2 ${file.whole ? 'max-h-[66vh] overflow-y-auto overscroll-contain' : ''}`}
       >
-        <span className="flex h-5 items-center">
-          <Turn open={open} size={14} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-baseline gap-2">
-            {file.status !== null && <StatusMark status={file.status} />}
-            <span className="min-w-0 truncate font-mono text-meta text-ink">{name}</span>
-            {file.counts !== null && (
-              <span className="ml-auto shrink-0 lg:hidden">
-                <Counts counts={file.counts} />
-              </span>
-            )}
-          </span>
-          <span className="mt-0.5 block max-w-measure text-small text-muted">
-            <Rich text={file.says} marks />
-          </span>
-        </span>
-        {file.counts !== null && (
-          <span className="hidden w-20 shrink-0 text-right lg:block">
-            <Counts counts={file.counts} />
-          </span>
-        )}
-        <Close open={open} />
-      </button>
-      <Grow open={open}>
-        {/* A file opened whole is held to two thirds of the window and scrolls inside its
-            frame, so the rows after it stay in reach; chosen lines run to their own height. */}
-        <div
-          data-frame
-          data-whole={file.whole}
-          className={`px-2 pt-2 ${file.whole ? 'max-h-[66vh] overflow-y-auto overscroll-contain' : ''}`}
-        >
-          <FileCode file={file} diff={diff} />
-        </div>
-      </Grow>
-    </div>
+        <FileCode file={file} diff={diff} />
+      </div>
+    </Row>
   )
 }
 
 /** A concept's files as a tree: a directory is a row, never a control. */
 function Tree({ dir, diff, r }: { dir: FileDir<GuideFile>; diff: boolean; r: Reading }) {
   return (
-    <>
-      {dir.dirs.map((d) => (
-        <div key={d.name} data-guide-dir>
-          <div className="flex min-h-8 items-center gap-2 font-mono text-meta text-muted lg:min-h-0 lg:py-1">
-            <Icon name="folder" size={12} />
-            {d.name}/
-          </div>
-          <div className="ml-[6px] border-l border-rule pl-3 lg:pl-4">
-            <Tree dir={d} diff={diff} r={r} />
-          </div>
-        </div>
-      ))}
-      {dir.files.map((f) => (
-        <FileRow key={f.file.path} file={f.file} name={f.name} diff={diff} r={r} />
-      ))}
-    </>
+    <FileTree dir={dir} file={(f, name) => <FileRow file={f} name={name} diff={diff} r={r} />} />
   )
 }
 
@@ -488,6 +342,7 @@ function Concept({
           type="button"
           aria-expanded={!shut}
           data-concept-header
+          data-turns
           onClick={onFold}
           className="group flex min-h-11 w-full cursor-pointer items-start gap-2 pt-2.5 pb-1 text-left hover:bg-raised lg:gap-3"
         >
@@ -563,7 +418,7 @@ function Tally({ tally }: { tally: NonNullable<GuideView['tally']> }) {
     >
       {(['added', 'modified', 'deleted'] as const).map((status) => (
         <span key={status} className="flex items-center gap-1.5">
-          <StatusMark status={status} />
+          <StatusMark status={status} title={STATUS_WORD[status]} />
           {tally[status]} {STATUS_WORD[status]}
         </span>
       ))}
