@@ -309,7 +309,7 @@ function annotatedPage(
 
 /** The lines the code has lit, by their place in the hunk. */
 async function litLines(tab: Tab): Promise<(string | null)[]> {
-  const lines = tab.locator('[data-annotated] [data-line].bg-raised')
+  const lines = tab.locator('[data-annotated] [data-line][data-lit]')
   return Promise.all(
     Array.from({ length: await lines.count() }, (_, i) => lines.nth(i).getAttribute('data-line')),
   )

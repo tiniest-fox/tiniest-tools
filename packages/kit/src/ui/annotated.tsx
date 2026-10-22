@@ -12,6 +12,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
  * Moved here from walkdown unchanged but for its styling, so both tools' overlays behave
  * alike. The layout measures what is drawn, so the lines and rows decide the sizes, and a
  * size changed here moves the wires.
+ *
+ * A second guide, `bar`, is the compact one the PR review study chose
+ * (`.atelier/2026-10/pr-review-page/2026-10-22-final/`, its notes' last edits): the lines
+ * take every pixel left of a narrow column of rows, and each row is tied to its range by a
+ * coloured bar beside the lines with a short stub out to the row, its marks thicker stretches
+ * of that bar. It is never scaled, since the lines give way instead; where even they have no
+ * room, the rows stack as the bracket's do. The same placement holds both guides' rows level.
  */
 
 /**
@@ -43,7 +50,17 @@ export interface Note extends Lit {
   readonly id: string
   /** What the row is tagged with where it stacks under the lines; `lines 3–5` without one. */
   readonly tag: string | null
+  /** The bar guide's hue: `risk` for a worry, the accent without one. The bracket has none. */
+  readonly tone?: 'risk' | undefined
+  /** Lines inside the range the bar guide picks out with a thicker stretch of its bar. */
+  readonly marks?: readonly number[] | undefined
 }
+
+/**
+ * How a row is tied to its lines: walkdown's bracket and wire beside lines held at 560px, or
+ * the compact bar beside lines as wide as the room allows.
+ */
+export type Guide = 'bracket' | 'bar'
 
 /**
  * What draws the lines: the range a pointed row names `lit` and the rest faded by `dim`, and
@@ -66,6 +83,8 @@ export interface AnnotatedProps<N extends Note> {
   readonly row: (note: N, i: number) => ReactNode
   /** Drawn under a note's row: a sketch's links to its code. */
   readonly under?: ((i: number) => ReactNode) | undefined
+  /** `bracket` without one. */
+  readonly guide?: Guide | undefined
 }
 
 /** The lines' width beside their rows, and the gutter the wires cross. */
@@ -81,6 +100,16 @@ const SIDE_BY_SIDE = LINES_W + 44 + 300
  * holds the 0.8 it was drawn at, which the person's choice overrode).
  */
 const MIN_SCALE = 0.75
+/**
+ * The bar guide's sizes, as the study's last edit tightened them: the bar 2px at the gutter's
+ * left, a 6px stub out of it to the row, and the rows' column 208px.
+ */
+const BAR_GUTTER = 8
+const BAR_ROWS_W = 208
+/** The room between two rows under the bar guide, the study's. */
+const BAR_ROW_GAP = 12
+/** Narrower lines than this beside the bar's rows and the rows stack under them instead. */
+const BAR_MIN_LINES = 320
 /** How far the first row may rise over the block's top, rather than open a gap under its head. */
 const RISE = 16
 /** The room between one row's foot and the next row's top. */
@@ -197,6 +226,8 @@ interface Placed {
     readonly b: number
     readonly y: number
     readonly one: boolean
+    /** Where the bar guide thickens, each a line's top and foot. */
+    readonly marks: readonly { readonly a: number; readonly b: number }[]
   } | null)[]
   readonly foot: number
 }
@@ -212,7 +243,7 @@ interface Placed {
  * opening no gap, and its wire slopes inside its bracket instead. A gap therefore only ever
  * opens below every first line already placed.
  */
-function place(notes: readonly Lit[], m: Measured | null): Placed {
+function place(notes: readonly Note[], m: Measured | null, rowGap: number): Placed {
   const shown = [...(m?.lines ?? new Map<number, Span>())]
   const gaps = new Map<number, number>()
   // The gaps opened so far, and the lowest natural top of any placed range's first line,
@@ -226,7 +257,7 @@ function place(notes: readonly Lit[], m: Measured | null): Placed {
     const first = shown.find(([at]) => at >= n.from && at <= n.to)
     if (first === undefined || first[1].top <= lowest) {
       const t = Math.max(floor, 0)
-      floor = t + row.h + ROW_GAP
+      floor = t + row.h + rowGap
       return t
     }
     const [at, line] = first
@@ -237,7 +268,7 @@ function place(notes: readonly Lit[], m: Measured | null): Placed {
       extra += t - want
     }
     lowest = line.top
-    floor = t + row.h + ROW_GAP
+    floor = t + row.h + rowGap
     return t
   })
   const drawn = (natural: number) =>
@@ -251,9 +282,15 @@ function place(notes: readonly Lit[], m: Measured | null): Placed {
     const a = drawn(f.top)
     const b = drawn(l.top) + (l.foot - l.top)
     const to = (tops[i] ?? 0) + (m?.rows[i]?.title ?? 0)
-    return { a, b, y: Math.min(Math.max(to, a + 3), b - 3), one: on.length === 1 }
+    const marks = (n.marks ?? []).flatMap((at) => {
+      const line = m?.lines.get(at)
+      return line === undefined || at < n.from || at > n.to
+        ? []
+        : [{ a: drawn(line.top), b: drawn(line.top) + (line.foot - line.top) }]
+    })
+    return { a, b, y: Math.min(Math.max(to, a + 3), b - 3), one: on.length === 1, marks }
   })
-  return { tops, gaps, wires, foot: floor - ROW_GAP }
+  return { tops, gaps, wires, foot: floor - rowGap }
 }
 
 /**
@@ -266,6 +303,15 @@ function wirePath(w: { a: number; b: number; y: number; one: boolean }): string 
   const half = GUTTER / 2
   if (w.one) return `M1,${w.y} H${GUTTER}`
   return `M1,${w.a + 3} H${half} V${w.b - 3} H1 M${half},${w.y} H${GUTTER}`
+}
+
+/**
+ * The bar guide's: a bar down the range, inset a pixel at each end so two ranges that meet
+ * read as two, and a level stub from it to the row. Its centre is 2px in, so a 2px stroke
+ * sits flush with the gutter's left.
+ */
+function barPath(w: { a: number; b: number; y: number }): string {
+  return `M2,${w.a + 1} V${w.b - 1} M2,${w.y} H${BAR_GUTTER}`
 }
 
 /**
@@ -283,8 +329,10 @@ function SideBySide<N extends Note>({
   notes,
   row,
   under,
+  guide = 'bracket',
   k,
 }: AnnotatedProps<N> & { readonly k: number }) {
+  const bar = guide === 'bar'
   const { pointed, point, leave } = usePointed()
   const litNote = pointed === null ? null : (notes[pointed] ?? null)
   const box = useRef<HTMLDivElement>(null)
@@ -308,21 +356,22 @@ function SideBySide<N extends Note>({
     for (const r of rows.current) if (r !== null) ro.observe(r)
     return () => ro.disconnect()
   }, [read])
-  const { tops, gaps, wires, foot } = place(notes, m)
+  const { tops, gaps, wires, foot } = place(notes, m, bar ? BAR_ROW_GAP : ROW_GAP)
   return (
     <div
       ref={box}
       data-annotated
+      data-guide={guide}
       className="tf-annotated-side"
       style={{ minHeight: Math.max(foot, 0) }}
     >
-      <div className="tf-annotated-lines" style={{ width: LINES_W }}>
+      <div className="tf-annotated-lines" style={bar ? undefined : { width: LINES_W }}>
         {draw({ lit: litNote, dim: SIDE_DIM, gaps })}
       </div>
       <svg
         className="tf-annotated-wires"
-        style={{ left: LINES_W }}
-        width={GUTTER}
+        style={bar ? { right: BAR_ROWS_W } : { left: LINES_W }}
+        width={bar ? BAR_GUTTER : GUTTER}
         height={Math.max(foot, 1)}
         aria-hidden="true"
       >
@@ -332,13 +381,30 @@ function SideBySide<N extends Note>({
               key={i}
               data-connector={notes[i]?.id}
               data-on={pointed === i ? '' : undefined}
-              d={wirePath(w)}
+              data-tone={notes[i]?.tone}
+              d={bar ? barPath(w) : wirePath(w)}
               className="tf-annotated-wire"
             />
           ),
         )}
+        {bar &&
+          wires.flatMap((w, i) =>
+            (w?.marks ?? []).map((at, j) => (
+              <path
+                key={`${i}.${j}`}
+                data-mark={notes[i]?.id}
+                d={`M2,${at.a + 1} V${at.b - 1}`}
+                className="tf-annotated-mark"
+              />
+            )),
+          )}
       </svg>
-      <div className="tf-annotated-rows" style={{ marginLeft: GUTTER }}>
+      <div
+        className="tf-annotated-rows"
+        style={
+          bar ? { marginLeft: BAR_GUTTER, flex: 'none', width: BAR_ROWS_W } : { marginLeft: GUTTER }
+        }
+      >
         {notes.map((n, i) => (
           <div
             key={n.id}
@@ -347,6 +413,7 @@ function SideBySide<N extends Note>({
             }}
             data-annotation={n.id}
             data-lit={pointed === i ? '' : undefined}
+            data-tone={n.tone}
             onPointerMove={(e) => point(i, e.clientX, e.clientY)}
             onPointerLeave={leave}
             className="tf-annotated-row"
@@ -428,12 +495,24 @@ function Scaled<N extends Note>(props: AnnotatedProps<N> & { readonly k: number 
 /**
  * Lines with rows beside them: side by side where there is room, scaled down to the column
  * where there is a little less, and the rows stacked under the lines where there is not, as
- * on a phone.
+ * on a phone. Under the bar guide the lines take whatever room the rows leave, so there is
+ * nothing to scale: side by side, or stacked.
  */
 export function Annotated<N extends Note>(props: AnnotatedProps<N>) {
   const box = useRef<HTMLDivElement>(null)
   const w = useWidth(box)
   const k = w / SIDE_BY_SIDE
+  if (props.guide === 'bar') {
+    return (
+      <div ref={box}>
+        {w === 0 ? null : w >= BAR_MIN_LINES + BAR_GUTTER + BAR_ROWS_W ? (
+          <SideBySide {...props} k={1} />
+        ) : (
+          <Stacked {...props} />
+        )}
+      </div>
+    )
+  }
   return (
     <div ref={box}>
       {w === 0 ? null : k >= 1 ? (
