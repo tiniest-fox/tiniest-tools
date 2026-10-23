@@ -152,7 +152,15 @@ function lineUp(
     const q = mostOf(was, familyOf(p), codeSpan(p), oldOf)
     if (q !== null) source.set(p, q)
   }
-  return { entries, sides, owner, source, oldOf, was, home: homesOf(was, now, entries, owner) }
+  return {
+    entries,
+    sides,
+    owner,
+    source,
+    oldOf,
+    was,
+    home: homesOf(was, now, entries, owner, source),
+  }
 }
 
 /** The lines of a section's doc comment: its prose, never its rows. */
@@ -162,11 +170,16 @@ const docSpan = (p: Part): Span | null =>
 /**
  * Each line of the whole diff's working part, by where the line sits, so every line is
  * drawn in exactly one change. An added or kept line goes to the part whose span holds it.
- * A removed line goes with the run of changed lines it is in: to the part of the lines added
- * in that run, which is what it was replaced by; with none, to the part of the nearest kept
- * line before it, or after it when there is none before. Part ownership would split a rule
- * that gained or lost its comment and was edited too, its removed line in one change and its
- * added line in another.
+ * A removed line goes with the run of changed lines it is in, to one of the parts holding
+ * that run's added lines: the one that stands for the base part the line came from — its
+ * owner, or the part whose source it is. Two neighbouring sections edited together share one
+ * run, and each takes back its own removed line. When no added part stands for it, the line
+ * goes to the run's first added part, which is what replaced it; with no added line in the
+ * run, to the part of the nearest kept line before it, or after it when there is none before.
+ *
+ * Ownership alone would split a rule that gained or lost its comment and was edited too, its
+ * removed line in one change and its added line in another; the run's first added part alone
+ * would split two neighbours edited together.
  *
  * A removed line is drawn by no part when it was prose — a section's doc or a free comment,
  * which their prose changes draw — or when its part is gone, which `removedOf` draws.
@@ -176,6 +189,7 @@ function homesOf(
   now: readonly Part[],
   entries: readonly Entry[],
   owner: ReadonlyMap<Part, Part | null>,
+  source: ReadonlyMap<Part, Part>,
 ): (Part | null)[] {
   const held = entries.map((e) =>
     e.n === null ? null : (now.find((p) => within(e.n, p.span)) ?? null),
@@ -195,14 +209,18 @@ function homesOf(
     while (before >= 0 && !kept(before)) before -= 1
     let after = j
     while (after < entries.length && !kept(after)) after += 1
-    const target =
-      run.map((k) => held[k] ?? null).find((x) => x !== null) ?? held[before] ?? held[after] ?? null
+    const added = [...new Set(run.flatMap((k) => held[k] ?? []))]
+    const fallback = added[0] ?? held[before] ?? held[after] ?? null
     entries.slice(i, j).forEach((e, d) => {
       const o = e.n === null ? e.o : null
       if (o === null) return
       const q = was.find((w) => within(o, w.span))
       const prose = q === undefined || q.t === 'prose' || q.t === 'region' || within(o, docSpan(q))
-      out[i + d] = prose || owner.get(q) === null ? null : target
+      if (prose || owner.get(q) === null) {
+        out[i + d] = null
+        return
+      }
+      out[i + d] = added.find((p) => owner.get(q) === p || source.get(p) === q) ?? fallback
     })
     i = j
   }

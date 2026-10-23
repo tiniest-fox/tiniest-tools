@@ -319,3 +319,33 @@ describe('chunks', () => {
     ])
   })
 })
+
+describe('two neighbouring parts edited together', () => {
+  /** Each change's toned rows, keyed by what it is: a section's name, or `code`. */
+  const byChange = (got: readonly Change[]): Record<string, string[]> =>
+    Object.fromEntries(
+      got.flatMap((c) =>
+        c.t === 'section' || c.t === 'code'
+          ? [[c.t === 'section' ? c.name : 'code', toned(c)]]
+          : [],
+      ),
+    )
+
+  it('draws each TypeScript type alias’s removed line under its own section', () => {
+    const was = '/** A. */\nexport type A = 1\nexport type B = 2\n'
+    const now = '/** A. */\nexport type A = 3\nexport type B = 4\n'
+    assert.deepEqual(byChange(diffDoc('a.ts', was, now).changes ?? []), {
+      A: ['del export type A = 1', 'add export type A = 3'],
+      B: ['del export type B = 2', 'add export type B = 4'],
+    })
+  })
+
+  it('draws each single-line CSS rule’s removed line under its own section', () => {
+    const was = '/* A. */\n.a { color: red; }\n/* B. */\n.b { color: blue; }\n'
+    const now = '/* A. */\n.a { color: pink; }\n/* Bee. */\n.b { color: green; }\n'
+    assert.deepEqual(byChange(diffDoc('a.css', was, now).changes ?? []), {
+      '.a': ['del .a { color: red; }', 'add .a { color: pink; }'],
+      '.b': ['del .b { color: blue; }', 'add .b { color: green; }'],
+    })
+  })
+})
