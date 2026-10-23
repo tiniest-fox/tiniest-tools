@@ -99,6 +99,8 @@ interface Lineup {
   readonly source: ReadonlyMap<Part, Part>
   readonly oldOf: ReadonlyMap<number, number>
   readonly was: readonly Part[]
+  /** Each entry's working part, by where the line sits; null for a line no part draws. */
+  readonly home: readonly (Part | null)[]
 }
 
 /** The part of one family holding the most of `lines`, mapped through `map`. */
@@ -150,30 +152,87 @@ function lineUp(
     const q = mostOf(was, familyOf(p), codeSpan(p), oldOf)
     if (q !== null) source.set(p, q)
   }
-  return { entries, sides, owner, source, oldOf, was }
+  return { entries, sides, owner, source, oldOf, was, home: homesOf(was, now, entries, owner) }
 }
 
-/** The base part a base line sits in. */
-const oldPartAt = (l: Lineup, o: number): Part | undefined => l.was.find((q) => within(o, q.span))
+/** The lines of a section's doc comment: its prose, never its rows. */
+const docSpan = (p: Part): Span | null =>
+  p.t === 'section' ? { from: p.span.from, to: codeSpan(p).from - 1 } : null
 
 /**
- * A working part's rows: its own code lines, and the removed code lines of the base parts it
- * stands for. A base section's doc is its prose, not its code, so its removed doc lines are
- * not rows; `skip` leaves out base parts drawn as changes of their own.
+ * Each line of the whole diff's working part, by where the line sits, so every line is
+ * drawn in exactly one change. An added or kept line goes to the part whose span holds it.
+ * A removed line goes with the run of changed lines it is in: to the part of the lines added
+ * in that run, which is what it was replaced by; with none, to the part of the nearest kept
+ * line before it, or after it when there is none before. Part ownership would split a rule
+ * that gained or lost its comment and was edited too, its removed line in one change and its
+ * added line in another.
+ *
+ * A removed line is drawn by no part when it was prose — a section's doc or a free comment,
+ * which their prose changes draw — or when its part is gone, which `removedOf` draws.
  */
-function rowsOf(l: Lineup, p: Part, skip: ReadonlySet<Part> = new Set()): Row[] {
-  const span = codeSpan(p)
-  return l.entries
-    .filter((e) => {
-      if (e.n !== null) {
-        const o = l.oldOf.get(e.n)
-        const from = o === undefined ? undefined : oldPartAt(l, o)
-        return within(e.n, span) && (from === undefined || !skip.has(from))
-      }
-      const q = e.o === null ? undefined : oldPartAt(l, e.o)
-      return q !== undefined && !skip.has(q) && l.owner.get(q) === p && within(e.o, codeSpan(q))
+function homesOf(
+  was: readonly Part[],
+  now: readonly Part[],
+  entries: readonly Entry[],
+  owner: ReadonlyMap<Part, Part | null>,
+): (Part | null)[] {
+  const held = entries.map((e) =>
+    e.n === null ? null : (now.find((p) => within(e.n, p.span)) ?? null),
+  )
+  const kept = (i: number) => entries[i]?.o !== null && entries[i]?.n !== null && held[i] !== null
+  const out = [...held]
+  let i = 0
+  while (i < entries.length) {
+    if (entries[i]?.o !== null && entries[i]?.n !== null) {
+      i += 1
+      continue
+    }
+    let j = i
+    while (j < entries.length && (entries[j]?.o === null || entries[j]?.n === null)) j += 1
+    const run = Array.from({ length: j - i }, (_, k) => i + k)
+    let before = i - 1
+    while (before >= 0 && !kept(before)) before -= 1
+    let after = j
+    while (after < entries.length && !kept(after)) after += 1
+    const target =
+      run.map((k) => held[k] ?? null).find((x) => x !== null) ?? held[before] ?? held[after] ?? null
+    entries.slice(i, j).forEach((e, d) => {
+      const o = e.n === null ? e.o : null
+      if (o === null) return
+      const q = was.find((w) => within(o, w.span))
+      const prose = q === undefined || q.t === 'prose' || q.t === 'region' || within(o, docSpan(q))
+      out[i + d] = prose || owner.get(q) === null ? null : target
     })
-    .map((e) => rowOf(e, ...l.sides))
+    i = j
+  }
+  return out
+}
+
+/** Whether an entry is a line of a working section's doc: prose, never a row. */
+const isDocLine = (e: Entry, home: Part | null): boolean =>
+  e.n !== null && home !== null && within(e.n, docSpan(home))
+
+/**
+ * A working part's rows: the lines of the whole diff it is home to, in order, its doc's lines
+ * left out. `within` keeps only the entries whose place in the diff it holds.
+ */
+function rowsOf(l: Lineup, p: Part, keep: (i: number) => boolean = () => true): Row[] {
+  return l.entries.flatMap((e, i) =>
+    l.home[i] === p && !isDocLine(e, p) && keep(i) ? [rowOf(e, ...l.sides)] : [],
+  )
+}
+
+/**
+ * Where a base section's surviving code lines sit in the whole diff, first to last: the hunk
+ * that is its change, new lines between them included.
+ */
+function stretchOf(l: Lineup, q: Part): { lo: number; hi: number } | null {
+  const span = codeSpan(q)
+  const at = l.entries.flatMap((e, i) => (e.n !== null && within(e.o, span) ? [i] : []))
+  const lo = at[0]
+  const hi = at.at(-1)
+  return lo === undefined || hi === undefined ? null : { lo, hi }
 }
 
 /**
@@ -246,18 +305,17 @@ interface Placed {
  * with its prose removed.
  */
 function codeChanges(l: Lineup, p: Extract<Part, { t: 'code' }>): Placed[] {
-  const lost = l.was.filter(
-    (q): q is Extract<Part, { t: 'section' }> => q.t === 'section' && l.owner.get(q) === p,
-  )
-  const out: Placed[] = lost.map((q) => {
-    const rows = rowsOf(l, p, new Set(l.was.filter((w) => w !== q))).filter((r) =>
-      r.n === null ? within(r.was, codeSpan(q)) : within(l.oldOf.get(r.n) ?? null, codeSpan(q)),
-    )
-    const head = headOf(null, q.name, q.head)
-    const change = sectionOf(q, 'changed', head, proseOf('', q.doc), rows)
+  const lost = l.was.flatMap((q) => {
+    const stretch = q.t === 'section' && l.owner.get(q) === p ? stretchOf(l, q) : null
+    return q.t === 'section' && stretch !== null ? [{ q, ...stretch }] : []
+  })
+  const inLost = (i: number) => lost.some((x) => i >= x.lo && i <= x.hi)
+  const out: Placed[] = lost.map(({ q, lo, hi }) => {
+    const rows = rowsOf(l, p, (i) => i >= lo && i <= hi)
+    const change = sectionOf(q, 'changed', headOf(null, q.name, q.head), proseOf('', q.doc), rows)
     return { at: rows.find((r) => r.n !== null)?.n ?? p.span.from, change, region: null }
   })
-  const rows = rowsOf(l, p, new Set(lost))
+  const rows = rowsOf(l, p, (i) => !inLost(i))
   if (touched(rows)) out.unshift({ at: p.span.from, change: { t: 'code', rows }, region: null })
   return out
 }

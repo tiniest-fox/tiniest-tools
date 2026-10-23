@@ -209,6 +209,15 @@ describe('a changed comment keeps its blocks', () => {
   })
 })
 
+/** Three rules, the second with a comment or none, and the colour it is drawn in. */
+const three = (comment: string, colour: string) =>
+  `.a {\n  color: red;\n}\n\n${comment}.b {\n  color: ${colour};\n}\n\n.c {\n  color: green;\n}\n`
+/** Every toned row of a change, as `tone text`, to say which change holds a line. */
+const toned = (c: Change): string[] =>
+  c.t === 'section' || c.t === 'code'
+    ? c.rows.filter((r) => r.tone !== null).map((r) => `${r.tone} ${r.text.trim()}`)
+    : []
+
 describe('a CSS rule whose comment comes or goes', () => {
   const bare = '.a {\n  color: red;\n}\n\n.b {\n  color: blue;\n}\n'
   const commented =
@@ -238,6 +247,39 @@ describe('a CSS rule whose comment comes or goes', () => {
     ])
     assert.deepEqual(b.doc.blocks, [{ k: 'para', pieces: [{ k: 'del', was: 'Blue.' }] }])
     assert.ok(!b.rows.some((r) => r.tone !== null))
+  })
+
+  it('draws a comment removed and the body edited as one change to that rule', () => {
+    const got =
+      diffDoc('a.css', three('/* The b rule. */\n', 'blue'), three('', 'pink')).changes ?? []
+    const b = got.find((c) => c.t === 'section' && c.name === '.b')
+    assert.ok(b?.t === 'section')
+    assert.equal(b.status, 'changed')
+    assert.deepEqual(b.head.pieces, [
+      { k: 'same', s: '.b' },
+      { k: 'del', was: 'The b rule' },
+    ])
+    assert.deepEqual(toned(b), ['del color: blue;', 'add color: pink;'])
+    assert.deepEqual(
+      got.filter((c) => c !== b).flatMap(toned),
+      [],
+      'no other change carries either line',
+    )
+  })
+
+  it('draws a comment added and the body edited as one change to that rule', () => {
+    const got =
+      diffDoc('a.css', three('', 'pink'), three('/* The b rule. */\n', 'blue')).changes ?? []
+    const b = got.find((c) => c.t === 'section' && c.name === '.b')
+    assert.ok(b?.t === 'section')
+    assert.equal(b.status, 'changed')
+    assert.deepEqual(b.head.pieces, [{ k: 'add', s: 'The b rule' }])
+    assert.deepEqual(toned(b), ['del color: pink;', 'add color: blue;'])
+    assert.deepEqual(
+      got.filter((c) => c !== b).flatMap(toned),
+      [],
+      'no other change carries either line',
+    )
   })
 
   it('still draws a TypeScript constant that gains a doc as a plain code diff', () => {
