@@ -383,6 +383,21 @@
   border-radius: 50%;
   background: var(--tf-color-removed);
 }
+/* A fence, heading or table that changed whole: a dotted outline in the chunk's colour. */
+.lh-ch-block {
+  position: relative;
+  margin: 0 0 10px;
+  outline: 2px dotted var(--tf-color-risk);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+.lh-ch-block[data-k='add'] {
+  outline-color: var(--tf-color-added);
+}
+.lh-ch-block:hover > .lh-ch-tip,
+.lh-ch-block:focus-visible > .lh-ch-tip {
+  display: block;
+}
 .lh-ch-tip {
   display: none;
   position: absolute;

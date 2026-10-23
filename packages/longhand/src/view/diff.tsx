@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import type { Change, DocDiff, Piece, Text } from '../read/model.ts'
+import type { Change, DocDiff, Piece, Prose, ProseBlock, Text } from '../read/model.ts'
 import { CodeBlock } from './code.tsx'
 import { fold, unfolded } from './layout.ts'
 import { baseName, Page } from './document.tsx'
@@ -60,14 +60,54 @@ function Chunks({ pieces }: { pieces: readonly Piece[] }) {
 const HeadText = ({ t }: { t: Text }) =>
   t.pieces === null ? <>{inline(t.now)}</> : <Chunks pieces={t.pieces} />
 
-/** Prose under a heading: marked where it changed, as one paragraph; as written where not. */
-function ProseText({ t }: { t: Text }) {
-  if (t.pieces !== null)
+/**
+ * A fence, heading or table compared whole: drawn as written, its change marked around it
+ * rather than word by word, since a word diff inside code says nothing a reader can use.
+ */
+function WholeBlock({ md, change }: { md: string; change: 'add' | 'swap' }) {
+  return (
+    <div className="lh-ch-block" data-k={change} tabIndex={0}>
+      <Md md={md} />
+      <span className="lh-ch-tip" role="tooltip">
+        <span className="lh-ch-label">{change === 'add' ? 'added' : 'changed'}</span>
+      </span>
+    </div>
+  )
+}
+
+/** One block of a changed comment, in the element it is written as. */
+function BlockView({ b }: { b: ProseBlock }) {
+  if (b.k === 'para')
+    return (
+      <p>
+        <Chunks pieces={b.pieces} />
+      </p>
+    )
+  if (b.k === 'quote')
+    return (
+      <blockquote>
+        <Chunks pieces={b.pieces} />
+      </blockquote>
+    )
+  if (b.k === 'list') {
+    const items = b.items.map((it, i) => (
+      <li key={i}>
+        <Chunks pieces={it} />
+      </li>
+    ))
+    return b.ordered ? <ol>{items}</ol> : <ul>{items}</ul>
+  }
+  return b.change === 'same' ? <Md md={b.md} /> : <WholeBlock md={b.md} change={b.change} />
+}
+
+/** Prose under a heading: block by block, marked where it changed; as written where not. */
+function ProseText({ t }: { t: Prose }) {
+  if (t.blocks !== null)
     return (
       <div className="lh-prose">
-        <p>
-          <Chunks pieces={t.pieces} />
-        </p>
+        {t.blocks.map((b, i) => (
+          <BlockView key={i} b={b} />
+        ))}
       </div>
     )
   if (t.now.trim() === '') return null
@@ -96,10 +136,7 @@ function ChangeView({ c }: { c: Change }) {
     case 'section':
       return (
         <div className="lh-change" id={c.id}>
-          <h3
-            className="lh-h3"
-            data-plain={c.head.now === c.name && c.head.pieces === null ? '' : undefined}
-          >
+          <h3 className="lh-h3" data-plain={c.head.now === c.name ? '' : undefined}>
             <HeadText t={c.head} />
             {c.head.now === c.name ? null : <span className="lh-name">{c.name}</span>}
             {c.status === 'changed' ? null : (

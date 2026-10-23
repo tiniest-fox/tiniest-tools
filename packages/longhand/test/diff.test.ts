@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { piecesOf } from '../src/read/chunks.ts'
+import { piecesOf, proseOf } from '../src/read/chunks.ts'
 import { diffDoc } from '../src/read/diff.ts'
 import type { Change } from '../src/read/model.ts'
 import { fixture } from './support.ts'
@@ -37,14 +37,25 @@ describe('a change read as a document', () => {
   it('marks a changed doc comment in chunks: words replaced and words removed', () => {
     const place = section('place')
     assert.equal(place.status, 'changed')
-    assert.deepEqual(place.doc.pieces, [
-      { k: 'same', s: 'A row that would ' },
-      { k: 'swap', s: 'overlap ', was: 'sit on' },
-      { k: 'same', s: 'the one above is ' },
-      { k: 'swap', s: 'pushed ', was: 'moved' },
-      { k: 'same', s: 'down. Only the ' },
-      { k: 'del', was: 'very' },
-      { k: 'same', s: 'first may rise over the top.' },
+    assert.deepEqual(place.doc.blocks, [
+      {
+        k: 'para',
+        pieces: [
+          { k: 'same', s: 'A row that would ' },
+          { k: 'swap', s: 'overlap ', was: 'sit on' },
+          { k: 'same', s: 'the one above is ' },
+          { k: 'swap', s: 'pushed ', was: 'moved' },
+          { k: 'same', s: 'down.' },
+        ],
+      },
+      {
+        k: 'para',
+        pieces: [
+          { k: 'same', s: 'Only the ' },
+          { k: 'del', was: 'very' },
+          { k: 'same', s: 'first may rise over the top.' },
+        ],
+      },
     ])
     assert.equal(place.head.pieces, null, 'the heading sentence did not change')
     assert.ok(!place.rows.some((r) => r.tone !== null), 'nor did the code')
@@ -53,7 +64,7 @@ describe('a change read as a document', () => {
   it('marks no prose when only the code changed', () => {
     const hook = section('hook')
     assert.equal(hook.head.pieces, null)
-    assert.equal(hook.doc.pieces, null)
+    assert.equal(hook.doc.blocks, null)
     assert.deepEqual(
       hook.rows.map((r) => [r.tone, r.text]),
       [
@@ -122,6 +133,127 @@ describe('a change read as a document', () => {
     const fresh = diffDoc('overlay.ts', null, NOW)
     const statuses = (fresh.changes ?? []).flatMap((c) => (c.t === 'section' ? [c.status] : []))
     assert.ok(statuses.length > 0 && statuses.every((s) => s === 'new'))
+  })
+})
+
+/** A doc comment of two paragraphs, a list and a fence, with one word to change. */
+const listDoc = (word: string): string =>
+  [
+    '/**',
+    ' * Places the rows.',
+    ' *',
+    ` * Each row sits ${word} its first line.`,
+    ' *',
+    ' * Then:',
+    ' *',
+    ' * - rows are pushed down',
+    ' * - gaps open under the lines',
+    ' *',
+    ' * ```ts',
+    ' * place(rows)',
+    ' * ```',
+    ' */',
+    'export function place(): void {}',
+  ].join('\n')
+
+describe('a changed comment keeps its blocks', () => {
+  const place = diffDoc('a.ts', listDoc('beside'), listDoc('level with')).changes?.find(
+    (c) => c.t === 'section',
+  )
+
+  it('marks the changed words inside their own paragraph, and leaves the rest whole', () => {
+    assert.ok(place?.t === 'section')
+    assert.deepEqual(place.doc.blocks, [
+      {
+        k: 'para',
+        pieces: [
+          { k: 'same', s: 'Each row sits ' },
+          { k: 'swap', s: 'level with ', was: 'beside' },
+          { k: 'same', s: 'its first line.' },
+        ],
+      },
+      { k: 'para', pieces: [{ k: 'same', s: 'Then:' }] },
+      {
+        k: 'list',
+        ordered: false,
+        items: [
+          [{ k: 'same', s: 'rows are pushed down' }],
+          [{ k: 'same', s: 'gaps open under the lines' }],
+        ],
+      },
+      { k: 'whole', md: '```ts\nplace(rows)\n```', change: 'same' },
+    ])
+  })
+
+  it('marks a list item and a fence that changed, each in its own block', () => {
+    const was = '- one\n- two\n\n```ts\na()\n```'
+    const now = '- one\n- two, now\n- three\n\n```ts\nb()\n```'
+    const blocks = proseOf(now, was).blocks
+    assert.deepEqual(blocks, [
+      {
+        k: 'list',
+        ordered: false,
+        items: [
+          [{ k: 'same', s: 'one' }],
+          [{ k: 'swap', s: 'two, now', was: 'two' }],
+          [{ k: 'add', s: 'three' }],
+        ],
+      },
+      { k: 'whole', md: '```ts\nb()\n```', change: 'swap' },
+    ])
+  })
+
+  it('reads a rewrapped paragraph as no change, and a split one as a change', () => {
+    assert.equal(proseOf('one two\nthree', 'one\ntwo three').blocks, null)
+    assert.notEqual(proseOf('one two\n\nthree', 'one two three').blocks, null)
+  })
+})
+
+describe('a CSS rule whose comment comes or goes', () => {
+  const bare = '.a {\n  color: red;\n}\n\n.b {\n  color: blue;\n}\n'
+  const commented =
+    '.a {\n  color: red;\n}\n\n/* The second rule. Blue. */\n.b {\n  color: blue;\n}\n'
+
+  it('reads a comment added above a rule as that rule’s prose added, not a new rule', () => {
+    const got = diffDoc('a.css', bare, commented).changes ?? []
+    assert.equal(got.length, 1)
+    const b = got[0]
+    assert.ok(b?.t === 'section')
+    assert.equal(b.status, 'changed')
+    assert.deepEqual(b.head.pieces, [{ k: 'add', s: 'The second rule' }])
+    assert.deepEqual(b.doc.blocks, [{ k: 'para', pieces: [{ k: 'add', s: 'Blue.' }] }])
+    assert.ok(!b.rows.some((r) => r.tone !== null), 'the rule’s code did not change')
+  })
+
+  it('reads a comment removed from a rule as that rule’s prose removed', () => {
+    const got = diffDoc('a.css', commented, bare).changes ?? []
+    assert.equal(got.length, 1)
+    const b = got[0]
+    assert.ok(b?.t === 'section')
+    assert.equal(b.status, 'changed')
+    assert.equal(b.name, '.b')
+    assert.deepEqual(b.head.pieces, [
+      { k: 'same', s: '.b' },
+      { k: 'del', was: 'The second rule' },
+    ])
+    assert.deepEqual(b.doc.blocks, [{ k: 'para', pieces: [{ k: 'del', was: 'Blue.' }] }])
+    assert.ok(!b.rows.some((r) => r.tone !== null))
+  })
+
+  it('still draws a TypeScript constant that gains a doc as a plain code diff', () => {
+    const was = 'const A = 1\nconst B = 2\n'
+    const now = 'const A = 1\n/** The second. */\nconst B = 2\n'
+    const got = diffDoc('a.ts', was, now).changes ?? []
+    assert.deepEqual(
+      got.map((c) => c.t),
+      ['code'],
+    )
+    const code = got[0]
+    assert.ok(code?.t === 'code')
+    assert.deepEqual(
+      code.rows.filter((r) => r.tone !== null).map((r) => [r.tone, r.text]),
+      [['add', '/** The second. */']],
+    )
   })
 })
 

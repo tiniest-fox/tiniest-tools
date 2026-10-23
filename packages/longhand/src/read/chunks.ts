@@ -1,5 +1,9 @@
 import { diffArrays } from 'diff'
-import type { Piece, Text } from './model.ts'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
+import { isObject } from '@tiniestfox/kit/json'
+import type { Piece, Prose, ProseBlock, Text } from './model.ts'
 
 /*
  * A changed comment read as its new text, each changed run of words a chunk of its own, as
@@ -9,7 +13,9 @@ import type { Piece, Text } from './model.ts'
  */
 
 /** One word with the space after it, so a run of changed words is one run of text. */
-const words = (s: string): string[] => `${s.replace(/\s+/g, ' ').trim()} `.split(/(?<=\s)(?=\S)/)
+const words = (s: string): string[] =>
+  // No words is none at all, not one empty word that would read as removed.
+  s.trim() === '' ? [] : `${s.replace(/\s+/g, ' ').trim()} `.split(/(?<=\s)(?=\S)/)
 
 /**
  * A short word that does not split two changes either side of it: "stack under the lines"
@@ -73,4 +79,148 @@ export function piecesOf(was: string, now: string): Piece[] {
 export function textOf(now: string, was: string | null): Text {
   const same = was === null || was.replace(/\s+/g, ' ').trim() === now.replace(/\s+/g, ' ').trim()
   return { now, pieces: same ? null : piecesOf(was, now) }
+}
+
+// ── a comment's blocks ──────────────────────────────────────────────────────────
+
+/*
+ * A changed comment is cut one markdown block at a time, so its paragraphs, its list items
+ * and its fences each keep their own element: a word diff of the whole comment would run
+ * them into one paragraph. The blocks are found by the parser the view draws with, remark
+ * with GitHub's extensions, so the two agree on what is a block.
+ */
+
+const parser = unified().use(remarkParse).use(remarkGfm)
+
+/** One block of a comment: what its words are compared as. */
+interface Unit {
+  readonly kind: 'para' | 'quote' | 'item' | 'whole'
+  /** The block's markdown; a list item's without its marker, a quote's without its `>`. */
+  readonly text: string
+  readonly ordered: boolean
+}
+
+/** A node's place in the text, when the parser gave one. */
+function spanOf(node: unknown): { from: number; to: number } | null {
+  if (!isObject(node) || !isObject(node['position'])) return null
+  const { start, end } = node['position']
+  if (!isObject(start) || !isObject(end)) return null
+  const from = start['offset']
+  const to = end['offset']
+  return typeof from === 'number' && typeof to === 'number' ? { from, to } : null
+}
+
+const childrenOf = (node: unknown): unknown[] =>
+  isObject(node) && Array.isArray(node['children']) ? node['children'] : []
+
+/** A list item's markdown: from its first child to its last, the marker left out. */
+function itemText(md: string, item: unknown): string {
+  const kids = childrenOf(item)
+  const first = spanOf(kids[0])
+  const last = spanOf(kids.at(-1))
+  return first === null || last === null ? '' : md.slice(first.from, last.to)
+}
+
+function unitsOf(md: string): Unit[] {
+  return childrenOf(parser.parse(md)).flatMap((node): Unit[] => {
+    const span = spanOf(node)
+    if (span === null || !isObject(node)) return []
+    const text = md.slice(span.from, span.to)
+    if (node['type'] === 'paragraph') return [{ kind: 'para', text, ordered: false }]
+    if (node['type'] === 'blockquote')
+      return [{ kind: 'quote', text: text.replace(/^[ \t]*> ?/gm, ''), ordered: false }]
+    if (node['type'] === 'list') {
+      const ordered = node['ordered'] === true
+      return childrenOf(node).map((item) => ({ kind: 'item', text: itemText(md, item), ordered }))
+    }
+    return [{ kind: 'whole', text, ordered: false }]
+  })
+}
+
+/** A block as drawn, before list items are gathered into their lists. */
+type Drawn =
+  | { readonly k: 'para' | 'quote'; readonly pieces: Piece[] }
+  | { readonly k: 'item'; readonly ordered: boolean; readonly pieces: Piece[] }
+  | { readonly k: 'whole'; readonly md: string; readonly change: 'same' | 'add' | 'swap' }
+
+function drawnOf(u: Unit, pieces: Piece[], change: 'same' | 'add' | 'swap'): Drawn {
+  if (u.kind === 'whole') return { k: 'whole', md: u.text, change }
+  if (u.kind === 'item') return { k: 'item', ordered: u.ordered, pieces }
+  return { k: u.kind, pieces }
+}
+
+/** A block removed whole: a dot where it was, in a list if it was a list item. */
+const goneOf = (u: Unit): Drawn =>
+  u.kind === 'item'
+    ? { k: 'item', ordered: u.ordered, pieces: [{ k: 'del', was: u.text }] }
+    : { k: 'para', pieces: [{ k: 'del', was: u.text }] }
+
+const sameUnit = (a: Unit, b: Unit): boolean => a.kind === b.kind && a.text === b.text
+
+/**
+ * The new blocks in order, each against the old one it replaced: a run of removed blocks
+ * and the run of added ones after it are paired in order, kind with kind. A block with no
+ * partner is added whole, or removed whole after the blocks that replaced its run.
+ */
+function blocksOf(was: readonly Unit[], now: readonly Unit[]): Drawn[] {
+  const out: Drawn[] = []
+  let gone: Unit[] = []
+  const flush = () => {
+    out.push(...gone.map(goneOf))
+    gone = []
+  }
+  for (const part of diffArrays([...was], [...now], { comparator: sameUnit })) {
+    if (part.removed) {
+      gone.push(...part.value)
+      continue
+    }
+    if (!part.added) {
+      flush()
+      out.push(...part.value.map((u) => drawnOf(u, [{ k: 'same', s: u.text }], 'same')))
+      continue
+    }
+    for (const u of part.value) {
+      const i = gone.findIndex((g) => g.kind === u.kind)
+      const old = gone[i]
+      if (old === undefined) {
+        out.push(drawnOf(u, [{ k: 'add', s: u.text }], 'add'))
+        continue
+      }
+      gone.splice(i, 1)
+      out.push(drawnOf(u, piecesOf(old.text, u.text), 'swap'))
+    }
+    flush()
+  }
+  flush()
+  return out
+}
+
+/** Consecutive list items, of one kind of list, into that list. */
+function gathered(drawn: readonly Drawn[]): ProseBlock[] {
+  const out: ProseBlock[] = []
+  for (const d of drawn) {
+    if (d.k !== 'item') {
+      out.push(d)
+      continue
+    }
+    const last = out.at(-1)
+    if (last?.k === 'list' && last.ordered === d.ordered)
+      out[out.length - 1] = { ...last, items: [...last.items, d.pieces] }
+    else out.push({ k: 'list', ordered: d.ordered, items: [d.pieces] })
+  }
+  return out
+}
+
+/** A comment's paragraphs, each on one line: rewrapping one is no change, splitting one is. */
+const flat = (s: string): string =>
+  s
+    .trim()
+    .split(/\n\s*\n/)
+    .map((p) => p.replace(/\s+/g, ' '))
+    .join('\n\n')
+
+/** A comment's prose in a change: its blocks against the old ones, when it changed. */
+export function proseOf(now: string, was: string | null): Prose {
+  if (was === null || flat(was) === flat(now)) return { now, blocks: null }
+  return { now, blocks: gathered(blocksOf(unitsOf(was), unitsOf(now))) }
 }

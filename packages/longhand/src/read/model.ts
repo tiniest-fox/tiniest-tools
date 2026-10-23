@@ -137,6 +137,28 @@ export interface Text {
 }
 
 /**
+ * One markdown block of a changed comment, in the new text's order. A paragraph, a quote and
+ * each list item carry their own pieces, so a change keeps the comment's paragraphs and
+ * lists. A fence, a heading or a table is compared whole: drawn as written, marked `add` or
+ * `swap` when it changed. A block removed whole is a paragraph, or a list item, holding one
+ * `del` piece.
+ */
+export type ProseBlock =
+  | { readonly k: 'para'; readonly pieces: readonly Piece[] }
+  | { readonly k: 'quote'; readonly pieces: readonly Piece[] }
+  | { readonly k: 'list'; readonly ordered: boolean; readonly items: readonly (readonly Piece[])[] }
+  | { readonly k: 'whole'; readonly md: string; readonly change: 'same' | 'add' | 'swap' }
+
+/**
+ * A comment's prose in a change: the new markdown, and its blocks marked when it changed.
+ * Null `blocks` is unchanged, or new with nothing to compare against.
+ */
+export interface Prose {
+  readonly now: string
+  readonly blocks: readonly ProseBlock[] | null
+}
+
+/**
  * A code line in a change. `n` is its number in the working text and `was` in the old one;
  * an added line has no `was`, a removed one no `n`.
  */
@@ -155,20 +177,20 @@ export interface Row {
  * among it, as an ordinary code diff), `prose` a changed free-standing comment.
  */
 export type Change =
-  | { readonly t: 'region'; readonly id: string; readonly head: Text; readonly intro: Text }
+  | { readonly t: 'region'; readonly id: string; readonly head: Text; readonly intro: Prose }
   | {
       readonly t: 'section'
       readonly id: string
       readonly name: string
       readonly status: 'new' | 'changed' | 'removed'
       readonly head: Text
-      readonly doc: Text
+      readonly doc: Prose
       readonly rows: readonly Row[]
       /** The margin notes, drawn only for a new section, whose lines are all new. */
       readonly notes: readonly Note[]
     }
   | { readonly t: 'code'; readonly rows: readonly Row[] }
-  | { readonly t: 'prose'; readonly md: Text }
+  | { readonly t: 'prose'; readonly md: Prose }
 
 /** A file's change: the working text against a base. */
 export interface DocDiff {
