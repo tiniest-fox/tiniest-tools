@@ -1,0 +1,167 @@
+import { Fragment } from 'react'
+import type { Change, DocDiff, Piece, Text } from '../read/model.ts'
+import { CodeBlock } from './code.tsx'
+import { fold, unfolded } from './layout.ts'
+import { baseName, Page } from './document.tsx'
+import { inline, Md } from './markdown.tsx'
+
+/*
+ * A file's change as a document, as the diff round chose
+ * (`.atelier/2026-10/doc-view/2026-10-22-final/diff-v4.tsx`): only what changed, in file
+ * order, each under its region heading (once per run) and its section heading with the
+ * prose under both. Code reads as an ordinary diff, tinted, two number columns, no strike,
+ * with unchanged runs more than two lines from a change folded. A changed comment reads as
+ * its new text with each changed chunk marked in place and the old words on hover: a green
+ * dotted underline for words added, orange for words replaced, a red dot for words removed.
+ */
+
+/** Lines of context kept either side of a change before the rest folds. */
+const KEEP = 2
+
+function Chunk({ p }: { p: Exclude<Piece, { k: 'same' }> }) {
+  if (p.k === 'del')
+    return (
+      <span className="lh-ch" data-k="del" tabIndex={0}>
+        <span className="lh-ch-dot" aria-label="words removed" />
+        <span className="lh-ch-tip" role="tooltip">
+          <span className="lh-ch-label">removed</span>
+          <span className="lh-ch-was">{inline(p.was)}</span>
+        </span>
+      </span>
+    )
+  // The space after the last word is outside the mark, so the underline stops at the word.
+  const s = p.s.trimEnd()
+  return (
+    <>
+      <span className="lh-ch" data-k={p.k} tabIndex={0}>
+        {inline(s)}
+        <span className="lh-ch-tip" role="tooltip">
+          <span className="lh-ch-label">{p.k === 'add' ? 'added' : 'was'}</span>
+          {p.k === 'swap' ? <span className="lh-ch-was">{inline(p.was)}</span> : null}
+        </span>
+      </span>
+      {p.s.length > s.length ? ' ' : null}
+    </>
+  )
+}
+
+/** The new text, each change marked in place. */
+function Chunks({ pieces }: { pieces: readonly Piece[] }) {
+  return (
+    <>
+      {pieces.map((p, i) =>
+        p.k === 'same' ? <Fragment key={i}>{inline(p.s)}</Fragment> : <Chunk key={i} p={p} />,
+      )}
+    </>
+  )
+}
+
+/** A heading's words: marked where they changed. */
+const HeadText = ({ t }: { t: Text }) =>
+  t.pieces === null ? <>{inline(t.now)}</> : <Chunks pieces={t.pieces} />
+
+/** Prose under a heading: marked where it changed, as one paragraph; as written where not. */
+function ProseText({ t }: { t: Text }) {
+  if (t.pieces !== null)
+    return (
+      <div className="lh-prose">
+        <p>
+          <Chunks pieces={t.pieces} />
+        </p>
+      </div>
+    )
+  if (t.now.trim() === '') return null
+  return (
+    <div className="lh-prose">
+      <Md md={t.now} />
+    </div>
+  )
+}
+
+function ChangeView({ c }: { c: Change }) {
+  switch (c.t) {
+    case 'region':
+      return (
+        <>
+          <h2 className="lh-h2" id={c.id}>
+            <HeadText t={c.head} />
+          </h2>
+          <ProseText t={c.intro} />
+        </>
+      )
+    case 'prose':
+      return <ProseText t={c.md} />
+    case 'code':
+      return <CodeBlock drawn={fold(c.rows, KEEP)} notes={[]} diff />
+    case 'section':
+      return (
+        <div className="lh-change" id={c.id}>
+          <h3
+            className="lh-h3"
+            data-plain={c.head.now === c.name && c.head.pieces === null ? '' : undefined}
+          >
+            <HeadText t={c.head} />
+            {c.head.now === c.name ? null : <span className="lh-name">{c.name}</span>}
+            {c.status === 'changed' ? null : (
+              <span className="lh-badge" data-status={c.status}>
+                {c.status}
+              </span>
+            )}
+          </h3>
+          <ProseText t={c.doc} />
+          {/* A section whose prose alone changed draws no code, as the round drew it. */}
+          {!c.rows.some((r) => r.tone !== null) ? null : (
+            <CodeBlock
+              drawn={c.status === 'changed' ? fold(c.rows, KEEP) : unfolded(c.rows)}
+              notes={c.notes}
+              diff
+            />
+          )}
+        </div>
+      )
+    default:
+      return null
+  }
+}
+
+/** How much changed, in a line under the title. */
+function summaryOf(changes: readonly Change[]): string {
+  const sections = changes.filter((c) => c.t === 'section')
+  const count = (s: string) => sections.filter((c) => c.status === s).length
+  const changed = count('changed')
+  const parts = [
+    changed > 0 ? `${changed} ${changed === 1 ? 'section' : 'sections'} changed` : null,
+    count('new') > 0 ? `${count('new')} new` : null,
+    count('removed') > 0 ? `${count('removed')} removed` : null,
+  ]
+  const said = parts.filter((p) => p !== null)
+  return said.length === 0 ? 'No section changed.' : said.join(', ')
+}
+
+/** A file's change: by the convention, or as the whole file's line diff. */
+export function DiffView({ diff, base }: { diff: DocDiff; base?: string }) {
+  const changes = diff.changes
+  return (
+    <Page>
+      <div className="lh-file">
+        {diff.path}
+        {base === undefined ? null : ` · against ${base}`}
+      </div>
+      <h1 className="lh-title">
+        {diff.title === null ? baseName(diff.path) : <HeadText t={diff.title} />}
+      </h1>
+      {changes === null ? (
+        <CodeBlock drawn={fold(diff.rows, KEEP)} notes={[]} diff />
+      ) : changes.length === 0 ? (
+        <div className="lh-summary">No change.</div>
+      ) : (
+        <>
+          <div className="lh-summary">{summaryOf(changes)}</div>
+          {changes.map((c, i) => (
+            <ChangeView key={i} c={c} />
+          ))}
+        </>
+      )}
+    </Page>
+  )
+}

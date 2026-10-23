@@ -1,0 +1,9 @@
+/*
+ * Everything the view needs, bundled by `pnpm bundle` into the one stylesheet a host imports
+ * (`longhand/view.css`): longhand's tokens, the kit's base and controls (syntax colour among
+ * them) and the view's own rules. The typefaces are inlined by the bundle script.
+ */
+@import './tokens.css';
+@import '@tiniestfox/kit/ui/base.css';
+@import '@tiniestfox/kit/ui/controls.css';
+@import './view.css';
