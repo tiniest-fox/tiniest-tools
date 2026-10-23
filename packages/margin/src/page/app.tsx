@@ -30,7 +30,14 @@ function indexFromHash(review: Review): number {
 }
 
 /** The record, one group at a time, with the rail beside it. */
-export function ReviewPage({ review }: { review: Review }) {
+export function ReviewPage({
+  review,
+  published = null,
+}: {
+  review: Review
+  /** When `publish` built the page, which makes it read-only; null on the served page. */
+  published?: string | null
+}) {
   const [index, setIndex] = useState(() => indexFromHash(review))
   // The glossary entry a mark's click asked for; a new object each click, so a second click
   // on the same term scrolls to it again.
@@ -74,7 +81,7 @@ export function ReviewPage({ review }: { review: Review }) {
   const numbered = (id: string): string =>
     id === 'other' ? 'Other' : String(numberOf(review, id) ?? id)
   return (
-    <ReviewProvider review={review}>
+    <ReviewProvider review={review} published={published}>
       <Marks glossary={review.glossary} onTerm={onTerm}>
         <div className="mg">
           <Rail index={index} go={go} />

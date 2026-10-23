@@ -1,5 +1,5 @@
 import { isObject } from '@tiniestfox/kit/json'
-import type { Progress, Review, Submission } from '../record/model.ts'
+import type { Progress, Published, Review, Submission } from '../record/model.ts'
 
 /*
  * The page's reads and its one write, to the server `review` runs. What arrives is the
@@ -24,7 +24,7 @@ function isProgress(v: unknown): v is Progress {
   return isObject(v) && typeof v['pr'] === 'number' && Array.isArray(v['steps'])
 }
 
-function isReview(v: unknown): v is Review {
+export function isReview(v: unknown): v is Review {
   return (
     isObject(v) &&
     isObject(v['pr']) &&
@@ -32,6 +32,11 @@ function isReview(v: unknown): v is Review {
     isObject(v['freshness']) &&
     Array.isArray(v['groups'])
   )
+}
+
+/** Whether `v` is what `publish` embeds, checked as a review from the server is. */
+export function isPublished(v: unknown): v is Published {
+  return isObject(v) && typeof v['at'] === 'string' && isReview(v['review'])
 }
 
 export async function getProgress(): Promise<Progress> {

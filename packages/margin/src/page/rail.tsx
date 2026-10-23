@@ -12,6 +12,9 @@ import { useReview, type Phase } from './state.tsx'
  * review at the foot. In a short window the list of groups scrolls on its own and the foot stays whole. A
  * refused submit shows under its button with gh's own words, and a posted review leaves a
  * receipt where the form was (`.atelier/2026-10/pr-review-page/2026-10-22-final/`).
+ *
+ * A published page has no review to submit, so its foot says what the page is instead: a
+ * snapshot of one head, when it was published, and where a comment goes.
  */
 
 const short = (sha: string): string => sha.slice(0, 7)
@@ -247,14 +250,35 @@ function Foot() {
   )
 }
 
+/** A published page's foot: what it is a snapshot of, and that comments go to GitHub. */
+function Snapshot({ review, at }: { review: Review; at: string }) {
+  const day = new Date(at).toLocaleDateString([], {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+  return (
+    <div className="mg-snapshot" data-snapshot>
+      <div className="mg-label">Published snapshot</div>
+      <span>
+        The record at head <code>{short(review.pr.head)}</code>, published {day}. Read-only: it does
+        not follow later pushes.
+      </span>
+      <a className="mg-link" href={review.pr.url} target="_blank" rel="noreferrer">
+        Comment on #{review.pr.number} on GitHub ↗
+      </a>
+    </div>
+  )
+}
+
 export function Rail({ index, go }: { index: number; go: (i: number) => void }) {
-  const { review } = useReview()
+  const { review, published } = useReview()
   return (
     <aside className="mg-rail">
       <RailHead review={review} mark={<Fresh review={review} />} />
       <Nav index={index} go={go} />
       <div className="mg-rail-foot">
-        <Foot />
+        {published === null ? <Foot /> : <Snapshot review={review} at={published} />}
       </div>
     </aside>
   )

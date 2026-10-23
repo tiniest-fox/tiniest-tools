@@ -17,7 +17,8 @@ import { useReview } from './state.tsx'
  * with its first line, the code opening a gap where earlier notes would push one down. A
  * concern inside a note's range hangs under that note and thickens its bar at the line; one
  * outside every note is a row of its own, amber, and its line carries a dot in the gutter.
- * A + in the gutter opens a draft under any line, and a ? beside it a question.
+ * A + in the gutter opens a draft under any line, and a ? beside it a question; a published
+ * page, which is read-only, draws neither.
  */
 
 type Anchor = Pick<Draft, 'path' | 'line' | 'side'>
@@ -110,13 +111,15 @@ function NoteRow({ note }: { note: PieceNote }) {
         <span className="mg-note-text">
           <Inline text={note.text} />
         </span>
-        <button
-          type="button"
-          className="mg-link mg-act"
-          onClick={() => r.edit(draftKey(note.anchor))}
-        >
-          Comment on this
-        </button>
+        {r.published === null && (
+          <button
+            type="button"
+            className="mg-link mg-act"
+            onClick={() => r.edit(draftKey(note.anchor))}
+          >
+            Comment on this
+          </button>
+        )}
       </div>
     )
   }
@@ -131,13 +134,15 @@ function NoteRow({ note }: { note: PieceNote }) {
           <span className="mg-note-text">
             <Inline text={c.text} />
           </span>
-          <button
-            type="button"
-            className="mg-link mg-act"
-            onClick={() => r.edit(draftKey(c.anchor))}
-          >
-            Comment on this
-          </button>
+          {r.published === null && (
+            <button
+              type="button"
+              className="mg-link mg-act"
+              onClick={() => r.edit(draftKey(c.anchor))}
+            >
+              Comment on this
+            </button>
+          )}
         </div>
       ))}
     </div>
@@ -243,14 +248,16 @@ export function PieceCode({
       mark: (
         <>
           {dots.has(i) && <span className="mg-dot" aria-label="Concern on this line" />}
-          <button
-            type="button"
-            className="mg-plus"
-            aria-label={`Comment on ${anchor.side === 'LEFT' ? 'removed line' : 'line'} ${anchor.line}`}
-            onClick={() => r.edit(key)}
-          >
-            +
-          </button>
+          {r.published === null && (
+            <button
+              type="button"
+              className="mg-plus"
+              aria-label={`Comment on ${anchor.side === 'LEFT' ? 'removed line' : 'line'} ${anchor.line}`}
+              onClick={() => r.edit(key)}
+            >
+              +
+            </button>
+          )}
           <AskMark where={where} />
         </>
       ),

@@ -9,6 +9,9 @@ import { useReview } from './state.tsx'
  * `+`, and an `Ask` pill under a group's text and under the cover's introduction, each opening
  * a box of its own in the question's colour. Copy puts a prompt on the clipboard for the
  * reviewer's own session; nothing is kept, so closing the box is the end of it here.
+ *
+ * A published page has no ask: its prompt sends the reader's agent to `margin review --json`
+ * in a checkout the reader may not have, so neither the pill nor the `?` is drawn there.
  */
 
 /** Whether the box open is the one at `w`. */
@@ -93,6 +96,7 @@ export function AskBox({ where, wide }: { where: Where; wide: boolean }) {
 /** A group's or the cover's ask: the box when open, the pill that opens it when not. */
 export function AskHere({ where }: { where: Where }) {
   const r = useReview()
+  if (r.published !== null) return null
   if (isAsking(r.asking, where)) return <AskBox where={where} wide />
   return (
     <button type="button" className="mg-ask-open" onClick={() => r.ask(where)}>
@@ -104,6 +108,7 @@ export function AskHere({ where }: { where: Where }) {
 /** The `?` in a line's gutter, beside the `+`. */
 export function AskMark({ where }: { where: Extract<Where, { kind: 'line' }> }) {
   const r = useReview()
+  if (r.published !== null) return null
   return (
     <button
       type="button"
