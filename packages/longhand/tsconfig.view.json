@@ -1,7 +1,7 @@
-// The checker for the view under `src/view/`. It runs in a browser, so it gets the DOM and
-// JSX that `tsconfig.json` refuses the reader. What the view imports from `src/read/` is
-// checked again here under the browser's lib, which is the point: the model a host draws
-// must not lean on Node.
+// The checker for what runs in a browser: the view under `src/view/` and the browser's page
+// under `src/page/`. They get the DOM and JSX that `tsconfig.json` refuses the reader. What
+// they import from `src/read/` and `src/serve/wire.ts` is checked again here under the
+// browser's lib, which is the point: the model a host draws must not lean on Node.
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
@@ -9,6 +9,6 @@
     "jsx": "react-jsx",
     "types": []
   },
-  "include": ["src/view"],
+  "include": ["src/view", "src/page"],
   "exclude": []
 }

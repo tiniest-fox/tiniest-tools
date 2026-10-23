@@ -175,15 +175,26 @@ function summaryOf(changes: readonly Change[]): string {
   return said.length === 0 ? 'No section changed.' : said.join(', ')
 }
 
-/** A file's change: by the convention, or as the whole file's line diff. */
-export function DiffView({ diff, base }: { diff: DocDiff; base?: string }) {
+/**
+ * A file's change: by the convention, or as the whole file's line diff. `path` false leaves
+ * the file's path out of the line above the title, for a host that names the file itself; what
+ * the change is against stays, since only the page says it.
+ */
+export function DiffView({
+  diff,
+  base,
+  path = true,
+}: {
+  diff: DocDiff
+  base?: string
+  path?: boolean
+}) {
   const changes = diff.changes
+  const against = base === undefined ? null : `against ${base}`
+  const line = path ? [diff.path, against].filter((s) => s !== null).join(' · ') : against
   return (
     <Page>
-      <div className="lh-file">
-        {diff.path}
-        {base === undefined ? null : ` · against ${base}`}
-      </div>
+      {line === null ? null : <div className="lh-file">{line}</div>}
       <h1 className="lh-title">
         {diff.title === null ? baseName(diff.path) : <HeadText t={diff.title} />}
       </h1>

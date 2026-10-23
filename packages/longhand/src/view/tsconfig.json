@@ -1,0 +1,6 @@
+// The browser's checker, `tsconfig.view.json`, for this directory alone. It is here because
+// the type-aware linter takes the `tsconfig.json` nearest each file and ignores `--tsconfig`
+// for a file that config excludes: without this one, the package's own `tsconfig.json`, which
+// leaves this directory out, hands the file to an inferred program with none of the kit's
+// strict options, and every type rule runs against the wrong types.
+{ "extends": "../../tsconfig.view.json", "include": ["."] }

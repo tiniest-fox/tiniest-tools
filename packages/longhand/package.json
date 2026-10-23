@@ -7,12 +7,17 @@
   "engines": {
     "node": ">=22.18"
   },
+  "bin": {
+    "longhand": "dist/bin/longhand.js"
+  },
   "publishConfig": {
     "access": "public"
   },
   "files": [
+    "bin",
     "src",
-    "dist"
+    "dist",
+    "templates"
   ],
   "exports": {
     "./read": "./dist/src/read/index.js",
@@ -21,13 +26,13 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && kit-vendor dist && pnpm bundle",
-    "bundle": "node scripts/bundle-view.ts",
+    "bundle": "node scripts/bundle.ts",
     "tokens": "node scripts/tokens.ts",
     "check": "tsc --noEmit && tsc --noEmit -p tsconfig.view.json",
-    "lint": "oxlint --type-aware --tsconfig tsconfig.json scripts src/read test && oxlint --type-aware --tsconfig tsconfig.view.json src/view",
-    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix scripts src/read test && oxlint --type-aware --tsconfig tsconfig.view.json --fix src/view",
-    "fmt": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --write scripts src test",
-    "fmt:check": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --check scripts src test",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin scripts src/*.ts src/read src/serve src/cli test && oxlint --type-aware --tsconfig tsconfig.view.json src/view src/page",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin scripts src/*.ts src/read src/serve src/cli test && oxlint --type-aware --tsconfig tsconfig.view.json --fix src/view src/page",
+    "fmt": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --write bin scripts src test",
+    "fmt:check": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --check bin scripts src test",
     "knip": "knip --directory ../.. --workspace packages/longhand",
     "test": "node --test 'test/**/*.test.ts'",
     "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build && pnpm test",
@@ -53,6 +58,7 @@
     "@tiniestfox/kit": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "esbuild": "catalog:",
     "knip": "catalog:",
     "oxfmt": "catalog:",

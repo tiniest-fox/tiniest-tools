@@ -75,11 +75,15 @@ export function PartView({ p }: { p: Part }) {
   }
 }
 
-/** A file as a document: by the convention, as a markdown page, or as numbered code. */
-export function DocView({ doc }: { doc: Doc }) {
+/**
+ * A file as a document: by the convention, as a markdown page, or as numbered code. `path`
+ * false leaves out the path line above the title, for a host that names the file itself, as
+ * longhand's own browser does in its jump box.
+ */
+export function DocView({ doc, path = true }: { doc: Doc; path?: boolean }) {
   return (
     <Page>
-      <div className="lh-file">{doc.path}</div>
+      {path ? <div className="lh-file">{doc.path}</div> : null}
       {doc.kind === 'code' ? (
         <>
           <h1 className="lh-title">{baseName(doc.path)}</h1>

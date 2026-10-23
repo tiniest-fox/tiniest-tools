@@ -1,7 +1,8 @@
-// Emit, for the published package only: the options are the kit's build base. The reader
-// and the view are compiled together, so the view's `.tsx` takes the DOM lib and React's
-// automatic runtime here; each half is still checked under its own lib by `pnpm check`.
-// `scripts/` and `test/` are not shipped.
+// Emit, for the published package only: the options are the kit's build base. The reader,
+// the server, the commands and the view are compiled together, so the view's `.tsx` takes the
+// DOM lib and React's automatic runtime here; each half is still checked under its own lib by
+// `pnpm check`. The page is left out: `pnpm bundle` builds it for the browser. `templates/`
+// ship as text, and `scripts/` and `test/` are not shipped.
 {
   "extends": ["./tsconfig.json", "@tiniestfox/kit/tsconfig.build.base.json"],
   "compilerOptions": {
@@ -10,6 +11,6 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx"
   },
-  "include": ["src"],
-  "exclude": []
+  "include": ["bin", "src"],
+  "exclude": ["src/page"]
 }

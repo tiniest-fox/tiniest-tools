@@ -270,7 +270,7 @@ function sectionOf(
   doc: Prose,
   rows: readonly Row[],
 ): Extract<Change, { t: 'section' }> {
-  return { t: 'section', id: p.id, name: p.name, status, head, doc, rows, notes: [] }
+  return { t: 'section', id: p.id, name: p.name, kind: p.kind, status, head, doc, rows, notes: [] }
 }
 
 /**

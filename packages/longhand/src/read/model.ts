@@ -182,6 +182,8 @@ export type Change =
       readonly t: 'section'
       readonly id: string
       readonly name: string
+      /** The declaration's kind, as the document's section has it: `function`, `rule`, … */
+      readonly kind: string
       readonly status: 'new' | 'changed' | 'removed'
       readonly head: Text
       readonly doc: Prose

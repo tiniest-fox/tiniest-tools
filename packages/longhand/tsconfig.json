@@ -1,9 +1,10 @@
-// The checker for everything that runs in Node: the reader, the build scripts and the tests.
-// The options, and why each is there, are the kit's (`@tiniestfox/kit/tsconfig.base.json`);
-// what is here is which files. The view's components are JSX for a browser, checked by
-// `tsconfig.view.json`, as is `view/index.ts`, which exports them.
+// The checker for everything that runs in Node: the reader, the server, the commands, the
+// build scripts and the tests. The options, and why each is there, are the kit's
+// (`@tiniestfox/kit/tsconfig.base.json`); what is here is which files. The view and the page
+// are for a browser, checked by `tsconfig.view.json`, as is `view/index.ts`, which exports
+// the view. A test that imports one of the page's pure helpers checks it here too, under Node.
 {
   "extends": "@tiniestfox/kit/tsconfig.base.json",
-  "include": ["scripts", "src", "test"],
-  "exclude": ["src/view/**/*.tsx", "src/view/index.ts"]
+  "include": ["bin", "scripts", "src", "test"],
+  "exclude": ["src/view/**/*.tsx", "src/view/index.ts", "src/page"]
 }

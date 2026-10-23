@@ -1,10 +1,10 @@
 #!/bin/sh
-# Installs atelier, stillroom and walkdown at this checkout's latest commit, with
-# each launcher on PATH.
+# Installs atelier, longhand, stillroom and walkdown at this checkout's latest
+# commit, with each launcher on PATH.
 #
-#   ./scripts/install.sh [--bin <dir>] [atelier|stillroom|walkdown ...]
+#   ./scripts/install.sh [--bin <dir>] [atelier|longhand|stillroom|walkdown ...]
 #
-# No tool named means all three. It brings the checkout up to date, runs
+# No tool named means all four. It brings the checkout up to date, runs
 # `pnpm install` at the root, then each named tool's own scripts/install.sh, which
 # is where that tool's launcher and preparation live.
 #
@@ -21,7 +21,7 @@
 
 main() {
   root=$(cd "$(dirname "$0")/.." && pwd)
-  all="atelier stillroom walkdown"
+  all="atelier longhand stillroom walkdown"
   bin_arg=""
   tools=""
 
@@ -42,10 +42,10 @@ main() {
         shift
         ;;
       -h | --help)
-        echo "usage: scripts/install.sh [--bin <dir>] [atelier|stillroom|walkdown ...]"
+        echo "usage: scripts/install.sh [--bin <dir>] [atelier|longhand|stillroom|walkdown ...]"
         return 0
         ;;
-      atelier | stillroom | walkdown)
+      atelier | longhand | stillroom | walkdown)
         case " $tools " in
           *" $1 "*) ;;
           *) tools="$tools $1" ;;

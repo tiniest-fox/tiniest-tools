@@ -34,8 +34,7 @@ function install(): void {
     link(name)
 }
 
-// The host's own script. `react-dom` is named only here, inside a string, where knip cannot
-// see it, which is why `knip.json` ignores that dependency for longhand.
+// The host's own script.
 const SCRIPT = `
 import fs from 'node:fs'
 import { createElement } from 'react'
@@ -45,6 +44,10 @@ const { doc, diff } = JSON.parse(fs.readFileSync('models.json', 'utf8'))
 process.stdout.write(renderToStaticMarkup(createElement(DocView, { doc })))
 process.stdout.write('\\n----\\n')
 process.stdout.write(renderToStaticMarkup(createElement(DiffView, { diff })))
+process.stdout.write('\\n----\\n')
+process.stdout.write(renderToStaticMarkup(createElement(DocView, { doc, path: false })))
+process.stdout.write('\\n----\\n')
+process.stdout.write(renderToStaticMarkup(createElement(DiffView, { diff, base: 'main @ abc1234', path: false })))
 `
 
 describe('longhand/view from the built package', () => {
@@ -63,11 +66,15 @@ describe('longhand/view from the built package', () => {
 
   it('draws a document and a change', () => {
     const out = execFileSync(process.execPath, ['host.mjs'], { cwd: host, encoding: 'utf8' })
-    const [doc = '', diff = ''] = out.split('\n----\n')
+    const [doc = '', diff = '', bare = '', against = ''] = out.split('\n----\n')
     assert.match(doc, /<h1 class="lh-title">The annotated overlay<\/h1>/)
     assert.match(doc, /class="lh-h2" id="layout"/)
     assert.match(doc, /class="lh-note" data-kind="line"/)
     assert.match(diff, /class="lh-ch" data-k="swap"/)
+    // A host that names the file itself leaves the path line out; a change keeps its base.
+    assert.match(doc, /<div class="lh-file">overlay\.ts<\/div>/)
+    assert.doesNotMatch(bare, /lh-file/)
+    assert.match(against, /<div class="lh-file">against main @ abc1234<\/div>/)
   })
 
   it('ships one stylesheet with the tokens, the view and the faces in it', () => {
