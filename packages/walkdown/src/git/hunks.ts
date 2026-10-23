@@ -1,4 +1,5 @@
-import { fileAt, firstParent, hunksBetween, resolveCommit } from '@tiniestfox/kit/diff'
+import { diffHunks, fileAt, firstParent, resolveCommit } from '@tiniestfox/kit/diff'
+import { linesOf } from '@tiniestfox/kit/hunk'
 import type { Hunk } from './resolve.ts'
 
 /*
@@ -37,7 +38,7 @@ export function hunksOf(repo: string, range: string): DiffHunks {
   const dots = range.indexOf('..')
   const head = resolveCommit(repo, dots < 0 ? range : range.slice(dots + 2))
   const base = dots < 0 ? firstParent(repo, head) : resolveCommit(repo, range.slice(0, dots))
-  return { head, base, hunks: hunksBetween(repo, base, head) }
+  return { head, base, hunks: diffHunks(repo, base, head) }
 }
 
 /**
@@ -51,17 +52,17 @@ export function recordCode(
 ): RecordCode {
   const head = resolveCommit(repo, anchor.head)
   const base = anchor.base === undefined ? null : resolveCommit(repo, anchor.base)
-  const hunks = base === null ? [] : hunksBetween(repo, base, head)
+  const hunks = base === null ? [] : diffHunks(repo, base, head)
   return { head, base, hunks, sources: files.flatMap((f) => sourceAt(repo, head, f) ?? []) }
 }
 
-/** A file at a commit as a hunk of context lines numbered from 1, or null when it is not there as text. */
+/**
+ * A file at a commit as a hunk of context lines numbered from 1, or null when the commit
+ * has no file there or it is not text.
+ */
 function sourceAt(repo: string, commit: string, file: string): Hunk | null {
   const text = fileAt(repo, commit, file)
   if (text === null) return null
-  const lines = text.split('\n')
-  // The split leaves an empty string after a final newline, which is not a line.
-  if (lines.at(-1) === '') lines.pop()
   return {
     id: file,
     file,
@@ -69,7 +70,7 @@ function sourceAt(repo: string, commit: string, file: string): Hunk | null {
     header: '',
     oldStart: 1,
     newStart: 1,
-    lines: lines.map((l) => ` ${l}`),
+    lines: linesOf(text).map((l) => ` ${l}`),
     at: commit,
   }
 }

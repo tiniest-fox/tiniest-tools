@@ -1,23 +1,16 @@
+import type { Hunk as DiffHunk } from '@tiniestfox/kit/hunk'
+
 /*
  * A diff's hunks, and what a reference to one resolves to. Pure, apart from `hunks.ts`
- * and its `git diff` call, so the view model can resolve references wherever it is built.
+ * and the kit's `git diff` call, so the view model can resolve references wherever it is built.
  */
 
 /**
- * One hunk of the record's diff, with the id a record names; or a file a source reference
- * names, read whole at a commit as a hunk whose every line is context.
+ * One hunk of the record's diff, with the id a record names (the kit's, `path#n`); or a file
+ * a source reference names, read whole at a commit as a hunk whose every line is context,
+ * whose id is its path. A slice `:a-b` counts its body lines from 1.
  */
-export interface Hunk {
-  /** `path#n`: the file, then the hunk's 1-based number within that file's diff; or the path. */
-  readonly id: string
-  readonly file: string
-  readonly index: number
-  /** The `@@ -a,b +c,d @@ context` line, verbatim. */
-  readonly header: string
-  readonly oldStart: number
-  readonly newStart: number
-  /** The body lines with their ` `, `+` or `-` prefix. A slice `:a-b` counts these from 1. */
-  readonly lines: readonly string[]
+export interface Hunk extends DiffHunk {
   /** The full SHA a source file was read at. Absent on a hunk of the diff. */
   readonly at?: string
 }

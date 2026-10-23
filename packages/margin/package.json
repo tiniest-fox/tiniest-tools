@@ -1,0 +1,63 @@
+{
+  "name": "@tiniestfox/margin",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Review a pull request as its author's agent explained it. The agent writes a record of the change grouped by concept and pushes it to a hidden ref beside the PR; a reviewer reads it locally, comments on lines, and submits a GitHub review through gh.",
+  "license": "MIT",
+  "bin": {
+    "margin": "dist/bin/margin.js"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "bin",
+    "src",
+    "dist",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && kit-vendor dist && pnpm bundle",
+    "bundle": "node scripts/bundle-page.ts",
+    "tokens": "node scripts/tokens.ts",
+    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.page.json",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin scripts src test",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin scripts src test",
+    "fmt": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --write bin scripts src test",
+    "fmt:check": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --check bin scripts src test",
+    "knip": "knip --directory ../.. --workspace packages/margin",
+    "test": "node --test 'test/**/*.test.ts'",
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build && pnpm test",
+    "prepack": "pnpm build",
+    "prepublishOnly": "pnpm verify"
+  },
+  "dependencies": {
+    "@shikijs/core": "catalog:",
+    "@shikijs/engine-javascript": "catalog:",
+    "@shikijs/langs": "catalog:",
+    "@shikijs/themes": "catalog:",
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@fontsource-variable/literata": "^5.3.0",
+    "@tiniestfox/kit": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "esbuild": "catalog:",
+    "knip": "catalog:",
+    "lucide-react": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-markdown": "catalog:",
+    "remark-gfm": "catalog:",
+    "typescript": "catalog:"
+  }
+}

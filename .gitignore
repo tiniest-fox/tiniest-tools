@@ -46,6 +46,7 @@ dist/
 /.claude/skills/pseudo/
 /.claude/skills/stillroom/
 /.claude/skills/longhand/
+/.claude/skills/margin/
 
 # Orkestra runtime data
 **/.orkestra/.trak/

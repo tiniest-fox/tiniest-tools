@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { changedFiles, fileAt, mergeBase } from '@tiniestfox/kit/diff'
+import { changedFiles, fileAt, mergeBase, resolveCommit } from '@tiniestfox/kit/diff'
 import { git } from '@tiniestfox/kit/git'
 import type { Base, Changed, Tree } from './wire.ts'
 
@@ -59,8 +59,7 @@ const isFile = (root: string, file: string): boolean => {
 /** The merge base of `HEAD` with `ref`, or null when they share none or `ref` is not a commit. */
 export function baseOf(root: string, ref: string): Base | null {
   try {
-    const sha = mergeBase(root, ref)
-    return sha === null ? null : { ref, sha }
+    return { ref, sha: mergeBase(root, resolveCommit(root, ref), 'HEAD') }
   } catch {
     return null
   }
