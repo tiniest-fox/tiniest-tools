@@ -1,6 +1,6 @@
 ---
 name: margin
-description: Write a margin record for a pull request — the change explained by concept, with a reason for each file, notes beside the lines they are about and concerns marked on lines — and push it beside the PR so a reviewer reads the review that way instead of file by file. Use when asked to prepare a pull request for review, to explain a PR to its reviewers, or to write or update its margin record, or to answer a question a reviewer copied from margin's review page.
+description: Write a margin record for a pull request — the change explained by concept, with a reason for each file, notes beside the lines they are about and concerns marked on lines — and push it beside the PR so a reviewer reads the review that way instead of file by file. Use when asked to prepare a pull request for review, to explain a PR to its reviewers, or to write or update its margin record, to publish its review as a sealed page, or to answer a question a reviewer copied from margin's review page.
 ---
 
 # margin
@@ -43,6 +43,13 @@ to judge, not a comment posted in anyone's name.
    is the pull request's head. Push after every change to the branch: a record whose ranges
    no longer read as they did, or a branch with a hunk the record has never seen, is
    reported stale and the reviewer cannot use it.
+
+5. **Publish only when asked.** `margin publish <pr>` puts the review on R2 as one
+   read-only page — no drafts, no submit, no ask — for someone who will not run margin.
+   Run it when the author asks for that page, never from CI and never as part of a push.
+   The page opens with the full SHA of the head the record was written at: post that SHA
+   beside the link in the pull request, and never put it in the link. Publishing again
+   replaces the page at the same link; after a new push the SHA changes, so post the new one.
 
 Every command finds the pull request through `gh` for the branch checked out. Name another
 with its number, `margin check 412`; with `--base <ref>`, `diff` and `check` need no `gh`.

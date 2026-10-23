@@ -12,7 +12,11 @@ group shows are gathered under Other.
 - **The author's agent** writes a record, a folder of markdown files and an optional
   glossary under `.git/margin/<branch>/`, checks it against the pull request's diff with `margin check`, and
   publishes it with `margin push`, which stores it on `refs/margin/<pr>` in the pull
-  request's own repository.
+  request's own repository. When the change should be readable without margin, it runs
+  `margin publish <pr>` on purpose — never from CI and never as part of `margin push` — which
+  puts the review on R2 as one read-only page, sealed under the full SHA of the head the
+  record was written at, at an address each republish replaces. The agent posts that SHA
+  beside the link in the pull request; the link never carries it.
 - **The reviewer** runs `margin review <pr>` in a clone of the repository. margin fetches the
   record and the pull request's head, checks the record still describes that head, and
   opens the review in a browser on its cover — the record's introduction, its groups in
@@ -36,6 +40,7 @@ margin diff              # the PR's diff, numbered as a record names lines
 margin check             # the record against the diff, and what is left for Other
 margin push              # publish it on refs/margin/<pr>
 margin review 412        # read and review #412
+margin publish 412       # a sealed, read-only page of #412 on R2
 ```
 
 `margin init` installs the skill that teaches an agent the format.
