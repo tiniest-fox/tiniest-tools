@@ -175,13 +175,11 @@ const docSpan = (p: Part): Span | null =>
  * owner, or the part whose source it is. Two neighbouring sections edited together share one
  * run, and each takes back its own removed line. When no added part stands for it, the line
  * goes to its base part's surviving owner, so a section that only lost a line next to an
- * edited neighbour keeps it. With no owner either, it goes to the run's first added part,
- * which is what replaced it; with no added line in the run, to the part of the nearest kept
- * line before it, or after it when there is none before.
+ * edited neighbour keeps it. A base part with no owner is gone, and draws its own lines.
  *
  * Ownership alone would split a rule that gained or lost its comment and was edited too, its
- * removed line in one change and its added line in another; the run's first added part alone
- * would split two neighbours edited together.
+ * removed line in one change and its added line in another, so the part whose source it is
+ * comes first; the run's first added part would split two neighbours edited together.
  *
  * A removed line is drawn by no part when it was prose — a section's doc or a free comment,
  * which their prose changes draw — or when its part is gone, which `removedOf` draws.
@@ -196,7 +194,6 @@ function homesOf(
   const held = entries.map((e) =>
     e.n === null ? null : (now.find((p) => within(e.n, p.span)) ?? null),
   )
-  const kept = (i: number) => entries[i]?.o !== null && entries[i]?.n !== null && held[i] !== null
   const out = [...held]
   let i = 0
   while (i < entries.length) {
@@ -207,23 +204,16 @@ function homesOf(
     let j = i
     while (j < entries.length && (entries[j]?.o === null || entries[j]?.n === null)) j += 1
     const run = Array.from({ length: j - i }, (_, k) => i + k)
-    let before = i - 1
-    while (before >= 0 && !kept(before)) before -= 1
-    let after = j
-    while (after < entries.length && !kept(after)) after += 1
     const added = [...new Set(run.flatMap((k) => held[k] ?? []))]
-    const fallback = added[0] ?? held[before] ?? held[after] ?? null
     entries.slice(i, j).forEach((e, d) => {
       const o = e.n === null ? e.o : null
       if (o === null) return
       const q = was.find((w) => within(o, w.span))
       const prose = q === undefined || q.t === 'prose' || q.t === 'region' || within(o, docSpan(q))
-      if (prose || owner.get(q) === null) {
-        out[i + d] = null
-        return
-      }
+      // Every base part has an owner entry, so `undefined` is never seen here.
+      const home = prose ? null : (owner.get(q) ?? null)
       out[i + d] =
-        added.find((p) => owner.get(q) === p || source.get(p) === q) ?? owner.get(q) ?? fallback
+        home === null ? null : (added.find((p) => p === home || source.get(p) === q) ?? home)
     })
     i = j
   }
