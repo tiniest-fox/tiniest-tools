@@ -400,6 +400,22 @@ body {
   font-size: 13px;
 }
 
+/* A published page's foot, in the receipt's measure: what the page is a snapshot of. */
+.mg-snapshot {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.mg-snapshot code {
+  font: 12px var(--tf-font-mono);
+}
+.mg-snapshot .mg-link {
+  justify-self: start;
+  margin-left: -8px;
+  font-size: 13px;
+}
+
 /* ── a group ── */
 
 .mg-main {

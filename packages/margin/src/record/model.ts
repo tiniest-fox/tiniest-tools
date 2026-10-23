@@ -234,3 +234,20 @@ export interface Progress {
   /** Why the review could not be built, as the terminal says it; null while it can be. */
   readonly failed: string | null
 }
+
+/**
+ * What `publish` embeds in its page: the review, and when it was published. The page then
+ * draws it read-only, a snapshot of the head the record was written at.
+ */
+export interface Published {
+  readonly review: Review
+  /** When it was published, ISO 8601. */
+  readonly at: string
+}
+
+/**
+ * The id of the published page's JSON element, and the attribute that marks it sealed: its
+ * text is then the ciphertext of the `Published` it would otherwise hold.
+ */
+export const PUBLISHED_ID = 'margin-published'
+export const PUBLISHED_SEALED = 'data-margin-sealed'

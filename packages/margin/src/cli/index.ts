@@ -2,6 +2,7 @@ import type { Tool } from '@tiniestfox/kit/cli'
 import { check } from './check.ts'
 import { diff } from './diff.ts'
 import { init, refreshSkill } from './init.ts'
+import { publish } from './publish.ts'
 import { push } from './push.ts'
 import { review } from './review.ts'
 
@@ -52,6 +53,18 @@ export const MARGIN: Tool = {
           says: [
             "fetch the pull request's record and head, and serve its review in the foreground on 127.0.0.1, opening a browser. The review is submitted through gh as the person signed in. Ctrl-C stops it",
             '--json prints the review the page draws and serves nothing',
+          ],
+        },
+      ],
+    },
+    publish: {
+      run: publish,
+      forms: [
+        {
+          usage: 'publish <pr> [--remote <name>] [--bucket <name>] [--out <file.html>]',
+          says: [
+            "build the pull request's review as one read-only page, sealed under the full SHA of the head its record was written at, and put it on Cloudflare R2 through wrangler at the same address every time, replacing the last. Refuses a record that was never pushed or no longer matches the head",
+            'post the link and the SHA together in the pull request',
           ],
         },
       ],

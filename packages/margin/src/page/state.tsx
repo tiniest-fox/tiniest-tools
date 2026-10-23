@@ -17,6 +17,9 @@ import type { Where } from './prompt.ts'
  * One review's state: the drafts, the line being written on, the summary and the verdict,
  * kept in browser storage as they change, and where the submit has got to. A refused submit
  * keeps everything; a posted one clears storage and leaves a receipt where the form was.
+ *
+ * A published page has none of it: it is read-only, so it neither reads storage nor writes
+ * it, and every control that would draft, ask or submit reads `published` and stays away.
  */
 
 /** What this browser kept under `key`; nothing where storage is refused. */
@@ -58,6 +61,11 @@ export type Phase =
 
 export interface ReviewState {
   readonly review: Review
+  /**
+   * When `publish` built this page, ISO 8601; null on the page `review` serves. A published
+   * page is read-only: no drafts, no questions, no submit.
+   */
+  readonly published: string | null
   readonly drafts: readonly PageDraft[]
   readonly summary: string
   readonly verdict: Verdict
@@ -89,16 +97,26 @@ export function useReview(): ReviewState {
   return r
 }
 
-export function ReviewProvider({ review, children }: { review: Review; children: ReactNode }) {
+export function ReviewProvider({
+  review,
+  published,
+  children,
+}: {
+  review: Review
+  published: string | null
+  children: ReactNode
+}) {
   const key = storeKey(review)
-  const [kept, setKept] = useState<Kept>(() => loadKept(key))
+  // A published page is opened by anyone the link reaches, on whatever origin hosts it; a
+  // draft kept there could never be submitted, so nothing is read or kept.
+  const [kept, setKept] = useState<Kept>(() => (published === null ? loadKept(key) : EMPTY))
   const [editing, setEditing] = useState<string | null>(null)
   const [asking, setAsking] = useState<Where | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   // Nothing is written once a review has posted: storage was cleared and stays clear.
   useEffect(() => {
-    if (phase.kind !== 'posted') saveKept(key, kept)
-  }, [key, kept, phase.kind])
+    if (published === null && phase.kind !== 'posted') saveKept(key, kept)
+  }, [key, kept, phase.kind, published])
 
   const verdict: Verdict = review.own ? 'comment' : kept.verdict
   const postable = kept.drafts.length > 0 || kept.summary.trim() !== '' || verdict === 'approve'
@@ -130,6 +148,7 @@ export function ReviewProvider({ review, children }: { review: Review; children:
   const value = useMemo<ReviewState>(
     () => ({
       review,
+      published,
       drafts: kept.drafts,
       summary: kept.summary,
       verdict,
@@ -160,7 +179,7 @@ export function ReviewProvider({ review, children }: { review: Review; children:
       submit,
       again: () => setPhase({ kind: 'idle' }),
     }),
-    [review, kept, verdict, editing, asking, phase, postable, submit],
+    [review, published, kept, verdict, editing, asking, phase, postable, submit],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
