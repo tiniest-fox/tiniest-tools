@@ -348,4 +348,24 @@ describe('two neighbouring parts edited together', () => {
       '.b': ['del .b { color: blue; }', 'add .b { color: green; }'],
     })
   })
+
+  it('keeps a type alias’s removed last line under its own section beside an edited neighbour', () => {
+    const was = '/** A. */\nexport type A =\n  | 1\n  | 2\nexport type B = 1\n'
+    const now = '/** A. */\nexport type A =\n  | 1\nexport type B = 2\n'
+    assert.deepEqual(byChange(diffDoc('a.ts', was, now).changes ?? []), {
+      A: ['del | 2'],
+      B: ['del export type B = 1', 'add export type B = 2'],
+    })
+  })
+
+  it('keeps a CSS rule’s removed last declaration under its own section beside an edited neighbour', () => {
+    // A rule always ends on its closing brace, which is kept here, so this pins the result
+    // rather than the fallback the alias case above reaches.
+    const was = '/* A. */\n.a {\n  color: red;\n  margin: 0;\n}\n/* B. */\n.b { color: blue; }\n'
+    const now = '/* A. */\n.a {\n  color: red;\n}\n/* Bee. */\n.b { color: green; }\n'
+    assert.deepEqual(byChange(diffDoc('a.css', was, now).changes ?? []), {
+      '.a': ['del margin: 0;'],
+      '.b': ['del .b { color: blue; }', 'add .b { color: green; }'],
+    })
+  })
 })

@@ -174,8 +174,10 @@ const docSpan = (p: Part): Span | null =>
  * that run's added lines: the one that stands for the base part the line came from — its
  * owner, or the part whose source it is. Two neighbouring sections edited together share one
  * run, and each takes back its own removed line. When no added part stands for it, the line
- * goes to the run's first added part, which is what replaced it; with no added line in the
- * run, to the part of the nearest kept line before it, or after it when there is none before.
+ * goes to its base part's surviving owner, so a section that only lost a line next to an
+ * edited neighbour keeps it. With no owner either, it goes to the run's first added part,
+ * which is what replaced it; with no added line in the run, to the part of the nearest kept
+ * line before it, or after it when there is none before.
  *
  * Ownership alone would split a rule that gained or lost its comment and was edited too, its
  * removed line in one change and its added line in another; the run's first added part alone
@@ -220,7 +222,8 @@ function homesOf(
         out[i + d] = null
         return
       }
-      out[i + d] = added.find((p) => owner.get(q) === p || source.get(p) === q) ?? fallback
+      out[i + d] =
+        added.find((p) => owner.get(q) === p || source.get(p) === q) ?? owner.get(q) ?? fallback
     })
     i = j
   }
