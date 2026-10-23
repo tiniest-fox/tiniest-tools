@@ -10,6 +10,7 @@ changing anything inside a package, and follow it. This file is what holds every
 | `packages/atelier` | design harness: an agent writes screen variants, a person tweaks them live |
 | `packages/walkdown` | walks a change, or a snapshot of some code, from its headline down to the lines it is about |
 | `packages/stillroom` | keeps an agent's data experiment in one folder, runs its code with provenance, and serves a read-only page over it |
+| `packages/longhand` | reads a checkout as documents: comments written as markdown become prose, headings and margin notes beside the code, and a change reads the same way |
 
 ## Before you finish
 

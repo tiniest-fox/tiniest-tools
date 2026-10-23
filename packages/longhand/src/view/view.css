@@ -1,0 +1,439 @@
+/*
+ * The document view's styles, ported from the chosen study
+ * (`.atelier/2026-10/doc-view/2026-10-22-final/_round.css`) with each knob at the value the
+ * person saved: page 1240px, prose measure 68ch, a 240px margin for notes, code to the left
+ * edge, line numbers at 0.6 with 16px after them, long lines scrolling, and the room a tall
+ * note opens shaded 2% ink over the code's ground. Colours and faces are the kit's `--tf-*`
+ * properties under longhand's config (`tokens.css`); nothing here writes one out.
+ *
+ * The study measured the bleed against the window (`100vw`). Here it is measured against the
+ * view (`100cqw` inside `.lh`), so the code still runs to the view's edge when a host puts it
+ * in a column beside something else.
+ */
+
+.lh {
+  container-type: inline-size;
+}
+.lh-page {
+  /* How far the content's left edge sits from the view's: the padding, the centring, the indent. */
+  --lh-centre: max(0px, (100cqw - 96px - 1240px) / 2);
+  --lh-bleed: calc(48px + var(--lh-centre) + 16px);
+  --lh-bleed-r: calc(48px + var(--lh-centre));
+  /* The notes stop this far from the right edge, mirroring the gap after the numbers. */
+  --lh-right-gap: 16px;
+  --lh-margin: 240px;
+  --lh-measure: 68ch;
+  --lh-fill-bg: color-mix(in srgb, var(--tf-color-ink) 2%, var(--tf-color-raised));
+  background: var(--tf-color-ground);
+  color: var(--tf-color-ink);
+  font-family: var(--tf-font-body);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100%;
+  padding: 40px 48px 120px;
+  box-sizing: border-box;
+}
+.lh-page *,
+.lh-page *::before,
+.lh-page *::after {
+  box-sizing: border-box;
+}
+.lh-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-left: 16px;
+}
+.lh-file {
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+  color: var(--tf-color-muted);
+  margin-bottom: 10px;
+}
+.lh-title {
+  font-family: var(--tf-font-serif);
+  font-weight: var(--tf-font-weight-serif);
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  margin: 0 0 18px;
+}
+.lh-h2 {
+  font-family: var(--tf-font-serif);
+  font-weight: var(--tf-font-weight-serif);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  margin: 48px 0 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--tf-color-rule-strong);
+}
+.lh-h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 30px 0 6px;
+  max-width: var(--lh-measure);
+}
+.lh-name {
+  font-family: var(--tf-font-mono);
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--tf-color-muted);
+  margin-left: 10px;
+  white-space: nowrap;
+}
+.lh-h3[data-plain] {
+  font-family: var(--tf-font-mono);
+  font-weight: 500;
+  font-size: 14px;
+}
+.lh-prose {
+  max-width: var(--lh-measure);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.lh-prose p {
+  margin: 0 0 10px;
+}
+.lh-prose ul,
+.lh-prose ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+.lh-prose ul {
+  list-style: disc;
+}
+.lh-prose ol {
+  list-style: decimal;
+}
+.lh-prose li {
+  margin: 2px 0;
+}
+.lh-prose blockquote {
+  margin: 0 0 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--tf-color-rule-strong);
+  color: var(--tf-color-muted);
+}
+.lh-prose code,
+.lh-note code,
+.lh-h2 code,
+.lh-h3 code {
+  font-family: var(--tf-font-mono);
+  font-size: 0.86em;
+  background: var(--tf-color-raised);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+.lh-prose pre {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  background: var(--tf-color-raised);
+  border-radius: 4px;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 20px;
+}
+.lh-prose pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+.lh-prose a {
+  color: var(--tf-color-accent-text);
+}
+.lh-prose table {
+  border-collapse: collapse;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.lh-prose th,
+.lh-prose td {
+  border: 1px solid var(--tf-color-rule);
+  padding: 4px 8px;
+  text-align: left;
+}
+
+/* A markdown file drawn as a page: its own headings in the view's. */
+.lh-md h1 {
+  font-family: var(--tf-font-serif);
+  font-weight: var(--tf-font-weight-serif);
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  margin: 0 0 18px;
+}
+.lh-md h2 {
+  font-family: var(--tf-font-serif);
+  font-weight: var(--tf-font-weight-serif);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  margin: 40px 0 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--tf-color-rule-strong);
+}
+.lh-md h3,
+.lh-md h4 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 26px 0 6px;
+}
+
+/* ── a code block with its right margin ──────────────────────────────────── */
+
+.lh-code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--lh-margin);
+  column-gap: 20px;
+  margin: 8px 0 14px;
+  /* The ground runs to the view's left edge; the margin stops short of the right one. */
+  margin-left: calc(-1 * var(--lh-bleed));
+  margin-right: calc(-1 * max(0px, calc(var(--lh-bleed-r) - var(--lh-right-gap))));
+  /* Room left of the text beyond what the numbers need, so the text sits on the prose edge. */
+  --lh-pad: max(0px, calc(var(--lh-bleed) - var(--lh-lead)));
+}
+.lh-chunk-code {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--tf-font-mono);
+  font-size: 12.5px;
+  line-height: 20px;
+  background: var(--tf-color-raised);
+  min-width: 0;
+  overflow-x: auto;
+  padding-left: var(--lh-pad);
+}
+.lh-code > .lh-chunk-code:first-child {
+  padding-top: 6px;
+}
+.lh-chunk-code[data-last] {
+  padding-bottom: 6px;
+}
+.lh-chunk-code > .lh-covered,
+.lh-chunk-code > .lh-ln,
+.lh-chunk-code > .lh-gap {
+  flex: none;
+}
+.lh-ln {
+  display: flex;
+  min-width: 0;
+}
+.lh-ln-n {
+  flex: none;
+  width: 40px;
+  text-align: right;
+  padding-right: 12px;
+  color: var(--tf-color-faint);
+  opacity: 0.6;
+  user-select: none;
+}
+.lh-ln-n[data-last] {
+  margin-right: 16px;
+}
+.lh-ln-sign {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  user-select: none;
+}
+.lh-ln-sign[data-sign='add'] {
+  color: var(--tf-color-added);
+}
+.lh-ln-sign[data-sign='del'] {
+  color: var(--tf-color-removed);
+}
+.lh-ln-t {
+  flex: 1;
+  min-width: 0;
+  padding: 0 14px 0 2px;
+  white-space: pre;
+}
+/* Code changes look as diffs always do: tinted, no strike. */
+.lh-ln[data-tone='add'] {
+  background: var(--tf-color-added-bg);
+}
+.lh-ln[data-tone='del'] {
+  background: var(--tf-color-removed-bg);
+}
+.lh-covered {
+  box-shadow: inset -2px 0 0 var(--tf-color-rule-strong);
+}
+.lh-covered[data-lit] {
+  box-shadow: inset -2px 0 0 var(--tf-color-accent);
+  background: color-mix(in srgb, var(--tf-color-accent) 7%, transparent);
+}
+/* The room a tall note opens under its lines, shaded on its own. */
+.lh-fill {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-left: calc(-1 * var(--lh-pad));
+  background: var(--lh-fill-bg);
+}
+.lh-chunk-note {
+  min-width: 0;
+  padding: 1px 0 10px;
+}
+.lh-note {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--tf-color-muted);
+  cursor: default;
+}
+.lh-note[data-lit] {
+  color: var(--tf-color-ink);
+}
+.lh-note[data-kind='line'] {
+  font-size: 12.5px;
+}
+.lh-note[data-kind='line'] p {
+  display: inline;
+}
+.lh-note[data-kind='line']::before {
+  content: '← ';
+  color: var(--tf-color-faint);
+}
+.lh-note p {
+  margin: 0 0 6px;
+}
+.lh-note ul,
+.lh-note ol {
+  margin: 0 0 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+.lh-note pre {
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+  font-size: 11.5px;
+}
+.lh-gap {
+  appearance: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--tf-color-muted);
+  background: color-mix(in srgb, var(--tf-color-ink) 4%, var(--tf-color-raised));
+  cursor: pointer;
+  margin-left: calc(-1 * var(--lh-pad));
+  width: calc(100% + var(--lh-pad));
+  padding: 0 0 0 calc(var(--lh-pad) + 56px);
+}
+
+/* ── a change ────────────────────────────────────────────────────────────── */
+
+.lh-summary {
+  font-size: 14px;
+  color: var(--tf-color-muted);
+  margin-bottom: 8px;
+}
+.lh-change {
+  padding-bottom: 8px;
+}
+.lh-badge {
+  display: inline-block;
+  font-family: var(--tf-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  margin-left: 10px;
+  border-radius: 3px;
+  vertical-align: 2px;
+  color: var(--tf-color-added);
+  background: var(--tf-color-added-bg);
+}
+.lh-badge[data-status='removed'] {
+  color: var(--tf-color-removed);
+  background: var(--tf-color-removed-bg);
+}
+
+/* Chunks: dotted marks in place, the old words on hover or focus. */
+.lh-ch {
+  position: relative;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+  cursor: help;
+}
+.lh-ch[data-k='add'] {
+  text-decoration: underline dotted var(--tf-color-added);
+}
+.lh-ch[data-k='swap'] {
+  text-decoration: underline dotted var(--tf-color-risk);
+}
+/* A removal takes no width: its dot sits in the space the words left, with a wider hit area. */
+.lh-ch[data-k='del'] {
+  display: inline-block;
+  width: 0;
+  height: 1em;
+  vertical-align: -0.1em;
+}
+.lh-ch[data-k='del']::after {
+  content: '';
+  position: absolute;
+  left: -9px;
+  width: 12px;
+  top: -2px;
+  bottom: -6px;
+}
+.lh-ch-dot {
+  position: absolute;
+  left: -5px;
+  bottom: -4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tf-color-removed);
+}
+/* A fence, heading or table that changed whole: a dotted outline in the chunk's colour. */
+.lh-ch-block {
+  position: relative;
+  margin: 0 0 10px;
+  outline: 2px dotted var(--tf-color-risk);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+.lh-ch-block[data-k='add'] {
+  outline-color: var(--tf-color-added);
+}
+.lh-ch-block:hover > .lh-ch-tip,
+.lh-ch-block:focus-visible > .lh-ch-tip {
+  display: block;
+}
+.lh-ch-tip {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  width: max-content;
+  max-width: 360px;
+  padding: 6px 9px;
+  border-radius: 4px;
+  background: var(--tf-color-ground);
+  color: var(--tf-color-ink);
+  border: 1px solid var(--tf-color-rule-strong);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: normal;
+}
+.lh-ch:hover > .lh-ch-tip,
+.lh-ch:focus-visible > .lh-ch-tip {
+  display: block;
+}
+.lh-ch-label {
+  display: block;
+  font-family: var(--tf-font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--tf-color-muted);
+  margin-bottom: 2px;
+}
+.lh-ch-was {
+  text-decoration: line-through;
+  text-decoration-color: var(--tf-color-removed);
+}

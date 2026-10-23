@@ -69,6 +69,25 @@
         "src/**/*.css",
         "test/**/*.ts"
       ]
+    },
+    "packages/longhand": {
+      "entry": [
+        "scripts/*.ts",
+        "test/**/*.test.ts",
+        "src/read/index.ts",
+        "src/view/index.ts",
+        "src/view/style.css"
+      ],
+      "project": [
+        "scripts/**/*.ts",
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "src/**/*.css",
+        "test/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "react-dom"
+      ]
     }
   }
 }

@@ -1,0 +1,40 @@
+// The rules come from the kit (`oxlint.base.json`, which says why the load-bearing ones
+// are there). What is here is longhand's layout: the view draws a model and never reads one.
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@tiniestfox/kit/oxlint.base.json"],
+  "ignorePatterns": ["node_modules/", "dist/"],
+  "overrides": [
+    {
+      // The reader runs on a server: oxc-parser is a native binding and shiki carries its
+      // grammars. The view takes the finished model, so a host's page carries neither.
+      "files": ["src/view/**/*.ts", "src/view/**/*.tsx"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/read/ts.ts", "**/read/css.ts", "**/read/markdown.ts", "**/read/diff.ts", "**/read/check.ts", "**/read/index.ts", "**/read/file.ts"],
+                "message": "The view draws a model; it imports only `read/model.ts`. Reading happens on the server."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["test/**/*.ts"],
+      "rules": {
+        "eslint/max-lines-per-function": "off",
+        "eslint/max-nested-callbacks": "off",
+        // `describe` and `it` from node:test return a promise the runner owns; awaiting it
+        // is not how that API is used, and the rule cannot know that without being told.
+        "typescript/no-floating-promises": [
+          "error",
+          { "allowForKnownSafeCalls": [{ "from": "package", "package": "node:test", "name": ["describe", "it", "test"] }] }
+        ]
+      }
+    }
+  ]
+}
