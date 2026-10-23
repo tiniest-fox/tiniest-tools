@@ -7,8 +7,13 @@ the margin beside the code it explains. A file's change reads the same way: only
 changed, under its headings, with code as an ordinary diff and a changed comment marked word
 by word.
 
-This package holds the two halves the browser is built on:
+This package holds the browser, its commands, and the two halves the browser is built on:
 
+- **`longhand serve`** runs the browser over a checkout: a jump box, the file tree, the
+  outline, and each file as it stands or as its change since the merge base with `main`,
+  drawn again as it is saved. **`longhand check`** says where files break the convention,
+  as warnings that never fail it, and **`longhand init`** installs the skill that teaches
+  agents the convention.
 - **`longhand/read`**, for a server: TypeScript and CSS read by the comment convention,
   markdown files as pages, and anything else, JSON among it, as numbered, coloured code. It
   also diffs two texts of a file into a change, and says where a file breaks the
