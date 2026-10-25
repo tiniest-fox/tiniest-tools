@@ -12,6 +12,7 @@ import { createRoot } from 'react-dom/client'
 import { loaders } from 'virtual:atelier-manifest'
 import { loadEntry } from './lib/catalogue'
 import { declareAll, declaring } from './lib/declare'
+import { containScroll } from './lib/contain'
 import { CATALOGUE } from './lib/frameUrl'
 import { isObject } from '@tiniestfox/kit/json'
 import {
@@ -114,6 +115,8 @@ const designId = params.get('d') ?? (catId === '' ? '' : CATALOGUE + catId)
  * page of paper.
  */
 const specimenKey = params.get('i')
+// Before anything mounts: the scroll this stops is one a design makes as it does.
+if (params.has('preview')) containScroll()
 const seedParam = params.get('s')
 const initialFromUrl = seedParam === null ? null : decodeValues(seedParam)
 

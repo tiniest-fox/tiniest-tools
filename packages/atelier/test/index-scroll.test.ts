@@ -38,7 +38,11 @@ export default function Plain() {
 `
 }
 
-/** A design that does what a tab strip does on mount: scrolls its selected item into view. */
+/**
+ * A design that does what a tab strip does on mount: scrolls its selected item into view.
+ * The item sits below the frame's own fold, so the scroll still has somewhere to go
+ * once it is kept inside the frame.
+ */
 const JUMPY = `import { useEffect, useRef } from 'react'
 import { defineMeta } from 'atelier'
 
@@ -54,7 +58,7 @@ export default function Jumpy() {
     ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     document.documentElement.dataset.scrolled = ''
   }, [])
-  return <main><div ref={ref}>the selected tab</div></main>
+  return <main><div style={{ height: 2000 }} /><div ref={ref}>the selected tab</div></main>
 }
 `
 
@@ -64,6 +68,7 @@ type El = {
 }
 type Frame = El & {
   contentDocument: { documentElement: { hasAttribute(name: string): boolean } } | null
+  contentWindow: { scrollY: number } | null
   src: string
 }
 declare const document: {
@@ -124,6 +129,7 @@ describe('the index on first load', () => {
     const {
       scrollTop,
       frameTop,
+      inner,
       window: height,
     } = await shown().evaluate(() => {
       const canvas = document.querySelector('.at-canvas')
@@ -131,11 +137,14 @@ describe('the index on first load', () => {
       return {
         scrollTop: canvas?.scrollTop ?? -1,
         frameTop: (frame?.getBoundingClientRect().top ?? -1) + (canvas?.scrollTop ?? 0),
+        inner: frame?.contentWindow?.scrollY ?? -1,
         window: window.innerHeight,
       }
     })
     // Without this the test would pass for a card that was on screen all along.
     assert.ok(frameTop > height, `the jumpy card is at ${frameTop}px, inside a ${height}px window`)
     assert.equal(scrollTop, 0, `the index scrolled itself ${scrollTop}px down`)
+    // Kept inside the frame rather than dropped: the design still shows what it chose.
+    assert.ok(inner > 0, `the design did not scroll inside its own frame (${inner})`)
   })
 })
