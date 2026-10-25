@@ -36,11 +36,17 @@ function address(params: URLSearchParams): string {
     : `/frame.html?${params.toString()}`
 }
 
-export function frameUrl(designId: string, specimen: string | null): string {
+/**
+ * `preview` marks a frame nobody operates — a card or a grid cell — so it keeps
+ * its scrolling to itself; `app/lib/contain.ts` is why. In the address rather than
+ * a message because a design scrolls as it mounts, before any message could land.
+ */
+export function frameUrl(designId: string, specimen: string | null, preview: boolean): string {
   const params = designId.startsWith(CATALOGUE)
     ? new URLSearchParams({ cat: designId.slice(CATALOGUE.length) })
     : new URLSearchParams({ d: designId })
   if (specimen !== null) params.set('i', specimen)
+  if (preview) params.set('preview', '')
   return address(params)
 }
 
