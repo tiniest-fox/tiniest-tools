@@ -122,6 +122,53 @@ function ensureGitignore(root: string, notes: string[]): void {
   notes.push(`.gitignore     + ${missing.join(', ')}`)
 }
 
+/*
+ * Collapses `.atelier/` in a GitHub pull request's diff and keeps it out of the
+ * repo's language statistics — a round is hundreds of lines of mockup that a
+ * reviewer of the change it argues for should not have to scroll past.
+ *
+ * `/**` rather than `/`, because gitattributes is not gitignore: a pattern
+ * ending in a slash matches no file at all, so `.atelier/ linguist-generated`
+ * would look right and do nothing.
+ *
+ * Generated in GitHub's sense, not ours: the studies are still committed and
+ * still the record. The attribute only says they are not the code under review.
+ */
+const GENERATED_PATTERN = `${DIR}/**`
+const GENERATED_LINE = `${GENERATED_PATTERN} linguist-generated`
+
+/**
+ * Any line already setting `linguist-generated` on the pattern counts as present,
+ * whatever value it sets. A repo that wrote `-linguist-generated` there has decided
+ * to see its studies in review, and appending ours below it would quietly win —
+ * the last matching line is the one git applies.
+ */
+function setsGenerated(line: string): boolean {
+  const [pattern, ...attrs] = line.trim().split(/\s+/)
+  return (
+    pattern === GENERATED_PATTERN &&
+    attrs.some((attr) => /^[-!]?linguist-generated(=|$)/.test(attr))
+  )
+}
+
+/** The `.gitignore` handling's rules: create if missing, append if absent, never rewrite. */
+function ensureGitattributes(root: string, notes: string[]): void {
+  const file = path.join(root, '.gitattributes')
+  const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
+  if (existing !== null && existing.split('\n').some(setsGenerated)) return
+
+  const block = `# atelier — studies collapsed in review diffs\n${GENERATED_LINE}\n`
+  if (existing === null) {
+    fs.writeFileSync(file, block)
+    notes.push(`.gitattributes created`)
+    return
+  }
+
+  const sep = existing.endsWith('\n') || existing === '' ? '' : '\n'
+  fs.appendFileSync(file, `${sep}\n${block}`)
+  notes.push(`.gitattributes + ${GENERATED_LINE}`)
+}
+
 /**
  * The skill goes in the host repo, and it is deliberately not added to the
  * `.gitignore` block above.
@@ -455,6 +502,7 @@ export function ensureInit(cwd: string = process.cwd()): InitResult {
   }
 
   ensureGitignore(cwd, notes)
+  ensureGitattributes(cwd, notes)
   /*
    * Two skills, because they are reached under different conditions and only one
    * of them is about designing anything.

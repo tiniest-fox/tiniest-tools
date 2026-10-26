@@ -25,3 +25,36 @@ it('restores a skill edited by hand, and never touches HOUSE.md once written', (
   assert.notEqual(fs.readFileSync(skill, 'utf8'), 'edited by hand')
   assert.equal(fs.readFileSync(house, 'utf8'), 'ours')
 })
+
+it('creates .gitattributes marking the studies generated', () => {
+  const root = tmpDir('init-attrs-create')
+  const { notes } = ensureInit(root)
+  assert.equal(
+    fs.readFileSync(path.join(root, '.gitattributes'), 'utf8'),
+    '# atelier — studies collapsed in review diffs\n.atelier/** linguist-generated\n',
+  )
+  assert.ok(notes.includes('.gitattributes created'))
+})
+
+it('appends to an existing .gitattributes without rewriting its lines', () => {
+  const root = tmpDir('init-attrs-append')
+  const file = path.join(root, '.gitattributes')
+  fs.writeFileSync(file, '* text=auto')
+  const { notes } = ensureInit(root)
+  assert.equal(
+    fs.readFileSync(file, 'utf8'),
+    '* text=auto\n\n# atelier — studies collapsed in review diffs\n.atelier/** linguist-generated\n',
+  )
+  assert.ok(notes.includes('.gitattributes + .atelier/** linguist-generated'))
+})
+
+it('leaves .gitattributes alone when the pattern already sets linguist-generated', () => {
+  for (const line of ['.atelier/** linguist-generated=true', '.atelier/**  -linguist-generated']) {
+    const root = tmpDir('init-attrs-present')
+    const file = path.join(root, '.gitattributes')
+    fs.writeFileSync(file, `${line}\n`)
+    const { notes } = ensureInit(root)
+    assert.equal(fs.readFileSync(file, 'utf8'), `${line}\n`)
+    assert.ok(!notes.some((note) => note.startsWith('.gitattributes')))
+  }
+})
