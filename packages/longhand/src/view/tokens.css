@@ -1,7 +1,7 @@
-/*
+/* # longhand's tokens
+ *
  * Generated from `src/view/config.ts` by `pnpm tokens`; a test fails until it is rerun.
- * The shared `--tf-*` values under longhand's config, which `view.css` reads.
- */
+ * The shared `--tf-*` values under longhand's config, which `view.css` reads. */
 :root {
   --tf-color-ground: #ffffff;
   --tf-color-raised: #f9f9f9;

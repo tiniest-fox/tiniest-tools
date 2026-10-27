@@ -1,3 +1,9 @@
+// # Markdown
+//
+// A comment's markdown, and a markdown file's, through a library: CommonMark with GFM, since
+// hand-rolling it is the trap. Raw HTML stays text. A fence is drawn in the colour the server
+// found for it, and a link to the web opens in a new tab; longhand opens no file anywhere.
+
 import { createContext, Fragment, use, type ReactNode } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -6,15 +12,10 @@ import { Coloured } from '@tiniestfox/kit/ui/code'
 import { fenceRunsOf, type FenceRuns } from '@tiniestfox/kit/ui/syntax'
 import { slug } from '../read/model.ts'
 
-/*
- * A comment's markdown, and a markdown file's, through a library: CommonMark with GFM, since
- * hand-rolling it is the trap. Raw HTML stays text. A fence is drawn in the colour the server
- * found for it, and a link to the web opens in a new tab; longhand opens no file anywhere.
- */
-
 /** The colour of a document's fences, by `fenceKey`. */
 export const FenceContext = createContext<FenceRuns>({})
 
+/** A code span or fence, coloured line by line when the server found a colour for it. */
 function Code({ className, children }: { className?: string | undefined; children?: ReactNode }) {
   const table = use(FenceContext)
   const text = typeof children === 'string' ? children : null
@@ -42,6 +43,7 @@ function wordsIn(node: unknown): string {
   return Array.isArray(kids) ? kids.map(wordsIn).join('') : ''
 }
 
+/** How the renderer draws the nodes longhand draws its own way. */
 const COMPONENTS: Components = {
   // Anchored as the outline names them (`outlineOf`), so a click in the outline finds them.
   h2: ({ node, children }) => <h2 id={slug(wordsIn(node))}>{children}</h2>,

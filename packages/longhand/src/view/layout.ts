@@ -1,9 +1,9 @@
-import type { Note, Row } from '../read/model.ts'
+// # The code block's layout
+//
+// What a code block draws, worked out without React so it is tested in Node: which unchanged
+// rows of a change fold away, and how a block is cut into chunks at its notes.
 
-/*
- * What a code block draws, worked out without React so it is tested in Node: which unchanged
- * rows of a change fold away, and how a block is cut into chunks at its notes.
- */
+import type { Note, Row } from '../read/model.ts'
 
 /** A row as drawn, or a run of unchanged rows folded behind one `⋯ N unchanged lines` row. */
 export type Drawn = { readonly row: Row } | { readonly gap: readonly Row[]; readonly key: number }
@@ -56,6 +56,7 @@ export interface Chunk {
   readonly covered: number
 }
 
+/** Whether a drawn row is where a note on `line` starts. A deleted row starts none. */
 const startsAt = (d: Drawn, line: number): boolean =>
   'row' in d && d.row.n === line && d.row.tone !== 'del'
 

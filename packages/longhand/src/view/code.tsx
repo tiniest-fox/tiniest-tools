@@ -1,24 +1,26 @@
+// # The code block
+//
+// A code block with its right margin, as the chosen document view draws it
+// (`.atelier/2026-10/doc-view/2026-10-22-final/shared.tsx`, `CodeBlock`): the lines at full
+// width, their ground running to the view's left edge with the text on the prose's edge and
+// the numbers in the room left of it, and each note in a margin beside its first line.
+//
+// The block is cut into chunks at each note's first line, and each chunk is one grid row, so
+// a note taller than its lines opens a gap under them, shaded on its own, rather than drifting
+// below. The lines a note covers carry a rule down their right edge. That is CSS grid and
+// nothing measured, which is why this is not the kit's `Annotated`: that one draws a fixed
+// column of lines with wires to rows beside it, a different design from the one chosen.
+
 import { Fragment, useState, type CSSProperties } from 'react'
 import { Coloured } from '@tiniestfox/kit/ui/code'
 import type { Note, Row } from '../read/model.ts'
 import { chunksOf, opened, type Drawn } from './layout.ts'
 import { Md } from './markdown.tsx'
 
-/*
- * A code block with its right margin, as the chosen document view draws it
- * (`.atelier/2026-10/doc-view/2026-10-22-final/shared.tsx`, `CodeBlock`): the lines at full
- * width, their ground running to the view's left edge with the text on the prose's edge and
- * the numbers in the room left of it, and each note in a margin beside its first line.
- *
- * The block is cut into chunks at each note's first line, and each chunk is one grid row, so
- * a note taller than its lines opens a gap under them, shaded on its own, rather than drifting
- * below. The lines a note covers carry a rule down their right edge. That is CSS grid and
- * nothing measured, which is why this is not the kit's `Annotated`: that one draws a fixed
- * column of lines with wires to rows beside it, a different design from the one chosen.
- */
-
+/** The sign a diff draws before an added or a deleted line. */
 const SIGN = { add: '+', del: '−' } as const
 
+/** One line: its numbers, a diff's sign, and its coloured text. */
 function LineRow({ r, diff }: { r: Row; diff: boolean }) {
   return (
     <div className="lh-ln" data-tone={r.tone ?? undefined}>
@@ -41,6 +43,7 @@ function LineRow({ r, diff }: { r: Row; diff: boolean }) {
 /** What sits before a line's text: its number columns, a diff's sign, the gap after them. */
 const leadOf = (diff: boolean): string => `${(diff ? 80 : 40) + 2 + 16 + (diff ? 14 : 0)}px`
 
+/** Inline style that may set custom properties. */
 type Style = CSSProperties & Record<`--${string}`, string>
 
 /**

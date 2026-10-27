@@ -1,3 +1,13 @@
+// # The server
+//
+// What `serve` runs over a checkout: the page, the checkout's files, one file's model in
+// either mode, and an event for each settled burst of saves. **Every route only reads**:
+// longhand edits nothing, so anything but GET and HEAD is refused.
+//
+// Nothing is kept between requests. An event carries the paths a burst touched and nothing
+// rebuilt, because only the open file needs a model and a burst can touch hundreds of files:
+// the page reads the tree again, and the open file when the burst touched it.
+
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
@@ -8,16 +18,7 @@ import { readFile } from '../read/file.ts'
 import { baseOf, baseText, filesIn, treeOf, Unreadable, workingText } from './checkout.ts'
 import { EVENTS, type Model, type Saved } from './wire.ts'
 
-/*
- * What `serve` runs over a checkout: the page, the checkout's files, one file's model in
- * either mode, and an event for each settled burst of saves. **Every route only reads**:
- * longhand edits nothing, so anything but GET and HEAD is refused.
- *
- * Nothing is kept between requests. An event carries the paths a burst touched and nothing
- * rebuilt, because only the open file needs a model and a burst can touch hundreds of files:
- * the page reads the tree again, and the open file when the burst touched it.
- */
-
+/** What the server needs to know about the checkout it serves. */
 export interface ShellOptions {
   /** The top of the work tree. */
   readonly root: string
@@ -29,26 +30,38 @@ export interface ShellOptions {
   readonly settle?: number
 }
 
+/** A running server, and how to stop what it watches. */
 export interface Shell {
   readonly server: http.Server
   /** Stops watching and ends every open event stream; the server is the caller's to close. */
   readonly close: () => void
 }
 
-/*
- * What a burst may name and still matter. Dependencies never do. Of `.git`, only what moves the
- * merge base does — `HEAD`, a ref, the packed refs — so a commit on `main` redraws the diff;
- * the object store changes on every fetch and says nothing a page shows. In a linked worktree
- * `.git` is a file and the refs live in the main checkout, so there a moved base shows on the
- * next save instead.
- */
+// ## What a burst names
+//
+// Which changed paths are worth an event, and which are noise.
+
+/** The paths under `.git` that move the merge base. */
 const GIT_KEPT = /^\.git\/(HEAD$|refs\/|packed-refs$)/
 
+/**
+ * Whether a burst may name `file` and still matter. Dependencies never do.
+ *
+ * Of `.git`, only what moves the merge base does — `HEAD`, a ref, the packed refs — so a commit
+ * on `main` redraws the diff; the object store changes on every fetch and says nothing a page
+ * shows. In a linked worktree `.git` is a file and the refs live in the main checkout, so there
+ * a moved base shows on the next save instead.
+ */
 export function ignored(file: string): boolean {
   if (file.startsWith('.git/')) return !GIT_KEPT.test(file)
   return file.split('/').includes('node_modules')
 }
 
+// ## Routes
+//
+// What each path the page asks for answers with.
+
+/** The page's HTML, which loads the bundled script and stylesheet into an empty root. */
 const shellHtml = (name: string): string => `<!doctype html>
 <html lang="en">
 <head>
@@ -64,6 +77,7 @@ const shellHtml = (name: string): string => `<!doctype html>
 </html>
 `
 
+/** One file's model, in the mode the query asks for. */
 function modelOf(options: ShellOptions, q: URLSearchParams): Model {
   const file = q.get('path') ?? ''
   // Only a file the checkout lists, so no path reaches outside it or into what git ignores.
@@ -87,6 +101,7 @@ function modelOf(options: ShellOptions, q: URLSearchParams): Model {
   }
 }
 
+/** A bundled file of the page, which `pnpm bundle` must have written. */
 function asset(options: ShellOptions, file: string): string {
   const full = path.join(options.pageDir, file)
   if (!fs.existsSync(full))
@@ -94,8 +109,10 @@ function asset(options: ShellOptions, file: string): string {
   return fs.readFileSync(full, 'utf8')
 }
 
+/** The content type of every API answer and every error. */
 const JSON_TYPE = 'application/json; charset=utf-8'
 
+/** What a path answers with, or an `Unreadable` saying why it has none. */
 function answer(options: ShellOptions, url: URL): { type: string; body: string } {
   switch (url.pathname) {
     case '/':
@@ -112,6 +129,10 @@ function answer(options: ShellOptions, url: URL): { type: string; body: string }
       throw new Unreadable(404, `nothing at ${url.pathname}`)
   }
 }
+
+// ## The shell
+//
+// The server and its watcher, started together and stopped together.
 
 /** The server over a checkout, and the watcher that sends its saves. */
 export function createShell(options: ShellOptions): Shell {

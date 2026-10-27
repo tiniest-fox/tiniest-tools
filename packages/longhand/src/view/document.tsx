@@ -1,19 +1,19 @@
+// # The document
+//
+// A file as a document, as the chosen view draws it
+// (`.atelier/2026-10/doc-view/2026-10-22-final/convention-code-v4.tsx`): the title above the
+// imports, each region a serif heading with its intro, each section headed by its doc
+// comment's first sentence with the name in mono beside it, then the rest of the doc as
+// prose, then the code with its notes in the margin.
+//
+// The page is laid out against the view's own width rather than the window's, so a host may
+// put it in a column beside a file tree and the code's ground still runs to the view's edge.
+
 import type { ReactNode } from 'react'
 import type { Doc, Line, Part, Row } from '../read/model.ts'
 import { CodeBlock } from './code.tsx'
 import { unfolded } from './layout.ts'
 import { FenceContext, inline, Md } from './markdown.tsx'
-
-/*
- * A file as a document, as the chosen view draws it
- * (`.atelier/2026-10/doc-view/2026-10-22-final/convention-code-v4.tsx`): the title above the
- * imports, each region a serif heading with its intro, each section headed by its doc
- * comment's first sentence with the name in mono beside it, then the rest of the doc as
- * prose, then the code with its notes in the margin.
- *
- * The page is laid out against the view's own width rather than the window's, so a host may
- * put it in a column beside a file tree and the code's ground still runs to the view's edge.
- */
 
 /** The page every view draws in: the width, measure and margin the person settled. */
 export function Page({ children }: { children: ReactNode }) {
@@ -26,12 +26,14 @@ export function Page({ children }: { children: ReactNode }) {
   )
 }
 
+/** A document's lines as a code block's rows, with nothing changed. */
 const rowsOf = (lines: readonly Line[]): Row[] =>
   lines.map((l) => ({ n: l.n, was: null, tone: null, text: l.text, runs: l.runs }))
 
 /** The file's name, the last part of its path. */
 export const baseName = (path: string): string => path.split('/').at(-1) ?? path
 
+/** One part of a convention document: a region, prose, a section, or code. */
 export function PartView({ p }: { p: Part }) {
   switch (p.t) {
     case 'region':
