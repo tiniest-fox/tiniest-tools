@@ -18,7 +18,7 @@ export interface PageAssets {
   readonly style: string
 }
 
-/** The bundled page from `dir`, or an error that says how to make it. */
+/** The bundled page from `dir`, or an error that says how to make it, or make it again. */
 export function readAssets(dir: string): PageAssets {
   const read = (name: string): string => {
     const file = path.join(dir, name)
@@ -26,7 +26,17 @@ export function readAssets(dir: string): PageAssets {
       throw new Error(`the page is not bundled: ${file} is missing. Run \`pnpm bundle\``)
     return fs.readFileSync(file, 'utf8')
   }
-  return { script: read('page.js'), style: read('page.css') }
+  const script = read('page.js')
+  /*
+   * Existing is not enough: a bundle made before the page could read a published review only
+   * mounts the served page, which asks R2 for `/progress.json` and fails on its HTML 404. The
+   * bundler keeps the element's id as a string literal, so a bundle without it is one of those.
+   */
+  if (!script.includes(PUBLISHED_ID))
+    throw new Error(
+      `the page bundled in ${dir} cannot open a published review; it predates \`publish\`. Run \`pnpm bundle\``,
+    )
+  return { script, style: read('page.css') }
 }
 
 /**
