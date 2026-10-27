@@ -49,6 +49,7 @@ it. The workspace root's `mise.toml` pins the Node and pnpm this is developed ag
 ```
 orkestra/
   .gitignore                          + the parts of .atelier/ never committed
+  .gitattributes                      + .atelier/ marked generated, so GitHub collapses it in diffs
   .claude/skills/atelier/             the agent's instructions
     SKILL.md                          the entry point — what every round needs
     references/*.md                   read under a condition, not front to back

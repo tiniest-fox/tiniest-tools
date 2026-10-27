@@ -285,7 +285,7 @@ export function DesignFrame({
     )
   }
 
-  const src = frameUrl(designId, specimen)
+  const src = frameUrl(designId, specimen, !interactive)
 
   /*
    * A pin's stored point into a place on the glass.
