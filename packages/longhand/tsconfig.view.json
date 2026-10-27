@@ -1,0 +1,14 @@
+// The checker for what runs in a browser: the view under `src/view/` and the browser's page
+// under `src/page/`. They get the DOM and JSX that `tsconfig.json` refuses the reader. What
+// they import from `src/read/` and `src/serve/wire.ts` is checked again here under the
+// browser's lib, which is the point: the model a host draws must not lean on Node.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": []
+  },
+  "include": ["src/view", "src/page"],
+  "exclude": []
+}

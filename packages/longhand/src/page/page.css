@@ -1,0 +1,485 @@
+/* # The browser's styles
+ *
+ * From the shell study's chosen state (`.atelier/2026-10/longhand-shell/2026-10-23-final/`:
+ * `_shell.tsx` for the bar, drawer, jump box and toast, `kind-index.tsx` for the outline at
+ * 260px), where every value was argued. Colours and faces are the kit's `--tf-*` under
+ * longhand's config, brought in with the view's own stylesheet; nothing here writes one out.
+ * Sizes and layout are the page's own. */
+@import '../view/style.css';
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--tf-color-ground);
+  color: var(--tf-color-ink);
+  font-family: var(--tf-font-body);
+}
+
+/* ## The window
+ *
+ * A bar, then the outline and the page, each scrolling alone. */
+.jf {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: 44px 1fr;
+  overflow: hidden;
+  position: relative;
+}
+.jf button {
+  font-family: inherit;
+}
+.jf-body {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  min-height: 0;
+}
+.jf-side {
+  overflow: auto;
+  min-height: 0;
+}
+.jf-page {
+  overflow: auto;
+  padding: 28px 0 120px;
+  min-width: 0;
+}
+.jf-missing {
+  max-width: 560px;
+  margin: 96px auto;
+  color: var(--tf-color-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ## The bar */
+.jf-bar {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--tf-color-rule);
+}
+.jf-files {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--tf-color-rule);
+  border-radius: 6px;
+  background: var(--tf-color-ground);
+  font-size: 13px;
+  color: var(--tf-color-ink);
+  cursor: pointer;
+}
+.jf-files[aria-pressed='true'] {
+  background: var(--tf-color-sunk);
+}
+.jf-brand {
+  font-family: var(--tf-font-serif);
+  font-weight: var(--tf-font-weight-serif);
+  font-size: 17px;
+}
+.jf-box {
+  justify-self: center;
+  width: min(620px, 100%);
+  min-width: 0;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 0 10px;
+  border: 1px solid var(--tf-color-rule);
+  border-radius: 7px;
+  background: var(--tf-color-raised);
+  cursor: text;
+  font: 12.5px var(--tf-font-mono);
+}
+.jf-box:hover {
+  border-color: var(--tf-color-rule-strong);
+}
+/* The open file's folders, cut from the left so the folders nearest the file stay. */
+.jf-box-dir {
+  color: var(--tf-color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  min-width: 0;
+}
+.jf-box-name {
+  color: var(--tf-color-ink);
+  flex: none;
+}
+.jf-box kbd {
+  margin-left: auto;
+  font: 11px var(--tf-font-mono);
+  color: var(--tf-color-faint);
+  flex: none;
+  padding-left: 12px;
+}
+.jf-modes {
+  display: flex;
+  border: 1px solid var(--tf-color-rule);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.jf-modes button {
+  border: 0;
+  background: var(--tf-color-ground);
+  color: var(--tf-color-muted);
+  font-size: 13px;
+  height: 28px;
+  padding: 0 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.jf-modes button:disabled {
+  cursor: default;
+  color: var(--tf-color-faint);
+}
+.jf-modes button + button {
+  border-left: 1px solid var(--tf-color-rule);
+}
+.jf-modes button[aria-pressed='true'] {
+  color: var(--tf-color-ink);
+  background: var(--tf-color-sunk);
+  box-shadow: inset 0 -2px 0 var(--tf-color-accent);
+}
+.jf-count {
+  font: 11px var(--tf-font-mono);
+  background: var(--tf-color-sunk);
+  border-radius: 8px;
+  padding: 1px 6px;
+}
+.jf-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  flex: none;
+  background: var(--tf-color-risk);
+  display: inline-block;
+}
+.jf-dot[data-st='new'] {
+  background: var(--tf-color-added);
+}
+.jf-dot[data-st='removed'] {
+  background: var(--tf-color-removed);
+}
+
+/* ## The toast after a save */
+.jf-toast {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--tf-color-ink);
+  color: var(--tf-color-ground);
+  font-size: 12.5px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+}
+.jf-toast-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--tf-color-accent);
+}
+
+/* ## The drawer */
+.jf-scrim {
+  position: absolute;
+  inset: 44px 0 0;
+  background: rgb(0 0 0 / 0.08);
+}
+.jf-drawer {
+  position: absolute;
+  top: 44px;
+  bottom: 0;
+  left: 0;
+  width: 320px;
+  overflow: auto;
+  background: var(--tf-color-raised);
+  border-right: 1px solid var(--tf-color-rule-strong);
+  box-shadow: 8px 0 24px rgb(0 0 0 / 0.06);
+  padding-bottom: 24px;
+}
+.jf-drawer-head {
+  position: sticky;
+  top: 0;
+  background: var(--tf-color-raised);
+  padding: 12px 14px 8px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tf-color-faint);
+  display: flex;
+  justify-content: space-between;
+}
+.jf-drawer-note {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--tf-color-accent-text);
+}
+.jf-rows {
+  display: flex;
+  flex-direction: column;
+}
+.jf-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--tf-color-ink);
+  padding-right: 12px;
+  white-space: nowrap;
+}
+.jf-row:hover {
+  background: var(--tf-color-sunk);
+}
+.jf-row[data-on] {
+  background: var(--tf-color-ground);
+  box-shadow: inset 2px 0 0 var(--tf-color-accent);
+  font-weight: 500;
+}
+.jf-dir {
+  color: var(--tf-color-muted);
+}
+.jf-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+.jf-caret {
+  width: 12px;
+  flex: none;
+  color: var(--tf-color-faint);
+  display: inline-flex;
+}
+.jf-caret[data-open] {
+  transform: rotate(90deg);
+}
+
+/* ## The jump box, open */
+.jf-pal {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 640px;
+  background: var(--tf-color-ground);
+  border: 1px solid var(--tf-color-rule-strong);
+  border-radius: 10px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.14);
+  overflow: hidden;
+}
+.jf-pal input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 46px;
+  border: 0;
+  border-bottom: 1px solid var(--tf-color-rule);
+  padding: 0 16px;
+  font: 15px var(--tf-font-body);
+  outline: none;
+  background: none;
+  color: var(--tf-color-ink);
+}
+.jf-pal-list {
+  max-height: 420px;
+  overflow: auto;
+  padding: 6px;
+}
+.jf-pal-head {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tf-color-faint);
+  padding: 8px 10px 4px;
+}
+.jf-pal-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 6px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.jf-pal-row[data-on] {
+  background: var(--tf-color-sunk);
+}
+.jf-pal-main {
+  font-size: 13.5px;
+  color: var(--tf-color-ink);
+  white-space: nowrap;
+}
+.jf-pal-sub {
+  font: 11.5px var(--tf-font-mono);
+  color: var(--tf-color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.jf-pal-sub b {
+  color: var(--tf-color-ink);
+  font-weight: 600;
+}
+.jf-pal-empty {
+  padding: 14px 10px;
+  color: var(--tf-color-muted);
+  font-size: 13px;
+}
+.jf-pal-foot {
+  display: flex;
+  gap: 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--tf-color-rule);
+  font-size: 11.5px;
+  color: var(--tf-color-faint);
+}
+.jf-pal-foot kbd {
+  font: 11px var(--tf-font-mono);
+  color: var(--tf-color-muted);
+}
+
+/* ## The outline, Kind Index */
+.ki {
+  padding: 28px 10px 40px 18px;
+}
+.ki-empty {
+  padding: 120px 18px;
+  font-size: 12.5px;
+  color: var(--tf-color-faint);
+}
+.ki-group {
+  margin-bottom: 18px;
+}
+.ki-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 0 0 4px;
+  text-align: left;
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tf-color-faint);
+}
+.ki-head:disabled {
+  cursor: default;
+}
+.ki-head[data-region] {
+  font: var(--tf-font-weight-serif) 15px/1.25 var(--tf-font-serif);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--tf-color-ink);
+}
+.ki-head[data-on] {
+  color: var(--tf-color-accent-text);
+}
+.ki-n {
+  font: 10.5px var(--tf-font-mono);
+  color: var(--tf-color-faint);
+}
+.ki-intro {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--tf-color-muted);
+  margin: 0 0 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ki-item {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  column-gap: 6px;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  padding: 4px 6px 4px 0;
+  border-radius: 4px;
+}
+.ki-item:disabled {
+  cursor: default;
+}
+.ki-item:not(:disabled):hover {
+  background: var(--tf-color-sunk);
+}
+.ki-item[data-on] .ki-name {
+  color: var(--tf-color-accent-text);
+}
+.ki-glyph {
+  font: 600 10.5px/16px var(--tf-font-mono);
+  color: var(--tf-color-faint);
+  text-align: center;
+  grid-row: span 2;
+}
+.ki-glyph[data-k='interface'],
+.ki-glyph[data-k='type'],
+.ki-glyph[data-k='class'] {
+  color: var(--tf-color-syntax-name);
+}
+.ki-glyph[data-k='function'],
+.ki-glyph[data-k='const'],
+.ki-glyph[data-k='let'] {
+  color: var(--tf-color-syntax-call);
+}
+.ki-glyph[data-st='new'] {
+  color: var(--tf-color-added);
+}
+.ki-glyph[data-st='changed'] {
+  color: var(--tf-color-risk);
+}
+.ki-glyph[data-st='removed'] {
+  color: var(--tf-color-removed);
+}
+.ki-name {
+  font: 12.5px/16px var(--tf-font-mono);
+  color: var(--tf-color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ki-gloss {
+  grid-column: 2;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--tf-color-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ki-gloss[data-none] {
+  color: var(--tf-color-faint);
+  font-style: italic;
+}
