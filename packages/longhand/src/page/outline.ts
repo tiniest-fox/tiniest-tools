@@ -1,12 +1,12 @@
-import { type Doc, type DocDiff, slug } from '../read/model.ts'
+// # The outline
+//
+// The outline beside the page, as the shell study chose it (Kind Index,
+// `.atelier/2026-10/longhand-shell/2026-10-23-final/kind-index.tsx`): the hierarchy comes from
+// what the code is. A file's `##` regions head its entries in file order; a file with none is
+// grouped by kind instead. Each entry is a name with its doc's first sentence under it. In diff
+// mode only what the change shows is listed, each entry with its status.
 
-/*
- * The outline beside the page, as the shell study chose it (Kind Index,
- * `.atelier/2026-10/longhand-shell/2026-10-23-final/kind-index.tsx`): the hierarchy comes from
- * what the code is. A file's `##` regions head its entries in file order; a file with none is
- * grouped by kind instead. Each entry is a name with its doc's first sentence under it. In diff
- * mode only what the change shows is listed, each entry with its status.
- */
+import { type Doc, type DocDiff, slug } from '../read/model.ts'
 
 /** One entry: a section, a block of constants, a run of changed code, or a markdown heading. */
 export interface Entry {
@@ -20,6 +20,7 @@ export interface Entry {
   readonly status: 'new' | 'changed' | 'removed' | null
 }
 
+/** A run of entries under one heading: a region, or a kind in a file with none. */
 export interface Group {
   /** A region's heading, a kind's label, or empty for what precedes a file's first region. */
   readonly title: string
@@ -65,6 +66,7 @@ export const firstSentence = (md: string): string =>
     .replace(/\s+/g, ' ')
     .trim()
 
+/** A region and the entries under it, before the outline decides how to group them. */
 interface Raw {
   region: { readonly id: string; readonly text: string; readonly intro: string } | null
   readonly entries: Entry[]
@@ -74,8 +76,14 @@ interface Raw {
 const constantsIn = (lines: readonly string[]): number =>
   lines.filter((l) => /^(export\s+)?(const|let|enum)\s/.test(l)).length
 
+/** A count with its noun, singular for one. */
 const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
+/**
+ * A document's regions and their entries, in file order.
+ *
+ * Markdown's `##` headings are its regions and its `###` headings their entries.
+ */
 function rawOfDoc(doc: Doc): Raw[] {
   const out: Raw[] = [{ region: null, entries: [] }]
   const at = (): Raw => out[out.length - 1] ?? { region: null, entries: [] }
@@ -116,6 +124,7 @@ function rawOfDoc(doc: Doc): Raw[] {
   return out
 }
 
+/** A change's regions and their entries, only what the change shows, each with its status. */
 function rawOfDiff(diff: DocDiff): Raw[] {
   const out: Raw[] = [{ region: null, entries: [] }]
   const at = (): Raw => out[out.length - 1] ?? { region: null, entries: [] }

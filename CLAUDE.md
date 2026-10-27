@@ -68,6 +68,10 @@ No `as` (narrow instead), no default exports, no `console` outside a tool's `src
 `null` means "looked, found nothing"; `undefined` means "not asked for". Comments say why,
 especially why an obvious simplification is wrong.
 
+**Comments in TypeScript and CSS follow longhand's convention**, so a file reads as a
+document in longhand's browser. Load the `longhand` skill before writing them, and run
+`longhand check` on what you changed; it only warns, so fix what it reports in files you wrote.
+
 Every lint config is commented with the reasoning behind its rules, and several encode a
 boundary rather than a preference: if one stops you, read the message it prints before
 working around it. **Never weaken a rule to make code pass.** If a rule is wrong, say so;

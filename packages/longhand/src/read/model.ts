@@ -1,14 +1,18 @@
+// # The document model
+//
+// What a file reads as, and what a change to it reads as: the shapes the reader hands the
+// view. The reader runs on a server (oxc-parser is a native binding, and shiki carries its
+// grammars), so the view takes these finished and never sees source it has to parse. That is
+// the view's whole public interface, and why this file holds values only: a host's page
+// imports it, and so does a server that sends it over HTTP as JSON.
+//
+// Line numbers are 1-based, as a person reads them in a gutter.
+
 import type { FenceRuns, Runs } from '@tiniestfox/kit/ui/syntax'
 
-/*
- * What a file reads as, and what a change to it reads as: the shapes the reader hands the
- * view. The reader runs on a server (oxc-parser is a native binding, and shiki carries its
- * grammars), so the view takes these finished and never sees source it has to parse. That is
- * the view's whole public interface, and why this file holds values only: a host's page
- * imports it, and so does a server that sends it over HTTP as JSON.
- *
- * Line numbers are 1-based, as a person reads them in a gutter.
- */
+// ## A document
+//
+// The shapes a file reads as: its lines, its margin notes, and the parts it is cut into.
 
 /** One line of code as drawn: an end-of-line comment is lifted off into a note. */
 export interface Line {
@@ -30,6 +34,7 @@ export interface Note {
   readonly kind: 'block' | 'line' | 'doc'
 }
 
+/** A block of code: its lines, and the notes in its margin. */
 export interface Code {
   readonly lines: readonly Line[]
   readonly notes: readonly Note[]
@@ -114,7 +119,10 @@ export interface OutlineEntry {
   readonly id: string
 }
 
-// ── a change ───────────────────────────────────────────────────────────────────
+// ## A change
+//
+// The shapes a change to a file reads as: its words in pieces, its prose in blocks, its code
+// in rows, and the parts that changed.
 
 /**
  * A changed run of a comment's words, read against the old text. `add` is words added,
@@ -204,6 +212,10 @@ export interface DocDiff {
   /** The whole file's line diff, for a file drawn as code, or empty. */
   readonly rows: readonly Row[]
 }
+
+// ## The outline
+//
+// What a document lists beside it, and the anchors its headings jump to.
 
 /** A file's regions and sections, for an outline beside it. */
 export function outlineOf(doc: Doc): OutlineEntry[] {

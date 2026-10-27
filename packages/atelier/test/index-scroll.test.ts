@@ -66,8 +66,15 @@ type El = {
   scrollTop: number
   getBoundingClientRect(): { top: number }
 }
+/**
+ * A card's iframe, as the page sees it.
+ *
+ * Both levels of its document can be missing. A frame still loading has committed its
+ * document before the parser has made `<html>`, so `documentElement` is `null` for a
+ * moment on every card, and the poll below lands in that moment often enough to fail a run.
+ */
 type Frame = El & {
-  contentDocument: { documentElement: { hasAttribute(name: string): boolean } } | null
+  contentDocument: { documentElement: { hasAttribute(name: string): boolean } | null } | null
   contentWindow: { scrollY: number } | null
   src: string
 }
@@ -121,7 +128,7 @@ describe('the index on first load', () => {
     await shown().waitForFunction(
       () =>
         [...document.querySelectorAll('iframe')].some(
-          (f) => f.contentDocument?.documentElement.hasAttribute('data-scrolled') === true,
+          (f) => f.contentDocument?.documentElement?.hasAttribute('data-scrolled') === true,
         ),
       undefined,
       { timeout: 60_000 },

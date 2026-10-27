@@ -1,13 +1,14 @@
+// # The top bar
+//
+// The top bar, left to right: the `Files` button that opens the drawer, the wordmark, the jump
+// box centred showing the open file's path, and the mode switch. The path's folders are muted
+// and cut from the left, so the folders nearest the file stay; the file's name is in ink.
+
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import { baseName, dirName, type Status } from './files.ts'
 import type { Mode } from './state.ts'
 
-/*
- * The top bar, left to right: the `Files` button that opens the drawer, the wordmark, the jump
- * box centred showing the open file's path, and the mode switch. The path's folders are muted
- * and cut from the left, so the folders nearest the file stay; the file's name is in ink.
- */
-
+/** What the bar shows, and what each of its controls asks the page to do. */
 export interface BarProps {
   readonly path: string | null
   readonly mode: Mode
@@ -22,6 +23,7 @@ export interface BarProps {
   readonly onMode: (mode: Mode) => void
 }
 
+/** The top bar, its jump box naming the open file. */
 export function Bar(props: BarProps) {
   const { path, mode, changed, refName, status, drawer, onDrawer, onJump, onMode } = props
   const dir = path === null ? '' : dirName(path)

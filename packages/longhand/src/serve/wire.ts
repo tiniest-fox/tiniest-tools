@@ -1,9 +1,9 @@
-import type { Doc, DocDiff } from '../read/model.ts'
+// # The wire
+//
+// What the server sends the page, as JSON. Values only, like `read/model.ts`, because the page
+// imports it too: the two ends of the wire read one set of shapes.
 
-/*
- * What the server sends the page, as JSON. Values only, like `read/model.ts`, because the page
- * imports it too: the two ends of the wire read one set of shapes.
- */
+import type { Doc, DocDiff } from '../read/model.ts'
 
 /** Where diff mode measures from: the merge base of `HEAD` with `ref`. */
 export interface Base {

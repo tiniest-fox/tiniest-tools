@@ -1,15 +1,20 @@
+// # What the browser holds
+//
+// What the browser holds, each in its own hook: the checkout, read again on every save; the
+// open file's model; where the person is, kept in the address; the recent files, kept in the
+// browser's storage; and the toast a save raises.
+
 import { useEffect, useRef, useState } from 'react'
 import { messageOf } from '@tiniestfox/kit/errors'
 import type { Model, Tree } from '../serve/wire.ts'
 import { getModel, getTree, onSaved } from './api.ts'
 import { baseName } from './files.ts'
 
-/*
- * What the browser holds, each in its own hook: the checkout, read again on every save; the
- * open file's model; where the person is, kept in the address; the recent files, kept in the
- * browser's storage; and the toast a save raises.
- */
+// ## The checkout and the open file
+//
+// The checkout's files and the open file's model, each read from the server.
 
+/** Whether the page shows a file as it is, or as its change against the base. */
 export type Mode = Model['mode']
 
 /** How long the toast that says a save was drawn stays up, in ms. */
@@ -50,6 +55,7 @@ export function useTree(
   return state
 }
 
+/** One read of a file: the model, or the error that stopped it. */
 export interface Read {
   /** `<mode>:<path>`, the file and mode it was read for. */
   readonly key: string
@@ -57,6 +63,7 @@ export interface Read {
   readonly error: string | null
 }
 
+/** The key a read is filed under, so a stale read is told from the one asked for. */
 export const keyOf = (path: string | null, mode: Mode): string => `${mode}:${path ?? ''}`
 
 /** A file's model, read again whenever `reload` moves. The last read stays until the next lands. */
@@ -82,11 +89,17 @@ export function useModel(path: string | null, mode: Mode, reload: number): Read 
   return state
 }
 
+// ## Where the person is
+//
+// The open file and the mode, kept in the address.
+
+/** The open file and the mode the address names; the working tree when it names none. */
 function fromAddress(): { path: string | null; mode: Mode } {
   const q = new URLSearchParams(window.location.search)
   return { path: q.get('file'), mode: q.get('mode') === 'diff' ? 'diff' : 'working' }
 }
 
+/** Writes the open file and the mode into the address, as a new step only when `push` is set. */
 function toAddress(path: string | null, mode: Mode, push: boolean): void {
   const q = new URLSearchParams()
   if (path !== null) q.set('file', path)
@@ -96,6 +109,7 @@ function toAddress(path: string | null, mode: Mode, push: boolean): void {
   else window.history.replaceState(null, '', url)
 }
 
+/** Where the person is, and the ways to move. */
 export interface Place {
   readonly path: string | null
   readonly mode: Mode
@@ -131,8 +145,14 @@ export function usePlace(): Place {
   }
 }
 
+// ## The recent files and the saves
+//
+// The recent files, kept in the browser's storage, and what a save and a key press do.
+
+/** The storage key that holds one checkout's recent files. */
 const recentKey = (name: string): string => `longhand:recent:${name}`
 
+/** The recent files kept for a checkout; none when storage holds nothing readable. */
 function readRecent(name: string): string[] {
   try {
     const held: unknown = JSON.parse(window.localStorage.getItem(recentKey(name)) ?? '[]')

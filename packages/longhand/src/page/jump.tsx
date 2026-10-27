@@ -1,16 +1,17 @@
+// # The jump box
+//
+// The jump box, opened over the page: before you type, recent files and files changed against
+// the base, changed first in diff mode; typing searches every file, the matched characters in
+// bold; after `#` it searches the open file's sections.
+
 import { useState, type ReactNode } from 'react'
 import { baseName, dirName, matched, search, type Status } from './files.ts'
 import { plain, type Group } from './outline.ts'
 
-/*
- * The jump box, opened over the page: before you type, recent files and files changed against
- * the base, changed first in diff mode; typing searches every file, the matched characters in
- * bold; after `#` it searches the open file's sections.
- */
-
 /** How many changed files are listed before you type; the rest are a search away. */
 const CHANGED_SHOWN = 6
 
+/** One line the jump box lists, and what choosing it does. */
 interface Row {
   readonly key: string
   readonly go: () => void
@@ -24,6 +25,7 @@ function Hit({ path, q }: { path: string; q: string }) {
   return <>{matched(path, q).map((r, i) => (r.hit ? <b key={i}>{r.text}</b> : r.text))}</>
 }
 
+/** What the jump box lists, and what choosing a file or a section asks the page to do. */
 export interface JumpProps {
   readonly path: string | null
   readonly diff: boolean
@@ -38,6 +40,7 @@ export interface JumpProps {
   readonly onSection: (id: string) => void
 }
 
+/** A titled group of rows: recent, changed, matched files, or sections. */
 interface Listing {
   readonly title: string
   readonly rows: readonly Row[]
@@ -92,6 +95,7 @@ function listingsOf(props: JumpProps, q: string): Listing[] {
   return diff ? [ch, rec] : [rec, ch]
 }
 
+/** The keys the foot of the box teaches. */
 const FOOT: readonly (readonly [string, string])[] = [
   ['↑↓', 'move'],
   ['↵', 'open'],
@@ -99,6 +103,9 @@ const FOOT: readonly (readonly [string, string])[] = [
   ['esc', 'close'],
 ]
 
+/**
+ * The jump box. The arrow keys move through every row of every group, and Enter chooses one.
+ */
 export function Jump(props: JumpProps) {
   const [q, setQ] = useState('')
   const [at, setAt] = useState(0)

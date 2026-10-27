@@ -1,8 +1,16 @@
+// # The command line
+//
+// longhand's commands, their usage and what each says in `--help`.
+
 import type { Tool } from '@tiniestfox/kit/cli'
 import { check } from './check.ts'
 import { init, refreshSkill } from './init.ts'
 import { serve } from './serve.ts'
 
+/**
+ * The tool the launcher runs: each command, and the skill refreshed before every one but
+ * `init`.
+ */
 export const LONGHAND: Tool = {
   name: 'longhand',
   summary: 'a read-only code browser that shows a checkout as documents',

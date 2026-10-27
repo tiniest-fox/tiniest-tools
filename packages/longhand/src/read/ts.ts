@@ -1,3 +1,9 @@
+// # TypeScript
+//
+// TypeScript read by the convention, through oxc-parser: exact, and its spans count UTF-16
+// units as JavaScript does, so they index the text directly. A file that does not parse
+// returns null and is drawn as numbered code.
+
 import { isObject } from '@tiniestfox/kit/json'
 import type { Runs } from '@tiniestfox/kit/ui/syntax'
 import { parseSync, type Expression, type Program } from 'oxc-parser'
@@ -11,12 +17,7 @@ import {
 } from './convention.ts'
 import { blockText, lineTable, lineText } from './text.ts'
 
-/*
- * TypeScript read by the convention, through oxc-parser: exact, and its spans count UTF-16
- * units as JavaScript does, so they index the text directly. A file that does not parse
- * returns null and is drawn as numbered code.
- */
-
+/** A top-level statement, as oxc-parser gives it. */
 type Top = Program['body'][number]
 
 /** How a top-level statement reads: its group, name and kind. */
@@ -77,6 +78,7 @@ function isFunctionOrClass(e: Expression): boolean {
   return false
 }
 
+/** Any node of the tree, by the offsets every one carries. */
 interface Node {
   readonly start: number
   readonly end: number
