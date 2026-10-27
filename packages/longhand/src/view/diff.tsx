@@ -1,3 +1,13 @@
+// # The change
+//
+// A file's change as a document, as the diff round chose
+// (`.atelier/2026-10/doc-view/2026-10-22-final/diff-v4.tsx`): only what changed, in file
+// order, each under its region heading (once per run) and its section heading with the
+// prose under both. Code reads as an ordinary diff, tinted, two number columns, no strike,
+// with unchanged runs more than two lines from a change folded. A changed comment reads as
+// its new text with each changed chunk marked in place and the old words on hover: a green
+// dotted underline for words added, orange for words replaced, a red dot for words removed.
+
 import { Fragment } from 'react'
 import type { Change, DocDiff, Piece, Prose, ProseBlock, Text } from '../read/model.ts'
 import { CodeBlock } from './code.tsx'
@@ -5,19 +15,10 @@ import { fold, unfolded } from './layout.ts'
 import { baseName, Page } from './document.tsx'
 import { inline, Md } from './markdown.tsx'
 
-/*
- * A file's change as a document, as the diff round chose
- * (`.atelier/2026-10/doc-view/2026-10-22-final/diff-v4.tsx`): only what changed, in file
- * order, each under its region heading (once per run) and its section heading with the
- * prose under both. Code reads as an ordinary diff, tinted, two number columns, no strike,
- * with unchanged runs more than two lines from a change folded. A changed comment reads as
- * its new text with each changed chunk marked in place and the old words on hover: a green
- * dotted underline for words added, orange for words replaced, a red dot for words removed.
- */
-
 /** Lines of context kept either side of a change before the rest folds. */
 const KEEP = 2
 
+/** One changed chunk of a comment, marked in place with the old words in its tooltip. */
 function Chunk({ p }: { p: Exclude<Piece, { k: 'same' }> }) {
   if (p.k === 'del')
     return (
@@ -118,6 +119,7 @@ function ProseText({ t }: { t: Prose }) {
   )
 }
 
+/** One change in a file: a region, prose, a section, or code. */
 function ChangeView({ c }: { c: Change }) {
   switch (c.t) {
     case 'region':

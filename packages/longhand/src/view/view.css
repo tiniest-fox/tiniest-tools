@@ -1,4 +1,5 @@
-/*
+/* # The document view's styles
+ *
  * The document view's styles, ported from the chosen study
  * (`.atelier/2026-10/doc-view/2026-10-22-final/_round.css`) with each knob at the value the
  * person saved: page 1240px, prose measure 68ch, a 240px margin for notes, code to the left
@@ -8,9 +9,13 @@
  *
  * The study measured the bleed against the window (`100vw`). Here it is measured against the
  * view (`100cqw` inside `.lh`), so the code still runs to the view's edge when a host puts it
- * in a column beside something else.
- */
+ * in a column beside something else. */
 
+/* ## The page
+ *
+ * The page's width, measure and headings, and the prose under them. */
+
+/* The container the bleed is measured against. */
 .lh {
   container-type: inline-size;
 }
@@ -177,8 +182,11 @@
   margin: 26px 0 6px;
 }
 
-/* ── a code block with its right margin ──────────────────────────────────── */
+/* ## A code block
+ *
+ * The lines at full width on the left and the notes in a right margin, one grid row per note. */
 
+/* The block's grid: the lines, then the margin. */
 .lh-code {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--lh-margin);
@@ -317,8 +325,11 @@
   padding: 0 0 0 calc(var(--lh-pad) + 56px);
 }
 
-/* ── a change ────────────────────────────────────────────────────────────── */
+/* ## A change
+ *
+ * The summary under the title, and changed prose marked in place with the old words on hover. */
 
+/* How much changed, in a line under the title. */
 .lh-summary {
   font-size: 14px;
   color: var(--tf-color-muted);

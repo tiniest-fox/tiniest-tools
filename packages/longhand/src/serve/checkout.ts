@@ -1,14 +1,14 @@
+// # The checkout
+//
+// The checkout, read fresh on every call: its files, the base diff mode measures from, what
+// changed since it, and a file's text on either side. Nothing is kept between calls, so a
+// commit, a checkout or a new file shows on the next request with nothing to invalidate.
+
 import fs from 'node:fs'
 import path from 'node:path'
 import { changedFiles, fileAt, mergeBase, resolveCommit } from '@tiniestfox/kit/diff'
 import { git } from '@tiniestfox/kit/git'
 import type { Base, Changed, Tree } from './wire.ts'
-
-/*
- * The checkout, read fresh on every call: its files, the base diff mode measures from, what
- * changed since it, and a file's text on either side. Nothing is kept between calls, so a
- * commit, a checkout or a new file shows on the next request with nothing to invalidate.
- */
 
 /** The largest file drawn: a bigger one is a lockfile or a fixture nobody reads as a document. */
 const MAX_BYTES = 2 * 1024 * 1024
@@ -48,6 +48,7 @@ export function filesIn(root: string): string[] {
   return [...new Set(files)].toSorted()
 }
 
+/** Whether `file` is a regular file under `root`; a path that cannot be read is not one. */
 const isFile = (root: string, file: string): boolean => {
   try {
     return fs.statSync(path.join(root, file)).isFile()
@@ -65,6 +66,7 @@ export function baseOf(root: string, ref: string): Base | null {
   }
 }
 
+/** The checkout as the page lists it: its files, its base, and what changed since that base. */
 export function treeOf(root: string, ref: string): Tree {
   const base = baseOf(root, ref)
   const changed: Changed[] = base === null ? [] : changedFiles(root, base.sha)
