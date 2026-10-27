@@ -1,18 +1,12 @@
 import fs from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
+import { SETTLE, watchSettled } from '@tiniestfox/kit/live'
 import { type PageAssets, renderIndexPage } from '../html/page.ts'
 import type { Listed, Listing } from '../record/listing.ts'
 import type { Rebuilt } from '../record/live.ts'
 import { loadRecord } from '../record/load.ts'
-import {
-  type LiveRecord,
-  type LiveServer,
-  liveRecord,
-  SETTLE,
-  served,
-  watchFailed,
-} from './live.ts'
+import { type LiveRecord, type LiveServer, liveRecord, served, watchFailed } from './live.ts'
 
 /*
  * What `walkdown serve` runs over a folder of records: an index at `/`, and every record
@@ -112,8 +106,7 @@ function registryOf({
   label,
   assets,
   rebuildOf,
-  settle = SETTLE,
-}: Omit<IndexOptions, 'port' | 'tries'>): Registry {
+}: Omit<IndexOptions, 'port' | 'tries' | 'settle'>): Registry {
   const records = new Map<string, LiveRecord>()
   const read = (): string[] => {
     const now = recordsIn(folder)
@@ -125,7 +118,7 @@ function registryOf({
     }
     for (const rel of now) {
       if (!records.has(rel))
-        records.set(rel, liveRecord({ assets, rebuild: rebuildOf(path.join(folder, rel)), settle }))
+        records.set(rel, liveRecord({ assets, rebuild: rebuildOf(path.join(folder, rel)) }))
     }
     return now
   }
@@ -196,17 +189,23 @@ export async function serveIndex(options: IndexOptions): Promise<LiveServer> {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found')
   })
 
-  const watcher = fs.watch(folder, { recursive: true }, (_kind, file) => {
-    const rels = records.read()
-    if (file === null) return
-    const changed = file.split(path.sep).join('/')
-    const rel = rels.find((r) => changed === r || changed.startsWith(`${r}/`))
-    // Only a record already built is rebuilt; one never built is built when it is asked for.
-    const live = rel === undefined ? undefined : records.live(rel)
-    if (live !== undefined && live.state() !== null) live.touched()
-  })
-  watcher.on('error', (err) => {
-    for (const live of records.all()) live.publish(watchFailed(folder, err))
+  const watcher = watchSettled({
+    folder,
+    settle: options.settle ?? SETTLE,
+    onBurst: (changed) => {
+      const rels = records.read()
+      const touched = new Set<LiveRecord>()
+      for (const file of changed) {
+        const rel = rels.find((r) => file === r || file.startsWith(`${r}/`))
+        // Only a record already built is rebuilt; one never built is built when it is asked for.
+        const live = rel === undefined ? undefined : records.live(rel)
+        if (live !== undefined && live.state() !== null) touched.add(live)
+      }
+      for (const live of touched) live.update()
+    },
+    onError: (err) => {
+      for (const live of records.all()) live.publish(watchFailed(folder, err))
+    },
   })
 
   // Built one at a time after the server is listening, each in its own turn, so a request

@@ -1,0 +1,26 @@
+/* # The page */
+
+/* ## Ground
+   The page's ground and its ink. */
+
+/* The body: ground and ink. */
+body {
+  background: white;
+  color: black; /* the ink */
+}
+
+.a {
+  margin: 0;
+}
+.b {
+  padding: 0;
+}
+
+/* ## Code */
+
+/* A code block. */
+pre {
+  /* The face. */
+  font-family: monospace;
+  line-height: 20px;
+}

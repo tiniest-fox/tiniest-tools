@@ -1,14 +1,23 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { parseUnified, type Hunk } from './hunk.ts'
 
 /*
- * A `git diff` with every flag that moves a hunk boundary pinned, read into hunks by
- * `hunk.ts`. walkdown numbers its hunk ids from these, so a boundary
+ * A `git diff` with every flag that moves a hunk boundary pinned, between two commits or
+ * between a commit and the working tree, read into hunks by `hunk.ts`. walkdown numbers
+ * its hunk ids from these, so a boundary
  * that moved would change every id after it in that file; margin anchors review comments to
  * them, so a line outside a hunk GitHub also draws would be refused. Both read the same
  * diff here, and neither lets the user's `diff.*` config, an external driver or textconv
  * reach it.
  */
+
+/** A path that differs between a commit and the working tree. */
+export interface ChangedFile {
+  /** `/`-separated, from the repository root. */
+  readonly path: string
+  /** Untracked files are `added`; a type change or an unmerged path is `modified`. */
+  readonly status: 'added' | 'modified' | 'deleted'
+}
 
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 
@@ -60,11 +69,13 @@ const DIFF_FLAGS = [
   '-O/dev/null',
 ]
 
+const MAX_BUFFER = 256 * 1024 * 1024
+
 /** git with the pinned config, its output untrimmed; throws with git's stderr on failure. */
 function git(repo: string, args: readonly string[]): string {
   return execFileSync('git', ['-C', repo, ...PINNED, ...args], {
     encoding: 'utf8',
-    maxBuffer: 256 * 1024 * 1024,
+    maxBuffer: MAX_BUFFER,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
 }
@@ -100,6 +111,57 @@ export function mergeBase(repo: string, a: string, b: string): string {
   } catch {
     throw new Error(`${a} and ${b} share no history in ${repo}`)
   }
+}
+
+/**
+ * The paths that differ between `from` and the working tree, uncommitted edits and
+ * untracked files included, in path order. Ignored files are not changes.
+ */
+export function changedFiles(repo: string, from: string): ChangedFile[] {
+  const tracked = git(repo, ['diff', '--name-status', '-z', '--no-renames', from, '--'])
+  const fields = tracked.split('\0')
+  const out: ChangedFile[] = []
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const code = fields[i] ?? ''
+    const file = fields[i + 1] ?? ''
+    const status = code === 'A' ? 'added' : code === 'D' ? 'deleted' : 'modified'
+    out.push({ path: file, status })
+  }
+  for (const file of untracked(repo)) out.push({ path: file, status: 'added' })
+  return out.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}
+
+function untracked(repo: string, paths: readonly string[] = []): string[] {
+  return git(repo, ['ls-files', '-z', '--others', '--exclude-standard', '--', ...paths])
+    .split('\0')
+    .filter((f) => f !== '')
+}
+
+/**
+ * The hunks from `from` to the working tree, uncommitted edits included, each untracked
+ * file as a hunk that adds it whole. Only `paths` when any are given.
+ */
+export function workingHunks(repo: string, from: string, paths: readonly string[] = []): Hunk[] {
+  const tracked = parseUnified(git(repo, ['diff', ...DIFF_FLAGS, from, '--', ...paths]))
+  // `git diff` never shows an untracked file, and `add -N` would write to the index, which
+  // a reader must not touch, so each is diffed against /dev/null outside the index.
+  const added = untracked(repo, paths).flatMap((f) => parseUnified(noIndex(repo, f)))
+  return [...tracked, ...added].toSorted((a, b) =>
+    a.file === b.file ? a.index - b.index : a.file < b.file ? -1 : 1,
+  )
+}
+
+/** `git diff --no-index` exits 1 when the two sides differ, which here they always do. */
+function noIndex(repo: string, file: string): string {
+  const run = spawnSync(
+    'git',
+    ['-C', repo, ...PINNED, 'diff', '--no-index', ...DIFF_FLAGS, '--', '/dev/null', file],
+    { encoding: 'utf8', maxBuffer: MAX_BUFFER },
+  )
+  if (run.status !== 0 && run.status !== 1) {
+    throw new Error(`git diff --no-index ${file}: ${run.stderr.trim() || 'failed'}`)
+  }
+  return run.stdout
 }
 
 /**

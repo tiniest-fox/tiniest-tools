@@ -1,0 +1,85 @@
+// The rules come from the kit (`oxlint.base.json`, which says why the load-bearing ones
+// are there). What is here is longhand's layout: the view and the page draw a model and never
+// read one, and only the commands print.
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@tiniestfox/kit/oxlint.base.json"],
+  "ignorePatterns": ["templates/", "node_modules/", "dist/"],
+  "overrides": [
+    {
+      // The CLI's whole output is stdout. Everything else hands its result back and lets a
+      // command decide whether it is worth printing.
+      "files": ["bin/**/*.ts", "src/cli/**/*.ts"],
+      "rules": {
+        "eslint/no-console": "off"
+      }
+    },
+    {
+      // The reader and the server are the bottom of the package: a command imports them,
+      // never the reverse.
+      "files": ["src/read/**/*.ts", "src/serve/**/*.ts", "src/paths.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/cli/**"],
+                "message": "A command imports the library, not the other way round. Take the value as an argument instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The browser's page is a host of the view like any other: it reads models from the
+      // server as JSON, in the shapes `serve/wire.ts` names, and parses nothing itself.
+      "files": ["src/page/**/*.ts", "src/page/**/*.tsx"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/read/ts.ts", "**/read/css.ts", "**/read/markdown.ts", "**/read/diff.ts", "**/read/check.ts", "**/read/index.ts", "**/read/file.ts", "**/serve/server.ts", "**/serve/checkout.ts", "**/cli/**"],
+                "message": "The page draws what the server sends; it imports `read/model.ts`, `serve/wire.ts` and the view. Reading happens on the server."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The reader runs on a server: oxc-parser is a native binding and shiki carries its
+      // grammars. The view takes the finished model, so a host's page carries neither.
+      "files": ["src/view/**/*.ts", "src/view/**/*.tsx"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/read/ts.ts", "**/read/css.ts", "**/read/markdown.ts", "**/read/diff.ts", "**/read/check.ts", "**/read/index.ts", "**/read/file.ts"],
+                "message": "The view draws a model; it imports only `read/model.ts`. Reading happens on the server."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["test/**/*.ts"],
+      "rules": {
+        "eslint/max-lines-per-function": "off",
+        "eslint/max-nested-callbacks": "off",
+        // `describe` and `it` from node:test return a promise the runner owns; awaiting it
+        // is not how that API is used, and the rule cannot know that without being told.
+        "typescript/no-floating-promises": [
+          "error",
+          { "allowForKnownSafeCalls": [{ "from": "package", "package": "node:test", "name": ["describe", "it", "test"] }] }
+        ]
+      }
+    }
+  ]
+}

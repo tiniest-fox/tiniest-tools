@@ -25,6 +25,7 @@ import {
   List,
   Locate,
   MapPin,
+  Menu,
   Maximize2,
   Merge,
   Minimize2,
@@ -112,6 +113,8 @@ export type IconName =
   // stillroom's bench: the Details sidebar folding to its rail, and opening from it.
   | 'fold'
   | 'unfold'
+  // longhand's top bar: the button that opens the file tree's drawer.
+  | 'menu'
 
 export const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   tradeoff: Scale,
@@ -164,6 +167,7 @@ export const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   // The panel drawn with its chevron, so the glyph says which way the sidebar will go.
   fold: PanelRightClose,
   unfold: PanelRightOpen,
+  menu: Menu,
 }
 
 /** One icon, decorative: whatever it stands for is said by the words beside it. */

@@ -1,0 +1,74 @@
+{
+  "name": "@tiniestfox/longhand",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A read-only code browser that shows a checkout as documents: comments written as markdown read as prose, headings and margin notes beside the code they explain.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "longhand": "dist/bin/longhand.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "bin",
+    "src",
+    "dist",
+    "templates"
+  ],
+  "exports": {
+    "./read": "./dist/src/read/index.js",
+    "./view": "./dist/src/view/index.js",
+    "./view.css": "./dist/view.css"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && kit-vendor dist && pnpm bundle",
+    "bundle": "node scripts/bundle.ts",
+    "tokens": "node scripts/tokens.ts",
+    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.view.json",
+    "lint": "oxlint --type-aware --tsconfig tsconfig.json bin scripts src/*.ts src/read src/serve src/cli test && oxlint --type-aware --tsconfig tsconfig.view.json src/view src/page",
+    "lint:fix": "oxlint --type-aware --tsconfig tsconfig.json --fix bin scripts src/*.ts src/read src/serve src/cli test && oxlint --type-aware --tsconfig tsconfig.view.json --fix src/view src/page",
+    "fmt": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --write bin scripts src test",
+    "fmt:check": "oxfmt --config node_modules/@tiniestfox/kit/oxfmt.json --check bin scripts src test",
+    "knip": "knip --directory ../.. --workspace packages/longhand",
+    "test": "node --test 'test/**/*.test.ts'",
+    "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build && pnpm test",
+    "prepack": "pnpm build",
+    "prepublishOnly": "pnpm verify"
+  },
+  "dependencies": {
+    "@shikijs/core": "catalog:",
+    "@shikijs/engine-javascript": "catalog:",
+    "@shikijs/langs": "catalog:",
+    "@shikijs/themes": "catalog:",
+    "diff": "catalog:",
+    "lucide-react": "catalog:",
+    "oxc-parser": "^0.150.0",
+    "postcss": "^8.5.28",
+    "react-markdown": "catalog:",
+    "remark-gfm": "catalog:",
+    "remark-parse": "catalog:",
+    "unified": "catalog:"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "catalog:",
+    "@tiniestfox/kit": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "esbuild": "catalog:",
+    "knip": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
+  }
+}

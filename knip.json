@@ -86,6 +86,25 @@
         "src/**/*.css",
         "test/**/*.ts"
       ]
+    },
+    "packages/longhand": {
+      "entry": [
+        "scripts/*.ts",
+        "test/**/*.test.ts",
+        "src/read/index.ts",
+        "src/view/index.ts",
+        "src/view/style.css",
+        "src/page/main.tsx",
+        "src/page/page.css"
+      ],
+      "project": [
+        "bin/**/*.ts",
+        "scripts/**/*.ts",
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "src/**/*.css",
+        "test/**/*.ts"
+      ]
     }
   }
 }

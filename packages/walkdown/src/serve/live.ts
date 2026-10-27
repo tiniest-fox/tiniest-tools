@@ -1,7 +1,7 @@
-import fs from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { messageOf } from '@tiniestfox/kit/errors'
 import { listen } from '@tiniestfox/kit/listen'
+import { channel, SETTLE, watchSettled } from '@tiniestfox/kit/live'
 import { type PageAssets, renderLivePage } from '../html/page.ts'
 import type { Embedded } from '../record/embed.ts'
 import { LIVE_EVENTS, type Live, type Rebuilt } from '../record/live.ts'
@@ -12,6 +12,9 @@ import { LIVE_EVENTS, type Live, type Rebuilt } from '../record/live.ts'
  * the whole record, never one file's change applied alone: an editor that saves by
  * renaming over a file fires several events for one save, and a rebuild reads git again,
  * so a commit that moved `head` shows on the next save with nothing watching the repository.
+ *
+ * The watcher that settles a burst and the event stream are the kit's (`@tiniestfox/kit/live`);
+ * what a burst means, one whole rebuild, is walkdown's.
  *
  * Nothing here writes a file. The page `/` serves is the last good record, so a reload
  * mid-failure still draws it, and each event carries the whole state after a rebuild.
@@ -45,45 +48,32 @@ export interface LiveRecord {
   readonly update: () => void
   /** Sends a state that no rebuild produced, such as the watcher failing, to every open page. */
   readonly publish: (next: Rebuilt) => void
-  /** Rebuilds the record once the folder has been quiet for `settle`. */
-  readonly touched: () => void
   /** The last rebuild, or null before the first. */
   readonly state: () => Live | null
   /** The last good record, or null before one has passed. */
   readonly good: () => Embedded | null
   /** Answers `/` and `/events` relative to where the record is mounted; false for anything else. */
   readonly answer: (path: string, req: IncomingMessage, res: ServerResponse) => boolean
-  /** Ends every open event stream and any rebuild still waiting. */
+  /** Ends every open event stream. */
   readonly close: () => void
 }
-
-/** One server-sent event: a `data:` line, which JSON without indentation always fits on. */
-const event = (live: Live): string => `data: ${JSON.stringify(live)}\n\n`
-
-/** Long enough for an editor's write-then-rename to land as one save, short enough not to be felt. */
-export const SETTLE = 150
 
 export function liveRecord({
   assets,
   rebuild,
-  settle = SETTLE,
-}: Pick<LiveOptions, 'assets' | 'rebuild' | 'settle'>): LiveRecord {
+}: Pick<LiveOptions, 'assets' | 'rebuild'>): LiveRecord {
   let good: Embedded | null = null
-  let state: Live | null = null
-  let timer: NodeJS.Timeout | undefined
-  const streams = new Set<ServerResponse>()
+  const events = channel<Live>()
 
   const publish = (next: Rebuilt): void => {
     const now = Date.now()
+    const state = events.last()
     // A run of failing saves keeps the time the record first stopped passing.
     const at = !next.ok && state !== null && !state.ok ? state.at : now
-    state = { ...next, at }
     if (next.ok) good = next.embedded
-    const data = event(state)
-    for (const s of streams) s.write(data)
+    events.publish({ ...next, at })
   }
   const update = (): void => {
-    clearTimeout(timer)
     let next: Rebuilt
     try {
       next = rebuild()
@@ -104,15 +94,7 @@ export function liveRecord({
       return true
     }
     if (path === LIVE_EVENTS) {
-      res.writeHead(200, {
-        'content-type': 'text/event-stream',
-        'cache-control': 'no-store',
-        connection: 'keep-alive',
-      })
-      // The state as it stands, so a page opened mid-failure draws the strip at once.
-      if (state !== null) res.write(event(state))
-      streams.add(res)
-      req.on('close', () => streams.delete(res))
+      events.add(req, res)
       return true
     }
     return false
@@ -120,20 +102,11 @@ export function liveRecord({
 
   return {
     update,
-    touched: () => {
-      clearTimeout(timer)
-      timer = setTimeout(update, settle)
-    },
-    state: () => state,
+    state: () => events.last(),
     good: () => good,
     answer,
     publish,
-    close: () => {
-      clearTimeout(timer)
-      // An open stream would hold the server's `close` until the browser hung up.
-      for (const s of streams) s.end()
-      streams.clear()
-    },
+    close: events.close,
   }
 }
 
@@ -153,7 +126,7 @@ export async function serveLive({
   tries,
   settle = SETTLE,
 }: LiveOptions): Promise<LiveServer> {
-  const live = liveRecord({ assets, rebuild, settle })
+  const live = liveRecord({ assets, rebuild })
   live.update()
 
   const server = createServer((req, res) => {
@@ -166,8 +139,13 @@ export async function serveLive({
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found')
   })
 
-  const watcher = fs.watch(folder, { recursive: true }, () => live.touched())
-  watcher.on('error', (err) => live.publish(watchFailed(folder, err)))
+  // Every burst is one rebuild of the whole record, whichever files it touched.
+  const watcher = watchSettled({
+    folder,
+    settle,
+    onBurst: () => live.update(),
+    onError: (err) => live.publish(watchFailed(folder, err)),
+  })
 
   return served(server, port, tries, () => {
     watcher.close()
