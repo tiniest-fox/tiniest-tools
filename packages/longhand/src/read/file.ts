@@ -1,3 +1,10 @@
+// # A file, read by its name
+//
+// A file to a document, by its name. TypeScript and CSS are read by the comment convention,
+// markdown is drawn as a page, and everything else, JSON among it, as numbered, coloured
+// lines. A TypeScript or CSS file that does not parse is drawn as lines too, and `check`
+// says so.
+
 import path from 'node:path'
 import { fenceSyntax } from '@tiniestfox/kit/ui/fence-syntax'
 import { highlight, languageOf } from '@tiniestfox/kit/ui/highlight'
@@ -6,13 +13,6 @@ import type { Warning } from './convention.ts'
 import { readCss } from './css.ts'
 import type { Doc, Line } from './model.ts'
 import { readTs, tsLang } from './ts.ts'
-
-/*
- * A file to a document, by its name. TypeScript and CSS are read by the comment convention,
- * markdown is drawn as a page, and everything else, JSON among it, as numbered, coloured
- * lines. A TypeScript or CSS file that does not parse is drawn as lines too, and `check`
- * says so.
- */
 
 /** How a file is read, by its extension. */
 export function readerOf(file: string): 'ts' | 'css' | 'markdown' | 'code' {

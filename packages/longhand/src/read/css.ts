@@ -1,16 +1,16 @@
+// # CSS
+//
+// CSS read by the convention, through postcss, which keeps comments as nodes with their
+// offsets. `/* # */` is the title and `/* ## */` starts a region; a rule with a comment
+// directly above it is a section, the comment its prose; uncommented rules run together as
+// code. A comment inside a rule is a note over the declaration after it. A file postcss
+// cannot parse returns null and is drawn as numbered code.
+
 import type { Runs } from '@tiniestfox/kit/ui/syntax'
 import { parse as parseCss, type ChildNode, type Root } from 'postcss'
 import type { Span } from './model.ts'
 import { readConvention, type RawComment, type Read, type Statement } from './convention.ts'
 import { blockText, lineTable } from './text.ts'
-
-/*
- * CSS read by the convention, through postcss, which keeps comments as nodes with their
- * offsets. `/* # *\/` is the title and `/* ## *\/` starts a region; a rule with a comment
- * directly above it is a section, the comment its prose; uncommented rules run together as
- * code. A comment inside a rule is a note over the declaration after it. A file postcss
- * cannot parse returns null and is drawn as numbered code.
- */
 
 /** A node's offsets into the text: from its first character to just past its last. */
 function offsets(node: ChildNode): Span | null {
@@ -27,6 +27,7 @@ function nameOf(node: ChildNode): string {
   return 'comment'
 }
 
+/** A file's tree from postcss, or null when postcss cannot read it. */
 function parse(text: string): Root | null {
   try {
     return parseCss(text)

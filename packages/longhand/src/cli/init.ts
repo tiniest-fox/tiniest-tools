@@ -1,17 +1,19 @@
+// # `longhand init`
+//
+// `longhand init [<dir>]` writes the skill into `<dir>`, the skill directory itself;
+// `.claude/skills/longhand` without one. Run again, it rewrites only what differs, so the copy
+// tracks the installed version.
+
 import fs from 'node:fs'
 import path from 'node:path'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { syncSkill, type SkillSync } from '@tiniestfox/kit/skill'
 import { TEMPLATES } from '../paths.ts'
 
-/*
- * `longhand init [<dir>]` writes the skill into `<dir>`, the skill directory itself;
- * `.claude/skills/longhand` without one. Run again, it rewrites only what differs, so the copy
- * tracks the installed version.
- */
-
+/** Where the skill goes when no directory is named, from the repository's root. */
 const DEFAULT_DIR = path.join('.claude', 'skills', 'longhand')
 
+/** The shipped skill written into a directory, only what differs. */
 const writeSkill = (dir: string): SkillSync => syncSkill(path.join(TEMPLATES, 'skill'), dir)
 
 /**
@@ -34,6 +36,7 @@ export function refreshSkill(cwd: string): void {
   }
 }
 
+/** The command: the skill written, and each file it wrote or removed. */
 export function init(argv: string[], cwd: string): void {
   const named = argv[0]
   if (named?.startsWith('-') === true) throw new UsageError(`init takes a directory, not ${named}`)

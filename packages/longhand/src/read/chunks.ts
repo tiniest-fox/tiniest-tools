@@ -1,3 +1,10 @@
+// # A changed comment, in chunks
+//
+// A changed comment read as its new text, each changed run of words a chunk of its own, as
+// the diff round chose (`.atelier/2026-10/doc-view/2026-10-22-final/diff-v4.tsx`): words
+// added, words replaced with the old ones kept for hover, and words removed, which take no
+// room. The person asked for it "by chunk not by sentence".
+
 import { diffArrays } from 'diff'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
@@ -5,12 +12,9 @@ import { unified } from 'unified'
 import { isObject } from '@tiniestfox/kit/json'
 import type { Piece, Prose, ProseBlock, Text } from './model.ts'
 
-/*
- * A changed comment read as its new text, each changed run of words a chunk of its own, as
- * the diff round chose (`.atelier/2026-10/doc-view/2026-10-22-final/diff-v4.tsx`): words
- * added, words replaced with the old ones kept for hover, and words removed, which take no
- * room. The person asked for it "by chunk not by sentence".
- */
+// ## A run of words
+//
+// One run of text against another, word by word, its changed runs gathered into chunks.
 
 /** One word with the space after it, so a run of changed words is one run of text. */
 const words = (s: string): string[] =>
@@ -23,8 +27,10 @@ const words = (s: string): string[] =>
  */
 const GLUE = /^(the|a|an|of|to|and|or|in|on|is|it|by|so|as)\s*$/i
 
+/** A run of words the word diff found: unchanged, added or removed. */
 type Run = { k: 'same' | 'add' | 'del'; s: string }
 
+/** The word diff of two texts, as runs, with a lone glue word between two changes joined. */
 function runsOf(was: string, now: string): Run[] {
   const runs: Run[] = []
   for (const part of diffArrays(words(was), words(now))) {
@@ -81,15 +87,14 @@ export function textOf(now: string, was: string | null): Text {
   return { now, pieces: same ? null : piecesOf(was, now) }
 }
 
-// ── a comment's blocks ──────────────────────────────────────────────────────────
+// ## A comment's blocks
+//
+// A changed comment is cut one markdown block at a time, so its paragraphs, its list items
+// and its fences each keep their own element: a word diff of the whole comment would run
+// them into one paragraph. The blocks are found by the parser the view draws with, remark
+// with GitHub's extensions, so the two agree on what is a block.
 
-/*
- * A changed comment is cut one markdown block at a time, so its paragraphs, its list items
- * and its fences each keep their own element: a word diff of the whole comment would run
- * them into one paragraph. The blocks are found by the parser the view draws with, remark
- * with GitHub's extensions, so the two agree on what is a block.
- */
-
+/** Markdown with GitHub's extensions, as the view parses it. */
 const parser = unified().use(remarkParse).use(remarkGfm)
 
 /** One block of a comment: what its words are compared as. */
@@ -110,6 +115,7 @@ function spanOf(node: unknown): { from: number; to: number } | null {
   return typeof from === 'number' && typeof to === 'number' ? { from, to } : null
 }
 
+/** A node's children, or none when it has no list of them. */
 const childrenOf = (node: unknown): unknown[] =>
   isObject(node) && Array.isArray(node['children']) ? node['children'] : []
 
@@ -121,6 +127,7 @@ function itemText(md: string, item: unknown): string {
   return first === null || last === null ? '' : md.slice(first.from, last.to)
 }
 
+/** A comment's blocks, in order, each list cut into its items. */
 function unitsOf(md: string): Unit[] {
   return childrenOf(parser.parse(md)).flatMap((node): Unit[] => {
     const span = spanOf(node)
@@ -143,6 +150,7 @@ type Drawn =
   | { readonly k: 'item'; readonly ordered: boolean; readonly pieces: Piece[] }
   | { readonly k: 'whole'; readonly md: string; readonly change: 'same' | 'add' | 'swap' }
 
+/** A block as drawn, from its unit and the pieces it changed by. */
 function drawnOf(u: Unit, pieces: Piece[], change: 'same' | 'add' | 'swap'): Drawn {
   if (u.kind === 'whole') return { k: 'whole', md: u.text, change }
   if (u.kind === 'item') return { k: 'item', ordered: u.ordered, pieces }
@@ -155,6 +163,7 @@ const goneOf = (u: Unit): Drawn =>
     ? { k: 'item', ordered: u.ordered, pieces: [{ k: 'del', was: u.text }] }
     : { k: 'para', pieces: [{ k: 'del', was: u.text }] }
 
+/** Whether two blocks are the same: one kind, and one text. */
 const sameUnit = (a: Unit, b: Unit): boolean => a.kind === b.kind && a.text === b.text
 
 /**
