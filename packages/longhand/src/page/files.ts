@@ -1,13 +1,16 @@
+// # The checkout's files
+//
+// The checkout's files as the page finds them: a tree for the drawer, and the jump box's
+// search. Pure, so the tests run them without a page.
+
 import type { Changed, Tree } from '../serve/wire.ts'
 
-/*
- * The checkout's files as the page finds them: a tree for the drawer, and the jump box's
- * search. Pure, so the tests run them without a page.
- */
-
+/** A path's last part, its file name. */
 export const baseName = (p: string): string => p.split('/').at(-1) ?? p
+/** The folders before a path's file name, or empty at the root. */
 export const dirName = (p: string): string => p.split('/').slice(0, -1).join('/')
 
+/** A file or folder in the tree, its children folders first. */
 export interface Node {
   readonly name: string
   readonly path: string
@@ -15,6 +18,7 @@ export interface Node {
   readonly children: readonly Node[]
 }
 
+/** A `Node` while `treeOf` is still adding to its children. */
 interface Building {
   readonly name: string
   readonly path: string
@@ -47,6 +51,7 @@ export function treeOf(paths: readonly string[]): Node {
   return root
 }
 
+/** Sorts a tree in place: folders first, then files, each by name. */
 function sortTree(n: Building): void {
   n.children.sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name) : a.dir ? -1 : 1))
   n.children.forEach(sortTree)
@@ -71,6 +76,7 @@ export function compact(n: Node): { label: string; node: Node } {
   return { label, node: at }
 }
 
+/** A query as `search` compares it: lower case, without spaces. */
 const squash = (q: string): string => q.toLowerCase().replace(/\s+/g, '')
 
 /**

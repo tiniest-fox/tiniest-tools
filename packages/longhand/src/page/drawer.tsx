@@ -1,13 +1,18 @@
+// # The file drawer
+//
+// The file tree, in a drawer over the page's left side. It opens to the open file; in diff mode
+// it is still the whole tree, each changed file with its dot. A file a save adds or deletes
+// appears or goes on the next event, as the tree is read again.
+
 import { useMemo, useState, type ReactNode } from 'react'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import { ancestors, compact, treeOf, type Node, type Status } from './files.ts'
 
-/*
- * The file tree, in a drawer over the page's left side. It opens to the open file; in diff mode
- * it is still the whole tree, each changed file with its dot. A file a save adds or deletes
- * appears or goes on the next event, as the tree is read again.
+/**
+ * The checkout's files as a tree, its folders opened to the open file.
+ *
+ * A chain of folders with one folder in each is one row.
  */
-
 export function Drawer({
   path,
   files,
