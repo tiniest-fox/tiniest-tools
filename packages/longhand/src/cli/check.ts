@@ -1,3 +1,12 @@
+// # `longhand check`
+//
+// `check` says where files break the comment convention, and **never fails**: every break still
+// draws, so each is a warning saying what the reader does instead, and the command exits zero
+// whatever it finds. The person wants a rule an agent follows, not a lint that blocks it.
+//
+// With no path it checks what the branch changed, the files an agent has just written, rather
+// than the whole checkout, where every file written before the convention would warn.
+
 import fs from 'node:fs'
 import path from 'node:path'
 import { asBoolean, asString, parseArgs } from '@tiniestfox/kit/args'
@@ -7,15 +16,6 @@ import { diagnostics, type Diagnostic, formatReport, json, summary } from '@tini
 import { checkFile } from '../read/check.ts'
 import { readerOf } from '../read/file.ts'
 import { baseOf, filesIn, rootOf } from '../serve/checkout.ts'
-
-/*
- * `check` says where files break the comment convention, and **never fails**: every break still
- * draws, so each is a warning saying what the reader does instead, and the command exits zero
- * whatever it finds. The person wants a rule an agent follows, not a lint that blocks it.
- *
- * With no path it checks what the branch changed, the files an agent has just written, rather
- * than the whole checkout, where every file written before the convention would warn.
- */
 
 /** The files to check, each as the report names it and where it is. */
 function filesOf(positional: readonly string[], cwd: string, ref: string): string[] {
@@ -40,6 +40,7 @@ function filesOf(positional: readonly string[], cwd: string, ref: string): strin
   })
 }
 
+/** The command: the TypeScript and CSS files named, or changed, and their warnings. */
 export function check(argv: string[], cwd: string): void {
   const { flags, positional } = parseArgs(argv, { booleans: ['json'] })
   const ref = asString(flags['base']) ?? 'main'

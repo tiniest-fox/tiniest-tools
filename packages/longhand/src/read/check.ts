@@ -1,15 +1,19 @@
+// # The convention's warnings
+//
+// Where a file breaks the comment convention, as warnings only: longhand is a forgiving
+// reader, and the person wants a rule an agent follows rather than a lint that fails. Each
+// warning says what the reader will do instead, since every break still draws.
+
 import type { Warning } from './convention.ts'
 import { readerOf, readWithWarnings } from './file.ts'
-
-/*
- * Where a file breaks the comment convention, as warnings only: longhand is a forgiving
- * reader, and the person wants a rule an agent follows rather than a lint that fails. Each
- * warning says what the reader will do instead, since every break still draws.
- */
 
 /** `// #region`, the marker the convention does not use. */
 const REGION_MARKER = /^\s*(\/\/|\/\*)\s*#(end)?region\b/
 
+/**
+ * A file's warnings, in line order. Only TypeScript and CSS are read by the convention, so
+ * any other file has none.
+ */
 export function checkFile(file: string, text: string): Warning[] {
   const reader = readerOf(file)
   if (reader !== 'ts' && reader !== 'css') return []

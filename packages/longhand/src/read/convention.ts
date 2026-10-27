@@ -1,24 +1,30 @@
+// # The reading rule
+//
+// The reading rule, shared by every language read by the convention. A language's reader
+// finds its comments and its top-level statements; this decides what each becomes:
+//
+// | what the reader found | what it becomes |
+// |---|---|
+// | a top-level comment with `#` or `##` | the title, or a region and its intro |
+// | any other top-level comment, not touching the statement below it | prose |
+// | a comment directly above a statement | that statement's doc |
+// | a section-kind statement | a section, its doc the heading and prose |
+// | a constant | a block of constants, its doc a note beside it |
+// | imports, other statements, uncommented rules | code, run together |
+// | a whole-line comment inside a statement | a margin note over what follows it |
+// | an end-of-line comment | a margin note on its line |
+//
+// Only top-level statements become sections, as the person chose: a nested doc comment, on a
+// class's method say, is a margin note like any other comment in a body.
+
 import type { Runs } from '@tiniestfox/kit/ui/syntax'
 import type { Code, Doc, Line, Note, Part, Span } from './model.ts'
 import { hasHeading, headed, idMaker, lineTable, splitDoc } from './text.ts'
 
-/*
- * The reading rule, shared by every language read by the convention. A language's reader
- * finds its comments and its top-level statements; this decides what each becomes:
- *
- *   a top-level comment with `#` or `##`        → the title, or a region and its intro
- *   any other top-level comment, not touching   → prose
- *     the statement below it
- *   a comment directly above a statement        → that statement's doc
- *   a section-kind statement                    → a section, its doc the heading and prose
- *   a constant                                  → a block of constants, its doc a note beside it
- *   imports, other statements, uncommented rules → code, run together
- *   a whole-line comment inside a statement     → a margin note over what follows it
- *   an end-of-line comment                      → a margin note on its line
- *
- * Only top-level statements become sections, as the person chose: a nested doc comment, on a
- * class's method say, is a margin note like any other comment in a body.
- */
+// ## What a language's reader finds
+//
+// The comments and top-level statements a language's reader hands the rule, and the warnings
+// the rule hands back.
 
 /** A comment as a language's reader found it: offsets into the text, and its markdown. */
 export interface RawComment {
@@ -32,6 +38,7 @@ export interface RawComment {
 /** How a top-level statement reads. */
 export type Group = 'section' | 'constants' | 'imports' | 'statements'
 
+/** A top-level statement as a language's reader found it: its offsets, and how it reads. */
 export interface Statement {
   readonly start: number
   readonly end: number
@@ -48,6 +55,10 @@ export interface Warning {
   readonly message: string
 }
 
+// ## Comments
+//
+// Where each comment sits on its lines, and which run together to read as one.
+
 /** Comments that read as one: a run of `//` lines, or one block. */
 interface CommentGroup {
   readonly start: number
@@ -59,6 +70,7 @@ interface CommentGroup {
   readonly eol: boolean
 }
 
+/** The file being read: its lines, their colour, and the line an offset falls on. */
 interface Context {
   readonly lines: readonly string[]
   readonly runs: readonly Runs[] | null
@@ -79,7 +91,10 @@ function placeOf(ctx: Context, c: RawComment): 'alone' | 'eol' | 'inline' {
   return before === '' ? 'alone' : 'eol'
 }
 
+/** Each file's line offsets, built once on the first lookup. */
 const starts = new WeakMap<Context, number[]>()
+
+/** The offset line `n` starts at, counting lines from 1. */
 function lineStart(ctx: Context, n: number): number {
   let table = starts.get(ctx)
   if (table === undefined) {
@@ -126,6 +141,10 @@ function groupsOf(ctx: Context, comments: readonly RawComment[]): CommentGroup[]
   flush()
   return out
 }
+
+// ## The document
+//
+// The parts of a document, built in file order, and the notes each block of code carries.
 
 /** The parts of a document as they are found, merging runs of code of one group. */
 class Builder {
@@ -273,6 +292,12 @@ function notesOf(b: Builder, ctx: Context, s: Statement, own: readonly CommentGr
   })
 }
 
+// ## Reading a file
+//
+// The rule applied to a whole file: each comment given to its owner or left at the top level,
+// and each statement drawn as what it reads as.
+
+/** A file read by the convention: its document, and where it breaks the convention. */
 export interface Read {
   readonly doc: Doc
   readonly warnings: readonly Warning[]
@@ -339,6 +364,10 @@ export function readConvention(
   }
 }
 
+/**
+ * One top-level statement drawn: a section when it is a section-kind with a doc, otherwise
+ * code, its doc a note beside it.
+ */
 function statement(
   b: Builder,
   ctx: Context,

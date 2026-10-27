@@ -1,10 +1,10 @@
-import { slug } from './model.ts'
+// # Text
+//
+// What every reader does to text: find a line by offset, take a comment's markers off to
+// leave its markdown, split that markdown on its headings, and cut a doc comment into its
+// heading sentence and the rest.
 
-/*
- * What every reader does to text: find a line by offset, take a comment's markers off to
- * leave its markdown, split that markdown on its headings, and cut a doc comment into its
- * heading sentence and the rest.
- */
+import { slug } from './model.ts'
 
 /** The line an offset falls on, 1-based. Offsets are UTF-16 units, as JavaScript counts. */
 export function lineTable(text: string): (offset: number) => number {
@@ -67,6 +67,10 @@ export interface Headed {
   readonly body: string
 }
 
+/**
+ * A comment's markdown cut at its headings. A `#` inside a fence is code, not a heading; the
+ * text before the first heading is kept only when it holds something.
+ */
 export function headed(md: string): Headed[] {
   const out: { level: 1 | 2 | null; text: string; body: string[] }[] = [
     { level: null, text: '', body: [] },

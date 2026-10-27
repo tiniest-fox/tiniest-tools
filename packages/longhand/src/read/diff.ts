@@ -1,25 +1,29 @@
+// # A change, as a document
+//
+// A file's change as a document: the working text against a base, as the diff round chose
+// (`.atelier/2026-10/doc-view/2026-10-22-final/diff-v4.tsx`). Only what changed is drawn, in
+// file order, each under its region heading and its section heading with the prose under
+// both.
+//
+// A line diff of the whole file decides what changed, so no change is missed, a rename
+// included. Each part of the working text is then matched with the part it was in the base —
+// a section by its name, anything else by the lines the two share — and a matched part's
+// heading and prose are cut into chunks against the old ones.
+//
+// Code is drawn as an ordinary diff of the lines as written, comments among them, so a
+// changed body comment shows where it is. A run of constants is never a section of its own:
+// it is a code diff under its region. A section whose code changed and prose did not carries
+// no mark saying so; the person declined that.
+
 import { diffArrays } from 'diff'
 import type { Runs } from '@tiniestfox/kit/ui/syntax'
 import { proseOf, textOf } from './chunks.ts'
 import { colourOf, readFile } from './file.ts'
 import type { Change, Doc, DocDiff, Part, Prose, Row, Span, Text } from './model.ts'
 
-/*
- * A file's change as a document: the working text against a base, as the diff round chose
- * (`.atelier/2026-10/doc-view/2026-10-22-final/diff-v4.tsx`). Only what changed is drawn, in
- * file order, each under its region heading and its section heading with the prose under
- * both.
- *
- * A line diff of the whole file decides what changed, so no change is missed, a rename
- * included. Each part of the working text is then matched with the part it was in the base —
- * a section by its name, anything else by the lines the two share — and a matched part's
- * heading and prose are cut into chunks against the old ones.
- *
- * Code is drawn as an ordinary diff of the lines as written, comments among them, so a
- * changed body comment shows where it is. A run of constants is never a section of its own:
- * it is a code diff under its region. A section whose code changed and prose did not carries
- * no mark saying so; the person declined that.
- */
+// ## The line diff
+//
+// The whole file's line diff, and the rows it draws as.
 
 /** One line of the whole file's diff: in both texts, only the old, or only the new. */
 interface Entry {
@@ -27,6 +31,7 @@ interface Entry {
   readonly n: number | null
 }
 
+/** The whole file's line diff, a line at a time, each numbered in the text it is in. */
 function entriesOf(was: readonly string[], now: readonly string[]): Entry[] {
   const out: Entry[] = []
   let o = 1
@@ -41,16 +46,19 @@ function entriesOf(was: readonly string[], now: readonly string[]): Entry[] {
   return out
 }
 
+/** One text of the change: its lines, and their colour. */
 interface Side {
   readonly lines: readonly string[]
   readonly runs: readonly Runs[] | null
 }
 
+/** A text as one side of the change. */
 const sideOf = (file: string, text: string): Side => ({
   lines: text.split('\n'),
   runs: colourOf(file, text),
 })
 
+/** An entry as a drawn row, its text and colour from the side it is in. */
 function rowOf(e: Entry, was: Side, now: Side): Row {
   const tone = e.o === null ? 'add' : e.n === null ? 'del' : null
   const side = e.n === null ? was : now
@@ -58,6 +66,7 @@ function rowOf(e: Entry, was: Side, now: Side): Row {
   return { n: e.n, was: e.o, tone, text: side.lines[at] ?? '', runs: side.runs?.[at] ?? null }
 }
 
+/** Whether a line falls inside a span; a missing line or span holds nothing. */
 const within = (line: number | null, span: Span | null): boolean =>
   line !== null && span !== null && line >= span.from && line <= span.to
 
@@ -73,6 +82,7 @@ function rowsIn(
     .map((e) => rowOf(e, ...sides))
 }
 
+/** Whether any row was added or removed. */
 const touched = (rows: readonly Row[]): boolean => rows.some((r) => r.tone !== null)
 
 /** The lines a part's code sits on, its doc comment left out. */
@@ -80,6 +90,11 @@ function codeSpan(p: Part): Span {
   if (p.t !== 'section') return p.span
   return { from: p.code.lines[0]?.n ?? p.span.from, to: p.span.to }
 }
+
+// ## Lining up the parts
+//
+// Which part of the working text each part of the base became, read off the line diff, and
+// which part draws each line.
 
 /**
  * Which parts can stand for each other across the change. A CSS rule is a section with a
@@ -226,7 +241,7 @@ const isDocLine = (e: Entry, home: Part | null): boolean =>
 
 /**
  * A working part's rows: the lines of the whole diff it is home to, in order, its doc's lines
- * left out. `within` keeps only the entries whose place in the diff it holds.
+ * left out. `keep` keeps only the entries whose place in the diff it holds.
  */
 function rowsOf(l: Lineup, p: Part, keep: (i: number) => boolean = () => true): Row[] {
   return l.entries.flatMap((e, i) =>
@@ -246,6 +261,11 @@ function stretchOf(l: Lineup, q: Part): { lo: number; hi: number } | null {
   return lo === undefined || hi === undefined ? null : { lo, hi }
 }
 
+// ## Each part's change
+//
+// What each part of the working text draws: a section's heading, prose and rows, a code run's
+// rows, a free comment's prose.
+
 /**
  * A section's heading in a change. Without a doc it is headed by its name, so a doc gained
  * reads as its heading added, and a doc lost as the name with the old heading removed.
@@ -263,6 +283,7 @@ function headOf(now: string | null, name: string, was: string | null): Text {
   return textOf(now, was ?? '')
 }
 
+/** A section's change, from the section it is drawn as. */
 function sectionOf(
   p: Extract<Part, { t: 'section' }>,
   status: 'new' | 'changed' | 'removed',
@@ -340,6 +361,11 @@ function changesOf(l: Lineup, p: Part): Placed[] {
   const md = proseOf(p.md, q?.t === 'prose' ? q.md : '')
   return [{ at: p.span.from, change: md.blocks === null ? null : { t: 'prose', md }, region: null }]
 }
+
+// ## The whole change
+//
+// The removed parts placed where they sat, every change put under its region, and the file's
+// change built from both texts.
 
 /** A base part with no part in the working text: removed, its lines all gone. */
 function removedOf(q: Part, entries: readonly Entry[], sides: [Side, Side]): Change | null {
