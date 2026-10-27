@@ -45,7 +45,9 @@ question only a browser settles: `test/panel-scroll.test.ts` measures the tweaks
 holding a manifest too long for it, since how nested flex boxes share a height is no
 reading of a stylesheet, and `test/index-scroll.test.ts` holds the index at the top while
 a live thumbnail scrolls inside itself, since whether a frame's scroll reaches the chrome
-is the browser's call. Each guards its one thing, and is not a reason to believe any other
+is the browser's call; `test/phone.test.ts` drives the phone shell below 640px —
+which shell renders, where the drawer stops, the 44px targets, the swipe — since which
+branch draws is the media query's call. Each guards its one thing, and is not a reason to believe any other
 part of the chrome is covered. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 
@@ -60,7 +62,7 @@ name from the kit's map, and only `Mark` is drawn here. The type and spacing sca
 
 **`pnpm verify` here covers formatting, types across both halves, lint, dead code, the
 build and the tests under `test/`**, which are `node:test` over the CLI's logic — refs,
-`--set`, `init` — and, those two scroll tests apart, never render anything; rendering is
+`--set`, `init` — and, those three browser tests apart, never render anything; rendering is
 what `check:examples` is for. `bin/atelier.ts dev` works straight
 from a checkout. Both lint configs are commented with the reasoning behind every rule that
 differs between `src/` and `app/`.

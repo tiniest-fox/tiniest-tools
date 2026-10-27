@@ -1,0 +1,777 @@
+/*
+ * The phone shell, below 640px. Settled in `.atelier/2026-10/shell-mobile/`, picked
+ * as `2026-10-27-final/header-and-drawer.tsx`.
+ *
+ * Every rule here hangs off `.at-phone` or `.at-tweaks--touch`, and neither class is
+ * ever on the page at a desk width — which is how the desk layout is kept exactly as
+ * it was rather than merely overridden back to it.
+ *
+ * One size is held constant: 44px wherever a finger lands. The type is larger than the
+ * desk's UI ramp, which was set for a pointer at arm's length rather than a thumb.
+ */
+
+.at-phone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--tf-color-ground);
+  font-size: 15px;
+}
+
+.at-phone button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.at-phone__main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.at-phone__icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tf-color-ink);
+}
+
+.at-phone__icon:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+/* ---------- the header ---------- */
+
+.at-phone__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 52px;
+  padding: 0 var(--space-4);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+}
+
+.at-phone__title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-left: var(--space-8);
+}
+
+.at-phone__title[data-alone] {
+  padding-left: var(--space-12);
+}
+
+.at-phone__title b {
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: var(--weight-face-strong);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.at-phone__title span {
+  overflow: hidden;
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  color: var(--tf-color-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The More menu: a sheet from the bottom edge, where a thumb already is. */
+.at-phone__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgb(10 10 10 / 0.28);
+}
+
+.at-phone__menu {
+  position: fixed;
+  z-index: 21;
+  left: var(--space-8);
+  right: var(--space-8);
+  bottom: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-8) 0;
+  border: var(--rule) solid var(--tf-color-rule-strong);
+  background: var(--tf-color-raised);
+  box-shadow: var(--shadow-card);
+}
+
+.at-phone__label {
+  padding: var(--space-8) var(--space-16) var(--space-6);
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--tf-color-muted);
+}
+
+.at-phone__seg {
+  display: flex;
+  margin: 0 var(--space-16) var(--space-8);
+  border: var(--rule) solid var(--tf-color-rule-strong);
+}
+
+.at-phone__seg button {
+  flex: 1;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  border: 0;
+  background: var(--tf-color-raised);
+}
+
+.at-phone__seg button + button {
+  border-left: var(--rule) solid var(--tf-color-rule-strong);
+}
+
+.at-phone__seg button[aria-checked='true'] {
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+}
+
+.at-phone__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 48px;
+  padding: 0 var(--space-16);
+  border: 0;
+  border-top: var(--rule) solid var(--tf-color-rule);
+  background: none;
+  font-size: 16px;
+  text-align: left;
+}
+
+.at-phone__empty {
+  margin: 0;
+  padding: var(--space-16);
+  font-family: var(--tf-font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--tf-color-muted);
+}
+
+/* ---------- the library ---------- */
+
+.at-phone__day {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-10) var(--space-16);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-sunk);
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--tf-color-muted);
+}
+
+.at-phone__study {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-12) var(--space-16);
+  border: 0;
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-ground);
+  text-align: left;
+}
+
+.at-phone__studyText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.at-phone__studyName {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 1.2;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.at-phone__studyMeta {
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  color: var(--tf-color-muted);
+}
+
+.at-phone__final {
+  margin-left: var(--space-6);
+  padding: 1px 5px;
+  border: var(--rule) solid var(--tf-color-accent);
+  font-size: 10px;
+  color: var(--tf-color-accent-text);
+}
+
+.at-phone__thumbs {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+
+/* The desk card's thumbnail, at a glance's size. Its 16/10 box comes with it. */
+.at-phone__thumbs .at-card__thumb {
+  width: 56px;
+}
+
+/* ---------- a round ---------- */
+
+.at-phone__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16) var(--space-12);
+  padding: var(--space-16);
+}
+
+/* An odd last tile takes the whole row rather than leaving a hole beside it. */
+.at-phone__tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.at-phone__tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.at-phone__tile .at-card__thumb {
+  margin-bottom: var(--space-6);
+}
+
+.at-phone__tile b {
+  font-size: 17px;
+  font-weight: var(--weight-face-strong);
+}
+
+.at-phone__eyebrow,
+.at-phone__tileMeta {
+  font-family: var(--tf-font-mono);
+  font-size: 10px;
+  letter-spacing: var(--track);
+  color: var(--tf-color-muted);
+}
+
+.at-phone__claim {
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--tf-color-muted);
+}
+
+/* ---------- a design ---------- */
+
+.at-phone__chips {
+  flex: none;
+  display: flex;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  overflow-x: auto;
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  scrollbar-width: none;
+}
+
+.at-phone__chips button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 var(--space-12);
+  border: var(--rule) solid var(--tf-color-rule-strong);
+  background: var(--tf-color-raised);
+}
+
+.at-phone__chips button[aria-pressed='true'] {
+  border-color: var(--tf-color-accent);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+}
+
+.at-phone__screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Above the drawer's peek rather than under it, so nothing of the design is hidden
+   while the drawer is down. */
+.at-phone__stage {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--frame-bg);
+}
+
+.at-phone__widget {
+  display: flex;
+  justify-content: center;
+  min-height: 100%;
+  padding: var(--space-16);
+  box-sizing: border-box;
+}
+
+.at-phone__drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-top: var(--rule) solid var(--tf-color-rule-strong);
+  border-radius: 14px 14px 0 0;
+  background: var(--tf-color-raised);
+  box-shadow: 0 -10px 30px rgb(10 10 10 / 0.12);
+  transition: height 180ms ease;
+}
+
+.at-phone__handle {
+  flex: none;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: grab;
+}
+
+.at-phone__handle span {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tf-color-rule-strong);
+}
+
+/* The head takes a sideways swipe, so the browser must not claim horizontal pans. */
+.at-phone__swipe {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-4) var(--space-8);
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.at-phone__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  border: 0;
+  background: none;
+  text-align: center;
+  transition: transform 160ms ease;
+}
+
+.at-phone__name[data-dragging] {
+  transition: none;
+}
+
+.at-phone__name b {
+  font-size: 20px;
+  font-weight: var(--weight-face-strong);
+}
+
+.at-phone__name > span:not(.at-phone__dots) {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  color: var(--tf-color-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.at-phone__dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-6);
+  margin-top: var(--space-6);
+}
+
+.at-phone__dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dot-rest);
+}
+
+.at-phone__dots i[data-on] {
+  background: var(--tf-color-accent);
+}
+
+.at-phone__drawerBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.at-phone__tabs {
+  flex: none;
+  display: flex;
+  border-top: var(--rule) solid var(--tf-color-rule);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+}
+
+.at-phone__tabs button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 -2px 0 transparent;
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--tf-color-muted);
+}
+
+.at-phone__tabs button[aria-selected='true'] {
+  box-shadow: inset 0 -2px 0 var(--tf-color-accent);
+  color: var(--tf-color-ink);
+}
+
+.at-phone__tabs b {
+  margin-left: var(--space-6);
+  padding: 0 4px;
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+  font-weight: 400;
+}
+
+/* Tweaks and Notes scroll inside themselves and keep their own foot pinned, so the
+   tab only has to hand them its height. About is prose, and scrolls here. */
+.at-phone__tab {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.at-phone__tab[data-tab='about'] {
+  overflow: auto;
+}
+
+.at-phone__about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16);
+}
+
+.at-phone__about p {
+  margin: 0;
+  font-family: var(--tf-font-body);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.at-phone__about code {
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  color: var(--tf-color-muted);
+}
+
+.at-phone__pinIt {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 44px;
+  padding: 0 var(--space-16);
+  border: 0;
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--wash);
+  color: var(--tf-color-accent-text);
+}
+
+/* The notes' own controls, at a finger's size. The footer's buttons grow; the tick and
+   the × keep the size they are drawn at and take the target around them instead, since
+   a 44px tick box would read as a field. `::before`, because the tick draws its fill
+   with `::after`. */
+.at-phone .at-notes__foot .at-btn {
+  min-height: 44px;
+}
+
+.at-phone .at-notes__tick,
+.at-phone .at-notes__icon {
+  position: relative;
+}
+
+.at-phone .at-notes__tick::before,
+.at-phone .at-notes__icon::before {
+  content: '';
+  position: absolute;
+  inset: -15px;
+}
+
+/* ---------- pinning ---------- */
+
+.at-phone__pinHint {
+  position: absolute;
+  top: var(--space-8);
+  left: var(--space-8);
+  right: var(--space-8);
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: var(--space-12);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+  font-family: var(--tf-font-body);
+  font-size: 14px;
+}
+
+.at-phone__pinHint button {
+  min-height: 44px;
+  padding: 0 var(--space-12);
+  border: 0;
+  background: none;
+}
+
+.at-phone__pinForm {
+  position: absolute;
+  left: var(--space-8);
+  right: var(--space-8);
+  bottom: var(--space-8);
+  z-index: 15;
+  display: flex;
+  gap: var(--space-8);
+  padding: var(--space-8);
+  border: var(--rule) solid var(--tf-color-rule-strong);
+  background: var(--tf-color-raised);
+  box-shadow: var(--shadow-card);
+}
+
+/* 16px or iOS zooms the page in on focus. */
+.at-phone__pinForm input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 var(--space-12);
+  border: var(--rule) solid var(--tf-color-rule-strong);
+  background: var(--tf-color-ground);
+  font-family: var(--tf-font-body);
+  font-size: 16px;
+  color: var(--tf-color-ink);
+}
+
+.at-phone__primary,
+.at-phone__quiet {
+  min-height: 44px;
+  padding: 0 var(--space-12);
+  border: 0;
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+}
+
+.at-phone__primary {
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+}
+
+.at-phone__primary:disabled {
+  background: var(--tf-color-sunk);
+  color: var(--tf-color-muted);
+}
+
+.at-phone__quiet {
+  background: none;
+  color: var(--tf-color-muted);
+}
+
+/* ---------- knobs at touch size ---------- */
+
+/*
+ * The desk panel's own fields, re-laid for a thumb. The sizes the field sheet reads
+ * are raised rather than every rule restated, and the label goes above a full-width
+ * control instead of in a gutter beside it — at 390px a gutter is a third of the row.
+ */
+.at-tweaks--touch {
+  --field-h: 44px;
+  --option-h: 44px;
+  --switch-w: 52px;
+  --switch-h: 32px;
+  --dot-size: 8px;
+}
+
+.at-tweaks--touch .at-tweaks__paneName {
+  min-height: 44px;
+}
+
+.at-tweaks--touch .at-tweaks__knobs {
+  padding: var(--space-4) var(--space-16);
+}
+
+.at-tweaks--touch .at-tweaks__knobs > .at-field {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  margin-inline: calc(var(--space-16) * -1);
+  padding: var(--space-12) var(--space-16);
+}
+
+.at-tweaks--touch .at-tweaks__knobs > .at-field > .at-field__head {
+  padding-top: 0;
+}
+
+.at-tweaks--touch .at-field__label {
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--tf-color-muted);
+}
+
+/* Range: − and + either side of the slider, the value beside it. The field's box is
+   dissolved so its steppers and value sit in the same row as the bar. */
+.at-tweaks--touch .at-gauge {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto 44px;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.at-tweaks--touch .at-gauge__field {
+  display: contents;
+}
+
+.at-tweaks--touch .at-gauge__step {
+  grid-row: 1;
+  width: 44px;
+  height: 44px;
+  border: var(--rule) solid var(--tf-color-rule-strong);
+  background: var(--tf-color-raised);
+  font-size: 18px;
+  color: var(--tf-color-ink);
+}
+
+.at-tweaks--touch .at-gauge__step:first-child {
+  grid-column: 1;
+}
+
+.at-tweaks--touch .at-gauge__step:last-child {
+  grid-column: 4;
+}
+
+.at-tweaks--touch .at-gauge__track {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+/* The bar is a few pixels tall; the finger's target is the row's height. */
+.at-tweaks--touch .at-gauge__track::before {
+  content: '';
+  position: absolute;
+  inset: -16px 0;
+}
+
+.at-tweaks--touch .at-gauge__value {
+  grid-row: 1;
+  grid-column: 3;
+  min-width: 44px;
+}
+
+/* A choice of four or fewer: a segmented control. */
+.at-tweaks--touch .at-options:not(:has(.at-token)) {
+  flex-direction: row;
+  gap: 0;
+  border: var(--rule) solid var(--tf-color-rule-strong);
+}
+
+.at-tweaks--touch .at-options .at-option {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  background: var(--tf-color-raised);
+  color: var(--tf-color-ink);
+}
+
+.at-tweaks--touch .at-options .at-option + .at-option {
+  border-left: var(--rule) solid var(--tf-color-rule-strong);
+}
+
+.at-tweaks--touch .at-options .at-option__dot {
+  display: none;
+}
+
+.at-tweaks--touch .at-options .at-option[data-on] {
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+}
+
+/* A palette of four or fewer: a row of swatches. Each names itself in its title. */
+.at-tweaks--touch .at-options:has(.at-token) {
+  flex-flow: row wrap;
+  gap: var(--space-8);
+}
+
+.at-tweaks--touch .at-options .at-token {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+}
+
+.at-tweaks--touch .at-options .at-token .at-option__dot,
+.at-tweaks--touch .at-options .at-token__name,
+.at-tweaks--touch .at-options .at-token__hex {
+  display: none;
+}
+
+.at-tweaks--touch .at-options .at-token[data-on] {
+  outline: 2px solid var(--tf-color-ink);
+  outline-offset: 2px;
+}
+
+/* 16px or iOS zooms the page in on focus. */
+.at-tweaks--touch textarea,
+.at-tweaks--touch input {
+  font-size: 16px;
+}
+
+.at-tweaks--touch .at-tweaks__foot .at-btn {
+  min-height: 44px;
+}
+
+.at-tweaks--touch .at-tweaks__foot .at-btn--word {
+  padding: 0 var(--space-8);
+}
