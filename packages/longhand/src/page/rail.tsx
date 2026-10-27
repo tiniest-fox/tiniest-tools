@@ -1,12 +1,12 @@
+// # The outline rail
+//
+// The outline left of the page, Kind Index as the shell study chose it: regions as serif
+// headings with their intro's first sentence, or kinds as small labels with counts; under
+// them each entry's glyph, its name in mono and its doc's first sentence. Clicking scrolls the
+// page to the entry, and the heading nearest the page's top is drawn in the accent.
+
 import { useEffect, useState, type RefObject } from 'react'
 import { GLYPHS, type Group } from './outline.ts'
-
-/*
- * The outline left of the page, Kind Index as the shell study chose it: regions as serif
- * headings with their intro's first sentence, or kinds as small labels with counts; under
- * them each entry's glyph, its name in mono and its doc's first sentence. Clicking scrolls the
- * page to the entry, and the heading nearest the page's top is drawn in the accent.
- */
 
 /** Scrolls a pane so a heading sits near its top. */
 export function jumpTo(pane: HTMLElement | null, id: string): void {
@@ -47,6 +47,7 @@ export function useCurrent(
   return at
 }
 
+/** The outline, its entries buttons that scroll the page; one with no heading is disabled. */
 export function Rail({
   groups,
   diff,

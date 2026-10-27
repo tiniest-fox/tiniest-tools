@@ -54,7 +54,9 @@ body {
   line-height: 1.5;
 }
 
-/* ## The bar */
+/* ## The bar
+ *
+ * The `Files` button, the wordmark, the jump box naming the open file, and the mode switch. */
 .jf-bar {
   display: grid;
   grid-template-columns: auto auto 1fr auto;
@@ -158,6 +160,8 @@ body {
   border-radius: 8px;
   padding: 1px 6px;
 }
+/* A changed file's dot, in the bar, the drawer and the jump box: orange for changed, green for
+ * new, red for removed. */
 .jf-dot {
   width: 7px;
   height: 7px;
@@ -173,7 +177,9 @@ body {
   background: var(--tf-color-removed);
 }
 
-/* ## The toast after a save */
+/* ## The toast after a save
+ *
+ * The note in the corner that the open file was redrawn. */
 .jf-toast {
   position: absolute;
   right: 20px;
@@ -195,7 +201,9 @@ body {
   background: var(--tf-color-accent);
 }
 
-/* ## The drawer */
+/* ## The drawer
+ *
+ * The file tree over the page's left side, and the scrim that closes it. */
 .jf-scrim {
   position: absolute;
   inset: 44px 0 0;
@@ -275,7 +283,9 @@ body {
   transform: rotate(90deg);
 }
 
-/* ## The jump box, open */
+/* ## The jump box, open
+ *
+ * The box over the page: its input, its groups of rows, and the keys at its foot. */
 .jf-pal {
   position: absolute;
   top: 56px;
@@ -363,7 +373,9 @@ body {
   color: var(--tf-color-muted);
 }
 
-/* ## The outline, Kind Index */
+/* ## The outline, Kind Index
+ *
+ * The column left of the page: its groups, their entries, and each entry's glyph. */
 .ki {
   padding: 28px 10px 40px 18px;
 }
@@ -443,6 +455,7 @@ body {
   text-align: center;
   grid-row: span 2;
 }
+/* A glyph is coloured by its kind, as the code colours a name; in diff mode, by its status. */
 .ki-glyph[data-k='interface'],
 .ki-glyph[data-k='type'],
 .ki-glyph[data-k='class'] {

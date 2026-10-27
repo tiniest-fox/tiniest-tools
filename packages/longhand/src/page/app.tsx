@@ -1,3 +1,11 @@
+// # The browser
+//
+// longhand's browser, Jump First as the shell study chose it
+// (`.atelier/2026-10/longhand-shell/2026-10-23-final/kind-index.tsx`): no permanent tree, the
+// jump box leading the top bar, the tree in a drawer, the mode switch at the right, and the
+// Kind Index outline in a column left of the page. The page is the document view, drawn without
+// its path line, since the jump box already names the file.
+
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Model, Tree } from '../serve/wire.ts'
 import { DiffView } from '../view/diff.tsx'
@@ -19,14 +27,6 @@ import {
   useSaves,
   useTree,
 } from './state.ts'
-
-/*
- * longhand's browser, Jump First as the shell study chose it
- * (`.atelier/2026-10/longhand-shell/2026-10-23-final/kind-index.tsx`): no permanent tree, the
- * jump box leading the top bar, the tree in a drawer, the mode switch at the right, and the
- * Kind Index outline in a column left of the page. The page is the document view, drawn without
- * its path line, since the jump box already names the file.
- */
 
 /** The open file, in the mode chosen, or what stopped it drawing. */
 function Centre({ model, error }: { model: Model | null; error: string | null }) {
@@ -96,6 +96,7 @@ function useLanding(tree: Tree | null, place: Place): void {
   }, [path, tree])
 }
 
+/** The whole page: the bar, the outline, the open file, and the drawer and jump box over them. */
 export function App() {
   const place = usePlace()
   const { path, mode } = place
