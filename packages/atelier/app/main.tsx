@@ -3,7 +3,15 @@
 // `surface.css` ahead of it because chrome.css reads `--design-surface`.
 import './surface.css'
 import './chrome.css'
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  StrictMode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import { catalogue, studies } from 'virtual:atelier-manifest'
 import {
@@ -64,6 +72,11 @@ import { Spine } from './ui/Spine'
 import { pinLine, type Anchor, type Pinned, type PinRead } from './lib/pin'
 import { fetchNotes, markAddressed, type Note } from './lib/notes'
 import { isObject } from '@tiniestfox/kit/json'
+import { usePhone } from './lib/usePhone'
+import { PhoneHead, MenuRow, ViewportRow } from './ui/phone/PhoneHead'
+import { PhoneLibrary } from './ui/phone/PhoneLibrary'
+import { PhoneRound } from './ui/phone/PhoneRound'
+import { PhoneDesign, type DrawerTab } from './ui/phone/PhoneDesign'
 
 /** .at-stage padding (28px) plus the surface border (1px), both sides. */
 const STAGE_INSET = 58
@@ -223,6 +236,19 @@ function App() {
   const url = useUrlState()
   const seeded = useRef(false)
   const say = useToast()
+  /*
+   * Below 640px the chrome is the phone shell: one header line, chips, and the panel
+   * as a bottom drawer. Every piece of state below is shared by both shells, so
+   * crossing the line mid-session keeps the round, the design, the knobs and the pass
+   * — only what is drawn around them changes.
+   */
+  const phone = usePhone()
+  /*
+   * The phone's viewport: its own width, or the desk layout scaled to fit. Not the
+   * desk's `viewport`, which is stored as a preference — choosing to look at a page
+   * desk-sized on a phone must not leave the desk at that preset next time.
+   */
+  const [deskFit, setDeskFit] = useState(false)
 
   // Which study a bare visit would land in if you opened one. Not where the tool
   // starts — that is the index — only the round that is already selected when a
@@ -624,7 +650,9 @@ function App() {
    */
   const expandable =
     screen === 'focus' || (catEntry !== null && blockedEntry === null && catBroke === null)
-  const expanded = full !== null && expandable
+  // Never on a phone, which has no expanded view. `full` stays in the address, so a
+  // window widened back past the line comes back expanded as it was left.
+  const expanded = full !== null && expandable && !phone
 
   /** The specimens focus is showing that can be addressed alone, in sheet order. */
   const specimenKeys = useMemo(
@@ -1210,13 +1238,19 @@ function App() {
    * therefore nothing for the answer to fill. The refusal is right and belongs
    * where it is; asking was the mistake.
    */
+  /*
+   * Any design of the round names the round's file. On the desk only focus reads it;
+   * the phone's round grid counts each design's open notes on its tile, so there it is
+   * read on the grid too, through the round's first design.
+   */
+  const notesOf = focusId ?? (phone && screen === 'grid' ? (designs[0]?.id ?? null) : null)
   const reloadNotes = useCallback(() => {
-    if (focusId === null || inProof) {
+    if (notesOf === null || inProof) {
       setNotes([])
       return
     }
-    void fetchNotes(focusId).then(setNotes, () => setNotes([]))
-  }, [focusId, inProof])
+    void fetchNotes(notesOf).then(setNotes, () => setNotes([]))
+  }, [notesOf, inProof])
   useEffect(reloadNotes, [reloadNotes])
 
   const toggleAddressed = useCallback(
@@ -1600,6 +1634,239 @@ function App() {
       {tab === 'notes' ? notesCard : catCard || focusCard}
     </Panel>
   )
+
+  /*
+   * The design in the phone's room. A page is drawn at the phone's width, or at the
+   * desk's and scaled to fit, and never narrower than its declared floor — a phone
+   * cannot honour a floor by disabling a preset the way the desk menu does, so it
+   * scales instead. A single widget is drawn at the width it declared, shrunk only if
+   * the phone is narrower. A specimen sheet is not drawn at all; it lays several
+   * widgets side by side at their own widths, which is the one thing this width cannot.
+   */
+  const phoneStage = (
+    design: { id: string; name: string },
+    room: { width: number; height: number },
+    catching: boolean,
+  ) => {
+    const values = valuesMap[design.id] ?? {}
+    const pinned = (pin: PinRead | null) => onPin(design.id, focusName ?? design.name, null, pin)
+    if (focusCells.some((cell) => cell.specimen !== null)) {
+      return (
+        <p className="at-phone__empty">
+          This design is a specimen sheet, which is not drawn at phone width. Open it in a window
+          wider than 640px.
+        </p>
+      )
+    }
+    const widget = focusCells[0]
+    if (widget !== undefined) {
+      const margin = 16
+      return (
+        <div
+          className="at-phone__widget"
+          style={widget.frame.ground ? { background: widget.frame.ground } : undefined}
+        >
+          <DesignFrame
+            designId={design.id}
+            values={values}
+            width={widget.frame.width}
+            height={1}
+            scale={Math.min(1, (room.width - margin * 2) / widget.frame.width)}
+            grows
+            label={widget.name}
+            pinning={catching}
+            pins={pinsFor(design.id, null)}
+            onOrphans={noteOrphans}
+            onPin={pinned}
+          />
+        </div>
+      )
+    }
+    const wide = Math.max(focusMinWidth, deskFit ? 1280 : room.width)
+    const shrink = room.width / wide
+    return (
+      <DesignFrame
+        designId={design.id}
+        values={values}
+        width={wide}
+        height={Math.floor(room.height / shrink)}
+        scale={shrink}
+        grows={focusFits || focusPending}
+        fits={focusFits || focusPending}
+        pinning={catching}
+        pins={pinsFor(design.id, null)}
+        onOrphans={noteOrphans}
+        onPin={pinned}
+      />
+    )
+  }
+
+  /*
+   * The drawer's tabs. About is the phone's own — on the desk the reasoning sits on
+   * the grid cell, which a phone's tile has no room for. Tweaks and Notes are the
+   * desk panel's own contents, under the same rules for when each exists.
+   */
+  const phoneTabs = (design: { id: string; name: string; basename: string }) => {
+    const about = describe(design.name, metaMap[design.id])
+    const tabs: Array<{ id: DrawerTab; label: string; count?: number; body: ReactNode }> = [
+      {
+        id: 'about',
+        label: 'About',
+        body: (
+          <div className="at-phone__about">
+            <p>{about.why ?? 'No reasoning yet.'}</p>
+            <code>{design.basename}</code>
+          </div>
+        ),
+      },
+    ]
+    if (!inProof && (exported === null || exported.tweakable)) {
+      tabs.push({
+        id: 'tweaks',
+        label: 'Tweaks',
+        body: (
+          <Tweaks
+            key={design.id}
+            designId={design.id}
+            title={about.name}
+            where={where}
+            controls={controlsMap[design.id] ?? {}}
+            values={valuesMap[design.id] ?? {}}
+            onChange={(values) => setValues(design.id, values)}
+            touch
+          />
+        ),
+      })
+    }
+    if (!inProof && round !== null) {
+      tabs.push({
+        id: 'notes',
+        label: 'Notes',
+        count: outstanding,
+        body: (
+          <Notes
+            notes={notes}
+            pending={pins.map((one) => ({ key: one.key, words: one.words, pin: one.pin }))}
+            // The line is asked for at the foot of the design, where the pin landed.
+            draft={null}
+            orphans={orphanLines}
+            busy={writing}
+            round={round.id}
+            onCommit={() => undefined}
+            onDiscard={() => setPending(null)}
+            onDrop={(key) => setPins((prev) => prev.filter((p) => p.key !== key))}
+            onToggle={toggleAddressed}
+            onCopy={copyPass}
+            onWrite={writePass}
+          />
+        ),
+      })
+    }
+    return tabs
+  }
+
+  /*
+   * The phone shell. Drawn from the same state as the desk below it, so this is only
+   * a different arrangement of the same screens — `.atelier/2026-10/shell-mobile/` is
+   * where it was decided. What the desk has and this leaves out is left out on
+   * purpose: the spine and so the catalogue, proofs and checkouts; Export, Expand and
+   * zoom; and the specimen sheet. Reviewing, noting and light tweaking are what a
+   * phone is for here.
+   */
+  if (phone) {
+    return (
+      <div className="at-phone">
+        {screen === 'index' && (
+          <>
+            <PhoneHead title="atelier" sub={summary} onBack={null} more={null} />
+            <main className="at-phone__main">
+              <PhoneLibrary studies={realStudies} onOpen={openStudy} />
+            </main>
+          </>
+        )}
+
+        {screen === 'grid' && round && (
+          <>
+            <PhoneHead
+              title={study?.title ?? round.id}
+              sub={summary}
+              // An export opens on its round and has no library above it.
+              onBack={exported === null ? goIndex : null}
+              back="the library"
+              more={<MenuRow icon="copy" label="Copy prompt" onClick={copyPrompt} />}
+            />
+            <main className="at-phone__main">
+              <PhoneRound designs={designs} metaMap={metaMap} notes={notes} onOpen={openFocus} />
+            </main>
+          </>
+        )}
+
+        {screen === 'focus' && focusDesign && (
+          <>
+            <PhoneHead
+              title={focusName ?? focusDesign.name}
+              sub={[study?.title, round?.name].filter(Boolean).join(' · ')}
+              // A proof's list is off the phone, so the level above a proof is the library.
+              onBack={inProof ? goIndex : goGrid}
+              back={inProof ? 'the library' : 'the round'}
+              more={
+                <>
+                  {/* Only a page has a viewport; a widget is drawn at the width it declared. */}
+                  {focusCells.length === 0 && !focusFits && (
+                    <ViewportRow desk={deskFit} onDesk={setDeskFit} />
+                  )}
+                  <MenuRow icon="copy" label="Copy prompt" onClick={copyPrompt} />
+                </>
+              }
+            />
+            <PhoneDesign
+              designs={designs.map((v) => {
+                const about = describe(v.name, metaMap[v.id])
+                return { id: v.id, name: about.name, claim: about.claim ?? '' }
+              })}
+              on={focusDesign.id}
+              onPick={openFocus}
+              stage={(room, catching) => phoneStage(focusDesign, room, catching)}
+              tabs={phoneTabs(focusDesign)}
+              pin={
+                inProof || round === null
+                  ? null
+                  : {
+                      landed: pending !== null,
+                      onCommit: (words) => {
+                        if (pending === null) return
+                        setPins((prev) => [...prev, { ...pending, words }])
+                        setPending(null)
+                      },
+                      onDiscard: () => setPending(null),
+                    }
+              }
+            />
+          </>
+        )}
+
+        {/* What the phone does not draw, reached by an address made at a desk. */}
+        {(screen === 'catalogue' || screen === 'proof') && (
+          <>
+            <PhoneHead
+              title={screen === 'catalogue' ? 'Catalogue' : 'Proofs'}
+              onBack={goIndex}
+              back="the library"
+              more={null}
+            />
+            <main className="at-phone__main">
+              <p className="at-phone__empty">
+                The {screen === 'catalogue' ? 'catalogue' : 'proofs'} are not drawn at phone width.
+                Open this address in a window wider than 640px.
+              </p>
+            </main>
+          </>
+        )}
+
+        <Reader ids={declaring} />
+      </div>
+    )
+  }
 
   return (
     <div className="at-app" data-full={expanded ? '' : undefined}>

@@ -49,6 +49,24 @@ function dayLabel(key: string, today: string, yesterday: string, thisYear: numbe
   })
 }
 
+/** A day key as its heading, against today. */
+export function dayNamed(key: string): string {
+  const now = new Date()
+  return dayLabel(key, dayKey(now), dayKey(dayBefore(now)), now.getFullYear())
+}
+
+/** Studies under the day each was made, newest day first — the desk and the phone list both. */
+export function groupByDay(studies: ManifestStudy[]): Array<[string, ManifestStudy[]]> {
+  const map = new Map<string, ManifestStudy[]>()
+  for (const study of studies) {
+    const key = dayKey(new Date(study.created))
+    const day = map.get(key) ?? []
+    day.push(study)
+    map.set(key, day)
+  }
+  return [...map.entries()]
+}
+
 /**
  * The collection: every study there is, bucketed by the day it was made.
  *
@@ -71,16 +89,7 @@ export function StudiesIndex({
   // `studies` arrives newest-created-first, and a day key only ever decreases
   // along that order, so first-seen order is already newest-day-first. Nothing
   // here re-sorts: the heading order and the card order have one source.
-  const byDay = useMemo(() => {
-    const map = new Map<string, ManifestStudy[]>()
-    for (const study of studies) {
-      const key = dayKey(new Date(study.created))
-      const day = map.get(key) ?? []
-      day.push(study)
-      map.set(key, day)
-    }
-    return [...map.entries()]
-  }, [studies])
+  const byDay = useMemo(() => groupByDay(studies), [studies])
 
   const now = new Date()
   const today = dayKey(now)

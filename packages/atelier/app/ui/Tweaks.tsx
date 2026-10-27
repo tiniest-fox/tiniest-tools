@@ -63,6 +63,13 @@ type Props = {
   controls: Controls
   values: Values
   onChange: (values: Values) => void
+  /**
+   * In the phone drawer rather than the desk card. The drawer's own head already names
+   * the design, so this card drops its head; and `json` goes, because a handoff copied
+   * on a phone has nowhere to be pasted that a link does not serve better. The fields
+   * take their touch sizes from the class this sets — see `ui/phone/phone.css`.
+   */
+  touch?: boolean
 }
 
 /**
@@ -176,6 +183,7 @@ export function Tweaks({
   values,
   onChange,
   where,
+  touch = false,
 }: Props) {
   const [saving, setSaving] = useState(false)
 
@@ -275,18 +283,23 @@ export function Tweaks({
    * them have been moved.
    */
   return (
-    <div className="at-tweaks" ref={menu.ref as React.Ref<HTMLDivElement>}>
-      <div className="at-tweaks__head">
-        <div className="at-tweaks__ident">
-          <b>{title}</b>
-          <small>{subtitle ?? designId}</small>
+    <div
+      className={touch ? 'at-tweaks at-tweaks--touch' : 'at-tweaks'}
+      ref={menu.ref as React.Ref<HTMLDivElement>}
+    >
+      {!touch && (
+        <div className="at-tweaks__head">
+          <div className="at-tweaks__ident">
+            <b>{title}</b>
+            <small>{subtitle ?? designId}</small>
+          </div>
+          {moved > 0 && (
+            <span className="at-tweaks__badge" title={`${moved} knobs off default`}>
+              {moved}
+            </span>
+          )}
         </div>
-        {moved > 0 && (
-          <span className="at-tweaks__badge" title={`${moved} knobs off default`}>
-            {moved}
-          </span>
-        )}
-      </div>
+      )}
 
       {/*
        * The panes are the structure: every scope's heading is a fixed row, and
@@ -395,17 +408,19 @@ export function Tweaks({
               reached once a session, and three more filled rectangles beside
               Save would make the footer read as four equal choices. */}
           <span className="at-tweaks__verbs">
-            <button
-              className="at-btn at-btn--word"
-              onClick={() =>
-                void copy(
-                  JSON.stringify({ design: designId, values: handoff }, null, 2),
-                  'tweaks JSON',
-                )
-              }
-            >
-              json
-            </button>
+            {!touch && (
+              <button
+                className="at-btn at-btn--word"
+                onClick={() =>
+                  void copy(
+                    JSON.stringify({ design: designId, values: handoff }, null, 2),
+                    'tweaks JSON',
+                  )
+                }
+              >
+                json
+              </button>
+            )}
             {/* No link out of an export. What it copies is
                 `location.origin + location.pathname`, which on a `file://`
                 document is the reader's own absolute path — a link that works

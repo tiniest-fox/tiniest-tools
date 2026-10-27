@@ -12,6 +12,7 @@ import {
   CircleDashed,
   Copy,
   CornerDownRight,
+  Ellipsis,
   File,
   FileCode,
   FileText,
@@ -104,6 +105,8 @@ export type IconName =
   | 'pin'
   | 'blocks'
   | 'file'
+  // atelier's phone header: the menu holding what the desk header lays out as cells.
+  | 'more'
   // walkdown's guide: a directory row of a concept's tree.
   | 'folder'
   // stillroom's bench: the Details sidebar folding to its rail, and opening from it.
@@ -156,6 +159,7 @@ export const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   pin: MapPin,
   blocks: Blocks,
   file: File,
+  more: Ellipsis,
   folder: Folder,
   // The panel drawn with its chevron, so the glyph says which way the sidebar will go.
   fold: PanelRightClose,
