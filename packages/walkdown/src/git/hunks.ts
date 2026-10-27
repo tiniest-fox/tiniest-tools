@@ -2,6 +2,12 @@ import { diffHunks, fileAt, firstParent, resolveCommit } from '@tiniestfox/kit/d
 import { linesOf } from '@tiniestfox/kit/hunk'
 import type { Hunk } from './resolve.ts'
 
+/*
+ * The one diff `hunks`, `check` and `build` share, read through the kit's pinned runner.
+ * A hunk id is `path#n`, so the kit's pinned `git diff` flags are what keep a record
+ * written last month resolving; they live there because walkdown is not the only reader.
+ */
+
 /** A diff from `base` to `head`, both full SHAs. */
 export interface DiffHunks {
   readonly head: string
