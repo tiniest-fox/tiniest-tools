@@ -9,17 +9,20 @@ export type Named = { id: string; name: string; claim: string }
 export type DrawerTab = 'about' | 'tweaks' | 'notes'
 
 /**
- * Chips under the header, one per design of the round.
+ * A row of chips under the header: one per design of the round, and under it one per
+ * specimen when the design has them.
  *
  * The pressed one is scrolled into the row by hand rather than with `scrollIntoView`,
  * which would carry the scroll on up through every ancestor that can take it.
  */
 function Chips({
-  designs,
+  label,
+  chips,
   on,
   onPick,
 }: {
-  designs: Named[]
+  label: string
+  chips: ReadonlyArray<{ id: string; name: string }>
   on: string
   onPick: (id: string) => void
 }) {
@@ -34,8 +37,8 @@ function Chips({
       el.scrollLeft = left + chip.offsetWidth - el.clientWidth + 12
   }, [on])
   return (
-    <nav className="at-phone__chips" aria-label="Designs" ref={row}>
-      {designs.map((one) => (
+    <nav className="at-phone__chips" aria-label={label} ref={row}>
+      {chips.map((one) => (
         <button
           type="button"
           key={one.id}
@@ -140,6 +143,10 @@ function Head({
 /**
  * The design screen at phone width: chips, the design, and the drawer over it.
  *
+ * A specimen sheet shows one specimen at a time, so it has a second chip row naming
+ * them. Not a step on the drawer's head, which already steps designs: one gesture
+ * meaning two things depending on the design is a gesture nobody can trust.
+ *
  * `stage` draws the design into the room it is given, and is told whether a tap on it
  * should drop a pin. The drawer's tabs are handed in whole — they are the desk panel's
  * own contents, and only where they sit is the phone's.
@@ -151,10 +158,17 @@ export function PhoneDesign({
   stage,
   tabs,
   pin,
+  specimens = null,
 }: {
   designs: Named[]
   on: string
   onPick: (id: string) => void
+  /** The specimen chips, for a design that exports specimens; null for any other. */
+  specimens?: {
+    chips: ReadonlyArray<{ id: string; name: string }>
+    on: string
+    onPick: (key: string) => void
+  } | null
   stage: (room: { width: number; height: number }, pinning: boolean) => ReactNode
   /** The tabs this design has, in order. An absent one is not drawn. */
   tabs: Array<{ id: DrawerTab; label: string; count?: number; body: ReactNode }>
@@ -182,7 +196,8 @@ export function PhoneDesign({
 
   return (
     <>
-      <Chips designs={designs} on={on} onPick={onPick} />
+      <Chips label="Designs" chips={designs} on={on} onPick={onPick} />
+      {specimens !== null && <Chips label="Specimens" {...specimens} />}
       <div className="at-phone__screen" ref={screenRef}>
         <div className="at-phone__stage" style={{ bottom: pinning ? 0 : PEEK }}>
           {room.width > 0 &&

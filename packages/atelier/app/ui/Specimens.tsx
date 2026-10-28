@@ -30,6 +30,26 @@ export type SheetCell = {
 }
 
 /**
+ * One widget's handoff, as the json button on its caption copies it.
+ *
+ * Its own function because the phone's caption copies it too, and a specimen whose
+ * handoff read differently on the two shells would be two answers to one question.
+ */
+export function cellHandoff(cell: SheetCell, values: Values): string {
+  return JSON.stringify(
+    {
+      design: cell.designId,
+      ...(cell.specimen === null ? {} : { specimen: cell.specimen }),
+      // Output knobs only, then narrowed to this widget. Same rule as the panel's
+      // own verb — see `handoffOf`.
+      values: forCell(cell.controls, handoffOf(cell.controls, values), cell.drop),
+    },
+    null,
+    2,
+  )
+}
+
+/**
  * A design's widgets at true size, on one canvas, under one panel.
  *
  * This is what focus renders for anything that is not a page, and it is the only
@@ -161,26 +181,7 @@ export function Specimens({
                   type="button"
                   className="at-sheet__take"
                   title={`Copy the handoff JSON for ${cell.name}`}
-                  onClick={() =>
-                    onCopy(
-                      cell,
-                      JSON.stringify(
-                        {
-                          design: cell.designId,
-                          ...(cell.specimen === null ? {} : { specimen: cell.specimen }),
-                          // Output knobs only, then narrowed to this widget. Same
-                          // rule as the panel's own verb — see `handoffOf`.
-                          values: forCell(
-                            cell.controls,
-                            handoffOf(cell.controls, values),
-                            cell.drop,
-                          ),
-                        },
-                        null,
-                        2,
-                      ),
-                    )
-                  }
+                  onClick={() => onCopy(cell, cellHandoff(cell, values))}
                 >
                   json
                 </button>
