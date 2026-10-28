@@ -40,11 +40,42 @@ export default function Page() {
 `
 }
 
+/*
+ * A specimen sheet of three, one of them wider than the phone, so the phone has a
+ * specimen that fits and one that has to scroll.
+ */
+const SHEET = `import { defineControls, defineMeta, defineSpecimens } from 'atelier'
+
+export const meta = defineMeta({
+  name: 'Swatches',
+  claim: 'A sheet for the phone shell to hold',
+  frame: { width: 240, ground: '#ffffff' },
+})
+
+export const controls = defineControls({
+  gap: { type: 'range', min: 0, max: 40, step: 2, unit: 'px', default: 12 },
+})
+
+export const specimens = defineSpecimens(controls, {
+  small: { name: 'Small', claim: 'Narrower than the phone', render: () => <p>small</p> },
+  wide: {
+    name: 'Wide',
+    claim: 'Wider than the phone',
+    frame: { width: 720 },
+    render: () => <p style={{ textAlign: 'right' }}>wide</p>,
+  },
+  third: { name: 'Third', claim: 'The last of the three', render: () => <p>third</p> },
+})
+`
+
 type Box = { top: number; left: number; width: number; height: number }
 type El = {
   textContent: string | null
   getAttribute(name: string): string | null
   getBoundingClientRect(): Box
+  scrollLeft: number
+  scrollWidth: number
+  clientWidth: number
 }
 declare const location: { search: string }
 declare const document: {
@@ -64,6 +95,9 @@ describe('the shell at phone width', () => {
     fs.mkdirSync(dir, { recursive: true })
     fs.writeFileSync(path.join(dir, 'ledger.tsx'), design('Ledger'))
     fs.writeFileSync(path.join(dir, 'rail.tsx'), design('Rail'))
+    const sheet = path.join(root, '.atelier', '2026-10', 'swatches', '2026-10-28-v1')
+    fs.mkdirSync(sheet, { recursive: true })
+    fs.writeFileSync(path.join(sheet, 'swatches.tsx'), SHEET)
 
     started = await startServer({ dir: path.join(root, '.atelier'), port: 0 })
     browser = await launch()
@@ -174,6 +208,75 @@ describe('the shell at phone width', () => {
     await shown().locator('.at-phone__tile').first().waitFor()
     await shown().getByRole('button', { name: 'Back to the library' }).click()
     await shown().locator('.at-phone__study').first().waitFor()
+  })
+
+  const full = () => shown().evaluate(() => new URLSearchParams(location.search).get('full'))
+  const specimenChips = () => shown().locator('nav[aria-label="Specimens"] button')
+  const frameWidth = () =>
+    shown().evaluate(
+      () => document.querySelector('.at-phone__specimenBody iframe')?.getBoundingClientRect().width,
+    )
+
+  it('draws a specimen sheet one specimen at a time, at its declared width, under a chip per specimen', async () => {
+    await shown().goto(url('?d=swatches'))
+    await shown().locator('.at-phone__specimenBody iframe').waitFor()
+    assert.equal(await shown().locator('.at-phone__empty').count(), 0, 'the refusal is drawn')
+    assert.deepEqual(await specimenChips().allTextContents(), ['Small', 'Wide', 'Third'])
+    assert.equal(await shown().locator('nav[aria-label="Designs"]').count(), 1)
+    assert.equal(await frameWidth(), 240)
+    assert.equal(await shown().locator('.at-phone__caption b').textContent(), 'Small')
+    assert.equal(
+      await shown().locator('.at-phone__caption p').textContent(),
+      'Narrower than the phone',
+    )
+    assert.equal(await shown().locator('.at-phone__take').count(), 1, 'no json button')
+    // Falling back to the first writes nothing; only a tapped chip does.
+    assert.equal(await full(), null)
+  })
+
+  it('a page keeps one chip row', async () => {
+    await shown().goto(url('?d=ledger'))
+    await shown().locator('.at-phone__drawer').waitFor()
+    assert.equal(await shown().locator('.at-phone__chips').count(), 1)
+  })
+
+  it('shows the tapped specimen, addresses it, and lands on it again after a reload', async () => {
+    await shown().goto(url('?d=swatches'))
+    await specimenChips().filter({ hasText: 'Wide' }).click()
+    await shown().waitForFunction(() => new URLSearchParams(location.search).get('full') === 'wide')
+    await shown().waitForFunction(
+      () =>
+        document.querySelector('.at-phone__specimenBody iframe')?.getBoundingClientRect().width ===
+        720,
+    )
+    await shown().reload()
+    await shown().locator('.at-phone__specimenBody iframe').waitFor()
+    assert.equal(await shown().locator('.at-phone__caption b').textContent(), 'Wide')
+    assert.equal(
+      await specimenChips().filter({ hasText: 'Wide' }).getAttribute('aria-pressed'),
+      'true',
+    )
+  })
+
+  it('scrolls a specimen wider than the phone to its right edge, never shrinking it', async () => {
+    assert.equal(await frameWidth(), 720)
+    const reach = await shown().evaluate(() => {
+      const body = document.querySelector('.at-phone__specimenBody')
+      if (body === null) return null
+      body.scrollLeft = body.scrollWidth
+      return { scrolled: body.scrollLeft, room: body.scrollWidth - body.clientWidth }
+    })
+    assert.ok(reach && reach.room > 0, 'the wide specimen does not overflow its stage')
+    assert.equal(reach.scrolled, reach.room)
+    const frame = await box('.at-phone__specimenBody iframe')
+    assert.ok(frame && frame.left + frame.width <= PHONE.width, 'the right edge is out of reach')
+  })
+
+  it('falls back to the first specimen when the address names none', async () => {
+    await shown().goto(url('?d=swatches&full=gone'))
+    await shown().locator('.at-phone__specimenBody iframe').waitFor()
+    assert.equal(await shown().locator('.at-phone__caption b').textContent(), 'Small')
+    assert.equal(await frameWidth(), 240)
   })
 
   it('switches at 640px, and the desk past it is the desk', async () => {

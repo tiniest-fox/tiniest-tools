@@ -63,7 +63,7 @@ import { TabRail } from './ui/header/TabRail'
 import { Toasts, useToast } from './ui/Toast'
 import { Tweaks } from './ui/Tweaks'
 import { Panel, type Mode, type Side } from './ui/Panel'
-import { Alone, Specimens, type SheetCell } from './ui/Specimens'
+import { Alone, Specimens, cellHandoff, type SheetCell } from './ui/Specimens'
 import { ExpandedBar } from './ui/Expanded'
 import { settleFull, stepKey } from './lib/full'
 import { DesignFrame } from './ui/DesignFrame'
@@ -664,6 +664,20 @@ function App() {
     expanded && screen === 'focus'
       ? (focusCells.find((cell) => cell.specimen !== null && cell.specimen === full) ?? null)
       : null
+
+  /*
+   * The one specimen a phone shows, for a design that has them: the one `full` names,
+   * or else the first. The same address as the desk's specimen alone, so widening the
+   * window opens the expanded view of what the phone was showing. Falling back does
+   * not write the first key into the address; only a tapped chip does.
+   */
+  const phoneCell =
+    phone && specimenKeys.length > 0
+      ? (focusCells.find((cell) => cell.specimen !== null && cell.specimen === full) ??
+        focusCells[0] ??
+        null)
+      : null
+  const phoneKey = phoneCell?.specimen ?? null
 
   /*
    * Keep `full` true of the screen, in the two ways it can stop being.
@@ -1640,8 +1654,7 @@ function App() {
    * desk's and scaled to fit, and never narrower than its declared floor — a phone
    * cannot honour a floor by disabling a preset the way the desk menu does, so it
    * scales instead. A single widget is drawn at the width it declared, shrunk only if
-   * the phone is narrower. A specimen sheet is not drawn at all; it lays several
-   * widgets side by side at their own widths, which is the one thing this width cannot.
+   * the phone is narrower. A specimen sheet shows one specimen at a time, `phoneCell`.
    */
   const phoneStage = (
     design: { id: string; name: string },
@@ -1650,12 +1663,58 @@ function App() {
   ) => {
     const values = valuesMap[design.id] ?? {}
     const pinned = (pin: PinRead | null) => onPin(design.id, focusName ?? design.name, null, pin)
-    if (focusCells.some((cell) => cell.specimen !== null)) {
+    if (phoneCell !== null) {
+      const cell = phoneCell
       return (
-        <p className="at-phone__empty">
-          This design is a specimen sheet, which is not drawn at phone width. Open it in a window
-          wider than 640px.
-        </p>
+        <div className="at-phone__specimen">
+          {/* The desk caption's name and json, and its claim. A proof has no caption
+              there either; see `Specimens`. */}
+          {!inProof && (
+            <div className="at-phone__caption">
+              <div className="at-phone__ident">
+                <b>{cell.name}</b>
+                <button
+                  type="button"
+                  className="at-phone__take"
+                  aria-label={`Copy the handoff JSON for ${cell.name}`}
+                  onClick={() => copyCell(cell, cellHandoff(cell, values))}
+                >
+                  json
+                </button>
+              </div>
+              {cell.claim && <p>{cell.claim}</p>}
+            </div>
+          )}
+          {/*
+           * Never scaled: a specimen is there to be seen at the size it will be, so one
+           * wider or taller than the phone scrolls here instead. Not centred with flex,
+           * which pushes an overflowing child's left edge out of reach of the scroll.
+           */}
+          <div
+            className="at-phone__specimenBody"
+            style={cell.frame.ground ? { background: cell.frame.ground } : undefined}
+          >
+            <div
+              className="at-phone__specimenPaper"
+              style={{ width: cell.frame.width, padding: cell.frame.pad }}
+            >
+              <DesignFrame
+                key={`${cell.designId}:${cell.specimen ?? ''}`}
+                designId={cell.designId}
+                specimen={cell.specimen}
+                values={values}
+                width={cell.frame.width}
+                height={1}
+                grows
+                label={cell.name}
+                pinning={catching}
+                pins={pinsFor(cell.designId, cell.specimen)}
+                onOrphans={noteOrphans}
+                onPin={(pin) => onPin(cell.designId, focusName ?? design.name, cell.specimen, pin)}
+              />
+            </div>
+          </div>
+        </div>
       )
     }
     const widget = focusCells[0]
@@ -1770,8 +1829,8 @@ function App() {
    * a different arrangement of the same screens — `.atelier/2026-10/shell-mobile/` is
    * where it was decided. What the desk has and this leaves out is left out on
    * purpose: the spine and so the catalogue, proofs and checkouts; Export, Expand and
-   * zoom; and the specimen sheet. Reviewing, noting and light tweaking are what a
-   * phone is for here.
+   * zoom; and a specimen sheet laid out whole, which shows one specimen at a time
+   * here. Reviewing, noting and light tweaking are what a phone is for here.
    */
   if (phone) {
     return (
@@ -1828,6 +1887,17 @@ function App() {
               onPick={openFocus}
               stage={(room, catching) => phoneStage(focusDesign, room, catching)}
               tabs={phoneTabs(focusDesign)}
+              specimens={
+                phoneKey === null
+                  ? null
+                  : {
+                      chips: focusCells.flatMap((cell) =>
+                        cell.specimen === null ? [] : [{ id: cell.specimen, name: cell.name }],
+                      ),
+                      on: phoneKey,
+                      onPick: setFull,
+                    }
+              }
               pin={
                 inProof || round === null
                   ? null

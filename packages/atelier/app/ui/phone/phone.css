@@ -339,6 +339,86 @@
   box-sizing: border-box;
 }
 
+/* The second row, a specimen's, sits on the sunk ground so the two rows read as a
+   design and then a part of it rather than as one long list. */
+.at-phone__chips + .at-phone__chips {
+  background: var(--tf-color-sunk);
+}
+
+/* ---------- one specimen ---------- */
+
+/* The caption stays put while the specimen under it scrolls both ways, so the stage
+   hands its scroll to the body rather than scrolling the caption off with it. */
+.at-phone__specimen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.at-phone__caption {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4) var(--space-8) var(--space-16);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-ground);
+}
+
+.at-phone__ident {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.at-phone__ident b {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: var(--weight-face-strong);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Always drawn, where the desk's waits for hover: a finger has no hover. */
+.at-phone__take {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-12);
+  border: 0;
+  background: none;
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--tf-color-accent-text);
+}
+
+.at-phone__caption p {
+  margin: 0;
+  padding-right: var(--space-12);
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--tf-color-muted);
+}
+
+.at-phone__specimenBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Content-box, so the declared width is the design's and the padding lands outside
+   it, as on the desk's paper. Auto margins centre one that fits and, unlike flex
+   centring, leave one that does not reachable from its left edge. */
+.at-phone__specimenPaper {
+  box-sizing: content-box;
+  margin: var(--space-16) auto;
+}
+
 .at-phone__drawer {
   position: absolute;
   left: 0;
