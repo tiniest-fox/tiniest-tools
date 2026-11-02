@@ -215,12 +215,18 @@ async function shoot(tab: Tab, root: string, n: number, page: Page, out: string)
 
 /**
  * Audits a built page at `html` whose view is `view`, writing one PNG per figure into
- * `out`. It reports what it finds and never throws for a defect.
+ * `out`. It reports what it finds and never throws for a defect. `note` hears which
+ * browser drew the shots when it is not Playwright's own.
  */
-export async function auditPage(html: string, view: View, out: string): Promise<AuditReport> {
+export async function auditPage(
+  html: string,
+  view: View,
+  out: string,
+  note?: (line: string) => void,
+): Promise<AuditReport> {
   const script = readProbe()
   fs.mkdirSync(out, { recursive: true })
-  const browser = await launch()
+  const browser = await launch(note)
   try {
     const tab = await browser.newPage({ viewport: DESK })
     // Before the page's own script, on every load: a reload starts the walk over.
