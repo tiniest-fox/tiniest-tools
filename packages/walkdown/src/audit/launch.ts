@@ -7,7 +7,10 @@ import { launchChromium } from '@tiniestfox/kit/browser'
  * that it resolves walkdown's pinned Playwright.
  */
 
-/** Playwright's bundled Chromium, or an error that says how to get it. */
-export function launch(): Promise<Browser> {
-  return launchChromium(() => import('playwright'), 'walkdown')
+/**
+ * Playwright's bundled Chromium, an installed Chrome or Edge, or an error that says how to
+ * get one. `note` hears which browser was used when it is not Playwright's own.
+ */
+export function launch(note?: (line: string) => void): Promise<Browser> {
+  return launchChromium(() => import('playwright'), 'walkdown', note)
 }

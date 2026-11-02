@@ -66,6 +66,7 @@ export async function audit(argv: string[]): Promise<void> {
     html,
     buildView(embedded.record, embedded.hunks, embedded.payloads, embedded.files, embedded),
     path.resolve(out),
+    (line) => console.error(line),
   )
   if (asBoolean(flags['json'])) {
     console.log(json({ record, out, ...audited }))

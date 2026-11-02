@@ -86,7 +86,7 @@ export const WALKDOWN: Tool = {
         {
           usage: 'audit <record> --repo <dir> --out <dir>',
           says: [
-            'build the page into <dir>, open every page in a headless browser, and report layout defects, with one PNG per figure. Reports; exits 0 on a defect. Needs Chromium: npx playwright install chromium',
+            'build the page into <dir>, open every page in a headless browser, and report layout defects, with one PNG per figure. Reports; exits 0 on a defect. Needs Chromium: npx playwright install chromium, an installed Chrome or Edge, or TINIESTFOX_BROWSER set to one',
           ],
         },
       ],

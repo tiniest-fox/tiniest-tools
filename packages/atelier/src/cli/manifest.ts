@@ -43,8 +43,14 @@ export type DesignManifest = {
 }
 
 // The import is written here, not in the kit, so that it resolves atelier's own Playwright.
+// A browser other than Playwright's own is named on stderr, where it never mixes into a
+// command's output.
 export function launch(): Promise<Browser> {
-  return launchChromium(() => import('playwright'), 'atelier')
+  return launchChromium(
+    () => import('playwright'),
+    'atelier',
+    (line) => console.error(line),
+  )
 }
 
 declare const window: {
