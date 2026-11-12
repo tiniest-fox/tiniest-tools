@@ -17,7 +17,7 @@
 // the OS theme.
 
 import { mix } from './colour.ts'
-import type { ToolConfig } from './theme.ts'
+import { GRAPHITE, type ToolConfig } from './theme.ts'
 
 /*
  * The two-tone rule the tool-favicons study settled
@@ -29,7 +29,6 @@ import type { ToolConfig } from './theme.ts'
  */
 const LIGHT_TINT = 0.55
 const DARK_SOFT = 0.5
-const PAPER = '#f7f6f3'
 
 /**
  * A mark drawn in its tool's accent, as a whole favicon SVG.
@@ -42,7 +41,7 @@ export function toolFavicon(config: ToolConfig, body: string): string {
   const { light, dark } = config.accent
   const style =
     `.a{fill:${light}}.b{fill:${mix(light, '#ffffff', LIGHT_TINT)}}` +
-    `@media(prefers-color-scheme:dark){.a{fill:${dark}}.b{fill:${mix(dark, PAPER, DARK_SOFT)}}}`
+    `@media(prefers-color-scheme:dark){.a{fill:${dark}}.b{fill:${mix(dark, GRAPHITE.light.paper, DARK_SOFT)}}}`
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><style>${style}</style>${body}</svg>`
 }
 
