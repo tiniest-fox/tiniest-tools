@@ -1,9 +1,11 @@
 import fs from 'node:fs'
 import { dataUrl, mimeOf } from '@tiniestfox/kit/data-url'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
 import os from 'node:os'
 import path from 'node:path'
 import { build, type InlineConfig, type Rollup } from 'vite'
 import type { Design, Round } from '../lib/paths.ts'
+import { FAVICON } from '../lib/mark.ts'
 import { APP_ROOT } from '../lib/paths.ts'
 import { createViteConfig, type HostLink } from './config.ts'
 import type { RemoteCaptured } from './plugin.ts'
@@ -144,11 +146,25 @@ function inlineAll(emitted: Emitted): string {
     },
   )
 
-  // Icons are chrome for a browser tab, and a dead href is a request that leaves
-  // the page — which is the one thing an export must never do.
+  // The linked icons name files beside the page, and a dead href is a request that
+  // leaves it — the one thing an export must never do. The favicon comes back
+  // embedded, by `ownTab`, on the documents that get a tab of their own.
   html = html.replace(/\s*<link[^>]+rel="(icon|apple-touch-icon)"[^>]*>/g, '')
 
   return html
+}
+
+/**
+ * The document with atelier's favicon embedded in its head.
+ *
+ * Only for a document that is opened as a page: a round's chrome, and a design
+ * exported on its own. A round's frame is only ever drawn inside the chrome, where
+ * an icon would be bytes nothing shows.
+ */
+function ownTab(html: string): string {
+  if (!html.includes('</head>'))
+    throw new Error('the built document has no head to put its icon in')
+  return html.replace('</head>', `${faviconLink(FAVICON)}\n</head>`)
 }
 
 /**
@@ -187,7 +203,7 @@ export async function bundleGallery(
   const chrome = await buildEntry(base, 'index.html')
   const frame = await buildEntry(base, 'frame.html')
 
-  return { chrome: inlineAll(chrome), frame: inlineAll(frame) }
+  return { chrome: ownTab(inlineAll(chrome)), frame: inlineAll(frame) }
 }
 
 /**
@@ -220,5 +236,5 @@ export async function bundleDesign(
     onlyDesign: design.id,
   })
 
-  return inlineAll(await buildEntry(base, 'frame.html'))
+  return ownTab(inlineAll(await buildEntry(base, 'frame.html')))
 }

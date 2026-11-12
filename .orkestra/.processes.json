@@ -1,9 +1,9 @@
 {
   "atelier": {
     "state": "running",
-    "pid": 64636,
-    "started": "Tue Oct 27 15:30:34 2026",
-    "port": 30719,
-    "url": "http://[::1]:30719/"
+    "pid": 21291,
+    "started": "Thu Nov 12 00:34:54 2026",
+    "port": 30783,
+    "url": "http://127.0.0.1:30783/"
   }
 }

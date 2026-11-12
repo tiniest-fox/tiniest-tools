@@ -7,6 +7,8 @@ import { launch } from '../src/audit/launch.ts'
 import { build } from '../src/cli/build.ts'
 import { publish, publishedPage } from '../src/cli/publish.ts'
 import { UsageError } from '@tiniestfox/kit/errors'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
+import { FAVICON } from '../src/page/config.ts'
 import { fixtureRepo, minimalRecord, tmpDir, writeRecord } from './support.ts'
 
 /*
@@ -70,6 +72,8 @@ describe('publish', () => {
     const page = await quietly(() => publishedPage({ record: file, repo, unsealed: false }))
     assert.equal(page.password, commit)
     assert.match(page.html, /<title>walkdown<\/title>/)
+    // The tab names the tool before the page is open, outside the encryption.
+    assert.ok(page.html.includes(faviconLink(FAVICON)))
     for (const said of ['A change', 'The claim behind the link', 'Why it was made', commit]) {
       assert.ok(!page.html.includes(said), `the sealed page says "${said}"`)
     }

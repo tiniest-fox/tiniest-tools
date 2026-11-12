@@ -8,6 +8,8 @@ import { readAssets } from '../src/html/page.ts'
 import { validate } from '../src/record/load.ts'
 import { EMBED_FORMAT, EMBED_ID, readEmbedded } from '../src/record/embed.ts'
 import { UsageError } from '@tiniestfox/kit/errors'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
+import { FAVICON } from '../src/page/config.ts'
 import { fixtureRepo, minimalRecord, tmpDir, writeRecord } from './support.ts'
 
 /** The JSON element's attributes and text, taken back out of a built page. */
@@ -92,6 +94,15 @@ describe('build', () => {
     assert.match(assets.style, /font-family:'Instrument Sans'/)
     assert.match(assets.style, /font-family:'Monaspace Neon'/)
     assert.doesNotMatch(html, /(src|href)=["']?https?:|url\(["']?https?:/)
+  })
+
+  it('carries walkdown’s favicon embedded in its head, so a page opened from disk shows it', () => {
+    const { repo, file, out } = built()
+    quietly(() => build([file, '--repo', repo, '--out', out]))
+    const html = fs.readFileSync(out, 'utf8')
+    const head = html.slice(0, html.indexOf('</head>'))
+    assert.ok(head.includes(faviconLink(FAVICON)))
+    assert.equal(html.split('rel="icon"').length, 2)
   })
 
   it('keeps `</script` in a record from ending the embedded JSON early', () => {

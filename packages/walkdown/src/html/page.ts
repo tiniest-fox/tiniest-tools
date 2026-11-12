@@ -1,9 +1,11 @@
 import fs from 'node:fs'
 import { dataUrl, mimeOf } from '@tiniestfox/kit/data-url'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
 import type { Sealed } from '@tiniestfox/kit/ui/sealed'
 import path from 'node:path'
 import type { Hunk } from '../git/resolve.ts'
 import { PKG_ROOT } from '../lib/paths.ts'
+import { FAVICON } from '../page/config.ts'
 import type { Embedded } from '../record/embed.ts'
 import { EMBED_FORMAT, EMBED_ID, EMBED_INDEX, EMBED_LIVE, EMBED_SEALED } from '../record/embed.ts'
 import type { Listing } from '../record/listing.ts'
@@ -182,6 +184,7 @@ function documentOf({ title, head, mark, json }: Parts, assets: PageAssets): str
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="walkdown">
 ${head}<title>${title}</title>
+${faviconLink(FAVICON)}
 <style>${style}</style>
 </head>
 <body>

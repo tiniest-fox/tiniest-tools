@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
 import { PAGE_DIST } from '../src/lib/paths.ts'
+import { FAVICON } from '../src/page/config.ts'
 import { createIndexServer, createServer } from '../src/serve/server.ts'
 import { EXPERIMENT, GOLD, repoWith, snapshot } from './support.ts'
 
@@ -257,16 +259,18 @@ describe('open with no name', () => {
 
   it('lists every experiment, and serves each under its name as it is served alone', async () => {
     const was = snapshot(root)
-    const index = await fetch(`${base}/`)
-    assert.match(await index.text(), /<div id="root" data-view="index">/)
+    const index = await (await fetch(`${base}/`)).text()
+    assert.match(index, /<div id="root" data-view="index">/)
+    assert.ok(index.includes(faviconLink(FAVICON)))
     const list: unknown = await (await fetch(`${base}/api/experiments`)).json()
     assert.ok(Array.isArray(list))
     assert.deepEqual(
       list.map((x: unknown) => (typeof x === 'object' && x !== null && 'name' in x ? x.name : x)),
       ['mite'],
     )
-    const page = await fetch(`${base}/mite/`)
-    assert.match(await page.text(), /<div id="root" data-indexed="true">/)
+    const page = await (await fetch(`${base}/mite/`)).text()
+    assert.match(page, /<div id="root" data-indexed="true">/)
+    assert.ok(page.includes(faviconLink(FAVICON)))
     const x: unknown = await (await fetch(`${base}/mite/api/experiment`)).json()
     assert.ok(typeof x === 'object' && x !== null && 'title' in x)
     assert.equal(x.title, 'Reader interest')

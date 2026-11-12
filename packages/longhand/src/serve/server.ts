@@ -13,8 +13,10 @@ import http from 'node:http'
 import path from 'node:path'
 import { messageOf } from '@tiniestfox/kit/errors'
 import { channel, SETTLE, watchSettled } from '@tiniestfox/kit/live'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
 import { diffDoc } from '../read/diff.ts'
 import { readFile } from '../read/file.ts'
+import { FAVICON } from '../view/config.ts'
 import { baseOf, baseText, filesIn, treeOf, Unreadable, workingText } from './checkout.ts'
 import { EVENTS, type Model, type Saved } from './wire.ts'
 
@@ -68,6 +70,7 @@ const shellHtml = (name: string): string => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${name.replaceAll(/[<>&"]/g, '')} · longhand</title>
+${faviconLink(FAVICON)}
 <link rel="stylesheet" href="/page.css">
 </head>
 <body class="tf-root">

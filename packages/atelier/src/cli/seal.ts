@@ -3,12 +3,13 @@ import path from 'node:path'
 import { seal as sealText } from '@tiniestfox/kit/seal'
 import type { Sealed } from '@tiniestfox/kit/ui/sealed'
 import { FONT_FILES } from '@tiniestfox/kit/ui/fonts'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
 import { themeCss } from '@tiniestfox/kit/ui/theme'
 import { transformWithEsbuild } from 'vite'
 import { phrase } from '../lib/phrase.ts'
 import { KIT_ROOT } from '../lib/paths.ts'
 import { ATELIER } from '../lib/theme.ts'
-import { MARK_HALF, MARK_PATH, MARK_RIGHT } from './mark.ts'
+import { FAVICON, MARK_HALF, MARK_PATH, MARK_RIGHT } from '../lib/mark.ts'
 
 /**
  * How many words a generated password is.
@@ -117,7 +118,7 @@ const LOOK = `<style>
  * the ground behind them rather than being painted — which is why it carries two
  * inks and deliberately does not draw the third.
  *
- * `src/cli/mark.ts` is a second output of `scripts/icon.mjs` rather than an
+ * `src/lib/mark.ts` is a second output of `scripts/icon.mjs` rather than an
  * import from `app/`: the two halves are separate TypeScript programs and
  * nothing crosses between them, so the gate gets its own copy from the same
  * generator. One source, no drift.
@@ -133,6 +134,8 @@ const MARK = `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><d
  * what the gate was put up to withhold. That extends to the tab and to anything
  * a link unfurler scrapes on the way past, which is why there is no `og:` here
  * and why the title is the tool's name rather than the round's.
+ * The tab's icon is atelier's favicon for the same reason: it names the tool,
+ * as the title does, and nothing about the work.
  *
  * Unlocking writes the export into *this* document rather than swapping it for a
  * blob, so the address stays a real URL the gallery can rewrite `?p=` and `?d=`
@@ -149,6 +152,7 @@ function shell(sealed: Sealed, script: string): string {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>atelier</title>
+    ${faviconLink(FAVICON)}
     <style>${monoFaces()}</style>
     ${LOOK}
   </head>

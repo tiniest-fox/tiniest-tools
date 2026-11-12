@@ -1,7 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { seal } from '@tiniestfox/kit/seal'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
 import type { Sealed } from '@tiniestfox/kit/ui/sealed'
+import { FAVICON } from '../page/config.ts'
 import { PUBLISHED_ID, PUBLISHED_SEALED, type Published, type Review } from '../record/model.ts'
 
 /*
@@ -81,6 +83,7 @@ export function renderSealedPage(sealed: Sealed, assets: PageAssets): string {
 <meta name="generator" content="margin">
 <meta name="robots" content="noindex, nofollow">
 <title>margin</title>
+${faviconLink(FAVICON)}
 <style>${style}</style>
 </head>
 <body class="tf-root">

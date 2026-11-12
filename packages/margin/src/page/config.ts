@@ -1,4 +1,5 @@
 import { themeCss, type ToolConfig } from '@tiniestfox/kit/ui/theme'
+import { toolFavicon } from '@tiniestfox/kit/ui/favicon'
 
 /*
  * margin in the shared design language: white ground, iris, Literata — stillroom's accent and
@@ -13,6 +14,17 @@ export const MARGIN: ToolConfig = {
   accent: { light: '#4f46c8', dark: '#8c86e6' },
   serif: { family: "'Literata', Georgia, serif", weight: 500 },
 }
+
+/**
+ * margin's favicon: a page with its corner folded and a note tab sticking out past its right
+ * edge. The mark chosen in `.atelier/2026-11/tool-favicons/2026-11-12-final/desk-objects.tsx`, at its saved values, in the kit's two tones of iris. Not
+ * the gate's lockup (`mark.ts`), which is drawn in the page's own colours.
+ */
+export const FAVICON = toolFavicon(
+  MARGIN,
+  '<path class="a" d="M14 6H60L78 24V94H14Z"/><path class="b" d="M60 6V24H78Z"/>' +
+    '<rect class="b" x="70" y="67" width="26" height="18" rx="3"/>',
+)
 
 const HEADER = `/*
  * Generated from \`src/page/config.ts\` by \`pnpm tokens\`; a test fails until it is rerun.

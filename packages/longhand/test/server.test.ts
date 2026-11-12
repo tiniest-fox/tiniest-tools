@@ -5,8 +5,10 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import { isObject } from '@tiniestfox/kit/json'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
 import { createShell, ignored, type Shell } from '../src/serve/server.ts'
 import type { Model, Saved, Tree } from '../src/serve/wire.ts'
+import { FAVICON } from '../src/view/config.ts'
 import { scratchRepo } from './repo.ts'
 
 /*
@@ -82,6 +84,11 @@ describe('the server', () => {
     shell.close()
     await new Promise((resolve) => shell.server.close(resolve))
     repo.remove()
+  })
+
+  it('carries longhand’s favicon in the page head', async () => {
+    const html = await (await fetch(`http://127.0.0.1:${port}/`)).text()
+    assert.ok(html.includes(faviconLink(FAVICON)))
   })
 
   it('lists the working tree and what changed since the merge base', async () => {

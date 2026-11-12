@@ -37,6 +37,7 @@
     "./publish/targets": "./src/publish/targets.ts",
     "./ui/colour": "./src/ui/colour.ts",
     "./ui/theme": "./src/ui/theme.ts",
+    "./ui/favicon": "./src/ui/favicon.ts",
     "./ui/icons": "./src/ui/icons.tsx",
     "./ui/gate": "./src/ui/gate.ts",
     "./ui/sealed": "./src/ui/sealed.ts",
