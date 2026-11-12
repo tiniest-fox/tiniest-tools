@@ -3,7 +3,9 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { after, describe, it } from 'node:test'
 import { isObject } from '@tiniestfox/kit/json'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
 import { listen } from '@tiniestfox/kit/listen'
+import { FAVICON } from '../src/page/config.ts'
 import type { Progress, Review, Submission } from '../src/record/model.ts'
 import { Opening } from '../src/serve/opening.ts'
 import { createServer, TOKEN_HEADER } from '../src/serve/server.ts'
@@ -86,6 +88,11 @@ describe('server', async () => {
     const page = await request(s.port, { method: 'GET', path: '/' })
     assert.equal(page.status, 200)
     assert.match(page.body, new RegExp(`<meta name="margin-token" content="${TOKEN}">`))
+  })
+
+  it('carries margin’s favicon in the page head', async () => {
+    const page = await request(s.port, { method: 'GET', path: '/' })
+    assert.ok(page.body.includes(faviconLink(FAVICON)))
   })
 
   it('serves the review the page draws', async () => {

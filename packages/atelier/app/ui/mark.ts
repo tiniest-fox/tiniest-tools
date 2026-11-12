@@ -9,7 +9,9 @@
  * TypeScript programs with separate lint configs, and nothing crosses between
  * them — so the sealed export's gate, which is built in `src/` and has no
  * access to the chrome at all, gets its own copy from the same generator rather
- * than an import through the wall. One source, two outputs, no drift.
+ * than an import through the wall. One source, two outputs, no drift. The copy
+ * in `src/lib/` also carries the favicon, for the page heads `src/` writes —
+ * the sealed gate and an export — which have no `public/` to link to.
  */
 
 /** The body, thumb hole and wells as one even-odd path on a 100×100 grid. */

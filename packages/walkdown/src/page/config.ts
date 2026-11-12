@@ -1,4 +1,5 @@
 import { themeCss, type ToolConfig } from '@tiniestfox/kit/ui/theme'
+import { toolFavicon } from '@tiniestfox/kit/ui/favicon'
 
 /*
  * walkdown in the shared design language: white ground, coral, Fraunces. Everything the
@@ -29,6 +30,16 @@ export const WALKDOWN: ToolConfig = {
     'series-amber': { light: '#d97706', dark: '#fbbf24' },
   },
 }
+
+/**
+ * walkdown's favicon: a staircase going down left to right, with a ball above its top step.
+ * The mark chosen in `.atelier/2026-11/tool-favicons/2026-11-12-final/desk-objects.tsx`, at its saved values, in the kit's two tones of coral.
+ */
+export const FAVICON = toolFavicon(
+  WALKDOWN,
+  '<path class="a" d="M6 30H35.33V51.33H64.67V72.67H94V94H6Z"/>' +
+    '<circle class="b" cx="20.67" cy="17" r="11"/>',
+)
 
 const HEADER = `/*
  * Generated from \`src/page/config.ts\` by \`pnpm tokens\`; a test fails until it is rerun.

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { messageOf } from '@tiniestfox/kit/errors'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
 import { pathIn } from '../exhibit/files.ts'
 import { countsOf } from '../exhibit/counts.ts'
 import { goldSetOf } from '../exhibit/gold.ts'
@@ -21,6 +22,7 @@ import {
   type TakeFile,
   type TakeView,
 } from '../experiment/model.ts'
+import { FAVICON } from '../page/config.ts'
 import { resolveCards } from './cards.ts'
 import { changesOf, fileDiffOf } from './changes.ts'
 import { fencesOf } from './fences.ts'
@@ -93,6 +95,7 @@ function shell(name: string, boot: Shell): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · stillroom</title>
+${faviconLink(FAVICON)}
 <link rel="stylesheet" href="/page.css">
 </head>
 <body class="tf-root">

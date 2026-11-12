@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { messageOf } from '@tiniestfox/kit/errors'
+import { faviconLink } from '@tiniestfox/kit/ui/favicon'
+import { FAVICON } from '../page/config.ts'
 import type { Progress, Review, Submission } from '../record/model.ts'
 import { SubmissionSchema } from './submit.ts'
 
@@ -64,6 +66,7 @@ function shell(o: ServeOptions): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="margin-token" content="${o.token}">
 <title>${title} · margin</title>
+${faviconLink(FAVICON)}
 ${built ? '<link rel="stylesheet" href="/page.css">' : ''}
 </head>
 <body class="tf-root">
