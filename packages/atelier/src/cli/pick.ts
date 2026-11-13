@@ -100,8 +100,8 @@ export async function pick(argv: string[], cwd: string): Promise<void> {
 
   /*
    * A specimen sheet freezes its state knobs with the rest, and that is the one
-   * place the rule bends. Its `render` bodies are left as written and read a
-   * module constant, so there is no component body to hold a `useState` — and a
+   * place the rule bends. Its `render` bodies are left as written and called with
+   * a module constant, so there is no component body to hold a `useState` — and a
    * state knob nothing writes is frozen without loss, because nothing moves it.
    * One that *is* written is refused above, by `refuseUnsupported`.
    */
@@ -394,17 +394,10 @@ function refuseUnsupported(lines: string[], basename: string): void {
     if (calls(lines).length > 0) {
       throw new Error(
         `${basename} calls useTweak inside a specimen sheet.\n` +
-          `  A specimen's render reads a frozen constant, so there is nowhere for a live knob to go.`,
+          `  A specimen's render is called with a frozen constant, so there is nowhere for a live knob to go.`,
       )
     }
-    const named = lines.filter((line) => RENDER_RE.test(line))
-    const anonymous = named.filter((line) => !/render:\s*\(\s*\w+\s*\)/.test(line))
-    if (anonymous.length > 0) {
-      throw new Error(
-        `${basename} destructures a specimen's values in its \`render\`.\n` +
-          `  Only a plain parameter name can be turned into a constant — give it one.`,
-      )
-    }
+    defaultExportOf(lines, basename)
     return
   }
   if (!lines.some((line) => /^export default function\s+\w+/.test(line))) {
@@ -1115,12 +1108,24 @@ function withUseState(lines: string[]): string[] {
  * candidate lives in `scopes` and those do not cross the manifest wire; freezing
  * the whole bench is the honest answer until they do.
  *
- * The mechanism is two textual edits and no rewriting of anybody's markup.
- * `defineSpecimens` is an identity function whose first argument is there for
- * typing — `void controls; return specimens` — so it takes `{}` once the manifest
- * is gone. And each `render: (v) => …` loses its parameter while a module-scope
- * `const v` takes the name, so every `v` in every body now resolves to the frozen
- * object. Nothing inside a render is touched, however it is written.
+ * **The values go in where the sheet leaves the file, not where each render
+ * takes them.** The sheet is renamed, and the `specimens` export becomes the same
+ * entries with every `render` called with the frozen object — so nothing inside
+ * a render, or inside whatever built the sheet, is touched or has to be
+ * understood. An earlier version bound each `render: (v) =>` parameter to a
+ * module constant instead, and matched that parameter with a regex: a typed
+ * `(v: V)`, a destructured one, a method, a sheet a helper built and a spread
+ * all slipped past it, and the final handed them the gallery's `{}`.
+ *
+ * `defineSpecimens` takes `{}` for its first argument, however the call is
+ * broken across lines, because it only ever wanted the type. The `controls`
+ * declaration goes unless something else still reads it — a helper handed it,
+ * say — and then it stays, unexported: what the helper builds from it is what it
+ * built before, and without the export there is still no panel.
+ *
+ * A default export beside the sheet is fed the same way, since the gallery calls
+ * it with `{}` too and a sheet built from it — `boards(Design)` from a file this
+ * cannot rewrite — draws whatever it draws.
  */
 function specimenBody(
   source: string[],
@@ -1129,35 +1134,112 @@ function specimenBody(
   held: string,
   only: string | null,
 ): string[] {
-  const params = new Set(source.flatMap((line) => RENDER_RE.exec(line)?.[1] ?? []))
-  const bindings = [...params].map((name) => `const ${name} = ${held}`)
-
   const cut = only === null ? [] : unpicked(source, only)
+  const dropped = (i: number): boolean => cut.some(([from, to]) => i >= from && i <= to)
+  const inManifest = (i: number): boolean => skip !== null && i >= skip[0] && i <= skip[1]
+
+  const rest = source
+    .filter((_, i) => !inManifest(i) && !dropped(i))
+    .join('\n')
+    .replace(FIRST_ARG_RE, 'defineSpecimens({},')
+    .split('\n')
+  const readsManifest = skip !== null && rest.some((line) => READS_CONTROLS.test(codeOf(line)))
+  const design = defaultExportOf(source)
 
   const out: string[] = []
   for (let i = 0; i < source.length; i += 1) {
-    if (skip !== null && i >= skip[0] && i <= skip[1]) continue
-    if (cut.some(([from, to]) => i >= from && i <= to)) continue
+    if (dropped(i)) continue
     const line = source[i] ?? ''
-    /*
-     * A `scopes` declaration goes with the manifest it names.
-     *
-     * `atelier check` found this: the surviving specimen still claimed
-     * `scopes: ['quiet']` and there was no longer a scope by that name to claim,
-     * because a scope is a section of a panel and the panel has gone. It says
-     * which knobs belong to a candidate when candidates compete; a frozen set has
-     * neither competition nor knobs.
-     */
-    if (/^\s+scopes:\s*\[/.test(line)) continue
-    if (/^export const specimens\b/.test(line)) out.push(...object, ...bindings, '')
-    out.push(
-      shrinkImport(line)
-        // The manifest it was given is gone, and it only ever wanted the type.
-        .replace(/defineSpecimens\(\s*controls\s*,/, 'defineSpecimens({},')
-        .replace(RENDER_RE, 'render: () =>'),
-    )
+    if (inManifest(i)) {
+      if (readsManifest) out.push(line.replace(/^export const controls\b/, 'const controls'))
+      continue
+    }
+    if (design !== null && i === design.line) {
+      // A bare `export default Design` goes; the wrapper below exports it.
+      if (design.form === 'function') out.push(line.replace(/^export default function/, 'function'))
+      continue
+    }
+    if (/^export const specimens\b/.test(line)) {
+      out.push(...object, '', line.replace(/^export const specimens\b/, `const ${SHEET}`))
+      continue
+    }
+    out.push(shrinkImport(line, readsManifest))
   }
-  return out
+
+  const keep = only === null ? '' : `\n    .filter(([key]) => key === ${quoted(only)})`
+  return [
+    ...out.join('\n').replace(FIRST_ARG_RE, 'defineSpecimens({},').split('\n'),
+    ``,
+    `/** The sheet above, every specimen drawn at \`${held}\` whatever the gallery hands it. */`,
+    `export const specimens = Object.fromEntries(`,
+    `  Object.entries(${SHEET})${keep}`,
+    `    .map(([key, { scopes: _scopes, ...specimen }]) => [`,
+    `      key,`,
+    `      { ...specimen, render: () => specimen.render(${held}) },`,
+    `    ]),`,
+    `)`,
+    ...(design === null
+      ? []
+      : [
+          ``,
+          `/** \`${design.name}\` at \`${held}\`, with anything it is handed laid over them. */`,
+          `export default function Settled${design.name}(`,
+          `  props: Partial<Parameters<typeof ${design.name}>[0]>,`,
+          `) {`,
+          `  return <${design.name} {...${held}} {...props} />`,
+          `}`,
+        ]),
+  ]
+}
+
+/**
+ * The name the sheet is held under once `specimens` is the frozen copy of it —
+ * long enough that no design has already spent it.
+ */
+const SHEET = 'designedSpecimens'
+
+/** `defineSpecimens(` up to its first argument's comma, wherever the formatter broke it. */
+const FIRST_ARG_RE = /defineSpecimens\(\s*controls\s*,/g
+
+/**
+ * Anything that could be a read of `controls`. A property called `controls` is
+ * not one, and an object key is let through as one: keeping a declaration
+ * nothing reads costs a line, and dropping one something reads is the
+ * `controls is not defined` this exists to stop.
+ */
+const READS_CONTROLS = /(?<![.\w$])controls\b/
+
+/** A line with its strings and comments taken out, as far as one line can tell. */
+function codeOf(line: string): string {
+  if (/^\s*(?:\*|\/\*|\/\/)/.test(line)) return ''
+  return stripStrings(line).replace(/\/\/.*$/, '')
+}
+
+/**
+ * The default export, in one of the two shapes the rewrite can wrap, or `null`
+ * for a design with none.
+ *
+ * Any other shape — an anonymous function, an arrow, `export { X as default }` —
+ * is refused by its line rather than written out: the gallery would still call
+ * it with `{}`, and a final that draws nothing is the failure this exists to stop.
+ */
+function defaultExportOf(
+  lines: string[],
+  basename = 'the design',
+): { line: number; name: string; form: 'function' | 'name' } | null {
+  for (const [line, text] of lines.entries()) {
+    const fn = /^export default function\s+([A-Za-z_$][\w$]*)/.exec(text)
+    if (fn?.[1] !== undefined) return { line, name: fn[1], form: 'function' }
+    const bare = /^export default ([A-Za-z_$][\w$]*)\s*;?\s*$/.exec(text)
+    if (bare?.[1] !== undefined) return { line, name: bare[1], form: 'name' }
+    if (/^export default\b/.test(text) || /^export\s*\{[^}]*\bas\s+default\b/.test(text)) {
+      throw new Error(
+        `${basename}:${line + 1} exports its default in a shape pick cannot feed values to.\n` +
+          `  Write it as \`export default function Name(props)\` so the settled file can wrap it.`,
+      )
+    }
+  }
+  return null
 }
 
 /**
@@ -1221,9 +1303,6 @@ function neighbours(source: string[]): string[] {
   return found
 }
 
-/** `render: (v) =>`, whose parameter becomes a module constant. */
-const RENDER_RE = /render:\s*\(\s*(\w+)\s*\)\s*=>/
-
 const drawsSpecimens = (source: string[]): boolean =>
   source.some((line) => /^export const specimens\b/.test(line))
 
@@ -1271,16 +1350,18 @@ function destructure(signature: string): string {
 }
 
 /**
- * `defineControls` and `Props` describe knobs, and there are none left; every
+ * `defineControls` and `Props` describe knobs, and there are none left — unless
+ * a sheet's helper still reads the declaration, which keeps `defineControls`; every
  * `useTweak` call became a setter. Left in place they are an unused import in a
  * file whose whole claim is that nothing here is adjustable.
  */
-function shrinkImport(line: string): string {
+function shrinkImport(line: string, keepsManifest = false): string {
   if (!/^import .*from 'atelier'/.test(line)) return line
+  const gone = keepsManifest ? /^(type Props|useTweak)$/ : /^(defineControls|type Props|useTweak)$/
   const kept = (/^import\s*\{([^}]*)\}/.exec(line)?.[1] ?? '')
     .split(',')
     .map((part) => part.trim())
-    .filter((part) => part !== '' && !/^(defineControls|type Props|useTweak)$/.test(part))
+    .filter((part) => part !== '' && !gone.test(part))
   return kept.length === 0 ? '' : `import { ${kept.join(', ')} } from 'atelier'`
 }
 
