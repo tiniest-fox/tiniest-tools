@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import type { Round, Study } from '../src/lib/paths.ts'
+import { tmpDir } from './support.ts'
 import { bucketFor, keyFor, ownerName, repoName, shotKeyFor, slug } from '../src/publish/naming.ts'
 
 /*
@@ -14,7 +14,7 @@ import { bucketFor, keyFor, ownerName, repoName, shotKeyFor, slug } from '../src
  */
 
 function repo(remote: string | null): string {
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'atelier-naming-')), 'My Repo')
+  const dir = path.join(tmpDir('naming'), 'My Repo')
   fs.mkdirSync(dir)
   execFileSync('git', ['init', '-q', dir])
   if (remote !== null) execFileSync('git', ['-C', dir, 'remote', 'add', 'origin', remote])

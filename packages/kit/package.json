@@ -16,6 +16,8 @@
     "./errors": "./src/errors.ts",
     "./listen": "./src/listen.ts",
     "./paths": "./src/paths.ts",
+    "./scratch": "./src/scratch.ts",
+    "./scratch-check": "./src/scratch-check.ts",
     "./report": "./src/report.ts",
     "./skill": "./src/skill.ts",
     "./browser": "./src/browser.ts",
@@ -74,7 +76,7 @@
     "fmt": "oxfmt --config oxfmt.json --write bin src test",
     "fmt:check": "oxfmt --config oxfmt.json --check bin src test",
     "knip": "knip --directory ../.. --workspace packages/kit",
-    "test": "node --test 'test/**/*.test.ts'",
+    "test": "node --test --test-global-setup=src/scratch-check.ts 'test/**/*.test.ts'",
     "verify": "pnpm fmt:check && pnpm check && pnpm lint && pnpm knip && pnpm build && pnpm test"
   },
   "devDependencies": {

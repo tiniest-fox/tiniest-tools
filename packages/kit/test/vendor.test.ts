@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { it } from 'node:test'
+import { scratchDir } from '../src/scratch.ts'
 import { pathToFileURL } from 'node:url'
 import { isObject } from '../src/json.ts'
 import { vendorKit } from '../src/vendor.ts'
@@ -10,7 +10,7 @@ import { vendorKit } from '../src/vendor.ts'
 const KIT = path.resolve(import.meta.dirname, '..')
 
 function dist(files: Record<string, string>): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-vendor-'))
+  const dir = scratchDir('kit-vendor')
   fs.writeFileSync(path.join(dir, 'package.json'), '{ "type": "module" }')
   const out = path.join(dir, 'dist')
   for (const [rel, text] of Object.entries(files)) {
@@ -58,7 +58,7 @@ it('refuses an import of a module the kit does not export', () => {
  * this. `node_modules` is the real kit's, so its `tsc` and its build config do the compiling.
  */
 function uiKit(): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-ui-'))
+  const root = scratchDir('kit-ui')
   const files: Record<string, string> = {
     'package.json': JSON.stringify({
       type: 'module',

@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { PassThrough } from 'node:stream'
+import { scratchDir } from '@tiniestfox/kit/scratch'
 
 /** A throwaway repository with one commit, and `.experiments/<name>/` written from `files`. */
 export function repoWith(files: Readonly<Record<string, string>>): string {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'stillroom-')))
+  const root = fs.realpathSync(scratchDir('stillroom'))
   const git = (...args: string[]): void => {
     execFileSync('git', args, { cwd: root, stdio: 'ignore' })
   }

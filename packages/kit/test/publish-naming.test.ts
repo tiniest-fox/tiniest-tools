@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { describe, it } from 'node:test'
+import { scratchDir } from '../src/scratch.ts'
 import { bucketFor, ownerName, repoName, slug } from '../src/publish/naming.ts'
 
 function repo(remote: string | null): string {
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kit-naming-')), 'Local Dir')
+  const dir = path.join(scratchDir('kit-naming'), 'Local Dir')
   fs.mkdirSync(dir)
   execFileSync('git', ['init', '-q', dir])
   if (remote !== null) execFileSync('git', ['-C', dir, 'remote', 'add', 'origin', remote])

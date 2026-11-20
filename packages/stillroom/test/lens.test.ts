@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { it } from 'node:test'
+import { scratchDir } from '@tiniestfox/kit/scratch'
 import { rowsOf } from '../src/exhibit/lens.ts'
 import { columnsOf, tableOf } from '../src/exhibit/table.ts'
 import type { Lens } from '../src/experiment/model.ts'
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stillroom-lens-'))
+const dir = scratchDir('stillroom-lens')
 const csv = path.join(dir, 'q.csv')
 fs.writeFileSync(csv, 'q,n,tag\na,5,x\nb,,y\nc,12,x\nd,7,\n')
 

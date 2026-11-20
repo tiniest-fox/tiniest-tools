@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import YAML from 'yaml'
+import { scratchDir } from '@tiniestfox/kit/scratch'
 import { PKG_ROOT } from '../src/lib/paths.ts'
 import type { Page, View } from '../src/view/model.ts'
 
@@ -16,8 +16,9 @@ export const FIXTURE_ATLAS = path.join(PKG_ROOT, 'fixtures', 'atlas')
 export const FIXTURE_GUIDE = path.join(PKG_ROOT, 'fixtures', 'guide')
 export const FIXTURE_GUIDE_SNAPSHOT = path.join(PKG_ROOT, 'fixtures', 'guide-snapshot')
 
+/** A fresh folder under the OS temp dir, deleted when the test file's process ends. */
 export function tmpDir(prefix: string): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), `walkdown-${prefix}-`))
+  return scratchDir(`walkdown-${prefix}`)
 }
 
 /**

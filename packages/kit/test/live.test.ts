@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import http from 'node:http'
-import os from 'node:os'
 import path from 'node:path'
 import { it } from 'node:test'
+import { scratchDir } from '../src/scratch.ts'
 import { channel, watchSettled } from '../src/live.ts'
 
 const later = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 it('reports a burst of writes once it settles, naming each path, and skips what it ignores', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-live-'))
+  const dir = scratchDir('kit-live')
   fs.mkdirSync(path.join(dir, 'sub'))
   fs.mkdirSync(path.join(dir, 'skip'))
   const bursts: (readonly string[])[] = []
