@@ -85,20 +85,28 @@ export async function publish(argv: string[]): Promise<void> {
 
   const page = await publishedPage({ record, repo, unsealed })
   const key = `${repoName(dir, 'walkdown')}/${page.slug}.html`
+  // With no `--out`, the page goes in a temp folder only for wrangler to read, and nothing
+  // opens it afterwards, so the folder is deleted once the upload ends, however it ended.
+  const outFlag = asString(flags['out'])
   const out =
-    asString(flags['out']) ??
+    outFlag ??
     path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'walkdown-publish-')), `${page.slug}.html`)
-  writePage(out, page.html)
-
-  const url = await r2.send({
-    file: out,
-    key,
-    bucket,
-    type: 'text/html; charset=utf-8',
-    note: (text) => {
-      console.log(formatReport([text]))
-    },
-  })
+  const scratch = outFlag === undefined ? path.dirname(out) : null
+  let url: string
+  try {
+    writePage(out, page.html)
+    url = await r2.send({
+      file: out,
+      key,
+      bucket,
+      type: 'text/html; charset=utf-8',
+      note: (text) => {
+        console.log(formatReport([text]))
+      },
+    })
+  } finally {
+    if (scratch !== null) fs.rmSync(scratch, { recursive: true, force: true })
+  }
   const lines = [
     heading(url, page.password === null ? 'open' : 'sealed'),
     '',

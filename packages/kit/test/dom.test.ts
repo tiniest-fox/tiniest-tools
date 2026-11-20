@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
+import { scratchDir } from '../src/scratch.ts'
 import type { Browser, Page } from 'playwright'
 import { launchChromium } from '../src/browser.ts'
 
@@ -11,7 +11,7 @@ const KIT = path.resolve(import.meta.dirname, '..')
 
 /** dom.ts as a classic script that puts its exports on `window.kitDom`. */
 function domScript(): string {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-dom-'))
+  const out = scratchDir('kit-dom')
   const tsc = path.join(KIT, 'node_modules', '.bin', 'tsc')
   execFileSync(tsc, ['-p', path.join(KIT, 'tsconfig.build.json'), '--outDir', out])
   const js = fs.readFileSync(path.join(out, 'dom.js'), 'utf8')

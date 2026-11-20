@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { describe, it } from 'node:test'
+import { scratchDir } from '../src/scratch.ts'
 import {
   changedFiles,
   diffHunks,
@@ -54,7 +54,7 @@ describe('parseUnified', () => {
 })
 
 describe('diff', () => {
-  const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kit-diff-')))
+  const repo = fs.realpathSync(scratchDir('kit-diff'))
   git(repo, ['init', '-q', '-b', 'main'])
   fs.writeFileSync(path.join(repo, 'a.txt'), 'one\ntwo\n')
   git(repo, ['add', '-A'])
@@ -97,7 +97,7 @@ const numbered = (n: number, edit: (i: number) => string | null = () => null): s
 
 /** A repository with `main` at one commit, and `topic` one commit past it. */
 function topicRepo(): { repo: string; root: string; topic: string } {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-diff-'))
+  const dir = scratchDir('kit-diff')
   run(dir, ['init', '-q', '-b', 'main'])
   run(dir, ['config', 'user.email', 'kit@example.com'])
   run(dir, ['config', 'user.name', 'kit'])

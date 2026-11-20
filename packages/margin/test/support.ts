@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
+import { scratchDir } from '@tiniestfox/kit/scratch'
 import type { Review } from '../src/record/model.ts'
 import type { Gh } from '../src/ref/gh.ts'
 
@@ -23,8 +23,7 @@ export function git(repo: string, args: readonly string[]): string {
   }).trim()
 }
 
-export const tmpDir = (name: string): string =>
-  fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `margin-${name}-`)))
+export const tmpDir = (name: string): string => fs.realpathSync(scratchDir(`margin-${name}`))
 
 /** `n` numbered lines, each ending in a newline. */
 export const lines = (n: number, word: string): string[] =>

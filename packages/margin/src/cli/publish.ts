@@ -71,21 +71,28 @@ export async function publish(argv: string[], cwd: string): Promise<void> {
   const published = publishedOf(review, new Date())
   const html = renderSealedPage(await sealPublished(published), assets)
   const key = `${repoName(repo, 'margin')}/${pr}.html`
+  // With no `--out`, the page goes in a temp folder only for wrangler to read, and nothing
+  // opens it afterwards, so the folder is deleted once the upload ends, however it ended.
+  const outFlag = asString(flags['out'])
   const out =
-    asString(flags['out']) ??
-    path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'margin-publish-')), `${pr}.html`)
-  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true })
-  fs.writeFileSync(out, html)
-
-  const url = await r2.send({
-    file: out,
-    key,
-    bucket,
-    type: 'text/html; charset=utf-8',
-    note: (text) => {
-      console.log(formatReport([text]))
-    },
-  })
+    outFlag ?? path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'margin-publish-')), `${pr}.html`)
+  const scratch = outFlag === undefined ? path.dirname(out) : null
+  let url: string
+  try {
+    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true })
+    fs.writeFileSync(out, html)
+    url = await r2.send({
+      file: out,
+      key,
+      bucket,
+      type: 'text/html; charset=utf-8',
+      note: (text) => {
+        console.log(formatReport([text]))
+      },
+    })
+  } finally {
+    if (scratch !== null) fs.rmSync(scratch, { recursive: true, force: true })
+  }
   const password = published.review.record.head
   console.log(
     formatReport([

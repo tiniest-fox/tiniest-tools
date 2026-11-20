@@ -36,7 +36,7 @@
     "prepack": "pnpm build",
     "prepublishOnly": "pnpm verify && pnpm check:examples",
     "check:examples": "node bin/atelier.ts check example-field-states/v1 && node bin/atelier.ts check example-field-states/v2 && node bin/atelier.ts check example-marketing && node bin/atelier.ts check example-wireframe && node bin/atelier.ts shot example-field-states/v1 && node bin/atelier.ts shot example-field-states/v2 && node bin/atelier.ts shot example-marketing && node bin/atelier.ts shot example-wireframe",
-    "test": "node --test 'test/**/*.test.ts'"
+    "test": "node --test --test-global-setup=node_modules/@tiniestfox/kit/src/scratch-check.ts 'test/**/*.test.ts'"
   },
   "dependencies": {
     "@tailwindcss/vite": "catalog:",

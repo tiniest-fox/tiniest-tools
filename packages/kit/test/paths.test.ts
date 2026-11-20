@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { it } from 'node:test'
+import { scratchDir } from '../src/scratch.ts'
 import { pathToFileURL } from 'node:url'
 import { packageRoot } from '../src/paths.ts'
 
 it('finds the root of the package the caller is in, from any depth under it', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-root-'))
+  const root = scratchDir('kit-root')
   fs.writeFileSync(path.join(root, 'package.json'), '{}')
   const deep = path.join(root, 'dist', 'src', 'lib')
   fs.mkdirSync(deep, { recursive: true })
