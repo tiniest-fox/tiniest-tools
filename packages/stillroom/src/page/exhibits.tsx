@@ -9,7 +9,7 @@ import { DataGrid, n, NoteBar, RowStack, type GoldSource, type OpenedRow } from 
 import type { ExhibitAt } from './route.ts'
 
 /*
- * Exhibits, as the Sheet settled it (`.atelier/2026-10/stillroom-exhibits/2026-10-02-final/`):
+ * Exhibits, as the Sheet settled it:
  * one exhibit at a time as a full-width grid, the take's other exhibits as sheet tabs, its
  * lenses as View chips with exact counts, every column's profile under its heading, and gold
  * as a column of its own. The agent's `files.yaml` note on the open exhibit sits above the

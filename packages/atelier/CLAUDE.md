@@ -6,13 +6,13 @@ working here. This file is what is particular to atelier.
 atelier — a local design harness. `src/` is the CLI and Vite plugin, `app/` is the
 gallery chrome, `templates/` is what gets seeded into a host repo. The workspace root's
 `.atelier/` is scratch space for exploration, the chrome's studies among every other
-package's, and it is **committed** — this repo's own mockups are
-the record of how the chrome was decided, and shipped code cites them by path, so a
-comment saying *settled in `.atelier/…`* points at something everyone has. That is the
-default `init` now writes into a host repo too. What stays out of git is everything in
-there that is not that record: the derived directories, the examples this package seeds,
-and `.atelier/proof/`, which holds throwaway looks at components that already exist — a
-look argues nothing.
+package's. In this repository it is **local-only**: the root `.gitignore` excludes it,
+because the workspace is public and its studies quote work that is not, so no comment
+cites a study by path; it says what the round settled and why, in its own words. A host
+repo keeps the default `init` writes, which commits its studies and keeps out only what is
+not the record: the derived directories, the examples this package seeds, and
+`.atelier/proof/`, which holds throwaway looks at components that already exist — a look
+argues nothing.
 
 The vocabulary is settled and written down once, in `docs/terms.md` — **study → round
 → design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read

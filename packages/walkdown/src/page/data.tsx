@@ -3,8 +3,7 @@ import { MarkdownView, TABLE, TD, TH, TR } from './markdown.tsx'
 
 /*
  * A table read from a data file, as the evidence-text round drew it, with the chart the
- * data-chart round drew into it (`.atelier/2026-10/data-chart/2026-10-01-final/
- * bars-in-cells.tsx`). The head says `DATA`, the file and its note; numbers sit flush right
+ * data-chart round drew into it. The head says `DATA`, the file and its note; numbers sit flush right
  * in tabular mono, their points lined up. A bar chart is a 3px bar under each charted number,
  * every bar on one scale; a line chart is a row under the table, a line per series, each
  * scaled to its own largest value and labelled with it. No axes: the numbers are in the

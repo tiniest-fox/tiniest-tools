@@ -3,8 +3,7 @@ import type { Sealed } from './sealed.ts'
 /*
  * The gate every tool's sealed page opens behind: the tool's lockup, a password field, an
  * offer to remember this machine, Unlock, and one line saying what happened. Settled as
- * *Frontispiece* in `.atelier/2026-09/sealed-gate/2026-09-29-final/`, which is walkdown's
- * theme; atelier's is the same layout in its own config.
+ * *Frontispiece* in the sealed-gate study, in walkdown's theme; atelier's is the same layout in its own config.
  *
  * It opens what `seal.ts` writes and hands the plaintext to the tool, which decides what
  * unlocking means: atelier writes it over the document, walkdown mounts its page on it.

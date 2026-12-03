@@ -17,8 +17,7 @@ import type { Run, ShownText } from '../view/whitespace.ts'
 import { layoutMap } from './map.ts'
 
 /*
- * A figure drawn small, from its own numbers, as the thumbnails round settled it
- * (`.atelier/2026-09/thumbnails/2026-09-26-final/lettered-v2.tsx`): a flow's real steps,
+ * A figure drawn small, from its own numbers, as the thumbnails round settled it: a flow's real steps,
  * hops, loops and spans; a table's headings and every cell's length; a before-after's two
  * texts; code as a bar per file. Shift, excerpt and image, which the round never drew, are
  * drawn from their own content too: panes as a before-after's, and an image shrunk. A

@@ -11,8 +11,7 @@ import type { OpenPage } from './row.tsx'
 import { Chevron, ClaimRow, Shown, useLeaf } from './row.tsx'
 
 /*
- * A fan: one value and everything that reads it, as the fan round picked it
- * (`.atelier/2026-09/fan-out/2026-09-25-final/pinned-fan.tsx`). The flow's start is
+ * A fan: one value and everything that reads it, as the fan round picked it. The flow's start is
  * boxed on the left and pinned while its readers scroll past; each reader is the page's
  * own claim row in a hairline box, 8px apart, off one stem. The readers are unnumbered
  * and in the order written. A `breaking` reader is one the value damages, and the edge

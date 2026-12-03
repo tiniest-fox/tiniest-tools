@@ -6,8 +6,7 @@ import { MarkdownView } from './markdown.tsx'
 import { Rich } from './rich.tsx'
 
 /*
- * A comparison, as the comparison-figure round settled it (`.atelier/2026-10/
- * comparison-figure/2026-10-02-final/mirror-spine-v2.tsx`): the aspect names in a column on
+ * A comparison, as the comparison-figure round settled it: the aspect names in a column on
  * `raised`, and two value columns split by one line down the middle, the left side
  * right-aligned against it and the right side left-aligned, so the two answers to an aspect
  * meet at the line. The line is each left cell's right edge, and every cell is padded

@@ -34,8 +34,7 @@ import { ClaimRow } from './row.tsx'
 import { coloured } from './syntax.tsx'
 
 /*
- * The guide, as five rounds settled it (`.atelier/2026-10/change-guide-*`, the last picks
- * in `change-guide-header`, `change-guide-page-row` and `change-guide-whole-file`): under
+ * The guide, as five change-guide rounds settled it: under
  * the top page's flow, the claims about the whole change, then two tabs. The first holds the
  * concepts, each a numbered header that sticks over its claims and a directory tree of its
  * files; the second lists every claim by kind. The tree, its rows and the frames they open

@@ -10,8 +10,7 @@ import { Rich } from './rich.tsx'
 import { TableGrid } from './typed.tsx'
 
 /*
- * A flow's lenses and payloads, as the lens-scroll round picked them (`.atelier/2026-09/
- * lens-scroll/2026-09-28-final/keep-scrolling-v3.tsx`). A lens is picked from a strip of
+ * A flow's lenses and payloads, as the lens-scroll round picked them. A lens is picked from a strip of
  * buttons pinned over the flow. Its steps and hops stay in ink on the map and the rest
  * fade; in the column the steps it leaves out are not drawn at all. Its payload is read by
  * scrolling: `START` and the input head the column, each lit step's stage sits under its

@@ -5,7 +5,7 @@ import { Chevron } from './row.tsx'
 
 /*
  * A label step: words rather than a claim, set in mono as the fan round drew a fan's
- * start (`.atelier/2026-09/fan-out/2026-09-25-final/pinned-fan.tsx`), with the line it is
+ * start, with the line it is
  * from under it. It has no number, no address and no evidence. One that names a claim
  * is a button that opens that claim's page, with the claim's id and a chevron.
  */

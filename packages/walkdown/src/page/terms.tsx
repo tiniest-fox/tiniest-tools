@@ -9,7 +9,7 @@ import { placed, touch, useCard } from './card.tsx'
 
 /*
  * The record's terms, marked where the page draws prose, as the orientation round settled
- * them (`.atelier/2026-09/orientation/2026-09-28-final/shared.tsx`): a faint dotted
+ * them: a faint dotted
  * underline on every occurrence, not the first alone. Hover shows the term's card; on a
  * phone, where nothing hovers, a tap does. The card's `Glossary` link, or a click on the
  * term at desk, goes to its entry on the glossary page.

@@ -10,7 +10,7 @@ import { Fragment } from 'react'
  *
  * `pinned` holds the number and sign still while only the text scrolls, and holds whatever
  * a row carries `under` it at the box's left, as the PR review study needed for a comment
- * under a line (`.atelier/2026-10/pr-review-page/2026-10-22-final/shared.tsx`). Without it
+ * under a line. Without it
  * the whole row scrolls, as walkdown's do.
  *
  * Each line carries `data-line` with its place and a gap `data-gap`, so the annotated
@@ -23,8 +23,7 @@ import { Fragment } from 'react'
  *
  * `fillGaps` carries a run of added or removed lines across a gap opened inside it: the gap
  * takes the run's tint, with a dotted line down the gutter where the numbers would be, so the
- * run still reads as one, as the PR review study's gap round chose
- * (`.atelier/2026-10/pr-review-page/2026-10-22-final/gap-fill.tsx`). A gap anywhere else stays
+ * run still reads as one, as the PR review study's gap round chose. A gap anywhere else stays
  * blank. Without it every gap is blank, as walkdown's are.
  */
 

@@ -3,9 +3,9 @@ import { it } from 'node:test'
 import { portOf, takeUrl } from '../src/experiment/place.ts'
 
 it('gives each experiment a port of its own that is the same every time', () => {
-  assert.equal(portOf('kit-candidates'), portOf('kit-candidates'))
-  assert.notEqual(portOf('kit-candidates'), portOf('mite'))
-  for (const name of ['a', 'mite', 'kit-candidates']) {
+  assert.equal(portOf('bird-counts'), portOf('bird-counts'))
+  assert.notEqual(portOf('bird-counts'), portOf('mite'))
+  for (const name of ['a', 'mite', 'bird-counts']) {
     assert.ok(portOf(name) >= 4870 && portOf(name) < 5870)
   }
   assert.equal(

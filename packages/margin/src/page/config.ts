@@ -3,8 +3,7 @@ import { toolFavicon } from '@tiniestfox/kit/ui/favicon'
 
 /*
  * margin in the shared design language: white ground, iris, Literata — stillroom's accent and
- * serif, which the PR review round chose for this page
- * (`.atelier/2026-10/pr-review-page/2026-10-22-final/group-rail-v2.tsx`). Everything the kit
+ * serif, which the PR review round chose for this page. Everything the kit
  * derives from them reaches the page as `--tf-*` through `tokens.css`, and `page.css` reads
  * them. No additions: the page draws nothing the shared palette lacks. Only light was looked
  * at; dark is the kit's derivation, unseen.
@@ -17,7 +16,8 @@ export const MARGIN: ToolConfig = {
 
 /**
  * margin's favicon: a page with its corner folded and a note tab sticking out past its right
- * edge. The mark chosen in `.atelier/2026-11/tool-favicons/2026-11-12-final/desk-objects.tsx`, at its saved values, in the kit's two tones of iris. Not
+ * edge. The mark chosen in the tool-favicons study, at its saved values, in the kit's two
+ * tones of iris. Not
  * the gate's lockup (`mark.ts`), which is drawn in the page's own colours.
  */
 export const FAVICON = toolFavicon(

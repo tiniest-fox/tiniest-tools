@@ -1,7 +1,7 @@
 // # A change, as a document
 //
-// A file's change as a document: the working text against a base, as the diff round chose
-// (`.atelier/2026-10/doc-view/2026-10-22-final/diff-v4.tsx`). Only what changed is drawn, in
+// A file's change as a document: the working text against a base, as the diff round chose.
+// Only what changed is drawn, in
 // file order, each under its region heading and its section heading with the prose under
 // both.
 //

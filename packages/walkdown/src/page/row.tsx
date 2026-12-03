@@ -10,8 +10,7 @@ import { Thumb } from './thumb.tsx'
 
 /*
  * The claim row: one component wherever a claim is drawn, on a page, as a Rail step, as a
- * fan's reader and in Split's reading column, as the claim-row round settled it
- * (`.atelier/2026-09/claim-row/2026-09-26-final/lead-and-strip.tsx`). Each place keeps its
+ * fan's reader and in Split's reading column, as the claim-row round settled it. Each place keeps its
  * own frame; the row inside it is the same. Where the claim runs, over the full width, then
  * a quiet address, a semibold title, its line and its evidence, then the page's figures
  * drawn small, then a chevron. A typed row sits on its kind's tint, with the kind's icon

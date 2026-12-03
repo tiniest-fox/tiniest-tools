@@ -8,8 +8,14 @@ import { DESK } from '../src/audit/audit.ts'
 import { launch } from '../src/audit/launch.ts'
 import { buildPage } from '../src/cli/build.ts'
 import { hunksOf } from '../src/git/hunks.ts'
-import { PKG_ROOT } from '../src/lib/paths.ts'
-import { FIXTURE_INVENTED, fixtureRepo, minimalRecord, tmpDir, writeRecord } from './support.ts'
+import {
+  FIXTURE_INVENTED,
+  fixtureHistory,
+  fixtureRepo,
+  minimalRecord,
+  tmpDir,
+  writeRecord,
+} from './support.ts'
 
 const browser = await launch().catch(() => null)
 const skip = browser === null ? 'no browser launches: npx playwright install chromium' : false
@@ -49,7 +55,7 @@ const hash = (tab: Tab): string => new URL(tab.url()).hash
 describe('the glossary, on the built page', { skip }, () => {
   let url = ''
   before(() => {
-    url = built(FIXTURE_INVENTED, PKG_ROOT)
+    url = built(FIXTURE_INVENTED, fixtureHistory())
   })
 
   it('marks every occurrence in prose, and none in code, stations or hop labels', async () => {

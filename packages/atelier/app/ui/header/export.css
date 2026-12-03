@@ -3,8 +3,8 @@
  *
  * Its own file for the reason `menu.css` is: the menu is anchored to the cell's
  * slot, and a component owns its styles. Everything pulls from chrome.css
- * tokens; nothing here chooses a colour of its own. The rules are the round's
- * (`.atelier/2026-09/export-control/2026-09-11-final/_export.css`), renamed.
+ * tokens; nothing here chooses a colour of its own. The rules are the design
+ * round's, renamed.
  */
 
 /*

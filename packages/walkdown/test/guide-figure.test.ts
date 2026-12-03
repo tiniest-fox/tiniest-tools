@@ -16,6 +16,7 @@ import type { LooseClaim, LooseRecord } from './support.ts'
 import {
   FIXTURE_GUIDE,
   FIXTURE_GUIDE_SNAPSHOT,
+  fixtureHistory,
   fixtureRepo,
   minimalRecord,
   tmpDir,
@@ -29,7 +30,7 @@ import {
  * here against the fixture repository, whose second commit adds, changes and deletes a file.
  */
 
-const REPO = path.resolve(PKG_ROOT, '..', '..')
+const REPO = fixtureHistory()
 
 /** A record checked as `check --repo` checks it, and its view with the commit's code read. */
 function readWith(folder: string, repo: string): { view: View; problems: string[] } {

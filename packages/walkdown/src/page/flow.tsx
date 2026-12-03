@@ -32,8 +32,7 @@ import { useWidth } from '@tiniestfox/kit/ui/annotated'
 import { StationLines, StepCodeBlocks } from './code.tsx'
 
 /*
- * A flow block, as the flow round picked it (`.atelier/2026-09/flow/2026-09-25-final/
- * split-v5.tsx`). A flow that runs in a straight line is drawn as **Rail**: its steps as
+ * A flow block, as the flow round picked it. A flow that runs in a straight line is drawn as **Rail**: its steps as
  * numbered rows on a rule. Anything with a fork, a join or a loop is drawn as **Split**: a
  * map of stations pinned beside the steps, which follows the step being read. A start
  * with a hop to every other step and nothing further is drawn as a **Fan** (`fan.tsx`).
@@ -47,8 +46,7 @@ import { StationLines, StepCodeBlocks } from './code.tsx'
  * Every shape reads a lens as the lens-scroll round settled it (`lens.tsx`): the lens
  * strip pinned over the flow, the steps it leaves out absent from the column and faded on
  * the map, and its payload read by scrolling, each stage under its step's row. A payload
- * that goes round a loop reads on as one list, as the second-run round picked it
- * (`.atelier/2026-09/second-run/2026-10-01-final/longer-flow-v6.tsx`): a step it reaches
+ * that goes round a loop reads on as one list, as the second-run round picked it: a step it reaches
  * again is a back-line with its stage and the lens's note, and the map lights only the run
  * being read. No pass is named anywhere: passes are internal, for the map's lighting and
  * the coral loop hop.

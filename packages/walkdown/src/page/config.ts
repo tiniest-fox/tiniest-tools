@@ -21,8 +21,7 @@ export const WALKDOWN: ToolConfig = {
     sheet: { light: '#0a0a0b', dark: '#0a0a0b' },
     'on-sheet': { light: '#fafafa', dark: '#fafafa' },
     /*
-     * A chart's series, first then second, from the data-chart round
-     * (`.atelier/2026-10/data-chart/2026-10-01-final/`): a categorical pair, each clearing 3:1
+     * A chart's series, first then second, from the data-chart round: a categorical pair, each clearing 3:1
      * on white as a mark, so a series is never ink, muted or coral, which already mean
      * something on the page. Dark is each hue's 400; nobody has looked at it.
      */
@@ -33,7 +32,7 @@ export const WALKDOWN: ToolConfig = {
 
 /**
  * walkdown's favicon: a staircase going down left to right, with a ball above its top step.
- * The mark chosen in `.atelier/2026-11/tool-favicons/2026-11-12-final/desk-objects.tsx`, at its saved values, in the kit's two tones of coral.
+ * The mark chosen in the tool-favicons round, at its saved values, in the kit's two tones of coral.
  */
 export const FAVICON = toolFavicon(
   WALKDOWN,

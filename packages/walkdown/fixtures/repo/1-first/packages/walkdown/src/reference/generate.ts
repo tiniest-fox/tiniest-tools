@@ -1,0 +1,108 @@
+import { z } from 'zod'
+import { Walkdown } from '../record/schema.ts'
+
+/*
+ * The component reference, generated from the schema's field descriptions so it cannot
+ * drift from what `check` accepts. Every object the schema gives a title becomes a
+ * section; a field whose type is one of those links to it. The walk is over zod's own
+ * definition graph rather than a JSON Schema export, because the export names nothing.
+ */
+
+interface Section {
+  readonly title: string
+  readonly description: string
+  readonly schema: z.ZodObject
+}
+
+const slug = (title: string): string =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9 -]/g, '')
+    .replace(/ /g, '-')
+
+export function reference(): string {
+  const sections: Section[] = []
+  const queued = new Set<z.ZodObject>()
+
+  const enqueue = (schema: z.ZodObject): string => {
+    const meta = schema.meta()
+    const title = meta?.title ?? 'object'
+    if (!queued.has(schema)) {
+      queued.add(schema)
+      sections.push({ title, description: meta?.description ?? '', schema })
+    }
+    return `[${title}](#${slug(title)})`
+  }
+
+  // `z.core.$ZodType` because a wrapper's `innerType` and an array's `element` are typed
+  // as the core class; the `instanceof` checks narrow to the classic one either way.
+  const typeOf = (schema: z.core.$ZodType): string => {
+    if (schema instanceof z.ZodOptional) return typeOf(schema.def.innerType)
+    if (schema instanceof z.ZodString) return 'text'
+    if (schema instanceof z.ZodNumber) return 'number'
+    if (schema instanceof z.ZodBoolean) return '`true` or `false`'
+    if (schema instanceof z.ZodLiteral) return oneOf(schema.def.values.map(String))
+    if (schema instanceof z.ZodEnum) return oneOf(Object.keys(schema.def.entries))
+    if (schema instanceof z.ZodArray) return `list of ${typeOf(schema.def.element)}`
+    if (schema instanceof z.ZodTuple) return `[${schema.def.items.map(typeOf).join(', ')}]`
+    if (schema instanceof z.ZodRecord)
+      return `map of ${typeOf(schema.def.keyType)} to ${typeOf(schema.def.valueType)}`
+    if (schema instanceof z.ZodObject) return enqueue(schema)
+    if (schema instanceof z.ZodUnion) return `one of ${schema.def.options.map(typeOf).join(', ')}`
+    // Every type the schema uses is named above; this is what a new one reads as until it is.
+    return 'value'
+  }
+
+  const rows = (schema: z.ZodObject): string[] => {
+    // `shape` is loosely typed; naming the value type is what lets `instanceof` narrow it.
+    const fields: Record<string, z.core.$ZodType> = schema.shape
+    return Object.entries(fields).map(([name, field]) => {
+      const optional = field instanceof z.ZodOptional
+      // `.optional()` wraps the field, and the description sits on whichever of the two
+      // was described.
+      const own = describedOn(field)
+      const description = own !== '' ? own : optional ? describedOn(field.def.innerType) : ''
+      return `| \`${name}\` | ${typeOf(field)}${optional ? ' *(optional)*' : ''} | ${description.replace(/\|/g, '\\|')} |`
+    })
+  }
+
+  enqueue(Walkdown)
+  const out: string[] = [
+    '# The walkdown record',
+    '',
+    'Every field, from the schema. A field marked *(optional)* may be left out.',
+    '',
+  ]
+  // `sections` grows while it is walked: a section's rows enqueue the objects they name.
+  for (let i = 0; i < sections.length; i++) {
+    const section = sections[i]
+    if (section === undefined) break
+    out.push(
+      `## ${section.title}`,
+      '',
+      section.description,
+      '',
+      '| field | type | description |',
+      '|---|---|---|',
+      ...rows(section.schema),
+      '',
+    )
+  }
+  return out.join('\n')
+}
+
+// `a`, `b` or `c` — never `a | b`, which a Markdown table reads as a column break.
+const oneOf = (values: readonly string[]): string => {
+  const ticked = values.map((v) => `\`${v}\``)
+  return ticked.length <= 1
+    ? ticked.join('')
+    : `${ticked.slice(0, -1).join(', ')} or ${ticked.at(-1) ?? ''}`
+}
+
+const describedOn = (schema: z.core.$ZodType): string =>
+  z.globalRegistry.get(schema)?.description ?? ''
+
+/** The same schema as JSON Schema, for a tool that wants one. */
+export function jsonSchema(): string {
+  return JSON.stringify(z.toJSONSchema(Walkdown, { io: 'input' }), null, 2)
+}

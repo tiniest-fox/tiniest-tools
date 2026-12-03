@@ -1,8 +1,7 @@
 # DESIGN.md
 
 The style guide the renderer is built against. It holds the principles and starting tokens
-settled in the visual-language round
-(`.atelier/2026-09/visual-language/2026-09-24-final/hairline-sheet.tsx`) and encoded in
+settled in the visual-language round and encoded in
 `src/page/theme.css`. It does not specify any component: each one is dialled in by a later
 round, and this file grows as they are.
 
@@ -128,8 +127,7 @@ text.
 
 ## Claim kinds
 
-Settled in the typed-claims round
-(`.atelier/2026-09/typed-claims/2026-09-25-final/tinted-row.tsx`).
+Settled in the typed-claims round.
 
 | kind | icon | hue | light | dark | tint | hover and open |
 |---|---|---|---|---|---|---|
@@ -225,16 +223,14 @@ beyond `raised`. The strip was drawn at build; the block was settled in a design
 
 - **The strip** over the title, mono `text-tag` in muted on the address's `border-b`
   hairline, carries the address alone, which on the top page is the record's slug.
-- **The facts row** heads the block, settled in the header-anchor round
-  (`.atelier/2026-10/header-anchor/2026-10-01-final/title-block-row.tsx`): ruled cells of
+- **The facts row** heads the block, settled in the header-anchor round: ruled cells of
   equal width, each a muted mono label over its value in mono ink — `Kind` (`diff` or
   `snapshot`), `Change`, `Commits` (`base..head`) or a snapshot's `Commit`, and `Pull
-  requests`, each as its number (`#5043`). A cell with nothing in it is left out. Each
+  requests`, each as its number (`#42`). A cell with nothing in it is left out. Each
   commit is its first seven characters, its full SHA in the tooltip; commits and pull
   requests are ink links with a `rule-strong` underline, a commit only where a pull
   request is on GitHub.
-- **The block** under the line, `mt-6`, across the measure, settled in the header round
-  (`.atelier/2026-09/top-header/2026-09-28-final/why-leads.tsx`). Three boxes, each an
+- **The block** under the line, `mt-6`, across the measure, settled in the header round. Three boxes, each an
   inward 1px `rule` hairline with its label (`Why`, `Before`, `After`) in muted
   `text-label` over its text, 6px between. `Why` comes first, alone and full width, on
   `ground` at `text-lead`, `px-4 py-4`: a reader arriving from the pull request wants the
@@ -251,8 +247,7 @@ address opens the page its row is on): it takes the hover's ground, and a 2px in
 inside its left edge, and the page scrolls it to the middle of the window. A leaf that is
 an atlas entry has no row: a link that lands on it picks its card in the atlas instead. It is one component (`ClaimRow`, `src/page/row.tsx`) wherever a
 claim is drawn: a page's rows, Rail's steps, a fan's readers and Split's column. Each place
-keeps its own frame around it; map stations are not rows. Settled in the claim-row round
-(`.atelier/2026-09/claim-row/2026-09-26-final/lead-and-strip.tsx`). The chevron is the
+keeps its own frame around it; map stations are not rows. Settled in the claim-row round. The chevron is the
 only open affordance, in every place: right for a page, down for a leaf, none for a
 leaf with nothing to show.
 
@@ -267,8 +262,7 @@ the line and before the evidence, as a 390px phone draws it, and so does a fan's
 a narrow column. `read` prints the desk's preview, `preview: flow · table · +2`.
 
 **A thumbnail** (`src/page/thumb.tsx`) is a 1px `rule` box on `ground`, drawn from the
-figure's own numbers, as the thumbnails round settled it
-(`.atelier/2026-09/thumbnails/2026-09-26-final/lettered-v2.tsx`). A part carries up to six
+figure's own numbers, as the thumbnails round settled it. A part carries up to six
 letters in 7px mono, ink or muted, wherever its box holds them, and none where it does not.
 
 - **Flow:** its real steps, hops, forks, loops and spans, compact and centred, ranks at
@@ -323,7 +317,7 @@ evidence. It opens nothing unless it names a claim; then it is a button with the
 id in muted `text-tag` under it and a chevron, and takes `raised` under the pointer as a
 plain row does. The view model works
 out the order, the ranks and the loops, so `read` prints the same numbers. Settled in the
-flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and built in
+flow round and built in
 `src/page/flow.tsx`, with the map's geometry in `src/page/map.ts`, both on the kit's flow
 base (`@tiniestfox/kit/flow/layout` and `@tiniestfox/kit/ui/flow`).
 
@@ -373,8 +367,7 @@ instead, with no number. It keeps to the measure.
   it.
 
 **A span** is a scope some steps run inside, such as a transaction: a 1px solid `ink` box
-around the steps it holds, with no fill. Settled in the spans round
-(`.atelier/2026-09/flow-spans/2026-09-26-final/frame.tsx`) and built in
+around the steps it holds, with no fill. Settled in the spans round and built in
 `src/page/span.tsx`, with the map's boxes laid out by the kit's flow base. It holds a run
 of whole ranks, so a box never encloses a step it does not hold; `check` refuses a span with a gap,
 one holding one side of a fork, and two spans that partly overlap.
@@ -399,8 +392,7 @@ one holding one side of a fork, and two spans that partly overlap.
 - **A fan with spans** draws as Split; a fan draws no span.
 
 **Fan** draws a flow whose start has a hop to every other step, with no other hop and no
-hop labelled: one value and everything that reads it. Settled in the fan round
-(`.atelier/2026-09/fan-out/2026-09-25-final/pinned-fan.tsx`) and built in
+hop labelled: one value and everything that reads it. Settled in the fan round and built in
 `src/page/fan.tsx`. It keeps to the measure and has no `FLOW ·` label.
 
 - **The start** is boxed in a 224px column (`w-56`, `border-rule`), a label step as above
@@ -427,10 +419,8 @@ hop labelled: one value and everything that reads it. Settled in the fan round
 
 ### Lenses and payloads
 
-Lenses settled in the flow-paths round
-(`.atelier/2026-09/flow-paths/2026-09-26-final/payload-panel-v3.tsx`, where they are still
-called paths), and how a lens is read in the lens-scroll round
-(`.atelier/2026-09/lens-scroll/2026-09-28-final/keep-scrolling-v3.tsx`). Built in
+Lenses settled in the flow-paths round, where they are still called paths, and how a
+lens is read in the lens-scroll round. Built in
 `src/page/lens.tsx`, placed by each shape in `flow.tsx` and `fan.tsx`. Every shape takes
 them: Rail, Split and Fan, on a desk and on a phone. There is no side sheet and no `{ }`
 mark: a payload is read by scrolling the column.
@@ -495,7 +485,7 @@ mark: a payload is read by scrolling the column.
 ## Walkthrough
 
 A walkthrough is a decision drawn one step at a time, as the decision-figure round picked
-it (`.atelier/2026-09/decision-figure/2026-09-30-final/one-step-v2.tsx`), built in
+it, built in
 `src/page/walk.tsx`, its table in `src/page/typed.tsx`. It is a figure of its own across
 `max-w-wide`, in a `rule-strong` frame.
 
@@ -538,8 +528,7 @@ it (`.atelier/2026-09/decision-figure/2026-09-30-final/one-step-v2.tsx`), built 
 
 ## The outline
 
-Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final/claim-tree.tsx`)
-and built in `src/page/page.tsx`. A claim opens by replacing the page in the column beside
+Settled in the orientation round and built in `src/page/page.tsx`. A claim opens by replacing the page in the column beside
 the outline. There are no drawers and no spines.
 
 - **The outline** is the record's claim tree, holding only the claims with a page of
@@ -552,7 +541,7 @@ the outline. There are no drawers and no spines.
 - **A short record stands no outline.** With ten claim pages or fewer under the top page
   (`FEW_PAGES`, `src/view/model.ts`), the top page's rows already list them, so there is
   no column: the page starts at the window's edge, padded `sm:px-10`, and `INDEX` stays in
-  the header strip or trail at desk width as on a phone. #4864's eight pages under three
+  the header strip or trail at desk width as on a phone. Eight pages under three
   sections draw none; #78's nineteen, three levels deep, do. `read` heads
   such a tree `OUTLINE  ·  in the INDEX menu only`.
 - **The lit claim** is the page being read: a 2px ink bar at its left, `raised`, and a
@@ -598,8 +587,7 @@ the outline. There are no drawers and no spines.
 
 ## Terms
 
-Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final/shared.tsx`,
-`claim-tree.tsx`) and built in `src/page/terms.tsx` and `src/page/auto.tsx`.
+Settled in the orientation round and built in `src/page/terms.tsx` and `src/page/auto.tsx`.
 
 - **The mark.** Every occurrence of a term in the page's prose, not the first alone, takes
   a dotted underline in `rule-strong`, 4px under the text. Prose is titles, lines,
@@ -631,8 +619,7 @@ Settled in the orientation round (`.atelier/2026-09/orientation/2026-09-28-final
 
 ## Links
 
-Settled in the link-callout round
-(`.atelier/2026-10/link-callout/2026-10-02-final/boxed-v5.tsx`) and built in
+Settled in the link-callout round and built in
 `src/page/link.tsx`.
 
 - **Boxed:** a reference to a claim, a pull request (the header's, and any prose link to a
@@ -673,8 +660,7 @@ pointing.
   and the characters one side has and the other lacks are tinted as diff lines are:
   `removed-bg`/`removed` on Before, `added-bg`/`added` on After. The mark is computed, never
   the author's, so the "nothing highlighted" rule holds for every other `before-after`.
-- **`shift`** (`src/page/shift.tsx`, from the shift round,
-  `.atelier/2026-09/shift/2026-09-25-final/ground-and-raised.tsx`) is two cells 4px apart
+- **`shift`** (`src/page/shift.tsx`, from the shift round) is two cells 4px apart
   with no frame round the pair. Before sits on the ground inside a 1px `rule` hairline;
   After sits on `shift-tint` with no edge. Each holds a mono `text-label` label, `BEFORE` or
   `AFTER`, in `text-muted`, then the author's markdown in `text-body` ink through
@@ -689,8 +675,7 @@ pointing.
   markdown cells in `text-small` on hairline rules, and an optional muted caption. A
   markdown table in a body draws the same way, full width. A table whose headings are all
   empty draws no heading row. Code in a heading keeps its own case.
-- **`compare`** (`src/page/compare.tsx`, from the comparison-figure round,
-  `.atelier/2026-10/comparison-figure/2026-10-02-final/mirror-spine-v2.tsx`) is the aspect
+- **`compare`** (`src/page/compare.tsx`, from the comparison-figure round) is the aspect
   names in a 12rem `raised` column in `text-small` ink (7rem under `@2xl`), then two value
   columns split by one `rule-strong` line that runs unbroken from the header to the last row
   that differs: the left option right-aligned against it, the right left-aligned. The header
@@ -703,8 +688,7 @@ pointing.
   and each named, with no explanations, or one at a time. Under the figure, mono labels
   lead a line each: `SET ASIDE BECAUSE` in `removed` while one set-aside option faces the
   chosen, `COST` in `tradeoff`. Only the desk was drawn; no round has settled the phone.
-- **`atlas`** (`src/page/atlas.tsx`, from the entries-figure round,
-  `.atelier/2026-10/entries-figure/2026-10-08-final/rail-and-card.tsx`) is some of the
+- **`atlas`** (`src/page/atlas.tsx`, from the entries-figure round) is some of the
   claim's supporting claims as entries, inside the measure: a 12rem rail of their names
   beside one card for the entry picked, in one `rule-strong` frame with a `rule` between.
   Over the frame, in mono `text-label` capitals, `ATLAS` in ink, then `· n entries` and
@@ -731,8 +715,7 @@ pointing.
   new line. With `whitespace: shown` it wraps at the box's edge instead.
 - **`image`** is the picture on a hairline border with an optional muted caption. `build`
   embeds its file, so the page stays one file.
-- **`gallery`** (`src/page/gallery.tsx`, from the gallery round,
-  `.atelier/2026-09/gallery/2026-09-28-final/named-groups.tsx`) is the author's named
+- **`gallery`** (`src/page/gallery.tsx`, from the gallery round) is the author's named
   groups, 24px apart, inside the measure. A group's heading is its name in mono
   `text-label` capitals in ink, its count (`3 shots`) right in muted `text-tag`, and its
   optional caption under them in muted `text-small` markdown, all over a `rule-strong`
@@ -741,7 +724,7 @@ pointing.
   picture on a 1px `rule` border; it has no caption on the page. The picture is a button
   with `cursor-zoom-in`, and a 24px ground square on a `rule` hairline in its top-right
   corner holds a 14px `maximize-2` in muted, ink on hover. `build` embeds every shot.
-- **A gallery's full-screen view** (`sheet-pager-zoom.tsx` in the same round) is one shot
+- **A gallery's full-screen view**, from the same round, is one shot
   on `sheet`, whatever the scheme, with everything on it in `on-sheet`. Its bar, `px-4
   py-2.5`, holds the group and label (`SCROLLING · HOME · 1440`) in mono `text-label`
   capitals at 75% and `n / m` within the shot's group in `text-tag` at 60%; at its right a
@@ -764,8 +747,8 @@ pointing.
 
 ## The guide
 
-Settled over the change-guide rounds (`.atelier/2026-10/change-guide-*`); the last picks
-are `change-guide-header`, `change-guide-page-row` and `change-guide-whole-file`.
+Settled over the change-guide rounds; the last picks are the header, the page row and the
+whole file.
 
 - **Where:** at the foot of the top page, under the body and so under the flow, at the
   page's full width. Today's header stands over it unchanged.
@@ -806,8 +789,7 @@ are `change-guide-header`, `change-guide-page-row` and `change-guide-whole-file`
 
 ## Code
 
-Settled in the code-forms round (`.atelier/2026-09/code-forms/2026-09-27-final/
-in-the-box.tsx`) and built in `src/page/code.tsx`. Code sits inside what it belongs to: a
+Settled in the code-forms round and built in `src/page/code.tsx`. Code sits inside what it belongs to: a
 snippet in a body, a step's code under its row, and its key lines in its station. Every
 line comes from git by hunk id or source reference, and slice; a record never holds
 code text.
@@ -818,7 +800,7 @@ code text.
   switch sits at the right, the showing word ink and underlined, `diff` followed by
   `+n −m` in the diff's inks.
 - **A source block** is a code block with the change taken out, settled in the
-  source-block round (`.atelier/2026-10/source-block/2026-10-01-final/quiet-twin.tsx`):
+  source-block round:
   the same box and numbers, no tint, no `code | diff` switch, and `@ <short sha>` in the
   head where the switch would sit. A whole file is drawn uncut under its path alone.
 - **Its lines** are `text-code` mono on 20px rows: the new file's number right-aligned in
@@ -843,8 +825,7 @@ code text.
   context line takes the new side's runs and a removed line the old side's. A file shiki
   has no grammar for, and a page built before syntax colour, draw in ink. A station's key
   lines, a fence in the record's markdown and payloads are not coloured.
-- **An annotated snippet** is the bracket form (`.atelier/2026-09/annotated-code/
-  2026-09-28-final/bracket-pin.tsx`). The code, 560px, scrolls with the page; the
+- **An annotated snippet** is the bracket form, from the annotated-code round. The code, 560px, scrolls with the page; the
   annotations' claim rows sit in a column 24px to its right, 8px apart at least, each with
   its title's first line level with the first line of its range. Where a row would sit over
   the one above, the code opens a blank gap before that line, so no row drifts from its
@@ -856,10 +837,9 @@ code text.
   60% and draws its connector in ink at 1.5px, until the pointer leaves the row or the page
   scrolls; a pointer resting while rows scroll under it lights nothing. Rows have no range
   tag and no left edge. In a column under 904px the whole of it, code, gutter and rows, is
-  drawn at 904px and scaled down as one piece to fit, down to 0.75
-  (`.atelier/2026-10/annotated-narrow/2026-10-21-final/scaled-to-column.tsx`); the outline
-  standing only from `xl` keeps a desk window's column wide enough to draw it at full size
-  (`.atelier/2026-10/outline-breakpoint/2026-10-21-final/at-xl.tsx`). Narrower than 678px
+  drawn at 904px and scaled down as one piece to fit, down to 0.75, as the annotated-narrow round settled it; the outline standing only from
+  `xl`, as the outline-breakpoint round settled it, keeps a desk window's column wide
+  enough to draw it at full size. Narrower than 678px
   the rows stack under the code, each on a 2px `rule`
   left edge under a muted `Ln–m` tag, which a tap lights its lines by (dimming the others to
   40%, the edge turning ink); a tap on the row opens it.
@@ -883,8 +863,7 @@ folded hunks drawn as rows that open.
 
 ## The check strip
 
-Settled in the check-banner round
-(`.atelier/2026-10/check-banner/2026-10-08-final/check-strip.tsx`). It is what
+Settled in the check-banner round. It is what
 `walkdown serve` draws while the record fails `check`, or passes it with warnings; a built
 page never has one.
 
@@ -913,8 +892,7 @@ page never has one.
 
 ## The index
 
-Settled in the index round
-(`.atelier/2026-10/walkdown-index/2026-10-08-final/ledger.tsx`). It is what `walkdown serve`
+Settled in the index round. It is what `walkdown serve`
 draws over a folder of records: a table of contents, so a whole folder fits on a screen
 and a record is found by name. A record's `line` is not shown, and neither is its change
 kind.
@@ -954,7 +932,7 @@ kind.
   tabs row is too narrow and they wrap under the tabs. A concept's header and a forked
   flow's map both stick, and were drawn only where the flow ends before the first concept.
 - **Code.** Split draws a step's lines twice, in the station and in the column; the
-  person picked it anyway, and reading the rewritten #5043 will show whether it grates.
+  person picked it anyway, and reading a long rewritten record will show whether it grates.
   The bracket form's code taller than the window, and a range that starts on or above one already
   placed (its row drifts, its line sloping inside the bracket), were built with no round
   drawing them. A hunk that is wholly new
@@ -1003,7 +981,7 @@ kind.
   in light only. Shift, excerpt and image thumbnails were built from their content with
   no round, and the lead's `@md` breakpoint was chosen in the build; both want a look.
 - **Lenses and payloads.** The lens-scroll round drew only Split at 1280 and 390, on
-  #5043's two-pass loop. Rail and a fan under a lens, with their stages under the rows
+  one record's two-pass loop. Rail and a fan under a lens, with their stages under the rows
   and their input and outcome over and under the figure, were built with no round
   drawing them. So were a flow with a payload and no lens strip, 768px, pass 3 and a
   looped lens that also ends, a pinned map taller than a short window, and the phone's

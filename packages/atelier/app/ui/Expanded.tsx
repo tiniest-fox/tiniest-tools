@@ -5,7 +5,7 @@ import './expanded.css'
 
 /**
  * How long the bar stays after the pointer stops. Settled, with everything else
- * about it, in `.atelier/2026-10/expand-view/` — v1, Bare Until Asked.
+ * about it, in the design round that chose Bare Until Asked.
  */
 const LINGER = 1800
 

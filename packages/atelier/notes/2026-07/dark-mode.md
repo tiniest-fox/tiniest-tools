@@ -4,9 +4,6 @@
 `prefers-color-scheme` cannot be emulated from page JavaScript, so a chrome-level toggle
 could never have shown a design what a real dark environment does.
 
-The worked example is `.atelier/2026-07/manifest-check/2026-08-02-v6`, force-added for this
-reason.
-
 25. **The theme toggle is gone. Dark is a knob a design declares, or it is nothing.**
 
     CW's reading, and it is right: the toggle implied every design has a dark mode, and

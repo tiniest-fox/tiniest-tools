@@ -18,8 +18,7 @@ import type { Marking } from './terms.tsx'
 import { MarkContext } from './terms.tsx'
 
 /*
- * The page, as the orientation round settled it
- * (`.atelier/2026-09/orientation/2026-09-28-final/claim-tree.tsx`): a persistent outline
+ * The page, as the orientation round settled it: a persistent outline
  * of the record's claim tree on the left, and the claim page being read beside it. A
  * claim opens by replacing that page. There are no drawers.
  *

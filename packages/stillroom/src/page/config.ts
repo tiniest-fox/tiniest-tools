@@ -3,8 +3,7 @@ import { toolFavicon } from '@tiniestfox/kit/ui/favicon'
 
 /*
  * stillroom in the shared design language: white ground, iris, Literata. The ground and
- * serif are the review round's (`.atelier/2026-10/stillroom-review/2026-10-01-final/`); iris
- * replaced its teal in the Board round (`.atelier/2026-10/stillroom-board/2026-10-02-final/`).
+ * serif are the review round's; iris replaced its teal in the Board round.
  * Everything the kit derives from these three reaches the page as `--tf-*` through
  * `tokens.css`, and `page.css` reads them. No additions: the page draws nothing the shared
  * palette lacks. Only light was looked at; dark is the kit's derivation, unseen.
@@ -22,8 +21,8 @@ const FLASK =
 
 /**
  * stillroom's favicon: a round-bottomed flask, glass above the liquid line and liquid below
- * it, with a gap between the two. The mark chosen in `.atelier/2026-11/tool-favicons/2026-11-12-final/desk-objects.tsx`, at its saved values, in the
- * kit's two tones of iris.
+ * it, with a gap between the two. The mark chosen in the tool-favicons round, at its saved
+ * values, in the kit's two tones of iris.
  */
 export const FAVICON = toolFavicon(
   STILLROOM,

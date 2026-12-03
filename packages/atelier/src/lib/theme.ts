@@ -4,8 +4,7 @@ import { themeCss, type ToolConfig } from '@tiniestfox/kit/ui/theme'
  * atelier's side of the shared design language: the three choices every tiniestfox tool
  * makes, and the colours only atelier needs. Everything else — the Graphite neutrals, the
  * supporting hues, the warning, the shared faces and every derived shade — comes from the
- * kit, so a change to the palette lands here and in walkdown together. Settled in
- * `.atelier/2026-09/design-language/2026-09-29-final/`.
+ * kit, so a change to the palette lands here and in walkdown together.
  *
  * Here rather than in `app/`, because two things read it: the Vite plugin, which writes it
  * into the chrome's stylesheet, and the sealed export's gate, which is built here and has
@@ -19,8 +18,7 @@ export const ATELIER: ToolConfig = {
   serif: { family: "'Zilla Slab', Rockwell, Georgia, serif", weight: 500 },
   additions: {
     // The mark's second half: a pigment beside the plum rather than a tint of it, and in
-    // dark the plum mixed most of the way to paper. Chosen in
-    // `.atelier/2026-08/atelier-icon/2026-08-01-v3`.
+    // dark the plum mixed most of the way to paper.
     'mark-tint': { light: '#c9a1b4', dark: '#b89aab' },
     // The switch's thumb. Not the raised surface in dark: a thumb cut from the panel
     // would vanish into its own track, so it reads by being the lighter of the two.

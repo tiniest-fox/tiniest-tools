@@ -166,8 +166,8 @@ export type AtelierPluginOptions = {
    * round that has rotted against today's `atelier.ts` breaks its own frame and
    * nothing else — the behaviour `.atelier/CLAUDE.md` describes and wants. Rollup
    * resolves every one of those dynamic imports statically, so the same rot fails
-   * the *entire* build. `.atelier/2026-08/bench-case/v1` imports a `Sheet` that no
-   * longer exists, and on its own would make every export in this repo impossible.
+   * the *entire* build. One round importing a `Sheet` that no
+   * longer exists would, on its own, make every export in this repo impossible.
    *
    * Scoping is the fix, and it is the honest one: exporting a round that no longer
    * runs now fails loudly, naming the file and the symbol, rather than producing a

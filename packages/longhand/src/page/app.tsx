@@ -1,7 +1,6 @@
 // # The browser
 //
-// longhand's browser, Jump First as the shell study chose it
-// (`.atelier/2026-10/longhand-shell/2026-10-23-final/kind-index.tsx`): no permanent tree, the
+// longhand's browser, Jump First as the shell study chose it: no permanent tree, the
 // jump box leading the top bar, the tree in a drawer, the mode switch at the right, and the
 // Kind Index outline in a column left of the page. The page is the document view, drawn without
 // its path line, since the jump box already names the file.

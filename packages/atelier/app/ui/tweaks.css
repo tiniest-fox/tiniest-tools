@@ -239,8 +239,7 @@
  * wash the scopes share for a plain sunk band, with its label in flat muted
  * ink rather than the mixed tone the washed headings take. Neutral in dark too
  * — the sunk token is grey where the wash stays faintly accent — so the
- * distinction survives the scheme it was not chosen in. Settled in
- * `.atelier/2026-07/tweaks-panel/2026-09-18-final`.
+ * distinction survives the scheme it was not chosen in.
  */
 .at-tweaks__pane[data-view] {
   --pane-ground: var(--tf-color-sunk);
@@ -307,8 +306,7 @@
  * it, so a column of knobs reads as a list of names with a column of controls
  * against it. What it costs is width: at 316px the colour tokens lose their hex
  * to an ellipsis, and a four-word knob name wraps to three lines against a
- * one-line control. Both were seen and accepted — see
- * .atelier/2026-07/tweaks-panel/v2/saved/column.json.
+ * one-line control. Both were seen and accepted.
  */
 .at-tweaks__knobs > .at-field {
   display: grid;
@@ -384,8 +382,7 @@
  * stand-in is nearly as tall as the row it replaced, so it buys none of the
  * height that removing the knob was for — and it interrupts a run of working
  * controls to talk about one that is absent. Collected at the bottom it is a
- * footnote, which is what it is. Settled in `.atelier/2026-08/panel-inert/v1`,
- * saved as `where: foot`.
+ * footnote, which is what it is.
  *
  * No rule above it: the list is already set apart by being small, faint and
  * differently laid out, and the panel spends its hairlines on separating knobs
@@ -493,7 +490,7 @@
  * knob under it, and at the panel's reading size it competed with the value it
  * was labelling. Muted, like the headings: this used to outrank them by being
  * ink-dim over their ink-faint, but faint is 2.6:1 on paper and fails as text, so
- * nothing read is set in it any more (`.atelier/2026-09/design-language/`).
+ * nothing read is set in it any more.
  */
 .at-field__label {
   font-family: var(--tf-font-mono);

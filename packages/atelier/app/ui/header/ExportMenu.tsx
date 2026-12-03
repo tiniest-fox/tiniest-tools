@@ -15,11 +15,10 @@ import { Icon } from '@tiniestfox/kit/ui/icons'
  * gets between them — that is `Export.tsx`. One component per state, so each
  * reads top to bottom as the thing on screen.
  *
- * The words are the ones the rounds settled: the choosing states in
- * `.atelier/2026-09/export-control/2026-09-11-v1/shared.tsx`, seen in all four
- * placements, and the result in `2026-09-11-v2/shared.tsx`, seen in all three
- * ways of keeping it. A held result leads: while there is one, the menu shows
- * it whatever phase the choosing was in.
+ * The words are the ones the rounds settled: the choosing states, seen in all
+ * four placements, and the result, seen in all three ways of keeping it. A
+ * held result leads: while there is one, the menu shows it whatever phase the
+ * choosing was in.
  */
 
 /** Where the choosing is, before anything has been started. */
@@ -189,7 +188,7 @@ function Choosing({
 }) {
   /*
    * Dimmed with the reason under it rather than removed, which is what the round
-   * saved (`blocked: dim`) and what `.atelier/2026-08/panel-inert/v1` argues for
+   * saved (`blocked: dim`) and what the panel's design argues for
    * a control that comes back — logging in to wrangler is a step away.
    */
   const blocked = check === null || check === 'asking' ? 'Checking wrangler…' : check.blocked

@@ -5,7 +5,7 @@
 /* ---------- the five controls ---------- */
 
 /*
- * Ported from .atelier/2026-07/tweak-inputs/v1/. The argument for each design is
+ * Ported from a settled design round. The argument for each design is
  * at the top of its component in app/ui/fields/; what is here is only how it is
  * drawn.
  *
@@ -547,8 +547,6 @@
  * and a textarea have no row to grow. It never scales with the control beside it: a
  * textarea is two lines tall and a two-line-tall button is a different object from the
  * one on a stepper's row.
- *
- * Settled in `.atelier/2026-08/unset-knob/v4`.
  */
 .at-void {
   flex: none;
@@ -586,8 +584,8 @@
  * The head is `space-between` with two children: label at one end, switch at the other.
  * A third makes it spread three ways and the switch lands in the middle. So pack from
  * the start and push the switch over instead, and the switch and its square stay
- * together on the right. Found by looking, twice — `.atelier/2026-08/unset-knob/v4`
- * hit it first and its notes record the same cause.
+ * together on the right. Found by looking, twice — the design
+ * round hit it first and its notes record the same cause.
  */
 .at-tweaks__knobs > .at-field[data-kind='toggle'] > .at-field__head {
   justify-content: flex-start;

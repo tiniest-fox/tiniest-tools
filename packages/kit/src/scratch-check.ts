@@ -31,7 +31,14 @@ export function globalSetup(): void {
  */
 export function globalTeardown(): void {
   if (runDir === null) return
-  const left = fs.readdirSync(runDir).toSorted()
+  // Chromium's own scratch, named `.org.chromium.Chromium.<random>`, is sometimes still
+  // there at teardown when every browser a test launched was closed, now and then, under the
+  // load of a whole suite. No test makes it, so no test can make it with scratchDir, and the
+  // rmSync below deletes it all the same.
+  const left = fs
+    .readdirSync(runDir)
+    .filter((name) => !name.startsWith('.org.chromium.Chromium.'))
+    .toSorted()
   fs.rmSync(runDir, { recursive: true, force: true })
   if (left.length === 0) return
   const message = `the tests left these in the temp dir; make each with the kit's scratchDir, which deletes it:\n${left.map((name) => `  ${name}\n`).join('')}`

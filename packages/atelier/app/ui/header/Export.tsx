@@ -17,9 +17,7 @@ import './export.css'
 /**
  * The Export cell: its own cell right after Prompt, and a menu hanging from it
  * that holds every state — choosing, save first, the publish confirmation, and
- * the result: waiting, done or failed. The placement is
- * `.atelier/2026-09/export-control/2026-09-11-v1/beside-prompt.tsx`; what a
- * result does is `2026-09-11-final/result-holds.tsx`.
+ * the result: waiting, done or failed.
  *
  * It acts on what Prompt names: the round on its grid, the design alone in
  * focus. The strip's one menu owner (`useMenu` in `PrimaryRail`) decides whether

@@ -14,14 +14,14 @@
  * one stood taller than the control it explained; a mark by the name offers the
  * words instead, and the row is one line whether it has something to say or not.
  * What it costs is that an unopened hint is an unread hint, so anything
- * load-bearing belongs in the label or the option names. Settled on Asterisk in
- * `.atelier/2026-07/field-hints/v1/`, chosen in conversation rather than saved:
+ * load-bearing belongs in the label or the option names. Settled on Asterisk,
+ * chosen in conversation rather than saved:
  * a question mark, on hover, over the row from the mark, lifted a pixel, at full
  * ink. The one value from that round not kept is its width — 220px there, and
  * the card less an equal inset here, which the round had no way to express.
  *
  * The five controls are settled designs, ported from
- * `.atelier/2026-07/tweak-inputs/v1/`. Each one lives in `fields/` with the
+ * one design round. Each one lives in `fields/` with the
  * argument for it at the top of the file. This is only the row they sit in.
  */
 
@@ -78,7 +78,7 @@ export function Field({ name, control, value, onChange, open, onToggle, mark: gl
    * The control keeps working while it is not being sent: touching it re-sends the prop,
    * so the square is a one-way gesture and the control itself is the way back. The row
    * dims at rest and comes back on hover and focus, which is what says *you can still
-   * use this* while it still looks quiet. Settled in `.atelier/2026-08/unset-knob/v4`.
+   * use this* while it still looks quiet.
    *
    * It shows the value it *would* send rather than emptying, because that is the thing
    * you are deciding about, and because retyping it to change your mind is the cost the

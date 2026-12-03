@@ -16,7 +16,15 @@ import type { BodyBlock, View } from '../src/view/model.ts'
 import { buildView } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseRecord } from './support.ts'
-import { FIXTURE_EVIDENCE, page, tmpDir, topPage, writeRecord, ZERO_SHA } from './support.ts'
+import {
+  FIXTURE_EVIDENCE,
+  fixtureHistory,
+  page,
+  tmpDir,
+  topPage,
+  writeRecord,
+  ZERO_SHA,
+} from './support.ts'
 
 /*
  * The evidence figures: an annotated excerpt and its diff form, cases, a sketch, and tables
@@ -104,7 +112,7 @@ describe('the evidence fixture', () => {
     )
     assert.deepEqual(
       data.rows.map((r) => r[2]),
-      ['256.0', '343.0', '295.0', '1.4'],
+      ['241.0', '318.0', '274.0', '1.4'],
     )
     assert.deepEqual(data.chart, { kind: 'bar', series: [1, 2], scale: 'log' })
   })
@@ -254,7 +262,7 @@ describe('the evidence figures on the built page', { skip }, () => {
     const html = path.join(tmpDir('evidence-page'), 'page.html')
     const log = mock.method(console, 'log', () => undefined)
     try {
-      const repo = path.resolve(PKG_ROOT, '..', '..')
+      const repo = fixtureHistory()
       buildPage({ record: FIXTURE_EVIDENCE, repo, out: html })
     } finally {
       log.mock.restore()

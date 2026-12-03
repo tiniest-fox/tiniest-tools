@@ -2,11 +2,10 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { TipAnchor } from './tooltip.tsx'
 
 /*
- * A row of tabs, as every tab row on stillroom's Bench was settled to draw one
- * (`.atelier/2026-10/stillroom-exhibits/2026-10-02-final/`): cells on the raised ground with
+ * A row of tabs, as every tab row on stillroom's Bench was settled to draw one: cells on the raised ground with
  * a rule between them, the open one on the ground with an accent line on top, not
  * underneath. A tab may carry a format badge before its name, a count after it, and a dot
- * that says something changed (`.atelier/2026-10/stillroom-how/2026-10-02-final/`).
+ * that says something changed.
  *
  * The row scrolls sideways when its tabs do not fit, and brings the open one into view,
  * because a file tab row beside a sidebar overflows at desk width and the open tab was

@@ -3,8 +3,7 @@
 *August 2026 — costed, not built.* `dependent-knobs.md` decided the shape and left two
 questions open. This is the survey behind them: every place that would have to change,
 what stays untouched, and which of the two open questions the count actually answers.
-It does not supersede that note — it is the bill attached to it. The panel half is drawn
-in `.atelier/2026-08/panel-inert/v1`.
+It does not supersede that note — it is the bill attached to it.
 
 
 ## The correction that changes the entry

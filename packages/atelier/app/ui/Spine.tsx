@@ -15,9 +15,8 @@ import './spine.css'
  * Catalogue and Collection. They came off the strip because the strip had run out
  * — measured at 1280 it wanted 1349px against 1222 available, and the one flexible
  * cell was absorbing the whole deficit and clipping its own text away while
- * `scrollWidth` reported health. Settled in `.atelier/2026-08/header-load/v2`;
- * `saved/side-rail.json` holds the values, and `notes/2026-08/the-spine.md` is the
- * argument including what this gives up.
+ * `scrollWidth` reported health. `notes/2026-08/the-spine.md` is the
+ * argument, including what this gives up.
  *
  * **Not a rail.** That word is spent, twice over, on the horizontal strips of tabs
  * below the header — `TabRail`, `PrimaryRail`, and `Header`'s `rail` slot — and a

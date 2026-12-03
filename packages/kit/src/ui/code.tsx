@@ -4,8 +4,7 @@ import { bracketFolds, foldedAway, segmentsOf, type CodeRange } from './code-row
 import { spansOf, synClass, type Runs } from './syntax.ts'
 
 /*
- * A file of code, numbered and coloured, as the Method round drew it
- * (`.atelier/2026-10/stillroom-how/2026-10-02-final/`): a gutter on the raised ground, the
+ * A file of code, numbered and coloured, as the Method round drew it: a gutter on the raised ground, the
  * author's ranges tinted with an accent rule, the rest folded behind `⋯ N lines` rows that
  * open in place, and a margin beside each range for what it says. Without ranges it draws
  * the whole file, and blocks may fold.

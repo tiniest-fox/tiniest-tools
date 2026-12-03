@@ -13,8 +13,8 @@ import { MarkdownView } from './markdown.tsx'
 
 /**
  * The strip over the title: the claim's address, which on the top page is the record's
- * slug. The commits and pull requests it once carried are the facts row's
- * (`.atelier/2026-10/header-anchor/2026-10-01-final/title-block-row.tsx`).
+ * slug. The commits and pull requests it once carried are the facts row's, as the
+ * header-anchor round settled it.
  */
 export function HeaderStrip({ address }: { address: string }) {
   return (
@@ -121,9 +121,8 @@ function HeaderBox({
 }
 
 /**
- * Under the title and line, as the header round settled it
- * (`.atelier/2026-09/top-header/2026-09-28-final/why-leads.tsx`), headed by the facts row
- * (`.atelier/2026-10/header-anchor/2026-10-01-final/title-block-row.tsx`): why the change
+ * Under the title and line, as the header round settled it, headed by the facts row the
+ * header-anchor round settled: why the change
  * was made, alone and largest, because a reader arriving from the pull request wants the
  * reason first; then what was so before it and after it, side by side on `raised`, a
  * sentence each. A snapshot changed nothing, so its why stands alone at full width. The

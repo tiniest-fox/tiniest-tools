@@ -4,8 +4,7 @@ import { promptOf, whereKey, whereLabel, type Where } from './prompt.ts'
 import { useReview } from './state.tsx'
 
 /*
- * The ask control, as the ask round chose it
- * (`.atelier/2026-10/margin-ask/2026-10-22-final/its-own-mark-v2.tsx`): a `?` beside a line's
+ * The ask control, as the ask round chose it: a `?` beside a line's
  * `+`, and an `Ask` pill under a group's text and under the cover's introduction, each opening
  * a box of its own in the question's colour. Copy puts a prompt on the clipboard for the
  * reviewer's own session; nothing is kept, so closing the box is the end of it here.

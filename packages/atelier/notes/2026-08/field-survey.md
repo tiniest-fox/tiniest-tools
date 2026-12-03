@@ -156,7 +156,7 @@ other half of the checks a picture answers badly.
 
 ## Nothing catches a value that silently fails to apply
 
-`.atelier/2026-07/chrome-type/2026-07-31-v2/shared.tsx:59` records it happening here: *"SF
+A chrome-type round records it happening here: *"SF
 Compact was in this list until a render proved it silently"* fell back. A knob was set, the
 design rendered, the picture looked plausible, and the value had done nothing.
 

@@ -3,8 +3,8 @@ import { SYNTAX_HUES, type SyntaxHue } from './syntax.ts'
 
 /*
  * The shared palette, and the one function that turns a tool's config into the `--tf-*`
- * custom properties every shared rule reads. Settled in the design-language study
- * (`.atelier/2026-09/design-language/2026-09-29-final/`), whose `unify()` this ports.
+ * custom properties every shared rule reads. Settled in the design-language study, whose
+ * `unify()` this ports.
  *
  * What a tool chooses is small on purpose: a ground, an accent and an accent serif. The
  * neutrals, the supporting hues and the two shared faces are the same for everyone, so a
@@ -162,8 +162,8 @@ const WASH = 0.12
 const ACCENT_HOVER = 0.18
 /*
  * Plain code is the tradeoff hue made quieter: its wash laid this far over `sunk`, and its
- * text moved this far toward `ink`. Chosen by eye in the stillroom overview study
- * (`.atelier/2026-10/stillroom-overview/2026-10-04-final/`), where the bare wash and text
+ * text moved this far toward `ink`. Chosen by eye in the stillroom overview study, where the
+ * bare wash and text
  * read as a highlight rather than as code. The ink is not solved like a hue's text because
  * moving toward `ink` on a lighter ground only gains contrast, which the test pins.
  */

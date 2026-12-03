@@ -192,8 +192,8 @@ round that imports the real chrome reports the viewport height rather than the d
 the shot comes back as the design sitting on a few hundred pixels of dead ground.
 
 `silent-failure.md`'s class: the design renders perfectly and only the frame is wrong, so
-nothing is printed and the picture looks merely roomy. `.atelier/2026-08/panel-inert/v1`
-patches it locally with `height: auto`; `colour-escape/v1` and every other widget round
+nothing is printed and the picture looks merely roomy. One round
+patches it locally with `height: auto`; every other widget round
 reaching for `@app/chrome.css` has it untreated.
 
 Cheapest fix is probably the frame scoping that rule to the gallery rather than every round
@@ -298,7 +298,7 @@ the URL is documented as the way to reach any state. It does not hold. Navigatin
 never writes `s` back either, so there is no way to produce such a URL by hand or by copying one
 out of the bar.
 
-Found while measuring `.atelier/2026-08/header-load/v1` from the outside: a headless pass that
+Found while measuring a header round from the outside: a headless pass that
 wanted the focus screen could not ask for it by address and had to click the enum in the panel.
 That is the shape of the cost — anything driving the chrome from outside has to reach state
 through the UI, which is the thing an address exists to avoid, and `atelier shot --set` exists

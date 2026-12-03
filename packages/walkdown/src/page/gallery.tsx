@@ -5,9 +5,8 @@ import { Icon } from '@tiniestfox/kit/ui/icons'
 import { MarkdownView } from './markdown.tsx'
 
 /*
- * A `gallery`: shots in the author's named groups, settled in the gallery round
- * (`.atelier/2026-09/gallery/2026-09-28-final/named-groups.tsx`), and the full-screen view a
- * shot opens into (`sheet-pager-zoom.tsx` beside it).
+ * A `gallery`: shots in the author's named groups, settled in the gallery round, and the
+ * full-screen view a shot opens into.
  *
  * On the page each group is a heading over a `rule-strong` hairline and its shots three
  * across from the `@xl` container width, one across below it. A shot's caption is drawn only

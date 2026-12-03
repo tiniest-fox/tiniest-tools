@@ -63,7 +63,7 @@ lazily and catches per design, so a round that has rotted against today's `ateli
 its own frame and nothing else — the behaviour `.atelier/CLAUDE.md` describes and wants.
 Rollup resolves every one of those imports statically, so the same rot fails the entire build.
 
-`.atelier/2026-08/bench-case/v1` imports a `Sheet` that `atelier.ts` no longer exports. On its
+One round imports a `Sheet` that `atelier.ts` no longer exports. On its
 own, that one round made every export in this repo impossible.
 
 So the manifest is scoped to the round being exported, and a rotted round now **fails loudly**,
@@ -86,7 +86,7 @@ defaults, which is then the truth about it.
 ## Two modes, one flag
 
 `atelier export <ref>` is the record and has no panel — not a disabled one, since
-`.atelier/2026-08/panel-inert/v1` already settled that a knob which cannot act is not drawn.
+the panel's design already settled that a knob which cannot act is not drawn.
 `--tweakable` leaves the panel live for a reader who should be able to explore rather than
 only be shown. Save is gone from both.
 

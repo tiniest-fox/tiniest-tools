@@ -7,8 +7,7 @@ import { Icon, type IconName } from '@tiniestfox/kit/ui/icons'
  *
  * There is no spine and no tab bar on a phone. Back steps up a level — design to
  * round to library — and that is the whole of navigation between screens; what the
- * desk lays out as header cells sits behind More. Settled in
- * `.atelier/2026-10/shell-mobile/2026-10-27-final/header-and-drawer.tsx`.
+ * desk lays out as header cells sits behind More.
  */
 export function PhoneHead({
   title,

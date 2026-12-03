@@ -12,8 +12,7 @@ import { PREFIX } from './state'
  * and a failure's whole message are the two things the control exists to keep,
  * so they cannot live in a component that a second Escape unmounts. This is the
  * one copy: the cell reads it, the running export writes it, and localStorage
- * carries it over a reload. Settled in
- * `.atelier/2026-09/export-control/2026-09-11-final` — the result leads
+ * carries it over a reload. The result leads
  * wherever the person goes, and `dismiss` is the only thing that clears it.
  *
  * `waiting` is kept too, so a reload mid-export does not show a choosing form

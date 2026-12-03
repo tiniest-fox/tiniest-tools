@@ -354,12 +354,12 @@ describe('check, on the header', () => {
       messages(
         withRecord((r) => {
           delete r.motivation
-          r.prs = ['#5043']
+          r.prs = ['#42']
           r.change = 'bugfix'
         }),
       ),
       [
-        'index.md:7  prs[0]: a link, `https://github.com/owner/repo/pull/5043`',
+        'index.md:7  prs[0]: a link, `https://github.com/owner/repo/pull/42`',
         'index.md:8  change: Invalid option: expected one of "fix"|"feature"|"refactor"',
         'index.md:2  motivation: Invalid input: expected string, received undefined',
       ],

@@ -14,7 +14,7 @@ import { serveIndex } from '../src/serve/index.ts'
 import { PKG_ROOT } from '../src/lib/paths.ts'
 import { type LiveServer, serveLive } from '../src/serve/live.ts'
 import { UsageError } from '@tiniestfox/kit/errors'
-import { fixtureRepo, git, minimalRecord, tmpDir, writeRecord } from './support.ts'
+import { fixtureHistory, fixtureRepo, git, minimalRecord, tmpDir, writeRecord } from './support.ts'
 
 /*
  * `serve` end to end over a real port and a real watcher: a write to the record folder is
@@ -336,7 +336,7 @@ describe('serve over a folder of records', () => {
 
   it('serves the fixtures as the Orkestra process does, with orkestra-ts-78 listed as failing', async () => {
     const { served: server, label } = await startServe(
-      ['packages/walkdown/fixtures', '--port', '0'],
+      ['packages/walkdown/fixtures', '--repo', fixtureHistory(), '--port', '0'],
       path.resolve(PKG_ROOT, '..', '..'),
     )
     running.push(server)

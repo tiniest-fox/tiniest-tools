@@ -23,8 +23,7 @@ import { hrefOf } from './route.ts'
 import { measureText, msText } from './stages.ts'
 
 /*
- * A take's Overview and the experiment's Results, as the overview round settled them
- * (`.atelier/2026-10/stillroom-overview/2026-10-04-final/`): the agent's cards as masonry,
+ * A take's Overview and the experiment's Results, as the overview round settled them: the agent's cards as masonry,
  * each at its natural height, filling 2, 3 or 4 columns by the window's width, a wide card
  * running across every column and starting a new band. The agent sets the order and which
  * cards are wide; the page never moves a card to fill a gap, which `check` warns about instead.
@@ -91,8 +90,7 @@ function FindingsList({ items }: { items: readonly string[] }) {
 }
 
 /**
- * A stage's unknowns under its findings, as the new-cards round settled them
- * (`.atelier/2026-10/stillroom-new-cards/2026-10-04-final/`): below a dashed rule, a `Still
+ * A stage's unknowns under its findings, as the new-cards round settled them: below a dashed rule, a `Still
  * unknown` label with the mark the agent's text carries once overtaken, then each line muted
  * behind a faint `?` where a finding has its bullet, so an open question never reads as a
  * finding. A stage with unknowns and no findings draws only these.
@@ -235,8 +233,7 @@ function ScoreBars({ s }: { s: Score }) {
 
 /**
  * Against a gold set with no positive label: accuracy as `right/total`, then one recall row per
- * label in the order the gold set names them, as the class-scores round settled it
- * (`.atelier/2026-10/stillroom-class-scores/2026-10-04-final/`). A label every key of which is
+ * label in the order the gold set names them, as the class-scores round settled it. A label every key of which is
  * right stays listed, so the rows always add up to the accuracy above them.
  */
 function ClassBars({ s, classes }: { s: Score; classes: readonly ClassScore[] }) {

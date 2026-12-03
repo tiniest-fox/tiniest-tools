@@ -3,8 +3,7 @@ import type { ReactNode } from 'react'
 /*
  * The small pieces a record is described with: a named field, an outcome pill, a tag, and the
  * mark that says a block is pseudo-code. Drawn
- * as stillroom's Exhibits and Log rounds settled them (`.atelier/2026-10/stillroom-exhibits/`
- * and `stillroom-log/`, `2026-10-02-final`). Styled by `controls.css`.
+ * as stillroom's Exhibits and Log rounds settled them. Styled by `controls.css`.
  */
 
 export interface FieldProps {

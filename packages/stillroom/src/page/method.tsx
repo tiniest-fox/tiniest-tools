@@ -24,11 +24,10 @@ import { hasPseudo, PseudoView } from './pseudo.tsx'
 import { hrefOf } from './route.ts'
 
 /*
- * Method, as the Method round settled it (`.atelier/2026-10/stillroom-how/2026-10-02-final/`):
+ * Method, as the Method round settled it:
  * every file the take holds, one at a time, in the order the pipeline reads them. A file the
  * agent drew ranges of reads by those ranges, with what each says in a margin and the rest
- * folded into rows that open; any other file reads whole, as the Inputs round settled it
- * (`.atelier/2026-10/stillroom-inputs/2026-10-02-final/`): CSV and JSONL in the grid,
+ * folded into rows that open; any other file reads whole, as the Inputs round settled it: CSV and JSONL in the grid,
  * markdown rendered, JSON foldable. Above the file, a View picks the file as filed or its
  * diff since another take; a dot on a tab marks a file that changed since the take it came
  * from. A file whose ranges carry pseudo reads by its pseudo, with a switch to its source

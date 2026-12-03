@@ -1,9 +1,6 @@
 /*
- * The page's tokens and base styles, settled in the visual-language round
- * (`.atelier/2026-09/visual-language/2026-09-24-final/hairline-sheet.tsx`) and extended by
- * the stage round (`.atelier/2026-09/stage-rows/2026-09-24-final/before-after.tsx`), the
- * orientation round, the flow round (`.atelier/2026-09/flow/2026-09-25-final/split-v5.tsx`) and
- * the typed-claims round (`.atelier/2026-09/typed-claims/2026-09-25-final/tinted-row.tsx`).
+ * The page's tokens and base styles, settled in the visual-language round and extended by
+ * the stage round, the orientation round, the flow round and the typed-claims round.
  * Tokens only: components style themselves with them, beside this file.
  *
  * Colours and faces are the shared design language's (`@tiniestfox/kit/ui/theme`), under

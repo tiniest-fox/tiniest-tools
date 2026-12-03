@@ -7,8 +7,6 @@
  * two five-option knobs made the panel look like two different tools. It costs
  * more vertical space and buys a control that does not rearrange itself as a
  * manifest grows.
- *
- * Settled in `.atelier/2026-07/tweak-inputs/v1/enum.tsx`.
  */
 
 import { Icon } from '@tiniestfox/kit/ui/icons'

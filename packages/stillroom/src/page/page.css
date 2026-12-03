@@ -1,7 +1,5 @@
 /*
- * The page's styles, ported from the picked review design
- * (`.atelier/2026-10/stillroom-review/2026-10-01-final/board-and-bench.tsx` and its
- * `shared.tsx`), where every value was argued. Colours and faces are the kit's `--tf-*`
+ * The page's styles, ported from the picked review design, where every value was argued. Colours and faces are the kit's `--tf-*`
  * properties under stillroom's config (`tokens.css`, from `config.ts`); nothing here writes
  * one out. Sizes and layout are the page's own, in pixels, as the round drew them.
  *
@@ -90,8 +88,7 @@ body {
 
 /*
  * The header, on every screen: atelier's labelled cells at a 120px minimum, as the Board round
- * settled them, drawn as the first row of tabs the way the tab-nesting round settled it
- * (`.atelier/2026-10/stillroom-tab-nesting/2026-10-05-final/`). The empty part is sunk, the
+ * settled them, drawn as the first row of tabs the way the tab-nesting round settled it. The empty part is sunk, the
  * brand and the unopened screens are raised with a rule at their foot, and the open screen
  * is white with its accent on top and no rule, so it alone runs on into what it opens.
  *
@@ -499,9 +496,7 @@ a.sr-brand {
   color: var(--tf-color-risk-text);
 }
 /*
- * The bench, as the bench-directions round settled it
- * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/table-and-sidebar.tsx`): the
- * window's height and no more, so the open tab and an opened row each scroll on their own
+ * The bench, as the bench-directions round settled it: the window's height and no more, so the open tab and an opened row each scroll on their own
  * and the window never does. Laid out as rows rather than from a measured header, because a
  * stage tab of three lines makes the rail taller than the round's 40px.
  */
@@ -537,7 +532,7 @@ a.sr-brand {
 /*
  * The Bench's tab rows under the header — the stage rail, the take cards, the take tabs and
  * the open take tab's own strip of sheets, files or runs — each nested in the one above it,
- * as the tab-nesting round settled it (`.atelier/2026-10/stillroom-tab-nesting/2026-10-05-final/`).
+ * as the tab-nesting round settled it.
  *
  * A row sits under a 5px buffer of the band grey, added to its height so its tabs keep theirs,
  * and its empty part deepens from that grey to the sunk grey over its top 24px, so the buffer
@@ -598,8 +593,7 @@ a.sr-brand {
 }
 
 /*
- * The stage rail, as the phase-rail round settled it
- * (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`): a fixed 240px tab of three lines
+ * The stage rail, as the phase-rail round settled it: a fixed 240px tab of three lines
  * per stage, never shrunk, so more stages than fit scroll the rail sideways inside itself
  * rather than squeezing every title. Empty part sunk, tabs raised, the open tab on the ground
  * with the accent on top, as on every tab bar on the Bench.
@@ -985,9 +979,7 @@ a.sr-brand {
 }
 
 /*
- * The take tabs, as the Exhibits, Method and Log rounds settled them
- * (`.atelier/2026-10/stillroom-exhibits/`, `stillroom-how/`, `stillroom-log/`, each
- * `2026-10-02-final`). Every tab is a column the body's height whose strips stay put and
+ * The take tabs, as the Exhibits, Method and Log rounds settled them. Every tab is a column the body's height whose strips stay put and
  * whose last child — the grid, the file, the log — is the only thing that scrolls. The kit's
  * controls are placed here by their custom properties and never restyled.
  */
@@ -1637,8 +1629,7 @@ a.sr-brand {
 }
 
 /*
- * An Overview and Results, as the overview round settled them
- * (`.atelier/2026-10/stillroom-overview/2026-10-04-final/`): the agent's cards as masonry in
+ * An Overview and Results, as the overview round settled them: the agent's cards as masonry in
  * CSS columns, two under 1280px, three to 1759px, four from 1760px. A card keeps its natural
  * height and never breaks across columns; a wide one spans every column and starts a band.
  */

@@ -3,8 +3,7 @@ import type { SpanRun } from '@tiniestfox/kit/flow/graph'
 import type { Step } from '../view/model.ts'
 
 /*
- * A flow's spans, as the spans round picked them (`.atelier/2026-09/flow-spans/
- * 2026-09-26-final/frame.tsx`): a 1px ink box around the steps a span holds, named on a
+ * A flow's spans, as the spans round picked them: a 1px ink box around the steps a span holds, named on a
  * tab that breaks its top edge. On Rail and in Split's reading column the boxes nest in
  * the DOM, each 8px inside the one around it, and every step keeps one left edge however
  * many boxes hold it, so the steps read as one list. The map draws its own (`map.ts`).

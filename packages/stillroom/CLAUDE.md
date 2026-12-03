@@ -39,22 +39,14 @@ would be a second way to change the experiment that is not the agent.
 **The page draws only what was filed.** Lenses are declarative and applied on the server;
 nothing an agent writes is ever run by the page.
 
-**The design is the review round's** (`.atelier/2026-10/stillroom-review/2026-10-01-final/`),
-the Bench's is the bench-directions round's
-(`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`) with its stages as the
-phase-rail round's tabs (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`), its takes
-as the takes round's cards (`.atelier/2026-10/stillroom-takes/2026-10-03-final/`), and its take
-tabs are the Exhibits, Inputs, Method and Log rounds' (`stillroom-exhibits`, `stillroom-inputs`,
-`stillroom-how` and `stillroom-log` under `.atelier/2026-10/`, each `2026-10-02-final`). Overview
-and Results are the overview round's (`.atelier/2026-10/stillroom-overview/2026-10-04-final/`). A flow
-card's map is the flow-map round's (`.atelier/2026-10/stillroom-flow-map/2026-10-05-final/`),
-in rows that wrap as the flow-wrap round settled (`.atelier/2026-10/stillroom-flow-wrap/2026-10-07-final/`). The header
-as a row of tabs, and every Bench tab row nested in the one above it, is the tab-nesting round's
-(`.atelier/2026-10/stillroom-tab-nesting/2026-10-05-final/`). A stage's folder name as a tag on its
-Bench tab, tab tip, Board row and findings card is the stage-name round's
-(`.atelier/2026-10/stillroom-stage-name/2026-10-07-final/`). The index of every experiment, a
-row of name, title and a strip of its stages, is the index round's
-(`.atelier/2026-10/stillroom-index/2026-10-07-final/`). Tabs,
+**The design is the review round's**, the Bench's is the bench-directions round's with its
+stages as the phase-rail round's tabs, its takes as the takes round's cards, and its take tabs
+are the Exhibits, Inputs, Method and Log rounds'. Overview and Results are the overview
+round's. A flow card's map is the flow-map round's, in rows that wrap as the flow-wrap round
+settled. The header as a row of tabs, and every Bench tab row nested in the one above it, is
+the tab-nesting round's. A stage's folder name as a tag on its Bench tab, tab tip, Board row
+and findings card is the stage-name round's. The index of every experiment, a row of name,
+title and a strip of its stages, is the index round's. Tabs,
 chips, the caption, tooltips, the code view and field, pill and tag are the kit's controls
 (`ui/controls.css`), placed by their custom properties and never restyled.
 A colour or face comes from the kit through `config.ts`; `page.css` reads `--tf-*` and

@@ -7,7 +7,7 @@ that is no longer true. Everything else in it still stands — the three signals
 coordinate-versus-element argument, the reason there is no crop, the reason a pass is
 not persisted. Read it first; this is an amendment to one paragraph of it.
 
-The design work is `.atelier/2026-08/pin-surface/`, two rounds, both picked.
+The design work was two rounds, both picked.
 
 ## What changed, and why the original was wrong
 
@@ -124,7 +124,7 @@ with a `MutationObserver` over the whole subtree.
 
 ## What was drawn
 
-Two rounds under `.atelier/2026-08/pin-surface/`, both saved.
+Two rounds, both saved.
 
 **v1 — where a committed pin's words live.** Three answers: on the point, in the stage
 margin, in the panel slot. **At The Point** won: square markers at 16px, numbered, nothing

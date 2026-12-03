@@ -3,7 +3,7 @@ import { MarkdownView } from './markdown.tsx'
 
 /*
  * A `shift`: what this change moved, as two panels the author wrote in their own words,
- * settled in the shift round (`.atelier/2026-09/shift/2026-09-25-final/ground-and-raised.tsx`).
+ * settled in the shift round.
  * Before stays on the ground inside a hairline; After takes the sand tint and no edge, so
  * the two read apart without either being muted. There is no frame round the pair.
  *

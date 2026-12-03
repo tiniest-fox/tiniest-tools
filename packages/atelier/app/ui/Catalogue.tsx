@@ -9,8 +9,7 @@ import './catalogue.css'
  *
  * A directory stands where a study stands and a component where a design does, so it
  * reuses `.at-card`, `.at-index__grid` and the day band verbatim rather than growing a
- * second set that drifts. Settled in `.atelier/2026-08/catalogue-browse/v2`, whose
- * `saved/echo.json` is what the numbers below come from.
+ * second set that drifts. The numbers below are the ones its design round saved.
  *
  * Three things that round decided, each of which the first build got wrong:
  *

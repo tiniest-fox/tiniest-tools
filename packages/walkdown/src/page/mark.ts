@@ -1,7 +1,7 @@
 /*
  * walkdown's mark, *Descent*: the headline as a bar, and two rows stepping down from it on
  * connectors — a change walked from its headline down to what it touched. Chosen in
- * `.atelier/2026-09/sealed-gate/2026-09-29-final/`, where its alternatives were drawn.
+ * the sealed-gate round, where its alternatives were drawn.
  *
  * Two inks. The headline and its connectors are ink and what they walk down to is coral,
  * so coral, which is 2:1 on white, is never the whole of the mark. Markup rather than a

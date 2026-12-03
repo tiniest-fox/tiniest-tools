@@ -1,12 +1,12 @@
 ---
-# Written to exercise the guide figure with no diff: a snapshot of this repository at the
-# commit that added `stillroom note`, read as a guide to how a take's notes work. No `base`,
+# Written to exercise the guide figure with no diff: a snapshot of the fixture repository at
+# the commit that added `stillroom note`, read as a guide to how a take's notes work. No `base`,
 # so every line is a source reference and nothing is new, changed or deleted.
 #
 # Kept on purpose: `cli/note.ts` lists no lines, so it opens whole.
 walkdown: 1
 slug: guide-snapshot
-head: 9b86dd337662fd163c7316bc566bacdadd7898e0
+head: ed521a715135ee6896b28e3d97480a5218797f44
 motivation: A take's notes are written by one command and read by one function, in two places a reader new to stillroom would not think to look.
 title: How stillroom keeps a take's notes
 line: '`stillroom note` appends each note to a file the loader reads a line at a time.'

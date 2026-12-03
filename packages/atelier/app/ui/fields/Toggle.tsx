@@ -7,8 +7,6 @@
  * off and never-set look identical. It sits on the label line rather than under
  * it, because a boolean has no value to read out and the row would otherwise be
  * half empty.
- *
- * Settled in `.atelier/2026-07/tweak-inputs/v1/toggle.tsx`.
  */
 
 export function Switch({ on, onChange }: { on: boolean; onChange: (next: boolean) => void }) {

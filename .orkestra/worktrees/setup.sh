@@ -16,7 +16,25 @@
 #
 # Then the tools' skills, which are generated and ignored, so a worktree has none until
 # they are written: an agent here is told to read one before it touches a component.
+#
+# Then atelier's config. `.atelier/` is ignored, so a worktree starts without one, and a
+# proof of a walkdown component reaches it through these aliases. Written only when
+# missing, so a checkout's own config is never replaced.
 set -euo pipefail
 
 pnpm install --frozen-lockfile --prefer-offline
+if [ ! -f .atelier/atelier.config.json ]; then
+  mkdir -p .atelier
+  cat > .atelier/atelier.config.json <<'JSON'
+{
+  "alias": {
+    "@app": "packages/atelier/app",
+    "@page": "packages/walkdown/src/page",
+    "@view": "packages/walkdown/src/view",
+    "@record": "packages/walkdown/src/record",
+    "@fixtures": "packages/walkdown/fixtures"
+  }
+}
+JSON
+fi
 exec pnpm skills

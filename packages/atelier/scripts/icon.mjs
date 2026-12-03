@@ -10,10 +10,9 @@
  * and `app/ui/mark.ts` are outputs; edit this and re-run rather than editing
  * them.
  *
- * VALUES came off `.atelier/2026-08/atelier-icon/2026-08-01-v3/saved/classic.json`,
- * which is the state the design was signed off in. That round is also where the
- * reasoning lives: why the bite is a scallop rather than a waist, why the wells
- * are a rhythm rather than a table, and why the seam gap cannot equal the step.
+ * VALUES are the state the design was signed off in. Its round settled why the
+ * bite is a scallop rather than a waist, why the wells are a rhythm rather
+ * than a table, and why the seam gap cannot equal the step.
  *
  * Colour is not in here twice. The two halves are the *only* thing that changes
  * between light and dark, so each output states its own pair, and the chrome's

@@ -111,8 +111,7 @@ frozen note is, and the code is the answer to what exists now.
 
     - **Write the option's name, not the value it resolves to.** State records `grid`; the
       design received whatever `grid` maps to, so a design cannot read its own prop back
-      as a name — see the `VIEWS` list in `.atelier/2026-08/tweak-state/v1/segmented.tsx`,
-      which is the whole ergonomic cost. Writing the resolved value throws from the click,
+      as a name, which is the whole ergonomic cost. Writing the resolved value throws from the click,
       because `resolve` passes an unrecognised value straight through: it would render,
       slightly wrong, with nothing said. That is the third failure mode this file keeps
       naming.

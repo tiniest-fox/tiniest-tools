@@ -3,8 +3,7 @@ import { Fragment } from 'react'
 import type { Placeholder, WalkField, WalkTableView } from '../view/model.ts'
 
 /*
- * A typed table, as the decision-figure round picked it (`.atelier/2026-09/decision-figure/
- * 2026-09-30-final/one-step-v2.tsx`): the fields a decision is given over it, a row per
+ * A typed table, as the decision-figure round picked it: the fields a decision is given over it, a row per
  * candidate and a column per score, the fields it works out under it. Every cell shows its
  * range, or its type in italics, until something pins it, and a pinned cell is in ink. What
  * the step on screen reads is tinted coral and what it writes green, with a legend in the

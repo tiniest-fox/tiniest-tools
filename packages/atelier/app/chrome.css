@@ -8,12 +8,11 @@
  * the design work happens inside iframes, so nothing here can leak into a
  * variant and nothing a variant does can disturb the tool.
  *
- * Geometry comes from the design saved at
- * .atelier/2026-07/scaffold-chrome-v2/saved/press.json. Colour and the three faces
+ * Geometry comes from a saved design round. Colour and the three faces
  * come from the kit's shared layer, which every tiniestfox tool draws in: the
  * `--tf-*` properties below are written by the kit's `themeCss()` from atelier's
  * config in `src/lib/theme.ts`, and the Vite plugin appends them to this file as
- * it serves it. Settled in `.atelier/2026-09/design-language/2026-09-29-final/`.
+ * it serves it.
  *
  * The chrome follows the OS, and nothing else does. There is no theme control
  * here: a design is drawn the way it declared, so a light design stays light
@@ -44,7 +43,7 @@
   /* The mark's two halves. The tint is a pigment rather than a tint of the plum —
      half-opacity plum is the same hue at lower contrast, which reads as a disabled
      state instead of a second colour — so it is one of atelier's additions to the
-     shared palette. Chosen in .atelier/2026-08/atelier-icon/2026-08-01-v3. */
+     shared palette. */
   --mark-solid: var(--tf-color-accent);
   /* The ground a design paints on — the design's page, not ours, so it does not
      move with the chrome's palette. Defined in `surface.css`, which the frame
@@ -65,7 +64,7 @@
 
   /*
    * ---- type ----
-   * Three faces, settled in .atelier/2026-07/chrome-type/v3/saved/type-bench.json.
+   * Three faces.
    *
    * A slab for the chrome, a mono for the labels, and a screen sans for the four
    * places you read a sentence rather than scan a word. The slab is the decision:
@@ -86,7 +85,7 @@
    * face and the mono are the ones every tiniestfox tool shares — Instrument Sans,
    * which replaced IBM Plex Sans, and Monaspace Neon, which used to be a hope
    * nothing shipped — and are `--tf-font-body` and `--tf-font-mono`, carried by
-   * the kit's fonts.css. Settled in `.atelier/2026-09/design-language/`.
+   * the kit's fonts.css.
    */
 
   /*
@@ -137,9 +136,9 @@
   /* The one size in the chrome meant to be *read* rather than scanned: a
      design's reasoning, in both places it appears. Set rather than scaled for
      the same reason the two above are — it is a decision about a particular
-     piece of text, and there is no step of the UI ramp at 14 to borrow. Settled
-     in .atelier/2026-08/name-claim-why/v1, where 12 and 10.3 were both found to
-     be scanning sizes on the one paragraph nobody scans. */
+     piece of text, and there is no step of the UI ramp at 14 to borrow. 12
+     and 10.3 were both tried, and both read as scanning sizes on the one
+     paragraph nobody scans. */
   --text-read: 14px;
 
   --track: 0.08em;
@@ -212,8 +211,7 @@
   --header-h: 56px;
   /* Wide enough for a 15px glyph and a comfortable target either side of it, and
      no wider: the spine carries no words, so anything past this is padding
-     pretending to be a sidebar. Settled at 48 in
-     `.atelier/2026-08/header-load/v2/saved/side-rail.json`. */
+     pretending to be a sidebar. */
   --spine-w: 48px;
   --field-h: 26px;
   --option-h: 22px;
@@ -388,8 +386,6 @@ button {
  * What legitimately differs stays with each screen: spacing, because the lines
  * have different neighbours — an eyebrow and a rule in the cell, a paper on the
  * sheet — and the grid's `[data-on]` state, which the sheet has no equivalent of.
- *
- * Settled in .atelier/2026-08/name-claim-why.
  */
 .at-design__name,
 .at-sheet__name {

@@ -66,12 +66,11 @@ export type ControlBase = {
    *   iconType: { type: 'enum', options: {…}, when: { showIcon: true } },
    *
    * Unsatisfied, the knob is **not drawn** — the panel lists it at the foot of
-   * its section against what it is waiting on instead. Settled in
-   * `.atelier/2026-08/panel-inert/v1`, against dimming it, striking out its
-   * control, and indenting it under its dependency. The header goes the other
-   * way for its own cells (`notes/2026-07/the-exhibit.md`) and the difference is
-   * the surface: removing a cell from a fixed row moves the layout, and removing
-   * a row from a scrolling list costs nothing.
+   * its section against what it is waiting on instead. Chosen over dimming it,
+   * striking out its control, and indenting it under its dependency. The header
+   * goes the other way for its own cells (`notes/2026-07/the-exhibit.md`) and the
+   * difference is the surface: removing a cell from a fixed row moves the layout,
+   * and removing a row from a scrolling list costs nothing.
    *
    * **The key is a path, read exactly as `useTweak` reads one** — a bare key is a
    * root knob, `scope.key` is a scoped one. So a knob inside a scope that depends
@@ -153,8 +152,7 @@ export type ColorControl = ControlBase & {
    * manifest was wrong.
    *
    * With it, state holds either an option's name or a colour, and which one is
-   * knowable by looking: a name is in `options` and a colour is not. Settled in
-   * `.atelier/2026-08/colour-escape/v1/custom-row.tsx`.
+   * knowable by looking: a name is in `options` and a colour is not.
    */
   free?: boolean
   default: string
@@ -745,7 +743,7 @@ export function satisfied(
  * condition is often already true — `iconRotation` wants `iconType: 'chevron'`
  * and state says chevron — so naming it produces a panel telling you it is
  * waiting for something that has already happened. That was a real defect in the
- * first draft of `.atelier/2026-08/panel-inert/v1` and the pictures are what
+ * first draft of the panel's design round, and the pictures are what
  * caught it. Walking to the root cause is the whole difference between a useful
  * line and a confusing one.
  */
@@ -804,7 +802,6 @@ export function labelFor(key: string, control: Control): string {
  * point at on screen — which is what makes clicking the thing to reach its knobs
  * possible at all. `view` is the one exception and it is drawn as one: a plain
  * band where the scopes take the accent wash, so it does not pass as a scope.
- * Settled in `.atelier/2026-07/tweaks-panel/2026-09-18-final`.
  *
  * Only root state knobs are hoisted. A scoped one stays in its scope, marked,
  * because a scope's section has to hold all of that part's knobs — otherwise

@@ -2,8 +2,8 @@ import { Icon } from '@tiniestfox/kit/ui/icons'
 import type { Listed, Listing } from '../record/listing.ts'
 
 /*
- * The index `walkdown serve` draws over a folder of records, as the index round settled it
- * (`.atelier/2026-10/walkdown-index/2026-10-08-final/ledger.tsx`): a table of contents, one
+ * The index `walkdown serve` draws over a folder of records, as the index round settled it:
+ * a table of contents, one
  * row per record under its date folder, newest first. A row is the record's title, its path
  * muted after it, and when it fails `check`, FAILING with the error count; the whole row is
  * the link to its page. A failing row gets no bar or tint, and a passing one leaves the mark

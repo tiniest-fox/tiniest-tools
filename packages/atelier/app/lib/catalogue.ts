@@ -130,7 +130,7 @@ export function entryControls(entry: CatalogueEntry, preview: Record<string, unk
        * A fixture knob is an enum and needs no control of its own — the panel already
        * has one, and a second that behaved identically would be a new renderer for the
        * same row. What is different is only *provenance*, and provenance is a mark: see
-       * `entryMarks`. Settled in `.atelier/2026-08/catalogue-fixtures/v1/marked`.
+       * `entryMarks`.
        */
       case 'fixture': {
         const options = Object.fromEntries(Object.keys(knob.options).map((key) => [key, key]))
@@ -255,7 +255,7 @@ export function entryProps(
  * `{}` says the row sends a **structure**, which is the one fact the options actively
  * misrepresent: `driving | awaitingHuman` is indistinguishable from a derived string union
  * and is a set of module exports carrying objects. Where they came from is the hint's job,
- * so this stays one character. Settled in `.atelier/2026-08/catalogue-fixtures/v1/marked`.
+ * so this stays one character.
  */
 export function entryMarks(entry: CatalogueEntry): Record<string, string> {
   const marks: Record<string, string> = {}

@@ -7,7 +7,7 @@
  * and the mono are not here: they are the ones every tiniestfox tool shares, and
  * the kit's `ui/fonts.css` carries them.
  *
- * OFL, chosen in .atelier/2026-07/chrome-type/v3/saved/type-bench.json. Only the
+ * OFL. Only the
  * cuts the chrome actually asks for are here — 400, 500, 600 and 400 italic —
  * which is the whole reason to hand-pick these rather than paste a Google Fonts
  * URL.

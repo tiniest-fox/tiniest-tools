@@ -1,6 +1,7 @@
 ---
-# Written to exercise the guide figure on a change, about a commit of this repository: the
-# one that gave stillroom `stillroom note`. `check --repo ../../../..` and `build` resolve it.
+# Written to exercise the guide figure on a change, about the commit that gave stillroom
+# `stillroom note`, as the fixture repository holds it (`scripts/fixture-repo.ts` builds it
+# from `fixtures/repo/`). `check --repo` and `build --repo` against that repository resolve it.
 #
 # Kept on purpose: `w.edit` has claims outside its figures, so it opens its own page among
 # rows that open in place; `cli/note.ts` and every file under `s.moved` list no lines, so
@@ -8,8 +9,8 @@
 # nothing; and the change adds, changes and deletes files.
 walkdown: 1
 slug: guide
-base: 7f4908db33f1bbb140498b88424e162560774347
-head: 9b86dd337662fd163c7316bc566bacdadd7898e0
+base: a70380174a2fd4aa2696f9f96cf060f8893cb47d
+head: ed521a715135ee6896b28e3d97480a5218797f44
 change: feature
 motivation: A take's notes were one markdown file an agent rewrote, so the page could not say when anything in them was written, or which run it was about.
 before: A take kept its notes in `notes.md`, which the page showed whole under the take's intent and verdict.

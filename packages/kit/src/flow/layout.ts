@@ -2,8 +2,7 @@ import type { FlowHop, SpanRun } from './graph.ts'
 
 /*
  * Where a flow's map puts each station and draws each hop, moved here from walkdown, which
- * ported it from its flow round's `graph()` and `place()` (`.atelier/2026-09/flow/
- * 2026-09-25-final/`). The graph (`graph.ts`) gives the ranks, loops and
+ * ported it from its flow round's `graph()` and `place()`. The graph (`graph.ts`) gives the ranks, loops and
  * reading order; only lanes and coordinates are worked out here. A station's size and the
  * gaps between them are the tool's, handed in, because what a station holds is: walkdown's
  * grow to hold code. Plain TypeScript, so `node --test` can reach it: Node cannot strip JSX.
@@ -119,8 +118,7 @@ const LOOP_INSET = { x: 12, up: 5 } as const
 /** The clear space kept between a label and a line or station beside it. */
 const CLEAR = 4
 /**
- * A span's box, as walkdown's spans round settled it (`.atelier/2026-09/flow-spans/
- * 2026-09-26-final/frame.tsx`). Each level of nesting sits 6px further out than
+ * A span's box, as walkdown's spans round settled it. Each level of nesting sits 6px further out than
  * the one inside it, so two lanes and their boxes fit a 420px window. The gap above a rank
  * where spans open grows 18px for each, for its tab, and the gap below one where they close
  * 10px for each; a box's top sits 14px further up, and its bottom 8px further down, for

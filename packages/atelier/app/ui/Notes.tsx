@@ -8,7 +8,7 @@ import './notes.css'
 /**
  * The round's notes, and the pass being written into them.
  *
- * This is `.atelier/2026-08/pin-surface/v2/worklist` built, at the values it was
+ * This is the Worklist design built, at the values it was
  * saved with. Three of those values answered questions rather than expressing taste
  * and each one shows up here as an absence:
  *

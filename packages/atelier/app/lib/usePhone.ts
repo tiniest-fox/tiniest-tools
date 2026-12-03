@@ -7,7 +7,6 @@ import { useSyncExternalStore } from 'react'
  * phone shell was drawn at 390 and the desk is the only layout anyone has looked at a
  * tablet in. The width is the whole test — a desk window dragged narrow switches too,
  * because what decides the layout is the room there is, not the device it is on.
- * Settled in `.atelier/2026-10/shell-mobile/`.
  */
 export const PHONE_QUERY = '(max-width: 639.98px)'
 

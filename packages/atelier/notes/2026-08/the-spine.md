@@ -1,8 +1,7 @@
 # The strip ran out of width, so four cells went down the left edge
 
 *August 2026 — built.* `app/ui/Spine.tsx`, a 48px column of destinations, and the reversal
-of one rule in `2026-07/the-exhibit.md`. Settled in
-`.atelier/2026-08/header-load/v2`; `saved/side-rail.json` holds the values.
+of one rule in `2026-07/the-exhibit.md`.
 
 Supersedes nothing. It contradicts one decision in `2026-07/the-exhibit.md` — *inert rather
 than hidden* — and narrows rather than replaces it; that note stands and its rule still

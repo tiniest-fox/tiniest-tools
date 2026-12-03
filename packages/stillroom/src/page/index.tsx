@@ -9,7 +9,7 @@ import { stripOf } from './stages.ts'
  * The index `open` serves when it is given no name: one ruled row per experiment, most recent
  * activity first, each opening that experiment's page under `<name>/`. A row is its folder
  * name over its title, and a strip with one segment per stage saying how far it has got; the
- * index round (`.atelier/2026-10/stillroom-index/2026-10-07-final/`) dropped the aim, the
+ * index round dropped the aim, the
  * time and the problem count from it. Read once when the page loads, like an experiment; a
  * reload lists one created since.
  */

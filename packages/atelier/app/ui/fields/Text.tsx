@@ -9,8 +9,6 @@
  * panel never hides a word you wrote. The cost is that a long value pushes
  * everything under it down the panel — which is honest, and occasionally
  * annoying.
- *
- * Settled in `.atelier/2026-07/tweak-inputs/v1/text.tsx`.
  */
 
 import { useLayoutEffect, useRef } from 'react'

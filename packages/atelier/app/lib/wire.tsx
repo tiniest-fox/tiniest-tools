@@ -7,8 +7,8 @@
  * `<div>` and some Tailwind, which the skill already teaches and every agent
  * already knows; wrapping that trades a familiar API for a novel one and buys
  * nothing. What is here instead are the five places where a design that looks
- * perfectly correct in a browser is wrong to the tool — measured in
- * `.atelier/2026-08/wireframe-kit/v1/notes.md` and summarised per component below.
+ * perfectly correct in a browser is wrong to the tool — measured,
+ * and summarised per component below.
  *
  * **What this is for.** A wireframe is for the round where the question is
  * structure, flow or information hierarchy, and the treatment is the control you

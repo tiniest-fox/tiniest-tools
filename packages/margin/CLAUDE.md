@@ -56,12 +56,10 @@ unused must be one the page leaves unmarked. A change to what the page marks —
 prose is drawn, or a kind of markdown skipped — changes `termsInMarkdown` and `usesOf` with
 it, and a test holds the case.
 
-**The design is the PR review round's** (`.atelier/2026-10/pr-review-page/2026-10-22-final/`):
-`group-rail-v2.tsx` for the page, and a file beside it for each state picked after it —
+**The design is the PR review round's**: the page, and each state picked after it —
 stale, loading, failed submit, own PR, posted, the opened gap's fill, the short rail, and the
 changed mark against concern amber. The cover was added after that round, on the same
-type and palette, and has no study of its own. The ask control is the ask round's
-(`.atelier/2026-10/margin-ask/2026-10-22-final/its-own-mark-v2.tsx`), in the kit's measured blue. The tree, its frames, the diff lines and the
+type and palette, and has no study of its own. The ask control is the ask round's, in the kit's measured blue. The tree, its frames, the diff lines and the
 compact notes are the kit's (`ui/files`, `ui/diff-lines`, `ui/annotated` with
 `guide="bar"`); a colour or face comes from the kit through `config.ts`, and `page.css` reads `--tf-*`. Amber means a
 concern and nothing else on the page.

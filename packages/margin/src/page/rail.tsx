@@ -11,7 +11,7 @@ import { useReview, type Phase } from './state.tsx'
  * record matches its head; the cover, then every group with its counts, Other last; and the
  * review at the foot. In a short window the list of groups scrolls on its own and the foot stays whole. A
  * refused submit shows under its button with gh's own words, and a posted review leaves a
- * receipt where the form was (`.atelier/2026-10/pr-review-page/2026-10-22-final/`).
+ * receipt where the form was, as the PR review round drew it.
  *
  * A published page has no review to submit, so its foot says what the page is instead: a
  * snapshot of one head, when it was published, and where a comment goes.

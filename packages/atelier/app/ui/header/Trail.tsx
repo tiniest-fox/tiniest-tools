@@ -15,8 +15,7 @@ import './trail.css'
  * the repo's folders are, so a trail here is generated, of unknown length, and has to
  * survive being longer than the space it is given.
  *
- * Settled in `.atelier/2026-08/catalogue-trail/v2`; `saved/rail.json` holds the values.
- * Three things that round decided and one it corrected:
+ * Three things its design round decided and one it corrected:
  *
  *   - **The divider is the shape.** v1 set a chevron *character* in the hairline ink, so
  *     the mark carrying the direction was the faintest thing on the row. Here the rule

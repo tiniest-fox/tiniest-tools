@@ -58,6 +58,11 @@ changing anything inside a package, and follow it. This file is what holds every
   own, and `atelier init` is run here, never inside a package, where it would split them
   again. walkdown's records sit in the root's `.walkdowns/`, and the `playwright-cli`
   skill and its `.playwright/` config are the root's too.
+- **`.atelier/`, `.experiments/` and `.walkdowns/` are local-only.** git ignores all three:
+  this repository is public, and a study, experiment or record quotes whatever it was
+  pointed at, including code and data that are not this repository's to publish. So
+  nothing committed cites one by path — a comment says what a round settled and why, in
+  its own words.
 - **Both histories were rewritten under `packages/<name>` when they moved in**, so a
   commit id from before 2026-09-29 names a commit in the old atelier or walkdown
   repository, not this one.

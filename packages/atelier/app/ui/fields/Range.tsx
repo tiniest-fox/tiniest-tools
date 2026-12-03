@@ -8,8 +8,6 @@
  * hairline gauge flush underneath, and a pointer hanging below that. It is the
  * tallest control in the panel by about ten pixels a row, and the only one that
  * never makes you guess.
- *
- * Settled in `.atelier/2026-07/tweak-inputs/v1/range.tsx`.
  */
 
 import type { KeyboardEvent, PointerEvent } from 'react'

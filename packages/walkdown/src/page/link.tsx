@@ -10,8 +10,7 @@ import { placed, touch, useCard } from './card.tsx'
 import { HUE } from './rich.tsx'
 
 /*
- * Links, as the link-callout round settled them
- * (`.atelier/2026-10/link-callout/2026-10-02-final/boxed-v5.tsx`). A link that goes somewhere
+ * Links, as the link-callout round settled them. A link that goes somewhere
  * in the record, or to a pull request, is boxed: a square cell holding an icon, joined to a
  * box holding the words, both on a `rule-strong` hairline that turns ink under the pointer.
  * A typed claim's cell carries its kind's icon on its kind's tint; everything else is white

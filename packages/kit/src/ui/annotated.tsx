@@ -3,8 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 /*
  * Lines with rows beside them, each row's title level with the first of its lines and tied to
- * them by a bracket and a wire, as walkdown's annotated snippet drew them
- * (`.atelier/2026-09/annotated-code/2026-09-28-final/bracket-pin.tsx`). Whatever the lines
+ * them by a bracket and a wire, as walkdown's annotated snippet drew them. Whatever the lines
  * are, code, a quoted text, a sketch, pseudo-code over its source, and whatever the rows
  * are: the tool draws both, and this lays them out. walkdown's rows are claims; stillroom's
  * are a file's ranges. Styled by `controls.css`.
@@ -13,8 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
  * alike. The layout measures what is drawn, so the lines and rows decide the sizes, and a
  * size changed here moves the wires.
  *
- * A second guide, `bar`, is the compact one the PR review study chose
- * (`.atelier/2026-10/pr-review-page/2026-10-22-final/`, its notes' last edits): the lines
+ * A second guide, `bar`, is the compact one the PR review study chose in its last edits: the lines
  * take every pixel left of a narrow column of rows, and each row is tied to its range by a
  * coloured bar beside the lines with a short stub out to the row, its marks thicker stretches
  * of that bar. It is never scaled, since the lines give way instead; where even they have no
@@ -96,8 +94,7 @@ const SIDE_BY_SIDE = LINES_W + 44 + 300
  * Narrower than `SIDE_BY_SIDE`, the whole side-by-side layout is scaled down to the column,
  * down to this; narrower still, the rows stack under the lines. Scaling keeps the wires and
  * the pointing a stacked list loses, and the narrow-column round chose it with this floor
- * (`.atelier/2026-10/annotated-narrow/2026-10-21-final/notes.md`; the design file there still
- * holds the 0.8 it was drawn at, which the person's choice overrode).
+ * (its design was drawn at 0.8, which the person's choice overrode).
  */
 const MIN_SCALE = 0.75
 /**

@@ -14,7 +14,7 @@
     `stillroom note` appends each note to a file the loader reads a line at a time.
 
     Kind    snapshot
-    Commit  9b86dd337662fd163c7316bc566bacdadd7898e0
+    Commit  ed521a715135ee6896b28e3d97480a5218797f44
 
     Why     A take's notes are written by one command and read by one function, in two places a reader new to stillroom would not think to look.
 
@@ -39,7 +39,7 @@
             The caller passes only the take and the text.
 
             Snippet
-              Code · packages/stillroom/src/experiment/note.ts L38–43 · @ 9b86dd3
+              Code · packages/stillroom/src/experiment/note.ts L38–43 · @ ed521a7
                 38     const said = text.trim()
                 39     if (said === '') throw new UsageError('a note says something: give its text')
                 40     const run = latestRun(dir)

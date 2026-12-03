@@ -188,8 +188,8 @@ export function Specimens({
                 {/*
                  * Ending the caption line, flush with the paper's right edge, and
                  * always there — unlike the take beside it. A control that appeared
-                 * on hover was drawn and turned down: `.atelier/2026-10/expand-view/`,
-                 * v2, With the Name. The rule is that the control sits with the name
+                 * on hover was drawn and turned down,
+                 * for With the Name. The rule is that the control sits with the name
                  * of the thing it expands, which is this line for a specimen and the
                  * header for a page or a whole sheet.
                  */}

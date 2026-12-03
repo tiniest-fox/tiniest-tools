@@ -65,9 +65,8 @@ says which, and `scopes` is what makes the second one honest — the winner's kn
 and the losers' are dropped.
 
 A study settles on one design most of the time, so picking again replaces what is there.
-`--add` is for the study that genuinely settled on two — the notes on
-`.atelier/2026-08/name-claim-why/v1` are the worked case, where a grid and a sheet were
-tuned separately and both shipped.
+`--add` is for the study that genuinely settled on two — a grid and a sheet
+tuned separately, both shipped, is the worked case.
 
 ## The prototype and the fitting
 
@@ -255,7 +254,6 @@ horizontal strips of tabs under the header. `notes/2026-08/the-spine.md`.
 **Export is the one cell that leaves the screen behind, and only after you act.** The result
 of an export you started stays in it, on every round and design you move to, until you
 dismiss it — so it names what it exported rather than what is on screen.
-`.atelier/2026-09/export-control/2026-09-11-final`.
 
 Both refs are loose — `?p=checkout` is that study's newest *numbered* round, `?d=ledger` is a
 design by name — and both are rewritten to full ids once the page loads. A settled round is

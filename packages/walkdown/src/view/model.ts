@@ -1133,7 +1133,7 @@ export interface Header {
   /** Null for a snapshot. */
   readonly base: CommitLink | null
   readonly head: CommitLink
-  /** Each pull request, and what the header writes for it: `#5043`, or the link itself. */
+  /** Each pull request, and what the header writes for it: `#42`, or the link itself. */
   readonly prs: readonly { readonly url: string; readonly label: string }[]
   readonly motivation: string
   /** Both null for a snapshot, which changed nothing. */
@@ -1421,8 +1421,8 @@ function refTargets(record: Walkdown, placed: GuidePlaces): Map<string, RefTarge
 
 /**
  * The most claim pages, under the top page, a record may have and still draw no outline
- * beside its pages. #4864's eight, under three sections, read as a list the top page
- * already is; #78's nineteen, three levels deep, need the tree.
+ * beside its pages. Eight pages under three sections read as a list the top page already
+ * is; #78's nineteen, three levels deep, need the tree.
  */
 export const FEW_PAGES = 10
 

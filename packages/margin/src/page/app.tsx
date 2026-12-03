@@ -12,7 +12,7 @@ import { Marks } from './terms.tsx'
 
 /*
  * The reviewer's page: the steps while `review` builds the review, then the record as the
- * chosen study draws it (`.atelier/2026-10/pr-review-page/2026-10-22-final/group-rail-v2.tsx`),
+ * chosen study draws it,
  * a rail of groups beside the cover or one group at a time; or, for a record that no longer
  * matches the head, the report in its place.
  */

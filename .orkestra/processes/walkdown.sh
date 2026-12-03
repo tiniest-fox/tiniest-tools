@@ -9,12 +9,15 @@
 # ---
 
 # The checkout's own walkdown rather than the launcher on PATH, which runs main's: a trak
-# that changes the page or the renderer sees its change here. The fixtures, not
-# `.walkdowns/`, because every record there names another repository's commits and would
-# only ever list as failing; the fixtures name this repository's. `serve` reads the page
-# from `dist/page/`, which is built and ignored, so a fresh worktree has none until it is
-# bundled, and reads it once, so a change to the page takes a restart.
+# that changes the page or the renderer sees its change here. The fixtures, because their
+# commits are ones anyone can make: `scripts/fixture-repo.ts` builds the repository they
+# name from `fixtures/repo/`, with fixed authors and dates, and they are served against
+# that. `serve` reads the page from `dist/page/`, which is built and ignored, so a fresh
+# worktree has none until it is bundled, and reads it once, so a change to the page takes a
+# restart.
 set -euo pipefail
 
 pnpm --silent --filter walkdown bundle
-exec node packages/walkdown/bin/walkdown.ts serve packages/walkdown/fixtures --port "$PORT"
+repo="${TMPDIR:-/tmp}/walkdown-fixture-repo-$PORT"
+node packages/walkdown/scripts/fixture-repo.ts "$repo"
+exec node packages/walkdown/bin/walkdown.ts serve packages/walkdown/fixtures --repo "$repo" --port "$PORT"

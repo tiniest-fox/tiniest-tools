@@ -10,9 +10,8 @@ import {
 import type { FlowHop, FlowPath, FlowStep } from '../experiment/model.ts'
 
 /*
- * A flow card's map, as the flow-map round drew its stations and lighting (`.atelier/2026-10/
- * stillroom-flow-map/2026-10-05-final/`) and the flow-wrap round laid it out (`.atelier/
- * 2026-10/stillroom-flow-wrap/2026-10-07-final/`): the kit's rows that wrap, so steps run left
+ * A flow card's map, as the flow-map round drew its stations and lighting and the flow-wrap
+ * round laid it out: the kit's rows that wrap, so steps run left
  * to right, a fork stacks its branches down, and a flow longer than its card goes on in the next
  * row rather than shrinking or panning. A flow with no hops is drawn the same way, its steps
  * joined in order. Plain TypeScript, so `node --test` reaches what the page lights and where it

@@ -19,7 +19,7 @@
     The record and its checks, the view `read` prints, and what sits beside them.
 
     Kind    snapshot
-    Commit  5520618d3cfde4dc26acec1659fb995bb9d44568
+    Commit  b42d74b1c550d491c6ea73646fb60aa13b3d369f
 
     Why     The first commit laid down every part walkdown still has, and a reader new to it needs the parts before the lines.
 

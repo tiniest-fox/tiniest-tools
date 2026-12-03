@@ -1,0 +1,637 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { wordsOf } from '@tiniestfox/kit/glossary'
+import type { Diagnostic } from '@tiniestfox/kit/report'
+import type { z } from 'zod'
+import { filesIn, pathIn, type Listed } from '../exhibit/files.ts'
+import {
+  experimentFile,
+  FILES,
+  filesFile,
+  glossaryFile,
+  goldFile,
+  lensFile,
+  phaseFile,
+  runFile,
+  runKindOf,
+  takeFile,
+  type RunFile,
+} from './format.ts'
+import { hashFile } from './hash.ts'
+import { readMethod } from './method.ts'
+import type {
+  ExhibitFile,
+  ExperimentView,
+  GoldJoin,
+  Lens,
+  Measure,
+  PhaseView,
+  Run,
+  RunKind,
+  Stale,
+  TakeFile,
+  TakeView,
+  TermView,
+} from './model.ts'
+import { exhibitOf, readPipeline, type Pipeline } from './pipeline.ts'
+import { foldersIn } from './place.ts'
+import { parseYaml, yamlProblem } from './yaml.ts'
+
+/*
+ * Reads one experiment folder into what the page draws, and every problem found on the way.
+ * It never stops at a problem: the page and `check` both want everything that can be read,
+ * and a broken lens file should not hide the take's notes beside it. `open` calls this on every
+ * request, so it reads only the small files — never an exhibit's or an input's rows. The
+ * lines a range in `files.yaml` draws are read here, because they are drawn from the file as
+ * it is now. The one
+ * large read is a pipeline input's hash, to say whether it changed since the take read it;
+ * it is kept while the file's time and size are unchanged, so a page reload does not repeat it.
+ */
+
+export interface Loaded {
+  readonly view: ExperimentView
+  readonly problems: readonly Diagnostic[]
+}
+
+/** A pipeline take's pipeline and its latest run's record, for the pass that finds stale reads. */
+interface Piped {
+  readonly pipeline: Pipeline
+  readonly latest: { readonly n: number; readonly file: RunFile } | undefined
+}
+
+class Reader {
+  readonly problems: Diagnostic[] = []
+  readonly piped = new Map<string, Piped>()
+  readonly dir: string
+  readonly name: string
+
+  constructor(dir: string, name: string) {
+    this.dir = dir
+    this.name = name
+  }
+
+  /** Where a file is, as a diagnostic names it: from `.experiments/`. */
+  where(...rel: string[]): string {
+    return [this.name, ...rel].join('/')
+  }
+
+  say(level: Diagnostic['level'], where: string | null, message: string): void {
+    this.problems.push({ level, where, message })
+  }
+
+  text(...rel: string[]): string | null {
+    const file = path.join(this.dir, ...rel)
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
+  }
+
+  /** A file through its schema; `null` when it is absent or fails, the failure said. */
+  read<S extends z.ZodType>(schema: S, rel: string[], json = false): z.infer<S> | null {
+    const raw = this.text(...rel)
+    if (raw === null) return null
+    const where = this.where(...rel)
+    const value = json ? parsedJson(raw) : parseYaml(raw)
+    if (!value.ok) {
+      this.say('error', where, yamlProblem(value))
+      return null
+    }
+    const result = schema.safeParse(value.value)
+    if (result.success) return result.data
+    for (const issue of result.error.issues) {
+      const at = issue.path.length === 0 ? '' : `${issue.path.join('.')}: `
+      this.say('error', where, `${at}${issue.message}`)
+    }
+    return null
+  }
+}
+
+function parsedJson(raw: string): ReturnType<typeof parseYaml> {
+  try {
+    return { ok: true, value: JSON.parse(raw) }
+  } catch (err) {
+    return {
+      ok: false,
+      line: null,
+      col: null,
+      message: err instanceof Error ? err.message : 'unreadable',
+    }
+  }
+}
+
+export function loadExperiment(dir: string, name: string): Loaded {
+  const r = new Reader(dir, name)
+  const file = r.read(experimentFile, [FILES.experiment])
+  if (file === null && r.text(FILES.experiment) === null) {
+    r.say('error', r.where(FILES.experiment), 'missing: an experiment needs a title and its phases')
+  }
+  const listed = file?.phases ?? []
+  for (const folder of foldersIn(dir)) {
+    if (!listed.includes(folder)) {
+      r.say(
+        'warning',
+        r.where(folder),
+        `not in ${FILES.experiment}'s phases, so the page leaves it out`,
+      )
+    }
+  }
+  const phases = staleReads(
+    r,
+    listed.map((id) => phaseOf(r, id)),
+  )
+  const glossary = glossaryOf(r)
+  checkReads(r, phases)
+  const placed = checkFrom(r, phases)
+  checkJoins(r, placed)
+  checkMeasures(r, placed)
+  const view: ExperimentView = {
+    name,
+    title: file?.title ?? name,
+    asked: file?.asked ?? null,
+    aim: r.text(FILES.aim),
+    phases: placed,
+    glossary,
+    problems: r.problems.length,
+  }
+  return { view, problems: r.problems }
+}
+
+function phaseOf(r: Reader, id: string): PhaseView {
+  if (!fs.existsSync(path.join(r.dir, id))) {
+    r.say('note', r.where(id), 'listed as a phase and has no folder yet')
+  } else if (r.text(id, FILES.phase) === null) {
+    r.say('error', r.where(id, FILES.phase), 'missing: a phase needs a title')
+  }
+  const file = r.read(phaseFile, [id, FILES.phase])
+  const takes = baselines(
+    foldersIn(path.join(r.dir, id))
+      .map((take) => takeOf(r, id, take))
+      .toSorted(
+        (a, b) => (a.created ?? '').localeCompare(b.created ?? '') || a.id.localeCompare(b.id),
+      ),
+  )
+  const kept = file?.kept ?? null
+  const marked = takes.find((t) => t.id === kept)
+  if (kept !== null && marked === undefined) {
+    r.say('error', r.where(id, FILES.phase), `kept: no take "${kept}" in this phase`)
+  }
+  // What a later phase builds on has to be every row: a trial's or a labelled run's tables
+  // are a cut of them, and a later phase reading one would build on a sample unawares.
+  if (marked?.kind === 'trial' || marked?.kind === 'labelled') {
+    r.say(
+      'error',
+      r.where(id, FILES.phase),
+      `kept: ${kept}'s latest run is ${marked.kind}; the kept take runs in full, so run it without --${marked.kind} once the person agrees`,
+    )
+  }
+  return {
+    id,
+    title: file?.title ?? id,
+    purpose: file?.purpose ?? null,
+    kept,
+    noneKeptBecause: file?.['none-kept-because'] ?? null,
+    takes,
+  }
+}
+
+/**
+ * Each take's baseline before the experiment's other phases are read: the take before it in
+ * the phase. `checkFrom` puts `from` in its place once every take is known.
+ */
+function baselines(takes: TakeView[]): TakeView[] {
+  return takes.map((t, i) => ({ ...t, baseline: takes[i - 1]?.path ?? null }))
+}
+
+function takeOf(r: Reader, phase: string, id: string): TakeView {
+  const rel = [phase, id]
+  if (r.text(...rel, FILES.take) === null) {
+    r.say('warning', r.where(...rel), `has no ${FILES.take}; \`stillroom take\` writes one`)
+  }
+  const file = r.read(takeFile, [...rel, FILES.take])
+  const recorded = runsOf(r, rel)
+  const runs = recorded.map((x) => x.run)
+  const read = readPipeline(path.join(r.dir, ...rel))
+  for (const p of read?.problems ?? []) r.say('error', r.where(...rel, FILES.pipeline), p)
+  const pipeline = read?.pipeline ?? null
+  if (read !== null) {
+    const written = {
+      reads: file?.reads,
+      scope: file?.scope,
+      'scope-note': file?.['scope-note'],
+    }
+    for (const [key, value] of Object.entries(written)) {
+      if (value === undefined) continue
+      r.say(
+        'error',
+        r.where(...rel, FILES.take),
+        `${key}: a take with a ${FILES.pipeline} has it worked out from the pipeline; remove it`,
+      )
+    }
+  }
+  const last = recorded.at(-1)
+  if (pipeline !== null) {
+    r.piped.set(`${phase}/${id}`, {
+      pipeline,
+      latest: last === undefined ? undefined : { n: last.run.n, file: last.file },
+    })
+  }
+  wordsOfTake(r, rel, file, runs.length > 0)
+  if (last !== undefined && last.run.finished === null) {
+    r.say(
+      'note',
+      r.where(...rel, FILES.runs, String(last.run.n)),
+      'no finish recorded: killed, or still running',
+    )
+  }
+  const lenses = lensesOf(r, rel)
+  const { exhibits, files } = describedOf(r, rel, pipeline, Object.keys(lenses), runs.length > 0)
+  const gold = r.read(goldFile, [...rel, FILES.gold])
+  if (runs.length > 0) {
+    const filed = (exhibit: string): boolean => exhibits.some((e) => e.name === exhibit)
+    for (const exhibit of Object.keys(lenses).filter((e) => !filed(e))) {
+      r.say(
+        'warning',
+        r.where(...rel, FILES.lenses),
+        `${exhibit}: the latest run filed no such exhibit`,
+      )
+    }
+    const named = [gold?.files ?? [], ...Object.keys(gold?.joins ?? {})].flat()
+    for (const exhibit of named.filter((e) => !filed(e))) {
+      r.say(
+        'warning',
+        r.where(...rel, FILES.gold),
+        `${exhibit}: the latest run filed no such exhibit`,
+      )
+    }
+  }
+  return {
+    id,
+    phase,
+    path: `${phase}/${id}`,
+    created: file?.created ?? null,
+    from: file?.from ?? null,
+    baseline: null,
+    // A take from before pipelines says its own scope; its runs, from before run kinds, say none.
+    kind: (pipeline === null ? file?.scope : undefined) ?? last?.run.kind ?? null,
+    cut: (pipeline === null ? file?.['scope-note'] : undefined) ?? last?.run.cut ?? null,
+    reads: pipeline === null ? (file?.reads ?? []) : readsOf(pipeline),
+    stale: [],
+    intent: file?.intent ?? null,
+    verdict: file?.verdict ?? null,
+    notes: r.text(...rel, FILES.notes),
+    measure: measureOf(file?.measure),
+    runs,
+    exhibits,
+    lenses,
+    files,
+    gold:
+      gold?.files === undefined || gold.key === undefined
+        ? null
+        : { files: gold.files, key: gold.key },
+    joins: Object.fromEntries(
+      Object.entries(gold?.joins ?? {}).map(([exhibit, j]): [string, GoldJoin] => [
+        exhibit,
+        { gold: j.gold, answer: j.answer ?? null },
+      ]),
+    ),
+  }
+}
+
+/** The take's exhibits and own files, with what its `files.yaml` says about each. */
+function describedOf(
+  r: Reader,
+  rel: readonly string[],
+  pipeline: Pipeline | null,
+  lensed: readonly string[],
+  ran: boolean,
+): { exhibits: ExhibitFile[]; files: TakeFile[] } {
+  const listed = ordered(filesIn(path.join(r.dir, ...rel, FILES.exhibits)), lensed)
+  const method = readMethod(
+    path.join(r.dir, ...rel),
+    pipeline,
+    r.read(filesFile, [...rel, FILES.files]) ?? {},
+    listed.map((e) => e.name),
+    ran,
+  )
+  for (const p of method.problems) {
+    r.say(p.level, r.where(...rel, FILES.files), `${p.key}: ${p.message}`)
+  }
+  const steps = pipeline?.steps.map((s) => exhibitOf(s.writes)) ?? []
+  const exhibits = listed.map(
+    (e): ExhibitFile => ({
+      name: e.name,
+      size: e.size,
+      format: e.format,
+      step: steps.includes(e.name) ? steps.indexOf(e.name) + 1 : null,
+      note: method.exhibits[e.name]?.note ?? null,
+      columns: method.exhibits[e.name]?.columns ?? {},
+    }),
+  )
+  return { exhibits, files: [...method.files] }
+}
+
+/** What the take says of itself: what it is for, what its run showed, and a retired note. */
+function wordsOfTake(
+  r: Reader,
+  rel: readonly string[],
+  file: z.infer<typeof takeFile> | null,
+  ran: boolean,
+): void {
+  if (file !== null && file.intent === undefined) {
+    r.say(
+      'warning',
+      r.where(...rel, FILES.take),
+      'intent: say what this take tries, compared with the take it came from, in a sentence',
+    )
+  }
+  if (file !== null && ran && file.verdict === undefined) {
+    r.say(
+      'warning',
+      r.where(...rel, FILES.take),
+      'verdict: it has run; say how it compares with the take it came from and the kept take',
+    )
+  }
+  if (r.text(...rel, FILES.retiredHow) !== null) {
+    r.say(
+      'error',
+      r.where(...rel, FILES.retiredHow),
+      `retired: the page no longer reads it. Move each snippet's file and ranges into ${FILES.files}, keyed by the file, with the prose about a file as its note; drop the outline and pseudocode, and delete ${FILES.retiredHow}`,
+    )
+  }
+  if (r.text(...rel, FILES.retiredInputNotes) !== null) {
+    r.say(
+      'error',
+      r.where(...rel, FILES.retiredInputNotes),
+      `retired: the page no longer reads it. Move each line into ${FILES.files} as the note of inputs/<file>, and delete ${FILES.retiredInputNotes}`,
+    )
+  }
+  if (r.text(...rel, FILES.retiredNote) !== null) {
+    r.say(
+      'warning',
+      r.where(...rel, FILES.retiredNote),
+      `retired: the page no longer reads it. Put its first line in ${FILES.take}'s intent and verdict, and the rest in ${FILES.notes}`,
+    )
+  }
+}
+
+// Out of takeOf, which both its pipeline checks and these fields would otherwise push past
+// the length its lint allows.
+function measureOf(m: z.infer<typeof takeFile>['measure']): Measure | null {
+  return m === undefined ? null : { label: m.label, kind: m.kind, value: m.value, of: m.of ?? null }
+}
+
+/** Exhibits a lens names first, in `lenses.yaml`'s order: the answer before the call log. */
+function ordered(files: Listed[], first: readonly string[]): Listed[] {
+  const at = (name: string): number => {
+    const i = first.indexOf(name)
+    return i === -1 ? first.length : i
+  }
+  return files.toSorted((a, b) => at(a.name) - at(b.name) || a.name.localeCompare(b.name))
+}
+
+function runsOf(r: Reader, rel: string[]): { run: Run; file: RunFile }[] {
+  const runs = foldersIn(path.join(r.dir, ...rel, FILES.runs))
+    .filter((n) => /^\d+$/.test(n))
+    .map(Number)
+    .toSorted((a, b) => a - b)
+  return runs.flatMap((n) => {
+    const file = r.read(runFile, [...rel, FILES.runs, String(n), FILES.run], true)
+    if (file === null) return []
+    const run: Run = {
+      n,
+      command: file.command,
+      kind: runKindOf(file),
+      cut: cutOf(file),
+      commit: file.commit,
+      started: file.started,
+      finished: file.finished ?? null,
+      exit: file.exit ?? null,
+      signal: file.signal ?? null,
+    }
+    return [{ run, file }]
+  })
+}
+
+/** The takes a pipeline reads from, once each, in the order its inputs name them. */
+function readsOf(pipeline: Pipeline): string[] {
+  const takes = pipeline.inputs.flatMap((i) => (i.source.kind === 'take' ? [i.source.take] : []))
+  return [...new Set(takes)]
+}
+
+const count = (n: number): string => n.toLocaleString('en-US')
+
+/**
+ * How many rows the run's cut kept of how many, from each entry that says how many it read:
+ * the table a trial or labelled run cut, or a sample step of a run from before run kinds,
+ * which names the table it sampled among its inputs.
+ */
+function cutOf(file: RunFile): string | null {
+  const parts = (file.steps ?? []).flatMap((s) => {
+    if (s.of === undefined || s.rows === null) return []
+    const table = s.kind === 'sample' ? (Object.keys(s.inputs)[0] ?? s.writes) : s.writes
+    return [`${count(s.rows + (s.errors ?? 0))} of ${count(s.of)} rows of ${table}`]
+  })
+  return parts.length === 0 ? null : parts.join('; ')
+}
+
+/**
+ * Every pipeline input that may be out of date: one from a take its phase no longer marks as
+ * the kept take, one whose contents are not what the latest run read, or one from a take
+ * whose latest run was not full, so that its tables hold only some of the rows. Drawn on the
+ * page, and said by `check` — the first only of a kept take; nothing is re-run. A phase
+ * with no kept take marks nothing as behind.
+ */
+function staleReads(r: Reader, phases: PhaseView[]): PhaseView[] {
+  const keptTakes = new Map(phases.map((p) => [p.id, p.kept]))
+  const kinds = new Map(phases.flatMap((p) => p.takes.map((t) => [t.path, t.kind])))
+  return phases.map((p) => ({
+    ...p,
+    takes: p.takes.map((t) => {
+      const piped = r.piped.get(t.path)
+      return piped === undefined ? t : { ...t, stale: staleOf(r, t, piped, keptTakes, kinds) }
+    }),
+  }))
+}
+
+function staleOf(
+  r: Reader,
+  take: TakeView,
+  piped: Piped,
+  keptTakes: ReadonlyMap<string, string | null>,
+  kinds: ReadonlyMap<string, RunKind | null>,
+): Stale[] {
+  const where = r.where(take.phase, take.id, FILES.pipeline)
+  const stale: Stale[] = []
+  for (const input of piped.pipeline.inputs) {
+    const { source } = input
+    const full =
+      source.kind === 'local'
+        ? pathIn(path.join(r.dir, take.phase, take.id, FILES.inputs), source.file)
+        : pathIn(r.dir, `${source.take}/${FILES.exhibits}/${source.exhibit}`)
+    if (full === null || !fs.existsSync(full)) {
+      if (source.kind === 'local' || fs.existsSync(path.join(r.dir, source.take))) {
+        r.say('warning', where, `inputs.${input.name}: there is no ${input.written}`)
+      }
+      continue
+    }
+    const said = (why: Stale['why'], says: string): void => {
+      // A read of an outtake is a problem only in a kept take, which is what a later phase
+      // builds on: an outtake itself, such as a comparison, may read another outtake on
+      // purpose. The page still marks the read wherever it is.
+      if (why !== 'outtake' || keptTakes.get(take.phase) === take.id) {
+        r.say('warning', where, says)
+      }
+      if (source.kind === 'take') stale.push({ read: source.take, input: input.name, why, says })
+    }
+    if (source.kind === 'take') {
+      const [phase = '', id = ''] = source.take.split('/')
+      const kept = keptTakes.get(phase) ?? null
+      if (kept !== null && kept !== id) {
+        said(
+          'outtake',
+          `inputs.${input.name}: reads ${source.take}, an outtake: ${phase}'s kept take is ${kept}`,
+        )
+      }
+      const kind = kinds.get(source.take)
+      if (kind === 'trial' || kind === 'labelled') {
+        said(
+          'not full',
+          `inputs.${input.name}: reads ${source.take}, whose latest run is ${kind}, so its tables hold only some of the rows`,
+        )
+      }
+    }
+    const was = piped.latest?.file.inputs?.[input.name]
+    if (was !== undefined && was.path === input.written && was.hash !== hashFile(full)) {
+      said(
+        'changed',
+        `inputs.${input.name}: ${input.written} changed after run ${piped.latest?.n ?? '?'} read it`,
+      )
+    }
+  }
+  return stale
+}
+
+function lensesOf(r: Reader, rel: string[]): Record<string, Lens[]> {
+  const file = r.read(lensFile, [...rel, FILES.lenses]) ?? {}
+  const out: Record<string, Lens[]> = {}
+  for (const [exhibit, lenses] of Object.entries(file)) {
+    const ids = new Set<string>()
+    for (const lens of lenses) {
+      if (ids.has(lens.id))
+        r.say('error', r.where(...rel, FILES.lenses), `${exhibit}: two lenses are "${lens.id}"`)
+      ids.add(lens.id)
+    }
+    out[exhibit] = lenses.map((l) => ({
+      id: l.id,
+      name: l.name,
+      description: l.description ?? null,
+      question: l.question ?? null,
+      where: (l.where ?? []).map((w) => ({
+        col: w.col,
+        op: w.op,
+        value: w.value ?? null,
+      })),
+      sort: l.sort === undefined ? null : { col: l.sort.col, dir: l.sort.dir ?? 'asc' },
+      columns: l.columns ?? null,
+    }))
+  }
+  return out
+}
+
+function glossaryOf(r: Reader): TermView[] {
+  const file = r.read(glossaryFile, [FILES.glossary]) ?? []
+  const owner = new Map<string, string>()
+  for (const entry of file) {
+    for (const word of wordsOf(entry)) {
+      const key = word.toLowerCase()
+      const first = owner.get(key)
+      if (first !== undefined && first !== entry.term) {
+        r.say(
+          'error',
+          r.where(FILES.glossary),
+          `"${word}" is claimed by "${first}" and "${entry.term}"`,
+        )
+      }
+      owner.set(key, entry.term)
+    }
+  }
+  return file.map((t) => ({
+    term: t.term,
+    aliases: t.aliases ?? [],
+    definition: t.definition,
+    not: t.not ?? null,
+  }))
+}
+
+/** Every `reads` names a take that is there. */
+function checkReads(r: Reader, phases: readonly PhaseView[]): void {
+  const known = new Set(phases.flatMap((p) => p.takes.map((t) => t.path)))
+  for (const take of phases.flatMap((p) => p.takes)) {
+    for (const read of take.reads) {
+      if (!known.has(read)) {
+        r.say(
+          'error',
+          r.where(take.phase, take.id, FILES.take),
+          `reads: no take "${read}" (write <phase>/<take>)`,
+        )
+      }
+    }
+  }
+}
+
+/**
+ * Every `from` names a take that is there, and becomes the take's baseline. A take whose `from`
+ * names none keeps the take before it in its phase.
+ */
+function checkFrom(r: Reader, phases: readonly PhaseView[]): PhaseView[] {
+  const known = new Set(phases.flatMap((p) => p.takes.map((t) => t.path)))
+  return phases.map((p) => ({
+    ...p,
+    takes: p.takes.map((t) => {
+      if (t.from === null) return t
+      if (known.has(t.from)) return { ...t, baseline: t.from }
+      r.say('warning', r.where(t.phase, t.id, FILES.take), `from: no take "${t.from}"`)
+      return t
+    }),
+  }))
+}
+
+/** Every join names a take that files a gold set. */
+function checkJoins(r: Reader, phases: readonly PhaseView[]): void {
+  const takes = phases.flatMap((p) => p.takes)
+  for (const take of takes) {
+    for (const [exhibit, join] of Object.entries(take.joins)) {
+      const gold = takes.find((t) => t.path === join.gold)
+      if (gold?.gold === null || gold === undefined) {
+        r.say(
+          'warning',
+          r.where(take.phase, take.id, FILES.gold),
+          gold === undefined
+            ? `${exhibit}: no take "${join.gold}", so its rows are not joined to gold`
+            : `${exhibit}: ${join.gold} files no gold set (its ${FILES.gold} has no files and key)`,
+        )
+      }
+    }
+  }
+}
+
+/**
+ * The takes of one phase measure the same thing. A warning rather than an error: a phase
+ * may change what it counts on purpose, but the Bench draws its takes' cards side by side and
+ * marks each against the kept take, where "6 flagged" beside "53 labels" reads as a comparison.
+ */
+function checkMeasures(r: Reader, phases: readonly PhaseView[]): void {
+  for (const p of phases) {
+    const kinds = new Map<string, string[]>()
+    for (const t of p.takes) {
+      if (t.measure === null) continue
+      const kind = `"${t.measure.label}" (${t.measure.kind})`
+      kinds.set(kind, [...(kinds.get(kind) ?? []), t.id])
+    }
+    if (kinds.size < 2) continue
+    const each = [...kinds].map(([kind, ids]) => `${kind} in ${ids.join(', ')}`).join('; ')
+    r.say(
+      'warning',
+      r.where(p.id),
+      `its takes measure different things: ${each}; give them one label and kind`,
+    )
+  }
+}

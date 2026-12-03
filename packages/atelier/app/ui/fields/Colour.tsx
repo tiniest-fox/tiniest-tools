@@ -21,9 +21,8 @@
  * hatch is one row of difference, visible at a glance between two knobs in the
  * same panel.
  *
- * Settled in `.atelier/2026-07/tweak-inputs/v1/colour.tsx`, and reopened in
- * `.atelier/2026-08/colour-escape/v1/custom-row.tsx` — which also holds the three
- * directions this beat, each with what it gave up.
+ * Settled once, then reopened for the hatch, which beat three other
+ * directions.
  */
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'

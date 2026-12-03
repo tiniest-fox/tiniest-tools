@@ -7,8 +7,14 @@ import { DESK } from '../src/audit/audit.ts'
 import { launch } from '../src/audit/launch.ts'
 import { buildPage } from '../src/cli/build.ts'
 import { claimOf, refsIn, replaceRefs } from '../src/record/refs.ts'
-import { PKG_ROOT } from '../src/lib/paths.ts'
-import { FIXTURE_INVENTED, fixtureRepo, minimalRecord, tmpDir, writeRecord } from './support.ts'
+import {
+  FIXTURE_INVENTED,
+  fixtureHistory,
+  fixtureRepo,
+  minimalRecord,
+  tmpDir,
+  writeRecord,
+} from './support.ts'
 
 describe('references', () => {
   it('finds a link to `#` and an id, with code in its words, and no other link', () => {
@@ -230,7 +236,7 @@ describe('a leaf opened by its address, wherever the page draws it', { skip }, (
   })
 
   it('opens #91’s gate on the lens that draws gate.back, and lights it', async () => {
-    await at({ record: FIXTURE_INVENTED, repo: PKG_ROOT }, 'gate.back', async (tab) => {
+    await at({ record: FIXTURE_INVENTED, repo: fixtureHistory() }, 'gate.back', async (tab) => {
       await tab.locator('[data-page="route.gate"]').waitFor()
       await lit(tab, 'gate.back')
       const picked = tab.locator('[data-lenses] > button[aria-pressed="true"]')
@@ -247,7 +253,7 @@ describe('a leaf opened by its address, wherever the page draws it', { skip }, (
   })
 
   it('re-picks the lens for a leaf reached from its own page, after the reader picked another', async () => {
-    await at({ record: FIXTURE_INVENTED, repo: PKG_ROOT }, 'route.gate', async (tab) => {
+    await at({ record: FIXTURE_INVENTED, repo: fixtureHistory() }, 'route.gate', async (tab) => {
       await tab.locator('[data-page="route.gate"]').waitFor()
       const lenses = tab.locator('[data-lenses] > button')
       const pressed = tab.locator('[data-lenses] > button[aria-pressed="true"]')

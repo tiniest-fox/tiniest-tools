@@ -13,8 +13,7 @@ import { ClaimRow } from './row.tsx'
 import { coloured } from './syntax.tsx'
 
 /*
- * Code from the commit, as the code-forms round settled it (`.atelier/2026-09/code-forms/
- * 2026-09-27-final/in-the-box.tsx`): code sits inside what it belongs to. A block is the
+ * Code from the commit, as the code-forms round settled it: code sits inside what it belongs to. A block is the
  * code after the change, removed lines left out and added ones on the `added-bg` tint, the
  * new file's numbers beside it, and `⋯` for lines a slice leaves out. A `code | diff`
  * switch in its head shows the change. It never wraps: it scrolls across in its own box.
@@ -147,7 +146,7 @@ function ViewSwitch({
  * was not read draws its reference, and why, as the files at a page's foot do.
  *
  * A source block is the same block with the change taken out, as the source-block round
- * settled it (`.atelier/2026-10/source-block/2026-10-01-final/quiet-twin.tsx`): every line
+ * settled it: every line
  * is context, so nothing is tinted, and where the switch would sit the head says the commit
  * the lines are at, `@ 879ac22`. A whole file is drawn uncut under its path alone.
  */

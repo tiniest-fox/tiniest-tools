@@ -17,8 +17,7 @@
  * thing actually in it and the papers land level with nothing reserved. Two
  * `min-height`s used to do this by guessing — two lines for a claim, three for
  * an argument — which meant every case paid the worst case's price and the
- * guess was wrong in both directions at once. See
- * .atelier/2026-08/name-claim-why/v3.
+ * guess was wrong in both directions at once.
  *
  * `--sheet-track` is the widest paper in the set, set by `Specimens.tsx`, and it
  * is load-bearing rather than a default: `auto-fill` counts columns from the
@@ -132,8 +131,8 @@
  * and the case is bounded to its paper's outer width, so the end of the line is the
  * paper's right edge.
  *
- * Always drawn, where the take beside it waits for hover: `.atelier/2026-10/expand-view/`
- * v2 turned a hover-only control down. A glyph with no border, so a row of them is
+ * Always drawn, where the take beside it waits for hover: a hover-only
+ * control was drawn and turned down. A glyph with no border, so a row of them is
  * four small marks rather than four buttons. `center` because the line is laid out
  * on the baseline and an icon has none worth using.
  */

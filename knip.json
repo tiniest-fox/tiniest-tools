@@ -51,6 +51,9 @@
         "src/**/*.tsx",
         "src/**/*.css",
         "test/**/*.ts"
+      ],
+      "ignore": [
+        "fixtures/**"
       ]
     },
     "packages/stillroom": {

@@ -13,7 +13,7 @@ import type { AtlasView, View } from '../src/view/model.ts'
 import { buildView, rowsHeading } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseRecord } from './support.ts'
-import { FIXTURE_ATLAS, page, tmpDir, writeRecord, ZERO_SHA } from './support.ts'
+import { FIXTURE_ATLAS, fixtureHistory, page, tmpDir, writeRecord, ZERO_SHA } from './support.ts'
 
 /*
  * The atlas: six entries of walkdown's first commit under three groups, one a leaf and one
@@ -159,7 +159,7 @@ describe('the atlas on the built page', { skip }, () => {
     const html = path.join(tmpDir('atlas-page'), 'page.html')
     const log = mock.method(console, 'log', () => undefined)
     try {
-      buildPage({ record: FIXTURE_ATLAS, repo: path.resolve(PKG_ROOT, '..', '..'), out: html })
+      buildPage({ record: FIXTURE_ATLAS, repo: fixtureHistory(), out: html })
     } finally {
       log.mock.restore()
     }

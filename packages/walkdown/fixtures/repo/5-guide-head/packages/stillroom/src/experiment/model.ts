@@ -1,0 +1,488 @@
+/*
+ * An experiment as the page draws it, and the rows it asks for: the contract between the
+ * server, which reads the folder, and the page, which only renders what it is sent. Values
+ * only — no zod, no Node — because the page imports this file.
+ *
+ * `null` is "the file was read and holds nothing here"; a field the format calls optional
+ * arrives as `null` rather than missing, so the page never has to tell the two apart.
+ */
+
+export type Cell = string | number | boolean | null
+
+export const OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'empty', 'nonempty'] as const
+export type Op = (typeof OPS)[number]
+
+export interface Where {
+  readonly col: string
+  readonly op: Op
+  readonly value: Cell
+}
+
+/** A view over one exhibit the agent prepared: which rows, in which order, which columns. */
+export interface Lens {
+  readonly id: string
+  readonly name: string
+  readonly description: string | null
+  /** The person's words that asked for it, verbatim. */
+  readonly question: string | null
+  readonly where: readonly Where[]
+  readonly sort: { readonly col: string; readonly dir: 'asc' | 'desc' } | null
+  /** Columns shown, in order; `null` shows every column. */
+  readonly columns: readonly string[] | null
+}
+
+/**
+ * Which rows a run covered, chosen each time a take is run: a `trial` cuts the pipeline's
+ * `rows` table to a small sample, to see that the code works; `labelled` cuts it to the rows
+ * its gold set labels, to see how well the take scores; `full` runs every row.
+ */
+export const RUN_KINDS = ['full', 'trial', 'labelled'] as const
+export type RunKind = (typeof RUN_KINDS)[number]
+
+/** One execution under `stillroom run`, from its `run.json`. */
+export interface Run {
+  readonly n: number
+  readonly command: string
+  readonly kind: RunKind
+  /** How many rows the cut kept, as in "30 of 295 rows of candidates"; `null` when nothing was cut. */
+  readonly cut: string | null
+  readonly commit: string | null
+  readonly started: string
+  /** `null` when the run has no finish recorded: killed, or still going. */
+  readonly finished: string | null
+  readonly exit: number | null
+  readonly signal: string | null
+}
+
+/** Table formats the page draws; anything else is listed by name and size. */
+export type Format = 'csv' | 'jsonl'
+
+export interface ExhibitFile {
+  /** Its path under the take's `exhibits/`. */
+  readonly name: string
+  readonly size: number
+  readonly format: Format | null
+  /** The place from 1 of the pipeline step that writes it; `null` when no step does. */
+  readonly step: number | null
+  /** The agent's note on it, from `files.yaml`. */
+  readonly note: string | null
+  /**
+   * A sentence on each column, by name: the agent's from `files.yaml`, and stillroom's own on a
+   * call log's columns, which the agent does not write.
+   */
+  readonly columns: Readonly<Record<string, string>>
+}
+
+/** One range of a file, with its lines as the file has them now. */
+export interface Range {
+  readonly from: number
+  readonly to: number
+  readonly says: string | null
+  readonly lines: readonly string[]
+}
+
+/**
+ * A file of the take's own: `pipeline.yaml`, its scripts and request files, any other code,
+ * and every file in its `inputs/`. What the take is made of, as Method draws it.
+ */
+export interface TakeFile {
+  /** Its path in the take, as `files.yaml` keys it: `parse.mjs`, `inputs/questions.json`. */
+  readonly path: string
+  /** `input` for a file under `inputs/`; everything else is the take's code. */
+  readonly kind: 'code' | 'input'
+  readonly size: number
+  /** CSV and JSONL are drawn as tables. */
+  readonly format: Format | null
+  /** Whether it reads as text; a file that does not is listed by name and size only. */
+  readonly text: boolean
+  /** The agent's note on it, markdown, from `files.yaml`. */
+  readonly note: string | null
+  /**
+   * For an input, the files of code that read it: `read-by` in `files.yaml`, and the steps whose
+   * `reads` name it in `pipeline.yaml`, in the take's file order.
+   */
+  readonly readBy: readonly string[]
+  /** The ranges `files.yaml` names, in order. */
+  readonly ranges: readonly Range[]
+}
+
+/** A table's join to a gold set, as `gold.yaml` declares it. */
+export interface GoldJoin {
+  /** The take that files the gold set, `<phase>/<take>`. */
+  readonly gold: string
+  /** The column holding this take's own answer, compared with the label. */
+  readonly answer: string | null
+}
+
+/**
+ * Why a take's read of another take may be out of date. Only said, never acted on: nothing
+ * re-runs a take because what it read moved on.
+ */
+/** One note on a take: when it was added, after which run, and what it says in markdown. */
+export interface Note {
+  readonly at: string
+  /** The take's latest run when the note was added; `null` before it had run. */
+  readonly run: number | null
+  readonly text: string
+}
+
+export interface Stale {
+  /** The take read, `<phase>/<take>`, as `reads` names it. */
+  readonly read: string
+  /** The pipeline input that reads it. */
+  readonly input: string
+  /**
+   * `outtake`: its phase keeps another take. `changed`: it is not what the latest run
+   * read. `not full`: its own latest run covered only some rows.
+   */
+  readonly why: 'outtake' | 'changed' | 'not full'
+  readonly says: string
+}
+
+/**
+ * What a take's number is, which says how the take card draws it: a yield counts what came
+ * out, a pass what got through of a whole, labels what a labelled take found of a whole, and a
+ * score is on a 0 to 1 scale where higher is better.
+ */
+export const MEASURE_KINDS = ['yield', 'pass', 'labels', 'score'] as const
+export type MeasureKind = (typeof MEASURE_KINDS)[number]
+
+/** The one number a take files, so a phase's takes can be compared card by card. */
+export interface Measure {
+  /** What it counts, such as "flagged"; the takes of one phase are meant to share it. */
+  readonly label: string
+  readonly kind: MeasureKind
+  readonly value: number
+  /** A pass's or labels' total: `value` of `of`. `null` for a yield or a score. */
+  readonly of: number | null
+}
+
+export interface TakeView {
+  /** The take's folder name. */
+  readonly id: string
+  readonly phase: string
+  /** `<phase>/<take>`, as `reads` and `kept` name it. */
+  readonly path: string
+  readonly created: string | null
+  /** The take `take` copied it from, `<phase>/<take>`, as its `take.yaml` records it. */
+  readonly from: string | null
+  /**
+   * What a file's change is marked against: `from` when that take is there, otherwise, for a
+   * take made before `from` was recorded, the take before it in its phase. `null` for a first take.
+   */
+  readonly baseline: string | null
+  /**
+   * The kind of its latest run, which its exhibits, verdict and measure describe; `null`
+   * before it has run. A take from before pipelines says its own, as `scope`.
+   */
+  readonly kind: RunKind | null
+  /** The latest run's cut, as `Run` says it, or a pipeline-less take's `scope-note`. */
+  readonly cut: string | null
+  /** From the pipeline's inputs when the take has one, otherwise as `take.yaml` lists them. */
+  readonly reads: readonly string[]
+  /** One for each reason a read may be out of date. */
+  readonly stale: readonly Stale[]
+  /**
+   * What the take tries, in one sentence, compared with the take it came from; written when it
+   * is created. A take's only descriptive text besides its verdict.
+   */
+  readonly intent: string | null
+  /**
+   * What its run showed, in a line, written after it ran: how it compares with the take it was
+   * copied from and with the kept take.
+   */
+  readonly verdict: string | null
+  /** What `stillroom note` appended to `notes.jsonl`, oldest first; empty when none. */
+  readonly notes: readonly Note[]
+  readonly measure: Measure | null
+  /** Oldest first. */
+  readonly runs: readonly Run[]
+  /** Those named in `lenses.yaml` first, in its order, then the rest by name. */
+  readonly exhibits: readonly ExhibitFile[]
+  /** By exhibit name. */
+  readonly lenses: Readonly<Record<string, readonly Lens[]>>
+  /**
+   * The take's own files in the order Method reads them: `pipeline.yaml`, then each file of
+   * code in pipeline order with the inputs it reads just before it, then any input nothing
+   * reads.
+   */
+  readonly files: readonly TakeFile[]
+  /** The gold set this take files: its exhibit and key column. */
+  readonly gold: { readonly files: string; readonly key: string } | null
+  /** By exhibit name. */
+  readonly joins: Readonly<Record<string, GoldJoin>>
+}
+
+export interface PhaseView {
+  readonly id: string
+  readonly title: string
+  readonly purpose: string | null
+  /** The kept take's folder name. */
+  readonly kept: string | null
+  readonly noneKeptBecause: string | null
+  /** Oldest first. */
+  readonly takes: readonly TakeView[]
+}
+
+export interface TermView {
+  readonly term: string
+  readonly aliases: readonly string[]
+  readonly definition: string
+  /** What it is not the same as. */
+  readonly not: string | null
+}
+
+export interface ExperimentView {
+  readonly name: string
+  readonly title: string
+  /** The person's request, verbatim. */
+  readonly asked: string | null
+  readonly aim: string | null
+  readonly phases: readonly PhaseView[]
+  readonly glossary: readonly TermView[]
+  /** How many problems the loader found; `stillroom check` lists them, and the page does not. */
+  readonly problems: number
+}
+
+/** The fixed columns of a gold set's exhibit, beside the key column its `gold.yaml` names. */
+export const GOLD_COLUMNS = {
+  split: 'split',
+  label: 'label',
+  reason: 'reason',
+} as const
+
+/** What the gold set says about one row of a joined table. */
+export interface GoldMark {
+  /** As the gold set has it: `tune` or `holdout`, or whatever else the agent wrote. */
+  readonly split: string
+  readonly label: string
+  readonly reason: string | null
+  /** Whether this take's answer matches the label; `null` when either side is empty or nothing is compared. */
+  readonly agrees: boolean | null
+}
+
+export const GOLD_FILTERS = ['tune', 'holdout', 'disagrees', 'unlabelled'] as const
+export type GoldFilter = (typeof GOLD_FILTERS)[number]
+
+/** How many rows through the lens each gold filter lets through. */
+export interface GoldCounts {
+  readonly tune: number
+  readonly holdout: number
+  readonly disagrees: number
+  readonly unlabelled: number
+  /** Whether the table has an answer column, so that disagreeing means anything. */
+  readonly compares: boolean
+  /** By split, the labelled rows whose answer agrees with the label and those that do not. */
+  readonly splits: Readonly<Record<string, { readonly agree: number; readonly disagree: number }>>
+}
+
+/** One batch of a table's rows, through a lens or none. */
+export interface Rows {
+  readonly columns: readonly string[]
+  readonly rows: readonly (readonly Cell[])[]
+  /** Each row's place in the file from 1, counting rows rather than lines: a lens may reorder them. */
+  readonly lines: readonly number[]
+  readonly offset: number
+  /** Rows the lens lets through. */
+  readonly matched: number
+  /** Rows in the file. */
+  readonly total: number
+  /** JSONL lines that were not a JSON object, left out of every count. */
+  readonly skipped: number
+  /** `null` when the table joins to no gold set. */
+  readonly gold: GoldCounts | null
+  /** One for each row sent, `null` for a row with no label; `null` when nothing joins. */
+  readonly marks: readonly (GoldMark | null)[] | null
+}
+
+/** What a take's latest run says about it. */
+export type Status = 'ok' | 'not run' | 'failed' | 'no finish recorded'
+
+export function statusOf(take: TakeView): Status {
+  const last = take.runs.at(-1)
+  if (last === undefined) return 'not run'
+  if (last.finished === null) return 'no finish recorded'
+  return last.exit === 0 ? 'ok' : 'failed'
+}
+
+/*
+ * What the Bench's read-only routes answer beside the experiment: a table's column profiles,
+ * a file of the take drawn as runs of syntax, what changed between two takes, and a run's
+ * output cut into one segment per step. Each is worked out on the server, over whole files,
+ * because the page holds a table a batch at a time and cannot read another take's files.
+ */
+
+/** How many bins a profile's histogram has. */
+export const BINS = 12
+
+/** A spread of numbers: its range, mean and percentiles, and a histogram of `BINS` bins. */
+export interface Spread {
+  readonly min: number
+  readonly max: number
+  readonly mean: number
+  readonly p50: number
+  readonly p90: number
+  readonly total: number
+  readonly bins: readonly number[]
+}
+
+/**
+ * One column over every row of its table. `empty` counts the rows with no value, and each kind
+ * describes the rest: yes and no; a spread of numbers; nested values; a few values that repeat,
+ * most common first; or free text, with its mean length and the first value as an example.
+ */
+export type Profile = { readonly col: string; readonly empty: number } & (
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'bool'; readonly yes: number; readonly no: number }
+  | { readonly kind: 'number'; readonly spread: Spread }
+  | { readonly kind: 'nested'; readonly distinct: number }
+  | {
+      readonly kind: 'category'
+      readonly distinct: number
+      /** The five commonest values, with how many rows hold each. */
+      readonly top: readonly (readonly [string, number])[]
+    }
+  | {
+      readonly kind: 'text'
+      readonly distinct: number
+      readonly length: number
+      readonly example: string
+    }
+)
+
+export interface Profiles {
+  /** Rows in the file. */
+  readonly total: number
+  /** One for each column, in the table's order. */
+  readonly columns: readonly Profile[]
+}
+
+/** A stretch of a line in one syntax hue; `null` is plain ink. */
+export interface SyntaxRun {
+  readonly text: string
+  readonly hue: string | null
+}
+
+/** A file of the take as the page draws it: each line as runs of syntax. */
+export interface HighlightedFile {
+  /** Its path in the take. */
+  readonly path: string
+  readonly lines: readonly (readonly SyntaxRun[])[]
+  /** Bytes left off the end of a file too large to send whole; `null` when it is all here. */
+  readonly cut: number | null
+}
+
+/** How one file differs from the same path in another take. */
+export interface FileChange {
+  /** `added`: only this take has it; `removed`: only the other does. */
+  readonly status: 'same' | 'changed' | 'added' | 'removed'
+  /** Lines this take has that the other does not. */
+  readonly added: number
+  readonly removed: number
+}
+
+/** What changed in the take's own files since another take. */
+export interface Since {
+  /** The other take, `<phase>/<take>`. */
+  readonly take: string
+  readonly added: number
+  readonly removed: number
+  /** `true` when every file is the same, so the chip reads `=`. */
+  readonly same: boolean
+  /** By path in the take; a path either take holds. */
+  readonly files: Readonly<Record<string, FileChange>>
+}
+
+export interface Changes {
+  /** The take a file's dot is marked against; see `TakeView.baseline`. */
+  readonly baseline: string | null
+  /** Each other take in the phase, oldest first, then the baseline when it is in another phase. */
+  readonly since: readonly Since[]
+}
+
+export interface DiffLine {
+  readonly kind: 'same' | 'add' | 'del'
+  readonly text: string
+  /** Its number in the other take's file; `null` for an added line. */
+  readonly old: number | null
+  /** Its number in this take's file; `null` for a removed line. */
+  readonly new: number | null
+}
+
+/** One file's unified diff from another take to this one, with three lines of context. */
+export interface FileDiff extends FileChange {
+  readonly path: string
+  readonly since: string
+  readonly hunks: readonly (readonly DiffLine[])[]
+}
+
+/** What a line of a run's output is, for how it is inked. */
+export type LineKind =
+  | 'plain'
+  | 'error'
+  | 'warning'
+  | 'frame'
+  | 'internal'
+  | 'where'
+  | 'caret'
+  | 'blank'
+
+export interface LogLine {
+  readonly stream: 'stderr' | 'stdout'
+  /** Its line in the stream's file from 1, or from the first line sent when the start was cut. */
+  readonly n: number
+  /** As written, without the step's prefix. */
+  readonly text: string
+  readonly kind: LineKind
+}
+
+/** What a call log says about its calls: how many, how they ended, how long and how large. */
+export interface CallSummary {
+  /** Rows the step sent or answered from the response cache, error rows included. */
+  readonly calls: number
+  readonly cached: number
+  /** Rows the call made into error rows. */
+  readonly errors: number
+  /** How many answers came back with each status. */
+  readonly status: Readonly<Record<string, number>>
+  /** The rows sent more than once, by `_from`; `null` for a log from before `attempts` was recorded. */
+  readonly retried: readonly number[] | null
+  /** Time per call, over the calls sent; `null` when every call was cached. */
+  readonly ms: Spread | null
+  /** `null` when the request file names no token count. */
+  readonly tokensIn: Spread | null
+  readonly tokensOut: Spread | null
+}
+
+/** One step's part of a run's output, or the lines no step wrote. */
+export interface Segment {
+  /** The table the step writes; `null` for the lines no step wrote. */
+  readonly step: string | null
+  readonly kind: string | null
+  readonly outcome: 'ran' | 'reused' | 'failed' | 'not run' | null
+  /** The run that made the step's table, when it was reused. */
+  readonly made: number | null
+  readonly rows: number | null
+  /** A sample step's rows before it sampled; `null` for any other step. */
+  readonly of: number | null
+  readonly errors: number | null
+  /** The tables it read. */
+  readonly reads: readonly string[]
+  readonly error: string | null
+  /** stderr's lines, then stdout's. A call step's are never sent: its blocks stand for them. */
+  readonly lines: readonly LogLine[]
+  /** A call step's summary, on the run that made the call log the take holds now; `null` otherwise. */
+  readonly calls: CallSummary | null
+}
+
+/** How many rows each table exhibit holds, and how many each of its lenses lets through. */
+export type Counts = Readonly<
+  Record<string, { readonly rows: number; readonly lenses: Readonly<Record<string, number>> }>
+>
+
+export interface RunLog {
+  readonly run: number
+  readonly segments: readonly Segment[]
+  /** Bytes left off the start of each stream too large to send whole. */
+  readonly cut: { readonly stderr: number | null; readonly stdout: number | null }
+}

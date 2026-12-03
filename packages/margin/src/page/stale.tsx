@@ -6,8 +6,7 @@ import { RailHead } from './rail.tsx'
 import { loadKept } from './state.tsx'
 
 /*
- * A record that no longer describes the head, as the stale round chose it
- * (`.atelier/2026-10/pr-review-page/2026-10-22-final/stale-record.tsx`): a report in place of
+ * A record that no longer describes the head, as the stale round chose it: a report in place of
  * the record, with no groups and no submit. It names each range that changed and each new
  * hunk, says what the author runs to regenerate the record, and lists the drafts written
  * against the old one, which stay in this browser and can be copied out.

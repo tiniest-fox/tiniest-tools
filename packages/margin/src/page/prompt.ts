@@ -3,8 +3,7 @@ import { repoOf } from './drafts.ts'
 import { numberOf } from './pieces.ts'
 
 /*
- * A question the reviewer asks of their own Claude session, as the ask round chose it
- * (`.atelier/2026-10/margin-ask/2026-10-22-final/its-own-mark-v2.tsx`): the page copies a
+ * A question the reviewer asks of their own Claude session, as the ask round chose it: the page copies a
  * prompt and the thread goes on in the session. A question is not a draft. It is never kept,
  * never posted and never sent to the server; the clipboard is the only place it goes.
  *

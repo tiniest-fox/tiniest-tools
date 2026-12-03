@@ -10,8 +10,7 @@ import { Inline } from './prose.tsx'
 import { useReview } from './state.tsx'
 
 /*
- * One piece of a file as the review draws it, the chosen study's compact notes
- * (`.atelier/2026-10/pr-review-page/2026-10-22-final/group-rail-v2.tsx`): the diff's lines,
+ * One piece of a file as the review draws it, the chosen study's compact notes: the diff's lines,
  * new-side numbers only, as wide as the frame allows with only the text scrolling sideways;
  * the agent's notes in a column on the right, each tied to its lines by a bar and held level
  * with its first line, the code opening a gap where earlier notes would push one down. A

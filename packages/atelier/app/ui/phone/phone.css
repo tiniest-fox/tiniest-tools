@@ -1,6 +1,5 @@
 /*
- * The phone shell, below 640px. Settled in `.atelier/2026-10/shell-mobile/`, picked
- * as `2026-10-27-final/header-and-drawer.tsx`.
+ * The phone shell, below 640px.
  *
  * Every rule here hangs off `.at-phone` or `.at-tweaks--touch`, and neither class is
  * ever on the page at a desk width — which is how the desk layout is kept exactly as

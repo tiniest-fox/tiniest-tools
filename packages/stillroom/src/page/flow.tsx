@@ -20,9 +20,8 @@ import { Inline } from './marks.tsx'
 import { Coloured, n } from './parts.tsx'
 
 /*
- * A flow card: its steps as stations in rows that wrap, as the flow-wrap round settled it
- * (`.atelier/2026-10/stillroom-flow-wrap/2026-10-07-final/`), with the flow-map round's
- * stations, labels and lighting (`.atelier/2026-10/stillroom-flow-map/2026-10-05-final/`). The
+ * A flow card: its steps as stations in rows that wrap, as the flow-wrap round settled it,
+ * with the flow-map round's stations, labels and lighting. The
  * layout is `flowmap.ts`'s; this draws it, and measures what it holds at the card's width.
  */
 

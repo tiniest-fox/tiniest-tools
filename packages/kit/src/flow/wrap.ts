@@ -2,8 +2,7 @@ import type { FlowHop } from './graph.ts'
 import type { MapLayout, MapStep, Station, Wire } from './layout.ts'
 
 /*
- * A flow in rows that wrap, as stillroom's flow-wrap round settled it (`.atelier/2026-10/
- * stillroom-flow-wrap/2026-10-07-final/`): ranks read left to right, a fork's branches stack
+ * A flow in rows that wrap, as stillroom's flow-wrap round settled it: ranks read left to right, a fork's branches stack
  * down their rank's column, and when a row is full the next starts again at the left. The map
  * (`layout.ts`) keeps every rank on one line and pans when that is wider than its window; this
  * grows down instead, so a flow of any length fits its width. A hop between neighbouring

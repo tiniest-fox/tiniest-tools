@@ -12,8 +12,7 @@ import type { FlowView, FoldedHunk, HunkLine } from '../view/model.ts'
 /** A station's size and the gaps between them, as the flow round settled them. */
 export const STATION = { w: 168, h: 64 } as const
 /**
- * A map with code is drawn wider, as the code-forms round settled it
- * (`.atelier/2026-09/code-forms/2026-09-27-final/in-the-box.tsx`): every station is 232px,
+ * A map with code is drawn wider, as the code-forms round settled it: every station is 232px,
  * so a key line of about 30 characters fits one row, and a station with key lines grows
  * down to hold them.
  */

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 /*
- * A tooltip as the Exhibits round settled it (`.atelier/2026-10/stillroom-exhibits/2026-10-02-final/`):
+ * A tooltip as the Exhibits round settled it:
  * light — the ground with a strong rule and a soft shadow — a mono title, then whatever the
  * tool builds from its data, at most 260px wide. It opens under its anchor, aligned to the
  * anchor's start or end, and above it when there is no room below.

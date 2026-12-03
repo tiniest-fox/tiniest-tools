@@ -14,20 +14,18 @@ import { MarkdownView } from './markdown.tsx'
 import type { OpenPage } from './row.tsx'
 
 /*
- * Quoted text, as the evidence-text round settled it
- * (`.atelier/2026-10/evidence-text/2026-10-01-final/`): the excerpt's box and head, mono
+ * Quoted text, as the evidence-text round settled it: the excerpt's box and head, mono
  * lines with no numbers, each wrapping under its own start. Given a before and an after it
- * is one diff, tinted and signed as a code block's `diff` is (`annotated-diff.tsx`). With
+ * is one diff, tinted and signed as a code block's `diff` is. With
  * annotations it is laid out as the annotated snippet is, by the same component: the text
  * at the snippet's width on the ground, the claims beside it, a pointed claim lighting its
  * lines on `raised`.
  *
- * A case figure is the flow's lens strip over stacked annotated texts (`.atelier/2026-10/
- * case-figure/2026-10-01-final/lens-strip.tsx`), with no outcome drawn. A sketch is the same
+ * A case figure is the flow's lens strip over stacked annotated texts, as the
+ * case-figure round drew it, with no outcome drawn. A sketch is the same
  * annotated text in the kit's pseudo mark, coloured as every pseudo-code block is (the
  * `pseudo` skill's notation, through the kit's tokenizer), each claim with its code's links.
- * It replaced the textbook convention the sketch round set (`.atelier/2026-10/sketch-block/
- * 2026-10-01-final/textbook-keywords.tsx`); a sketch written to that still draws, in what
+ * It replaced the textbook convention the sketch round set; a sketch written to that still draws, in what
  * colour the tokenizer finds in it.
  */
 

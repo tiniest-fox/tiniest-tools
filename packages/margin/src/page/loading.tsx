@@ -3,7 +3,7 @@ import type { Progress } from '../record/model.ts'
 
 /*
  * What the page shows between `margin review` starting and the review being built, as the
- * loading round chose it (`.atelier/2026-10/pr-review-page/2026-10-22-final/loading.tsx`):
+ * loading round chose it:
  * the page's shape, the rail greyed, and the steps named with the one under way spinning. A
  * step that fails says so in place, with what the terminal says.
  */

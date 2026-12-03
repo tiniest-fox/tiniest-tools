@@ -9,7 +9,7 @@ import { duration, shortDate, sizeOf } from './lookups.ts'
 import { LogSegment } from './parts.tsx'
 
 /*
- * Log, as the Log round settled it (`.atelier/2026-10/stillroom-log/2026-10-02-final/`), with
+ * Log, as the Log round settled it, with
  * a tab per run rather than a chip, so it reads like Method's file tabs: a caption saying what
  * ran, then the run's raw output top to bottom, cut into one segment per step, each annotated
  * in a 180px margin. A call step shows its blocks and

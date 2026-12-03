@@ -31,9 +31,7 @@ import {
 } from './stages.ts'
 
 /*
- * The bench, as the bench-directions round settled it
- * (`.atelier/2026-10/stillroom-bench-directions/2026-10-02-final/`) and the takes round moved
- * its takes: the stages as a tab rail under the header, then the open stage's takes as a band
+ * The bench, as the bench-directions round settled it and the takes round moved its takes: the stages as a tab rail under the header, then the open stage's takes as a band
  * of cards across the full width, then the open take's tabs across the full width. The page is
  * the window's height and never scrolls: only the open take tab's body does, so the rail, the band and
  * the tabs stay put.
@@ -65,15 +63,13 @@ function MeasureBar({ v }: { v: number }) {
 }
 
 /*
- * The stage rail, as the phase-rail round settled it
- * (`.atelier/2026-10/stillroom-phase-rail/2026-10-03-final/`): each stage a fixed 240px tab
+ * The stage rail, as the phase-rail round settled it: each stage a fixed 240px tab
  * of three lines, laid out like a take card, so the rail reads as the experiment's summary.
  * The step and title, then the kept take's measure name, then its measure as the card
  * writes it. The name is said once here, so the cards below leave it out. The purpose is the
  * tooltip. Tabs never shrink: the rail scrolls sideways inside itself, and the open tab is
  * sticky at both edges and scrolled into view, so it never leaves the window. A time has no
- * ratio here, as the time-ratio round settled it
- * (`.atelier/2026-10/stillroom-time-ratio/2026-10-04-final/`): the kept take is what the
+ * ratio here, as the time-ratio round settled it: the kept take is what the
  * cards' ratios are against, so it has nothing to be against itself.
  */
 function StageTab({ s, open, tip }: { s: StageState; open: boolean; tip: TipAnchor }) {
@@ -159,8 +155,7 @@ function StageRail({ stages, open }: { stages: readonly StageState[]; open: Stag
 // ── the take cards ─────────────────────────────────────────────────────────────────
 
 /*
- * A stage's takes as a band of cards, as the takes round settled it
- * (`.atelier/2026-10/stillroom-takes/2026-10-03-final/`): oldest on the left, each a fixed
+ * A stage's takes as a band of cards, as the takes round settled it: oldest on the left, each a fixed
  * cell with its id and date, then the measure drawn by its kind; the stage rail above names
  * the measure, as the phase-rail round moved it. The band is one fixed height and scrolls
  * sideways inside itself, so the page never does. A take's words are not on its card:

@@ -4,9 +4,7 @@ import type { FileDir } from '../file-tree.ts'
 import { Icon } from './icons.tsx'
 
 /*
- * A tree of files whose rows open in place, as walkdown's guide settled it
- * (`.atelier/2026-10/change-guide-*`, the last picks in `change-guide-whole-file` and
- * `change-guide-claims`): a directory is a row, never a control; a file's row is a chevron,
+ * A tree of files whose rows open in place, as walkdown's guide settled it: a directory is a row, never a control; a file's row is a chevron,
  * what the diff did to it, its name and its reason, with the lines it gained and lost at the
  * right. A row that opens becomes the head of a hairline frame that grows under it, and a
  * click on that row closes it again.

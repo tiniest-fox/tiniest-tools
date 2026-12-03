@@ -20,8 +20,7 @@ import { mix } from './colour.ts'
 import { GRAPHITE, type ToolConfig } from './theme.ts'
 
 /*
- * The two-tone rule the tool-favicons study settled
- * (`.atelier/2026-11/tool-favicons/2026-11-12-final/`). The main shape is the accent in
+ * The two-tone rule the tool-favicons study settled. The main shape is the accent in
  * both schemes. The second tone is the accent's tint toward white in light, and in dark the
  * accent mixed halfway to paper: a tint toward white on a dark tab strip would glare.
  * atelier's mark is not drawn by this rule — its dark main shape is paper — and supplies

@@ -4,8 +4,7 @@ import { Icon, type IconName } from './icons.tsx'
 /*
  * A strip of chips that picks one view of what sits under it: `All rows 283` and a chip per
  * lens over an exhibit, `As filed` and a `Since take-N` per other take over a file, a chip per
- * run over a log. Settled across stillroom's Exhibits, Method and Log rounds (`stillroom-exhibits`,
- * `stillroom-how` and `stillroom-log` under `.atelier/2026-10/`): a muted word that names what
+ * run over a log. Settled across stillroom's Exhibits, Method and Log rounds: a muted word that names what
  * is chosen, then the chips, the chosen one in the accent. A count sits after a chip's label
  * in mono; a change since another version is a `Delta`.
  *

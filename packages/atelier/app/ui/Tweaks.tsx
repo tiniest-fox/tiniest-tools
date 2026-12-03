@@ -102,7 +102,7 @@ function split(entries: Array<[string, Control]>, values: Values, controls: Cont
  * is the answer, and neither has to be read as prose inside 316px. Without this
  * the design hides its own remedy — with `showIcon` off there would be nothing on
  * screen saying that turning it on brings three knobs back, so the panel would
- * give no reason to try. Settled in `.atelier/2026-08/panel-inert/v1`.
+ * give no reason to try.
  */
 function Withheld({
   entries,

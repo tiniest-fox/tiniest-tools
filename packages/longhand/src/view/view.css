@@ -1,7 +1,6 @@
 /* # The document view's styles
  *
- * The document view's styles, ported from the chosen study
- * (`.atelier/2026-10/doc-view/2026-10-22-final/_round.css`) with each knob at the value the
+ * The document view's styles, ported from the chosen study with each knob at the value the
  * person saved: page 1240px, prose measure 68ch, a 240px margin for notes, code to the left
  * edge, line numbers at 0.6 with 16px after them, long lines scrolling, and the room a tall
  * note opens shaded 2% ink over the code's ground. Colours and faces are the kit's `--tf-*`

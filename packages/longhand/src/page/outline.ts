@@ -1,7 +1,6 @@
 // # The outline
 //
-// The outline beside the page, as the shell study chose it (Kind Index,
-// `.atelier/2026-10/longhand-shell/2026-10-23-final/kind-index.tsx`): the hierarchy comes from
+// The outline beside the page, as the shell study chose it (Kind Index): the hierarchy comes from
 // what the code is. A file's `##` regions head its entries in file order; a file with none is
 // grouped by kind instead. Each entry is a name with its doc's first sentence under it. In diff
 // mode only what the change shows is listed, each entry with its status.

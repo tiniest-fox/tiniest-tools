@@ -9,7 +9,7 @@ import { Unmarked } from './terms.tsx'
 
 /*
  * The two pages the outline lists under the claim tree, after a rule, as the orientation
- * round drew them (`.atelier/2026-09/orientation/2026-09-28-final/claim-tree.tsx`): the
+ * round drew them: the
  * glossary, every term with the claims that use it, and the files, every file the commit
  * changed as `tree` draws it, each tagged with the claims that show it. Neither has a
  * figure, so `walkdown audit` walks neither.

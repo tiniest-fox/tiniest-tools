@@ -896,7 +896,7 @@ function App() {
    * An export with no `--tweakable` offers no panel at all.
    *
    * Not a disabled one: a row of controls that cannot move is an invitation the
-   * document cannot honour, and `.atelier/2026-08/panel-inert/v1` already settled
+   * document cannot honour, and the panel's design already settled
    * that a knob which cannot act is not drawn. The designs still open on the
    * values that were saved — `loadValues` falls back to what the export baked in
    * — so what is on screen is the state that was chosen, shown rather than
@@ -1826,9 +1826,8 @@ function App() {
 
   /*
    * The phone shell. Drawn from the same state as the desk below it, so this is only
-   * a different arrangement of the same screens — `.atelier/2026-10/shell-mobile/` is
-   * where it was decided. What the desk has and this leaves out is left out on
-   * purpose: the spine and so the catalogue, proofs and checkouts; Export, Expand and
+   * a different arrangement of the same screens. What the desk has and this leaves
+   * out is left out on purpose: the spine and so the catalogue, proofs and checkouts; Export, Expand and
    * zoom; and a specimen sheet laid out whole, which shows one specimen at a time
    * here. Reviewing, noting and light tweaking are what a phone is for here.
    */

@@ -5,8 +5,6 @@
  * not two that happen to agree: a colour token is a named choice, so it collapses
  * where a named choice collapses. Two thresholds in one panel would read as two
  * different tools.
- *
- * Settled in `.atelier/2026-07/tweak-inputs/v1/{enum,colour}.tsx`.
  */
 
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'

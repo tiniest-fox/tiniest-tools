@@ -8,8 +8,7 @@ import { Chevron, Evidence, KindWord } from './row.tsx'
 import { Rich } from './rich.tsx'
 
 /*
- * An atlas, as the entries-figure round settled it (`.atelier/2026-10/entries-figure/
- * 2026-10-08-final/rail-and-card.tsx`): a rail of the entries' names, under their group
+ * An atlas, as the entries-figure round settled it: a rail of the entries' names, under their group
  * headings, beside one full card for the entry picked, in one `rule-strong` frame with a
  * rule between. The two halves share a header row on `raised`, the same `px-4` and the same
  * type, so they read as one figure. The picked name is a lit row: `raised`, with a 2px ink

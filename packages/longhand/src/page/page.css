@@ -1,8 +1,7 @@
 /* # The browser's styles
  *
- * From the shell study's chosen state (`.atelier/2026-10/longhand-shell/2026-10-23-final/`:
- * `_shell.tsx` for the bar, drawer, jump box and toast, `kind-index.tsx` for the outline at
- * 260px), where every value was argued. Colours and faces are the kit's `--tf-*` under
+ * From the shell study's chosen state, for the bar, drawer, jump box and toast and for the
+ * outline at 260px, where every value was argued. Colours and faces are the kit's `--tf-*` under
  * longhand's config, brought in with the view's own stylesheet; nothing here writes one out.
  * Sizes and layout are the page's own. */
 @import '../view/style.css';

@@ -13,7 +13,7 @@ import type { CompareView, View } from '../src/view/model.ts'
 import { buildView } from '../src/view/model.ts'
 import { renderText } from '../src/view/text.ts'
 import type { LooseRecord } from './support.ts'
-import { FIXTURE_COMPARE, page, tmpDir, writeRecord, ZERO_SHA } from './support.ts'
+import { FIXTURE_COMPARE, fixtureHistory, page, tmpDir, writeRecord, ZERO_SHA } from './support.ts'
 
 /*
  * The compare figure: two peers, a decision against three set aside, one against one, and
@@ -60,11 +60,11 @@ describe('the compare fixture', () => {
     assert.equal(split.left, 'Rule hides, code flags')
     assert.deepEqual(
       split.others.map((o) => o.name),
-      ['All in SourceTransforms', 'All hardcoded', 'A rule per podcast source'],
+      ['All in FeedRules', 'All hardcoded', 'A rule per podcast source'],
     )
     assert.deepEqual(
       split.rows.map((r) => r.others.filter((a) => a.fails).map((a) => a.option)),
-      [['All in SourceTransforms'], ['All hardcoded'], ['A rule per podcast source']],
+      [['All in FeedRules'], ['All hardcoded'], ['A rule per podcast source']],
     )
   })
 
@@ -74,7 +74,7 @@ describe('the compare fixture', () => {
     assert.deepEqual(compareOf(view, 'd.one').lenses, [])
     assert.deepEqual(compareOf(view, 'd.split').lenses, [
       'all three',
-      'All in SourceTransforms',
+      'All in FeedRules',
       'All hardcoded',
       'A rule per podcast source',
     ])
@@ -138,7 +138,7 @@ describe('the compare figure on the built page', { skip }, () => {
     const html = path.join(tmpDir('compare-page'), 'page.html')
     const log = mock.method(console, 'log', () => undefined)
     try {
-      buildPage({ record: FIXTURE_COMPARE, repo: path.resolve(PKG_ROOT, '..', '..'), out: html })
+      buildPage({ record: FIXTURE_COMPARE, repo: fixtureHistory(), out: html })
     } finally {
       log.mock.restore()
     }

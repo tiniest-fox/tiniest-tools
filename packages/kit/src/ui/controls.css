@@ -6,8 +6,7 @@
  * lines (`diff-lines.tsx`). A tool that draws any of them loads this beside
  * `base.css`, `fonts.css` and its theme.
  *
- * Values are as stillroom's take-tab rounds drew them (`.atelier/2026-10/stillroom-exhibits/`,
- * `stillroom-how/`, `stillroom-log/`, each `2026-10-02-final`). Colours come only from
+ * Values are as stillroom's take-tab rounds drew them. Colours come only from
  * `--tf-*`. Where a control sits decides its height and how far it is inset, so those are
  * custom properties with the round's value as the default, for a tool to set on the place
  * it puts one: `--tf-tabs-height`, `--tf-tabs-pad`, `--tf-strip-pad`, `--tf-code-gutter`,
@@ -603,8 +602,8 @@
 /* ── the annotated overlay ───────────────────────────────────────────────────── */
 
 /*
- * Lines with rows beside them (`annotated.tsx`), as walkdown's annotated snippet drew them
- * (`.atelier/2026-09/annotated-code/2026-09-28-final/bracket-pin.tsx`). The placement is
+ * Lines with rows beside them (`annotated.tsx`), as walkdown's annotated snippet drew them.
+ * The placement is
  * measured from what is drawn, so a size here moves the rows and their wires with it.
  */
 .tf-annotated-side {
@@ -712,8 +711,8 @@
 /* ── the file tree and its frames ────────────────────────────────────────────── */
 
 /*
- * A tree of files whose rows open into frames (`files.tsx`), as walkdown's guide drew it
- * (`.atelier/2026-10/change-guide-claims/`, `change-guide-whole-file/`). Sizes are the
+ * A tree of files whose rows open into frames (`files.tsx`), as walkdown's guide drew it.
+ * Sizes are the
  * guide's, which was settled in rem on a 16px root; desk width is walkdown's `lg`, 64rem.
  * A file's reason keeps to `--tf-files-measure`, the tool's measure, unlimited without one.
  */
@@ -928,9 +927,8 @@
 /* ── diff lines ──────────────────────────────────────────────────────────────── */
 
 /*
- * A diff's rows (`diff-lines.tsx`), as walkdown's code block drew them
- * (`.atelier/2026-09/code-forms/2026-09-27-final/in-the-box.tsx`); the custom properties
- * there say what a tool may set. Pinned, the gutter is held at the box's left over the
+ * A diff's rows (`diff-lines.tsx`), as walkdown's code block drew them; the custom
+ * properties say what a tool may set. Pinned, the gutter is held at the box's left over the
  * text scrolling under it, on the row's own tint, as the PR review study drew it.
  */
 .tf-diff {

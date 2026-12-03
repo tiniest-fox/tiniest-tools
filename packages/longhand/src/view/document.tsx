@@ -1,7 +1,6 @@
 // # The document
 //
-// A file as a document, as the chosen view draws it
-// (`.atelier/2026-10/doc-view/2026-10-22-final/convention-code-v4.tsx`): the title above the
+// A file as a document, as the chosen view draws it: the title above the
 // imports, each region a serif heading with its intro, each section headed by its doc
 // comment's first sentence with the name in mono beside it, then the rest of the doc as
 // prose, then the code with its notes in the margin.

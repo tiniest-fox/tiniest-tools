@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
 
 /*
- * One line that says what produced what sits under it, as the Log round drew a run's
- * (`.atelier/2026-10/stillroom-log/2026-10-02-final/`): the command in bold mono after a `$`,
+ * One line that says what produced what sits under it, as the Log round drew a run's: the command in bold mono after a `$`,
  * then short facts in muted mono — a commit, a time, a duration — with an outcome in its hue,
  * and a note at the far end for whatever the reader should not miss. Styled by
  * `controls.css`.

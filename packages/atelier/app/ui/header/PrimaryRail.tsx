@@ -338,8 +338,8 @@ export function PrimaryRail({
         />
       )}
 
-      {/* Last, after Panel, and labelled like its neighbours — settled in
-          `.atelier/2026-10/expand-view/`, v2, With the Name. A page and a whole
+      {/* Last, after Panel, and labelled like its neighbours — settled as
+          With the Name. A page and a whole
           sheet are named up here, so this is where the control that expands them
           sits; a single specimen is named in its caption and has its own there.
 

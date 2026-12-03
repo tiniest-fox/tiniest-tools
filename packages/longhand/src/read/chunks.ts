@@ -1,7 +1,7 @@
 // # A changed comment, in chunks
 //
 // A changed comment read as its new text, each changed run of words a chunk of its own, as
-// the diff round chose (`.atelier/2026-10/doc-view/2026-10-22-final/diff-v4.tsx`): words
+// the diff round chose: words
 // added, words replaced with the old ones kept for hover, and words removed, which take no
 // room. The person asked for it "by chunk not by sentence".
 

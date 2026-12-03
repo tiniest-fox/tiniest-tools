@@ -1,8 +1,6 @@
 /*
- * The page's styles, ported from the chosen PR review round
- * (`.atelier/2026-10/pr-review-page/2026-10-22-final/`, `_round.css` and `_v3.css` under the
- * saved values of `group-rail-v2.tsx` and each state picked beside it), where every value was
- * argued. Colours and faces are the kit's `--tf-*` properties under margin's config
+ * The page's styles, ported from the chosen PR review round, under the saved values of the
+ * page and each state picked beside it, where every value was argued. Colours and faces are the kit's `--tf-*` properties under margin's config
  * (`tokens.css`, from `config.ts`); nothing here writes one out. The tree, its frames, the
  * diff lines and the compact notes are the kit's controls (`ui/controls.css`), set through
  * their custom properties; what is laid over them here is where this page puts them: frames

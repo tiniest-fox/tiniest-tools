@@ -201,7 +201,7 @@ inverts into *do read while writing*.
 
 ## The fixture
 
-`.atelier/2026-08/read-probe/` is force-added and is not a design. Four of these checks fail
+A probe round is force-added and is not a design. Four of these checks fail
 *silently* — occlusion, the transparent scrim, the missing font, undeclared clipping — so an
 empty report is not evidence that any of them work. It is the only thing that makes them
 speak, and without it nobody can re-verify the walk after changing it.

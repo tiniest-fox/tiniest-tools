@@ -6,8 +6,7 @@ import type { Page as Tab } from 'playwright'
 import { DESK } from '../src/audit/audit.ts'
 import { launch } from '../src/audit/launch.ts'
 import { buildPage } from '../src/cli/build.ts'
-import { PKG_ROOT } from '../src/lib/paths.ts'
-import { FIXTURE_GALLERY, tmpDir } from './support.ts'
+import { FIXTURE_GALLERY, fixtureHistory, tmpDir } from './support.ts'
 
 const browser = await launch().catch(() => null)
 const skip = browser === null ? 'no browser launches: npx playwright install chromium' : false
@@ -48,7 +47,7 @@ describe('a gallery, on the built page', { skip }, () => {
     const html = path.join(tmpDir('gallery-page'), 'page.html')
     const log = mock.method(console, 'log', () => undefined)
     try {
-      buildPage({ record: FIXTURE_GALLERY, repo: PKG_ROOT, out: html })
+      buildPage({ record: FIXTURE_GALLERY, repo: fixtureHistory(), out: html })
     } finally {
       log.mock.restore()
     }

@@ -5,8 +5,7 @@ import type { Diagnostic } from '@tiniestfox/kit/report'
 import type { Live } from '../record/live.ts'
 
 /*
- * The check strip, as the check-banner round settled it
- * (`.atelier/2026-10/check-banner/2026-10-08-final/check-strip.tsx`): what `walkdown serve`
+ * The check strip, as the check-banner round settled it: what `walkdown serve`
  * draws while the record fails `check`, or passes it with warnings. A strip fixed to the
  * bottom of the claim column, never over the outline, headed `CHECK · n ERRORS`, over one
  * ruled row per diagnostic in `check`'s own columns. The page under it draws unchanged: no

@@ -9,8 +9,7 @@ import { hrefOf, type Route } from './route.ts'
 import { lastTake, stagesOf, type StageState, type Tone } from './stages.ts'
 
 /*
- * The board: the experiment's index, as the Board round settled it
- * (`.atelier/2026-10/stillroom-board/2026-10-02-final/`). The title, the aim's first
+ * The board: the experiment's index, as the Board round settled it. The title, the aim's first
  * paragraph, where the experiment is, then one row per stage in stage order, each with its
  * kept take's line. No takes are listed: a row opens the stage on the Bench, which lists them.
  * Results is a tab beside the stages, as the overview round placed it, once the experiment

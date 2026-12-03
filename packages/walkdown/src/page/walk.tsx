@@ -10,8 +10,7 @@ import type { OpenPage } from './row.tsx'
 import { TypedTable } from './typed.tsx'
 
 /*
- * A walkthrough, as the decision-figure round picked it (`.atelier/2026-09/decision-figure/
- * 2026-09-30-final/one-step-v2.tsx`): a figure of its own, one step at a time. A trail of the
+ * A walkthrough, as the decision-figure round picked it: a figure of its own, one step at a time. A trail of the
  * steps walked is pinned over it and is the only way back; a line over the step names the
  * last pick and changes it. The step draws its heading, its claim's line and body, its key
  * lines, and its options as large cards — label, rule, what it means, where it leads. An

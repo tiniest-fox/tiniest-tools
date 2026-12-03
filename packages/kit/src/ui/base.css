@@ -9,7 +9,7 @@
  * them. The scales are named like Tailwind's so a tool on Tailwind can map its theme onto
  * them one for one.
  *
- * Settled in the design-language study (`.atelier/2026-09/design-language/2026-09-29-final/`).
+ * Settled in the design-language study.
  * The 2px radius is shared rather than a config choice: both tools already drew it, and it
  * moves for everyone or not at all.
  */

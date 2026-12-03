@@ -1,7 +1,6 @@
 // # The code block
 //
-// A code block with its right margin, as the chosen document view draws it
-// (`.atelier/2026-10/doc-view/2026-10-22-final/shared.tsx`, `CodeBlock`): the lines at full
+// A code block with its right margin, as the chosen document view draws it: the lines at full
 // width, their ground running to the view's left edge with the text on the prose's edge and
 // the numbers in the room left of it, and each note in a margin beside its first line.
 //

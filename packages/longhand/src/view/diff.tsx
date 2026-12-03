@@ -1,7 +1,6 @@
 // # The change
 //
-// A file's change as a document, as the diff round chose
-// (`.atelier/2026-10/doc-view/2026-10-22-final/diff-v4.tsx`): only what changed, in file
+// A file's change as a document, as the diff round chose: only what changed, in file
 // order, each under its region heading (once per run) and its section heading with the
 // prose under both. Code reads as an ordinary diff, tinted, two number columns, no strike,
 // with unchanged runs more than two lines from a change folded. A changed comment reads as

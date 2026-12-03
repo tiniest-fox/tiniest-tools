@@ -1,10 +1,12 @@
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
 import { scratchDir } from '@tiniestfox/kit/scratch'
 import { PKG_ROOT } from '../src/lib/paths.ts'
+import { buildFixtureRepo, git } from '../scripts/fixture-repo.ts'
 import type { Page, View } from '../src/view/model.ts'
+
+export { git }
 
 export const FIXTURE_78 = path.join(PKG_ROOT, 'fixtures', 'orkestra-ts-78')
 export const FIXTURE_INVENTED = path.join(PKG_ROOT, 'fixtures', 'orkestra-ts-91')
@@ -97,23 +99,6 @@ function block(b: unknown): string {
   return `\n${fence}yaml ${type}\n${yaml}${fence}\n`
 }
 
-export function git(repo: string, args: readonly string[]): string {
-  return execFileSync('git', ['-C', repo, ...args], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: 'walkdown test',
-      GIT_AUTHOR_EMAIL: 'test@example.invalid',
-      GIT_COMMITTER_NAME: 'walkdown test',
-      GIT_COMMITTER_EMAIL: 'test@example.invalid',
-      GIT_AUTHOR_DATE: '2026-01-01T00:00:00Z',
-      GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z',
-      GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_CONFIG_SYSTEM: '/dev/null',
-    },
-  })
-}
-
 /**
  * A repository with two commits and, in the second, three files changed in ways that
  * make several hunks: a spread edit, a new file and a deleted file.
@@ -152,6 +137,18 @@ export function fixtureRepo(): { repo: string; commit: string } {
   git(repo, ['add', '-A'])
   git(repo, ['commit', '-q', '-m', 'second'])
   return { repo, commit: git(repo, ['rev-parse', 'HEAD']).trim() }
+}
+
+let history: string | undefined
+
+/** The fixture repository the records under `fixtures/` name, built once per test file. */
+export function fixtureHistory(): string {
+  if (history === undefined) {
+    const repo = tmpDir('history')
+    buildFixtureRepo(repo)
+    history = repo
+  }
+  return history
 }
 
 /*
