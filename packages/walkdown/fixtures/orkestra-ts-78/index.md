@@ -1,4 +1,8 @@
 ---
+# #78 and its commits are from the private history of Orkestra
+# (https://github.com/tiniest-fox/orkestra) before it was published, so the record names
+# no pull request: neither is in the public repository.
+#
 # The walkdown of #78 (291b2ffe), written from the real diff and from the log of the trak
 # it fixes, quiet-emerald-capybara. Rewritten from the hand-laid prototype without its
 # scenario picker: the worked example's values only.
@@ -15,8 +19,6 @@ walkdown: 1
 slug: orkestra-ts-78
 base: 17fa58df4bba015d4eb5a03a710c8cb39464051a
 head: 291b2ffe9919e661da2b06ae1240ef0555499e7d
-prs:
-  - https://github.com/tiniest-fox/orkestra-ts/pull/78
 change: fix
 motivation: >-
   In quiet-emerald-capybara the trak opened on a question, and the ui-prototype step

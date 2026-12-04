@@ -27,18 +27,23 @@ import {
   flat,
 } from './support.ts'
 
-const viewOf = (file: string): View => {
+const viewOf = (file: string, prs?: readonly string[]): View => {
   const loaded = loadRecord(file)
   assert.ok(loaded.ok)
   const tables = Object.fromEntries(loaded.tables)
   const data = Object.fromEntries(loaded.data)
-  return buildView(loaded.record, null, Object.fromEntries(loaded.payloads), undefined, {
+  const record = prs === undefined ? loaded.record : { ...loaded.record, prs: [...prs] }
+  return buildView(record, null, Object.fromEntries(loaded.payloads), undefined, {
     tables,
     data,
   })
 }
 
 const view78 = () => viewOf(FIXTURE_78)
+// #78 is from Orkestra's private history, so its record names no pull request. The header
+// tests give it one on GitHub, to see the commits linked from it.
+const PR_78 = 'https://github.com/owner/repo/pull/78'
+const view78WithPr = () => viewOf(FIXTURE_78, [PR_78])
 const invented = () => viewOf(FIXTURE_INVENTED)
 
 const TITLE_78 = "Open each step's prompt on its own instruction, not the trak's opening message"
@@ -80,8 +85,8 @@ describe('the fixtures', () => {
 
 describe('the view model', () => {
   it('builds the header from the record, linking the commits where a PR is on GitHub', () => {
-    const repo = 'https://github.com/tiniest-fox/orkestra-ts/commit/'
-    assert.deepEqual(view78().header, {
+    const repo = 'https://github.com/owner/repo/commit/'
+    assert.deepEqual(view78WithPr().header, {
       slug: 'orkestra-ts-78',
       kind: 'diff',
       change: 'bug fix',
@@ -95,7 +100,7 @@ describe('the view model', () => {
         short: '291b2ff',
         url: `${repo}291b2ffe9919e661da2b06ae1240ef0555499e7d`,
       },
-      prs: [{ url: 'https://github.com/tiniest-fox/orkestra-ts/pull/78', label: '#78' }],
+      prs: [{ url: PR_78, label: '#78' }],
       motivation:
         'In quiet-emerald-capybara the trak opened on a question, and the ui-prototype step answered the question instead of doing its own job.',
       before:
@@ -725,7 +730,7 @@ describe('the outline, sections and context', () => {
 
 describe('read', () => {
   it('prints the header on the top page: the slug over the title, the facts and rows under its line', () => {
-    const text = read(view78())
+    const text = read(view78WithPr())
     assert.ok(
       text.includes(
         `TOP PAGE orkestra-ts-78  ·  [orkestra-ts-78] · level 0\norkestra-ts-78\n${TITLE_78}\n`,
@@ -734,7 +739,7 @@ describe('read', () => {
     )
     assert.ok(
       text.includes(
-        '\n\nKind           diff\nChange         bug fix\nCommits        17fa58df4bba015d4eb5a03a710c8cb39464051a..291b2ffe9919e661da2b06ae1240ef0555499e7d\nPull requests  #78 <https://github.com/tiniest-fox/orkestra-ts/pull/78>\n\nWhy     In quiet-emerald-capybara',
+        '\n\nKind           diff\nChange         bug fix\nCommits        17fa58df4bba015d4eb5a03a710c8cb39464051a..291b2ffe9919e661da2b06ae1240ef0555499e7d\nPull requests  #78 <https://github.com/owner/repo/pull/78>\n\nWhy     In quiet-emerald-capybara',
       ),
       text,
     )

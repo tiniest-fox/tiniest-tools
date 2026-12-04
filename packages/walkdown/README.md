@@ -51,10 +51,10 @@ path is the caller's to give.
 ```bash
 pnpm install
 node bin/walkdown.ts reference
-node bin/walkdown.ts check fixtures/orkestra-ts-78 --repo <a checkout of orkestra-ts>
-node bin/walkdown.ts read fixtures/orkestra-ts-78 --repo <a checkout of orkestra-ts>
+node bin/walkdown.ts check <a record> --repo <a checkout that has its commits>
+node bin/walkdown.ts read <a record> --repo <a checkout that has its commits>
 pnpm bundle
-node bin/walkdown.ts build fixtures/orkestra-ts-78 --repo <a checkout of orkestra-ts> --out 78.html
+node bin/walkdown.ts build <a record> --repo <a checkout that has its commits> --out page.html
 ```
 
 To run it in another repository, put it on your PATH from a checkout, so one copy serves
@@ -77,6 +77,8 @@ runs formatting, types, lint, dead code and the tests, and must pass with zero w
 `pnpm guide` rewrites `FORMAT.md` after the schema, `src/reference/example/` or
 `fixtures/guide/` changes; a test fails until it has.
 
-`fixtures/orkestra-ts-78/` is the walkdown of orkestra-ts pull request #78, commit
-`291b2ffe`. `fixtures/orkestra-ts-91/` is invented: a flow that forks, joins
+`fixtures/orkestra-ts-78/` is the walkdown of a real Orkestra pull request, #78 at commit
+`291b2ffe`. It comes from [Orkestra](https://github.com/tiniest-fox/orkestra)'s private
+history before it was published, so its commits are not in the public repository, and
+`check` and `build` need a checkout that has them. `fixtures/orkestra-ts-91/` is invented: a flow that forks, joins
 and loops, a fan, label steps and nested spans, with no code, built against this repository (`--repo .`). The tests read both.

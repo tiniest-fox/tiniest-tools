@@ -1,4 +1,4 @@
-# tiniestfox
+# tiniest-tools
 
 Small tools for working with coding agents. Each one gives an agent a place to put its
 work in a shape a person can read: a design to tweak, a change to walk through, an

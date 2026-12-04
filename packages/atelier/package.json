@@ -12,7 +12,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tiniest-fox/atelier.git"
+    "url": "git+https://github.com/tiniest-fox/tiniest-tools.git",
+    "directory": "packages/atelier"
   },
   "publishConfig": {
     "access": "public"

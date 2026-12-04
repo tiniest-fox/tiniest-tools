@@ -1,6 +1,6 @@
 # Every model an agent may name, grouped by the CLI that runs it. `default:` is
 # what the composer and every shipped role run on. Without this file the engine
-# falls back to `sonnet`; this matches the fleet in orkestra-ts, where nothing is
+# falls back to `sonnet`; this matches the fleet in orkestra, where nothing is
 # tiered down on purpose.
 default: opus
 models:

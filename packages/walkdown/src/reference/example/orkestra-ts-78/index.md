@@ -9,7 +9,7 @@ base: 17fa58df4bba015d4eb5a03a710c8cb39464051a
 head: 291b2ffe9919e661da2b06ae1240ef0555499e7d
 # The header, drawn at the head of the top page, the same on every record
 prs: # optional: the pull requests, each drawn as its number
-  - https://github.com/tiniest-fox/orkestra-ts/pull/78
+  - https://github.com/owner/repo/pull/78
 change: fix # optional: fix, feature or refactor
 motivation: >- # why it was made, in a sentence or two
   A trak that opened on a question had its steps answer the question instead of doing

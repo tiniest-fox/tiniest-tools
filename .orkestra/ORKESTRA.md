@@ -1,4 +1,4 @@
-# Working in tiniestfox
+# Working in tiniest-tools
 
 Project guidance injected into every step. This is a pnpm workspace: each tool is a
 package under `packages/`. Read the root `CLAUDE.md`, then the `CLAUDE.md` of every

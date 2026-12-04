@@ -729,7 +729,7 @@ the stamp. Either way the mark goes and leaves nothing behind.
 ## Commands
 
 When `stillroom` is not on PATH, do not install it yourself: ask the person to run
-`./scripts/install.sh <a directory on PATH>` from `packages/stillroom` in a tiniestfox
+`./scripts/install.sh <a directory on PATH>` from `packages/stillroom` in a tiniest-tools
 checkout, which puts one `stillroom` command on the machine for every repository.
 
 - `stillroom take <experiment>/<stage>/<take> [--from <take>]` — start a take. It copies the
