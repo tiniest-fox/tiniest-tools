@@ -6,7 +6,16 @@ import react from '@vitejs/plugin-react'
 import type { Alias, InlineConfig } from 'vite'
 import { readUserConfig, type UserConfig } from '../lib/hostConfig.ts'
 import type { HostServer } from '../lib/hostServer.ts'
-import { APP_ROOT, hostRoot, KIT_ROOT, PKG_ROOT, type Round } from '../lib/paths.ts'
+import { componentFiles } from '../lib/catalogue.ts'
+import {
+  APP_ROOT,
+  discover,
+  hostRoot,
+  KIT_ROOT,
+  PKG_ROOT,
+  withProof,
+  type Round,
+} from '../lib/paths.ts'
 import {
   atelierPlugin,
   hostModulesPlugin,
@@ -157,6 +166,51 @@ function writeEntryCss(dir: string, userConfig: UserConfig): string {
   return file
 }
 
+/**
+ * Every file the dev server transforms before anyone asks: the chrome's two pages, every
+ * design, and the catalogue's components and wrapper.
+ *
+ * This is how a cold start loads each frame once. A frame imports its design through
+ * `virtual:atelier-manifest`, so nothing a design imports is known from the chrome's pages
+ * alone, and each library found later, when a frame asked for it, re-ran the optimizer.
+ * A changed optimizer reloads every open page, so a cold gallery loaded each frame three
+ * or four times over. Warming these files finds their libraries while the optimizer is
+ * still holding its first result for the crawl to end, so it bundles them all at once.
+ *
+ * **Warm-up, not `optimizeDeps.entries`, though entries look like the direct answer.**
+ * Entries feed one esbuild scan, and Vite drops that whole scan when any file in it fails
+ * to parse or imports a package that is not installed; the reloads come back for every
+ * frame. A round that has stopped compiling is a routine state for a gallery to be in,
+ * so it must not cost the rest of the library. Warm-up transforms each file on its own,
+ * and a broken one fails alone.
+ *
+ * **Paths are passed as they are, unescaped.** Vite globs any that look like a pattern, a
+ * route group's `(marketing)` or a `[slug]` directory, and its glob still finds the file
+ * by its literal name; escaped, the same path matched nothing.
+ *
+ * Read once, when the config is made. A design added while the server runs is found when
+ * a frame first asks for it, at one reload per new library rather than one per frame.
+ */
+function warmupFiles(dir: string, userConfig: UserConfig): string[] {
+  const designs = withProof(dir, discover(dir)).flatMap((study) =>
+    study.rounds.flatMap((round) => round.designs.map((design) => design.file)),
+  )
+  const catalogue = userConfig.catalogue
+  const components =
+    catalogue === null
+      ? []
+      : [
+          ...componentFiles(hostRoot(dir), catalogue.include, catalogue.exclude),
+          ...(catalogue.wrapper === null ? [] : [path.resolve(hostRoot(dir), catalogue.wrapper)]),
+        ]
+  return [
+    path.join(APP_ROOT, 'index.html'),
+    path.join(APP_ROOT, 'frame.html'),
+    ...designs,
+    ...components,
+  ]
+}
+
 /** What a server hands the plugin, or what a build stands in for one with. */
 export type HostLink = Pick<HostServer, 'address' | 'up'>
 
@@ -265,6 +319,7 @@ export function createViteConfig({
        * error to the terminal, which is where the person who can fix it is.
        */
       hmr: { overlay: false },
+      warmup: { clientFiles: warmupFiles(dir, userConfig) },
       fs: {
         // Designs, the harness, and the package's node_modules all sit outside root.
         allow: [APP_ROOT, PKG_ROOT, KIT_ROOT, dir, hostRoot(dir)],
