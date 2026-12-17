@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Values } from '../lib/controls'
 import { frameUrl } from '../lib/frameUrl'
+import { useGate, type Gate } from '../lib/gate'
 import { parseMessage } from '../lib/messages'
 import type { Anchor, Placed, PinRead } from '../lib/pin'
 import { Icon } from '@tiniestfox/kit/ui/icons'
@@ -83,6 +84,15 @@ type Props = {
   pins?: ReadonlyArray<{ key: string; anchor: Anchor }>
   /** Which of them could not be found. The chrome shows the reason; this just stops drawing. */
   onOrphans?: (keys: string[]) => void
+  /**
+   * Load only near the screen, and in turn — for a view that holds many frames.
+   *
+   * Left out, the frame loads at once, which is right for one alone on the stage.
+   * Set, it waits; `app/lib/gate.ts` says what each value does once it has loaded
+   * and scrolls away. The box is drawn at the frame's size while it waits, so the
+   * layout is the same before and after.
+   */
+  gate?: Gate
   /** What to call the design if it has to be reported as down. */
   label?: string
   /** `stack` is present when the frame's boundary caught it — see `atelier:error`. */
@@ -109,10 +119,13 @@ export function DesignFrame({
   onPin,
   pins,
   onOrphans,
+  gate,
   label,
   onError,
 }: Props) {
   const ref = useRef<HTMLIFrameElement>(null)
+  const [holder, setHolder] = useState<HTMLDivElement | null>(null)
+  const { open, loaded } = useGate(gate, holder)
   const [ready, setReady] = useState(false)
   const [down, setDown] = useState(false)
   const [grown, setGrown] = useState<number | null>(null)
@@ -202,6 +215,13 @@ export function DesignFrame({
     return () => window.removeEventListener('message', onMessage)
   }, [designId, onError])
 
+  // A frame unloaded off screen comes back a new document, which has to announce
+  // itself again before anything is sent to it. Its measurements stay: they are
+  // what holds its box at size while it is gone.
+  useEffect(() => {
+    if (!open) setReady(false)
+  }, [open])
+
   useEffect(() => {
     if (!ready || !values) return
     ref.current?.contentWindow?.postMessage({ type: 'atelier:values', designId, values }, '*')
@@ -278,7 +298,11 @@ export function DesignFrame({
 
   if (down && !interactive) {
     return (
-      <div className="at-frame__down" style={{ width: shown * scale, height: box * scale }}>
+      <div
+        ref={setHolder}
+        className="at-frame__down"
+        style={{ width: shown * scale, height: box * scale }}
+      >
         {label && <b>{label}</b>}
         <span>not rendering</span>
       </div>
@@ -287,6 +311,89 @@ export function DesignFrame({
 
   const src = frameUrl(designId, specimen, !interactive)
 
+  return (
+    <div
+      ref={setHolder}
+      style={{
+        width: shown * scale,
+        height: box * scale,
+        overflow: 'hidden',
+        // Only when there is something to place. A stacking context around every
+        // frame on the grid would be paid for by nine cards to serve a mode none
+        // of them is in.
+        position: pinning || pins?.length ? 'relative' : undefined,
+      }}
+    >
+      {open && (
+        <iframe
+          /*
+           * The frame's identity *is* its address, so a new address is a new
+           * element.
+           *
+           * Without this, switching designs inside focus reuses one iframe and
+           * only mutates `src` — which reloads it on the dev server, where the
+           * design id is a query parameter, and does nothing at all in an export,
+           * where it is a fragment on a shared blob URL. A fragment-only change is
+           * a same-document navigation: the browser scrolls to an anchor and stops.
+           * So the tab strip moved its highlight, the URL and the title updated,
+           * and the design on screen stayed the design you had left.
+           *
+           * Keyed here rather than at the call sites because it is this component's
+           * promise to keep, and the grid only escaped the bug by accident — it
+           * mounts one of these per card, so its frames were never reused.
+           */
+          key={src}
+          ref={ref}
+          className="at-frame"
+          title={designId}
+          src={src}
+          // A preview is a picture. Without this, Tab walks into every frame on the
+          // grid before it reaches the next thing you can actually operate.
+          tabIndex={interactive ? undefined : -1}
+          style={{
+            width,
+            /*
+             * The *iframe's* box, which is not the wrapper's while a fit is still
+             * unmeasured: the wrapper is collapsed so nothing is on screen, and
+             * the iframe keeps a real viewport so the design has somewhere to lay
+             * out and something to measure. Collapsing both would leave the mount
+             * with no height, no report, and a frame stuck at zero forever.
+             */
+            height: unmeasured ? height : box,
+            transform: scale === 1 ? undefined : `scale(${scale})`,
+            transformOrigin: '0 0',
+            pointerEvents: interactive ? undefined : 'none',
+          }}
+          // The document and its static imports are in, so its turn passes on.
+          onLoad={loaded}
+        />
+      )}
+
+      {open && pins && <Markers pins={pins} placed={placed} scrolled={scrolled} scale={scale} />}
+    </div>
+  )
+}
+
+/**
+ * The markers already dropped.
+ *
+ * Outside any pinning guard, so a pass stays visible while you go back to
+ * looking — they are the record of where you have been, and having them
+ * vanish with the mode would make the mode the only place the pass exists.
+ * `pointer-events: none` in the stylesheet: a marker is a drawing, and it
+ * must not be what receives a click aimed at the design under it.
+ */
+function Markers({
+  pins,
+  placed,
+  scrolled,
+  scale,
+}: {
+  pins: ReadonlyArray<{ key: string; anchor: Anchor }>
+  placed: Placed[]
+  scrolled: { x: number; y: number }
+  scale: number
+}) {
   /*
    * A pin's stored point into a place on the glass.
    *
@@ -303,80 +410,16 @@ export function DesignFrame({
     top: (at.y - scrolled.y) * scale,
   })
 
-  return (
-    <div
-      style={{
-        width: shown * scale,
-        height: box * scale,
-        overflow: 'hidden',
-        // Only when there is something to place. A stacking context around every
-        // frame on the grid would be paid for by nine cards to serve a mode none
-        // of them is in.
-        position: pinning || pins?.length ? 'relative' : undefined,
-      }}
-    >
-      <iframe
-        /*
-         * The frame's identity *is* its address, so a new address is a new
-         * element.
-         *
-         * Without this, switching designs inside focus reuses one iframe and
-         * only mutates `src` — which reloads it on the dev server, where the
-         * design id is a query parameter, and does nothing at all in an export,
-         * where it is a fragment on a shared blob URL. A fragment-only change is
-         * a same-document navigation: the browser scrolls to an anchor and stops.
-         * So the tab strip moved its highlight, the URL and the title updated,
-         * and the design on screen stayed the design you had left.
-         *
-         * Keyed here rather than at the call sites because it is this component's
-         * promise to keep, and the grid only escaped the bug by accident — it
-         * mounts one of these per card, so its frames were never reused.
-         */
-        key={src}
-        ref={ref}
-        className="at-frame"
-        title={designId}
-        src={src}
-        // A preview is a picture. Without this, Tab walks into every frame on the
-        // grid before it reaches the next thing you can actually operate.
-        tabIndex={interactive ? undefined : -1}
-        style={{
-          width,
-          /*
-           * The *iframe's* box, which is not the wrapper's while a fit is still
-           * unmeasured: the wrapper is collapsed so nothing is on screen, and
-           * the iframe keeps a real viewport so the design has somewhere to lay
-           * out and something to measure. Collapsing both would leave the mount
-           * with no height, no report, and a frame stuck at zero forever.
-           */
-          height: unmeasured ? height : box,
-          transform: scale === 1 ? undefined : `scale(${scale})`,
-          transformOrigin: '0 0',
-          pointerEvents: interactive ? undefined : 'none',
-        }}
-      />
-
-      {/*
-       * The markers already dropped.
-       *
-       * Outside any pinning guard, so a pass stays visible while you go back to
-       * looking — they are the record of where you have been, and having them
-       * vanish with the mode would make the mode the only place the pass exists.
-       * `pointer-events: none` in the stylesheet: a marker is a drawing, and it
-       * must not be what receives a click aimed at the design under it.
-       */}
-      {pins?.map((pin, i) => {
-        // Not yet answered, or answered `null` — either way there is nothing
-        // truthful to draw. An orphan's absence is the point rather than a gap:
-        // the design no longer contains what this pointed at.
-        const found = placed[i]
-        if (!found) return null
-        return (
-          <span className="at-pin__mark" key={pin.key} style={place(found.at)}>
-            <Icon name="pin" size={16} />
-          </span>
-        )
-      })}
-    </div>
-  )
+  return pins.map((pin, i) => {
+    // Not yet answered, or answered `null` — either way there is nothing
+    // truthful to draw. An orphan's absence is the point rather than a gap:
+    // the design no longer contains what this pointed at.
+    const found = placed[i]
+    if (!found) return null
+    return (
+      <span className="at-pin__mark" key={pin.key} style={place(found.at)}>
+        <Icon name="pin" size={16} />
+      </span>
+    )
+  })
 }

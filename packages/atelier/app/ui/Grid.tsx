@@ -62,6 +62,7 @@ function Preview({
           scale={scale}
           grows={frame !== null}
           interactive={false}
+          gate="keep"
           label={label}
         />
       )}
@@ -164,6 +165,7 @@ function SpecimenPreview({
                     height={1}
                     grows
                     interactive={false}
+                    gate="keep"
                     label={cell.name}
                   />
                 </div>

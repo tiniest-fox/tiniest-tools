@@ -145,7 +145,7 @@ export function StudiesIndex({
                     nothing regresses. */}
                   <div className="at-card__strip">
                     {latest.designs.slice(0, 3).map((design) => (
-                      <Thumb key={design.id} design={design} frame={null} />
+                      <Thumb key={design.id} design={design} frame={null} gate="unload" />
                     ))}
                   </div>
 

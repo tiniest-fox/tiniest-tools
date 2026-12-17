@@ -77,7 +77,7 @@ export function PhoneRound({
             className="at-phone__tile"
             onClick={() => onOpen(design.id)}
           >
-            <Thumb design={design} frame={widgetFrameOf(metaMap[design.id])} />
+            <Thumb design={design} frame={widgetFrameOf(metaMap[design.id])} gate="keep" />
             <span className="at-phone__eyebrow">{String(i + 1).padStart(2, '0')}</span>
             <b>{about.name}</b>
             {about.claim && <span className="at-phone__claim">{about.claim}</span>}
