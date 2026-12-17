@@ -43,11 +43,19 @@ const QUIET = 750
 const MOST_REQUESTS = 500
 const SETTLED_MS = 2000
 
+/** How far past the canvas's edge the gate starts a frame: `MARGIN` in `app/lib/gate.ts`. */
+const REACH = 80
+
 /**
- * Live thumbnails allowed past those on screen while scrolling: one row of cards' strips,
- * which is what the gate's margin can reach into below the fold or above it.
+ * Live thumbnails allowed past those on screen while scrolling: two rows of cards' strips.
+ *
+ * Two, not one, because the gate's margin reaches past both edges at once. A card's
+ * strips repeat down the library with a gap between them narrower than the screen is
+ * tall, so at some heights a row sits just above the canvas and another just below it,
+ * both inside the margin and neither on screen. Allowing one row made the test pass or
+ * fail on how many of those had loaded by the time it looked.
  */
-const SLACK = 6
+const SLACK = 12
 
 /**
  * A page design with nothing in it but its name, and with an icon when `icon` is set.
@@ -131,6 +139,23 @@ declare const document: {
   getElementsByTagName(name: 'iframe'): Iterable<Frame>
 }
 declare const window: { innerHeight: number }
+
+/**
+ * Design frames live farther outside the canvas than the gate's margin reaches.
+ *
+ * Runs in the page, so its reach is passed in. Each one is a thumbnail that should have
+ * been given up, which is the unloading itself rather than a count near it.
+ */
+const stranded = (reach: number) => {
+  const canvas = document.querySelector('.at-canvas')?.getBoundingClientRect()
+  if (canvas === undefined) return 0
+  return [...document.getElementsByTagName('iframe')]
+    .filter((f) => f.src.includes('/frame.html') && !f.src.includes('declare='))
+    .filter((f) => {
+      const box = f.getBoundingClientRect()
+      return box.bottom < canvas.top - reach || box.top > canvas.bottom + reach
+    }).length
+}
 
 /**
  * The design frames in the page, how many are on screen, and whether those have painted.
@@ -337,6 +362,10 @@ describe('a crowded view', () => {
       const now = await page.evaluate(census)
       most = Math.max(most, now.mounted)
       assert.ok(now.mounted <= now.visible + SLACK, `${now.mounted} live at ${top}px`)
+      // The observer has had the same wait to report what left; a frame it reported and
+      // that is still here would be one unloading late.
+      const left = await page.evaluate(stranded, REACH)
+      assert.equal(left, 0, `${left} live past the gate's margin at ${top}px`)
     })
     const last = await cells(page, '.at-card__thumb')
     assert.ok(most > 0, 'no thumbnail ever loaded')
