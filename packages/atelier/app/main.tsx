@@ -944,13 +944,20 @@ function App() {
    * Everything the reader is asked to declare: the round on screen, plus the
    * catalogue entry if you are standing on one. One list and one document — the
    * reader tells the two apart by the `cat:` prefix, exactly as `frameUrl` does.
+   *
+   * Nothing on the library. A round is still chosen there — the last one open, or
+   * the newest — but the library draws none of its declarations, and reading them
+   * cost a whole frame document and its socket on the screen that already holds
+   * the most frames.
    */
   const declaring = useMemo(
     () =>
-      catCardId === null
-        ? designs.map((one) => one.id)
-        : [...designs.map((one) => one.id), catCardId],
-    [designs, catCardId],
+      screen === 'index'
+        ? []
+        : catCardId === null
+          ? designs.map((one) => one.id)
+          : [...designs.map((one) => one.id), catCardId],
+    [screen, designs, catCardId],
   )
   /*
    * The review pass: pin mode, the pins dropped so far, and the one being written.

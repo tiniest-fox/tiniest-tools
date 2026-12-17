@@ -57,7 +57,7 @@ export function ProofIndex({
                 largest thing on the record — an argument this screen no longer
                 needs, and the geometry one still holds. */}
             <div className="at-card__strip">
-              <Thumb design={design} frame={null} />
+              <Thumb design={design} frame={null} gate="unload" />
             </div>
 
             <div className="at-card__title">

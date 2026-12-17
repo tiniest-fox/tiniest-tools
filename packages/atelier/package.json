@@ -42,6 +42,7 @@
   "dependencies": {
     "@tailwindcss/vite": "catalog:",
     "@vitejs/plugin-react": "^4.6.0",
+    "esbuild": "catalog:",
     "lucide-react": "catalog:",
     "playwright": "catalog:",
     "react": "catalog:",

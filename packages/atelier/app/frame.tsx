@@ -10,8 +10,6 @@ import {
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { loaders } from 'virtual:atelier-manifest'
-import { loadEntry } from './lib/catalogue'
-import { declareAll, declaring } from './lib/declare'
 import { containScroll } from './lib/contain'
 import { CATALOGUE } from './lib/frameUrl'
 import { isObject } from '@tiniestfox/kit/json'
@@ -271,7 +269,11 @@ type Sink = {
  */
 function loadCatalogue(id: string, sink: Sink): () => void {
   let cancelled = false
-  loadEntry(id)
+  // Imported here rather than at the top: only a catalogue entry needs it, and a
+  // static import was a request every design frame paid for — see `app/lib/gate.ts`
+  // for why a frame's own request count matters.
+  import('./lib/catalogue')
+    .then(({ loadEntry }) => loadEntry(id))
     .then((entry) => {
       if (cancelled) return
       const { controls } = entry
@@ -1142,8 +1144,16 @@ function AllSpecimens({ loaded, props }: { loaded: Loaded; props: Record<string,
  * entries and hands this one out as a single blob, so a reader of its own would be
  * a third build and a second blob for a page with nothing on it.
  */
-const asked = declaring(params)
-if (asked === null) {
+if (!params.has('declare')) {
+  /*
+   * The design is asked for now, before React has rendered the frame that will import
+   * it, so its module and `atelier.ts` behind it arrive while the frame is still
+   * starting. On a crowded view every frame shares one thread, and waiting for the
+   * first render put a busy turn of it between the runtime arriving and the design
+   * being fetched. `loadDesign` imports the same module and so gets this one; its
+   * failure is reported there, and only there.
+   */
+  void loaders[designId]?.().catch(() => undefined)
   const root = document.getElementById('root')
   if (!root) throw new Error('frame.html has no #root to render into')
 
@@ -1153,5 +1163,9 @@ if (asked === null) {
     </StrictMode>,
   )
 } else {
-  declareAll(asked)
+  // Imported only here, for the same reason `loadCatalogue` imports its loader: a
+  // frame drawing a design never reads declarations.
+  void import('./lib/declare').then(({ declareAll, declaring }) =>
+    declareAll(declaring(params) ?? []),
+  )
 }
