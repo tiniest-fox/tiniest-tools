@@ -52,7 +52,7 @@ export function PhoneLibrary({
                 </span>
                 <span className="at-phone__thumbs">
                   {latest.designs.slice(0, 2).map((design) => (
-                    <Thumb key={design.id} design={design} frame={null} />
+                    <Thumb key={design.id} design={design} frame={null} gate="unload" />
                   ))}
                 </span>
               </button>

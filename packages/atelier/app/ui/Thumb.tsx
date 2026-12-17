@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ManifestDesign } from 'virtual:atelier-manifest'
 import type { ResolvedFrame } from '../lib/controls'
+import type { Gate } from '../lib/gate'
 import { loadValues } from '../lib/state'
 import { useElementSize } from '../lib/useElementSize'
 import { DesignFrame } from './DesignFrame'
@@ -16,16 +17,22 @@ const RENDER_HEIGHT = 800
  * no 404. The error handler stays as the second line of defence, for a shot deleted
  * after the manifest was built.
  *
- * `loading="lazy"` then defers the fetch until the card is near the viewport. That
- * is the whole of the deferral logic; no observer is needed.
+ * `loading="lazy"` then defers the fetch until the card is near the viewport. A live
+ * frame gets the same from the gate, which also takes frames a few at a time.
  */
 export function Thumb({
   design,
   frame,
+  gate,
 }: {
   design: ManifestDesign
   /** The design's declared widget frame, or null for a page. */
   frame: ResolvedFrame | null
+  /**
+   * What a live thumbnail does once it scrolls away: the library's unload, a
+   * round's stay. Either way it loads only near the screen — see `app/lib/gate.ts`.
+   */
+  gate: Gate
 }) {
   const [failed, setFailed] = useState(false)
   const [ref, size] = useElementSize<HTMLDivElement>()
@@ -57,6 +64,7 @@ export function Thumb({
             scale={scale}
             grows={frame !== null}
             interactive={false}
+            gate={gate}
             label={design.name}
           />
         )

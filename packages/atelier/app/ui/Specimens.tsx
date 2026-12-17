@@ -242,6 +242,7 @@ export function Specimens({
               width={cell.frame.width}
               height={1}
               grows
+              gate="keep"
               label={cell.name}
               pinning={pinning}
               expanded={expanded}

@@ -64,7 +64,10 @@ export default function Jumpy() {
 
 type El = {
   scrollTop: number
+  clientHeight: number
+  textContent: string | null
   getBoundingClientRect(): { top: number }
+  querySelector(selector: string): El | null
 }
 /**
  * A card's iframe, as the page sees it.
@@ -80,7 +83,8 @@ type Frame = El & {
 }
 declare const document: {
   querySelector(selector: string): El | null
-  querySelectorAll(selector: string): Iterable<Frame>
+  querySelectorAll(selector: '.at-card'): Iterable<El>
+  querySelectorAll(selector: 'iframe'): Iterable<Frame>
 }
 declare const window: { innerHeight: number }
 
@@ -123,7 +127,24 @@ describe('the index on first load', () => {
     return page
   }
 
-  it('stays at the top while a live thumbnail scrolls inside itself', async () => {
+  it('stays put while a live thumbnail scrolls inside itself', async () => {
+    /*
+     * A thumbnail only loads near the screen — `app/lib/gate.ts` — so the jumpy card is
+     * brought to just under the fold, inside the gate's margin and outside the window:
+     * near enough to load, far enough that bringing it into view would move the canvas.
+     */
+    const parked = await shown().evaluate(() => {
+      const canvas = document.querySelector('.at-canvas')
+      const card = [...document.querySelectorAll('.at-card')].find(
+        (c) => c.textContent?.includes('Jumpy') === true,
+      )
+      const thumb = card?.querySelector('.at-card__thumb')
+      if (!canvas || !thumb) return -1
+      const top = thumb.getBoundingClientRect().top - canvas.getBoundingClientRect().top
+      canvas.scrollTop = canvas.scrollTop + top - canvas.clientHeight - 40
+      return canvas.scrollTop
+    })
+    assert.ok(parked > 0, 'the jumpy card could not be scrolled to')
     // The jumpy design has run its scroll — the moment the canvas used to move.
     await shown().waitForFunction(
       () =>
@@ -143,14 +164,14 @@ describe('the index on first load', () => {
       const frame = [...document.querySelectorAll('iframe')].find((f) => f.src.includes('jumpy'))
       return {
         scrollTop: canvas?.scrollTop ?? -1,
-        frameTop: (frame?.getBoundingClientRect().top ?? -1) + (canvas?.scrollTop ?? 0),
+        frameTop: frame?.getBoundingClientRect().top ?? -1,
         inner: frame?.contentWindow?.scrollY ?? -1,
         window: window.innerHeight,
       }
     })
     // Without this the test would pass for a card that was on screen all along.
     assert.ok(frameTop > height, `the jumpy card is at ${frameTop}px, inside a ${height}px window`)
-    assert.equal(scrollTop, 0, `the index scrolled itself ${scrollTop}px down`)
+    assert.equal(scrollTop, parked, `the index scrolled itself ${scrollTop - parked}px`)
     // Kept inside the frame rather than dropped: the design still shows what it chose.
     assert.ok(inner > 0, `the design did not scroll inside its own frame (${inner})`)
   })
