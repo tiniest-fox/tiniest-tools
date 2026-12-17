@@ -30,6 +30,12 @@ const STUDIES = 70
 /** Cells in the large round, and papers on the long sheet. */
 const CELLS = 24
 
+/**
+ * Frames a 1280×720 library shows when the screen is full of cards: two rows of two, three
+ * thumbnails each, and the top of a third. Fewer, and the counts below are flattering.
+ */
+const FULL_SCREEN = 12
+
 /** No new request for this long counts as the network having gone quiet. */
 const QUIET = 750
 
@@ -43,9 +49,17 @@ const SETTLED_MS = 2000
  */
 const SLACK = 6
 
-/** A page design with nothing in it but its name. */
-function plain(name: string): string {
+/**
+ * A page design with nothing in it but its name, and with an icon when `icon` is set.
+ *
+ * The icon is the point of the cold test: `lucide-react` is a library only a design
+ * imports, absent from `optimizeDeps.include`, so the dev server learns of it only by
+ * warming the designs. Learnt late, when a frame first asked for it, it re-ran the
+ * optimiser and reloaded every frame open at the time.
+ */
+function plain(name: string, icon = false): string {
   return `import { defineMeta } from 'atelier'
+${icon ? "import { Star } from 'lucide-react'" : ''}
 
 export const meta = defineMeta({
   name: '${name}',
@@ -54,7 +68,7 @@ export const meta = defineMeta({
 })
 
 export default function Plain() {
-  return <main style={{ padding: 24 }}>${name}</main>
+  return <main style={{ padding: 24 }}>${icon ? '<Star />' : ''}${name}</main>
 }
 `
 }
@@ -259,9 +273,13 @@ describe('a crowded view', () => {
       fs.mkdirSync(dir, { recursive: true })
       fs.writeFileSync(path.join(dir, file), source)
     }
+    // The newest, so they fill the first screen as an ordinary library does: the
+    // library lists the newest day first, and the large round and the long sheet are
+    // one card each.
     for (let n = 0; n < STUDIES; n++) {
       for (const letter of ['a', 'b', 'c']) {
-        write(`study-${n}`, '2026-11-01-v1', `${letter}.tsx`, plain(`Study ${n} ${letter}`))
+        const design = plain(`Study ${n} ${letter}`, letter === 'b')
+        write(`study-${n}`, '2026-11-04-v1', `${letter}.tsx`, design)
       }
     }
     for (let n = 0; n < CELLS; n++) {
@@ -297,13 +315,17 @@ describe('a crowded view', () => {
   }
 
   /*
-   * First, so Vite's dependency cache is empty. Only the loads are held to a number here:
-   * how fast a cold server answers is the dependency optimiser's business, and a frame
-   * the gate mounted twice would show up as a second load.
+   * First, so Vite's dependency cache is empty. Loads, requests and sockets are held here,
+   * time is not: how fast a cold server answers is the dependency optimiser's business. A
+   * frame the gate mounted twice, or one reloaded because the optimiser met a design's
+   * library late, would show up as a second load.
    */
   it('loads each mounted frame once on a cold server', async (t) => {
     const counted = await cost(t)
+    assert.ok(counted.onScreen >= FULL_SCREEN, `only ${counted.onScreen} frames on screen`)
     assert.equal(counted.pageLoads, counted.mounted, 'a design frame loaded more than once')
+    assert.ok(counted.requests < MOST_REQUESTS, `${counted.requests} requests`)
+    assert.ok(counted.sockets <= counted.onScreen + 1, `${counted.sockets} sockets`)
   })
 
   it('keeps no more live thumbnails than the screen shows while the library scrolls', async () => {
@@ -413,6 +435,7 @@ describe('a crowded view', () => {
     const load = async (tries: number): Promise<number> => {
       const counted = await cost(t)
       assert.ok(counted.mounted < STUDIES, `${counted.mounted} frames mounted for one screen`)
+      assert.ok(counted.onScreen >= FULL_SCREEN, `only ${counted.onScreen} frames on screen`)
       assert.ok(counted.requests < MOST_REQUESTS, `${counted.requests} requests`)
       // One per design frame on screen, and the chrome's own.
       assert.ok(counted.sockets <= counted.onScreen + 1, `${counted.sockets} sockets`)

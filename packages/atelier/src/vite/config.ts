@@ -24,6 +24,7 @@ import {
   type RunExport,
   type RemoteCaptured,
 } from './plugin.ts'
+import { runtimePlugin } from './runtime.ts'
 
 const require = createRequire(import.meta.url)
 
@@ -277,6 +278,8 @@ export function createViteConfig({
         only,
         onlyDesign,
       }),
+      // The chrome and the frame as one module each, on a dev server — see `runtime.ts`.
+      runtimePlugin(),
       // No `enforce`, deliberately: it must run after `vite:resolve` has failed.
       hostModulesPlugin(hostRoots),
       // The dep cache lives under .atelier, which the React plugin would

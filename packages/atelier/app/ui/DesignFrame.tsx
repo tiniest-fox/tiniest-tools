@@ -170,6 +170,10 @@ export function DesignFrame({
   }, [designId, specimen])
 
   useEffect(() => {
+    // A gated frame not yet loaded has nothing to hear from, and a crowded view holds a
+    // few hundred of them: each listening anyway made every message a frame sent cost a
+    // few hundred calls, and that was most of what a library spent settling.
+    if (!open) return undefined
     function onMessage(event: MessageEvent) {
       if (event.source !== ref.current?.contentWindow) return
       const message = parseMessage(event.data)
@@ -213,7 +217,7 @@ export function DesignFrame({
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [designId, onError])
+  }, [designId, onError, open])
 
   // A frame unloaded off screen comes back a new document, which has to announce
   // itself again before anything is sent to it. Its measurements stay: they are

@@ -53,6 +53,13 @@ branch draws is the media query's call. Each guards its one thing, and is not a 
 part of the chrome is covered. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 
+**The dev server serves `app/` bundled, not file by file** (`src/vite/runtime.ts`): the chrome
+and the frame are one module each, so a crowded view costs a handful of requests a frame
+rather than one per `app/` file. An `app/` edit rebuilds the bundle and reloads the page
+rather than hot-updating a component. The chrome carries its own production React, so
+React's warnings about the chrome are off; a frame keeps the development React the designs
+share. An export is still a Rollup build over the source, and never sees the bundles.
+
 **The chrome's colours, faces and radius come from the kit.** `src/lib/theme.ts` is
 atelier's config — paper, plum and Zilla Slab — and the Vite plugin appends what the kit
 derives from it to `app/chrome.css`, in a checkout and a packed install alike. A chrome

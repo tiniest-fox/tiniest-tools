@@ -1145,6 +1145,15 @@ function AllSpecimens({ loaded, props }: { loaded: Loaded; props: Record<string,
  * a third build and a second blob for a page with nothing on it.
  */
 if (!params.has('declare')) {
+  /*
+   * The design is asked for now, before React has rendered the frame that will import
+   * it, so its module and `atelier.ts` behind it arrive while the frame is still
+   * starting. On a crowded view every frame shares one thread, and waiting for the
+   * first render put a busy turn of it between the runtime arriving and the design
+   * being fetched. `loadDesign` imports the same module and so gets this one; its
+   * failure is reported there, and only there.
+   */
+  void loaders[designId]?.().catch(() => undefined)
   const root = document.getElementById('root')
   if (!root) throw new Error('frame.html has no #root to render into')
 

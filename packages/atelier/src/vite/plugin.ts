@@ -24,6 +24,7 @@ import {
   writeNotes,
   type NoteState,
 } from '../lib/notes.ts'
+import { FRAME_API, isRuntime } from './runtime.ts'
 import {
   currentDay,
   discover,
@@ -79,6 +80,8 @@ const WIRE_ID = 'atelier/wire'
 const REMOTE_ID = 'atelier/remote'
 const JSX_ID = 'react/jsx-runtime'
 const JSX_DEV_ID = 'react/jsx-dev-runtime'
+/** What a design's `atelier` re-exports: on a dev server, all of them the frame's bundle. */
+const RUNTIME_IDS = new Set([INJECT_ID, TWEAK_ID, COLOUR_ID, WIRE_ID, REMOTE_ID])
 
 /**
  * What a save asks for, and what it gets back.
@@ -365,6 +368,9 @@ function shouldShim(importer: string | undefined, options: unknown): boolean {
   if (isObject(options) && options['scan'] === true) return false
   const file = normalizeId(importer.split('?')[0] ?? importer)
   if (file === normalizeId(JSX_SHIM) || file === normalizeId(INJECT_RUNTIME)) return false
+  // The dev server's bundled runtime carries the shim inside it, and what is left for
+  // Vite to resolve is the shim's own import of the real runtime — see `runtime.ts`.
+  if (isRuntime(file)) return false
   return !file.split('/').includes('node_modules')
 }
 
@@ -1520,6 +1526,16 @@ export function atelierPlugin({
       // What a design's `import … from 'atelier'` re-exports. Must land on the
       // same module the shim registers into, or `inject()` writes to a registry
       // nothing reads and every rule silently no-ops.
+      // A dev server answers every one of them, and the shim, with the frame's bundle,
+      // which carries them all as one module — see `runtime.ts`. The reasons below are
+      // why a build still needs each answered with its own file.
+      if (
+        served &&
+        (RUNTIME_IDS.has(id) ||
+          ((id === JSX_ID || id === JSX_DEV_ID) && shouldShim(importer, options)))
+      ) {
+        return FRAME_API
+      }
       if (id === INJECT_ID) return normalizeId(INJECT_RUNTIME)
       // Same rule for the same reason: a second copy of this module has its own
       // context, so `useTweak` would find no binding and every write would throw.
