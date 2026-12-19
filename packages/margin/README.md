@@ -43,4 +43,5 @@ margin review 412        # read and review #412
 margin publish 412       # a sealed, read-only page of #412 on R2
 ```
 
-`margin init` installs the skill that teaches an agent the format.
+`margin init` installs the skill that teaches an agent the format. `docs/setup.md` says
+what margin needs before it runs, how to install it and the ways it runs.

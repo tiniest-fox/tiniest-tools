@@ -22,3 +22,6 @@ This package holds the browser, its commands, and the two halves the browser is 
   `longhand/view.css`, the one stylesheet they need.
 
 longhand reads only. It edits nothing and opens no file anywhere.
+
+`docs/setup.md` says what longhand needs before it runs, how to install it and the ways it
+runs.
