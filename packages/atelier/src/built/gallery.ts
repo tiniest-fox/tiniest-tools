@@ -379,7 +379,8 @@ class Builds {
   /**
    * A burst of changed files, and the units it makes stale: rounds whose set of designs
    * moved or that are new, every unit that read a file that changed — `atelier.ts` is
-   * read by every round — and every failed unit the burst may have fixed. A round that is gone is forgotten, its files with it.
+   * read by every round — and every failed unit the burst may have fixed. A round that is
+   * gone is forgotten, its files with it.
    */
   changed(files: readonly string[]): void {
     const now = roundsOf(this.dir)
