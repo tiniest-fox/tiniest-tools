@@ -9,7 +9,7 @@ import { buildDocsSite, isDocsSite } from '../src/docs-site/site.ts'
 import { messageOf } from '../src/errors.ts'
 
 /*
- * `kit-docs <site> <out>`: run by a tool's `docs` script. `<site>` is the tool's module
+ * `kit-docs <site> <out>`: run by a tool's `docs:site` script. `<site>` is the tool's module
  * exporting `SITE`, a `DocsSite`; `<out>` is the folder its site is built into.
  */
 const [entry, out] = process.argv.slice(2)
