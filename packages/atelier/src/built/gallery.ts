@@ -171,6 +171,11 @@ class Builds {
   private readonly units = new Map<string, UnitState>()
   /** What each unit's last good build read and wrote, and the chunk of each design. */
   private readonly builds = new Map<string, Built>()
+  /**
+   * What each unit's newest build had read when it failed, the failing file included: the
+   * last good build's inputs cannot say, since the file at fault may be one it never read.
+   */
+  private readonly failedOn = new Map<string, Set<string>>()
   /** The build before the last, whose files are kept for a frame still on it. */
   private readonly previous = new Map<string, Pick<Built, 'files' | 'css'>>()
   private rounds: Map<string, Round>
@@ -333,6 +338,7 @@ class Builds {
       pruneStyles(this.dir, this.styles())
       status.good = { entry: done.entry, css: done.css, at: Date.now() }
       status.failure = null
+      this.failedOn.delete(key)
       this.watch(done.inputs)
       this.log(`  built ${key} in ${((Date.now() - began) / 1000).toFixed(1)}s`)
     } catch (err) {
@@ -341,6 +347,10 @@ class Builds {
           ? err.failure
           : { file: null, line: null, message: messageOf(err), log: messageOf(err) }
       status.failure = { ...failure, at: Date.now() }
+      const read = new Set(err instanceof BuildFailed ? err.inputs : [])
+      if (failure.file !== null) read.add(path.resolve(hostRoot(this.dir), failure.file))
+      this.failedOn.set(key, read)
+      this.watch([...read])
       this.log(`  ${key} failed to build — ${failure.message}`)
     }
   }
@@ -368,8 +378,8 @@ class Builds {
 
   /**
    * A burst of changed files, and the units it makes stale: rounds whose set of designs
-   * moved or that are new, and every unit that read a file that changed — `atelier.ts`
-   * is read by every round. A round that is gone is forgotten, its files with it.
+   * moved or that are new, every unit that read a file that changed — `atelier.ts` is
+   * read by every round — and every failed unit the burst may have fixed. A round that is gone is forgotten, its files with it.
    */
   changed(files: readonly string[]): void {
     const now = roundsOf(this.dir)
@@ -383,6 +393,7 @@ class Builds {
       this.units.delete(id)
       this.builds.delete(id)
       this.previous.delete(id)
+      this.failedOn.delete(id)
       forget(this.dir, id)
     }
     this.rounds = now
@@ -392,11 +403,24 @@ class Builds {
     for (const [key, built] of this.builds) {
       if (built.inputs.some((input) => touched.has(input))) stale.add(key)
     }
+    for (const key of this.failedOn.keys()) if (this.mended(key, touched)) stale.add(key)
     const config = touched.has(path.join(this.dir, 'atelier.config.json'))
     if (config) for (const key of this.units.keys()) stale.add(key)
 
     this.enqueue([...stale], false)
     if (config || surveyed(this.dir, touched)) void this.resurvey()
+  }
+
+  /**
+   * Whether a burst may have fixed a unit whose newest build failed: it touched a file that
+   * build read, or anything in the round's folder, where a design's new file lands before
+   * anything imports it.
+   */
+  private mended(key: string, touched: ReadonlySet<string>): boolean {
+    const read = this.failedOn.get(key)
+    if (read !== undefined && [...touched].some((file) => read.has(file))) return true
+    const folder = this.rounds.get(key)?.dir
+    return folder !== undefined && [...touched].some((file) => file.startsWith(folder + path.sep))
   }
 
   close(): void {

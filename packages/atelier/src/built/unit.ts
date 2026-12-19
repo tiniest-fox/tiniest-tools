@@ -62,10 +62,23 @@ export type Failure = {
 /** Thrown by `buildUnit` for a build that did not finish. */
 export class BuildFailed extends Error {
   readonly failure: Failure
-  constructor(failure: Failure) {
+  /**
+   * Every source file the build had read when it stopped, the failing one among them: the
+   * files whose next edit may be the fix.
+   */
+  readonly inputs: string[]
+  constructor(failure: Failure, inputs: string[]) {
     super(failure.message)
     this.failure = failure
+    this.inputs = inputs
   }
+}
+
+/** A module id as the source file it was read from, or null for one no edit can change. */
+function sourceOf(id: string): string | null {
+  if (id.startsWith('\0') || id.split(path.sep).includes('node_modules')) return null
+  const file = id.split('?')[0] ?? id
+  return path.isAbsolute(file) ? file : null
 }
 
 /** The folder every unit's stylesheet is moved to, under the gallery's cache. */
@@ -111,7 +124,7 @@ function entrySource(dir: string, unit: Unit): string {
  * through `atelier` comes off the window the same way, under `FRAME_API`, which the
  * atelier plugin answers with for a round built with `sharedRuntime`.
  */
-function sharedPlugin(dir: string, unit: Unit, shared: Shared): Plugin {
+function sharedPlugin(dir: string, unit: Unit, shared: Shared, seen: Set<string>): Plugin {
   const require = createRequire(path.join(APP_ROOT, 'frame.tsx'))
   const byFile = new Map(SHARED_MODULES.map((id) => [require.resolve(id), id]))
   const byName = new Set<string>(SHARED_MODULES)
@@ -126,6 +139,9 @@ function sharedPlugin(dir: string, unit: Unit, shared: Shared): Plugin {
       return named === undefined ? undefined : SHARED_PREFIX + named
     },
     load(id) {
+      // Every module passes here first, so what was read is known when the build throws.
+      const file = sourceOf(id)
+      if (file !== null) seen.add(file)
       if (id === RESOLVED_ENTRY) return entrySource(dir, unit)
       if (id === FRAME_API) return apiModule(shared.api)
       if (!id.startsWith(SHARED_PREFIX)) return undefined
@@ -218,9 +234,8 @@ function read(
     const design = item.facadeModuleId === null ? undefined : designOf.get(item.facadeModuleId)
     if (design !== undefined) chunks[design] = base + item.fileName
     for (const id of item.moduleIds) {
-      if (id.startsWith('\0') || id.split(path.sep).includes('node_modules')) continue
-      const file = id.split('?')[0] ?? id
-      if (path.isAbsolute(file)) inputs.add(file)
+      const file = sourceOf(id)
+      if (file !== null) inputs.add(file)
     }
   }
   if (entry === '') throw new Error('the build produced no entry')
@@ -256,11 +271,13 @@ export async function buildUnit(
     sharedRuntime: true,
   })
 
+  /** What the build reads, as it reads it, for a failure to name. */
+  const seen = new Set<string>()
   let output: Rollup.RollupOutput | Rollup.RollupOutput[] | Rollup.RollupWatcher
   try {
     output = await build({
       ...config,
-      plugins: [sharedPlugin(dir, unit, shared), ...(config.plugins ?? [])],
+      plugins: [sharedPlugin(dir, unit, shared, seen), ...(config.plugins ?? [])],
       base,
       logLevel: 'silent',
       build: {
@@ -286,7 +303,7 @@ export async function buildUnit(
       },
     })
   } catch (err) {
-    throw new BuildFailed(failureOf(dir, err))
+    throw new BuildFailed(failureOf(dir, err), [...seen])
   }
 
   const outputs = Array.isArray(output) ? output : [output]
