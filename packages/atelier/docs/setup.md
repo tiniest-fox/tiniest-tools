@@ -48,24 +48,3 @@ moving that checkout means installing again.
 free one when taken, so read the address it prints. Serving it remotely means a proxy
 inside the sandbox forwarding to that address. It blocks, so an agent runs it in the
 background, and running it again where one already serves prints that one's address.
-
-## Deploying this page
-
-This page is also a site of its own, meant for a subdomain such as `atelier.tiniestfox.com`.
-`pnpm docs:site` in the package builds it into `docs/dist/`: the page as HTML with no script,
-its stylesheet, its faces and its mark. That folder is the whole site, and any static
-server can serve it as it is.
-
-`docs/Dockerfile` builds the site and serves it with nginx on port 80. Its context is the
-repository root, because the builder is the kit's:
-
-```bash
-docker build -f packages/atelier/docs/Dockerfile -t atelier-docs .
-docker run --rm -p 8080:80 atelier-docs   # the page at http://localhost:8080
-```
-
-In Dokploy, an application deploys it straight from this repository: build type
-**Dockerfile**, Dockerfile path `packages/atelier/docs/Dockerfile`, build context `.`, and a
-domain on container port 80. The root's `.dockerignore` keeps dependencies and the
-local-only folders out of the context. A link on the page to another file of the
-repository goes to that file on GitHub's `main`.

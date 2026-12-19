@@ -39,24 +39,3 @@ checkout it was installed from, so moving that checkout means installing again.
 `open` listens on loopback only and prints its address, so serving it remotely means a
 proxy inside the sandbox forwarding to that address. The skill has the agent ask the person
 to run it rather than leave it running in the background.
-
-## Deploying this page
-
-This page is also a site of its own, meant for a subdomain such as `stillroom.tiniestfox.com`.
-`pnpm docs:site` in the package builds it into `docs/dist/`: the page as HTML with no script,
-its stylesheet, its faces and its mark. That folder is the whole site, and any static
-server can serve it as it is.
-
-`docs/Dockerfile` builds the site and serves it with nginx on port 80. Its context is the
-repository root, because the builder is the kit's:
-
-```bash
-docker build -f packages/stillroom/docs/Dockerfile -t stillroom-docs .
-docker run --rm -p 8080:80 stillroom-docs   # the page at http://localhost:8080
-```
-
-In Dokploy, an application deploys it straight from this repository: build type
-**Dockerfile**, Dockerfile path `packages/stillroom/docs/Dockerfile`, build context `.`, and a
-domain on container port 80. The root's `.dockerignore` keeps dependencies and the
-local-only folders out of the context. A link on the page to another file of the
-repository goes to that file on GitHub's `main`.
