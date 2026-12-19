@@ -77,6 +77,8 @@ import { PhoneHead, MenuRow, ViewportRow } from './ui/phone/PhoneHead'
 import { PhoneLibrary } from './ui/phone/PhoneLibrary'
 import { PhoneRound } from './ui/phone/PhoneRound'
 import { PhoneDesign, type DrawerTab } from './ui/phone/PhoneDesign'
+import { look, roundBuild, startBuilt, useBuilt } from './lib/built'
+import { BuildMark, PhoneRoundLine, RoundLine } from './ui/Built'
 
 /** .at-stage padding (28px) plus the surface border (1px), both sides. */
 const STAGE_INSET = 58
@@ -585,6 +587,21 @@ function App() {
             : round
               ? 'grid'
               : 'index'
+
+  /*
+   * In a built gallery, the round on screen is built before the rest, and says how its
+   * builds stand: a line under the rails, a mark on each round's tab.
+   */
+  const built = useBuilt()
+  const shownUnit =
+    screen === 'catalogue' ? 'catalogue' : screen === 'grid' || screen === 'focus' ? roundId : null
+  useEffect(() => {
+    if (shownUnit !== null) look([shownUnit])
+  }, [shownUnit])
+  const roundState = built === null || round === null ? null : roundBuild(built, round.id)
+  const roundLine = round && (
+    <RoundLine build={roundState} name={round.name} focus={screen === 'focus'} />
+  )
 
   /*
    * A widget's frame, or null for a page. In focus it decides three things at
@@ -1142,6 +1159,7 @@ function App() {
           keyword: v.name === SETTLED,
           trailing: `${v.designs.length}`,
           title: 'Open this round',
+          mark: built === null ? undefined : <BuildMark build={roundBuild(built, v.id)} />,
         }))}
       />
     ) : null
@@ -1860,6 +1878,7 @@ function App() {
               back="the library"
               more={<MenuRow icon="copy" label="Copy prompt" onClick={copyPrompt} />}
             />
+            <PhoneRoundLine build={roundState} name={round.name} />
             <main className="at-phone__main">
               <PhoneRound designs={designs} metaMap={metaMap} notes={notes} onOpen={openFocus} />
             </main>
@@ -1884,6 +1903,7 @@ function App() {
                 </>
               }
             />
+            {round && <PhoneRoundLine build={roundState} name={round.name} />}
             <PhoneDesign
               designs={designs.map((v) => {
                 const about = describe(v.name, metaMap[v.id])
@@ -2029,7 +2049,10 @@ function App() {
              order they nest, so the strip nearest the canvas is the one whose
              tabs change what the canvas draws. */
             screen === 'grid' ? (
-              roundsRail
+              <>
+                {roundsRail}
+                {roundLine}
+              </>
             ) : screen === 'focus' ? (
               <>
                 {roundsRail}
@@ -2047,6 +2070,7 @@ function App() {
                     }
                   })}
                 />
+                {roundLine}
               </>
             ) : null
           }
@@ -2256,6 +2280,9 @@ function App() {
     </div>
   )
 }
+
+// Nothing, unless the server wrote a built gallery's state into the page.
+startBuilt()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root to render into')

@@ -34,10 +34,13 @@ const COMMANDS: Record<string, Command> = {
     run: dev,
     forms: [
       {
-        usage: 'dev [--port <n>] [--open]',
+        usage: 'dev [--port <n>] [--open] [--built]',
         says: ['serve the gallery + control panel', '— already running? it says so and stops'],
       },
     ],
+    detail: `
+  options   --built   serve each round built ahead of time rather than live — for a
+                      gallery reached through a slow proxy; rounds rebuild once edits settle`,
   },
   read: {
     run: read,

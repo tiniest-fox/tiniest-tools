@@ -199,6 +199,13 @@ Tweaks persist to `localStorage` as you go. **Save** writes
 read-only or tweakable, optionally sealed behind a password or published to a link. It is
 `atelier export` from the header, and it offers to save anything moved on screen first.
 
+**`atelier dev --built`** is for a gallery served from a remote sandbox through a proxy,
+where each request costs a round trip. Each round is built ahead rather than served live,
+and rebuilt in the background once edits settle; only a design whose build changed
+reloads. A build that fails leaves the round's last good build on screen under a note
+naming the failing file, until the next good build clears it. Locally, plain `atelier dev`
+is the faster loop.
+
 ## Settling
 
 `atelier pick <design>` writes the design again into a round called `final`, with every
@@ -234,6 +241,7 @@ bin/atelier.ts        entry point
 src/cli/              one file per command, plus the dispatcher
 src/lib/              paths and ids, argv, the values wire format — no I/O policy
 src/vite/             config, the dev server, and the plugin that bridges to .atelier
+src/built/            `dev --built`: the shared build, each round's build, the rebuild queue
 app/                  the viewer (chrome is plain CSS; designs get Tailwind)
 templates/            atelier.ts, the seeded design, skill/ (SKILL.md + references)
 docs/terms.md         the settled vocabulary

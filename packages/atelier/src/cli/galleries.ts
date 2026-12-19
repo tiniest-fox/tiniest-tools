@@ -27,7 +27,7 @@ import path from 'node:path'
 import { exporter } from '../lib/exporter.ts'
 import type { OnSaved } from '../vite/plugin.ts'
 import type { Hooks } from '../vite/server.ts'
-import { startServer } from '../vite/server.ts'
+import { startServer, type StartServerOptions } from '../vite/server.ts'
 import { DIR } from '../lib/paths.ts'
 import { portFor } from '../lib/port.ts'
 import { clearRunning, findRunning, noteRunning } from '../lib/running.ts'
@@ -52,6 +52,7 @@ export type Galleries = {
 export function galleries(
   log: (line: string) => void,
   saved: (baseUrl: string) => OnSaved | null,
+  built: StartServerOptions['built'] = null,
 ): Galleries {
   /** Only what we opened — the thing we are allowed to close. */
   const held = new Map<string, Held>()
@@ -74,7 +75,12 @@ export function galleries(
 
     // The checkout's own pinned port, so a gallery lands in the same place
     // whether this opened it or the user ran `dev` there — see `portFor`.
-    const { server, port, url } = await startServer({ dir, port: portFor(dir), hooks })
+    const { server, port, url } = await startServer({
+      dir,
+      port: portFor(dir),
+      hooks,
+      built,
+    })
     hooks.onSaved = saved(url)
 
     /*

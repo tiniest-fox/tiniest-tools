@@ -5,6 +5,8 @@ import { useGate, type Gate } from '../lib/gate'
 import { parseMessage } from '../lib/messages'
 import type { Anchor, Placed, PinRead } from '../lib/pin'
 import { Icon } from '@tiniestfox/kit/ui/icons'
+import { unbuilt, useDesignBuild, type RoundBuild } from '../lib/built'
+import { Placeholder, Stamp, whereOf } from './Built'
 
 type Props = {
   designId: string
@@ -103,8 +105,29 @@ type Props = {
  * One design, rendered in a real iframe. The iframe is what makes viewport
  * presets meaningful — the design gets an actual viewport rather than a div that
  * merely looks narrow.
+ *
+ * In a built gallery whose round has no build to draw from, the design's name stands in
+ * its place, and no frame is loaded: it could only report a design the gallery does not
+ * hold yet. It mounts once the round's first build lands.
  */
-export function DesignFrame({
+export function DesignFrame(props: Props) {
+  const build = useDesignBuild(props.designId)
+  if (build === null || !unbuilt(build.state)) return <LiveFrame {...props} build={build} />
+  const { designId, label, width, height, scale = 1, interactive = true } = props
+  return (
+    <Placeholder
+      build={build}
+      name={label ?? designId.slice(designId.lastIndexOf('/') + 1)}
+      where={whereOf(interactive, width * scale)}
+      // A widget's height is a floor of a pixel until it reports; a placeholder needs room.
+      style={{ width: width * scale, height: Math.max(height, 160) * scale }}
+    />
+  )
+}
+
+/** The frame itself, stamped when its round's newest build is not what it draws. */
+function LiveFrame({
+  build,
   designId,
   specimen = null,
   values,
@@ -122,7 +145,7 @@ export function DesignFrame({
   gate,
   label,
   onError,
-}: Props) {
+}: Props & { build: RoundBuild | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [holder, setHolder] = useState<HTMLDivElement | null>(null)
   const { open, loaded } = useGate(gate, holder)
@@ -301,16 +324,7 @@ export function DesignFrame({
   const shown = fits ? Math.min(grownWidth ?? 0, width) : width
 
   if (down && !interactive) {
-    return (
-      <div
-        ref={setHolder}
-        className="at-frame__down"
-        style={{ width: shown * scale, height: box * scale }}
-      >
-        {label && <b>{label}</b>}
-        <span>not rendering</span>
-      </div>
-    )
+    return <Down holder={setHolder} label={label} width={shown * scale} height={box * scale} />
   }
 
   const src = frameUrl(designId, specimen, !interactive)
@@ -318,6 +332,7 @@ export function DesignFrame({
   return (
     <div
       ref={setHolder}
+      className={build === null ? undefined : 'at-built-stale'}
       style={{
         width: shown * scale,
         height: box * scale,
@@ -325,9 +340,12 @@ export function DesignFrame({
         // Only when there is something to place. A stacking context around every
         // frame on the grid would be paid for by nine cards to serve a mode none
         // of them is in.
-        position: pinning || pins?.length ? 'relative' : undefined,
+        position: pinning || pins?.length || build !== null ? 'relative' : undefined,
       }}
     >
+      {build !== null && (
+        <Stamp build={build} where={whereOf(interactive, grows ? 0 : shown * scale)} />
+      )}
       {open && (
         <iframe
           /*
@@ -374,6 +392,26 @@ export function DesignFrame({
       )}
 
       {open && pins && <Markers pins={pins} placed={placed} scrolled={scrolled} scale={scale} />}
+    </div>
+  )
+}
+
+/** A picture of a design that is not rendering, at the size the frame would have been. */
+function Down({
+  holder,
+  label,
+  width,
+  height,
+}: {
+  holder: (element: HTMLDivElement | null) => void
+  label: string | undefined
+  width: number
+  height: number
+}) {
+  return (
+    <div ref={holder} className="at-frame__down" style={{ width, height }}>
+      {label && <b>{label}</b>}
+      <span>not rendering</span>
     </div>
   )
 }

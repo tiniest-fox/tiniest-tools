@@ -45,7 +45,10 @@ function lazyBrowser(): { get: () => Promise<Browser>; close: () => Promise<void
 }
 
 export async function dev(argv: string[], cwd: string): Promise<void> {
-  const { flags } = parseArgs(argv, { booleans: ['open', 'no-shot'], alias: { p: 'port' } })
+  const { flags } = parseArgs(argv, {
+    booleans: ['open', 'no-shot', 'built'],
+    alias: { p: 'port' },
+  })
   const dir = requireAtelierDir(cwd)
 
   /*
@@ -130,7 +133,14 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
    * galleries rather than merging them, and this is what it switches *to*: an
    * existing one where there is one, a server held here where there is not.
    */
-  const sisters = galleries((line) => console.log(line), savedHook)
+  /*
+   * Built rather than live: for a gallery reached through a proxy, where every request
+   * costs a round trip — see `src/built/`. A sibling opened from it is built too, since it
+   * is reached the same way.
+   */
+  const built = flags['built'] === true ? { log: (line: string) => console.log(line) } : null
+
+  const sisters = galleries((line) => console.log(line), savedHook, built)
 
   const hooks: Hooks = { onOpenWorktree: (root) => sisters.open(root), onExport: exporter(dir) }
 
@@ -139,7 +149,7 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   // else on the machine wants the port it picked.
   const wanted = Number(asString(flags['port']) ?? portFor(dir))
 
-  const { server, url, port, host } = await startServer({ dir, port: wanted, hooks })
+  const { server, url, port, host } = await startServer({ dir, port: wanted, hooks, built })
 
   hooks.onSaved = savedHook(url)
 
@@ -164,6 +174,9 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
 
   console.log(`\n  atelier  ${url}`)
   console.log(`  watching ${path.relative(cwd, dir) || dir}`)
+  if (built !== null) {
+    console.log(`  built — each round builds in the background and again once edits settle`)
+  }
   // Worth a line now that the port is meant to be the same every time: a bump
   // means something else took this checkout's port, and the next `dev` here will
   // ask for the pinned one again and may well land somewhere else again.

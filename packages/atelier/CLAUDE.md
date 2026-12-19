@@ -60,6 +60,15 @@ rather than hot-updating a component. The chrome carries its own production Reac
 React's warnings about the chrome are off; a frame keeps the development React the designs
 share. An export is still a Rollup build over the source, and never sees the bundles.
 
+**`atelier dev --built` is a second way to serve the same gallery** (`src/built/`, with the
+chrome's side in `app/built/`): every round built ahead, for a gallery behind a slow proxy,
+while plain `dev` stays live and unchanged. It is still a Vite dev server, so every
+`/__atelier/*` route serves both; a change to a dev-server feature — save, notes, read,
+the catalogue, `RemoteComponent`'s forward, opening a worktree — is not done until it works
+under `--built` too, and a frame there has no Vite socket to lean on. The chrome and frame
+are built once as the server starts, so an `app/` change under `--built` needs a restart.
+`test/built-rebuild.test.ts` boots one and holds a failed round to rebuilding once fixed.
+
 **The chrome's colours, faces and radius come from the kit.** `src/lib/theme.ts` is
 atelier's config — paper, plum and Zilla Slab — and the Vite plugin appends what the kit
 derives from it to `app/chrome.css`, in a checkout and a packed install alike. A chrome

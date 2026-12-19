@@ -42,6 +42,7 @@ import {
   WIRE_RUNTIME,
   type Design,
   type Round,
+  type Study,
 } from '../lib/paths.ts'
 import { THEME_CSS } from '../lib/theme.ts'
 import { listWorktrees, liveWorktrees } from '../lib/worktrees.ts'
@@ -60,7 +61,7 @@ import { readBody, refuseForeign, sendJson, sendText } from './http.ts'
  * fixture's *value* went on reloading — so editing a fixture's text worked, adding an
  * export to the same file did nothing, and a page reload did not tell them apart.
  */
-function surveyOnce(dir: string): Promise<Survey | null> {
+export function surveyOnce(dir: string): Promise<Survey | null> {
   const config = readUserConfig(dir)
   if (config.catalogue === null) return Promise.resolve(null)
   const root = hostRoot(dir)
@@ -190,6 +191,15 @@ export type AtelierPluginOptions = {
    * today's `atelier.ts` no longer takes down the export of a design that runs.
    */
   onlyDesign?: string | null
+  /**
+   * Answer a design's `atelier` imports and its JSX with the frame's shared runtime in a
+   * build too, as a dev server always does.
+   *
+   * Only a built gallery's round builds pass it. A round there is built without the
+   * runtime and runs inside a frame that already carries it, so a second copy built into
+   * the round would hold a registry and a tweak context nothing reads — see `src/built/`.
+   */
+  sharedRuntime?: boolean
 }
 
 /**
@@ -203,7 +213,7 @@ export type AtelierPluginOptions = {
  */
 type ManifestDesign = { id: string; name: string; basename: string; preview: boolean }
 type ManifestRound = { id: string; name: string; created: number; designs: ManifestDesign[] }
-type ManifestStudy = {
+export type ManifestStudy = {
   id: string
   month: string
   slug: string
@@ -416,13 +426,17 @@ function currentShot(round: Round, design: Design): { file: string; size: number
 /** What an export narrows the manifest to, and what it carries — see `AtelierPluginOptions`. */
 type Scope = { only: Round | null; onlyDesign: string | null; captured: RemoteCaptured | null }
 
-async function buildManifest(
+/**
+ * The studies as the chrome lists them, narrowed to what an export holds.
+ *
+ * Its own function because a built gallery hands the same list to its chrome as data,
+ * where the dev server and an export hand it over as a module.
+ */
+export function manifestStudies(
   dir: string,
-  { only, onlyDesign, captured }: Scope,
-  host: Host,
+  { only, onlyDesign }: Pick<Scope, 'only' | 'onlyDesign'>,
   served: boolean,
-  found: Survey | null,
-): Promise<string> {
+): ManifestStudy[] {
   // The study is carried beside its surviving rounds rather than rebuilt with
   // them swapped in — a `Study` holds more than this needs, and a copy with one
   // field replaced is a second definition of what a study is.
@@ -431,20 +445,9 @@ async function buildManifest(
   // worth saying rather than leaving to be re-derived: a self-contained file
   // handed to someone else has no business carrying a scratch look at a
   // component only this checkout has.
-  const studies = withProof(dir, discover(dir))
-    .map((study) => ({
-      study,
-      rounds: only === null ? study.rounds : study.rounds.filter((ver) => ver.id === only.id),
-    }))
-    .filter((entry) => entry.rounds.length > 0)
+  const studies = scoped(dir, only)
 
-  // Applied at both places a round's designs are read rather than by rebuilding
-  // the round around a shorter list — same reasoning as the study above, and it
-  // keeps the two readings from ever disagreeing about what the file holds.
-  const designsOf = (ver: Round): Design[] =>
-    onlyDesign === null ? ver.designs : ver.designs.filter((v) => v.id === onlyDesign)
-
-  const meta: ManifestStudy[] = studies.map(({ study: p, rounds }) => ({
+  return studies.map(({ study: p, rounds }) => ({
     id: p.id,
     month: p.month,
     slug: p.slug,
@@ -455,7 +458,7 @@ async function buildManifest(
       id: ver.id,
       name: ver.name,
       created: ver.created,
-      designs: designsOf(ver).map((v) => ({
+      designs: designsIn(ver, onlyDesign).map((v) => ({
         id: v.id,
         name: v.name,
         basename: v.basename,
@@ -473,19 +476,59 @@ async function buildManifest(
       })),
     })),
   }))
+}
 
-  const entries = studies
-    .flatMap((entry) => entry.rounds.flatMap((ver) => designsOf(ver)))
-    .map((v) => {
-      const specifier = served ? fsUrl(v.file) : normalizeId(v.file)
-      return `  ${JSON.stringify(v.id)}: () => import(${JSON.stringify(specifier)}),`
-    })
+/** Every study with the rounds that survive the scope, dropping a study left with none. */
+function scoped(dir: string, only: Round | null): Array<{ study: Study; rounds: Round[] }> {
+  return withProof(dir, discover(dir))
+    .map((study) => ({
+      study,
+      rounds: only === null ? study.rounds : study.rounds.filter((ver) => ver.id === only.id),
+    }))
+    .filter((entry) => entry.rounds.length > 0)
+}
+
+/**
+ * A round's designs, narrowed to one for a standalone export.
+ *
+ * Applied at both places a round's designs are read rather than by rebuilding
+ * the round around a shorter list — same reasoning as the study above, and it
+ * keeps the two readings from ever disagreeing about what the file holds.
+ */
+function designsIn(ver: Round, onlyDesign: string | null): Design[] {
+  return onlyDesign === null ? ver.designs : ver.designs.filter((v) => v.id === onlyDesign)
+}
+
+/**
+ * One loader line: a design or a component, by the name its bundler can resolve.
+ *
+ * `/@fs/…` exists because Vite blocks bare absolute paths outside the study root
+ * in dev; Rollup has no such route and cannot resolve one, so a build gets the
+ * plain path instead.
+ */
+export function loaderLine(id: string, file: string, served: boolean): string {
+  const specifier = served ? fsUrl(file) : normalizeId(file)
+  return `  ${JSON.stringify(id)}: () => import(${JSON.stringify(specifier)}),`
+}
+
+async function buildManifest(
+  dir: string,
+  { only, onlyDesign, captured }: Scope,
+  host: Host,
+  served: boolean,
+  found: Survey | null,
+): Promise<string> {
+  const meta = manifestStudies(dir, { only, onlyDesign }, served)
+
+  const entries = scoped(dir, only)
+    .flatMap((entry) => entry.rounds.flatMap((ver) => designsIn(ver, onlyDesign)))
+    .map((v) => loaderLine(v.id, v.file, served))
     .join('\n')
 
   return [
     `export const studies = ${JSON.stringify(meta, null, 2)}`,
     `export const loaders = {\n${entries}\n}`,
-    ...catalogueSource(dir, found),
+    ...catalogueSource(dir, found, true),
     wrapperSource(dir, served),
     await remoteSource(host, captured),
   ].join('\n\n')
@@ -511,17 +554,22 @@ type Host = AtelierPluginOptions['host']
  */
 async function remoteSource(host: Host, captured: RemoteCaptured | null): Promise<string> {
   const fixed = `export const captured = ${JSON.stringify(captured)}`
-  let remote: { origin: string; stylesheets: string[] } | { failed: string } | null
+  return `export const remote = ${JSON.stringify(await remoteValue(host))}\n${fixed}`
+}
+
+/** What `remoteSource` says about the host, as a value — a built gallery sends it as data. */
+export type Remote = { origin: string; stylesheets: string[] } | { failed: string } | null
+
+/** The host's origin and stylesheets once its port is known, or why it could not be. */
+export async function remoteValue(host: Host): Promise<Remote> {
   try {
     const address = await host.address
-    remote =
-      address === null
-        ? null
-        : { origin: new URL(address.url).origin, stylesheets: address.stylesheets }
+    return address === null
+      ? null
+      : { origin: new URL(address.url).origin, stylesheets: address.stylesheets }
   } catch (err) {
-    remote = { failed: messageOf(err) }
+    return { failed: messageOf(err) }
   }
-  return `export const remote = ${JSON.stringify(remote)}\n${fixed}`
 }
 
 /**
@@ -548,7 +596,7 @@ async function remoteSource(host: Host, captured: RemoteCaptured | null): Promis
  * wrapper that silently fails to load is a catalogue where nothing renders for a reason
  * nothing on screen explains.
  */
-function wrapperSource(dir: string, served: boolean): string {
+export function wrapperSource(dir: string, served: boolean): string {
   const config = readUserConfig(dir)
   const declared = config.catalogue?.wrapper ?? null
   if (declared === null) return 'export const wrapperLoader = null'
@@ -564,7 +612,14 @@ function wrapperSource(dir: string, served: boolean): string {
   return `export const wrapperLoader = () => import(${JSON.stringify(specifier)})`
 }
 
-function catalogueSource(dir: string, found: Survey | null): string[] {
+/**
+ * The catalogue as module source: its entries, and a loader for each component, preview
+ * and fixture.
+ *
+ * `served` names each file as `loaderLine` does; a built gallery's catalogue build passes
+ * false.
+ */
+export function catalogueSource(dir: string, found: Survey | null, served: boolean): string[] {
   if (found === null)
     return [
       'export const catalogue = []',
@@ -574,25 +629,14 @@ function catalogueSource(dir: string, found: Survey | null): string[] {
     ]
 
   const root = hostRoot(dir)
-  const componentOf = (entry: Entry): string => path.resolve(root, entry.file)
-  const previewOf = (entry: Entry): string | null => {
-    const abs = componentOf(entry)
-    const candidate = abs.replace(/\.tsx$/, '.preview.tsx')
-    return fs.existsSync(candidate) ? candidate : null
-  }
+  const loader = (id: string, abs: string): string => loaderLine(id, abs, served)
 
-  const entries = found.entries.map((entry) => ({
-    ...entry,
-    preview: previewOf(entry) !== null,
-  }))
-
-  const loader = (id: string, abs: string): string =>
-    `  ${JSON.stringify(id)}: () => import(${JSON.stringify(fsUrl(abs))}),`
-
-  const components = found.entries.map((entry) => loader(entry.id, componentOf(entry))).join('\n')
+  const components = found.entries
+    .map((entry) => loader(entry.id, path.resolve(root, entry.file)))
+    .join('\n')
   const previews = found.entries
     .map((entry) => {
-      const file = previewOf(entry)
+      const file = previewOf(root, entry)
       return file === null ? null : loader(entry.id, file)
     })
     .filter((line): line is string => line !== null)
@@ -607,11 +651,27 @@ function catalogueSource(dir: string, found: Survey | null): string[] {
   const fixtures = found.fixtures.map((rel) => loader(rel, path.resolve(root, rel))).join('\n')
 
   return [
-    `export const catalogue = ${JSON.stringify(entries, null, 2)}`,
+    `export const catalogue = ${JSON.stringify(catalogueEntries(dir, found), null, 2)}`,
     `export const entryLoaders = {\n${components}\n}`,
     `export const previewLoaders = {\n${previews}\n}`,
     `export const fixtureLoaders = {\n${fixtures}\n}`,
   ]
+}
+
+/** A component's preview beside it, `Chip.preview.tsx`, or null when it has none. */
+function previewOf(root: string, entry: Entry): string | null {
+  const candidate = path.resolve(root, entry.file).replace(/\.tsx$/, '.preview.tsx')
+  return fs.existsSync(candidate) ? candidate : null
+}
+
+/** What the chrome lists for the catalogue: each entry, and whether a preview sits beside it. */
+export function catalogueEntries(
+  dir: string,
+  found: Survey | null,
+): Array<Entry & { preview: boolean }> {
+  if (found === null) return []
+  const root = hostRoot(dir)
+  return found.entries.map((entry) => ({ ...entry, preview: previewOf(root, entry) !== null }))
 }
 
 /** A save request, believed only as far as it has been checked. */
@@ -1499,6 +1559,7 @@ export function atelierPlugin({
   captured = null,
   only = null,
   onlyDesign = null,
+  sharedRuntime = false,
 }: AtelierPluginOptions): Plugin {
   // Which of the two import forms the manifest may use. Read off the resolved
   // config rather than inferred from `only`, because they answer different
@@ -1530,7 +1591,7 @@ export function atelierPlugin({
       // which carries them all as one module — see `runtime.ts`. The reasons below are
       // why a build still needs each answered with its own file.
       if (
-        served &&
+        (served || sharedRuntime) &&
         (RUNTIME_IDS.has(id) ||
           ((id === JSX_ID || id === JSX_DEV_ID) && shouldShim(importer, options)))
       ) {

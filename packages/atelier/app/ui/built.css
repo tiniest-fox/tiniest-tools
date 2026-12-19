@@ -1,0 +1,302 @@
+/* # A round's build, on screen
+ *
+ * The stamps, placeholders and round line a built gallery draws. The failure's colour is a
+ * wash of `--tf-color-danger` over the raised surface, never the breaking hue, which names
+ * a kind of change rather than an error. */
+
+/* ## Marks */
+
+/* The spinner, drawn rather than an icon: it turns. */
+.at-built-spin {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--tf-color-rule-strong);
+  border-top-color: var(--tf-color-ink);
+  border-radius: 50%;
+  animation: at-built-turn 0.9s linear infinite;
+}
+
+@keyframes at-built-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .at-built-spin {
+    animation: none;
+  }
+}
+
+/* The cross, on the danger colour. */
+.at-built-x {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--tf-color-danger);
+  color: #fff;
+}
+
+/* ## Frames */
+
+/* The frame under a stamp: its picture is older than the round. */
+.at-built-stale > iframe,
+.at-built-stale > img {
+  opacity: 0.5;
+}
+
+/* The stamp, in the frame's top-left corner, sized by where the frame sits. */
+.at-built-stamp {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-8);
+  left: var(--space-8);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: 3px var(--space-8);
+  border: var(--rule) solid var(--tf-color-rule-strong);
+  border-radius: 3px;
+  background: var(--tf-color-raised);
+  color: var(--tf-color-ink);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.at-built-stamp[data-where='card'] {
+  top: 3px;
+  left: 3px;
+  padding: 2px;
+}
+.at-built-stamp[data-where='focus'] {
+  padding: var(--space-6) var(--space-10);
+  font-size: 13px;
+}
+.at-built-stamp[data-bad] {
+  border-color: color-mix(in srgb, var(--tf-color-danger) 45%, var(--tf-color-raised));
+  background: color-mix(in srgb, var(--tf-color-danger) 12%, var(--tf-color-raised));
+  color: var(--tf-color-danger);
+}
+
+/* A design with no build yet: its name, and why it is not drawn. */
+.at-built-hole {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  border: var(--rule) dashed var(--tf-color-rule-strong);
+  background: var(--tf-color-ground);
+  color: var(--tf-color-muted);
+  text-align: center;
+  overflow: hidden;
+}
+.at-built-hole b {
+  font-family: var(--tf-font-serif);
+  font-weight: var(--tf-font-weight-serif);
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--tf-color-ink);
+}
+.at-built-hole[data-where='focus'] b {
+  font-size: 22px;
+}
+.at-built-hole span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+}
+.at-built-hole[data-bad] {
+  border-color: color-mix(in srgb, var(--tf-color-danger) 60%, var(--tf-color-raised));
+  background: color-mix(in srgb, var(--tf-color-danger) 6%, var(--tf-color-raised));
+  color: var(--tf-color-danger);
+}
+.at-card__thumb > .at-built-hole {
+  position: absolute;
+  inset: 0;
+}
+
+/* ## The round's line */
+
+/* One line under the rails, on the raised surface. */
+.at-built-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  min-width: 0;
+  padding: 7px var(--space-16);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+  font-size: 12px;
+}
+.at-built-line__quiet {
+  color: var(--tf-color-muted);
+}
+.at-built-line__what {
+  flex: none;
+  color: var(--tf-color-danger);
+  white-space: nowrap;
+}
+.at-built-line__first {
+  /* Takes the shrinking first, so the failing file keeps its room. */
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tf-color-muted);
+  font-family: var(--tf-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The failing path: the folder gives way from its left, the file never does. */
+.at-built-path {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--tf-color-danger);
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+}
+.at-built-path__dir {
+  min-width: 0;
+  overflow: hidden;
+  direction: rtl;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.at-built-path b {
+  flex: none;
+  white-space: nowrap;
+}
+
+.at-built-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-10);
+  border: var(--rule) solid var(--tf-color-rule-strong);
+  border-radius: var(--tf-radius-field, 4px);
+  background: var(--tf-color-raised);
+  color: var(--tf-color-ink);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.at-built-btn[data-on] {
+  border-color: var(--tf-color-ink);
+  background: var(--tf-color-ink);
+  color: var(--tf-color-raised);
+}
+.at-built-btn--tall {
+  min-height: 44px;
+}
+
+/* The log, open under the line, with the failing lines in danger. */
+.at-built-log {
+  max-height: 180px;
+  margin: 0;
+  padding: var(--space-12) 14px;
+  overflow: auto;
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+  color: var(--tf-color-ink);
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre;
+}
+.at-built-log [data-hit] {
+  color: var(--tf-color-danger);
+  font-weight: 600;
+}
+
+/* The library card's foot. */
+.at-built-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  color: var(--tf-color-muted);
+  font-size: 12px;
+}
+.at-built-foot[data-bad] {
+  color: var(--tf-color-danger);
+}
+
+/* ## On a phone */
+
+.at-built-phone {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-10) var(--space-16);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+  font-size: 13px;
+}
+.at-built-phone__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.at-built-phone[data-bad] .at-built-phone__row {
+  color: var(--tf-color-danger);
+}
+
+/* The log as a sheet over the screen, below the header. */
+.at-built-sheet {
+  position: absolute;
+  z-index: 5;
+  inset: 120px 0 0;
+  display: flex;
+  flex-direction: column;
+  border-top: var(--rule) solid var(--tf-color-rule-strong);
+  border-radius: 14px 14px 0 0;
+  background: var(--tf-color-raised);
+}
+.at-built-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-16);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+}
+.at-built-sheet__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--tf-color-muted);
+}
+.at-built-sheet__first {
+  margin: 0;
+  padding: var(--space-8) var(--space-16);
+  color: var(--tf-color-danger);
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+}
+.at-built-sheet .at-built-log {
+  flex: 1;
+  max-height: none;
+  white-space: pre-wrap;
+}
+
+/* A round tab's mark, centred on the label rather than sat on its baseline. */
+.at-tab > .at-built-spin,
+.at-tab > .at-built-x {
+  align-self: center;
+}

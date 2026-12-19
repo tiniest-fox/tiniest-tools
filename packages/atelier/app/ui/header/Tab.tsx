@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 export type TabItem = {
   id: string
   primary: string
@@ -15,6 +17,8 @@ export type TabItem = {
    */
   keyword?: boolean
   title?: string
+  /** A mark after the label, for a state the tab's round is in — a built round's build. */
+  mark?: ReactNode
 }
 
 /**
@@ -50,6 +54,7 @@ export function Tab({
       onClick={() => onSelect(item.id)}
     >
       <b>{item.primary}</b>
+      {item.mark}
       {item.secondary && <span className="at-tab__secondary">{item.secondary}</span>}
       {item.trailing && <span className="at-tab__trailing">{item.trailing}</span>}
     </button>
