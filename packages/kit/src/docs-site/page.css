@@ -1,0 +1,220 @@
+/* # A docs page's prose
+ *
+ * How a tool's setup page sets its markdown: one column at a reading measure, the body face
+ * for prose, the tool's serif for the headings and its accent for links. Every colour and
+ * face is a `--tf-*` property the tool's theme writes, so the same rules draw each tool's
+ * page in its own look, and in dark when the system asks.
+ *
+ * Classes are `tf-doc-*`, the shared prefix, because these rules ship in the kit. */
+
+/* ## The page
+ *
+ * The column the page is read in, and the header and footer around it. */
+
+/* The ground fills the window, not only the column. */
+html {
+  background: var(--tf-color-ground);
+}
+
+.tf-doc-page {
+  margin: 0;
+  padding: 40px 24px 64px;
+  font-size: var(--tf-text-lg);
+  line-height: 1.6;
+}
+
+.tf-doc-head,
+.tf-doc,
+.tf-doc-foot {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+/* The tool's mark and name, set small above the title, as a running head would be. */
+.tf-doc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--tf-space-2);
+  margin-bottom: var(--tf-space-6);
+  font-family: var(--tf-font-mono);
+  font-size: var(--tf-text-sm);
+  letter-spacing: 0.04em;
+  color: var(--tf-color-muted);
+}
+
+.tf-doc-foot {
+  margin-top: 48px;
+  padding-top: var(--tf-space-4);
+  border-top: 1px solid var(--tf-color-rule);
+  font-size: var(--tf-text-sm);
+  color: var(--tf-color-muted);
+}
+
+/* ## Prose
+ *
+ * Headings, paragraphs, lists and links. */
+
+/*
+ * Headings are the tool's serif, at the weight its config names. The title alone is in the
+ * accent: seen with every heading in ink, the page read as any tool's, and with every
+ * heading in the accent the colour stopped marking anything.
+ */
+.tf-doc :is(h1, h2, h3, h4) {
+  font-family: var(--tf-font-serif);
+  font-weight: var(--tf-font-weight-serif);
+  line-height: 1.25;
+  color: var(--tf-color-ink);
+}
+
+.tf-doc h1 {
+  margin: 0 0 var(--tf-space-4);
+  font-size: var(--tf-text-3xl);
+  color: var(--tf-color-accent-text);
+}
+
+.tf-doc h2 {
+  margin: 40px 0 var(--tf-space-3);
+  font-size: var(--tf-text-2xl);
+}
+
+.tf-doc h3 {
+  margin: 28px 0 var(--tf-space-2);
+  font-size: var(--tf-text-xl);
+}
+
+.tf-doc :is(p, ul, ol, blockquote) {
+  margin: 0 0 var(--tf-space-4);
+}
+
+.tf-doc :is(ul, ol) {
+  padding-left: 1.4em;
+}
+
+.tf-doc li + li {
+  margin-top: var(--tf-space-1);
+}
+
+.tf-doc strong {
+  font-weight: 600;
+}
+
+/* Links are the accent's text shade, which clears 4.5:1 on the ground where the fill may not. */
+.tf-doc a,
+.tf-doc-foot a {
+  color: var(--tf-color-accent-text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.tf-doc blockquote {
+  padding-left: var(--tf-space-4);
+  border-left: 2px solid var(--tf-color-rule-strong);
+  color: var(--tf-color-muted);
+}
+
+.tf-doc hr {
+  margin: 32px 0;
+  border: 0;
+  border-top: 1px solid var(--tf-color-rule);
+}
+
+/* ## Code
+ *
+ * Inline code and fences, in the shared mono face. */
+
+/*
+ * Inline code is plain code's ink and ground, the theme's, so it reads as code and not as a
+ * highlight. Padded narrowly: wider, the chip's edge read as a space before the comma that
+ * so often follows it.
+ */
+.tf-doc code {
+  font-family: var(--tf-font-mono);
+  font-size: 0.86em;
+}
+
+.tf-doc :not(pre) > code {
+  padding: 0.1em 0.2em;
+  border-radius: var(--tf-radius-field);
+  background: var(--tf-color-code-bg);
+  color: var(--tf-color-code);
+}
+
+/* A fence sits on the raised ground behind a rule, and scrolls sideways rather than wrapping a line. */
+.tf-doc-code {
+  margin: 0 0 var(--tf-space-4);
+  padding: var(--tf-space-3) var(--tf-space-4);
+  overflow-x: auto;
+  border: 1px solid var(--tf-color-rule);
+  border-radius: var(--tf-radius-field);
+  background: var(--tf-color-raised);
+  font-size: var(--tf-text-md);
+  line-height: 1.55;
+}
+
+.tf-doc-code code {
+  font-size: inherit;
+}
+
+.tf-syn-keyword {
+  color: var(--tf-color-syntax-keyword);
+}
+.tf-syn-string {
+  color: var(--tf-color-syntax-string);
+}
+.tf-syn-constant {
+  color: var(--tf-color-syntax-constant);
+}
+.tf-syn-tag {
+  color: var(--tf-color-syntax-tag);
+}
+.tf-syn-name {
+  color: var(--tf-color-syntax-name);
+}
+.tf-syn-call {
+  color: var(--tf-color-syntax-call);
+}
+.tf-syn-comment {
+  color: var(--tf-color-syntax-comment);
+}
+.tf-syn-rule {
+  color: var(--tf-color-syntax-rule);
+}
+.tf-syn-hole {
+  color: var(--tf-color-syntax-hole);
+}
+
+/* ## Tables
+ *
+ * A table scrolls inside its own box, so a wide one never widens the page. */
+
+.tf-doc-table {
+  margin: 0 0 var(--tf-space-4);
+  overflow-x: auto;
+}
+
+.tf-doc table {
+  border-collapse: collapse;
+  font-size: var(--tf-text-base);
+  line-height: 1.45;
+}
+
+.tf-doc :is(th, td) {
+  padding: var(--tf-space-2) var(--tf-space-3);
+  border-bottom: 1px solid var(--tf-color-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* A command in a table cell stays on one line; broken, `review <pr>` read as two commands. */
+.tf-doc td code {
+  white-space: nowrap;
+}
+
+.tf-doc th {
+  border-bottom-color: var(--tf-color-rule-strong);
+  font-weight: 600;
+}
+
+.tf-doc :is(th, td):first-child {
+  padding-left: 0;
+}

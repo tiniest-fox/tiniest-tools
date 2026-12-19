@@ -11,5 +11,5 @@
   "extends": "@tiniestfox/kit/tsconfig.base.json",
   // `templates/` is deliberately absent: those files carry `__NAME__` placeholders and import
   // `atelier`, an alias that only exists once they have been copied into a host repo.
-  "include": ["bin", "src", "test"]
+  "include": ["bin", "docs", "src", "test"]
 }

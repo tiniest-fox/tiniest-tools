@@ -29,6 +29,7 @@
     "./glossary": "./src/glossary.ts",
     "./file-tree": "./src/file-tree.ts",
     "./fences": "./src/fences.ts",
+    "./docs-site": "./src/docs-site/site.ts",
     "./flow/graph": "./src/flow/graph.ts",
     "./flow/layout": "./src/flow/layout.ts",
     "./flow/wrap": "./src/flow/wrap.ts",
@@ -99,6 +100,7 @@
     "unified": "catalog:"
   },
   "bin": {
+    "kit-docs": "bin/kit-docs.ts",
     "kit-vendor": "bin/kit-vendor.ts"
   },
   "peerDependencies": {

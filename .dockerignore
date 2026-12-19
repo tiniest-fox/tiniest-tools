@@ -1,0 +1,19 @@
+# What no docs image's build context may hold. Every tool's `docs/Dockerfile` is built with
+# the repository root as its context, because the kit's builder sits outside the tool.
+#
+# The tools' working folders and Orkestra's are kept out first of all: they quote code and
+# data that are not this repository's to publish, and a context is sent whole to whatever
+# builds it. Dependencies and build output are rebuilt inside the image from the lockfile,
+# and git's history and the local skills and settings are never needed there.
+.atelier
+.experiments
+.walkdowns
+.orkestra
+.claude
+.playwright
+.playwright-cli
+.shots
+.git
+**/node_modules
+**/dist
+**/.env*
