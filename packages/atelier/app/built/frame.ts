@@ -74,12 +74,17 @@ function stylesheet(href: string): Promise<HTMLLinkElement> {
   const link = document.createElement('link')
   link.rel = 'stylesheet'
   link.href = href
-  const before = document.querySelector('link[data-atelier-wire]')
+  const before = document.querySelector('[data-atelier-wire]')
   document.head.insertBefore(link, before)
   return new Promise((resolve) => {
     link.addEventListener('load', () => resolve(link), { once: true })
     link.addEventListener('error', () => resolve(link), { once: true })
   })
+}
+
+/** A design's module as the frame takes it: a module is always an object. */
+function moduleOf(mod: unknown): Record<string, unknown> {
+  return isObject(mod) ? mod : {}
 }
 
 /** A map of loaders off a built module, or nothing when it holds none under that name. */
@@ -99,13 +104,20 @@ const units = [...new Set(ids.map((id) => unitOf(state, id)))].filter(
   (unit): unit is string => unit !== null,
 )
 
-/** Each unit this frame needs, its build imported and its stylesheet on the page. */
+/**
+ * Each unit this frame needs, its stylesheet on the page, and the catalogue's build
+ * imported.
+ *
+ * A round's build is not imported: each design's chunk is named in the state, so the frame
+ * imports the chunk it draws and nothing else. The round's entry would only have said the
+ * same names, at the cost of a round trip per round a page shows.
+ */
 const built = await Promise.all(
   units.map(async (unit) => {
     const good = state.units[unit]?.good ?? null
     if (good === null) return { unit, mod: null, sheet: null }
     const [mod, sheet] = await Promise.all([
-      import(/* @vite-ignore */ good.entry) as Promise<unknown>,
+      unit === CATALOGUE_UNIT ? (import(/* @vite-ignore */ good.entry) as Promise<unknown>) : null,
       good.css === null ? null : stylesheet(good.css),
     ])
     return { unit, mod, sheet }
@@ -117,11 +129,11 @@ export const catalogue: CatalogueEntry[] = state.catalogue
 export const remote: typeof Remote = state.remote
 export const captured: typeof Captured = null
 
-export const loaders: Record<string, Loader> = Object.fromEntries(
-  built
-    .filter((one) => one.unit !== CATALOGUE_UNIT)
-    .flatMap((one) => Object.entries(loadersIn(one.mod, 'loaders'))),
-)
+export const loaders: Record<string, Loader> = {}
+for (const id of ids) {
+  const chunk = state.designs[id]?.chunk ?? null
+  if (chunk !== null) loaders[id] = async () => moduleOf(await import(/* @vite-ignore */ chunk))
+}
 
 const catalogued = built.find((one) => one.unit === CATALOGUE_UNIT)?.mod ?? null
 export const entryLoaders = loadersIn(catalogued, 'entryLoaders')

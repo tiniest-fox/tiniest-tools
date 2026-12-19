@@ -22,6 +22,7 @@ import { FAVICON } from '../lib/mark.ts'
 import { readBody, sendJson } from '../vite/http.ts'
 import { SETTLE_BUILT, type BuiltState, type Gallery } from './gallery.ts'
 import { BUILT_URL, builtDir } from './shared.ts'
+import { CATALOGUE_UNIT } from './unit.ts'
 
 /** JSON that may sit inside a `<script>` without ending it. */
 function inline(value: unknown): string {
@@ -122,6 +123,56 @@ async function sendState(gallery: Gallery, res: ServerResponse): Promise<void> {
   }
 }
 
+/**
+ * The units a frame's address asks for, read as the frame reads it: designs by id, a
+ * reader's declared ids, or a catalogue entry.
+ */
+function unitsAsked(state: BuiltState, search: string): string[] {
+  const params = new URLSearchParams(search)
+  if (params.has('cat')) return [CATALOGUE_UNIT]
+  const ids = [...(params.get('declare')?.split(',') ?? []), params.get('d') ?? '']
+  return [
+    ...new Set(
+      ids.flatMap((id) => {
+        const design = state.designs[id]
+        return design === undefined ? [] : [design.unit]
+      }),
+    ),
+  ]
+}
+
+/**
+ * The frame's built document, at the address the dev server's frame has.
+ *
+ * What `read`, `check`, Save's picture and every other command that opens one design
+ * headless asks for is `/frame.html` with the design in its query; on this server that
+ * would be Vite's frame, which a built gallery has turned the socket and the dependency
+ * scan off under, and which so renders nothing. It answers with the document every
+ * built frame loads, held until the rounds it names have a build: a command run as the
+ * gallery boots waits for its round rather than drawing an empty frame.
+ */
+async function sendFrame(
+  dir: string,
+  gallery: Gallery,
+  search: string,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    await gallery.ready
+    const state = gallery.state()
+    const shared = gallery.shared()
+    if (state === null || shared === null) throw new Error('nothing was built')
+    await gallery.settled(unitsAsked(state, search))
+    const file = path.join(builtDir(dir), 'shared', path.basename(shared.frame))
+    res.statusCode = 200
+    res.setHeader('content-type', 'text/html; charset=utf-8')
+    res.setHeader('cache-control', 'no-store')
+    res.end(fs.readFileSync(file, 'utf8'))
+  } catch (err) {
+    sendBroken(res, err)
+  }
+}
+
 /** The units a page is showing, to build first. */
 async function lookRoute(gallery: Gallery, req: IncomingMessage, res: ServerResponse) {
   try {
@@ -152,8 +203,9 @@ function source(dir: string, file: string): boolean {
  * The built gallery's routes, ahead of everything Vite serves, and its watcher.
  *
  * Mounted first, so the chrome's address answers with the built document and never with
- * Vite's. The routes are the page, the built files, the state as JSON for a frame opened
- * without its chrome, the event stream, and the rounds a page is showing.
+ * Vite's. The routes are the page, the frame at the dev server's address, the built files,
+ * the state as JSON for a frame opened without its chrome, the event stream, and the
+ * rounds a page is showing.
  */
 function builtPlugin(dir: string, gallery: Gallery): Plugin {
   return {
@@ -181,6 +233,10 @@ function builtPlugin(dir: string, gallery: Gallery): Plugin {
         const url = (req.url ?? '/').split('?')[0] ?? '/'
         if (req.method === 'GET' && (url === '/' || url === '/index.html')) {
           void sendChrome(gallery, res)
+          return
+        }
+        if (req.method === 'GET' && url === '/frame.html') {
+          void sendFrame(dir, gallery, (req.url ?? '').slice(url.length), res)
           return
         }
         if (req.method === 'GET' && url === `${BUILT_URL}/events`) {

@@ -34,7 +34,11 @@ export type Unit =
 export type Built = {
   /** The module a frame imports for the unit's loaders. */
   entry: string
-  /** The unit's one stylesheet. */
+  /**
+   * The unit's one stylesheet, under the gallery's stylesheets rather than the unit's
+   * folder: every round over the same host tends to build the same one, and one address
+   * for it is one request for a page that shows them all.
+   */
   css: string | null
   /** Each design's own chunk, by design id: a new name means its frame has to reload. */
   chunks: Record<string, string>
@@ -63,6 +67,9 @@ export class BuildFailed extends Error {
     this.failure = failure
   }
 }
+
+/** The folder every unit's stylesheet is moved to, under the gallery's cache. */
+const STYLES = 'styles'
 
 /** A unit's key as a folder name: a round's id holds slashes. */
 function folderOf(key: string): string {
@@ -192,7 +199,7 @@ function read(
   unit: Unit,
   items: Array<Rollup.OutputChunk | Rollup.OutputAsset>,
   base: string,
-): Omit<Built, 'files'> & { written: string[] } {
+): Omit<Built, 'files' | 'css'> & { written: string[]; css: string | null } {
   const designOf = new Map(
     unit.kind === 'round'
       ? unit.round.designs.map((design) => [path.resolve(design.file), design.id])
@@ -204,7 +211,7 @@ function read(
   const inputs = new Set<string>()
   for (const item of items) {
     if (item.type === 'asset') {
-      if (item.fileName.endsWith('.css')) css = base + item.fileName
+      if (item.fileName.endsWith('.css')) css = item.fileName
       continue
     }
     if (item.isEntry) entry = base + item.fileName
@@ -284,8 +291,40 @@ export async function buildUnit(
 
   const outputs = Array.isArray(output) ? output : [output]
   const items = outputs.flatMap((out) => ('output' in out ? out.output : []))
-  const { written, ...built } = read(unit, items, base)
-  return { ...built, files: written }
+  const { written, css, ...built } = read(unit, items, base)
+  return {
+    ...built,
+    css: css === null ? null : share(dir, path.join(outDir, css)),
+    files: written.filter((name) => name !== css),
+  }
+}
+
+/**
+ * Move a built stylesheet to the gallery's shared stylesheets, and say its address there.
+ *
+ * Its name is its content's hash, so a round whose stylesheet is the same as another's
+ * lands on the same file, and a frame already holding it asks for nothing.
+ */
+function share(dir: string, file: string): string {
+  const styles = path.join(builtDir(dir), STYLES)
+  fs.mkdirSync(styles, { recursive: true })
+  fs.renameSync(file, path.join(styles, path.basename(file)))
+  return `${BUILT_URL}/${STYLES}/${path.basename(file)}`
+}
+
+/** Remove every shared stylesheet no build kept names, by address. */
+export function pruneStyles(dir: string, keep: ReadonlySet<string>): void {
+  const styles = path.join(builtDir(dir), STYLES)
+  let names: string[]
+  try {
+    names = fs.readdirSync(styles)
+  } catch {
+    return
+  }
+  for (const name of names) {
+    if (!keep.has(`${BUILT_URL}/${STYLES}/${name}`))
+      fs.rmSync(path.join(styles, name), { force: true })
+  }
 }
 
 /**

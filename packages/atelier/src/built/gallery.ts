@@ -30,6 +30,7 @@ import {
   CATALOGUE_UNIT,
   forget,
   prune,
+  pruneStyles,
   type Built,
   type Failure,
   type Unit,
@@ -88,6 +89,8 @@ export type Gallery = {
   readonly shared: () => Shared | null
   /** The units a page is showing, to build before the rest. */
   readonly look: (units: readonly string[]) => void
+  /** Resolves once each unit has a first build or a failure, building them first. */
+  readonly settled: (units: readonly string[]) => Promise<void>
   /** Files that changed, absolute, from the server's watcher. */
   readonly changed: (files: readonly string[]) => void
   readonly close: () => void
@@ -154,6 +157,7 @@ export function builtGallery(
     events: gallery.events,
     shared: () => gallery.shared,
     look: (keys) => gallery.look(keys),
+    settled: (keys) => gallery.settled(keys),
     changed: (files) => gallery.changed(files),
     close: () => gallery.close(),
   }
@@ -167,8 +171,8 @@ class Builds {
   private readonly units = new Map<string, UnitState>()
   /** What each unit's last good build read and wrote, and the chunk of each design. */
   private readonly builds = new Map<string, Built>()
-  /** The files the build before the last wrote, kept for a frame still on it. */
-  private readonly previous = new Map<string, string[]>()
+  /** The build before the last, whose files are kept for a frame still on it. */
+  private readonly previous = new Map<string, Pick<Built, 'files' | 'css'>>()
   private rounds: Map<string, Round>
   private sets: Map<string, string>
   private survey: Survey | null = null
@@ -176,6 +180,8 @@ class Builds {
   private queue: string[] = []
   private running = false
   private closed = false
+  /** Each caller waiting on `settled`, asked again whenever the state moves. */
+  private readonly waiting = new Set<() => void>()
   private readonly dir: string
   private readonly host: HostLink
   private readonly log: (line: string) => void
@@ -234,6 +240,7 @@ class Builds {
   private publish(): void {
     const now = this.state()
     if (now !== null) this.events.publish(now)
+    for (const check of this.waiting) check()
   }
 
   /** Put units in the queue, at its head when someone is looking at them. */
@@ -253,6 +260,30 @@ class Builds {
   look(keys: readonly string[]): void {
     const waiting = keys.filter((key) => this.units.get(key)?.queued === true)
     if (waiting.length > 0) this.enqueue(waiting, true)
+  }
+
+  /**
+   * Wait for each unit's first answer: a good build or a failure, with nothing running or
+   * due. A unit the gallery does not know is already as settled as it will be.
+   */
+  settled(keys: readonly string[]): Promise<void> {
+    const done = (key: string): boolean => {
+      const unit = this.units.get(key)
+      return (
+        unit === undefined ||
+        (!unit.queued && unit.started === null && (unit.good !== null || unit.failure !== null))
+      )
+    }
+    this.look(keys)
+    return new Promise((resolve) => {
+      const check = (): void => {
+        if (!this.closed && !keys.every(done)) return
+        this.waiting.delete(check)
+        resolve()
+      }
+      this.waiting.add(check)
+      check()
+    })
   }
 
   private unitOf(key: string): Unit | null {
@@ -297,8 +328,9 @@ class Builds {
       const done = await buildUnit(this.dir, unit, shared, this.host)
       const before = this.builds.get(key)
       this.builds.set(key, done)
-      prune(this.dir, key, new Set([...done.files, ...(this.previous.get(key) ?? [])]))
-      this.previous.set(key, before?.files ?? [])
+      prune(this.dir, key, new Set([...done.files, ...(this.previous.get(key)?.files ?? [])]))
+      this.previous.set(key, { files: before?.files ?? [], css: before?.css ?? null })
+      pruneStyles(this.dir, this.styles())
       status.good = { entry: done.entry, css: done.css, at: Date.now() }
       status.failure = null
       this.watch(done.inputs)
@@ -311,6 +343,15 @@ class Builds {
       status.failure = { ...failure, at: Date.now() }
       this.log(`  ${key} failed to build — ${failure.message}`)
     }
+  }
+
+  /** Every stylesheet a kept build names, the one before the last included. */
+  private styles(): Set<string> {
+    return new Set(
+      [...this.builds.values(), ...this.previous.values()].flatMap((built) =>
+        built.css === null ? [] : [built.css],
+      ),
+    )
   }
 
   /** Resurvey the catalogue, and rebuild it when there is one. */
@@ -360,6 +401,7 @@ class Builds {
 
   close(): void {
     this.closed = true
+    for (const check of this.waiting) check()
     this.events.close()
   }
 }

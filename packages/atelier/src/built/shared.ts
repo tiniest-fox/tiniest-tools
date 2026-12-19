@@ -85,7 +85,14 @@ const MANIFEST: Record<'chrome' | 'frame', string> = {
 }
 
 /** The files a stylesheet points at, copied beside the bundles under their own hashes. */
-const FILES = ['.woff2', '.woff', '.ttf', '.otf', '.svg', '.png', '.jpg', '.gif', '.webp']
+const FILES = ['.woff2', '.woff', '.ttf', '.otf', '.png', '.jpg', '.gif', '.webp']
+
+/**
+ * The files a stylesheet points at that are written into it instead, as the dev server
+ * writes in any asset under its inline limit: the wireframe skin's drawings are a few
+ * hundred bytes each, and a request apiece costs a round trip behind a proxy.
+ */
+const INLINED = ['.svg']
 
 /**
  * What a built document resolves differently from the dev server's bundles.
@@ -166,7 +173,10 @@ async function bundle(
     metafile: true,
     logLevel: 'silent',
     absWorkingDir: APP_ROOT,
-    loader: Object.fromEntries(FILES.map((ext) => [ext, 'file'])),
+    loader: {
+      ...Object.fromEntries(FILES.map((ext) => [ext, 'file'])),
+      ...Object.fromEntries(INLINED.map((ext) => [ext, 'dataurl'])),
+    },
     /*
      * The chrome's React is the production build, as on the dev server. The frame's is
      * the development build there too, because a design's warnings are a design's to
@@ -198,9 +208,20 @@ async function bundle(
  * The frame's surface first and the wireframe skin last, with a round's stylesheet put
  * between them as the frame loads: a design's utilities win a tie with the surface, and a
  * wireframe part's own class wins a tie with a utility on it.
+ *
+ * Both are written into the document rather than linked. They are small, every frame
+ * needs both, and the document is fetched once and kept, so a link to each is only two
+ * more round trips before the first frame can draw.
  */
-function frameDocument(js: string, css: string | null, wire: string | null): string {
+function frameDocument(
+  outdir: string,
+  js: string,
+  css: string | null,
+  wire: string | null,
+): string {
   const at = (file: string): string => `${BUILT_URL}/shared/${file}`
+  const inline = (file: string, mark: string): string =>
+    `<style${mark}>\n${fs.readFileSync(path.join(outdir, file), 'utf8').replaceAll('</', '<\\/')}\n</style>`
   return [
     '<!doctype html>',
     '<html lang="en">',
@@ -208,8 +229,8 @@ function frameDocument(js: string, css: string | null, wire: string | null): str
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
     '<title>atelier frame</title>',
-    css === null ? '' : `<link rel="stylesheet" href="${at(css)}" />`,
-    wire === null ? '' : `<link rel="stylesheet" href="${at(wire)}" data-atelier-wire />`,
+    css === null ? '' : inline(css, ''),
+    wire === null ? '' : inline(wire, ' data-atelier-wire'),
     `<script type="module" src="${at(js)}"></script>`,
     '</head>',
     '<body><div id="root"></div></body>',
@@ -263,7 +284,7 @@ export async function buildShared(dir: string): Promise<Shared> {
   const wire = frame['wire']
   if (main === undefined || doc === undefined) throw new Error('the shared build produced no entry')
 
-  const html = frameDocument(doc.file, doc.css, wire?.file ?? null)
+  const html = frameDocument(outdir, doc.file, doc.css, wire?.file ?? null)
   const named = `frame-${hashOf(html)}.html`
   fs.writeFileSync(path.join(outdir, named), html)
 
