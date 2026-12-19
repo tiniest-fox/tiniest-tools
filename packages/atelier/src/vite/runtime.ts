@@ -78,7 +78,7 @@ export * from 'atelier-runtime:api'
 }
 
 /** The modules the frame's entry names, which exist only inside its bundle. */
-const PARTS: Record<string, string> = {
+export const PARTS: Record<string, string> = {
   api: `export * from './lib/inject'
 export * from './lib/tweak'
 export * from './lib/remote'
@@ -132,7 +132,7 @@ export function isRuntime(id: string): boolean {
  * on it, as it always has; carried in the bundle, it would land ahead of Tailwind and
  * lose.
  */
-const OUTSIDE_CSS = path.join(APP_ROOT, 'lib', 'wire.css')
+export const OUTSIDE_CSS = path.join(APP_ROOT, 'lib', 'wire.css')
 
 /**
  * What a bundle leaves for Vite to resolve, and where its own JSX goes.
@@ -256,7 +256,7 @@ function styled(css: string): string {
  *
  * Bindings read once rather than live: every one is a function or a context, set once.
  */
-function apiModule(names: readonly string[]): string {
+export function apiModule(names: readonly string[]): string {
   return `const runtime = globalThis.${GLOBAL}
 if (runtime === undefined) throw new Error('atelier: a design was imported outside a frame')
 export const { ${names.join(', ')} } = runtime

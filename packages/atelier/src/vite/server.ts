@@ -1,5 +1,7 @@
 import type { ViteDevServer } from 'vite'
 import { hostServer, type HostServer } from '../lib/hostServer.ts'
+import { builtGallery } from '../built/gallery.ts'
+import { builtConfig } from '../built/serve.ts'
 import { createViteConfig } from './config.ts'
 import type { OnExport } from '../lib/exporter.ts'
 import type { OnSaved, OpenWorktree } from './plugin.ts'
@@ -29,7 +31,17 @@ export type Hooks = {
  * cannot collide with it — and a default here would be one of them silently
  * standing in for the other.
  */
-export type StartServerOptions = { dir: string; port: number; hooks?: Hooks }
+export type StartServerOptions = {
+  dir: string
+  port: number
+  hooks?: Hooks
+  /**
+   * Serve the gallery built rather than live — `atelier dev --built`, for a gallery
+   * reached through a slow proxy; see `src/built/`. `log` is where each round's build is
+   * reported. Absent, the dev server serves modules and hot-updates as it always has.
+   */
+  built?: { log: (line: string) => void } | null
+}
 
 export type Started = {
   server: ViteDevServer
@@ -45,7 +57,12 @@ export type Started = {
 }
 
 /** Boots the harness against a host repo's .atelier directory. */
-export async function startServer({ dir, port, hooks = {} }: StartServerOptions): Promise<Started> {
+export async function startServer({
+  dir,
+  port,
+  hooks = {},
+  built = null,
+}: StartServerOptions): Promise<Started> {
   const { createServer } = await import('vite')
 
   // Before Vite, so the host's boot overlaps with ours rather than following it.
@@ -60,11 +77,25 @@ export async function startServer({ dir, port, hooks = {} }: StartServerOptions)
     host,
   })
 
+  /*
+   * Its watcher is the server's, which already follows the designs and the catalogue, and
+   * is told about every file a round's build read once it has read it.
+   */
+  let watching: ViteDevServer | null = null
+  const gallery =
+    built === null
+      ? null
+      : builtGallery(dir, host, built.log, (files) => watching?.watcher.add([...files]))
+
   let server: ViteDevServer
   try {
-    server = await createServer(config)
+    server = await createServer(gallery === null ? config : builtConfig(config, dir, gallery))
+    watching = server
+    // The library is served once the shared code is built; the rounds follow behind it.
+    await gallery?.ready
     await server.listen()
   } catch (err) {
+    gallery?.close()
     host.stop()
     throw err
   }
@@ -72,6 +103,17 @@ export async function startServer({ dir, port, hooks = {} }: StartServerOptions)
   // the last thing it does. Nothing here restarts a server — there is no config
   // file for Vite to watch — so the first close is the only one.
   server.httpServer?.once('close', () => host.stop())
+  /*
+   * The event streams first: an open one holds the socket's `close` until the browser
+   * hangs up, and every built page holds one.
+   */
+  if (gallery !== null) {
+    const close = server.close.bind(server)
+    server.close = async () => {
+      gallery.close()
+      await close()
+    }
+  }
 
   const address = server.httpServer?.address()
   const resolvedPort = typeof address === 'object' && address !== null ? address.port : port

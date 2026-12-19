@@ -4,6 +4,8 @@ import type { ResolvedFrame } from '../lib/controls'
 import type { Gate } from '../lib/gate'
 import { loadValues } from '../lib/state'
 import { useElementSize } from '../lib/useElementSize'
+import { unbuilt, useDesignBuild } from '../lib/built'
+import { Placeholder, Stamp } from './Built'
 import { DesignFrame } from './DesignFrame'
 
 /** Matches the thumb's 16/10 box, so nothing is cropped by the scale itself. */
@@ -46,6 +48,8 @@ export function Thumb({
   // Stable identity: a fresh object every render would re-post values to the
   // frame on every render of the index.
   const values = useMemo(() => loadValues(design.id), [design.id])
+  // A saved picture is a picture of some build: in a built gallery it is marked as one.
+  const build = useDesignBuild(design.id)
 
   return (
     <div
@@ -68,14 +72,20 @@ export function Thumb({
             label={design.name}
           />
         )
+      ) : build !== null && unbuilt(build.state) ? (
+        <Placeholder build={build} name={design.name} where="card" />
       ) : (
-        <img
-          src={`/__atelier/preview?d=${encodeURIComponent(design.id)}`}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-        />
+        <>
+          {build !== null && <Stamp build={build} where="card" />}
+          <img
+            src={`/__atelier/preview?d=${encodeURIComponent(design.id)}`}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(true)}
+            style={build === null ? undefined : { opacity: 0.5 }}
+          />
+        </>
       )}
     </div>
   )

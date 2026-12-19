@@ -12,6 +12,8 @@
         "app/lib/wire.tsx",
         "app/lib/jsx-inject.ts",
         "app/lib/remote.tsx",
+        "app/built/chrome.ts",
+        "app/built/frame.ts",
         "test/**/*.test.ts"
       ],
       "project": [

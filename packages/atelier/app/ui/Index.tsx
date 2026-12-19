@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
 import type { ManifestStudy } from 'virtual:atelier-manifest'
+import { roundBuild, useBuilt } from '../lib/built'
+import { CardFoot } from './Built'
 import { Thumb } from './Thumb'
 import './index.css'
 
@@ -90,6 +92,7 @@ export function StudiesIndex({
   // along that order, so first-seen order is already newest-day-first. Nothing
   // here re-sorts: the heading order and the card order have one source.
   const byDay = useMemo(() => groupByDay(studies), [studies])
+  const built = useBuilt()
 
   const now = new Date()
   const today = dayKey(now)
@@ -164,6 +167,7 @@ export function StudiesIndex({
                     </span>
                     {rounds > 1 && <span>{rounds} rounds</span>}
                   </div>
+                  {built !== null && <CardFoot build={roundBuild(built, latest.id)} />}
                 </button>
               )
             })}

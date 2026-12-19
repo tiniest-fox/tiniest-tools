@@ -229,6 +229,8 @@ export type ViteConfigOptions = {
   only?: Round | null
   /** One design inside it, for a standalone export — see `AtelierPluginOptions`. */
   onlyDesign?: string | null
+  /** A built gallery's round build, which leaves the runtime to the frame — see `AtelierPluginOptions`. */
+  sharedRuntime?: boolean
 }
 
 export function createViteConfig({
@@ -241,6 +243,7 @@ export function createViteConfig({
   captured = null,
   only = null,
   onlyDesign = null,
+  sharedRuntime = false,
 }: ViteConfigOptions): InlineConfig {
   const userConfig = readUserConfig(dir)
   const entryCss = writeEntryCss(dir, userConfig)
@@ -277,6 +280,7 @@ export function createViteConfig({
         captured,
         only,
         onlyDesign,
+        sharedRuntime,
       }),
       // The chrome and the frame as one module each, on a dev server — see `runtime.ts`.
       runtimePlugin(),
