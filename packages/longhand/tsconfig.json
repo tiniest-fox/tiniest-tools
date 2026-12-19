@@ -5,6 +5,6 @@
 // the view. A test that imports one of the page's pure helpers checks it here too, under Node.
 {
   "extends": "@tiniestfox/kit/tsconfig.base.json",
-  "include": ["bin", "scripts", "src", "test"],
+  "include": ["bin", "docs", "scripts", "src", "test"],
   "exclude": ["src/view/**/*.tsx", "src/view/index.ts", "src/page"]
 }

@@ -15,7 +15,8 @@ experiment to follow, a pull request to review, a checkout to read as documents.
 `packages/kit` is what the tools share. It is never published on its own; each tool's
 build carries a copy.
 
-Each tool's README says what it does and how to use it, and each installs a skill that
+Each tool's README says what it does and how to use it, its `docs/setup.md` says what it
+needs and the ways it runs, for an agent setting it up, and each installs a skill that
 tells an agent how to work with it.
 
 ## Installing

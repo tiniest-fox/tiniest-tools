@@ -48,6 +48,9 @@ path is the caller's to give.
 
 ## Running it
 
+`docs/setup.md` says what walkdown needs before it runs and the ways it runs, for an
+agent setting it up.
+
 ```bash
 pnpm install
 node bin/walkdown.ts reference

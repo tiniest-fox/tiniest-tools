@@ -4,6 +4,7 @@
   "workspaces": {
     "packages/atelier": {
       "entry": [
+        "docs/site.ts",
         "app/main.tsx",
         "app/frame.tsx",
         "app/lib/inject.ts",
@@ -17,6 +18,7 @@
         "test/**/*.test.ts"
       ],
       "project": [
+        "docs/**/*.ts",
         "bin/**/*.ts",
         "src/**/*.ts",
         "app/**/*.{ts,tsx,css}",
@@ -39,6 +41,7 @@
     },
     "packages/walkdown": {
       "entry": [
+        "docs/site.ts",
         "bin/walkdown.ts",
         "test/**/*.test.ts",
         "src/page/theme.css",
@@ -47,6 +50,7 @@
         "src/audit/probe.ts"
       ],
       "project": [
+        "docs/**/*.ts",
         "bin/**/*.ts",
         "scripts/**/*.ts",
         "src/**/*.ts",
@@ -60,6 +64,7 @@
     },
     "packages/stillroom": {
       "entry": [
+        "docs/site.ts",
         "bin/stillroom.ts",
         "scripts/*.ts",
         "test/**/*.test.ts",
@@ -67,6 +72,7 @@
         "src/page/page.css"
       ],
       "project": [
+        "docs/**/*.ts",
         "bin/**/*.ts",
         "scripts/**/*.ts",
         "src/**/*.ts",
@@ -77,6 +83,7 @@
     },
     "packages/margin": {
       "entry": [
+        "docs/site.ts",
         "bin/margin.ts",
         "scripts/*.ts",
         "test/**/*.test.ts",
@@ -84,6 +91,7 @@
         "src/page/page.css"
       ],
       "project": [
+        "docs/**/*.ts",
         "bin/**/*.ts",
         "scripts/**/*.ts",
         "src/**/*.ts",
@@ -94,6 +102,7 @@
     },
     "packages/longhand": {
       "entry": [
+        "docs/site.ts",
         "scripts/*.ts",
         "test/**/*.test.ts",
         "src/read/index.ts",
@@ -103,6 +112,7 @@
         "src/page/page.css"
       ],
       "project": [
+        "docs/**/*.ts",
         "bin/**/*.ts",
         "scripts/**/*.ts",
         "src/**/*.ts",

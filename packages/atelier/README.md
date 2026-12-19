@@ -15,6 +15,9 @@ atelier shot checkout-flow             # headless PNGs, for the agent to review
 
 ## Install
 
+`docs/setup.md` is the short version, for an agent setting atelier up, with the ways it
+runs side by side.
+
 As a dependency of the repo you want to design against — which is how a team gets it,
 since the version is pinned in the lockfile and nobody sets anything up by hand:
 
@@ -245,6 +248,7 @@ src/built/            `dev --built`: the shared build, each round's build, the r
 app/                  the viewer (chrome is plain CSS; designs get Tailwind)
 templates/            atelier.ts, the seeded design, skill/ (SKILL.md + references)
 docs/terms.md         the settled vocabulary
+docs/setup.md         what installing and running it needs, for an agent setting it up
 notes/                TODO, IDEAS, and dated notes on why things are shaped as they are
 ```
 

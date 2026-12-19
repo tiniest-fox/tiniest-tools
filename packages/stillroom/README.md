@@ -42,6 +42,9 @@ command keeps an installed copy current.
 
 ## Running it
 
+`docs/setup.md` says what stillroom needs before it runs and the ways it runs, for an
+agent setting it up.
+
 To run it in another repository, put it on your PATH from a checkout, so one copy serves
 every repo on the machine, and write the skill into the repository that wants it:
 
