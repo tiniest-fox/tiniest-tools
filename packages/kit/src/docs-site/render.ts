@@ -280,3 +280,91 @@ export function renderMarkdown(markdown: string, source: string): Rendered {
   }
   return { title: h1 === undefined ? null : textOf(h1), html: render(root, cx) }
 }
+
+// ## The page as markdown
+//
+// The same page for an agent: the markdown as it is written, with the links a reader could
+// not follow from the site sent where the HTML sends them, and the tool's folder on GitHub
+// under the title.
+
+/** Where a link's destination sits in the source, and where it goes on the site. */
+interface Edit {
+  readonly from: number
+  readonly to: number
+  readonly href: string
+}
+
+/** An offset of a node's position, or `null` when the parser gave none. */
+function offsetOf(node: object, end: 'start' | 'end'): number | null {
+  const position: unknown = Reflect.get(node, 'position')
+  if (typeof position !== 'object' || position === null) return null
+  const point: unknown = Reflect.get(position, end)
+  if (typeof point !== 'object' || point === null) return null
+  const offset: unknown = Reflect.get(point, 'offset')
+  return typeof offset === 'number' ? offset : null
+}
+
+/**
+ * The relative destinations of every link, image and definition under `node`, found in the
+ * source by their written text.
+ *
+ * The destination is looked for after the `](` or `]:` that opens it, so link text that
+ * happens to spell the same path is left alone. A destination written differently from the
+ * URL it parses to — escaped, or in angle brackets with spaces — is not found and stays as
+ * written: a relative link left relative is the HTML's behaviour before resolving, and far
+ * rarer than rewriting the wrong text would be.
+ */
+function linkEdits(node: unknown, markdown: string, source: string, out: Edit[]): Edit[] {
+  if (typeof node !== 'object' || node === null) return out
+  const type = str(node, 'type')
+  const url = str(node, 'url')
+  const start = offsetOf(node, 'start')
+  const end = offsetOf(node, 'end')
+  const href = resolveLink(url, source)
+  if (
+    (type === 'link' || type === 'image' || type === 'definition') &&
+    href !== url &&
+    start !== null &&
+    end !== null
+  ) {
+    const slice = markdown.slice(start, end)
+    const opener = type === 'definition' ? slice.indexOf(']:') : slice.lastIndexOf('](')
+    const at = opener === -1 ? -1 : slice.indexOf(url, opener + 2)
+    if (at !== -1) out.push({ from: start + at, to: start + at + url.length, href })
+  }
+  const children: unknown = Reflect.get(node, 'children')
+  if (Array.isArray(children)) for (const child of children) linkEdits(child, markdown, source, out)
+  return out
+}
+
+/** Where the first top-level `#` heading of a page ends, or `null` when it has none. */
+function titleEnd(markdown: string): number | null {
+  const children: unknown = Reflect.get(parser.parse(markdown), 'children')
+  if (!Array.isArray(children)) return null
+  const nodes: readonly unknown[] = children
+  for (const child of nodes) {
+    if (typeof child !== 'object' || child === null) continue
+    const { type, depth } = read(child)
+    if (type === 'heading' && depth === 1) return offsetOf(child, 'end')
+  }
+  return null
+}
+
+/**
+ * A markdown page as the site serves it to an agent, with relative links resolved against
+ * `source` as `renderMarkdown` resolves them, and `opening` as a paragraph under the first
+ * `#` heading, or at the top when there is none.
+ *
+ * Edited in place rather than parsed and written back out, so every other byte is the
+ * author's: a round trip through a stringifier would re-wrap and re-mark the whole page.
+ */
+export function markdownForSite(markdown: string, source: string, opening: string): string {
+  const root: unknown = parser.parse(markdown)
+  let text = markdown
+  const edits = linkEdits(root, markdown, source, []).toSorted((a, b) => b.from - a.from)
+  for (const e of edits) text = text.slice(0, e.from) + e.href + text.slice(e.to)
+  // The heading is found in the edited text, since a link above it may have moved it.
+  const at = titleEnd(text)
+  if (at === null) return `${opening}\n\n${text}`
+  return `${text.slice(0, at)}\n\n${opening}${text.slice(at)}`
+}

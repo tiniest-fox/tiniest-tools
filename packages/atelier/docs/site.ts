@@ -4,7 +4,7 @@
 // serif and its mark. `pnpm docs:site` builds it into `docs/dist/`, and `docs/Dockerfile` serves
 // that folder.
 
-import { githubFile, type DocsSite } from '@tiniestfox/kit/docs-site'
+import { githubFile, githubFolder, type DocsSite } from '@tiniestfox/kit/docs-site'
 import { LATIN, LATIN_EXT } from '@tiniestfox/kit/ui/fonts'
 import { ATELIER } from '../src/lib/theme.ts'
 import { FAVICON } from '../src/lib/mark.ts'
@@ -38,4 +38,5 @@ export const SITE: DocsSite = {
   favicon: FAVICON,
   source: new URL('./setup.md', import.meta.url),
   github: githubFile('packages/atelier/docs/setup.md'),
+  repository: githubFolder('packages/atelier'),
 }

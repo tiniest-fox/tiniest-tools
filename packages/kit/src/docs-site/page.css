@@ -42,6 +42,17 @@ html {
   color: var(--tf-color-muted);
 }
 
+/*
+ * The tool's folder on GitHub, at the head's far end: the first thing a reader looking for
+ * the code finds, without a line of its own above the title.
+ */
+.tf-doc-repo {
+  margin-left: auto;
+  color: var(--tf-color-accent-text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
 .tf-doc-foot {
   margin-top: 48px;
   padding-top: var(--tf-space-4);

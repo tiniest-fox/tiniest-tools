@@ -6,7 +6,7 @@
 
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { githubFile, type DocsSite } from '@tiniestfox/kit/docs-site'
+import { githubFile, githubFolder, type DocsSite } from '@tiniestfox/kit/docs-site'
 import { FAVICON, MARGIN } from '../src/page/config.ts'
 
 const require = createRequire(import.meta.url)
@@ -29,4 +29,5 @@ export const SITE: DocsSite = {
   favicon: FAVICON,
   source: new URL('./setup.md', import.meta.url),
   github: githubFile('packages/margin/docs/setup.md'),
+  repository: githubFolder('packages/margin'),
 }

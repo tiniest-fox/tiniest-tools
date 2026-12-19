@@ -3,8 +3,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { it } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { renderMarkdown, resolveLink } from '../src/docs-site/render.ts'
-import { buildDocsSite, githubFile, isDocsSite, type DocsSite } from '../src/docs-site/site.ts'
+import { markdownForSite, renderMarkdown, resolveLink } from '../src/docs-site/render.ts'
+import {
+  buildDocsSite,
+  githubFile,
+  githubFolder,
+  isDocsSite,
+  type DocsSite,
+} from '../src/docs-site/site.ts'
 import { toolFavicon } from '../src/ui/favicon.ts'
 import { scratchDir } from '../src/scratch.ts'
 import type { ToolConfig } from '../src/ui/theme.ts'
@@ -74,36 +80,87 @@ it('gives two headings of one name two anchors', () => {
   assert.match(html, /id="a-1"/)
 })
 
-it('builds a folder with the page, its theme and its faces, and no script or other origin', () => {
-  const dir = scratchDir('kit-docs')
-  fs.writeFileSync(path.join(dir, 'setup.md'), SAMPLE)
+it('writes the markdown with relative links sent to GitHub and the opening under the title', () => {
+  const md = markdownForSite(SAMPLE, SOURCE, '[tool on GitHub](https://example.com/tool)')
+  assert.ok(md.startsWith('# Setting up tool\n\n[tool on GitHub](https://example.com/tool)\n\n'))
+  assert.match(md, /\[the terms\]\(https:\/\/github\.com\/[^)]*\/packages\/tool\/docs\/terms\.md\)/)
+  assert.match(md, /\[the README\]\(https:\/\/github\.com\/[^)]*\/packages\/tool\/README\.md\)/)
+  assert.match(md, /\[a section\]\(#ways-it-runs\)/)
+  // Everything else is the author's, byte for byte.
+  assert.ok(md.includes('with <b>raw</b> HTML.'))
+  assert.ok(md.includes("```ts\nconst x = 'y'\n```"))
+  // A link whose text spells its own path keeps its text; a page with no title gets the opening first.
+  assert.equal(
+    markdownForSite('[./a.md](./a.md)\n', SOURCE, 'O'),
+    `O\n\n[./a.md](${resolveLink('./a.md', SOURCE)})\n`,
+  )
+})
+
+/** A site built from `markdown` into a scratch folder, and the files it wrote. */
+function build(
+  markdown: string,
+  name = 'kit-docs',
+  config = CONFIG,
+): { out: string; files: string[] } {
+  const dir = scratchDir(name)
+  fs.writeFileSync(path.join(dir, 'setup.md'), markdown)
   const site: DocsSite = {
     name: 'tool',
-    config: CONFIG,
+    config,
     serif: [],
-    favicon: toolFavicon(CONFIG, '<rect class="a" width="100" height="100"/>'),
+    favicon: toolFavicon(config, '<rect class="a" width="100" height="100"/>'),
     source: pathToFileURL(path.join(dir, 'setup.md')),
     github: SOURCE,
+    repository: githubFolder('packages/tool'),
   }
   assert.ok(isDocsSite(site))
   const out = path.join(dir, 'out')
-  const files = buildDocsSite(site, out)
-  assert.ok(files.includes('index.html') && files.includes('site.css'))
+  return { out, files: buildDocsSite(site, out) }
+}
+
+it('builds a folder with the page, its theme and its faces, and no script or other origin', () => {
+  const { out, files } = build(SAMPLE)
+  assert.ok(files.includes('index.html') && files.includes('index.md'))
   assert.ok(files.some((f) => f.startsWith('fonts/') && f.endsWith('.woff2')))
   for (const f of files) assert.ok(fs.existsSync(path.join(out, f)), f)
 
   const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8')
   assert.match(html, /<title>Setting up tool<\/title>/)
+  assert.match(html, /<link rel="alternate" type="text\/markdown" href="index\.md"/)
+  const repo = 'https://github.com/tiniest-fox/tiniest-tools/tree/main/packages/tool'
+  assert.ok(html.includes(`<a class="tf-doc-repo" href="${repo}">`))
+  assert.ok(fs.readFileSync(path.join(out, 'index.md'), 'utf8').includes(`(${repo})`))
   assert.doesNotMatch(html, /<script/i)
   // Nothing the page loads names an origin: only links (`<a href>`) may.
   for (const m of html.matchAll(/<(link|img)\b[^>]*\b(?:href|src)="([^"]*)"/g))
     assert.doesNotMatch(m[2] ?? '', /^(https?:)?\/\//, m[0])
 
-  const css = fs.readFileSync(path.join(out, 'site.css'), 'utf8')
+  const cssName = files.find((f) => /^site\.[0-9a-f]{10}\.css$/.test(f))
+  assert.ok(cssName !== undefined, 'the stylesheet is named by its hash')
+  assert.ok(html.includes(`href="${cssName}"`))
+  const css = fs.readFileSync(path.join(out, cssName), 'utf8')
   assert.match(css, /--tf-color-accent: #4f46c8/)
   assert.match(css, /@media \(prefers-color-scheme: dark\)/)
   assert.match(css, /\.tf-syn-keyword/)
   assert.doesNotMatch(css, /url\((https?:)?\/\//)
+})
+
+/** The stylesheet's name among a site's files. */
+const stylesheetOf = (files: string[]): string | undefined =>
+  files.find((f) => f.startsWith('site.'))
+
+it('names the stylesheet, mark and faces by their content, so a changed one has a new address', () => {
+  const a = build(SAMPLE, 'kit-docs-a').files
+  const b = build(SAMPLE, 'kit-docs-b').files
+  assert.deepEqual(a, b)
+  for (const file of a.filter((f) => !f.startsWith('index.')))
+    assert.match(file, /\.[0-9a-f]{10}\.[a-z0-9]+$/, file)
+  // The theme is in the stylesheet, so another accent is another name.
+  const other = build(SAMPLE, 'kit-docs-c', {
+    ...CONFIG,
+    accent: { light: '#000000', dark: '#ffffff' },
+  }).files
+  assert.notEqual(stylesheetOf(other), stylesheetOf(a))
 })
 
 it('refuses a module export that is not a site', () => {
