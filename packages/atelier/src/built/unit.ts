@@ -7,7 +7,11 @@
 // once: one round whose imports have rotted would fail a whole-gallery build, and every
 // round with it. Scoped to a round, it fails alone, the way export's builds already do.
 // Each design is its own chunk inside the round's build, so a rebuild changes the names
-// of only the chunks whose code changed, and only those frames reload.
+// of only the chunks whose code changed, and only those frames reload. A design is an entry
+// of the build for that reason, beside the loaders: left only as a lazy import, Rollup may
+// fold it into a chunk it shares with code the design loads lazily, and reach it there as
+// one export, so no chunk would be the design's to name. An entry that is folded in gets a
+// chunk of its own anyway, one that re-exports it.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -230,7 +234,7 @@ function read(
       if (item.fileName.endsWith('.css')) css = item.fileName
       continue
     }
-    if (item.isEntry) entry = base + item.fileName
+    if (item.facadeModuleId === RESOLVED_ENTRY) entry = base + item.fileName
     const design = item.facadeModuleId === null ? undefined : designOf.get(item.facadeModuleId)
     if (design !== undefined) chunks[design] = base + item.fileName
     for (const id of item.moduleIds) {
@@ -240,6 +244,24 @@ function read(
   }
   if (entry === '') throw new Error('the build produced no entry')
   return { entry, css, chunks, inputs: [...inputs], written: items.map((item) => item.fileName) }
+}
+
+/**
+ * The build's inputs: the unit's entry, and each design of a round under its file's name.
+ *
+ * The name only names the design's chunk, so two designs whose files share a name in a
+ * round — `card.tsx` beside `card.jsx` — are told apart by a number.
+ */
+function inputsOf(unit: Unit): Record<string, string> {
+  const inputs: Record<string, string> = { unit: ENTRY_ID }
+  if (unit.kind !== 'round') return inputs
+  for (const design of unit.round.designs) {
+    const name = path.parse(design.file).name
+    let key = name
+    for (let n = 2; key in inputs; n++) key = `${name}-${n}`
+    inputs[key] = path.resolve(design.file)
+  }
+  return inputs
 }
 
 /**
@@ -291,8 +313,9 @@ export async function buildUnit(
         reportCompressedSize: false,
         target: 'es2022',
         rollupOptions: {
-          input: { unit: ENTRY_ID },
+          input: inputsOf(unit),
           // An app build drops its entry's exports, and the loaders are all this one has.
+          // A design's entry keeps its own, which is what earns it a chunk that is its alone.
           preserveEntrySignatures: 'exports-only',
           output: {
             entryFileNames: '[name]-[hash].js',
