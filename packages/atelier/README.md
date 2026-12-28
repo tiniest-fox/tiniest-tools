@@ -240,19 +240,24 @@ file.
 A repository can keep its studies in an archive, where they outlive the checkout they were
 made in. It has none until it names one in `.atelier/atelier.config.json`, which is committed:
 
-| `"archive"` | where records go | who can read them |
-|---|---|---|
-| `{ "in": "local" }` | hidden git refs in this clone, shared by its worktrees | whoever has this clone |
-| `{ "in": "refs" }` | the same kind of refs, pushed to `origin`, or to another repository named by its URL as `"remote"` | whoever can read that repository |
-| `{ "bucket": "acme-designs" }` | a private Cloudflare R2 bucket | members of the Cloudflare account |
+| `"archive"` | where records go | who can read them | what they outlive |
+|---|---|---|---|
+| `{ "in": "local" }` | hidden git refs in this clone, shared by its worktrees | whoever has this clone's folder; a new clone does not get them | the worktree, not the clone |
+| `{ "in": "refs" }` | the same kind of refs, pushed to `origin`, or to another repository named by its URL as `"remote"` | whoever can read that repository | every clone, not the repository they are on |
+| `{ "bucket": "acme-designs" }` | a private Cloudflare R2 bucket | members of the Cloudflare account | every clone and the git host, not the bucket |
+
+Pick `local` when one person on one machine needs them, pushed refs when everyone who can read
+the repository may see every study, and a bucket when fewer people should. A public project can
+also push to a private repository, by naming it as `"remote"`.
 
 From then on `atelier pick` also stores the whole study as a dated record, and `atelier
 archive <study>` stores one that settled nothing. A record is never changed; archiving again
 adds another. `atelier history` lists and reads records and `atelier restore` brings a study
-back, from any checkout with the config file. The gallery's library shows the same records,
-and opens and restores them. On a remote or in a bucket, records are filed under the owner and
+back, from any checkout with the config file that can read the archive. The gallery's library
+shows the same records, and opens and restores them. On a remote or in a bucket, records are filed under the owner and
 name of the `origin` remote, so a repository sees only its own, and one without that remote
-cannot archive there.
+cannot archive there. Once `origin` has another owner or name, records under the old one are no
+longer found, by `--copy-from` either.
 
 ### On git refs
 
@@ -260,11 +265,13 @@ A record is a commit of its own on a ref under `refs/atelier/`: never on a branc
 request or in an ordinary clone. Archiving does not touch your branch, index or files.
 
 **Nothing is pushed to a remote until somebody runs `atelier archive --confirm`.** It says who
-will be able to read the studies and writes the repository's name into the config file, so it
-is asked once for everyone, and again if the remote changes. Reading needs no confirmation.
+will be able to read the studies and writes the repository's name into the config file. Commit
+that and it is asked once for everyone, and again if the remote changes. Reading needs no
+confirmation.
 The repository confirmed is the one git would really push to, after any `insteadOf` or
 `pushInsteadOf` rule in your git config; if those send a push to a different repository from
-the one records are read from, nothing is sent.
+the one records are read from, nothing is sent. One setting is not seen: a `pushurl` under a
+`[remote]` section whose name is the full URL.
 Git uses the login it already has and never stops to ask for one. A URL holding a password or
 token is refused.
 
@@ -288,8 +295,8 @@ publishing refuses the archive's.
 
 ### Changing place
 
-Only the place named now is read, and old records stay where they were. Change the config,
-then copy them across:
+Only the place named now is read, by `prune` too, and old records stay where they were. Change
+the config, confirm it if the new place is a remote, then copy them across:
 
 ```sh
 atelier archive --copy-from local

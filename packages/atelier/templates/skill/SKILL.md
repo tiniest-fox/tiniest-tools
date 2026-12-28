@@ -702,7 +702,8 @@ so read it before writing one and again before opening the next.
    whole study** — every round, its notes and saved values, and a picture of each design —
    where that setting says: hidden git refs in this clone (`"in": "local"`) or on a remote
    (`"in": "refs"`), or a private R2 bucket. It is a dated record, never changed. Picking again
-   adds a record. If it prints `not archived`, the pick itself is still good: fix what it
+   adds a record. Local records are lost with the clone, everyone who can read the remote can
+   read those pushed to it, and a bucket is read by the members of its Cloudflare account. If it prints `not archived`, the pick itself is still good: fix what it
    names and run the `atelier archive <study>` it prints.
 
    **Never confirm a remote for yourself.** The first archive to a git remote stops until
@@ -713,11 +714,16 @@ so read it before writing one and again before opening the next.
    **In such a repository, archive before you leave.** Run `atelier archive <study>` for a
    study worth keeping that has no pick, or that changed since its last record, when you
    finish or before you remove the worktree it is in. Without being asked: a removed
-   worktree takes its studies with it. If the config names no archive, do not add one; where
-   a team's designs are kept is theirs to choose. If they change it, `atelier archive
-   --copy-from` brings the old records across. Studies are usually ignored by git, so
-   there the copy on this disk may be the only one: say so before the worktree goes, and
-   never `git add -f` a study to get around it.
+   worktree takes its studies with it. A `local` archive outlives the worktree but not the
+   clone, so in a sandbox or a clone that will be thrown away, tell the user the record goes
+   with it.
+
+   **If the config names no archive, do not add one**; where a team's designs are kept is
+   theirs to choose. Studies are usually ignored by git, so there the copy on this disk may
+   be the only one: say so before the worktree goes, and never `git add -f` a study to get
+   around it. If they change the archive, only the new place is read, so run `atelier archive
+   --copy-from <the old place>` to bring the old records across; the originals stay. Where the
+   new place is a remote, it has to be confirmed first.
 
    **Before starting a study, look for an old one.** `atelier history` lists what this
    repository has archived and `atelier history <study>` reads one as text: what was tried,

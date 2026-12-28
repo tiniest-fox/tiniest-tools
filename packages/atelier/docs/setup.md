@@ -39,6 +39,12 @@ Two ways, and a repository picks one:
 globally. In a new repository it keeps everything in `.atelier/` out of git but
 `atelier.config.json`; one already set up keeps the rule it has.
 
+`init` names no archive, so studies git ignores last only as long as their checkout. Where they
+should be kept, and so who can read them, is the person's choice: put the three places in the
+README's Archiving section to them, and write their answer in `atelier.config.json`. Pushing to
+a git remote also needs `atelier archive --confirm`, run only when they have said to, and the
+config committed after it.
+
 The launcher resolves Node through mise when it is not on PATH, so an agent's
 non-interactive shell can run it, and it names the checkout it was installed from, so
 moving that checkout means installing again.
