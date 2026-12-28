@@ -270,7 +270,9 @@ What hidden refs do not do:
 - **Hidden is not private.** Anyone who can read the repository can fetch them, so on a public
   one the studies are public.
 - Deleting the clone deletes its local records.
-- `git push --mirror` pushes local records too, and `git log --all` shows these commits.
+- `git push --mirror` makes the remote match the clone. It pushes local records and any fetched
+  from another remote, and deletes the records archived on that remote.
+- `git log --all` shows these commits.
 - A record deleted from GitHub by hand may still be served to anyone who has its commit ID.
 
 ### In an R2 bucket
