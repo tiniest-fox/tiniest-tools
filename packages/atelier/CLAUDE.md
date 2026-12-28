@@ -18,6 +18,15 @@ a look argues nothing. **`prune` deletes only what is in git or the archive**
 (`src/archive/kept.ts`), and any doubt counts as not kept; that check is what makes ignoring
 studies safe, so never loosen one without the other.
 
+**An archived record is permanent**, so three things hold for any change that touches one.
+What `src/archive/record.ts` writes may gain a field and never change one, and a reader
+copes with records from before the field. A change to how a design renders is proved on the
+page and pictures `archive` stores as well as in the live gallery, because a bad one can
+never be corrected. And the archive's bucket is never public: a new way to publish gets its
+bucket from `bucketFrom` (`src/cli/bucket.ts`), which refuses the archive's, and nothing
+here stores a Cloudflare credential. `atelier history` and the gallery's library read one
+listing, `listRecords`, so neither shows a record the other does not.
+
 The vocabulary is settled and written down once, in `docs/terms.md` — **study → round
 → design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read
 it before naming anything new. A **proof** sits beside that hierarchy rather than in it:

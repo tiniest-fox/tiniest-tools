@@ -224,10 +224,11 @@ screen and answer different questions about them.
 
 | | in the code | address | |
 |---|---|---|---|
-| **collection** | `index` | a bare URL | every study there is. Where the tool starts and returns to |
+| **collection** | `index` | a bare URL | every study there is, on this machine or in the archive. Where the tool starts and returns to |
 | **grid** | `grid` | `?p=<round>` | the round's designs — name, claim, argument, thumbnail. The *reading* surface |
 | **focus · stage** | `focus` | `?d=<design>` | one page at a chosen viewport and zoom |
 | **focus · sheet** | `focus` | `?d=<design>` | a design's specimens at true size under one panel. The *examining* surface |
+| **record** | `record` | `?r=<record>` | one archived copy of a study, dated and never changed: its rounds as stored pictures, to read or restore |
 | **catalogue** | `catalogue` | `?cat=` | what the source tree declares. One parameter, three depths: empty is the index, a path is a directory, an id is an entry |
 | **proof** | `proof` | `?p=proof/v1` | the files in `.atelier/proof/`, one card each |
 

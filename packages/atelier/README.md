@@ -196,6 +196,7 @@ plus its own.
   a whole sheet; the icon ending a specimen's caption line expands that specimen alone,
   where `←` / `→` step its siblings. `Esc` returns to where you expanded from.
 - **Places** are a column down the left edge, not cells in the top strip: the collection,
+  which lists [archived studies](#archiving) by date among the ones on this machine,
   the catalogue of what the source tree declares, and `.atelier/proof/` when it holds
   anything. Each is a screen with an address of its own.
 - Viewport presets (390 / 768 / 1280 / full) and zoom. Both go inert for a widget, which
@@ -246,7 +247,9 @@ checkout they were made in. Name one in `.atelier/atelier.config.json` and commi
 From then on `atelier pick` also stores the whole study as a dated record, and `atelier
 archive <study>` stores one that settled nothing. A record is never changed; archiving again
 adds another. `atelier history` lists and reads records and `atelier restore` brings a study
-back, from any checkout with the config file.
+back, from any checkout with the config file. The gallery's library shows the same records,
+and opens and restores them. Records are filed under the owner and name of the `origin`
+remote, so a repository sees only its own, and one without that remote cannot archive.
 
 Everyone uses their own `wrangler login`, so there is no key to share and atelier stores no
 credential; each person needs to be a member of the Cloudflare account. A login with several

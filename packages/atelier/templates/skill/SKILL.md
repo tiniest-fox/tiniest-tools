@@ -575,8 +575,9 @@ so read it before writing one and again before opening the next.
 
    **Every screen has an address, so link to the one you mean.** A bare URL is the
    library; `?p=<round>` is that round's grid, `?d=<design>` a design in focus, `?s=` a
-   specific set of knob values. Both refs are loose the way the CLI's are —
-   `?p=checkout` is that study's newest round, `?d=ledger` a design by name — and both
+   specific set of knob values, and `?r=<record>` an archived record, named as
+   `atelier history` names one. The refs are loose the way the CLI's are —
+   `?p=checkout` is that study's newest round, `?d=ledger` a design by name — and all
    are rewritten to full ids once the page loads, so what you copy back out of the bar
    is unambiguous. "Start with Split Rail" is better said as a link to Split Rail.
 
@@ -612,6 +613,7 @@ so read it before writing one and again before opening the next.
    **A gallery is one checkout, and every command follows the one you are in.** A round
    living in another git worktree is not in this gallery and not in `atelier list` — a
    design there imports that branch's code, and only a server booted there resolves it.
+   What the library does show from elsewhere is this repository's archived studies.
    The checkout at the foot of the chrome's spine is the user's way across: it opens that
    checkout's gallery, starting one if it has none. You have no equivalent, so to *work* on a round in
    another worktree, run the CLI with that worktree as the working directory.
@@ -713,7 +715,10 @@ so read it before writing one and again before opening the next.
    **Before starting a study, look for an old one.** `atelier history` lists what this
    repository has archived and `atelier history <study>` reads one as text: what was tried,
    what was said, what was chosen. `atelier restore <study>` brings it back to continue. It
-   stops if that study is already here, and moving that one aside is the person's call.
+   stops if that study is already here, and moving that one aside is the person's call. The
+   user has the same studies in the gallery's library, filed by date among the local ones,
+   and can open and restore them there. What opens is stored pictures, with no knobs until
+   the study is restored.
 
    **If the round has to reach someone who is not at this checkout**, export it:
 

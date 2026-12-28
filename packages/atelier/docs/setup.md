@@ -20,8 +20,8 @@ the viewer.
   Playwright's own (`npx playwright install chromium`), else an installed Chrome or Edge,
   or the one `TINIESTFOX_BROWSER` names. `dev` serves without one.
 - **A logged-in `wrangler`**, only to publish an export or a shot to Cloudflare R2, or to use
-  a private archive there. The archive also needs the system's `tar`, and each person to be a
-  member of the Cloudflare account it is in.
+  a private archive there. The archive also needs the system's `tar`, a git remote called
+  `origin`, and each person to be a member of the Cloudflare account it is in.
 
 ## Installing
 
