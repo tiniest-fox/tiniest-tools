@@ -672,8 +672,8 @@ so read it before writing one and again before opening the next.
    **If they change their mind about a study, update the pick or remove it.**
    `atelier pick` again to update, `atelier prune <study>/final` to remove.
    Neither is optional. A settled round says *this is what was chosen* and it is
-   committed like the rest of the study, so one left behind after the decision
-   moved is a file asserting something untrue to everyone who reads the repo.
+   kept with the rest of the study, so one left behind after the decision moved
+   is a file asserting something untrue to everyone who reads it.
 
    Then **implement the real thing in the actual source tree**. `.atelier/` is
    scratch space — production code never lives there, and a settled round is still
@@ -706,7 +706,9 @@ so read it before writing one and again before opening the next.
    study worth keeping that has no pick, or that changed since its last record, when you
    finish or before you remove the worktree it is in. Without being asked: a removed
    worktree takes its studies with it. If the config names no archive, do not add one; which
-   bucket holds a team's designs is theirs to choose.
+   bucket holds a team's designs is theirs to choose. Studies are usually ignored by git, so
+   there the copy on this disk may be the only one: say so before the worktree goes, and
+   never `git add -f` a study to get around it.
 
    **Before starting a study, look for an old one.** `atelier history` lists what this
    repository has archived and `atelier history <study>` reads one as text: what was tried,
@@ -722,8 +724,8 @@ so read it before writing one and again before opening the next.
    One HTML file holding the round — the real gallery, with the designs live and
    opened on the values that were saved. It needs no Node, no checkout and no
    server, so it can go in a pull request or a message to someone who has never run
-   atelier. The round itself is committed, so a colleague with the repo can already
-   open it; this is for everyone else — a reviewer on the web, someone without a
+   atelier. A colleague can `atelier restore` an archived study, or already has one
+   the repository commits; this is for everyone else — a reviewer on the web, someone without a
    checkout, anyone you would otherwise be sending screenshots to.
 
    It lands in `.atelier/.exports/`, which is ignored like every other derived
@@ -1252,6 +1254,7 @@ atelier prune --derived                    the shots, exports and cache — all 
 atelier prune <study>                      the record itself: the study, every round in it
 atelier prune <study>/<round>              one round, the rest of the study kept
 atelier prune <study>/<round>/<design>     one design, its saved values and its shots
+                                           refuses the only copy; --force deletes it anyway
 atelier init                               set up .atelier/ without starting a study
 ```
 
@@ -1280,6 +1283,10 @@ the newest round and leaving the rest is a thing almost nobody means. So say
 alone, along with the saved values and shots that would otherwise outlive it. Removing
 one is for a mistake or a duplicate: a round is the record of what was tried, and a
 design deleted for having lost leaves `notes.md` discussing something that is not there.
+
+**It refuses work that is in neither git nor the archive**, and names the files. An archive
+it cannot reach counts as not having them. Archive the study, or leave it where it is:
+`--force` loses the only copy for good, so pass it only when the user has said to.
 
 Use `--set` to check the extremes of your own controls — if a range goes to 32px and
 the layout breaks at 30, tighten the `max` before the user finds it.

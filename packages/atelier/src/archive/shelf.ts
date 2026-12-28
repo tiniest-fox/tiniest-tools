@@ -22,6 +22,7 @@ import {
   recordPrefix,
   repositoryPrefix,
   stampOf,
+  studyPrefix,
   type Repository,
   type StudyRecord,
 } from './record.ts'
@@ -77,17 +78,27 @@ export async function storeRecord({ store }: Shelf, built: Built): Promise<void>
 }
 
 /** What the archive holds for this repository: its records, and any that cannot be read. */
-export type Listing = { records: StudyRecord[]; unreadable: { at: string; why: string }[] }
+export type Listing = {
+  records: StudyRecord[]
+  unreadable: { at: string; why: string }[]
+  /** Every object that was listed, so a caller can tell whether a record is still whole. */
+  keys: string[]
+}
 
 /**
- * Every record of this repository, newest first.
+ * Every record of this repository, or of one study in it, newest first.
  *
  * One bad manifest is reported beside the rest rather than hiding them. Being unable to
  * reach the archive at all still throws, because a short list would read as a true one.
  */
-export async function listRecords({ store, repository }: Shelf): Promise<Listing> {
-  const keys = await store.list(repositoryPrefix(repository))
-  const listing: Listing = { records: [], unreadable: [] }
+export async function listRecords(
+  { store, repository }: Shelf,
+  study?: { month: string; slug: string },
+): Promise<Listing> {
+  const keys = await store.list(
+    study === undefined ? repositoryPrefix(repository) : studyPrefix(repository, study),
+  )
+  const listing: Listing = { records: [], unreadable: [], keys }
   await eachOf(
     keys.filter((key) => key.endsWith(`/${MANIFEST}`)),
     async (key) => {

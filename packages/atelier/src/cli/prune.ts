@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from '@tiniestfox/kit/args'
-import { git } from '@tiniestfox/kit/git'
+import { onlyHere } from '../archive/kept.ts'
+import type { OpenStore } from '../archive/shelf.ts'
 import {
   type Design,
   DIR,
@@ -96,31 +97,42 @@ function derivedBuckets(dir: string): Bucket[] {
   ]
 }
 
-/**
- * Is everything under `target` already safe in git?
- *
- * This is the whole safety net, and it is the reason committing `.atelier/` and
- * having a `prune` are the same change rather than two: once a study is in
- * history, deleting the directory is recoverable and needs no ceremony. Where it
- * is *not* — a repo without git, a study never committed, edits not yet saved —
- * there is no undo, so the command stops and says so rather than asking a
- * question nobody reads.
- *
- * Ignored files are not reported by `git status`, so a derived directory always
- * looks clean here. That is correct: it regenerates, so git holding a copy of it
- * would prove nothing either way.
- */
-function unsaved(root: string, targets: string[]): boolean {
-  const out = git(root, ['status', '--porcelain', '--', ...targets])
-  return out === null || out.trim() !== ''
-}
+/** How many files a refusal names before it only counts them. */
+const NAMED = 5
 
-/** The refusal, shared, because every branch that deletes owes the same one. */
-function refuseUnsaved(root: string, targets: string[], label: string, force: boolean): void {
-  if (force || !unsaved(root, targets)) return
+/**
+ * The refusal, shared, because every branch that deletes owes the same one.
+ *
+ * There is no undo here, so the command stops and says so rather than asking a question nobody
+ * reads. It names the files and what would make deleting them safe, and `--force` is for
+ * somebody who has read that. Asked of git and the archive in `../archive/kept.ts`.
+ */
+async function refuseOnlyCopies(
+  dir: string,
+  study: Study,
+  targets: string[],
+  label: string,
+  open: OpenStore | undefined,
+): Promise<void> {
+  const { files, archive } = await onlyHere(dir, study, targets, open)
+  if (files.length === 0) return
+
+  const more = files.length > NAMED ? [`and ${files.length - NAMED} more`] : []
+  const why =
+    typeof archive === 'object'
+      ? [`The archive could not be checked, so nothing counts as archived — ${archive.unread}`]
+      : []
+  const fix =
+    archive === 'none'
+      ? 'Commit it or name an archive to keep it in'
+      : `Keep it with \`atelier archive ${study.id}\``
   throw new Error(
-    `${label} has changes git does not have — deleting it would be the only copy gone.\n` +
-      `  Commit it first, or pass --force if that is what you want.`,
+    [
+      `${label} was not deleted — these are in neither git nor an archive, so this is the only copy:`,
+      ...[...files.slice(0, NAMED), ...more].map((line) => `  ${line}`),
+      ...why,
+      `${fix}, or pass --force to lose it for good.`,
+    ].join('\n  '),
   )
 }
 
@@ -213,7 +225,7 @@ function report(dir: string, studies: Study[]): void {
   console.log(`\n    atelier prune <study>  ·  <study>/<round>  ·  <study>/<round>/<design>\n`)
 }
 
-export function prune(argv: string[], cwd: string): void {
+export async function prune(argv: string[], cwd: string, open?: OpenStore): Promise<void> {
   const { flags, positional } = parseArgs(argv, { booleans: ['derived', 'force'] })
   const dir = requireAtelierDir(cwd)
   const root = hostRoot(dir)
@@ -275,7 +287,7 @@ export function prune(argv: string[], cwd: string): void {
 
     const targets = designPaths(round, design)
     const label = path.relative(root, design.file)
-    refuseUnsaved(root, targets, label, force)
+    if (!force) await refuseOnlyCopies(dir, found.study, targets, label, open)
     console.log(`\n  freed ${human(remove(targets))} — ${label}\n`)
     return
   }
@@ -292,6 +304,6 @@ export function prune(argv: string[], cwd: string): void {
   const target = named ? found.round.dir : found.study.dir
   const label = path.relative(root, target)
 
-  refuseUnsaved(root, [target], label, force)
+  if (!force) await refuseOnlyCopies(dir, found.study, [target], label, open)
   console.log(`\n  freed ${human(remove([target]))} — ${label}\n`)
 }

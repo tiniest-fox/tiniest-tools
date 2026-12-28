@@ -34,7 +34,10 @@ Two ways, and a repository picks one:
   repository that wants it.
 
 `init` sets up `.atelier/` and writes the skill into `.claude/skills/`; nothing is written
-globally. The launcher resolves Node through mise when it is not on PATH, so an agent's
+globally. In a new repository it keeps everything in `.atelier/` out of git but
+`atelier.config.json`; one already set up keeps the rule it has.
+
+The launcher resolves Node through mise when it is not on PATH, so an agent's
 non-interactive shell can run it, and it names the checkout it was installed from, so
 moving that checkout means installing again.
 

@@ -51,16 +51,16 @@ it. The workspace root's `mise.toml` pins the Node and pnpm this is developed ag
 
 ```
 orkestra/
-  .gitignore                          + the parts of .atelier/ never committed
-  .gitattributes                      + .atelier/ marked generated, so GitHub collapses it in diffs
+  .gitignore                          + .atelier/, all but its config file
   .claude/skills/atelier/             the agent's instructions
     SKILL.md                          the entry point — what every round needs
     references/*.md                   read under a condition, not front to back
-  .atelier/                           committed — all exploration lives here
+  .atelier/                           ignored — all exploration lives here
+    atelier.config.json               yours, optional, and the one file here to commit
     atelier.ts                        the control manifest's types (generated)
     CLAUDE.md                         what this directory is (generated)
     proof/                            looks at components that already exist
-      user-card.tsx                   throwaway — never committed, deleted when done
+      user-card.tsx                   throwaway — deleted when done
     2026-07/
       checkout-flow/
         2026-07-31-v1/                a round: everything a pass produced
@@ -71,13 +71,21 @@ orkestra/
         2026-08-02-v2/                the next pass; v1 stays as it was
 ```
 
-The studies are committed because they are the argument for why a screen ended up
-the way it did, and that argument belongs beside the code it explains rather than
-on the disk of whoever happened to run the tool. What stays out of git is
-everything in here that is *not* that argument — the screenshots, the exports, the
-dev server's cache, the proofs, and the examples this package seeds. `atelier
-prune` reports what any of it is costing and is the only thing that deletes it;
-nothing sweeps on a schedule.
+Studies stay out of git: exploration is heavy, and most of it is directions that lost.
+They are still the argument for why a screen ended up the way it did, so one worth keeping
+goes to [the archive](#archiving). **Without an archive a study exists only on the disk it
+was made on**, and removing that checkout or worktree removes it.
+
+That is the default for a repository `init` sets up from new. One that was already set up
+keeps the rule it has, and `init` never edits it. To commit studies, take the `.atelier/*`
+line out of `.gitignore`: the lines under it still keep out what is not the argument — the
+screenshots, the exports, the dev server's cache, the proofs, and the examples this package
+seeds — and `.gitattributes` then gains a line that collapses the studies in GitHub's diffs.
+
+`atelier prune` reports what any of it is costing and is the only thing that deletes it;
+nothing sweeps on a schedule. It refuses a study, round or design whose contents are in
+neither git nor the archive, and an archive it cannot reach counts as not having them.
+`--force` deletes it anyway.
 
 Nothing else. No node_modules, no config files, no build step — Vite, React, Tailwind
 and the viewer all stay in this package.
@@ -221,7 +229,7 @@ half of what was decided.
 
 A settled round sits outside the numbering, so a bare `?p=<slug>` still opens the round
 holding the argument. It is derived from the design and its saved values, and it is
-committed: it records what was chosen when the choosing happened. It is still a design —
+kept with the study: it records what was chosen when the choosing happened. It is still a design —
 the data is invented and the structure argues rather than being built to be maintained —
 so what carries into production is the layout, the values and the reasoning, never the
 file.

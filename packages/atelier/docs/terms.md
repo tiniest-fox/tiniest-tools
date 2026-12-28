@@ -50,9 +50,9 @@ the last round somebody worked in, so a bare `?p=<slug>` still opens the round h
 argument rather than the derivative of it. `final` is reached by naming it. The cost is
 the one `vN` already carries: a design may not be called `final`.
 
-**It is derived and it is committed.** Derived because it is regenerated from a design and
+**It is derived and it is kept.** Derived because it is regenerated from a design and
 its saved values, and nothing in it is authored — the round it came from is the record.
-Committed because it says *this is what was chosen when the choosing happened*, which is a
+Kept with the study, in the archive or in git, because it says *this is what was chosen when the choosing happened*, which is a
 fact about that day rather than a claim about today's source tree. It does not go stale so
 much as stay true about a moment; what makes it wrong is the decision moving and the round
 staying, which is why `templates/skill/` requires a pick to be updated or removed when

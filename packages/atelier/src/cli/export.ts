@@ -26,15 +26,13 @@ import { makePassword, seal } from './seal.ts'
 /**
  * A round as one HTML file that runs anywhere.
  *
- * A round is committed, so anyone with the repo can already run it. This is for
+ * Anyone at a checkout holding the round can already run it. This is for
  * everyone else: a reviewer reading a pull request in a browser, someone who has
  * never installed Node, a client who is never getting a checkout. What they would
  * otherwise get is screenshots, which is the thing this exists to beat.
  *
- * It used to answer a sharper problem — `.atelier/` was gitignored, so a round
- * reached nobody at all — and the fix for that was to stop ignoring it rather
- * than to keep building a way out. What remains is the part committing could
- * never solve, which is everyone without the repo.
+ * It is not how a team keeps a round for itself. That is `atelier archive`, and
+ * this is the part an archive cannot solve: everyone without the repo.
  *
  * **It emits the gallery, not a report about the gallery.** The obvious build is a
  * page of screenshots with the claims typed underneath, and it is worse in every
@@ -266,7 +264,7 @@ function passwordFrom(flag: FlagValue | FlagValue[] | undefined): string | null 
  * whichever directory the command happened to be run from. Send it somewhere
  * deliberate with `--out` when it is going to a person rather than a pull request.
  *
- * **`.exports/` is ignored even though `.atelier/` is committed**, and it is the
+ * **`.exports/` is ignored even where studies are committed**, and it is the
  * clearest case for that split: an export is a build of a round, rebuilt whenever
  * anyone asks, at three-quarters of a megabyte a time. A *sealed* one is worth
  * naming separately, because committing it looks clever and is not — the kit's `seal.ts`

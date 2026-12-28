@@ -9,10 +9,14 @@ gallery chrome, `templates/` is what gets seeded into a host repo. The workspace
 package's. In this repository it is **local-only**: the root `.gitignore` excludes it,
 because the workspace is public and its studies quote work that is not, so no comment
 cites a study by path; it says what the round settled and why, in its own words. A host
-repo keeps the default `init` writes, which commits its studies and keeps out only what is
-not the record: the derived directories, the examples this package seeds, and
-`.atelier/proof/`, which holds throwaway looks at components that already exist — a look
-argues nothing.
+repo set up from new gets the same from `init`, which lets only `atelier.config.json` back
+in, since that file names the archive its studies go to. One already set up keeps its own
+rule, and may commit its studies, so nothing here can assume either. What is never
+committed is what is not the record: the derived directories, the examples this package
+seeds, and `.atelier/proof/`, which holds throwaway looks at components that already exist —
+a look argues nothing. **`prune` deletes only what is in git or the archive**
+(`src/archive/kept.ts`), and any doubt counts as not kept; that check is what makes ignoring
+studies safe, so never loosen one without the other.
 
 The vocabulary is settled and written down once, in `docs/terms.md` — **study → round
 → design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read

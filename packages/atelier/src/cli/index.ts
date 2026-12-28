@@ -229,13 +229,14 @@ const COMMANDS: Record<string, Command> = {
   },
   list: { run: list, forms: [{ usage: 'list', says: ['what exists'] }] },
   prune: {
-    run: prune,
+    run: (argv, cwd) => prune(argv, cwd),
     forms: [
       {
-        usage: 'prune [study|study/round|proof] [--derived]',
+        usage: 'prune [study|study/round|proof] [--derived] [--force]',
         says: [
           'what is taking up room, and the only thing that removes any of it — bare, it just reports',
           '— --derived frees shots, exports and cache, all of which come back on demand',
+          '— refuses a study, round or design that is in neither git nor the archive; --force deletes it anyway',
         ],
       },
     ],

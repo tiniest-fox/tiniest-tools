@@ -83,13 +83,19 @@ export type Repository = StudyRecord['repository']
 /** What every one of a repository's records starts with. */
 export const repositoryPrefix = ({ owner, name }: Repository): string => `${owner}/${name}/`
 
+/** What every record of one study starts with. */
+export const studyPrefix = (
+  repository: Repository,
+  { month, slug }: Pick<StudyRecord['study'], 'month' | 'slug'>,
+): string => `${repositoryPrefix(repository)}${month}/${slug}/`
+
 /** Where one record is kept, ending in a slash. */
 export function recordPrefix({
   repository,
   study,
   archived,
 }: Pick<StudyRecord, 'repository' | 'study' | 'archived'>): string {
-  return `${repositoryPrefix(repository)}${study.month}/${study.slug}/${stampOf(archived)}/`
+  return `${studyPrefix(repository, study)}${stampOf(archived)}/`
 }
 
 // ## Reading one back

@@ -12,7 +12,7 @@ import { messageOf } from '@tiniestfox/kit/errors'
 const run = promisify(execFile)
 
 /** What is left out: pictures `atelier shot` takes again on demand, and the desktop's litter. */
-const LEFT_OUT = new Set(['.shots', '.DS_Store'])
+export const LEFT_OUT = new Set(['.shots', '.DS_Store'])
 
 /**
  * Every file of a study, by its path inside it, with a hash of its contents.
