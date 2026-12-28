@@ -194,11 +194,25 @@ const COMMANDS: Record<string, Command> = {
       {
         usage: 'archive <study>',
         says: [
-          'store the whole study in the private archive, as a dated record that is never changed',
-          '— name the bucket with "archive" in .atelier/atelier.config.json',
+          'store the whole study in the archive, as a dated record that is never changed',
+          '— "archive" in .atelier/atelier.config.json names it: hidden git refs in this clone or on a remote, or a private R2 bucket',
         ],
       },
+      {
+        usage: 'archive --confirm',
+        says: [
+          'agree to push studies to the remote the config names, once per remote',
+          '— whoever can read that repository can read them; an agent runs this only when told to',
+        ],
+      },
+      {
+        usage: 'archive --copy-from <local|refs|r2>',
+        says: ['copy this repository’s records from where it used to archive; the originals stay'],
+      },
     ],
+    detail: `
+  options   --remote <git URL>              with --copy-from refs, when it was not origin
+            --bucket <name> [--account <id>]  with --copy-from r2`,
   },
   history: {
     run: (argv, cwd) => history(argv, cwd),

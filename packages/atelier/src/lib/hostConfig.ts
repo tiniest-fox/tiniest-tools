@@ -11,6 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { messageOf } from '@tiniestfox/kit/errors'
 import { isObject } from '@tiniestfox/kit/json'
+import { addressProblem } from './gitAddress.ts'
 import { hostRoot } from './paths.ts'
 
 /**
@@ -106,14 +107,25 @@ export function addressOf(config: RemoteConfig, port: string | null): HostAddres
 /** The config file's name inside `.atelier/`. */
 export const CONFIG = 'atelier.config.json'
 
+/** A private R2 bucket. `account` is a Cloudflare account ID, needed when a login has several. */
+export type BucketConfig = { in: 'r2'; bucket: string; account: string | null }
+
 /**
- * The private R2 bucket this repository's studies are archived to.
+ * Hidden refs on a git remote.
+ *
+ * `remote` is null for the repository's own. `confirmed` is the repository somebody agreed to
+ * push studies to, as `repositoryAt` names it, and nothing is pushed to any other.
+ */
+export type RefsConfig = { in: 'refs'; remote: string | null; confirmed: string | null }
+
+/**
+ * Where this repository's studies are archived to: hidden refs in this clone, hidden refs on
+ * a git remote, or a private R2 bucket.
  *
  * In the committed file rather than on each machine, so a teammate, an agent and a new
- * worktree all archive to the same place without being told. `account` is a Cloudflare
- * account ID, needed only when a login has several.
+ * worktree all archive to the same place without being told.
  */
-export type ArchiveConfig = { bucket: string; account: string | null }
+export type ArchiveConfig = { in: 'local' } | RefsConfig | BucketConfig
 
 /** The escape hatch's answers, after the file has been read rather than trusted. */
 export type UserConfig = {
@@ -233,18 +245,52 @@ function readRemote(raw: unknown, file: string): RemoteConfig | null {
   return { url, port: port ?? null, command: command ?? null, stylesheets }
 }
 
-/** A name R2 would refuse is refused here, in the file it was written in. */
+/** Which of the three places the file names, each checked in the file it was written in. */
 function readArchive(raw: unknown, file: string): ArchiveConfig | null {
   if (raw === undefined) return null
   if (!isObject(raw)) throw new Error(`${file}: "archive" must be an object`)
+  // A bucket came before the other two, so on its own it still means R2.
+  if (raw['in'] === undefined) return readBucket(raw, file)
+  if (raw['bucket'] !== undefined)
+    throw new Error(`${file}: "archive" names a place with "in" and a "bucket" too — keep one`)
+  if (raw['in'] === 'local') return { in: 'local' }
+  if (raw['in'] !== 'refs')
+    throw new Error(
+      `${file}: "archive.in" must be "local" or "refs" — an R2 bucket is { "bucket": "<name>" }`,
+    )
+  const { remote, confirmed } = raw
+  if (remote !== undefined && typeof remote !== 'string')
+    throw new Error(`${file}: "archive.remote" must be a git URL`)
+  const problem = remote === undefined ? null : addressProblem(remote)
+  if (problem !== null) throw new Error(`${file}: "archive.remote" ${problem}`)
+  if (confirmed !== undefined && typeof confirmed !== 'string')
+    throw new Error(`${file}: "archive.confirmed" is written by atelier archive --confirm`)
+  return { in: 'refs', remote: remote ?? null, confirmed: confirmed ?? null }
+}
+
+/** A name R2 would refuse is refused here. */
+function readBucket(raw: Record<string, unknown>, file: string): BucketConfig {
   const { bucket, account } = raw
-  if (typeof bucket !== 'string' || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket))
+  if (typeof bucket !== 'string' || !isBucketName(bucket))
     throw new Error(
       `${file}: "archive.bucket" must be a bucket name — 3 to 63 lowercase letters, digits and hyphens`,
     )
   if (account !== undefined && (typeof account !== 'string' || account === ''))
     throw new Error(`${file}: "archive.account" must be a Cloudflare account ID`)
-  return { bucket, account: account ?? null }
+  return { in: 'r2', bucket, account: account ?? null }
+}
+
+/** Whether R2 would take this as a bucket's name. */
+export const isBucketName = (text: string): boolean =>
+  /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(text)
+
+/** Writes down which repository studies may be pushed to, leaving the rest of the file alone. */
+export function rememberConfirmed(dir: string, repository: string): void {
+  const file = path.join(dir, CONFIG)
+  const held: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
+  if (!isObject(held) || !isObject(held['archive'])) throw new Error(`${file} names no archive`)
+  const next = { ...held, archive: { ...held['archive'], confirmed: repository } }
+  fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`)
 }
 
 /** How a seeded design should name `target`, and whether the config covered it. */

@@ -69,9 +69,13 @@ const outcome = ({ settled, chosen }: StudyRecord): string =>
   settled ? `settled${chosen.length === 0 ? '' : ` on ${chosen.join(', ')}`}` : 'not settled'
 
 /** Every record, a row each, then any that could not be read. */
-function listed({ bucket, repository }: Shelf, { records, unreadable }: Listing): string[] {
+function listed({ place, repository }: Shelf, { records, unreadable }: Listing): string[] {
   const lines = [
-    heading(`${repository.owner}/${repository.name}`, `${records.length} archived`, bucket),
+    heading(
+      repository.owner === null ? repository.name : `${repository.owner}/${repository.name}`,
+      `${records.length} archived`,
+      place,
+    ),
     '',
     ...(records.length === 0
       ? [

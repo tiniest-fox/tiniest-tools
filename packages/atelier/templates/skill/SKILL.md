@@ -700,15 +700,22 @@ so read it before writing one and again before opening the next.
 
    **When `.atelier/atelier.config.json` names an `archive`, the pick also stores the
    whole study** — every round, its notes and saved values, and a picture of each design —
-   in the team's private R2 bucket, as a dated record that is never changed. Picking again
+   where that setting says: hidden git refs in this clone (`"in": "local"`) or on a remote
+   (`"in": "refs"`), or a private R2 bucket. It is a dated record, never changed. Picking again
    adds a record. If it prints `not archived`, the pick itself is still good: fix what it
    names and run the `atelier archive <study>` it prints.
+
+   **Never confirm a remote for yourself.** The first archive to a git remote stops until
+   somebody runs `atelier archive --confirm`, because everyone who can read that repository
+   will be able to read the studies, and a push is hard to take back. Tell the user which
+   repository it names and what that means, and run it only when they have said to.
 
    **In such a repository, archive before you leave.** Run `atelier archive <study>` for a
    study worth keeping that has no pick, or that changed since its last record, when you
    finish or before you remove the worktree it is in. Without being asked: a removed
-   worktree takes its studies with it. If the config names no archive, do not add one; which
-   bucket holds a team's designs is theirs to choose. Studies are usually ignored by git, so
+   worktree takes its studies with it. If the config names no archive, do not add one; where
+   a team's designs are kept is theirs to choose. If they change it, `atelier archive
+   --copy-from` brings the old records across. Studies are usually ignored by git, so
    there the copy on this disk may be the only one: say so before the worktree goes, and
    never `git add -f` a study to get around it.
 
@@ -1249,7 +1256,10 @@ atelier export [ref] --password            the same, sealed behind a password
 atelier note [ref] "<text>"                write down what was decided
 atelier catalogue list                     every component the repo declares, and the knobs
                                            its props types imply — see references/catalogue.md
-atelier archive <study>                    store the whole study in the private archive
+atelier archive <study>                    store the whole study in the repository's archive
+atelier archive --confirm                  agree to push studies to a remote — only when told to
+atelier archive --copy-from <place>        bring records from local, refs [--remote <url>] or
+                                           r2 --bucket <name>, where the archive used to be
 atelier history [study[/round][@date]]     what is archived, or one record as text
 atelier history <study>[/round] --open     fetch a record's page and open it
 atelier restore <study>[@date]             bring an archived study back — never over one here

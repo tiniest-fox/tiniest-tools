@@ -31,6 +31,19 @@ export function hostRepo(name: string, config: unknown = ARCHIVED): string {
 
 const ARCHIVED = { archive: { bucket: 'acme-archive' } }
 
+/** An empty repository to push to, at an address that ends in `acme/<name>.git`. */
+export function bareRemote(name = 'shop'): string {
+  const at = path.join(tmpDir('remote'), 'acme', `${name}.git`)
+  execFileSync('git', ['init', '-q', '--bare', at])
+  return at
+}
+
+/** Every ref a repository holds. */
+export const refsOf = (at: string): string[] =>
+  execFileSync('git', ['-C', at, 'for-each-ref', '--format=%(refname)'], { encoding: 'utf8' })
+    .split('\n')
+    .filter((line) => line !== '')
+
 /** Writes a study's files, by path inside it. */
 export function writeStudy(root: string, id: string, files: Record<string, string>): string {
   const home = path.join(root, '.atelier', id)

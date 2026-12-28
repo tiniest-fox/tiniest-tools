@@ -22,10 +22,17 @@ studies safe, so never loosen one without the other.
 What `src/archive/record.ts` writes may gain a field and never change one, and a reader
 copes with records from before the field. A change to how a design renders is proved on the
 page and pictures `archive` stores as well as in the live gallery, because a bad one can
-never be corrected. And the archive's bucket is never public: a new way to publish gets its
-bucket from `bucketFrom` (`src/cli/bucket.ts`), which refuses the archive's, and nothing
-here stores a Cloudflare credential. `atelier history` and the gallery's library read one
-listing, `listRecords`, so neither shows a record the other does not.
+never be corrected. And a record reaches only the readers somebody chose. The archive's bucket
+is never public: a new way to publish gets its bucket from `bucketFrom` (`src/cli/bucket.ts`),
+which refuses the archive's. Nothing is pushed to a git remote until somebody has confirmed
+that repository, and nothing here stores a credential, for Cloudflare or git. `atelier history`
+and the gallery's library read one listing, `listRecords`, so neither shows a record the other
+does not.
+
+**An archive is in one of three places** — refs in the clone, refs on a remote, an R2 bucket —
+and `src/archive/shelf.ts` chooses between them. Storing, listing and reading are the same to
+every command and to the gallery, so a difference between places belongs in its `RecordStore`
+(`src/archive/store.ts`), not in a branch where one is used.
 
 The vocabulary is settled and written down once, in `docs/terms.md` — **study → round
 → design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read

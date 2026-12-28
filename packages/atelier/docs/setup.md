@@ -19,9 +19,11 @@ the viewer.
 - **A Chromium-family browser** for `check`, `read` and `shot`, which render headlessly:
   Playwright's own (`npx playwright install chromium`), else an installed Chrome or Edge,
   or the one `TINIESTFOX_BROWSER` names. `dev` serves without one.
-- **A logged-in `wrangler`**, only to publish an export or a shot to Cloudflare R2, or to use
-  a private archive there. The archive also needs the system's `tar`, a git remote called
-  `origin`, and each person to be a member of the Cloudflare account it is in.
+- **A logged-in `wrangler`**, only to publish an export or a shot to Cloudflare R2, or to keep
+  an archive in a private bucket there, whose Cloudflare account each person must be in.
+- **What an archive needs**, only where the repository names one: the system's `tar`, and a git
+  remote called `origin` unless the archive is `local`. One on git refs needs git 2.29 or newer,
+  and one on a remote needs a git login that works without being asked for.
 
 ## Installing
 

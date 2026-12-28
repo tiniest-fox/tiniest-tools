@@ -1,0 +1,60 @@
+// # Where records are kept
+//
+// What any place has to do for the archive, and the R2 bucket's way of doing it. A place
+// takes a record whole, because git stores one at a stroke and a bucket cannot.
+
+import type { PrivateStore } from '@tiniestfox/kit/publish/private-store'
+import type { Built } from './build.ts'
+
+/** Records by address. An address ends in a slash, and a part is a path inside the record. */
+export type RecordStore = {
+  /** Settles whatever could refuse a new record, so that is known before any slow work. */
+  prepare: () => Promise<void>
+  /**
+   * Address and part, joined, of what is stored under a prefix. A record's manifest and
+   * source are always among them when they are there; whether the rest is depends on the place.
+   */
+  list: (prefix: string) => Promise<string[]>
+  /** A part's bytes, or null when it is not there. */
+  get: (at: string, part: string) => Promise<Buffer | null>
+  /**
+   * Stores a record so that nothing lists it until all of it is there. The caller has looked
+   * for one at that address already.
+   */
+  add: (at: string, built: Built) => Promise<void>
+}
+
+/**
+ * Records in a bucket, an object to each part.
+ *
+ * The manifest goes last. Nothing lists a record without one, so an upload that stops partway
+ * leaves objects nobody is shown rather than a record with a hole in it.
+ */
+export const bucketStore = (store: PrivateStore): RecordStore => ({
+  prepare: store.prepare,
+  list: store.list,
+  get: (at, part) => store.get(`${at}${part}`),
+  async add(at, { parts, manifest }) {
+    await eachOf(parts, (part) => store.put(`${at}${part.at}`, part.body, part.type))
+    await store.put(`${at}${manifest.at}`, manifest.body, manifest.type)
+  },
+})
+
+/** How many requests run at once: enough that a list is quick, few enough to be polite. */
+const AT_ONCE = 8
+
+/** Works through a list a few at a time, stopping at the first failure. */
+export async function eachOf<T>(
+  items: readonly T[],
+  work: (item: T) => Promise<void>,
+): Promise<void> {
+  const waiting = [...items]
+  const worker = async (): Promise<void> => {
+    for (let item = waiting.shift(); item !== undefined; item = waiting.shift()) {
+      // Each worker takes one at a time; the workers are what run together.
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      await work(item)
+    }
+  }
+  await Promise.all(Array.from({ length: AT_ONCE }, worker))
+}

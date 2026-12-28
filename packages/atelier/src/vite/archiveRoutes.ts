@@ -2,12 +2,13 @@
 //
 // What the library asks about archived studies: which there are, a design's stored picture,
 // and putting one back. The listing is the one `atelier history` prints. Nothing is asked of
-// Cloudflare until a gallery is open in a browser, or ever where no archive is named.
+// the archive until a gallery is open in a browser, or ever where no archive is named.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect, ViteDevServer } from 'vite'
 import { messageOf } from '@tiniestfox/kit/errors'
-import { type PrivateStore, StoreError } from '@tiniestfox/kit/publish/private-store'
+import { git } from '@tiniestfox/kit/git'
+import { StoreError } from '@tiniestfox/kit/publish/private-store'
 import { author } from '../archive/build.ts'
 import { fingerprintOf, hashFiles } from '../archive/contents.ts'
 import { MANIFEST, type StudyRecord } from '../archive/record.ts'
@@ -22,6 +23,7 @@ import {
   type Shelf,
   studyRef,
 } from '../archive/shelf.ts'
+import type { RecordStore } from '../archive/store.ts'
 import { readUserConfig } from '../lib/hostConfig.ts'
 import { discover, hostRoot } from '../lib/paths.ts'
 import { readBody, refuseForeign, sendJson } from './http.ts'
@@ -44,8 +46,8 @@ const stale = (err: unknown): boolean => err instanceof StoreError && err.reason
 /**
  * The archive as this server holds it between requests.
  *
- * The page reloads whenever a design is added, and opening the archive afresh each time runs
- * wrangler and downloads every manifest. So the login is held, in memory only, and so is each
+ * The page reloads whenever a design is added, and opening the archive afresh each time logs
+ * in and downloads every manifest. So the login is held, in memory only, and so is each
  * manifest, which never changes once stored. A login that has stopped working is asked for
  * once more before its failure is believed.
  */
@@ -53,9 +55,13 @@ function openDesk(dir: string, open?: OpenStore): Desk {
   const manifests = new Map<string, Buffer>()
   let held: (Seen & { config: string }) | null = null
   let asking: Promise<Seen> | null = null
+  /** The archive the manifests came from, since two places can use one address. */
+  let from = ''
 
   const ask = async (): Promise<Seen> => {
-    const config = JSON.stringify(readUserConfig(dir).archive)
+    // `origin` is part of the answer: it says whose records these are, and may hold them.
+    const origin = git(hostRoot(dir), ['remote', 'get-url', 'origin'])
+    const config = JSON.stringify([readUserConfig(dir).archive, origin])
     if (held !== null && held.config === config) {
       try {
         held = { ...held, listing: await listRecords(held.shelf) }
@@ -65,13 +71,15 @@ function openDesk(dir: string, open?: OpenStore): Desk {
       }
     }
     held = null
+    if (config !== from) manifests.clear()
+    from = config
     const opened = openShelf(dir, open)
     const shelf = { ...opened, store: remembering(opened.store, manifests) }
     held = { config, shelf, listing: await listRecords(shelf) }
     return held
   }
 
-  // Shared, so two windows opening together list the bucket once.
+  // Shared, so two windows opening together list the archive once.
   const list = (): Promise<Seen> =>
     (asking ??= ask().finally(() => {
       asking = null
@@ -101,14 +109,14 @@ function openDesk(dir: string, open?: OpenStore): Desk {
 }
 
 /** A store that downloads each manifest once. */
-const remembering = (store: PrivateStore, manifests: Map<string, Buffer>): PrivateStore => ({
+const remembering = (store: RecordStore, manifests: Map<string, Buffer>): RecordStore => ({
   ...store,
-  async get(key) {
-    if (!key.endsWith(`/${MANIFEST}`)) return store.get(key)
-    const known = manifests.get(key)
+  async get(at, part) {
+    if (part !== MANIFEST) return store.get(at, part)
+    const known = manifests.get(at)
     if (known !== undefined) return known
-    const body = await store.get(key)
-    if (body !== null) manifests.set(key, body)
+    const body = await store.get(at, part)
+    if (body !== null) manifests.set(at, body)
     return body
   },
 })
@@ -122,8 +130,12 @@ const remembering = (store: PrivateStore, manifests: Map<string, Buffer>): Priva
  * line for each reason.
  */
 async function listRoute(dir: string, desk: Desk, res: ServerResponse): Promise<void> {
+  // Which kind of place it is, since what to do about a failure differs. A config that cannot
+  // be read leaves it unknown.
+  let place: string | null = null
   try {
-    if (readUserConfig(dir).archive === null) {
+    place = readUserConfig(dir).archive?.in ?? null
+    if (place === null) {
       sendJson(res, 200, { state: 'not-set-up' })
       return
     }
@@ -131,13 +143,14 @@ async function listRoute(dir: string, desk: Desk, res: ServerResponse): Promise<
     const you = author(hostRoot(dir))
     sendJson(res, 200, {
       state: 'ready',
+      place,
       records: records.map((record) => told(record, you)),
       unreadable: unreadable.length,
       kept: keptHere(dir, records),
     })
   } catch (err) {
     const state = err instanceof StoreError ? err.reason : 'refused'
-    sendJson(res, 200, { state, why: messageOf(err) })
+    sendJson(res, 200, { state, place, why: messageOf(err) })
   }
 }
 
