@@ -1,6 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import type { ManifestStudy } from 'virtual:atelier-manifest'
+import type { Archive, Entry } from '../lib/archive'
 import { roundBuild, useBuilt } from '../lib/built'
+import { KeptMark, StoredCounts, StoredStrip } from './Archive'
 import { CardFoot } from './Built'
 import { Thumb } from './Thumb'
 import './index.css'
@@ -58,9 +60,9 @@ export function dayNamed(key: string): string {
 }
 
 /** Studies under the day each was made, newest day first — the desk and the phone list both. */
-export function groupByDay(studies: ManifestStudy[]): Array<[string, ManifestStudy[]]> {
-  const map = new Map<string, ManifestStudy[]>()
-  for (const study of studies) {
+export function groupByDay(entries: Entry[]): Array<[string, Entry[]]> {
+  const map = new Map<string, Entry[]>()
+  for (const study of entries) {
     const key = dayKey(new Date(study.created))
     const day = map.get(key) ?? []
     day.push(study)
@@ -75,30 +77,37 @@ export function groupByDay(studies: ManifestStudy[]): Array<[string, ManifestStu
  * **Studies only.** The proof used to arrive in this list and be lifted back out
  * here, because it is shaped as a study — one round, `created: 0` — and would
  * otherwise have filed itself under a heading claiming history. It is now its own
- * screen off the spine, so nothing about a proof is known in this file; `studies`
- * is a list of studies and the caller does the filtering, which is the version of
- * this that has no way to go wrong.
+ * screen off the spine, so nothing about a proof is known in this file; the caller
+ * does the filtering, which is the version of this that has no way to go wrong.
+ *
+ * A study kept only in the archive is in the same list under the same days, because
+ * you look for one by when and what rather than by where it is stored.
  */
 export function StudiesIndex({
-  studies,
+  entries,
+  archive,
   onOpen,
+  onRecord,
 }: {
-  studies: ManifestStudy[]
+  entries: Entry[]
+  archive: Archive
   onOpen: (studyId: string) => void
+  /** Opens an archived record, for a study that is not on this machine. */
+  onRecord: (ref: string) => void
 }) {
   // The one thing the deleted sidebar was good for.
   //
-  // `studies` arrives newest-created-first, and a day key only ever decreases
+  // `entries` arrives newest-created-first, and a day key only ever decreases
   // along that order, so first-seen order is already newest-day-first. Nothing
   // here re-sorts: the heading order and the card order have one source.
-  const byDay = useMemo(() => groupByDay(studies), [studies])
+  const byDay = useMemo(() => groupByDay(entries), [entries])
   const built = useBuilt()
 
   const now = new Date()
   const today = dayKey(now)
   const yesterday = dayKey(dayBefore(now))
 
-  if (studies.length === 0) {
+  if (entries.length === 0) {
     return (
       <div className="at-empty">
         <p>No studies yet.</p>
@@ -123,59 +132,109 @@ export function StudiesIndex({
           </div>
 
           <div className="at-index__grid">
-            {list.map((study) => {
-              // A card stands for the round you would land in — the newest one.
-              const latest = study.rounds.at(-1)
-              if (!latest) return null
-              const rounds = study.rounds.length
-
-              return (
-                <button
-                  key={study.id}
-                  type="button"
-                  className="at-card"
-                  onClick={() => onOpen(study.id)}
-                >
-                  {/* Three is what the strip has room for; the count below says
-                    how many there really are. */}
-                  {/* Always `frame={null}`, which means "draw it as a page".
-                    The index spans every study and never imports a design,
-                    so it has no `meta` to read a frame off — the manifest is
-                    built in Node from the filesystem, which is the whole reason
-                    `atelier brief` boots a browser to get at `meta` at all.
-                    A widget therefore still thumbnails here as a speck in a
-                    scaled page. Bounded: the common path is the saved PNG, and
-                    nothing regresses. */}
-                  <div className="at-card__strip">
-                    {latest.designs.slice(0, 3).map((design) => (
-                      <Thumb key={design.id} design={design} frame={null} gate="unload" />
-                    ))}
-                  </div>
-
-                  <div className="at-card__title">
-                    <b>{study.title}</b>
-                    <span className="at-spacer" />
-                    <span className="at-chip">{latest.name}</span>
-                  </div>
-
-                  {/* No date here any more: the heading above already says which
-                    day this is filed under, and a per-card stamp could only
-                    repeat it or contradict it. */}
-                  <div className="at-card__meta">
-                    <span>
-                      {latest.designs.length} design{latest.designs.length === 1 ? '' : 's'}
-                    </span>
-                    {rounds > 1 && <span>{rounds} rounds</span>}
-                  </div>
-                  {built !== null && <CardFoot build={roundBuild(built, latest.id)} />}
-                </button>
-              )
-            })}
+            {list.map((entry) =>
+              entry.local === null ? (
+                <AwayCard key={entry.id} entry={entry} archive={archive} onRecord={onRecord} />
+              ) : (
+                <LocalCard
+                  key={entry.id}
+                  study={entry.local}
+                  built={built}
+                  mark={<KeptMark entry={entry} archive={archive} />}
+                  onOpen={onOpen}
+                />
+              ),
+            )}
 
             {list.length % 2 === 1 && <div className="at-card at-card--ghost" />}
           </div>
         </section>
       ))}
     </div>
+  )
+}
+
+/** A study on this machine. */
+function LocalCard({
+  study,
+  built,
+  mark,
+  onOpen,
+}: {
+  study: ManifestStudy
+  built: ReturnType<typeof useBuilt>
+  /** What the archive has of it, for the foot of the card. */
+  mark: ReactNode
+  onOpen: (studyId: string) => void
+}) {
+  // A card stands for the round you would land in — the newest one.
+  const latest = study.rounds.at(-1)
+  if (!latest) return null
+  const rounds = study.rounds.length
+
+  return (
+    <button type="button" className="at-card" onClick={() => onOpen(study.id)}>
+      {/* Three is what the strip has room for; the count below says
+          how many there really are. */}
+      {/* Always `frame={null}`, which means "draw it as a page".
+          The index spans every study and never imports a design,
+          so it has no `meta` to read a frame off — the manifest is
+          built in Node from the filesystem, which is the whole reason
+          `atelier brief` boots a browser to get at `meta` at all.
+          A widget therefore still thumbnails here as a speck in a
+          scaled page. Bounded: the common path is the saved PNG, and
+          nothing regresses. */}
+      <div className="at-card__strip">
+        {latest.designs.slice(0, 3).map((design) => (
+          <Thumb key={design.id} design={design} frame={null} gate="unload" />
+        ))}
+      </div>
+
+      <div className="at-card__title">
+        <b>{study.title}</b>
+        <span className="at-spacer" />
+        <span className="at-chip">{latest.name}</span>
+      </div>
+
+      {/* No date here any more: the heading above already says which
+          day this is filed under, and a per-card stamp could only
+          repeat it or contradict it. */}
+      <div className="at-card__meta">
+        <span>
+          {latest.designs.length} design{latest.designs.length === 1 ? '' : 's'}
+        </span>
+        {rounds > 1 && <span>{rounds} rounds</span>}
+        {mark}
+      </div>
+      {built !== null && <CardFoot build={roundBuild(built, latest.id)} />}
+    </button>
+  )
+}
+
+/** A study kept only in the archive, standing for its newest record. */
+function AwayCard({
+  entry,
+  archive,
+  onRecord,
+}: {
+  entry: Entry
+  archive: Archive
+  onRecord: (ref: string) => void
+}) {
+  const [newest] = entry.records
+  if (newest === undefined) return null
+  return (
+    <button type="button" className="at-card" data-away="" onClick={() => onRecord(newest.ref)}>
+      <div className="at-card__strip">
+        <StoredStrip record={newest} most={3} />
+      </div>
+      <div className="at-card__title">
+        <b>{entry.title}</b>
+      </div>
+      <div className="at-card__meta">
+        <StoredCounts record={newest} />
+        <KeptMark entry={entry} archive={archive} />
+      </div>
+    </button>
   )
 }

@@ -46,6 +46,8 @@ import {
 } from '../lib/paths.ts'
 import { THEME_CSS } from '../lib/theme.ts'
 import { listWorktrees, liveWorktrees } from '../lib/worktrees.ts'
+import type { OpenStore } from '../archive/shelf.ts'
+import { mountArchiveRoutes } from './archiveRoutes.ts'
 import { mountExportRoutes } from './exportRoutes.ts'
 import { readBody, refuseForeign, sendJson, sendText } from './http.ts'
 
@@ -200,6 +202,8 @@ export type AtelierPluginOptions = {
    * the round would hold a registry and a tweak context nothing reads — see `src/built/`.
    */
   sharedRuntime?: boolean
+  /** Makes the archive's store. Absent, the real one; a test hands in its own. */
+  openStore?: OpenStore | undefined
 }
 
 /**
@@ -1401,7 +1405,8 @@ function mountRoutes(
     openWorktree,
     runExport,
     host,
-  }: Pick<AtelierPluginOptions, 'onSaved' | 'openWorktree' | 'runExport' | 'host'>,
+    openStore,
+  }: Pick<AtelierPluginOptions, 'onSaved' | 'openWorktree' | 'runExport' | 'host' | 'openStore'>,
 ): void {
   /*
    * Which `.atelier` this server is serving, for anything deciding whether to
@@ -1542,6 +1547,8 @@ function mountRoutes(
   })
   // The round as a file, from the chrome — see `exportRoutes.ts`.
   mountExportRoutes(server, dir, runExport)
+  // The studies kept in the archive, for the library — see `archiveRoutes.ts`.
+  mountArchiveRoutes(server, dir, openStore)
 }
 
 /**
@@ -1560,6 +1567,7 @@ export function atelierPlugin({
   only = null,
   onlyDesign = null,
   sharedRuntime = false,
+  openStore,
 }: AtelierPluginOptions): Plugin {
   // Which of the two import forms the manifest may use. Read off the resolved
   // config rather than inferred from `only`, because they answer different
@@ -1655,7 +1663,7 @@ export function atelierPlugin({
         rebuild()
       })
 
-      mountRoutes(server, dir, { onSaved, openWorktree, runExport, host })
+      mountRoutes(server, dir, { onSaved, openWorktree, runExport, host, openStore })
     },
   }
 }

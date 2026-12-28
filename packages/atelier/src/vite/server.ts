@@ -3,6 +3,7 @@ import { hostServer, type HostServer } from '../lib/hostServer.ts'
 import { builtGallery } from '../built/gallery.ts'
 import { builtConfig } from '../built/serve.ts'
 import { createViteConfig } from './config.ts'
+import type { OpenStore } from '../archive/shelf.ts'
 import type { OnExport } from '../lib/exporter.ts'
 import type { OnSaved, OpenWorktree } from './plugin.ts'
 
@@ -41,6 +42,8 @@ export type StartServerOptions = {
    * reported. Absent, the dev server serves modules and hot-updates as it always has.
    */
   built?: { log: (line: string) => void } | null
+  /** Makes the archive's store. Absent, the real one; a test hands in its own. */
+  openStore?: OpenStore
 }
 
 export type Started = {
@@ -62,6 +65,7 @@ export async function startServer({
   port,
   hooks = {},
   built = null,
+  openStore,
 }: StartServerOptions): Promise<Started> {
   const { createServer } = await import('vite')
 
@@ -75,6 +79,7 @@ export async function startServer({
     openWorktree: (root) => hooks.onOpenWorktree?.(root) ?? null,
     runExport: (request) => hooks.onExport?.(request) ?? null,
     host,
+    openStore,
   })
 
   /*

@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import type { Alias, InlineConfig } from 'vite'
+import type { OpenStore } from '../archive/shelf.ts'
 import { readUserConfig, type UserConfig } from '../lib/hostConfig.ts'
 import type { HostServer } from '../lib/hostServer.ts'
 import { componentFiles } from '../lib/catalogue.ts'
@@ -111,6 +112,8 @@ export type ViteConfigOptions = {
   onlyDesign?: string | null
   /** A built gallery's round build, which leaves the runtime to the frame — see `AtelierPluginOptions`. */
   sharedRuntime?: boolean
+  /** See `AtelierPluginOptions`. */
+  openStore?: OpenStore | undefined
 }
 
 export function createViteConfig({
@@ -124,6 +127,7 @@ export function createViteConfig({
   only = null,
   onlyDesign = null,
   sharedRuntime = false,
+  openStore,
 }: ViteConfigOptions): InlineConfig {
   const userConfig = readUserConfig(dir)
   const entryCss = writeEntryCss(dir, userConfig)
@@ -163,6 +167,7 @@ export function createViteConfig({
         only,
         onlyDesign,
         sharedRuntime,
+        openStore,
       }),
       // The chrome and the frame as one module each, on a dev server — see `runtime.ts`.
       runtimePlugin(),

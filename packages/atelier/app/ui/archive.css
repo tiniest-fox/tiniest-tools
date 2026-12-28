@@ -1,0 +1,293 @@
+/* # Archived studies
+ *
+ * The library's line, an archived card, and an opened record. Imported by Archive.tsx. */
+
+/* ## The line over the library */
+
+/* Always one height at a desk, so the list does not move when the answer arrives. */
+.at-kept-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  min-height: var(--header-h);
+  padding: var(--space-8) var(--space-24);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+}
+
+.at-kept-line__say {
+  flex: 1 1 300px;
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  line-height: var(--leading);
+  color: var(--tf-color-muted);
+  overflow-wrap: anywhere;
+}
+
+.at-kept-line__say b {
+  font-weight: 600;
+  color: var(--tf-color-ink);
+}
+
+.at-kept-filter {
+  display: inline-flex;
+  border: var(--rule) solid var(--tf-color-rule-strong);
+}
+
+.at-kept-filter button {
+  padding: 7px 14px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+}
+
+.at-kept-filter button + button {
+  border-left: var(--rule) solid var(--tf-color-rule-strong);
+}
+
+.at-kept-filter button[aria-pressed='true'] {
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+}
+
+.at-kept-command {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 7px var(--space-10);
+  border: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-sunk);
+  color: var(--tf-color-muted);
+}
+
+.at-kept-command code {
+  overflow: hidden;
+  font-family: var(--tf-font-mono);
+  color: var(--tf-color-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The library's own buttons, larger than the tweaks panel's: they stand alone on a line. */
+.at-kept-line .at-btn,
+.at-kept-notice .at-btn,
+.at-record .at-btn {
+  padding: 7px 14px;
+  border-color: var(--tf-color-rule-strong);
+  font-size: 13px;
+}
+
+.at-record .at-btn--go {
+  border-color: var(--tf-color-accent);
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+}
+
+.at-record .at-btn--go:not(:disabled):hover {
+  background: var(--tf-color-accent-hover);
+}
+
+/* ## A card */
+
+.at-kept {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+/* Grey ground and softened pictures: not on this machine. */
+.at-card[data-away],
+.at-phone__study[data-away] {
+  background: var(--tf-color-sunk);
+}
+
+.at-card[data-away]:hover {
+  background: var(--tf-color-raised);
+}
+
+[data-away] .at-card__thumb img {
+  opacity: 0.7;
+}
+
+/* ## An opened record */
+
+.at-record {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: 9px var(--space-20);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-sunk);
+}
+
+.at-record__when {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-12);
+  min-width: 0;
+  font-size: 14px;
+}
+
+.at-record__when b {
+  font-weight: var(--weight-face-strong);
+}
+
+.at-record__when span {
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  color: var(--tf-color-muted);
+}
+
+.at-record__done {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-size: 13px;
+}
+
+.at-record__done button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tf-color-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.at-record__refused {
+  display: flex;
+  gap: var(--space-10);
+  padding: var(--space-12) var(--space-20);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.at-record__refused svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.at-record__refused span {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+/* A stored design is looked at, not opened. */
+.at-design--stored {
+  cursor: default;
+}
+
+.at-design--stored:hover {
+  background: none;
+}
+
+/* Never wider than it was stored, or a widget's small picture blurs. */
+.at-design--stored .at-design__preview img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.at-design--stored .at-design__preview p {
+  margin: 0;
+  padding: var(--space-20);
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  color: var(--tf-color-muted);
+}
+
+.at-kept-chosen {
+  font-size: 13px;
+  color: var(--tf-color-accent-text);
+}
+
+.at-kept-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-12);
+  max-width: 520px;
+  padding: 56px var(--space-32);
+}
+
+.at-kept-notice h2 {
+  margin: 0;
+  font-size: var(--text-name);
+  font-weight: var(--weight-face-strong);
+  line-height: 1.15;
+}
+
+.at-kept-notice p {
+  margin: 0;
+  font-family: var(--tf-font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--tf-color-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ## At phone width */
+
+.at-phone .at-kept-line {
+  padding: var(--space-12) var(--space-16);
+}
+
+.at-phone .at-kept-filter {
+  width: 100%;
+}
+
+.at-phone .at-kept-filter button {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 var(--space-6);
+}
+
+/* The phone sheet puts every button back to ink, which these two are not. */
+.at-phone .at-kept-filter button[aria-pressed='true'] {
+  color: var(--tf-color-on-accent);
+}
+
+.at-phone .at-record__done button {
+  min-height: 44px;
+  color: var(--tf-color-accent-text);
+}
+
+.at-phone .at-kept-command,
+.at-phone .at-kept-line .at-btn,
+.at-phone .at-kept-notice .at-btn {
+  min-height: 44px;
+}
+
+.at-phone .at-record {
+  flex-wrap: wrap;
+  padding: var(--space-12) var(--space-16);
+}
+
+.at-phone .at-record .at-btn,
+.at-phone .at-record__done {
+  width: 100%;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.at-phone .at-record .at-btn--go {
+  color: var(--tf-color-on-accent);
+}
+
+.at-phone .at-kept-notice {
+  padding: var(--space-32) var(--space-16);
+}
+
+.at-phone__study[data-away] .at-phone__studyMeta,
+.at-phone__studyMeta:has(.at-kept) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-10);
+}

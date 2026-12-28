@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  Archive,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -106,6 +107,7 @@ export type IconName =
   | 'pin'
   | 'blocks'
   | 'file'
+  | 'archive'
   // atelier's phone header: the menu holding what the desk header lays out as cells.
   | 'more'
   // walkdown's guide: a directory row of a concept's tree.
@@ -162,6 +164,7 @@ export const ICONS: Readonly<Record<IconName, LucideIcon>> = {
   pin: MapPin,
   blocks: Blocks,
   file: File,
+  archive: Archive,
   more: Ellipsis,
   folder: Folder,
   // The panel drawn with its chevron, so the glyph says which way the sidebar will go.

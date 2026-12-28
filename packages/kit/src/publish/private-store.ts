@@ -21,7 +21,10 @@ const PATIENCE = 120_000
 //
 // A caller has to tell these apart, since each asks something different of the person.
 
-/** Why a store cannot be used: log in, get back online, or change something. */
+/**
+ * Why a store cannot be used: log in, get back online, or change something. A wrangler that
+ * is missing or too old is something to change, since logging in would not help.
+ */
 export type StoreFailure = 'logged-out' | 'offline' | 'refused'
 
 /** A store that could not be used, with the reason as something to branch on. */
@@ -53,7 +56,7 @@ const UNREACHED = /fetch failed|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ENETU
  */
 export async function wranglerLogin(account: string | null, setting: string): Promise<Login> {
   const asked = await wrangler(['auth', 'token', '--json'])
-  if (asked.missing) throw new StoreError('logged-out', NOT_INSTALLED)
+  if (asked.missing) throw new StoreError('refused', NOT_INSTALLED)
   const headers = headersFrom(jsonIn(asked.stdout))
   if (headers === null) throw noToken(asked.out)
 
@@ -84,7 +87,7 @@ function noToken(out: string): StoreError {
   }
   if (/unknown (argument|command)/i.test(out)) {
     return new StoreError(
-      'logged-out',
+      'refused',
       'this wrangler is too old to share its login — `npm i -g wrangler@latest`',
     )
   }

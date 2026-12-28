@@ -133,7 +133,7 @@ function recorded(round: Round, drawn: RenderedRound | undefined, parts: Part[])
 }
 
 /** Who is archiving, as they sign their commits, or as they log in to this machine. */
-function author(root: string): string {
+export function author(root: string): string {
   const name = git(root, ['config', 'user.name'])
   return name === null || name === '' ? os.userInfo().username : name
 }

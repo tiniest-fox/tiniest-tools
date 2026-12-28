@@ -22,7 +22,7 @@ import { Icon, type IconName } from '@tiniestfox/kit/ui/icons'
  * `widget` rather than by screen, because both have knobs and both are one
  * design — the difference is only what sizes it.
  */
-export type Screen = 'index' | 'grid' | 'focus' | 'catalogue' | 'proof'
+export type Screen = 'index' | 'grid' | 'focus' | 'catalogue' | 'proof' | 'record'
 
 export type MenuOption<T> = {
   label: string

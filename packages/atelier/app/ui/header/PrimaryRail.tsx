@@ -230,7 +230,7 @@ export function PrimaryRail({
           label="Study"
           value={<b>{studyTitle}</b>}
           grow={grows === 'study'}
-          on={screen === 'grid'}
+          on={screen === 'grid' || screen === 'record'}
           onClick={onGrid}
         />
       )}
