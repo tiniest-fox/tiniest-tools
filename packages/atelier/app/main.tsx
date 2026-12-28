@@ -53,6 +53,16 @@ import {
   CatalogueIndex,
   trailTo,
 } from './ui/Catalogue'
+import { NoRecord, RecordBar, RecordRound, RecordRounds, Records, WithArchive } from './ui/Archive'
+import {
+  entriesOf,
+  openingRound,
+  resolveRecord,
+  roundRef,
+  shown,
+  useArchive,
+  type Show,
+} from './lib/archive'
 import { Trail } from './ui/header/Trail'
 import { Grid } from './ui/Grid'
 import { Reader } from './ui/Reader'
@@ -127,6 +137,9 @@ function useUrlState() {
        * catalogue addressable without a second flag saying which screen you are on.
        */
       cat: params.get('cat'),
+      // An archived record, named as `atelier history` names one. Settled once the archive
+      // has answered, since only it knows which there are.
+      record: params.get('r'),
       // The same three states, for the same reason — see `app/lib/full.ts`.
       full: params.get('full'),
       // A round id contains its study's, so one parameter locates both.
@@ -275,6 +288,11 @@ function App() {
    * one you navigate *into* repeatedly rather than switch between.
    */
   const [cat, setCat] = useState<string | null>(url.cat)
+  /**
+   * The archived record on screen, by ref, or null. Exclusive of every study's screens, as
+   * the catalogue is: what it shows is not on this machine.
+   */
+  const [recordRef, setRecordRef] = useState<string | null>(url.record)
   /*
    * Whether what is on screen has the window to itself — null for no, empty for the
    * whole of it, a specimen's key for that specimen alone.
@@ -439,6 +457,8 @@ function App() {
      */
     if (cat !== null) {
       params.set('cat', cat)
+    } else if (recordRef !== null) {
+      params.set('r', recordRef)
     } else {
       // Nothing at the index, so a bare URL is where the tool starts and where it
       // returns to. Writing `p` here would put you back inside a study on reload.
@@ -450,7 +470,7 @@ function App() {
     if (full !== null) params.set('full', full)
     const query = params.toString()
     history.replaceState(null, '', query ? `${location.pathname}?${query}` : location.pathname)
-  }, [roundId, focusId, atIndex, cat, full])
+  }, [roundId, focusId, atIndex, cat, recordRef, full])
 
   const setValues = useCallback((designId: string, values: Values) => {
     setValuesMap((prev) => ({ ...prev, [designId]: values }))
@@ -543,6 +563,7 @@ function App() {
     const onPop = () => {
       const params = new URLSearchParams(location.search)
       setCat(params.get('cat'))
+      setRecordRef(params.get('r'))
       setFull(params.get('full'))
     }
     window.addEventListener('popstate', onPop)
@@ -578,15 +599,17 @@ function App() {
   const screen: Screen =
     cat !== null
       ? 'catalogue'
-      : atIndex
-        ? 'index'
-        : focusDesign
-          ? 'focus'
-          : inProof
-            ? 'proof'
-            : round
-              ? 'grid'
-              : 'index'
+      : recordRef !== null
+        ? 'record'
+        : atIndex
+          ? 'index'
+          : focusDesign
+            ? 'focus'
+            : inProof
+              ? 'proof'
+              : round
+                ? 'grid'
+                : 'index'
 
   /*
    * In a built gallery, the round on screen is built before the rest, and says how its
@@ -734,12 +757,14 @@ function App() {
    */
   const goIndex = useCallback(() => {
     setCat(null)
+    setRecordRef(null)
     setAtIndex(true)
     setFocusId(null)
   }, [])
 
   const goGrid = useCallback(() => {
     setCat(null)
+    setRecordRef(null)
     setAtIndex(false)
     setFocusId(null)
   }, [])
@@ -749,9 +774,17 @@ function App() {
     const latest = studies.find((p) => p.id === id)?.rounds.at(-1)
     if (!latest) return
     setCat(null)
+    setRecordRef(null)
     setRoundId(latest.id)
     setFocusId(null)
     setAtIndex(false)
+  }, [])
+
+  /** Into one archived record, its round named or left to open where it was last worked on. */
+  const openRecord = useCallback((ref: string) => {
+    setCat(null)
+    setFocusId(null)
+    setRecordRef(ref)
   }, [])
 
   /*
@@ -766,6 +799,7 @@ function App() {
   const goProof = useCallback(() => {
     if (proofRound === null) return
     setCat(null)
+    setRecordRef(null)
     setRoundId(proofRound.id)
     setFocusId(null)
     setAtIndex(false)
@@ -778,6 +812,7 @@ function App() {
 
   const openFocus = useCallback((id: string) => {
     setCat(null)
+    setRecordRef(null)
     setFocusId(id)
     setAtIndex(false)
   }, [])
@@ -793,6 +828,7 @@ function App() {
    */
   const openDesign = useCallback((intoRound: string, designId: string) => {
     setCat(null)
+    setRecordRef(null)
     setRoundId(intoRound)
     setFocusId(designId)
     setAtIndex(false)
@@ -814,6 +850,10 @@ function App() {
         // whole sheet or one specimen of it.
         if (expanded) {
           setFull(null)
+          return
+        }
+        if (recordRef !== null && cat === null) {
+          goIndex()
           return
         }
         // The round is as far out as an export goes, so Escape stops there
@@ -858,6 +898,8 @@ function App() {
       focusDesign,
       atIndex,
       inProof,
+      recordRef,
+      cat,
       goGrid,
       goIndex,
       goProof,
@@ -969,7 +1011,7 @@ function App() {
    */
   const declaring = useMemo(
     () =>
-      screen === 'index'
+      screen === 'index' || screen === 'record'
         ? []
         : catCardId === null
           ? designs.map((one) => one.id)
@@ -1163,6 +1205,83 @@ function App() {
         }))}
       />
     ) : null
+
+  /*
+   * The archive, and this repository's studies with it: one list whichever shell draws it.
+   */
+  const { archive, retry } = useArchive()
+  const [show, setShow] = useState<Show>('all')
+  const entries = useMemo(() => entriesOf(realStudies, archive), [archive])
+  // The filter is only offered while the archive can be read, so only then does it apply.
+  const listed = archive.state === 'ready' ? shown(entries, show) : entries
+
+  /*
+   * The record on screen. Found again on every answer, so one that arrives late, or is still
+   * held through a failure, is drawn the same.
+   */
+  const opened = recordRef === null ? null : resolveRecord(recordRef, archive.records)
+  const record = opened?.record ?? null
+  const recordRound = opened === null ? null : (opened.round ?? openingRound(opened.record))
+  const recordSiblings =
+    record === null ? [] : archive.records.filter((one) => one.study === record.study)
+  const recordHere = record !== null && realStudies.some(({ id }) => id === record.study)
+  // What the address bar holds, once a loose `?r=checkout` is known to be one record.
+  const fullRef =
+    opened === null
+      ? recordRef
+      : opened.round === null
+        ? opened.record.ref
+        : roundRef(opened.record, opened.round.name)
+  useEffect(() => {
+    setRecordRef(fullRef)
+  }, [fullRef])
+
+  /** The record's rails: its siblings, the bar about it, its rounds. */
+  const recordRails = record !== null && (
+    <>
+      <Records
+        records={recordSiblings}
+        on={record.ref}
+        here={recordHere}
+        phone={phone}
+        onHere={() => openStudy(record.study)}
+        onOpen={openRecord}
+      />
+      <RecordBar
+        key={record.ref}
+        record={record}
+        newer={recordSiblings.indexOf(record)}
+        here={recordHere}
+        onOpenLocal={() => openStudy(record.study)}
+      />
+      {recordRound !== null && (
+        <RecordRounds
+          record={record}
+          on={recordRound.name}
+          phone={phone}
+          onOpen={(name) => openRecord(roundRef(record, name))}
+        />
+      )}
+    </>
+  )
+  const recordBody =
+    record !== null && recordRound !== null ? (
+      <RecordRound record={record} round={recordRound} phone={phone} />
+    ) : (
+      <NoRecord archive={archive} name={recordRef ?? ''} onRetry={retry} />
+    )
+
+  /** The way from a study here to its records, over its rounds. */
+  const studyRecords = screen === 'grid' && study !== null && (
+    <Records
+      records={entries.find(({ id }) => id === study.id)?.records ?? []}
+      on={null}
+      here
+      phone={phone}
+      onHere={goGrid}
+      onOpen={openRecord}
+    />
+  )
 
   const catCard = catCardId !== null && catEntry !== null && (
     <Tweaks
@@ -1863,7 +1982,35 @@ function App() {
           <>
             <PhoneHead title="atelier" sub={summary} onBack={null} more={null} />
             <main className="at-phone__main">
-              <PhoneLibrary studies={realStudies} onOpen={openStudy} />
+              <WithArchive
+                archive={archive}
+                entries={entries}
+                show={show}
+                onShow={setShow}
+                onRetry={retry}
+              >
+                <PhoneLibrary
+                  entries={listed}
+                  archive={archive}
+                  onOpen={openStudy}
+                  onRecord={openRecord}
+                />
+              </WithArchive>
+            </main>
+          </>
+        )}
+
+        {screen === 'record' && (
+          <>
+            <PhoneHead
+              title={record?.title ?? 'Archived study'}
+              onBack={goIndex}
+              back="the library"
+              more={null}
+            />
+            <main className="at-phone__main">
+              {recordRails}
+              {recordBody}
             </main>
           </>
         )}
@@ -1878,6 +2025,7 @@ function App() {
               back="the library"
               more={<MenuRow icon="copy" label="Copy prompt" onClick={copyPrompt} />}
             />
+            {studyRecords}
             <PhoneRoundLine build={roundState} name={round.name} />
             <main className="at-phone__main">
               <PhoneRound designs={designs} metaMap={metaMap} notes={notes} onOpen={openFocus} />
@@ -2013,8 +2161,19 @@ function App() {
            * back, so a cell pointing at the same place is a route that looks like a
            * choice.
            */
-          studyTitle={inProof || screen === 'catalogue' ? null : (study?.title ?? null)}
-          summary={summary}
+          studyTitle={
+            screen === 'record'
+              ? (record?.title ?? 'Archived study')
+              : inProof || screen === 'catalogue'
+                ? null
+                : (study?.title ?? null)
+          }
+          // The archive's line counts the same studies, in the same place, once it is drawn.
+          summary={
+            screen === 'index' && archive.state !== null && archive.state !== 'not-set-up'
+              ? ''
+              : summary
+          }
           viewport={viewport}
           viewports={viewportOptions}
           viewportLabel={viewport === 0 ? 'Full' : String(viewport)}
@@ -2028,7 +2187,8 @@ function App() {
            that matter are its specimens'. Reading only `focusFrame` left
            viewport and zoom live over a screen that ignores both. */
           widget={focusCells.length > 0}
-          onGrid={goGrid}
+          // A record's level above is the library: the study it names is not here to go to.
+          onGrid={screen === 'record' ? goIndex : goGrid}
           tweaksOpen={!tweaks.hidden}
           tweakless={inProof || blockedEntry !== null}
           onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
@@ -2048,8 +2208,11 @@ function App() {
              which of its designs. Two levels of the hierarchy stacked in the
              order they nest, so the strip nearest the canvas is the one whose
              tabs change what the canvas draws. */
-            screen === 'grid' ? (
+            screen === 'record' ? (
+              recordRails
+            ) : screen === 'grid' ? (
               <>
+                {studyRecords}
                 {roundsRail}
                 {roundLine}
               </>
@@ -2169,7 +2332,24 @@ function App() {
             <CatalogueDir path={catDir} onOpen={openCat} />
           )}
 
-          {screen === 'index' && <StudiesIndex studies={realStudies} onOpen={openStudy} />}
+          {screen === 'index' && (
+            <WithArchive
+              archive={archive}
+              entries={entries}
+              show={show}
+              onShow={setShow}
+              onRetry={retry}
+            >
+              <StudiesIndex
+                entries={listed}
+                archive={archive}
+                onOpen={openStudy}
+                onRecord={openRecord}
+              />
+            </WithArchive>
+          )}
+
+          {screen === 'record' && recordBody}
 
           {/* One card per file, each opening focus. `openDesign` rather than
               `openFocus` because these belong to a round that is not the one

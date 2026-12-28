@@ -3,6 +3,7 @@ import { hostServer, type HostServer } from '../lib/hostServer.ts'
 import { builtGallery } from '../built/gallery.ts'
 import { builtConfig } from '../built/serve.ts'
 import { createViteConfig } from './config.ts'
+import type { OpenStore } from '../archive/shelf.ts'
 import type { OnExport } from '../lib/exporter.ts'
 import type { OnSaved, OpenWorktree } from './plugin.ts'
 
@@ -41,6 +42,8 @@ export type StartServerOptions = {
    * reported. Absent, the dev server serves modules and hot-updates as it always has.
    */
   built?: { log: (line: string) => void } | null
+  /** Makes the archive's store. Absent, the real one; a test hands in its own. */
+  openStore?: OpenStore
 }
 
 export type Started = {
@@ -62,6 +65,7 @@ export async function startServer({
   port,
   hooks = {},
   built = null,
+  openStore,
 }: StartServerOptions): Promise<Started> {
   const { createServer } = await import('vite')
 
@@ -75,6 +79,7 @@ export async function startServer({
     openWorktree: (root) => hooks.onOpenWorktree?.(root) ?? null,
     runExport: (request) => hooks.onExport?.(request) ?? null,
     host,
+    openStore,
   })
 
   /*
@@ -103,16 +108,18 @@ export async function startServer({
   // the last thing it does. Nothing here restarts a server — there is no config
   // file for Vite to watch — so the first close is the only one.
   server.httpServer?.once('close', () => host.stop())
-  /*
-   * The event streams first: an open one holds the socket's `close` until the browser
-   * hangs up, and every built page holds one.
-   */
-  if (gallery !== null) {
-    const close = server.close.bind(server)
-    server.close = async () => {
-      gallery.close()
-      await close()
-    }
+  const close = server.close.bind(server)
+  server.close = async () => {
+    /*
+     * Adding a file to a closed watcher opens it again, and a request still being answered
+     * as the server goes down does exactly that — a design whose import is missing is the
+     * usual one. The watcher then outlives the server and the command never exits.
+     */
+    server.watcher.add = () => server.watcher
+    // The event streams first: an open one holds the socket's `close` until the browser
+    // hangs up, and every built page holds one.
+    gallery?.close()
+    await close()
   }
 
   const address = server.httpServer?.address()

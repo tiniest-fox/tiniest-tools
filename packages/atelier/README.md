@@ -51,16 +51,16 @@ it. The workspace root's `mise.toml` pins the Node and pnpm this is developed ag
 
 ```
 orkestra/
-  .gitignore                          + the parts of .atelier/ never committed
-  .gitattributes                      + .atelier/ marked generated, so GitHub collapses it in diffs
+  .gitignore                          + .atelier/, all but its config file
   .claude/skills/atelier/             the agent's instructions
     SKILL.md                          the entry point — what every round needs
     references/*.md                   read under a condition, not front to back
-  .atelier/                           committed — all exploration lives here
+  .atelier/                           ignored — all exploration lives here
+    atelier.config.json               yours, optional, and the one file here to commit
     atelier.ts                        the control manifest's types (generated)
     CLAUDE.md                         what this directory is (generated)
     proof/                            looks at components that already exist
-      user-card.tsx                   throwaway — never committed, deleted when done
+      user-card.tsx                   throwaway — deleted when done
     2026-07/
       checkout-flow/
         2026-07-31-v1/                a round: everything a pass produced
@@ -71,13 +71,21 @@ orkestra/
         2026-08-02-v2/                the next pass; v1 stays as it was
 ```
 
-The studies are committed because they are the argument for why a screen ended up
-the way it did, and that argument belongs beside the code it explains rather than
-on the disk of whoever happened to run the tool. What stays out of git is
-everything in here that is *not* that argument — the screenshots, the exports, the
-dev server's cache, the proofs, and the examples this package seeds. `atelier
-prune` reports what any of it is costing and is the only thing that deletes it;
-nothing sweeps on a schedule.
+Studies stay out of git: exploration is heavy, and most of it is directions that lost.
+They are still the argument for why a screen ended up the way it did, so one worth keeping
+goes to [the archive](#archiving). **Without an archive a study exists only on the disk it
+was made on**, and removing that checkout or worktree removes it.
+
+That is the default for a repository `init` sets up from new. One that was already set up
+keeps the rule it has, and `init` never edits it. To commit studies, take the `.atelier/*`
+line out of `.gitignore`: the lines under it still keep out what is not the argument — the
+screenshots, the exports, the dev server's cache, the proofs, and the examples this package
+seeds — and `.gitattributes` then gains a line that collapses the studies in GitHub's diffs.
+
+`atelier prune` reports what any of it is costing and is the only thing that deletes it;
+nothing sweeps on a schedule. It refuses a study, round or design whose contents are in
+neither git nor the archive, and an archive it cannot reach counts as not having them.
+`--force` deletes it anyway.
 
 Nothing else. No node_modules, no config files, no build step — Vite, React, Tailwind
 and the viewer all stay in this package.
@@ -188,6 +196,7 @@ plus its own.
   a whole sheet; the icon ending a specimen's caption line expands that specimen alone,
   where `←` / `→` step its siblings. `Esc` returns to where you expanded from.
 - **Places** are a column down the left edge, not cells in the top strip: the collection,
+  which lists [archived studies](#archiving) by date among the ones on this machine,
   the catalogue of what the source tree declares, and `.atelier/proof/` when it holds
   anything. Each is a screen with an address of its own.
 - Viewport presets (390 / 768 / 1280 / full) and zoom. Both go inert for a widget, which
@@ -221,10 +230,32 @@ half of what was decided.
 
 A settled round sits outside the numbering, so a bare `?p=<slug>` still opens the round
 holding the argument. It is derived from the design and its saved values, and it is
-committed: it records what was chosen when the choosing happened. It is still a design —
+kept with the study: it records what was chosen when the choosing happened. It is still a design —
 the data is invented and the structure argues rather than being built to be maintained —
 so what carries into production is the layout, the values and the reasoning, never the
 file.
+
+## Archiving
+
+A repository can keep its studies in a private Cloudflare R2 bucket, where they outlive the
+checkout they were made in. Name one in `.atelier/atelier.config.json` and commit the file:
+
+```json
+{ "archive": { "bucket": "acme-designs" } }
+```
+
+From then on `atelier pick` also stores the whole study as a dated record, and `atelier
+archive <study>` stores one that settled nothing. A record is never changed; archiving again
+adds another. `atelier history` lists and reads records and `atelier restore` brings a study
+back, from any checkout with the config file. The gallery's library shows the same records,
+and opens and restores them. Records are filed under the owner and name of the `origin`
+remote, so a repository sees only its own, and one without that remote cannot archive.
+
+Everyone uses their own `wrangler login`, so there is no key to share and atelier stores no
+credential; each person needs to be a member of the Cloudflare account. A login with several
+accounts needs the right one's ID beside the bucket, as `"account"`. The bucket is created
+private if it does not exist. Archiving refuses a bucket anyone can read, and `--r2`
+publishing refuses the archive's.
 
 ## Escape hatch
 
@@ -244,6 +275,7 @@ bin/atelier.ts        entry point
 src/cli/              one file per command, plus the dispatcher
 src/lib/              paths and ids, argv, the values wire format — no I/O policy
 src/vite/             config, the dev server, and the plugin that bridges to .atelier
+src/archive/          what an archived record is, and storing, finding and restoring one
 src/built/            `dev --built`: the shared build, each round's build, the rebuild queue
 app/                  the viewer (chrome is plain CSS; designs get Tailwind)
 templates/            atelier.ts, the seeded design, skill/ (SKILL.md + references)

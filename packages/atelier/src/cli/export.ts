@@ -26,15 +26,13 @@ import { makePassword, seal } from './seal.ts'
 /**
  * A round as one HTML file that runs anywhere.
  *
- * A round is committed, so anyone with the repo can already run it. This is for
+ * Anyone at a checkout holding the round can already run it. This is for
  * everyone else: a reviewer reading a pull request in a browser, someone who has
  * never installed Node, a client who is never getting a checkout. What they would
  * otherwise get is screenshots, which is the thing this exists to beat.
  *
- * It used to answer a sharper problem — `.atelier/` was gitignored, so a round
- * reached nobody at all — and the fix for that was to stop ignoring it rather
- * than to keep building a way out. What remains is the part committing could
- * never solve, which is everyone without the repo.
+ * It is not how a team keeps a round for itself. That is `atelier archive`, and
+ * this is the part an archive cannot solve: everyone without the repo.
  *
  * **It emits the gallery, not a report about the gallery.** The obvious build is a
  * page of screenshots with the claims typed underneath, and it is worse in every
@@ -95,6 +93,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   // discovering the login expired at the end of it is a minute spent to be told
   // something that was knowable at the start.
   const target = targetFrom((flag) => flags[flag] === true)
+  const bucket = target === null ? null : bucketFrom(asString(flags['bucket']), cwd, dir)
   if (target !== null) {
     const why = await target.blocked()
     if (why !== null) throw new Error(`cannot publish to ${target.flag}: ${why}`)
@@ -131,8 +130,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
 
   let built: string
   if (design === null) {
-    const { chrome, frame } = await bundleGallery(dir, round, captured)
-    built = stitch(chrome, frame, tweakable, settled(round), recorded(round))
+    built = await roundPage(dir, round, captured, tweakable)
   } else {
     built = alone(
       await bundleDesign(dir, round, design, captured),
@@ -140,13 +138,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
       savedValues(round, design.name),
     )
   }
-  // The last word on the capture pass, over the file itself: a reference into the
-  // dev server's forward is a request the file cannot make once it has left this
-  // machine, and every one of them was meant to have been embedded by now.
-  const left = new RegExp(`${REMOTE_ASSETS}/[^"'\\s)<>]*`).exec(built)
-  if (left !== null) {
-    throw new Error(`the built file still names the host through the dev server — ${left[0]}`)
-  }
+  refuseHostLinks(built)
   const html = password === null ? built : await seal(built, password)
 
   fs.mkdirSync(path.dirname(out), { recursive: true })
@@ -159,10 +151,9 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   sayMode(design, tweakable, password)
 
   let url: string | null = null
-  if (target !== null) {
+  if (target !== null && bucket !== null) {
     const repo = repoName(cwd)
     const key = keyFor(repo, study, round, design?.name)
-    const bucket = bucketFrom(asString(flags['bucket']), cwd, dir)
     console.log(`\n  publishing to ${target.flag} — ${bucket}/${key}`)
     url = await target.send({
       file: out,
@@ -194,6 +185,29 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
     url,
     fixed: captured?.remote.map((v) => v.name) ?? [],
   })
+}
+
+/** A round's gallery as one page, holding what `captureRemote` fetched for it. */
+export async function roundPage(
+  dir: string,
+  round: Round,
+  captured: Capture | null,
+  tweakable: boolean,
+): Promise<string> {
+  const { chrome, frame } = await bundleGallery(dir, round, captured)
+  return stitch(chrome, frame, tweakable, settled(round), recorded(round))
+}
+
+/**
+ * The last word on the capture pass, over the file itself: a reference into the dev server's
+ * forward is a request the file cannot make once it has left this machine, and every one of
+ * them was meant to have been embedded by now.
+ */
+export function refuseHostLinks(built: string): void {
+  const left = new RegExp(`${REMOTE_ASSETS}/[^"'\\s)<>]*`).exec(built)
+  if (left !== null) {
+    throw new Error(`the built file still names the host through the dev server — ${left[0]}`)
+  }
 }
 
 /** What kind of file it is, and the one thing that is held nowhere else. */
@@ -250,7 +264,7 @@ function passwordFrom(flag: FlagValue | FlagValue[] | undefined): string | null 
  * whichever directory the command happened to be run from. Send it somewhere
  * deliberate with `--out` when it is going to a person rather than a pull request.
  *
- * **`.exports/` is ignored even though `.atelier/` is committed**, and it is the
+ * **`.exports/` is ignored even where studies are committed**, and it is the
  * clearest case for that split: an export is a build of a round, rebuilt whenever
  * anyone asks, at three-quarters of a megabyte a time. A *sealed* one is worth
  * naming separately, because committing it looks clever and is not — the kit's `seal.ts`

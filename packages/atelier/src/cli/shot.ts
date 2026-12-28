@@ -550,7 +550,7 @@ async function tileSheet(
  * to take. A layer that only exists on one screen is not a layer, and the review
  * loop is the screen an agent actually sees.
  */
-async function captureSpecimens(
+export async function captureSpecimens(
   browser: Browser,
   base: Omit<CaptureOptions, 'out'>,
   names: string[],
@@ -826,6 +826,9 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
           `      atelier shot ${example} --${target.flag}`,
       )
     }
+  }
+  const bucket = target === null ? null : bucketFrom(asString(flags['bucket']), cwd, dir)
+  if (target !== null) {
     const why = await target.blocked()
     if (why !== null) throw new Error(`cannot publish to ${target.flag}: ${why}`)
   }
@@ -948,8 +951,7 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
    */
   const subject = subjects[0]
   const written = results[0]?.out ?? null
-  if (target !== null && subject !== undefined && written !== null) {
-    const bucket = bucketFrom(asString(flags['bucket']), cwd, dir)
+  if (target !== null && bucket !== null && subject !== undefined && written !== null) {
     await publish({ target, subject, file: written, bucket, cwd })
   }
 

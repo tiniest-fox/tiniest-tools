@@ -32,7 +32,7 @@ import {
 import { savedValues } from '../lib/saved.ts'
 import { keyFor, repoName } from '../publish/naming.ts'
 import { r2 } from '@tiniestfox/kit/publish/r2'
-import { knownBucket } from '../publish/remember.ts'
+import { archiveClash, knownBucket } from '../publish/remember.ts'
 import { readBody, refuseForeign, sendJson } from './http.ts'
 import type { RunExport } from './plugin.ts'
 
@@ -172,6 +172,7 @@ async function publishRoute(dir: string, req: IncomingMessage, res: ServerRespon
     let blocked: string | null = null
     try {
       bucket = knownBucket(root, dir)
+      if (bucket !== null) blocked = archiveClash(dir, bucket)
     } catch (err) {
       blocked = messageOf(err)
     }

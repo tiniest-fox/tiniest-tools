@@ -6,6 +6,7 @@ import { exporter } from '../lib/exporter.ts'
 import { readUserConfig, type HostAddress } from '../lib/hostConfig.ts'
 import type { HostStatus } from '../lib/hostServer.ts'
 import { galleries } from './galleries.ts'
+import { openInBrowser } from './open.ts'
 import { launch } from './manifest.ts'
 import { discover, requireAtelierDir } from '../lib/paths.ts'
 import { portFor } from '../lib/port.ts'
@@ -201,10 +202,7 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   }
 
   if (flags['open'] === true) {
-    const { spawn } = await import('node:child_process')
-    const opener =
-      process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open'
-    spawn(opener, [url], { detached: true, stdio: 'ignore' }).unref()
+    openInBrowser(url)
   }
 
   // The signal handlers cannot be async themselves — Node ignores what they

@@ -50,9 +50,9 @@ the last round somebody worked in, so a bare `?p=<slug>` still opens the round h
 argument rather than the derivative of it. `final` is reached by naming it. The cost is
 the one `vN` already carries: a design may not be called `final`.
 
-**It is derived and it is committed.** Derived because it is regenerated from a design and
+**It is derived and it is kept.** Derived because it is regenerated from a design and
 its saved values, and nothing in it is authored — the round it came from is the record.
-Committed because it says *this is what was chosen when the choosing happened*, which is a
+Kept with the study, in the archive or in git, because it says *this is what was chosen when the choosing happened*, which is a
 fact about that day rather than a claim about today's source tree. It does not go stale so
 much as stay true about a moment; what makes it wrong is the decision moving and the round
 staying, which is why `templates/skill/` requires a pick to be updated or removed when
@@ -224,10 +224,11 @@ screen and answer different questions about them.
 
 | | in the code | address | |
 |---|---|---|---|
-| **collection** | `index` | a bare URL | every study there is. Where the tool starts and returns to |
+| **collection** | `index` | a bare URL | every study there is, on this machine or in the archive. Where the tool starts and returns to |
 | **grid** | `grid` | `?p=<round>` | the round's designs — name, claim, argument, thumbnail. The *reading* surface |
 | **focus · stage** | `focus` | `?d=<design>` | one page at a chosen viewport and zoom |
 | **focus · sheet** | `focus` | `?d=<design>` | a design's specimens at true size under one panel. The *examining* surface |
+| **record** | `record` | `?r=<record>` | one archived copy of a study, dated and never changed: its rounds as stored pictures, to read or restore |
 | **catalogue** | `catalogue` | `?cat=` | what the source tree declares. One parameter, three depths: empty is the index, a path is a directory, an id is an entry |
 | **proof** | `proof` | `?p=proof/v1` | the files in `.atelier/proof/`, one card each |
 

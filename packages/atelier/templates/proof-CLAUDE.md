@@ -56,8 +56,8 @@ between several of them have somewhere to live.
 ## Nothing here is kept
 
 - **Nothing here is committed**, including in a repo that deliberately commits
-  `.atelier/` because its mockups are the argument for how something ended up
-  the way it did. A proof argues nothing.
+  its studies because they are the argument for how something ended up the way
+  it did. A proof argues nothing.
 - **Delete it when you have looked.** The gallery counts what is here on the
   Proofs entry in its spine and `atelier list` names them, so a stale one stays
   visible — but nothing removes it for you, and one kept "in case" is an unowned

@@ -124,6 +124,12 @@ export function readable(text: string): string {
   return `${(message === '' ? text.trim() : message).slice(0, 200)}${where}`
 }
 
+/** Run in the page: whether the frame has painted, or reported that it cannot. */
+const READY_OR_DEAD = `
+  document.documentElement.hasAttribute('data-atelier-ready') ||
+  (window.__atelierErrors ?? []).some((line) => line.startsWith('not rendering'))
+`
+
 /**
  * Reads a design's `meta` and `controls` by loading it in the browser.
  *
@@ -146,7 +152,9 @@ export async function readManifest(
     await page.goto(`${baseUrl}/frame.html?d=${encodeURIComponent(designId)}`, {
       waitUntil: 'load',
     })
-    await page.waitForSelector('html[data-atelier-ready]', { timeout: 15_000 }).catch(() => {
+    // A design that failed to load has said so and will never be ready, so its report ends
+    // the wait too: a study of old rounds is mostly these, at fifteen seconds each.
+    await page.waitForFunction(READY_OR_DEAD, undefined, { timeout: 15_000 }).catch(() => {
       failures.push('design did not signal ready within 15s')
     })
 

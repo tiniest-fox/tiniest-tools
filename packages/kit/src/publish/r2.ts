@@ -1,59 +1,5 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import type { Target } from './target.ts'
-
-const run = promisify(execFile)
-
-/** Long enough for a bucket to be created and a file to go up; short enough to fail. */
-const PATIENCE = 120_000
-
-async function wrangler(args: string[]): Promise<{ ok: boolean; out: string }> {
-  try {
-    const { stdout, stderr } = await run('wrangler', args, { timeout: PATIENCE })
-    return { ok: true, out: `${stdout}\n${stderr}` }
-  } catch (error) {
-    return { ok: false, out: saidWhat(error) }
-  }
-}
-
-/**
- * The sentence in wrangler's output a person can act on.
- *
- * It reports failure over several lines — a banner, the API path, the reason,
- * an invitation to file a bug, where the log went — and only one of them says
- * what to do. The reason is the line after the `✘ [ERROR]` banner and before the
- * blank one, so that is what is lifted; anything unrecognised falls back to the
- * whole thing, because a long message beats a confidently wrong short one.
- */
-function gist(out: string): string {
-  const lines = out
-    // Wrangler colours its output, and the escape codes make every match miss.
-    .replace(/\[[\d;]*m/g, '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '')
-
-  const at = lines.findIndex((line) => line.includes('[ERROR]'))
-  const reason = at < 0 ? undefined : lines.slice(at + 1).find((line) => !line.startsWith('If you'))
-  return reason ?? lines.join(' ').slice(0, 300)
-}
-
-/**
- * Everything a failed child process left behind.
- *
- * Kept whole rather than reduced to a message, because wrangler says the useful
- * part on stdout and the reason on stderr, and a publish that fails is a publish
- * somebody has to act on — the sentence they need is in there somewhere.
- */
-function saidWhat(error: unknown): string {
-  const bits: string[] = []
-  if (typeof error === 'object' && error !== null) {
-    if ('stdout' in error && typeof error.stdout === 'string') bits.push(error.stdout)
-    if ('stderr' in error && typeof error.stderr === 'string') bits.push(error.stderr)
-  }
-  if (error instanceof Error) bits.push(error.message)
-  return bits.filter((bit) => bit.trim() !== '').join('\n')
-}
+import { gist, NOT_INSTALLED, NOT_LOGGED_IN, wrangler } from './wrangler.ts'
 
 /**
  * Cloudflare R2, through the CLI the account holder already has.
@@ -72,7 +18,7 @@ export const r2: Target = {
 
   async blocked() {
     const version = await wrangler(['--version'])
-    if (!version.ok) return 'wrangler is not installed — `npm i -g wrangler`, then `wrangler login`'
+    if (!version.ok) return NOT_INSTALLED
 
     // **`wrangler whoami` exits 0 when nobody is logged in.** It prints "You are
     // not authenticated" and returns success, so an exit code alone says ready
@@ -81,7 +27,7 @@ export const r2: Target = {
     // ran. Measured against wrangler 4.119.
     const who = await wrangler(['whoami'])
     if (!who.ok || /not authenticated/i.test(who.out)) {
-      return 'wrangler is installed but not logged in — run `wrangler login`'
+      return NOT_LOGGED_IN
     }
 
     // Logged in is not the same as able to publish. R2 has to be switched on for
@@ -176,22 +122,35 @@ async function waitForLive(url: string, note: (text: string) => void): Promise<v
  *
  * The address cannot be computed. R2 hands out `https://pub-<hash>.r2.dev`,
  * where the hash has nothing to do with the bucket's name — so it is read back
- * from the command that enables it, and a run that cannot find one fails here
- * rather than returning a plausible URL that serves nothing.
+ * from wrangler, and a run that cannot find one fails here rather than returning
+ * a plausible URL that serves nothing.
+ *
+ * **Public reading is only ever turned on for a bucket this run created.** One that
+ * already exists and is private is private for a reason this cannot see: it may be a
+ * private store (`private-store.ts`), another tool's or another repository's, and
+ * switching it on would publish everything in it. So it is refused, and making it public
+ * is left to a person in Cloudflare — no command is offered, since an agent would run it.
  */
 async function ensure(bucket: string): Promise<string> {
   // Creating a bucket that exists is an error, and an expected one on every run
   // after the first, so its failure is not news. Anything genuinely wrong shows
-  // up in the enable below, which has to succeed either way.
-  await wrangler(['r2', 'bucket', 'create', bucket])
+  // up in the question below, which has to be answered either way.
+  const made = await wrangler(['r2', 'bucket', 'create', bucket])
 
-  const dev = await wrangler(['r2', 'bucket', 'dev-url', 'enable', bucket])
+  const ask = made.ok ? 'enable' : 'get'
+  const dev = await wrangler(['r2', 'bucket', 'dev-url', ask, bucket])
   const url = /https:\/\/pub-[a-z0-9]+\.r2\.dev/i.exec(dev.out)?.[0]
-  if (url === undefined) {
+  if (url !== undefined) return url
+
+  if (dev.ok && /disabled/i.test(dev.out)) {
     throw new Error(
-      `could not get a public URL for "${bucket}".\n` +
-        `\`wrangler r2 bucket dev-url enable\` said:\n${dev.out.trim()}`,
+      `"${bucket}" already exists and is private, and publishing would make everything in it readable by anyone.\n` +
+        `  Publish to another bucket with --bucket <name>. If everything in this one is meant to be public,\n` +
+        `  turn on its r2.dev address in Cloudflare first.`,
     )
   }
-  return url
+  throw new Error(
+    `could not get a public URL for "${bucket}".\n` +
+      `\`wrangler r2 bucket dev-url ${ask}\` said:\n${dev.out.trim()}`,
+  )
 }

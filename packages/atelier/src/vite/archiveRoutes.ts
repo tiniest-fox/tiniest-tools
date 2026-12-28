@@ -1,0 +1,273 @@
+// # The archive, for the gallery
+//
+// What the library asks about archived studies: which there are, a design's stored picture,
+// and putting one back. The listing is the one `atelier history` prints. Nothing is asked of
+// Cloudflare until a gallery is open in a browser, or ever where no archive is named.
+
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Connect, ViteDevServer } from 'vite'
+import { messageOf } from '@tiniestfox/kit/errors'
+import { type PrivateStore, StoreError } from '@tiniestfox/kit/publish/private-store'
+import { author } from '../archive/build.ts'
+import { fingerprintOf, hashFiles } from '../archive/contents.ts'
+import { MANIFEST, type StudyRecord } from '../archive/record.ts'
+import {
+  type Listing,
+  listRecords,
+  openShelf,
+  type OpenStore,
+  readPart,
+  recordRef,
+  restoreRecord,
+  type Shelf,
+  studyRef,
+} from '../archive/shelf.ts'
+import { readUserConfig } from '../lib/hostConfig.ts'
+import { discover, hostRoot } from '../lib/paths.ts'
+import { readBody, refuseForeign, sendJson } from './http.ts'
+
+// ## The archive, kept open
+
+/** What the archive held when it was last asked, and the way back in. */
+type Seen = { shelf: Shelf; listing: Listing }
+
+/** One gallery's view of the archive. */
+type Desk = {
+  list: () => Promise<Seen>
+  /** Works on the record a ref names exactly, from the last listing or a new one. */
+  use: <T>(ref: string, work: (shelf: Shelf, record: StudyRecord) => Promise<T>) => Promise<T>
+}
+
+/** Whether logging in again could answer differently. */
+const stale = (err: unknown): boolean => err instanceof StoreError && err.reason !== 'offline'
+
+/**
+ * The archive as this server holds it between requests.
+ *
+ * The page reloads whenever a design is added, and opening the archive afresh each time runs
+ * wrangler and downloads every manifest. So the login is held, in memory only, and so is each
+ * manifest, which never changes once stored. A login that has stopped working is asked for
+ * once more before its failure is believed.
+ */
+function openDesk(dir: string, open?: OpenStore): Desk {
+  const manifests = new Map<string, Buffer>()
+  let held: (Seen & { config: string }) | null = null
+  let asking: Promise<Seen> | null = null
+
+  const ask = async (): Promise<Seen> => {
+    const config = JSON.stringify(readUserConfig(dir).archive)
+    if (held !== null && held.config === config) {
+      try {
+        held = { ...held, listing: await listRecords(held.shelf) }
+        return held
+      } catch (err) {
+        if (!stale(err)) throw err
+      }
+    }
+    held = null
+    const opened = openShelf(dir, open)
+    const shelf = { ...opened, store: remembering(opened.store, manifests) }
+    held = { config, shelf, listing: await listRecords(shelf) }
+    return held
+  }
+
+  // Shared, so two windows opening together list the bucket once.
+  const list = (): Promise<Seen> =>
+    (asking ??= ask().finally(() => {
+      asking = null
+    }))
+
+  return {
+    list,
+    async use(ref, work) {
+      const named = (seen: Seen): StudyRecord | undefined =>
+        seen.listing.records.find((record) => recordRef(record) === ref)
+      const last = held
+      const known = last === null ? undefined : named(last)
+      if (last !== null && known !== undefined) {
+        try {
+          return await work(last.shelf, known)
+        } catch (err) {
+          if (!stale(err)) throw err
+          held = null
+        }
+      }
+      const seen = await list()
+      const record = named(seen)
+      if (record === undefined) throw new Error(`${ref} is not in the archive`)
+      return work(seen.shelf, record)
+    },
+  }
+}
+
+/** A store that downloads each manifest once. */
+const remembering = (store: PrivateStore, manifests: Map<string, Buffer>): PrivateStore => ({
+  ...store,
+  async get(key) {
+    if (!key.endsWith(`/${MANIFEST}`)) return store.get(key)
+    const known = manifests.get(key)
+    if (known !== undefined) return known
+    const body = await store.get(key)
+    if (body !== null) manifests.set(key, body)
+    return body
+  },
+})
+
+// ## What the library is told
+
+/**
+ * The archive as the chrome reads it, in `app/lib/archive.ts`.
+ *
+ * Being unable to read it is an answer rather than a failed request, since the library has a
+ * line for each reason.
+ */
+async function listRoute(dir: string, desk: Desk, res: ServerResponse): Promise<void> {
+  try {
+    if (readUserConfig(dir).archive === null) {
+      sendJson(res, 200, { state: 'not-set-up' })
+      return
+    }
+    const { records, unreadable } = (await desk.list()).listing
+    const you = author(hostRoot(dir))
+    sendJson(res, 200, {
+      state: 'ready',
+      records: records.map((record) => told(record, you)),
+      unreadable: unreadable.length,
+      kept: keptHere(dir, records),
+    })
+  } catch (err) {
+    const state = err instanceof StoreError ? err.reason : 'refused'
+    sendJson(res, 200, { state, why: messageOf(err) })
+  }
+}
+
+/** One record, without the file list and saved values the library has no use for. */
+function told(record: StudyRecord, you: string): Record<string, unknown> {
+  const { study, archived, by, settled, chosen, rounds } = record
+  return {
+    ref: recordRef(record),
+    study: studyRef(record),
+    title: study.title,
+    archived,
+    by: by === you ? null : by,
+    settled,
+    chosen,
+    rounds: rounds.map(({ name, day, designs }) => ({
+      name,
+      day,
+      designs: designs.map((design) => ({
+        name: design.name,
+        title: design.title,
+        claim: design.claim,
+        why: design.why,
+        drawn: design.picture !== null,
+      })),
+    })),
+  }
+}
+
+/**
+ * The studies here that have records, and whether one of those holds the study as it is now.
+ *
+ * Any record counts, not only the newest: an older one put back is still kept.
+ */
+function keptHere(dir: string, records: StudyRecord[]): Record<string, boolean> {
+  const kept: Record<string, boolean> = {}
+  for (const study of discover(dir)) {
+    const stored = records.filter((record) => studyRef(record) === study.id)
+    if (stored.length === 0) continue
+    const now = contentsOf(study.dir)
+    kept[study.id] = stored.some(({ files }) => fingerprintOf(files) === now)
+  }
+  return kept
+}
+
+/** A study's fingerprint, or null for one that cannot be read, which no record matches. */
+function contentsOf(studyDir: string): string | null {
+  try {
+    return fingerprintOf(hashFiles(studyDir))
+  } catch {
+    return null
+  }
+}
+
+// ## A picture
+
+/**
+ * One design's stored picture: `?r=` the record's ref, `?d=` the design as `v2/ledger`.
+ *
+ * Found through the manifest, so a request can name a design and never an object. A record
+ * never changes, so the browser may keep it for good.
+ */
+async function pictureRoute(desk: Desk, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const asked = new URL(req.url ?? '', 'http://localhost').searchParams
+  const [name, design] = (asked.get('d') ?? '').split('/')
+  try {
+    const body = await desk.use(asked.get('r') ?? '', async (shelf, record) => {
+      const round = record.rounds.find((one) => one.name === name)
+      const at = round?.designs.find((one) => one.name === design)?.picture ?? null
+      if (at === null) throw new Error('that design has no picture')
+      return readPart(shelf, record, at)
+    })
+    res.statusCode = 200
+    res.setHeader('content-type', 'image/png')
+    res.setHeader('x-content-type-options', 'nosniff')
+    res.setHeader('cache-control', 'private, max-age=31536000, immutable')
+    res.end(body)
+  } catch (err) {
+    sendJson(res, 404, { ok: false, error: messageOf(err) })
+  }
+}
+
+// ## Putting one back
+
+/** Restores the record named, as `atelier restore` does. */
+async function restoreRoute(
+  dir: string,
+  desk: Desk,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    const { ref } = await readBody(req, 'restore')
+    if (typeof ref !== 'string') throw new Error('restore body needs a ref')
+    await desk.use(ref, (shelf, record) => restoreRecord(dir, shelf, record))
+    sendJson(res, 200, { ok: true })
+  } catch (err) {
+    sendJson(res, 500, { ok: false, error: messageOf(err) })
+  }
+}
+
+// ## The routes
+
+/** A route for one method, closed to every page but the gallery. */
+const on =
+  (
+    method: string,
+    answer: (req: IncomingMessage, res: ServerResponse) => Promise<void>,
+  ): Connect.NextHandleFunction =>
+  (req, res, next) => {
+    if (req.method !== method) next()
+    else if (!refuseForeign(req, res)) void answer(req, res)
+  }
+
+/**
+ * Mounts the three. Each refuses another origin, the reads included: what they answer with
+ * is private to whoever is logged in.
+ */
+export function mountArchiveRoutes(server: ViteDevServer, dir: string, open?: OpenStore): void {
+  const desk = openDesk(dir, open)
+  // The longer paths first: a mount answers for everything under it.
+  server.middlewares.use(
+    '/__atelier/archive/picture',
+    on('GET', (req, res) => pictureRoute(desk, req, res)),
+  )
+  server.middlewares.use(
+    '/__atelier/archive/restore',
+    on('POST', (req, res) => restoreRoute(dir, desk, req, res)),
+  )
+  server.middlewares.use(
+    '/__atelier/archive',
+    on('GET', (_req, res) => listRoute(dir, desk, res)),
+  )
+}

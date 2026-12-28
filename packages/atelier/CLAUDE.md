@@ -9,10 +9,23 @@ gallery chrome, `templates/` is what gets seeded into a host repo. The workspace
 package's. In this repository it is **local-only**: the root `.gitignore` excludes it,
 because the workspace is public and its studies quote work that is not, so no comment
 cites a study by path; it says what the round settled and why, in its own words. A host
-repo keeps the default `init` writes, which commits its studies and keeps out only what is
-not the record: the derived directories, the examples this package seeds, and
-`.atelier/proof/`, which holds throwaway looks at components that already exist — a look
-argues nothing.
+repo set up from new gets the same from `init`, which lets only `atelier.config.json` back
+in, since that file names the archive its studies go to. One already set up keeps its own
+rule, and may commit its studies, so nothing here can assume either. What is never
+committed is what is not the record: the derived directories, the examples this package
+seeds, and `.atelier/proof/`, which holds throwaway looks at components that already exist —
+a look argues nothing. **`prune` deletes only what is in git or the archive**
+(`src/archive/kept.ts`), and any doubt counts as not kept; that check is what makes ignoring
+studies safe, so never loosen one without the other.
+
+**An archived record is permanent**, so three things hold for any change that touches one.
+What `src/archive/record.ts` writes may gain a field and never change one, and a reader
+copes with records from before the field. A change to how a design renders is proved on the
+page and pictures `archive` stores as well as in the live gallery, because a bad one can
+never be corrected. And the archive's bucket is never public: a new way to publish gets its
+bucket from `bucketFrom` (`src/cli/bucket.ts`), which refuses the archive's, and nothing
+here stores a Cloudflare credential. `atelier history` and the gallery's library read one
+listing, `listRecords`, so neither shows a record the other does not.
 
 The vocabulary is settled and written down once, in `docs/terms.md` — **study → round
 → design → specimen**, and *widget* is a scale rather than a synonym for *specimen*. Read
@@ -49,7 +62,11 @@ is the browser's call; `test/frame-load.test.ts` counts what a crowded view cost
 and which frames it keeps as it scrolls, since that is what a browser asked for and
 nothing else can say; `test/phone.test.ts` drives the phone shell below 640px —
 which shell renders, where the drawer stops, the 44px targets, the swipe, a specimen sheet one specimen at a time — since which
-branch draws is the media query's call. Each guards its one thing, and is not a reason to believe any other
+branch draws is the media query's call; `test/ignored-studies.test.ts` reads what a class
+computes to in a study git ignores, live, built and exported, since a class Tailwind never
+generated fails nowhere else; `test/archive-gallery.test.ts` lists, opens and restores
+archived studies under `dev` and `dev --built`, since a restored study reaches the page by
+reloading it and each server decides when. Each guards its one thing, and is not a reason to believe any other
 part of the chrome is covered. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 
@@ -64,7 +81,7 @@ share. An export is still a Rollup build over the source, and never sees the bun
 chrome's side in `app/built/`): every round built ahead, for a gallery behind a slow proxy,
 while plain `dev` stays live and unchanged. It is still a Vite dev server, so every
 `/__atelier/*` route serves both; a change to a dev-server feature — save, notes, read,
-the catalogue, `RemoteComponent`'s forward, opening a worktree — is not done until it works
+the catalogue, `RemoteComponent`'s forward, opening a worktree, the archive — is not done until it works
 under `--built` too, and a frame there has no Vite socket to lean on. The chrome and frame
 are built once as the server starts, so an `app/` change under `--built` needs a restart.
 `test/built-rebuild.test.ts` boots one and holds a failed round to rebuilding once fixed.
@@ -122,8 +139,8 @@ So when using atelier here:
 - **Navigate by URL — the chrome is addressable.** A bare URL is the library, `?p=<round>`
   a round's grid, `?d=<design>` a design in focus, `full` beside it that design
   expanded to the whole window, `?s=` a specific set of knob
-  values. Both refs are loose, the same way the CLI's are — `?p=checkout` is that
-  study's newest round and `?d=ledger` is a design by name — and both are
+  values, and `?r=<record>` an archived record, named as `atelier history` names one. The refs are loose, the same way the CLI's are — `?p=checkout` is that
+  study's newest round and `?d=ledger` is a design by name — and all are
   rewritten to their full ids once the page loads, so what you copy out of the bar is
   unambiguous. That also means `?p=<slug>` is "the latest round" only at the moment you
   open it, not across a reload. Every screen has an address, so reaching one is a `goto`
