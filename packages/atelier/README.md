@@ -298,7 +298,8 @@ atelier archive --copy-from r2 --bucket acme-designs
 ```
 
 `--remote` is for refs that were not on `origin`. Records already across are skipped, and one
-that is only partly there is completed, so a copy that stopped is finished by running it again.
+that is missing its manifest or its source is completed, so a copy that stopped is finished by
+running it again. A page or picture deleted from a bucket later is not noticed.
 
 ## Escape hatch
 

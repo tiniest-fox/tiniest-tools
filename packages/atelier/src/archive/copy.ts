@@ -12,7 +12,7 @@ import { eachOf, TakenError } from './store.ts'
 /** What became of the records, each named by its ref. */
 export type Copied = {
   copied: string[]
-  /** Here already and whole, from an earlier run or because the two places share it. */
+  /** Here already, manifest and source, from an earlier run or because the two places share it. */
   skipped: string[]
   /** Not copied, and why. */
   failed: { ref: string; why: string }[]
