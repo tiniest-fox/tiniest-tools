@@ -10,14 +10,8 @@ import { git } from '@tiniestfox/kit/git'
 import { buildRecord, type Render } from '../archive/build.ts'
 import { type Copied, copyRecords, interrupted } from '../archive/copy.ts'
 import type { StudyRecord } from '../archive/record.ts'
-import {
-  openPlace,
-  openShelf,
-  recordRef,
-  remoteOf,
-  storeRecord,
-  type OpenStore,
-} from '../archive/shelf.ts'
+import { remoteOf } from '../archive/remote.ts'
+import { openPlace, openShelf, recordRef, storeRecord, type OpenStore } from '../archive/shelf.ts'
 import { addressProblem } from '../lib/gitAddress.ts'
 import {
   type ArchiveConfig,
@@ -65,7 +59,8 @@ function confirm(dir: string): void {
   if (config?.in !== 'refs') {
     throw new Error('only an archive on pushed refs ({ "in": "refs" }) needs confirming')
   }
-  const { repository } = remoteOf(hostRoot(dir), config.remote)
+  const { repository, astray } = remoteOf(hostRoot(dir), config.remote)
+  if (astray !== null) throw new Error(astray)
   say(`Studies archived here are pushed to ${repository}.`)
   say('Anyone who can read that repository can read every study archived there: every round,')
   say('its notes and its source. They are on hidden refs, which hides them from branches and')

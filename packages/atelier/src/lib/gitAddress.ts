@@ -1,7 +1,8 @@
 // # Naming a git repository by its address
 //
 // One repository has many spellings: over https, over ssh, with `.git` or without. A person
-// agrees to a repository rather than to a spelling, so each is read down to one name.
+// agrees to a repository rather than to a spelling, so spellings that can only be one
+// repository are read down to one name.
 
 import path from 'node:path'
 
@@ -21,23 +22,48 @@ const bare = (at: string): string =>
     .replace(/\.git$/, '')
     .replace(/\/+$/, '')
 
+/** Hosts that name a repository by owner and name, so every spelling of a path is one. */
+const HOSTED = new Set(['github.com', 'gitlab.com', 'bitbucket.org'])
+
 /**
  * What a remote's address points at, as `github.com/acme/shop`.
  *
- * It holds no login, so it can be printed and committed. A folder on this machine is its
- * whole path; `cwd` is what a relative one is relative to. Case is kept in the path, since
- * some hosts tell `Shop` from `shop`, and the worst of being wrong is being asked twice.
+ * It holds no password, so it can be printed and committed. A folder on this machine is its
+ * whole path; `cwd` is what a relative one is relative to. Wherever two spellings could be two
+ * repositories they get two names, case included: the worst of that is being asked twice, and
+ * the worst of the other is studies sent where nobody agreed to.
  */
 export function repositoryAt(url: string, cwd: string): string {
-  const [, scheme = '', , host = '', port, at = ''] = URL_FORM.exec(url) ?? []
-  if (scheme.toLowerCase() === 'file') return path.resolve('/', at)
-  if (scheme !== '') {
-    const odd = port !== undefined && port !== USUAL[scheme.toLowerCase()]
-    return `${host.toLowerCase()}${odd ? `:${port}` : ''}/${bare(at)}`
+  const [, scheme = '', user = '', host = '', port, at = ''] = URL_FORM.exec(url) ?? []
+  const kind = scheme.toLowerCase()
+  if (kind === 'file') return path.resolve('/', at)
+  if (kind !== '') {
+    const odd = port !== undefined && port !== USUAL[kind]
+    const server = `${host.toLowerCase()}${odd ? `:${port}` : ''}`
+    return /^(git\+)?ssh(\+git)?$/.test(kind)
+      ? overSsh(server, user, at.startsWith('~') ? at : `/${at}`)
+      : `${server}/${bare(at)}`
   }
   if (path.isAbsolute(url)) return path.resolve(url)
-  const [, , server, there = ''] = SHORT_FORM.exec(url) ?? []
-  return server === undefined ? path.resolve(cwd, url) : `${server.toLowerCase()}/${bare(there)}`
+  const [, login = '', server, there = ''] = SHORT_FORM.exec(url) ?? []
+  return server === undefined ? path.resolve(cwd, url) : overSsh(server.toLowerCase(), login, there)
+}
+
+/**
+ * A repository reached over ssh, by the path the server is asked for.
+ *
+ * On somebody's own server that is a path on its disk, absolute or from the home folder of
+ * whoever logs in: `host:/srv/shop.git` and `host:~git/srv/shop.git`. The rest is as written,
+ * since `shop` and `shop.git` can both be there.
+ */
+function overSsh(server: string, login: string, at: string): string {
+  if (HOSTED.has(server)) return `${server}/${bare(at)}`
+  const asked = at.replace(/\/+$/, '')
+  if (asked.startsWith('/')) return `${server}:${asked.replace(/^\/+/, '/')}`
+  // Only the name: an address can hold a password after it.
+  const home = `~${login.replace(/:.*$/, '')}`
+  if (!asked.startsWith('~')) return `${server}:${home}/${asked}`
+  return `${server}:${asked.replace(/^~(?=\/|$)/, home)}`
 }
 
 /**

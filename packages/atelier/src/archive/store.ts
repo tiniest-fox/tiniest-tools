@@ -19,9 +19,18 @@ export type RecordStore = {
   get: (at: string, part: string) => Promise<Buffer | null>
   /**
    * Stores a record so that nothing lists it until all of it is there. The caller has looked
-   * for one at that address already.
+   * at that address already: it is free, or holds part of this same record, which is completed.
    */
   add: (at: string, built: Built) => Promise<void>
+}
+
+/** An address that holds another record already. */
+export class TakenError extends Error {
+  override readonly name = 'TakenError'
+
+  constructor() {
+    super('that record is already in the archive, and a record is never written over')
+  }
 }
 
 /**

@@ -171,6 +171,105 @@ it('leaves out a record that has lost its source, saying so, and copies the rest
   assert.equal(refsOf(origin).length, 4)
 })
 
+/** A place to copy into, and how to take a part of a record out of it. */
+type Target = { config: unknown; reads: ArchiveConfig; lose: (kind: 'manifest' | 'source') => void }
+
+/** Deletes one of the checkout record's two refs, by what is on it. */
+const dropRef = (at: string, under: string) => (kind: 'manifest' | 'source') => {
+  const folder = `${under}${kind === 'manifest' ? 'manifests' : 'records'}/`
+  const ref = refsOf(at).find((one) => one.startsWith(folder) && one.includes('/checkout/'))
+  assert.ok(ref !== undefined)
+  execFileSync('git', ['-C', at, 'update-ref', '-d', ref])
+}
+
+/** The three places a copy can go, in the order the tests name them. */
+const targets = (dir: string, origin: string, objects: Map<string, Buffer>): Target[] => {
+  const root = path.dirname(dir)
+  return [
+    { config: { in: 'local' }, reads: { in: 'local' }, lose: dropRef(root, 'refs/atelier/local/') },
+    { config: { in: 'refs' }, reads: REFS, lose: dropRef(origin, 'refs/atelier/') },
+    {
+      config: { bucket: 'acme-archive' },
+      reads: R2,
+      lose: (kind) => {
+        const tail = kind === 'manifest' ? MANIFEST : 'source.tar.gz'
+        for (const key of objects.keys()) {
+          if (key.includes('/checkout/') && key.endsWith(tail)) objects.delete(key)
+        }
+      },
+    },
+  ]
+}
+
+for (const [i, place] of ['local refs', 'pushed refs', 'R2'].entries()) {
+  it(`completes a record that has lost a part in ${place}, moving nothing`, async () => {
+    // Filled from another remote, so that all three places are somewhere new.
+    const { objects, open } = memoryStore()
+    const { root, origin, dir, run, moveTo } = await filled({ bucket: 'old-archive' }, open)
+    const from = ['--copy-from', 'refs', '--remote', bareRemote('old')]
+    moveTo({ in: 'refs', remote: from[3] })
+    await run('--confirm')
+    await run('--copy-from', 'r2', '--bucket', 'old-archive')
+    const whole = await contents(dir, { in: 'refs', remote: from[3] ?? null, confirmed: null })
+    objects.clear()
+
+    const target = targets(dir, origin, objects)[i]
+    assert.ok(target !== undefined)
+    moveTo(target.config)
+    if (place === 'pushed refs') await run('--confirm')
+    assert.match(await run(...from), /3 copied, 0 already there/)
+    const held = () =>
+      [root, origin].map((at) => execFileSync('git', ['-C', at, 'for-each-ref']).toString())
+    const before = held()
+
+    for (const kind of ['source', 'manifest'] as const) {
+      target.lose(kind)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one loss at a time
+      assert.match(await run(...from), /1 copied, 2 already there/, kind)
+      // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+      assert.deepEqual(await contents(dir, target.reads, open), whole)
+      assert.deepEqual(held(), before)
+    }
+  })
+
+  it(`reports a different record at the same address in ${place}, and leaves it`, async () => {
+    const { objects, open } = memoryStore()
+    const { origin, dir, run, moveTo } = await filled({ bucket: 'old-archive' }, open)
+    const old = bareRemote('old')
+    moveTo({ in: 'refs', remote: old })
+    await run('--confirm')
+    await run('--copy-from', 'r2', '--bucket', 'old-archive')
+    objects.clear()
+
+    const target = targets(dir, origin, objects)[i]
+    assert.ok(target !== undefined)
+    moveTo(target.config)
+    if (place === 'pushed refs') await run('--confirm')
+    // The same record but for a space in its manifest, which is then all that is left of it.
+    const source = openPlace(dir, { in: 'refs', remote: old, confirmed: null })
+    const record = (await listRecords(source)).records.find(
+      ({ study }) => study.slug === 'checkout',
+    )
+    assert.ok(record !== undefined)
+    const to = openShelf(dir, open)
+    const at = recordPrefix(to.prefix, record)
+    const body = Buffer.from(`${JSON.stringify(record)} `)
+    const part = { at: 'source.tar.gz', body: Buffer.from('x'), type: 'application/gzip' }
+    const manifest = { at: MANIFEST, body, type: 'application/json' }
+    await to.store.add(at, { record, parts: [part], manifest })
+    target.lose('source')
+
+    await assert.rejects(
+      run('--copy-from', 'refs', '--remote', old),
+      /1 could not be copied:\n +2026-12\/checkout@\S+ — another record is already at its address/,
+    )
+    const now = openShelf(dir, open)
+    assert.deepEqual(await now.store.get(at, MANIFEST), body)
+    assert.equal(await now.store.get(at, 'source.tar.gz'), null)
+    assert.equal((await listRecords(now)).records.length, 3)
+  })
+}
+
 it('needs the old bucket named, and somewhere else to copy from', async () => {
   const { run } = await filled({ in: 'local' })
   await assert.rejects(run('--copy-from', 'r2'), /usage/)

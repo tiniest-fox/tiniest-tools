@@ -11,6 +11,7 @@ import path from 'node:path'
 import { describe, it } from 'node:test'
 import type { Render } from '../src/archive/build.ts'
 import { hashFiles } from '../src/archive/contents.ts'
+import { remoteOf } from '../src/archive/remote.ts'
 import { listRecords, openShelf, readPart, storeRecord } from '../src/archive/shelf.ts'
 import { archive } from '../src/cli/archive.ts'
 import { history } from '../src/cli/history.ts'
@@ -293,6 +294,86 @@ describe('agreeing to a remote', () => {
   })
 })
 
+describe('git’s own rewriting of addresses', () => {
+  /** Where `origin` or the named remote is, and where a rule can send it. */
+  function places(named: boolean) {
+    const [priv, pub, code] = [bareRemote(), bareRemote(), bareRemote()]
+    const config = { archive: { in: 'refs', ...(named ? { remote: priv } : {}) } }
+    const root = checkout(named ? code : priv, config)
+    const rule = (key: string) => git(root, 'config', `url.${pub}.${key}`, priv)
+    return { priv, pub, code, root, rule }
+  }
+
+  for (const named of [false, true]) {
+    const which = named ? 'a named remote' : 'origin'
+
+    it(`sends nothing when pushInsteadOf leads ${which} elsewhere, agreed to or not`, async () => {
+      const { priv, pub, code, root, rule } = places(named)
+      await confirmed(root)
+      rule('pushInsteadOf')
+      const says = (err: Error) =>
+        /nothing was sent.*would push to/.test(err.message) && err.message.includes(pub)
+      await assert.rejects(run(root, STUDY), says)
+      await assert.rejects(confirmed(root), says)
+      await assert.rejects(run(root, '--copy-from', 'local'), says)
+      writeStudy(root, STUDY, { '2026-12-01-v1/ledger.tsx': PICKABLE })
+      const said = await printed(() => pick(['checkout/ledger'], root, { render }))
+      assert.match(said, /! not archived — nothing was sent/)
+      assert.deepEqual([priv, pub, code].flatMap(refsOf), [])
+    })
+
+    it(`asks about the repository insteadOf leads ${which} to, and uses that one`, async () => {
+      const { priv, pub, code, root, rule } = places(named)
+      await confirmed(root)
+      rule('insteadOf')
+      await assert.rejects(
+        run(root, STUDY),
+        (err: Error) => /nobody has confirmed/.test(err.message) && err.message.includes(pub),
+      )
+      assert.deepEqual([priv, pub, code].flatMap(refsOf), [])
+      assert.ok((await confirmed(root)).includes(pub))
+      await run(root, STUDY)
+      assert.equal(refsOf(pub).length, 2)
+      assert.deepEqual([priv, code].flatMap(refsOf), [])
+      assert.equal((await records(root)).length, 1)
+    })
+  }
+
+  it('follows a rule on what origin was already rewritten to', async () => {
+    const { priv, pub, code, root, rule } = places(false)
+    rule('insteadOf')
+    git(root, 'config', `url.${code}.insteadOf`, pub)
+    assert.ok((await confirmed(root)).includes(code))
+    await run(root, STUDY)
+    assert.equal(refsOf(code).length, 2)
+    assert.deepEqual([priv, pub].flatMap(refsOf), [])
+  })
+
+  it('prefers the longest rule, as git does', () => {
+    const { priv, pub, code, root, rule } = places(true)
+    git(root, 'config', `url.${code}.insteadOf`, priv.slice(0, -'.git'.length))
+    rule('insteadOf')
+    const used = git(root, 'ls-remote', '--get-url', priv).trim()
+    assert.equal(used, pub)
+    assert.equal(remoteOf(root, priv).repository, used)
+  })
+
+  it('pushes over a pushurl of the same repository, and never to another one', async () => {
+    const { priv, pub, root } = places(false)
+    git(root, 'remote', 'set-url', '--push', 'origin', `file://${priv}`)
+    assert.equal(remoteOf(root, null).push, `file://${priv}`)
+    await confirmed(root)
+    await run(root, STUDY)
+    assert.equal(refsOf(priv).length, 2)
+
+    git(root, 'remote', 'set-url', '--push', 'origin', pub)
+    await new Promise((wake) => setTimeout(wake, 5))
+    await run(root, STUDY)
+    assert.equal(refsOf(priv).length, 4)
+    assert.deepEqual(refsOf(pub), [])
+  })
+})
+
 describe('pruning', () => {
   it('trusts what the remote holds now, and nothing when it cannot be asked', async () => {
     const origin = bareRemote()
@@ -331,6 +412,7 @@ describe('the address of a remote', () => {
   it('is one name however it is spelled, and never holds a login', () => {
     for (const url of [
       'git@github.com:acme/shop.git',
+      'git@github.com:/acme/shop',
       'https://github.com/acme/shop',
       'https://x-access-token:s3cret@GitHub.com/acme/shop.git/',
       'ssh://git@github.com:22/acme/shop.git',
@@ -339,6 +421,27 @@ describe('the address of a remote', () => {
     }
     assert.notEqual(repositoryAt('ssh://git@host:2222/a/b', '/'), repositoryAt('git@host:a/b', '/'))
     assert.equal(repositoryAt('../acme/shop.git', '/srv/here'), '/srv/acme/shop.git')
+  })
+
+  it('keeps ssh paths that can be different repositories apart', () => {
+    const names = [
+      'git@host:srv/a.git',
+      'git@host:/srv/a.git',
+      'ada@host:srv/a.git',
+      'git@host:srv/a',
+      'ssh://git@host:2222/srv/a.git',
+      'https://host/srv/a.git',
+    ].map((url) => repositoryAt(url, '/'))
+    assert.equal(new Set(names).size, names.length, names.join(' '))
+
+    for (const [one, other] of [
+      ['ssh://git@host/srv/a.git', 'git@host:/srv/a.git'],
+      ['ssh://git@host/~/srv/a.git', 'git@host:srv/a.git'],
+      ['ssh://ada@host/~git/srv/a.git', 'git@HOST:~/srv/a.git/'],
+    ] as const) {
+      assert.equal(repositoryAt(one, '/'), repositoryAt(other, '/'))
+    }
+    assert.ok(!repositoryAt('ssh://git:s3cret@host/~/a.git', '/').includes('s3cret'))
   })
 
   it('is refused in the config when it holds a password or a token, without repeating it', () => {

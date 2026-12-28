@@ -262,6 +262,9 @@ request or in an ordinary clone. Archiving does not touch your branch, index or 
 **Nothing is pushed to a remote until somebody runs `atelier archive --confirm`.** It says who
 will be able to read the studies and writes the repository's name into the config file, so it
 is asked once for everyone, and again if the remote changes. Reading needs no confirmation.
+The repository confirmed is the one git would really push to, after any `insteadOf` or
+`pushInsteadOf` rule in your git config; if those send a push to a different repository from
+the one records are read from, nothing is sent.
 Git uses the login it already has and never stops to ask for one. A URL holding a password or
 token is refused.
 
@@ -294,8 +297,8 @@ atelier archive --copy-from refs --remote git@github.com:acme/designs.git
 atelier archive --copy-from r2 --bucket acme-designs
 ```
 
-`--remote` is for refs that were not on `origin`. Records already across are skipped, so a copy
-that stopped is finished by running it again.
+`--remote` is for refs that were not on `origin`. Records already across are skipped, and one
+that is only partly there is completed, so a copy that stopped is finished by running it again.
 
 ## Escape hatch
 

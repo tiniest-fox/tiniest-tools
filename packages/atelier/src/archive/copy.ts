@@ -4,15 +4,15 @@
 // copies them across, each file as it stands, so the history follows the repository.
 
 import { messageOf } from '@tiniestfox/kit/errors'
-import type { Part } from './build.ts'
+import type { Built, Part } from './build.ts'
 import { MANIFEST, recordPrefix, type StudyRecord } from './record.ts'
 import { listRecords, recordRef, type Shelf } from './shelf.ts'
-import { eachOf } from './store.ts'
+import { eachOf, TakenError } from './store.ts'
 
 /** What became of the records, each named by its ref. */
 export type Copied = {
   copied: string[]
-  /** Here already, from an earlier run or because the two places share it. */
+  /** Here already and whole, from an earlier run or because the two places share it. */
   skipped: string[]
   /** Not copied, and why. */
   failed: { ref: string; why: string }[]
@@ -40,7 +40,8 @@ export async function copyRecords(
   for (const record of records.toReversed()) {
     const ref = recordRef(record)
     const at = recordPrefix(to.prefix, record)
-    if (there.has(`${at}${MANIFEST}`)) {
+    // Both, since a manifest alone lists a record that restores nothing.
+    if (there.has(`${at}${MANIFEST}`) && there.has(`${at}${record.source}`)) {
       result.skipped.push(ref)
       continue
     }
@@ -50,15 +51,34 @@ export async function copyRecords(
       result.failed.push({ ref, why: taken.why })
       continue
     }
-    // Added without the check a new record gets: an upload to a bucket that stopped partway
-    // left objects at this address, and they are these same ones.
     // oxlint-disable-next-line eslint/no-await-in-loop -- as above
-    await to.store.add(at, { record, ...taken })
+    if (!(await landed(to, at, { record, ...taken }))) {
+      result.failed.push({ ref, why: `another record is already at its address in ${to.place}` })
+      continue
+    }
     result.copied.push(ref)
     say(`copied  ${ref}`)
     for (const part of taken.lost) say(`! ${ref} had already lost ${part}`)
   }
   return result
+}
+
+/**
+ * Adds a record, or the parts of it that are missing. False when another one is there.
+ *
+ * An upload that stopped partway, or a part removed by hand, leaves some of this same record
+ * at the address. That is completed; a manifest that differs is somebody else's record.
+ */
+async function landed(to: Shelf, at: string, built: Built): Promise<boolean> {
+  const held = await to.store.get(at, MANIFEST)
+  if (held !== null && !held.equals(built.manifest.body)) return false
+  try {
+    await to.store.add(at, built)
+    return true
+  } catch (err) {
+    if (err instanceof TakenError) return false
+    throw err
+  }
 }
 
 /** Everything a record's manifest names, as stored, or why the record cannot be copied. */

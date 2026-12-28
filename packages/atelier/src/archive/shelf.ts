@@ -12,7 +12,6 @@ import {
   wranglerLogin,
   type PrivateStore,
 } from '@tiniestfox/kit/publish/private-store'
-import { repositoryAt } from '../lib/gitAddress.ts'
 import { type ArchiveConfig, type BucketConfig, CONFIG, readUserConfig } from '../lib/hostConfig.ts'
 import { DIR, hostRoot } from '../lib/paths.ts'
 import { ownerName, repoName } from '../publish/naming.ts'
@@ -28,7 +27,8 @@ import {
   type Repository,
   type StudyRecord,
 } from './record.ts'
-import { localStore, remoteStore, type Remote } from './refs.ts'
+import { localStore, remoteStore } from './refs.ts'
+import { remoteOf } from './remote.ts'
 import { bucketStore, eachOf, type RecordStore } from './store.ts'
 
 /** One place records are kept, and which of the records there are this repository's. */
@@ -100,28 +100,10 @@ export function openPlace(
     return { store, place: config.bucket, prefix, repository }
   }
   const remote = remoteOf(root, config.remote)
-  const refusal = config.confirmed === remote.repository ? null : unconfirmed(remote.repository)
+  const agreed = config.confirmed === remote.repository
+  const refusal = remote.astray ?? (agreed ? null : unconfirmed(remote.repository))
   const place = `refs on ${remote.repository}`
   return { store: remoteStore(root, remote, refusal), place, prefix, repository }
-}
-
-/**
- * The remote that pushed refs go to: the one named, else the repository's own `origin`.
- *
- * `origin` can push over another address than it fetches from. That one is used only when it
- * is the same repository, since what somebody agreed to is a repository.
- */
-export function remoteOf(root: string, named: string | null): Remote {
-  if (named !== null) return { fetch: named, push: named, repository: repositoryAt(named, root) }
-  const fetch = git(root, ['remote', 'get-url', 'origin'])
-  if (fetch === null || fetch === '') {
-    throw new Error(
-      `this repository has no git remote called origin to push refs to — name one with "archive.remote" in ${DIR}/${CONFIG}`,
-    )
-  }
-  const repository = repositoryAt(fetch, root)
-  const push = git(root, ['remote', 'get-url', '--push', 'origin']) ?? fetch
-  return { fetch, push: repositoryAt(push, root) === repository ? push : fetch, repository }
 }
 
 /** What archiving to a remote nobody has agreed to is refused with. */

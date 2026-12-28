@@ -11,7 +11,7 @@ import { StoreError } from '@tiniestfox/kit/publish/private-store'
 import type { Built } from './build.ts'
 import { MANIFEST, SOURCE } from './record.ts'
 import { gist, localGit, remoteFailure, runGit, unasking } from './runGit.ts'
-import { eachOf, type RecordStore } from './store.ts'
+import { eachOf, type RecordStore, TakenError } from './store.ts'
 
 // ## Names
 //
@@ -78,7 +78,10 @@ type Side = {
   look: (under: string[]) => Promise<Ref[]>
   /** Makes sure these commits can be read here. */
   bring: (refs: Ref[]) => Promise<void>
-  /** Creates all of these refs or none, and never moves one that is there. */
+  /**
+   * Creates all of these refs or none. One already on the same commit is left as it is, and
+   * one on another refuses them all.
+   */
   create: (refs: Ref[]) => Promise<void>
 }
 
@@ -200,10 +203,6 @@ async function treeOf(cwd: string, files: Map<string, string>): Promise<string> 
   return idIn(await localGit(cwd, ['mktree', '-z'], entries.map((entry) => `${entry}\0`).join('')))
 }
 
-/** The refusal for an address that is taken, however git put it. */
-const taken = (): Error =>
-  new Error('that record is already in the archive, and a record is never written over')
-
 // ## In this clone
 
 /** The refs under these names in this clone. */
@@ -218,10 +217,19 @@ export const localStore = (cwd: string): RecordStore =>
     look: (under) => refsHere(cwd, under),
     bring: () => Promise.resolve(),
     async create(refs) {
-      const lines = refs.map(({ name, commit }) => `create ${name} ${commit}\n`).join('')
+      const held = await refsHere(
+        cwd,
+        refs.map(({ name }) => name),
+      )
+      const here = new Map(held.map(({ name, commit }) => [name, commit]))
+      // Another one here fails in `create`, which is where a race would show up too.
+      const lines = refs
+        .filter(({ name, commit }) => here.get(name) !== commit)
+        .map(({ name, commit }) => `create ${name} ${commit}\n`)
+        .join('')
       const said = await runGit(cwd, ['update-ref', '--stdin'], { input: lines })
       if (said.ok) return
-      if (/already exists/.test(said.err)) throw taken()
+      if (/already exists/.test(said.err)) throw new TakenError()
       throw new StoreError('refused', `git could not write the record — ${gist(said.err)}`)
     },
   })
@@ -281,7 +289,7 @@ export function remoteStore(cwd: string, remote: Remote, refusal: string | null)
       )
       if (said.ok) return
       const answer = said.out.toString('utf8')
-      if (/\[rejected\]/.test(answer)) throw taken()
+      if (/\[rejected\]/.test(answer)) throw new TakenError()
       // Both refs are refused together, and one of them may say only that the other was.
       const reasons = [...answer.matchAll(/\[remote rejected\] \((.+)\)/g)].map(([, why]) => why)
       const why = reasons.find((one) => one !== undefined && !/atomic/.test(one)) ?? reasons[0]
