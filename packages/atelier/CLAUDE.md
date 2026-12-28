@@ -49,7 +49,9 @@ is the browser's call; `test/frame-load.test.ts` counts what a crowded view cost
 and which frames it keeps as it scrolls, since that is what a browser asked for and
 nothing else can say; `test/phone.test.ts` drives the phone shell below 640px —
 which shell renders, where the drawer stops, the 44px targets, the swipe, a specimen sheet one specimen at a time — since which
-branch draws is the media query's call. Each guards its one thing, and is not a reason to believe any other
+branch draws is the media query's call; `test/ignored-studies.test.ts` reads what a class
+computes to in a study git ignores, live, built and exported, since a class Tailwind never
+generated fails nowhere else. Each guards its one thing, and is not a reason to believe any other
 part of the chrome is covered. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 

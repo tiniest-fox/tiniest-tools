@@ -418,3 +418,17 @@ hovers through `--pane-ground-hover`, which mixes ink into `--sunk` and deepens 
 
 **Settles when:** the hover tint is written against `--wash` rather than a fixed
 percentage, or the dark wash drops below the hover's.
+
+## A host component in a folder git ignores loses its classes
+
+Tailwind stays out of folders git ignores below the one a glob starts in. The designs are
+named file by file for that reason, and the host's source is not: `hostSources`
+(`src/vite/entryCss.ts`) still globs each alias, because an alias may point at a whole
+repository and the ignore rules are what keep its build output unread. So a design that
+imports a generated component from, say, an ignored `src/generated/` renders without the
+classes only that component uses, and nothing says so.
+
+Naming the files the round's designs actually import, off the module graph, would read the
+one without the other.
+
+**Settles when:** a repository's designs import live from a folder it ignores.
