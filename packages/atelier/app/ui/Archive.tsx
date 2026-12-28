@@ -38,7 +38,7 @@ const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n ==
 const SAYS: Record<Exclude<ArchiveState, 'ready'>, { title: string; body: string }> = {
   fetching: {
     title: 'Fetching the archive',
-    body: 'Asking Cloudflare which studies are stored.',
+    body: 'Asking which studies are stored.',
   },
   empty: {
     title: 'Nothing archived yet',
@@ -58,7 +58,7 @@ const SAYS: Record<Exclude<ArchiveState, 'ready'>, { title: string; body: string
   },
   'not-set-up': {
     title: 'This repository has no archive',
-    body: 'Studies here exist only on this machine unless git has them. To keep them, name a private bucket in .atelier/atelier.config.json.',
+    body: 'Studies here exist only on this machine unless git has them. To keep them, name an archive in .atelier/atelier.config.json.',
   },
 }
 
@@ -67,6 +67,21 @@ const COMMAND: Partial<Record<ArchiveState, string>> = {
   empty: 'atelier archive <study>',
   'logged-out': 'npx wrangler login',
 }
+
+/** The same for an archive on a git remote, whose login is git's own and has no one command. */
+const NO_GIT_LOGIN = {
+  title: 'Git couldn’t log in to the archive',
+  body: 'Studies kept only there are missing from this list. Log in to that repository with git, then try again.',
+}
+
+/** What to say of the archive as it stands, and the command that would settle it. */
+const wordsFor = (
+  state: Exclude<ArchiveState, 'ready'>,
+  onGit: boolean,
+): { title: string; body: string; command: string | undefined; reasoned: boolean } =>
+  state === 'logged-out' && onGit
+    ? { ...NO_GIT_LOGIN, command: undefined, reasoned: true }
+    : { ...SAYS[state], command: COMMAND[state], reasoned: state === 'refused' }
 
 const SHOWS: Array<[Show, string]> = [
   ['all', 'All'],
@@ -99,19 +114,21 @@ function Command({ text }: { text: string }) {
 /** Why the archive has nothing to show, and what would settle it. */
 function Standing({
   state,
+  onGit,
   why,
   onRetry,
 }: {
   state: Exclude<ArchiveState, 'ready'>
+  onGit: boolean
   why: string
   onRetry: () => void
 }) {
-  const command = COMMAND[state]
+  const { title, body, command, reasoned } = wordsFor(state, onGit)
   return (
     <>
       <span className="at-kept-line__say">
-        <b>{SAYS[state].title}.</b> {SAYS[state].body}
-        {state === 'refused' && ` The reason: ${why}`}
+        <b>{title}.</b> {body}
+        {reasoned && ` The reason: ${why}`}
       </span>
       {command !== undefined && <Command text={command} />}
       {(state === 'offline' || state === 'logged-out' || state === 'refused') && (
@@ -170,7 +187,7 @@ export function WithArchive({
           </span>
         </>
       ) : (
-        <Standing state={state} why={why} onRetry={onRetry} />
+        <Standing state={state} onGit={archive.onGit} why={why} onRetry={onRetry} />
       )}
     </div>
   )
@@ -531,12 +548,10 @@ export function NoRecord({
       </Notice>
     )
   }
-  const command = state === 'logged-out' ? COMMAND[state] : undefined
+  const { title, body, command } = wordsFor(state, archive.onGit)
   return (
-    <Notice title={SAYS[state].title}>
-      <p>
-        {waiting || state === 'not-set-up' ? SAYS[state].body : why || `${name} can’t be shown.`}
-      </p>
+    <Notice title={title}>
+      <p>{waiting || state === 'not-set-up' ? body : why || `${name} can’t be shown.`}</p>
       {command !== undefined && <Command text={command} />}
       {!waiting && state !== 'not-set-up' && (
         <button type="button" className="at-btn" onClick={onRetry}>

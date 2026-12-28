@@ -237,25 +237,76 @@ file.
 
 ## Archiving
 
-A repository can keep its studies in a private Cloudflare R2 bucket, where they outlive the
-checkout they were made in. Name one in `.atelier/atelier.config.json` and commit the file:
+A repository can keep its studies in an archive, where they outlive the checkout they were
+made in. It has none until it names one in `.atelier/atelier.config.json`, which is committed:
 
-```json
-{ "archive": { "bucket": "acme-designs" } }
-```
+| `"archive"` | where records go | who can read them | what they outlive |
+|---|---|---|---|
+| `{ "in": "local" }` | hidden git refs in this clone, shared by its worktrees | whoever has this clone's folder; a new clone does not get them | the worktree, not the clone |
+| `{ "in": "refs" }` | the same kind of refs, pushed to `origin`, or to another repository named by its URL as `"remote"` | whoever can read that repository | every clone, not the repository they are on |
+| `{ "bucket": "acme-designs" }` | a private Cloudflare R2 bucket | members of the Cloudflare account | every clone and the git host, not the bucket |
+
+Pick `local` when one person on one machine needs them, pushed refs when everyone who can read
+the repository may see every study, and a bucket when fewer people should. A public project can
+also push to a private repository, by naming it as `"remote"`.
 
 From then on `atelier pick` also stores the whole study as a dated record, and `atelier
 archive <study>` stores one that settled nothing. A record is never changed; archiving again
 adds another. `atelier history` lists and reads records and `atelier restore` brings a study
-back, from any checkout with the config file. The gallery's library shows the same records,
-and opens and restores them. Records are filed under the owner and name of the `origin`
-remote, so a repository sees only its own, and one without that remote cannot archive.
+back, from any checkout with the config file that can read the archive. The gallery's library
+shows the same records, and opens and restores them. On a remote or in a bucket, records are filed under the owner and
+name of the `origin` remote, so a repository sees only its own, and one without that remote
+cannot archive there. Once `origin` has another owner or name, records under the old one are no
+longer found, by `--copy-from` either.
+
+### On git refs
+
+A record is a commit of its own on a ref under `refs/atelier/`: never on a branch, in a pull
+request or in an ordinary clone. Archiving does not touch your branch, index or files.
+
+**Nothing is pushed to a remote until somebody runs `atelier archive --confirm`.** It says who
+will be able to read the studies and writes the repository's name into the config file. Commit
+that and it is asked once for everyone, and again if the remote changes. Reading needs no
+confirmation.
+The repository confirmed is the one git would really push to, after any `insteadOf` or
+`pushInsteadOf` rule in your git config; if those send a push to a different repository from
+the one records are read from, nothing is sent. One setting is not seen: a `pushurl` under a
+`[remote]` section whose name is the full URL.
+Git uses the login it already has and never stops to ask for one. A URL holding a password or
+token is refused.
+
+What hidden refs do not do:
+
+- **Hidden is not private.** Anyone who can read the repository can fetch them, so on a public
+  one the studies are public.
+- Deleting the clone deletes its local records.
+- `git push --mirror` makes the remote match the clone. It pushes local records and any fetched
+  from another remote, and deletes the records archived on that remote.
+- `git log --all` shows these commits.
+- A record deleted from GitHub by hand may still be served to anyone who has its commit ID.
+
+### In an R2 bucket
 
 Everyone uses their own `wrangler login`, so there is no key to share and atelier stores no
 credential; each person needs to be a member of the Cloudflare account. A login with several
 accounts needs the right one's ID beside the bucket, as `"account"`. The bucket is created
 private if it does not exist. Archiving refuses a bucket anyone can read, and `--r2`
 publishing refuses the archive's.
+
+### Changing place
+
+Only the place named now is read, by `prune` too, and old records stay where they were. Change
+the config, confirm it if the new place is a remote, then copy them across:
+
+```sh
+atelier archive --copy-from local
+atelier archive --copy-from refs --remote git@github.com:acme/designs.git
+atelier archive --copy-from r2 --bucket acme-designs
+```
+
+`--remote` is for refs that were not on `origin`. Records already across are skipped, and one
+that is missing its manifest or its source is completed, so a copy that stopped is finished by
+running it again. A page or picture deleted from a bucket later is not noticed.
 
 ## Escape hatch
 
@@ -275,7 +326,7 @@ bin/atelier.ts        entry point
 src/cli/              one file per command, plus the dispatcher
 src/lib/              paths and ids, argv, the values wire format — no I/O policy
 src/vite/             config, the dev server, and the plugin that bridges to .atelier
-src/archive/          what an archived record is, and storing, finding and restoring one
+src/archive/          what an archived record is, the places one is kept, and finding, restoring and copying one
 src/built/            `dev --built`: the shared build, each round's build, the rebuild queue
 app/                  the viewer (chrome is plain CSS; designs get Tailwind)
 templates/            atelier.ts, the seeded design, skill/ (SKILL.md + references)

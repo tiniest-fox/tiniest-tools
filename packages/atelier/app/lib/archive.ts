@@ -59,6 +59,8 @@ export type ArchiveState =
 /** The archive as the chrome holds it. */
 export type Archive = {
   state: ArchiveState | null
+  /** Whether it is reached through git rather than Cloudflare, which logs in another way. */
+  onGit: boolean
   /** What went wrong, in the server's words. */
   why: string
   /** Newest first. Kept through a failure, so a record being read stays on screen. */
@@ -69,7 +71,14 @@ export type Archive = {
   kept: Record<string, boolean>
 }
 
-const UNKNOWN: Archive = { state: null, why: '', records: [], unreadable: 0, kept: {} }
+const UNKNOWN: Archive = {
+  state: null,
+  onGit: false,
+  why: '',
+  records: [],
+  unreadable: 0,
+  kept: {},
+}
 
 // ## Reading the server's answer
 
@@ -133,15 +142,17 @@ export function archiveFrom(raw: unknown, before: Archive = UNKNOWN): Archive {
   const state = held['state']
   const why = textOr(held['why']) ?? ''
   if (state === 'not-set-up') return { ...UNKNOWN, state }
+  const onGit = held['place'] === 'refs' || held['place'] === 'local'
   if (state !== 'ready') {
     const known = state === 'offline' || state === 'logged-out' ? state : 'refused'
-    return { ...before, state: known, why: why || 'The gallery gave no reason.' }
+    return { ...before, state: known, onGit, why: why || 'The gallery gave no reason.' }
   }
   const records = each(held['records'], recordFrom)
   const unreadable = typeof held['unreadable'] === 'number' ? held['unreadable'] : 0
   const kept = Object.entries(isObject(held['kept']) ? held['kept'] : {})
   return {
     state: records.length > 0 ? 'ready' : unreadable > 0 ? 'refused' : 'empty',
+    onGit,
     why: records.length > 0 ? '' : unread(unreadable),
     records,
     unreadable,

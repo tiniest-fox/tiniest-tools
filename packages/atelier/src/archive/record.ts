@@ -41,7 +41,8 @@ export type RecordedRound = {
 export type StudyRecord = {
   format: number
   study: { month: string; slug: string; title: string }
-  repository: { owner: string; name: string }
+  /** What the repository was called then. The owner is null for one that had no remote. */
+  repository: { owner: string | null; name: string }
   /** The commit the checkout was at, or null outside one. */
   commit: string | null
   /** When it was archived, as an ISO time. */
@@ -62,8 +63,10 @@ export type StudyRecord = {
 
 // ## Addresses
 //
-// `<owner>/<repo>/<month>/<study>/<time>/`, so a repository's records are one prefix and two
-// people archiving the same study never write to the same place.
+// `<month>/<study>/<time>/`, under `<owner>/<repo>/` wherever several repositories share a
+// place. So a repository's records are one prefix, and two people archiving the same study
+// never write to the same address. What comes before the month is the place's to say, never
+// the manifest's: a record copied after the repository was renamed still names the old one.
 
 export const MANIFEST = 'manifest.json'
 export const SOURCE = 'source.tar.gz'
@@ -80,27 +83,24 @@ export const stampOf = (archived: string): string => archived.replace(/[:.]/g, '
 /** The repository a record belongs to, as slugs. */
 export type Repository = StudyRecord['repository']
 
-/** What every one of a repository's records starts with. */
-export const repositoryPrefix = ({ owner, name }: Repository): string => `${owner}/${name}/`
+/** What every one of a repository's records starts with, in a place it shares. */
+export const repositoryPrefix = (owner: string, name: string): string => `${owner}/${name}/`
 
 /** What every record of one study starts with. */
 export const studyPrefix = (
-  repository: Repository,
+  prefix: string,
   { month, slug }: Pick<StudyRecord['study'], 'month' | 'slug'>,
-): string => `${repositoryPrefix(repository)}${month}/${slug}/`
+): string => `${prefix}${month}/${slug}/`
 
 /** Where one record is kept, ending in a slash. */
-export function recordPrefix({
-  repository,
-  study,
-  archived,
-}: Pick<StudyRecord, 'repository' | 'study' | 'archived'>): string {
-  return `${studyPrefix(repository, study)}${stampOf(archived)}/`
-}
+export const recordPrefix = (
+  prefix: string,
+  { study, archived }: Pick<StudyRecord, 'study' | 'archived'>,
+): string => `${studyPrefix(prefix, study)}${stampOf(archived)}/`
 
 // ## Reading one back
 //
-// A manifest comes from a bucket other people write to, and `restore` turns what it says
+// A manifest comes from a place other people write to, and `restore` turns what it says
 // into paths on this disk. So each name is checked here, once, and nothing past this point
 // has to wonder about it.
 
@@ -133,7 +133,7 @@ export function parseRecord(manifest: string): StudyRecord {
       slug: matching(study, 'slug', isName),
       title: textAt(study, 'title'),
     },
-    repository: { owner: textAt(repository, 'owner'), name: textAt(repository, 'name') },
+    repository: { owner: maybe(repository, 'owner'), name: textAt(repository, 'name') },
     commit: maybe(raw, 'commit'),
     archived: matching(raw, 'archived', (held) => TIME.test(held)),
     by: textAt(raw, 'by'),

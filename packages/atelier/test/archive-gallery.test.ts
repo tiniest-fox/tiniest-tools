@@ -7,6 +7,8 @@
 
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import type { Browser, Page } from 'playwright'
@@ -16,7 +18,7 @@ import type { OpenStore } from '../src/archive/shelf.ts'
 import { archive } from '../src/cli/archive.ts'
 import { launch } from '../src/cli/manifest.ts'
 import { startServer, type Started } from '../src/vite/server.ts'
-import { hostRepo, memoryStore, printed, writeStudy } from './support.ts'
+import { bareRemote, hostRepo, memoryStore, printed, writeStudy } from './support.ts'
 
 const DESIGN = 'export default function Design() { return <main>drawn</main> }\n'
 
@@ -193,6 +195,84 @@ for (const how of ['dev', 'dev --built'] as const) {
       }
     })
   })
+}
+
+/** A git host that takes no login, and its address. */
+async function lockedHost(): Promise<{ url: string; close: () => void }> {
+  const server = http.createServer((_req, res) => {
+    res.writeHead(401, { 'www-authenticate': 'Basic realm="git"' }).end()
+  })
+  await new Promise<void>((ready) => {
+    server.listen(0, '127.0.0.1', ready)
+  })
+  const at: AddressInfo | string | null = server.address()
+  assert.ok(typeof at === 'object' && at !== null)
+  return { url: `http://127.0.0.1:${at.port}/acme/designs.git`, close: () => server.close() }
+}
+
+for (const how of ['dev', 'dev --built'] as const) {
+  for (const place of ['local', 'refs'] as const) {
+    it(`lists, opens and restores from ${place} git refs under \`atelier ${how}\``, async () => {
+      const remote = bareRemote('designs')
+      const config = place === 'local' ? { in: 'local' } : { in: 'refs', remote }
+      const root = hostRepo('archive-gallery', { archive: config })
+      fs.rmSync(path.join(root, '.atelier', '2026-01'), { recursive: true, force: true })
+      if (place === 'refs') await printed(() => archive(['--confirm'], root))
+      const away = writeStudy(root, '2026-11/checkout', { '2026-11-12-v1/ledger.tsx': DESIGN })
+      writeStudy(root, '2026-12/receipt', { '2026-12-03-v1/one.tsx': DESIGN })
+      await printed(() => archive(['checkout'], root, { render }))
+      fs.rmSync(away, { recursive: true })
+
+      const built = how === 'dev' ? null : { log: () => {} }
+      const started = await startServer({ dir: path.join(root, '.atelier'), port: 0, built })
+      const browser = await launch()
+      const locked = await lockedHost()
+      try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+        await page.goto(started.url)
+        const card = page.locator('.at-card', { hasText: 'Checkout' })
+        await card.waitFor()
+
+        if (place === 'refs') {
+          const file = path.join(root, '.atelier', 'atelier.config.json')
+          const held = fs.readFileSync(file, 'utf8')
+          for (const [at, says] of [
+            ['http://127.0.0.1:1/acme/designs.git', /Can’t reach the archive/],
+            [locked.url, /Git couldn’t log in.*could not log in to 127\.0\.0\.1/],
+            [`${remote}.gone`, /Can’t read the archive.*refused git/],
+          ] as const) {
+            fs.writeFileSync(file, JSON.stringify({ archive: { in: 'refs', remote: at } }))
+            // oxlint-disable-next-line eslint/no-await-in-loop -- one page, one state at a time
+            await page.goto(started.url)
+            // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+            await page.getByRole('button', { name: 'Try again' }).waitFor()
+            // oxlint-disable-next-line eslint/no-await-in-loop -- as above
+            const line = (await page.locator('.at-kept-line').textContent()) ?? ''
+            assert.match(line, says)
+            assert.doesNotMatch(line, /Cloudflare|wrangler/)
+          }
+          fs.writeFileSync(file, held)
+          await page.getByRole('button', { name: 'Try again' }).click()
+        }
+
+        await card.click()
+        const picture = page.locator('.at-design__preview img')
+        await picture.waitFor()
+        const src = (await picture.getAttribute('src')) ?? ''
+        const answer = await page.request.get(new URL(src, started.url).href, {
+          headers: { 'sec-fetch-site': 'same-origin' },
+        })
+        assert.deepEqual(await answer.body(), PIXEL)
+        await page.getByRole('button', { name: 'Restore' }).click()
+        await page.getByRole('button', { name: 'Open it' }).waitFor()
+        assert.ok(fs.existsSync(path.join(away, '2026-11-12-v1', 'ledger.tsx')))
+      } finally {
+        locked.close()
+        await browser.close()
+        await started.server.close()
+      }
+    })
+  }
 }
 
 it('says there is no archive below the library, having asked nobody', async () => {

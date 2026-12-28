@@ -88,7 +88,8 @@ export function knownBucket(cwd: string, dir: string): string | null {
  * terms of the archive, and before the bucket exists too.
  */
 export function archiveClash(dir: string, bucket: string): string | null {
-  if (readUserConfig(dir).archive?.bucket !== bucket) return null
+  const { archive } = readUserConfig(dir)
+  if (archive?.in !== 'r2' || archive.bucket !== bucket) return null
   return (
     `"${bucket}" is this repository's archive, and publishing would make every record in it ` +
     `readable by anyone — publish to another bucket with --bucket <name>`

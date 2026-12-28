@@ -122,8 +122,8 @@ function isShipped(dir: string, file: string): boolean {
 /**
  * This study's records whose source is still there, or null when no archive is named.
  *
- * The manifest alone proves nothing can be restored: somebody may have removed a record's
- * objects by hand in Cloudflare, and the source is the one that brings the files back.
+ * The manifest alone proves nothing can be restored: somebody may have removed the rest of a
+ * record by hand, and the source is the part that brings the files back.
  */
 async function wholeRecords(
   dir: string,
@@ -134,5 +134,7 @@ async function wholeRecords(
   const shelf = openShelf(dir, open)
   const { records, keys } = await listRecords(shelf, study)
   const present = new Set(keys)
-  return records.filter((record) => present.has(`${recordPrefix(record)}${record.source}`))
+  return records.filter((record) =>
+    present.has(`${recordPrefix(shelf.prefix, record)}${record.source}`),
+  )
 }

@@ -19,9 +19,11 @@ the viewer.
 - **A Chromium-family browser** for `check`, `read` and `shot`, which render headlessly:
   Playwright's own (`npx playwright install chromium`), else an installed Chrome or Edge,
   or the one `TINIESTFOX_BROWSER` names. `dev` serves without one.
-- **A logged-in `wrangler`**, only to publish an export or a shot to Cloudflare R2, or to use
-  a private archive there. The archive also needs the system's `tar`, a git remote called
-  `origin`, and each person to be a member of the Cloudflare account it is in.
+- **A logged-in `wrangler`**, only to publish an export or a shot to Cloudflare R2, or to keep
+  an archive in a private bucket there, whose Cloudflare account each person must be in.
+- **What an archive needs**, only where the repository names one: the system's `tar`, and a git
+  remote called `origin` unless the archive is `local`. One on git refs needs git 2.29 or newer,
+  and one on a remote needs a git login that works without being asked for.
 
 ## Installing
 
@@ -36,6 +38,12 @@ Two ways, and a repository picks one:
 `init` sets up `.atelier/` and writes the skill into `.claude/skills/`; nothing is written
 globally. In a new repository it keeps everything in `.atelier/` out of git but
 `atelier.config.json`; one already set up keeps the rule it has.
+
+`init` names no archive, so studies git ignores last only as long as their checkout. Where they
+should be kept, and so who can read them, is the person's choice: put the three places in the
+README's Archiving section to them, and write their answer in `atelier.config.json`. Pushing to
+a git remote also needs `atelier archive --confirm`, run only when they have said to, and the
+config committed after it.
 
 The launcher resolves Node through mise when it is not on PATH, so an agent's
 non-interactive shell can run it, and it names the checkout it was installed from, so
