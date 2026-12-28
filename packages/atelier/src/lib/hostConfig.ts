@@ -103,6 +103,18 @@ export function addressOf(config: RemoteConfig, port: string | null): HostAddres
   return { url, stylesheets: config.stylesheets.map((entry) => new URL(fill(entry), url).href) }
 }
 
+/** The config file's name inside `.atelier/`. */
+export const CONFIG = 'atelier.config.json'
+
+/**
+ * The private R2 bucket this repository's studies are archived to.
+ *
+ * In the committed file rather than on each machine, so a teammate, an agent and a new
+ * worktree all archive to the same place without being told. `account` is a Cloudflare
+ * account ID, needed only when a login has several.
+ */
+export type ArchiveConfig = { bucket: string; account: string | null }
+
 /** The escape hatch's answers, after the file has been read rather than trusted. */
 export type UserConfig = {
   alias: Record<string, string>
@@ -111,6 +123,16 @@ export type UserConfig = {
   catalogue: CatalogueConfig | null
   /** Absent → no design here renders on a host server, which is the default. */
   remoteComponent: RemoteConfig | null
+  /** Absent → nothing here is archived, which is the default. */
+  archive: ArchiveConfig | null
+}
+
+const NOTHING: UserConfig = {
+  alias: {},
+  css: [],
+  catalogue: null,
+  remoteComponent: null,
+  archive: null,
 }
 
 /** Every string-valued entry, and nothing else. Both fields are paths. */
@@ -123,8 +145,8 @@ function stringMap(raw: unknown): Record<string, string> {
 
 /** Optional escape hatch: `.atelier/atelier.config.json` opts into host repo internals. */
 export function readUserConfig(dir: string): UserConfig {
-  const file = path.join(dir, 'atelier.config.json')
-  if (!fs.existsSync(file)) return { alias: {}, css: [], catalogue: null, remoteComponent: null }
+  const file = path.join(dir, CONFIG)
+  if (!fs.existsSync(file)) return NOTHING
 
   let parsed: unknown
   try {
@@ -140,6 +162,7 @@ export function readUserConfig(dir: string): UserConfig {
     css: Array.isArray(css) ? css.filter((entry) => typeof entry === 'string') : [],
     catalogue: readCatalogue(parsed['catalogue'], file),
     remoteComponent: readRemote(parsed['remoteComponent'], file),
+    archive: readArchive(parsed['archive'], file),
   }
 }
 
@@ -208,6 +231,20 @@ function readRemote(raw: unknown, file: string): RemoteConfig | null {
   if (command !== undefined && typeof command !== 'string')
     throw new Error(`${file}: "remoteComponent.command" must be a shell command`)
   return { url, port: port ?? null, command: command ?? null, stylesheets }
+}
+
+/** A name R2 would refuse is refused here, in the file it was written in. */
+function readArchive(raw: unknown, file: string): ArchiveConfig | null {
+  if (raw === undefined) return null
+  if (!isObject(raw)) throw new Error(`${file}: "archive" must be an object`)
+  const { bucket, account } = raw
+  if (typeof bucket !== 'string' || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket))
+    throw new Error(
+      `${file}: "archive.bucket" must be a bucket name — 3 to 63 lowercase letters, digits and hyphens`,
+    )
+  if (account !== undefined && (typeof account !== 'string' || account === ''))
+    throw new Error(`${file}: "archive.account" must be a Cloudflare account ID`)
+  return { bucket, account: account ?? null }
 }
 
 /** How a seeded design should name `target`, and whether the config covered it. */

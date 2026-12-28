@@ -95,6 +95,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   // discovering the login expired at the end of it is a minute spent to be told
   // something that was knowable at the start.
   const target = targetFrom((flag) => flags[flag] === true)
+  const bucket = target === null ? null : bucketFrom(asString(flags['bucket']), cwd, dir)
   if (target !== null) {
     const why = await target.blocked()
     if (why !== null) throw new Error(`cannot publish to ${target.flag}: ${why}`)
@@ -131,8 +132,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
 
   let built: string
   if (design === null) {
-    const { chrome, frame } = await bundleGallery(dir, round, captured)
-    built = stitch(chrome, frame, tweakable, settled(round), recorded(round))
+    built = await roundPage(dir, round, captured, tweakable)
   } else {
     built = alone(
       await bundleDesign(dir, round, design, captured),
@@ -140,13 +140,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
       savedValues(round, design.name),
     )
   }
-  // The last word on the capture pass, over the file itself: a reference into the
-  // dev server's forward is a request the file cannot make once it has left this
-  // machine, and every one of them was meant to have been embedded by now.
-  const left = new RegExp(`${REMOTE_ASSETS}/[^"'\\s)<>]*`).exec(built)
-  if (left !== null) {
-    throw new Error(`the built file still names the host through the dev server — ${left[0]}`)
-  }
+  refuseHostLinks(built)
   const html = password === null ? built : await seal(built, password)
 
   fs.mkdirSync(path.dirname(out), { recursive: true })
@@ -159,10 +153,9 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   sayMode(design, tweakable, password)
 
   let url: string | null = null
-  if (target !== null) {
+  if (target !== null && bucket !== null) {
     const repo = repoName(cwd)
     const key = keyFor(repo, study, round, design?.name)
-    const bucket = bucketFrom(asString(flags['bucket']), cwd, dir)
     console.log(`\n  publishing to ${target.flag} — ${bucket}/${key}`)
     url = await target.send({
       file: out,
@@ -194,6 +187,29 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
     url,
     fixed: captured?.remote.map((v) => v.name) ?? [],
   })
+}
+
+/** A round's gallery as one page, holding what `captureRemote` fetched for it. */
+export async function roundPage(
+  dir: string,
+  round: Round,
+  captured: Capture | null,
+  tweakable: boolean,
+): Promise<string> {
+  const { chrome, frame } = await bundleGallery(dir, round, captured)
+  return stitch(chrome, frame, tweakable, settled(round), recorded(round))
+}
+
+/**
+ * The last word on the capture pass, over the file itself: a reference into the dev server's
+ * forward is a request the file cannot make once it has left this machine, and every one of
+ * them was meant to have been embedded by now.
+ */
+export function refuseHostLinks(built: string): void {
+  const left = new RegExp(`${REMOTE_ASSETS}/[^"'\\s)<>]*`).exec(built)
+  if (left !== null) {
+    throw new Error(`the built file still names the host through the dev server — ${left[0]}`)
+  }
 }
 
 /** What kind of file it is, and the one thing that is held nowhere else. */

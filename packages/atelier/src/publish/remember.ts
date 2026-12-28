@@ -1,9 +1,9 @@
+// # The bucket a repository publishes to
+
 import fs from 'node:fs'
 import path from 'node:path'
+import { CONFIG, readUserConfig } from '../lib/hostConfig.ts'
 import { bucketFor, ownerName } from './naming.ts'
-
-/** atelier's per-repo settings, which is where a decision like this belongs. */
-const CONFIG = 'atelier.config.json'
 
 /**
  * The bucket this repository publishes to, once anything has decided one.
@@ -78,4 +78,19 @@ export function knownBucket(cwd: string, dir: string): string | null {
   const owner = ownerName(cwd)
   if (owner !== null) return bucketFor(owner)
   return rememberedBucket(dir)
+}
+
+/**
+ * Why this bucket cannot be published to, when it is the one this repository archives to.
+ *
+ * Publishing makes a bucket readable by anyone, and the archive holds every round of every
+ * study. The kit refuses to open any private bucket that already exists; this says it in
+ * terms of the archive, and before the bucket exists too.
+ */
+export function archiveClash(dir: string, bucket: string): string | null {
+  if (readUserConfig(dir).archive?.bucket !== bucket) return null
+  return (
+    `"${bucket}" is this repository's archive, and publishing would make every record in it ` +
+    `readable by anyone — publish to another bucket with --bucket <name>`
+  )
 }

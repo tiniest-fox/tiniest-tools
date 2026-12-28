@@ -1,5 +1,5 @@
 import { inventBucket } from '../publish/naming.ts'
-import { knownBucket, rememberBucket } from '../publish/remember.ts'
+import { archiveClash, knownBucket, rememberBucket } from '../publish/remember.ts'
 
 /**
  * Which bucket a publish writes to.
@@ -18,8 +18,18 @@ import { knownBucket, rememberBucket } from '../publish/remember.ts'
  * bucket is a thing the person running the command has to be told about, and
  * `.oxlintrc.json` keeps `no-console` on outside `src/cli` precisely so that
  * nothing under `publish/` can decide on its own what is worth printing.
+ *
+ * Whichever way the name was settled, it is never the archive's: every publish passes
+ * through here, so this is where that is refused.
  */
 export function bucketFrom(flag: string | undefined, cwd: string, dir: string): string {
+  const bucket = settledBucket(flag, cwd, dir)
+  const clash = archiveClash(dir, bucket)
+  if (clash !== null) throw new Error(clash)
+  return bucket
+}
+
+function settledBucket(flag: string | undefined, cwd: string, dir: string): string {
   if (flag !== undefined && flag !== '') return flag
 
   const held = knownBucket(cwd, dir)

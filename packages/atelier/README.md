@@ -226,6 +226,26 @@ the data is invented and the structure argues rather than being built to be main
 so what carries into production is the layout, the values and the reasoning, never the
 file.
 
+## Archiving
+
+A repository can keep its studies in a private Cloudflare R2 bucket, where they outlive the
+checkout they were made in. Name one in `.atelier/atelier.config.json` and commit the file:
+
+```json
+{ "archive": { "bucket": "acme-designs" } }
+```
+
+From then on `atelier pick` also stores the whole study as a dated record, and `atelier
+archive <study>` stores one that settled nothing. A record is never changed; archiving again
+adds another. `atelier history` lists and reads records and `atelier restore` brings a study
+back, from any checkout with the config file.
+
+Everyone uses their own `wrangler login`, so there is no key to share and atelier stores no
+credential; each person needs to be a member of the Cloudflare account. A login with several
+accounts needs the right one's ID beside the bucket, as `"account"`. The bucket is created
+private if it does not exist. Archiving refuses a bucket anyone can read, and `--r2`
+publishing refuses the archive's.
+
 ## Escape hatch
 
 Designs are sandboxed from the host repo by default. To design with real production
@@ -244,6 +264,7 @@ bin/atelier.ts        entry point
 src/cli/              one file per command, plus the dispatcher
 src/lib/              paths and ids, argv, the values wire format — no I/O policy
 src/vite/             config, the dev server, and the plugin that bridges to .atelier
+src/archive/          what an archived record is, and storing, finding and restoring one
 src/built/            `dev --built`: the shared build, each round's build, the rebuild queue
 app/                  the viewer (chrome is plain CSS; designs get Tailwind)
 templates/            atelier.ts, the seeded design, skill/ (SKILL.md + references)

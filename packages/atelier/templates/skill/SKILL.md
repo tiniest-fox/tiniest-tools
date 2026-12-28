@@ -696,6 +696,23 @@ so read it before writing one and again before opening the next.
    set that declares none owns nothing, so nothing is dropped, and the handoff
    carries the losers' knobs with no way to tell.
 
+   **When `.atelier/atelier.config.json` names an `archive`, the pick also stores the
+   whole study** — every round, its notes and saved values, and a picture of each design —
+   in the team's private R2 bucket, as a dated record that is never changed. Picking again
+   adds a record. If it prints `not archived`, the pick itself is still good: fix what it
+   names and run the `atelier archive <study>` it prints.
+
+   **In such a repository, archive before you leave.** Run `atelier archive <study>` for a
+   study worth keeping that has no pick, or that changed since its last record, when you
+   finish or before you remove the worktree it is in. Without being asked: a removed
+   worktree takes its studies with it. If the config names no archive, do not add one; which
+   bucket holds a team's designs is theirs to choose.
+
+   **Before starting a study, look for an old one.** `atelier history` lists what this
+   repository has archived and `atelier history <study>` reads one as text: what was tried,
+   what was said, what was chosen. `atelier restore <study>` brings it back to continue. It
+   stops if that study is already here, and moving that one aside is the person's call.
+
    **If the round has to reach someone who is not at this checkout**, export it:
 
    ```
@@ -774,7 +791,9 @@ so read it before writing one and again before opening the next.
    key instead; expiry still works per repository, since lifecycle rules are scoped by
    key prefix. `--bucket <name>` overrides it, which is the answer when a name is
    already taken, when there is no remote to name one after, or when a team keeps its
-   exports somewhere already decided.
+   exports somewhere already decided. It is never the archive's bucket: publishing makes a
+   bucket readable by anyone, so `--r2` refuses that one, and any other bucket that exists
+   and is private.
 
    **`atelier shot <ref> --r2` publishes a picture** to the same bucket, at
    `<repo>/<study>-<round>-<design>.png`, so it sits beside the round's own export and
@@ -1223,6 +1242,10 @@ atelier export [ref] --password            the same, sealed behind a password
 atelier note [ref] "<text>"                write down what was decided
 atelier catalogue list                     every component the repo declares, and the knobs
                                            its props types imply — see references/catalogue.md
+atelier archive <study>                    store the whole study in the private archive
+atelier history [study[/round][@date]]     what is archived, or one record as text
+atelier history <study>[/round] --open     fetch a record's page and open it
+atelier restore <study>[@date]             bring an archived study back — never over one here
 atelier list                               what exists
 atelier prune                              what .atelier/ costs, split by what regenerates
 atelier prune --derived                    the shots, exports and cache — all of it comes back

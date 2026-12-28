@@ -35,6 +35,7 @@
     "./flow/wrap": "./src/flow/wrap.ts",
     "./seal": "./src/seal.ts",
     "./publish/naming": "./src/publish/naming.ts",
+    "./publish/private-store": "./src/publish/private-store.ts",
     "./publish/r2": "./src/publish/r2.ts",
     "./publish/target": "./src/publish/target.ts",
     "./publish/targets": "./src/publish/targets.ts",

@@ -48,6 +48,10 @@ type Emitted = { html: string; assets: Map<string, Rollup.OutputAsset | Rollup.O
 /** One entry, built alone so its chunk graph collapses to a single script. */
 async function buildEntry(base: InlineConfig, entry: string): Promise<Emitted> {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atelier-export-'))
+  // A dev server booted earlier in this process — `pick` rendering, an export capturing —
+  // leaves this at `development`, and a build that finds it set bundles development React.
+  const env = process.env['NODE_ENV']
+  delete process.env['NODE_ENV']
 
   try {
     const result = await build({
@@ -81,6 +85,8 @@ async function buildEntry(base: InlineConfig, entry: string): Promise<Emitted> {
     if (html === '') throw new Error(`${entry} produced no HTML`)
     return { html, assets }
   } finally {
+    if (env === undefined) delete process.env['NODE_ENV']
+    else process.env['NODE_ENV'] = env
     fs.rmSync(outDir, { recursive: true, force: true })
   }
 }

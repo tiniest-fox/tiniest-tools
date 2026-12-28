@@ -103,16 +103,18 @@ export async function startServer({
   // the last thing it does. Nothing here restarts a server — there is no config
   // file for Vite to watch — so the first close is the only one.
   server.httpServer?.once('close', () => host.stop())
-  /*
-   * The event streams first: an open one holds the socket's `close` until the browser
-   * hangs up, and every built page holds one.
-   */
-  if (gallery !== null) {
-    const close = server.close.bind(server)
-    server.close = async () => {
-      gallery.close()
-      await close()
-    }
+  const close = server.close.bind(server)
+  server.close = async () => {
+    /*
+     * Adding a file to a closed watcher opens it again, and a request still being answered
+     * as the server goes down does exactly that — a design whose import is missing is the
+     * usual one. The watcher then outlives the server and the command never exits.
+     */
+    server.watcher.add = () => server.watcher
+    // The event streams first: an open one holds the socket's `close` until the browser
+    // hangs up, and every built page holds one.
+    gallery?.close()
+    await close()
   }
 
   const address = server.httpServer?.address()

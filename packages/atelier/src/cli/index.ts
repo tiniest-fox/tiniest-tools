@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { Command, Tool } from '@tiniestfox/kit/cli'
 import { report } from '../lib/exporter.ts'
 import { findAtelierDir } from '../lib/paths.ts'
+import { archive } from './archive.ts'
 import { adopt } from './adopt.ts'
 import { inject } from './inject.ts'
 import { brief } from './brief.ts'
@@ -10,6 +11,7 @@ import { catalogue } from './catalogue.ts'
 import { check } from './check.ts'
 import { dev } from './dev.ts'
 import { exportRound } from './export.ts'
+import { history } from './history.ts'
 import { ensureInit, init } from './init.ts'
 import { list } from './list.ts'
 import { newStudy } from './new.ts'
@@ -18,6 +20,7 @@ import { pick } from './pick.ts'
 import { proof } from './proof.ts'
 import { prune } from './prune.ts'
 import { read } from './read.ts'
+import { restore } from './restore.ts'
 import { shot } from './shot.ts'
 
 const COMMANDS: Record<string, Command> = {
@@ -173,14 +176,48 @@ const COMMANDS: Record<string, Command> = {
     ],
   },
   pick: {
-    run: pick,
+    run: (argv, cwd) => pick(argv, cwd),
     forms: [
       {
         usage: 'pick <design> [--add] [--set k=v]',
         says: [
           'write the settled design into a round of its own, knobs replaced by the chosen values',
           '— swaps what is there; --add keeps it',
+          '— archives the whole study too, when the repository names an archive',
         ],
+      },
+    ],
+  },
+  archive: {
+    run: (argv, cwd) => archive(argv, cwd),
+    forms: [
+      {
+        usage: 'archive <study>',
+        says: [
+          'store the whole study in the private archive, as a dated record that is never changed',
+          '— name the bucket with "archive" in .atelier/atelier.config.json',
+        ],
+      },
+    ],
+  },
+  history: {
+    run: (argv, cwd) => history(argv, cwd),
+    forms: [
+      {
+        usage: 'history [study[/round][@date]] [--open] [--json]',
+        says: [
+          'what is archived, or one record as text',
+          '— the newest unless @date says which; --open fetches its page',
+        ],
+      },
+    ],
+  },
+  restore: {
+    run: (argv, cwd) => restore(argv, cwd),
+    forms: [
+      {
+        usage: 'restore <study>[@date]',
+        says: ['bring an archived study back', '— stops if that study is already here'],
       },
     ],
   },
