@@ -54,8 +54,8 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | findings | what a stage learned, a line each, in its `stage.yaml`, rewritten like a verdict whenever its kept take changes; also a card kind for a take's own |
 | unknowns | what a stage has not settled, a line each, in its `stage.yaml` beside its findings, drawn under them on Results |
 | archive | where this repository keeps experiments for longer than a worktree: refs in this clone, refs on a git remote, or a bucket. Named in `.experiments/stillroom.config.json` |
-| record | one experiment as it stood when it was archived, dated and never changed. It holds the words, code, inputs, tables, and every run's details and logs, but no hidden file, response cache or `__pycache__` |
-| left out | a file a record goes without, because someone chose to keep it here. The page says so wherever it would have drawn it |
+| record | one experiment as it stood when it was archived, dated and never changed. It holds the words, code, inputs, tables, and every run's details and logs, but no hidden file, response cache or `__pycache__`. It also says who archived it and when, the repository and commit, how far each stage had got, and the name and size of each file left out |
+| left out | a file a record goes without, because someone chose to keep it here, or because it holds the same bytes as one they chose. The page says so wherever it would have drawn it |
 | as-of | what a piece of your text was written against, `static/take-2 run 2`, copied from `stillroom check`. Text a later run or a change of kept take overtook is marked outdated on the page until you confirm or rewrite it |
 
 ## The folder
@@ -802,10 +802,15 @@ keeps them, for you in a later session and for anyone who can read the place it 
 
 `limitMB` is the most one record may hold before compression, 100 by default. Where there is no
 config, ask the person where experiments should go before you write one, saying who could read
-each place.
+each place. Records in this clone are lost with it, so say so in a sandbox or a clone that will
+be thrown away. Only the place named now is read: after a change, older records stay in the old
+one, and stillroom does not copy them across.
 
 - **Look in `stillroom history` before you start an experiment.** One on the same question may
-  be there from a worktree that is gone. Read it with `stillroom open`, or restore it and go on.
+  be there from a worktree that is gone. `stillroom history <experiment>` tells its stages and
+  files. To read it all or go on with it, restore it; to show the person, have them run
+  `stillroom open` and pick it from the index. A restored experiment has no response cache, so a
+  `call` step that runs again sends its requests again.
 - **Archive when results are written or change, when you stop work on the experiment, and before
   its worktree is removed.** Each time stores another record, so skip it when nothing changed
   since the last.
@@ -814,15 +819,23 @@ each place.
   go and who could read it, then stops: show the person all of it, including that each record
   carries their git name, the checkout's commit ID, and the names and sizes of left-out files.
   Tell them what is sent is hard to take back, and give them the command to run. They are asked
-  again when the experiment is renamed, the destination changes, or a left-out file is put back.
+  again when the experiment is renamed, the destination changes or a left-out file is put back, and
+  for a copy restored from the archive.
 - **When a record is too large, `archive` names the largest files.** Ask the person which to
-  leave out, then pass each with `--leave-out`; later records leave it out too, and so is any
-  copy with the same bytes, whether `take` made it or you renamed the file. A copy you make
-  or rename by hand and then edit, before the next `take`, `run` or `archive`, is a new file and
-  would be sent, and so would anything a run's own code writes from one: leave it out as well.
-  When `archive` refuses because a file it needs holds the same, take the data out of that file; `--put-back`
-  lets the contents go, so ask the person first. The words that
-  make the page, such as `take.yaml`, always go.
+  leave out, then pass each with `--leave-out`. Do the same for a file they want kept here for
+  what it holds. It counts for this record and every later one, never for one already stored.
+  The words that make the page, such as `take.yaml`, a take's code and a run's details always go.
+- **A left-out file is followed by its path and by its bytes.** Whatever is at that path later
+  stays here, and so does any file with the same bytes, such as the copy `take` makes or one you
+  renamed. Each `take`, `run` and `archive` notes such a file by its own path, and from then on
+  it stays here even once edited.
+- **Leave out by name what that does not follow**: a copy or a renamed file you edit before the
+  next `take`, `run` or `archive`, and anything a run's own code writes from a left-out file. Each
+  is a new file and would be sent. A restored copy knows the left-out paths but not their bytes, so
+  data you bring back there under another name is new too.
+- **When `archive` refuses because a file it needs holds left-out bytes, take the data out of that
+  file.** Any other edit stops the match, and the data would be sent. `--put-back` lets the
+  contents go, from every file holding them, so ask the person first.
 - **An experiment keeps its name.** Two records of one name are one experiment at two times, so
   a different question gets a different name.
 

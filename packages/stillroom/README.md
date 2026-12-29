@@ -30,9 +30,24 @@ asks for it.
 
 An experiment outlives its worktree in an archive: hidden git refs in the clone or on a remote,
 or a private bucket, named in `.experiments/stillroom.config.json`. `stillroom archive` stores a
-dated record, `stillroom history` lists them, and `stillroom restore` brings one back; the index
-opens a past one in any clone that can read the archive. Nothing goes to a remote or a bucket
-until a person has agreed to that experiment going there.
+dated record that never changes, `stillroom history` lists them, and `stillroom restore` brings
+one back; the index opens a past one, read-only, in any clone that can read the archive. The agent
+archives when results are written or change, when it stops work, and before a worktree is removed.
+
+Refs in the clone go nowhere else and are lost with it, though `git push --mirror` would push them.
+Refs on a remote can be read by everyone who can read that repository, so on a public one the data
+is public. A bucket can be read by whoever has access to its Cloudflare account. Nothing goes to
+a remote or a bucket until a person has run `stillroom archive <name> --confirm`, agreeing to that
+experiment going there. After a change of place, older records stay in the old one and are no longer
+listed.
+
+A record holds the experiment's words, code, inputs, tables and run logs. It also says who archived
+it, by git name, and when, the repository and commit, and how far each stage had got. Hidden files,
+the response cache and `__pycache__` are never in one. A person can have other files left out: a
+record then carries their names and sizes, and what is in them stays here. That holds for the path
+and for any file with the same bytes, so a copy or a renamed file stays here too, and goes on
+doing so once a `take`, `run` or `archive` has seen it. It does not reach a copy edited before
+then, or what a run's own code writes from the file: those are new files and would be sent.
 
 ```bash
 stillroom take mite/score/take-1

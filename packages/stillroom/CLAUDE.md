@@ -23,7 +23,7 @@ serves them from there, so a checkout runs `pnpm bundle` before its first `open`
 | directory | what it holds | imports |
 |---|---|---|
 | `src/cli/` | one file per command; the only place that prints | everything below |
-| `src/experiment/` | the format (`format.ts`: file names and strict schemas; `cards.ts`: an overview's and Results' cards), what the page is sent (`model.ts`, values only, because the page imports it), the loader that reads a folder into it with every problem found, `as-of` and what overtakes the agent's text, the take's own files in reading order with what `files.yaml` says about each, `check`, the `take` scaffold, `pipeline.yaml`'s reader, a call step's request file and its response cache, and the runner with its steps and content hashes | `exhibit/` |
+| `src/experiment/` | the format (`format.ts`: file names and strict schemas; `cards.ts`: an overview's and Results' cards), what the page is sent (`model.ts`, values only, because the page imports it), the loader that reads a folder into it with every problem found, `as-of` and what overtakes the agent's text, the take's own files in reading order with what `files.yaml` says about each, `check`, the `take` scaffold, `pipeline.yaml`'s reader, a call step's request file and its response cache, what an experiment remembers about being archived (`leftout.ts`), and the runner with its steps and content hashes | `exhibit/` |
 | `src/exhibit/` | the files of a take's `exhibits/` and `inputs/`, the RFC 4180 CSV parser, the one-file cache of parsed rows and each column's profile beside it, gold sets in a cache of their own, lenses and gold filters applied over every row, and precision, recall and F1 against a gold set | `experiment/model.ts` |
 | `src/archive/` | whole experiments as dated records on the kit's archive: what a record holds and may leave out, the config that names the place, the agreement a remote or bucket waits for, and restoring or fetching one | `experiment/`, `exhibit/`, `page/stages.ts` for a record's strip, the kit's `archive/` |
 | `src/serve/` | the server `open` runs, for one experiment or for every one under an index: the page and its read-only routes, among them what the page cannot work out from rows it holds a batch at a time — a file as lines of syntax, the colour of the code fences in prose, what changed since another take, a run's output cut into its steps, and an Overview's or Results' cards with their numbers, which `check` reports on too; and what the archive holds, with a past copy of any record served by the same routes under `/~archive/` | `experiment/`, `exhibit/`, `archive/` |
@@ -39,7 +39,19 @@ would be a second way to change the experiment that is not the agent. The one th
 writes is a fetched record, in a hidden cache beside the experiments and never among them.
 
 **Nothing leaves this machine before a person agrees to that experiment going to that place.**
-The store itself refuses, so a new command that stores cannot skip the question.
+The store itself refuses, so a new command that stores cannot skip the question. What they agree
+to is what `stillroom archive` shows them, so a field added to the manifest is announced there too;
+a test compares the two.
+
+**An archived record is permanent.** What `src/archive/record.ts` writes may gain a field and never
+change one, and a reader copes with records from before the field.
+
+**A left-out file is followed only as far as stillroom looks.** `.archive.json` keeps its path and
+the hash of what it held, and `rememberLeftOut` gives any other file holding the same a path of its
+own there, before an edit hides it. So a command that copies, moves or rewrites an experiment's
+files calls it before and after. A file stillroom comes to read by name joins those that cannot be
+left out (`src/archive/contents.ts`), and whatever draws a file that can be says when it was left
+out, never that it is missing.
 
 **The page draws only what was filed.** Lenses are declarative and applied on the server;
 nothing an agent writes is ever run by the page.
