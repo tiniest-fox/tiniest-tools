@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { exported } from '../lib/exported'
 import type { Note } from '../lib/notes'
-import type { PinRead } from '../lib/pin'
+import type { PinNamed } from '../lib/pin'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import './notes.css'
 
@@ -41,12 +41,13 @@ export function Notes({
 }: {
   notes: Note[]
   /** Committed to the pass, not yet in the file. */
-  pending: { key: string; words: string; pin: PinRead }[]
+  pending: { key: string; words: string; pin: PinNamed }[]
   /** Resolved and waiting for its words. Null when nothing is being written. */
-  draft: PinRead | null
+  draft: PinNamed | null
   /** Note indices whose element the frame could not find. Derived, never set. */
   orphans: number[]
   busy: boolean
+  /** The round the notes belong to, or a reference, which keeps notes the same way. */
   round: string | null
   onCommit: (words: string) => void
   onDiscard: () => void
@@ -232,7 +233,7 @@ function Draft({
   onCommit,
   onDiscard,
 }: {
-  pin: PinRead
+  pin: PinNamed
   onCommit: (words: string) => void
   onDiscard: () => void
 }) {

@@ -291,3 +291,49 @@
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-10);
 }
+
+/* ## A record's references
+ *
+ * In one reading column, since there are no pictures to lay out beside them. */
+
+.at-kept-refs {
+  max-width: 720px;
+  padding: var(--space-24);
+  font-family: var(--tf-font-body);
+  font-size: var(--text-read);
+  line-height: 1.45;
+}
+
+.at-kept-refs > p {
+  margin: 0 0 var(--space-20);
+  color: var(--tf-color-muted);
+}
+
+.at-kept-refs ol,
+.at-kept-refs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.at-kept-refs ol > li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-16) 0;
+  border-top: var(--rule) solid var(--tf-color-rule);
+}
+
+.at-kept-refs li[data-on] .at-design__eyebrow {
+  color: var(--tf-color-accent-text);
+}
+
+.at-kept-refs li p {
+  margin: 0 0 var(--space-6);
+}
+
+.at-kept-refs ul {
+  margin-top: var(--space-10);
+  padding-left: var(--space-12);
+  border-left: 2px solid var(--tf-color-rule);
+}

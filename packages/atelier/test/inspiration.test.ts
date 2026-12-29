@@ -347,6 +347,8 @@ it('exports a round with nothing of the set in it', { timeout: 120_000 }, async 
       await exportRound([...argv, '--out', out], root)
       const page = fs.readFileSync(out, 'utf8')
       assert.match(page, /Ledger/)
+      // The flag the gallery draws the set's tab from; a design alone has no gallery round it.
+      if (i < 2) assert.match(page, /inspiration["']?:\s*(?:false|!1)/)
       // Compared as a list, so a failure prints what was found and not a megabyte of page.
       const found = page.match(/.{0,40}(?:one\.example|Totals stay put|zebra-).{0,40}/gi)
       assert.deepEqual(found, null)

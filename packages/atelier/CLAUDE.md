@@ -77,7 +77,9 @@ branch draws is the media query's call; `test/ignored-studies.test.ts` reads wha
 computes to in a study git ignores, live, built and exported, since a class Tailwind never
 generated fails nowhere else; `test/archive-gallery.test.ts` lists, opens and restores
 archived studies under `dev` and `dev --built`, since a restored study reaches the page by
-reloading it and each server decides when. Each guards its one thing, and is not a reason to believe any other
+reloading it and each server decides when; `test/inspiration-gallery.test.ts` approves, adds and
+pins on a study's references under both, since a change to a set reaches an open page without
+reloading it and an open page must not keep the server from closing. Each guards its one thing, and is not a reason to believe any other
 part of the chrome is covered. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 
@@ -148,7 +150,8 @@ So when using atelier here:
   above: the two answer different questions, and only one of them has an arithmetic
   answer.
 - **Navigate by URL — the chrome is addressable.** A bare URL is the library, `?p=<round>`
-  a round's grid, `?d=<design>` a design in focus, `full` beside it that design
+  a round's grid, `?p=<study>/inspiration` a study's references and `/<n>` after it one of them
+  opened, `?d=<design>` a design in focus, `full` beside it that design
   expanded to the whole window, `?s=` a specific set of knob
   values, and `?r=<record>` an archived record, named as `atelier history` names one. The refs are loose, the same way the CLI's are — `?p=checkout` is that
   study's newest round and `?d=ledger` is a design by name — and all are

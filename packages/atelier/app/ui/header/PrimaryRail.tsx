@@ -106,6 +106,16 @@ export type PrimaryRailProps = {
    * broken entry recovers when a knob changes, which is a step within the screen.
    */
   expandable?: boolean
+  /** The reference that is open, with what the strip does to it. Null on every other screen. */
+  reference?: OpenReference | null
+}
+
+/** Whether the open reference is approved and its notes are showing, and the toggle for each. */
+type OpenReference = {
+  approved: boolean
+  onApprove: () => void
+  panelOpen: boolean
+  onPanel: () => void
 }
 
 export function PrimaryRail({
@@ -132,6 +142,7 @@ export function PrimaryRail({
   tweakless = false,
   onExpand,
   expandable = true,
+  reference = null,
 }: PrimaryRailProps) {
   const menu = useMenu()
   /*
@@ -146,10 +157,10 @@ export function PrimaryRail({
   const sizing = inFocus && !widget
 
   /*
-   * Whether there is anything for Prompt to reference, written as the two screens
+   * Whether there is anything for Prompt to reference, written as the screens
    * where there is rather than as the list of screens where there is not.
    *
-   * What the cell copies is a round, or a design in one. Three screens list things
+   * What the cell copies is a round, a design in one, or a study's references. Three screens list things
    * that are neither — the collection lists studies, the catalogue lists components
    * and the proof lists loose files — and on each of them the cell could only ever
    * raise "Nothing on screen to reference yet". Said positively, a fourth such
@@ -159,7 +170,7 @@ export function PrimaryRail({
    * `atelier brief <round>`, and the reader of an export is the one person who has
    * no checkout to run it in.
    */
-  const referable = exported === null && (screen === 'grid' || screen === 'focus')
+  const referable = exported === null && ['grid', 'focus', 'inspiration'].includes(screen)
 
   const pick =
     <T extends string | number>(id: string, onSelect: (value: T) => void) =>
@@ -190,7 +201,8 @@ export function PrimaryRail({
     (referable ? 1 : 0) +
     (referable && exporting ? 1 : 0) +
     (sizing || widget ? 2 : 0) +
-    (inFocus ? 1 : 0)
+    (inFocus ? 1 : 0) +
+    (reference === null ? 0 : 2)
   if (cells === 0) return null
 
   /*
@@ -230,7 +242,11 @@ export function PrimaryRail({
           label="Study"
           value={<b>{studyTitle}</b>}
           grow={grows === 'study'}
-          on={screen === 'grid' || screen === 'record'}
+          on={
+            screen === 'grid' ||
+            screen === 'record' ||
+            (screen === 'inspiration' && reference === null)
+          }
           onClick={onGrid}
         />
       )}
@@ -264,6 +280,9 @@ export function PrimaryRail({
           is not: an export already started is held outside the cell, in
           `held.ts`, and leads on every screen until it is dismissed. */}
       {referable && exporting && <ExportCell key={exporting.ref} target={exporting} menu={menu} />}
+
+      {/* An opened reference has the panel and no window size: it is a picture. */}
+      {reference !== null && <ReferenceCells {...reference} />}
 
       {/*
         Absent rather than inert outside focus, and that reverses
@@ -357,6 +376,24 @@ export function PrimaryRail({
         />
       )}
     </header>
+  )
+}
+
+/** The two cells an opened reference has, where a design has its window size and panel. */
+function ReferenceCells({ approved, onApprove, panelOpen, onPanel }: OpenReference) {
+  return (
+    <>
+      <Cell
+        label="Reference"
+        value={approved ? 'Approved' : 'Approve'}
+        {...(approved ? { icon: 'check' as const } : {})}
+        steady
+        on={approved}
+        title={approved ? 'Press again to take it back · a' : 'a'}
+        onClick={onApprove}
+      />
+      <PanelCell tab="Notes" inert={false} on={panelOpen} onClick={onPanel} />
+    </>
   )
 }
 

@@ -30,7 +30,8 @@ export type Note = {
   specimen: string | null
 }
 
-function parseNote(value: unknown): Note | null {
+/** One note off the wire, or null for something else. */
+export function parseNote(value: unknown): Note | null {
   if (!isObject(value)) return null
   const index = value['index']
   const text = value['text']

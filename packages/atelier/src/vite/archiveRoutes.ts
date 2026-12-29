@@ -156,7 +156,7 @@ async function listRoute(dir: string, desk: Desk, res: ServerResponse): Promise<
 
 /** One record, without the file list and saved values the library has no use for. */
 function told(record: StudyRecord, you: string): Record<string, unknown> {
-  const { study, archived, by, settled, chosen, rounds } = record
+  const { study, archived, by, settled, chosen, rounds, inspiration } = record
   return {
     ref: recordRef(record),
     study: studyRef(record),
@@ -175,6 +175,17 @@ function told(record: StudyRecord, you: string): Record<string, unknown> {
         why: design.why,
         drawn: design.picture !== null,
       })),
+    })),
+    // In words alone: the pictures are inside the record's source, which only restoring opens.
+    references: (inspiration?.references ?? []).map((one) => ({
+      n: one.n,
+      name: one.name,
+      url: one.url,
+      line: one.line,
+      addedBy: one.addedBy,
+      day: one.day,
+      approved: one.approval?.approved === true ? { by: one.approval.by } : null,
+      notes: one.notes,
     })),
   }
 }

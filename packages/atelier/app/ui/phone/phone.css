@@ -498,6 +498,10 @@
   justify-content: center;
   gap: var(--space-6);
   margin-top: var(--space-6);
+  /* Past a dozen they are a count instead. */
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  color: var(--tf-color-muted);
 }
 
 .at-phone__dots i {

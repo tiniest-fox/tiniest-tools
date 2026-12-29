@@ -1,8 +1,13 @@
+import type { ReactNode } from 'react'
+import type { ManifestStudy } from 'virtual:atelier-manifest'
 import type { Archive, Entry } from '../../lib/archive'
+import { useInspiration } from '../../lib/inspiration'
 import { SETTLED } from '../../lib/refs'
 import { KeptMark, StoredCounts, StoredStrip } from '../Archive'
 import { dayNamed, groupByDay } from '../Index'
+import { SetCounts, SetStrip } from '../inspiration/Inspiration'
 import { Thumb } from '../Thumb'
+import { useToast } from '../Toast'
 
 /**
  * The library at phone width: compact rows under each day rather than the desk's
@@ -90,7 +95,7 @@ function Row({
   }
   const { id, title, rounds } = entry.local
   const latest = rounds.at(-1)
-  if (!latest) return null
+  if (!latest) return <SetRow study={entry.local} mark={mark} onOpen={onOpen} />
   const designs = latest.designs.length
   return (
     <button type="button" className="at-phone__study" onClick={() => onOpen(id)}>
@@ -109,6 +114,33 @@ function Row({
         {latest.designs.slice(0, 2).map((design) => (
           <Thumb key={design.id} design={design} frame={null} gate="unload" />
         ))}
+      </span>
+    </button>
+  )
+}
+
+/** The row of a study with no round yet, which stands for its references and opens on them. */
+function SetRow({
+  study,
+  mark,
+  onOpen,
+}: {
+  study: ManifestStudy
+  mark: ReactNode
+  onOpen: (studyId: string) => void
+}) {
+  const { references } = useInspiration(study.id, useToast())
+  return (
+    <button type="button" className="at-phone__study" onClick={() => onOpen(study.id)}>
+      <span className="at-phone__studyText">
+        <span className="at-phone__studyName">{study.title}</span>
+        <span className="at-phone__studyMeta">
+          <SetCounts references={references} />
+          {mark}
+        </span>
+      </span>
+      <span className="at-phone__thumbs">
+        <SetStrip references={references} most={2} />
       </span>
     </button>
   )

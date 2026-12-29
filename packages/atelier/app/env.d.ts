@@ -25,8 +25,10 @@ declare module 'virtual:atelier-manifest' {
     title: string
     /** When its newest round was made, in ms — what the index sorts and groups by. */
     created: number
-    /** Oldest round first, so the last entry is the current one. */
+    /** Oldest round first, so the last entry is the current one. Empty while it has only references. */
     rounds: ManifestRound[]
+    /** It has references to show. Never true in an export. */
+    inspiration: boolean
     /**
      * `.atelier/proof/` rather than a study: a flat directory of looks at
      * components that already exist. Nothing here is dated, claimed or kept, which

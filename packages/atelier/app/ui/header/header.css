@@ -148,6 +148,9 @@ button.at-cell[data-on]:hover {
   text-overflow: ellipsis;
   text-align: left;
   font-variant-numeric: tabular-nums;
+  /* Room for a descender, which the line's own height does not have and the clip would cut. */
+  margin-block: -3px;
+  padding-block: 3px;
 }
 
 .at-cell__slot {
@@ -286,4 +289,86 @@ button.at-cell[data-on]:hover {
   font-family: var(--tf-font-mono);
   font-size: var(--text-sm);
   color: var(--tf-color-muted);
+}
+
+/* ---------- the rail that scrolls and steps ---------- */
+
+/* Only the run scrolls. The label and the steps stay where they are, so a step is always
+   under the same pointer however long the names are. */
+.at-steprail {
+  display: flex;
+  align-items: stretch;
+  min-height: 40px;
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+}
+
+.at-steprail .at-tabs__label {
+  flex: none;
+}
+
+.at-steprail__run {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain; /* or reaching the end goes back a page */
+  scrollbar-width: none;
+}
+
+.at-steprail__run .at-tab {
+  flex: none;
+  align-items: center;
+}
+
+/* A claim is there to tell neighbours apart. Whole, one long one fills the rail. */
+.at-steprail__run .at-tab__secondary {
+  max-width: 36ch;
+}
+
+/* Held at the edge it reaches. The shadows say the others run on underneath. */
+.at-steprail__run .at-tab[data-on] {
+  position: sticky;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  box-shadow:
+    -1px 0 0 var(--tf-color-rule),
+    6px 0 10px -6px color-mix(in srgb, var(--tf-color-ink) 22%, transparent),
+    -6px 0 10px -6px color-mix(in srgb, var(--tf-color-ink) 22%, transparent);
+}
+
+.at-steprail__steps {
+  flex: none;
+  display: flex;
+  align-items: center;
+  border-left: var(--rule) solid var(--tf-color-rule);
+  font-family: var(--tf-font-mono);
+  font-size: var(--text-sm);
+  color: var(--tf-color-muted);
+}
+
+.at-steprail__steps button {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tf-color-ink);
+}
+
+.at-steprail__steps button:not(:disabled):hover {
+  background: var(--tf-color-sunk);
+}
+
+.at-steprail__steps button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.at-steprail__steps span {
+  min-width: 7ch;
+  text-align: center;
 }

@@ -13,6 +13,7 @@ import {
   isChosen,
   outcome,
   pictureUrl,
+  REFERENCES,
   restore,
   unread,
   wasRestored,
@@ -24,6 +25,7 @@ import {
   type StoredRecord,
   type StoredRound,
 } from '../lib/archive'
+import { hostOf } from '../lib/inspiration'
 import { SETTLED } from '../lib/refs'
 import { TabRail } from './header/TabRail'
 import { useToast } from './Toast'
@@ -257,6 +259,7 @@ export function StoredStrip({ record, most }: { record: StoredRecord; most: numb
 /** What an archived study's card counts, in the words a local one uses. */
 export function StoredCounts({ record }: { record: StoredRecord }) {
   const rounds = record.rounds.length
+  if (rounds === 0) return <span>{count(record.references.length, 'reference')}</span>
   return (
     <>
       <span>{count(faces(record).length, 'design')}</span>
@@ -324,7 +327,7 @@ export function Records({
 /** The tab for the study on this machine, which no record's ref can spell. */
 const HERE = 'here'
 
-/** The rounds of an opened record. */
+/** The rounds of an opened record, its references ahead of them as in a local study. */
 export function RecordRounds({
   record,
   on,
@@ -336,31 +339,31 @@ export function RecordRounds({
   phone: boolean
   onOpen: (round: string) => void
 }) {
-  if (record.rounds.length < 2) return null
+  const { rounds, references } = record
+  const tabs = [
+    ...(references.length > 0
+      ? [{ id: REFERENCES, primary: 'Inspiration', trailing: String(references.length) }]
+      : []),
+    ...rounds.map(({ name, designs }) => ({
+      id: name,
+      primary: name,
+      keyword: name === SETTLED,
+      trailing: String(designs.length),
+    })),
+  ]
+  if (tabs.length < 2) return null
   if (phone) {
     return (
       <nav className="at-phone__chips" aria-label="Rounds">
-        {record.rounds.map(({ name }) => (
-          <button type="button" key={name} aria-pressed={name === on} onClick={() => onOpen(name)}>
-            {name}
+        {tabs.map(({ id, primary }) => (
+          <button type="button" key={id} aria-pressed={id === on} onClick={() => onOpen(id)}>
+            {primary}
           </button>
         ))}
       </nav>
     )
   }
-  return (
-    <TabRail
-      label="Rounds"
-      activeId={on}
-      onSelect={onOpen}
-      items={record.rounds.map(({ name, designs }) => ({
-        id: name,
-        primary: name,
-        keyword: name === SETTLED,
-        trailing: String(designs.length),
-      }))}
-    />
-  )
+  return <TabRail label="Rounds" activeId={on} onSelect={onOpen} items={tabs} />
 }
 
 // ## An opened record
@@ -524,6 +527,44 @@ export function RecordRound({
       {designs.length > 1 && designs.length % 2 === 1 && (
         <div className="at-design at-design--ghost" />
       )}
+    </div>
+  )
+}
+
+/** A record's references in words, which is all of them a record holds outside its source. */
+export function RecordReferences({ record }: { record: StoredRecord }) {
+  return (
+    <div className="at-kept-refs">
+      <p>The pictures are kept with the source. Restoring the study brings them back.</p>
+      <ol>
+        {record.references.map(({ n, name, url, line, addedBy, approved, notes }) => {
+          const host = hostOf(url)
+          return (
+            <li key={n} data-on={approved !== null || undefined}>
+              <span className="at-design__eyebrow">
+                {String(n).padStart(2, '0')}
+                {addedBy === 'you' && ' · yours'}
+                {approved !== null &&
+                  (approved.by === 'agent' ? ' · approved via the agent' : ' · approved')}
+              </span>
+              <h2 className="at-design__name">{name}</h2>
+              {line !== null && <p>{line}</p>}
+              {url !== null && host !== null && (
+                <a className="at-source" href={url} target="_blank" rel="noreferrer">
+                  {host}
+                </a>
+              )}
+              {notes.length > 0 && (
+                <ul>
+                  {notes.map((note) => (
+                    <li key={note}>{note.replace(/^-\s+/, '')}</li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )
+        })}
+      </ol>
     </div>
   )
 }

@@ -6,6 +6,9 @@ import { Drawer, PEEK, type Stop } from './Drawer'
 /** One design of the round, as the chips and the drawer's head name it. */
 export type Named = { id: string; name: string; claim: string }
 
+/** More dots than this are a row nobody counts, and soon one wider than the phone. */
+const MOST_DOTS = 12
+
 export type DrawerTab = 'about' | 'tweaks' | 'notes'
 
 /**
@@ -60,11 +63,13 @@ function Chips({
  */
 function Head({
   designs,
+  noun,
   on,
   onPick,
   onTap,
 }: {
   designs: Named[]
+  noun: string
   on: string
   onPick: (id: string) => void
   onTap: () => void
@@ -105,7 +110,7 @@ function Head({
         className="at-phone__icon"
         disabled={at <= 0}
         onClick={() => step(-1)}
-        aria-label="Previous design"
+        aria-label={`Previous ${noun}`}
       >
         <Icon name="prev" size={18} />
       </button>
@@ -122,9 +127,9 @@ function Head({
         <b>{here?.name}</b>
         {here?.claim && <span>{here.claim}</span>}
         <span className="at-phone__dots" aria-hidden>
-          {designs.map((one) => (
-            <i key={one.id} data-on={one.id === on || undefined} />
-          ))}
+          {designs.length > MOST_DOTS
+            ? `${at + 1} / ${designs.length}`
+            : designs.map((one) => <i key={one.id} data-on={one.id === on || undefined} />)}
         </span>
       </button>
       <button
@@ -132,7 +137,7 @@ function Head({
         className="at-phone__icon"
         disabled={at === -1 || at >= designs.length - 1}
         onClick={() => step(1)}
-        aria-label="Next design"
+        aria-label={`Next ${noun}`}
       >
         <Icon name="next" size={18} />
       </button>
@@ -150,9 +155,12 @@ function Head({
  * `stage` draws the design into the room it is given, and is told whether a tap on it
  * should drop a pin. The drawer's tabs are handed in whole — they are the desk panel's
  * own contents, and only where they sit is the phone's.
+ *
+ * A reference of a study's inspiration opens here too, and `noun` is what one of these is.
  */
 export function PhoneDesign({
   designs,
+  noun = 'design',
   on,
   onPick,
   stage,
@@ -161,6 +169,7 @@ export function PhoneDesign({
   specimens = null,
 }: {
   designs: Named[]
+  noun?: string
   on: string
   onPick: (id: string) => void
   /** The specimen chips, for a design that exports specimens; null for any other. */
@@ -196,7 +205,12 @@ export function PhoneDesign({
 
   return (
     <>
-      <Chips label="Designs" chips={designs} on={on} onPick={onPick} />
+      <Chips
+        label={`${noun.charAt(0).toUpperCase()}${noun.slice(1)}s`}
+        chips={designs}
+        on={on}
+        onPick={onPick}
+      />
       {specimens !== null && <Chips label="Specimens" {...specimens} />}
       <div className="at-phone__screen" ref={screenRef}>
         <div className="at-phone__stage" style={{ bottom: pinning ? 0 : PEEK }}>
@@ -215,6 +229,7 @@ export function PhoneDesign({
             head={
               <Head
                 designs={designs}
+                noun={noun}
                 on={on}
                 onPick={onPick}
                 onTap={() => setStop(stop === 'peek' ? 'half' : 'peek')}
@@ -246,7 +261,7 @@ export function PhoneDesign({
                   setStop('peek')
                 }}
               >
-                <Icon name="pin" size={16} /> Pin a note on the design
+                <Icon name="pin" size={16} /> Pin a note on the {noun}
               </button>
             )}
             <div className="at-phone__tab" data-tab={shown?.id}>
