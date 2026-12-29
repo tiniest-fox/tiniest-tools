@@ -112,6 +112,7 @@ import {
   InspirationGrid,
   NoReference,
   PhoneReference,
+  StrandedNotes,
   ReferencePanel,
   ReferenceRail,
   ReferenceStage,
@@ -206,6 +207,10 @@ const INSPIRATION = 'inspiration'
 
 /** Every study that is one — the collection, without the proof wearing its shape. */
 const realStudies = studies.filter((p) => !p.proof)
+/** The studies with references, held once: the page reloads when one gains or loses its set. */
+const GATHERED: ReadonlySet<string> = new Set(
+  studies.filter(({ inspiration }) => inspiration).map(({ id }) => id),
+)
 
 /** A round by id, tolerating the id being absent — which is the usual case here. */
 function roundOf(id: string | null | undefined) {
@@ -666,10 +671,14 @@ function App() {
   const references = screen === 'inspiration' ? inspiration.references : null
   const reference = references?.find(({ n }) => n === place?.n) ?? null
   const referenceNotes = useReferenceNotes(
-    screen === 'inspiration' ? (study?.id ?? null) : null,
+    inStudy && study?.inspiration ? study.id : null,
     reference,
     inspiration,
+    GATHERED,
     say,
+  )
+  const strandedNotes = (
+    <StrandedNotes stranded={referenceNotes.stranded} onDrop={referenceNotes.drop} say={say} />
   )
   /** The reference last opened, so the set comes back to where it was left. */
   const lastOpen = useRef<number | null>(url.place?.n ?? null)
@@ -2348,6 +2357,7 @@ function App() {
           </>
         )}
 
+        {strandedNotes}
         <Reader ids={declaring} />
       </div>
     )
@@ -2355,6 +2365,7 @@ function App() {
 
   return (
     <div className="at-app" data-full={expanded ? '' : undefined}>
+      {!expanded && strandedNotes}
       {/* The whole of the chrome while expanded. Spine, header, rails and panel are
           not hidden under it — they are not rendered, so nothing of them can take a
           click, a key or a row of the grid. */}

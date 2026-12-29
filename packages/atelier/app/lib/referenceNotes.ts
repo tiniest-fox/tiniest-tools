@@ -1,12 +1,17 @@
 // # Notes on a reference
 //
-// The pins being left on references' pictures, and writing them. They reach `notes.md` through
-// the routes a design's pins use and are read in the same panel. What differs is what a pin
-// holds: a picture has no elements to name, so it keeps a point, and the commands say where on
-// the picture that is.
+// The notes being left on references, and writing them. They reach `notes.md` through the
+// routes a design's pins use and are read in the same panel. What differs is what a pin holds:
+// a picture has no elements to name, so it keeps a point, and the commands say where on the
+// picture that is.
+//
+// **Words are only lost by being thrown away.** The agent may replace a picture or remove a
+// reference while something is being typed about it, and the person may step to the next one
+// half way through. Each leaves the words here, saying what became of their place.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isObject } from '@tiniestfox/kit/json'
+import { exported } from './exported'
 import {
   placeOf,
   referenceId,
@@ -15,27 +20,95 @@ import {
   type Reference,
   type Spot,
 } from './inspiration'
-import { markAddressed } from './notes'
+import { markAddressed, type Note } from './notes'
 import type { PinNamed } from './pin'
 import { loadPass, REFERENCE_PASS, storePass } from './state'
 
-/** A pin with its words, not written yet. */
-type Waiting = { key: string; on: string; spot: Spot; words: string }
+// ## What is being left
+
+/** Words on a reference that are not in its file yet. */
+type Left = {
+  key: string
+  /** The reference, as its notes are addressed. */
+  on: string
+  /** What the reference is called, for when it is no longer there to ask. */
+  name: string
+  /** Where it was pinned, or null for a note on the whole reference. */
+  spot: Spot | null
+  /** The address of the picture it was pinned on, which is another once that is replaced. */
+  picture: string | null
+  words: string
+  /** Still being typed. A reference has one of these at most. */
+  draft: boolean
+  /** Its reference was removed. */
+  gone: boolean
+}
+
+/** A note being typed, as the panel's composer draws it. */
+export type Drafted = PinNamed & {
+  words: string
+  /** Which place it is for, so a new one asks for the keyboard. Empty when nothing was clicked. */
+  aim: string
+}
+
+/** How many notes on a reference are in its file and open, and how many are not in it yet. */
+export type Counts = { written: number; unwritten: number }
+
+/** Words whose reference was removed, for the person to keep or throw away. */
+export type Stranded = { key: string; from: string; words: string }
+
+/** Whether the picture somebody pinned has since been replaced, so the point means nothing. */
+const moved = ({ spot, picture }: Left, reference: Reference | null): boolean =>
+  spot !== null && picture !== (reference?.picture?.src ?? null)
+
+/** Whether anything has been typed. */
+const said = ({ words }: Left): boolean => words.trim() !== ''
 
 /** What the Notes panel shows a place on a picture as. */
-const named = (spot: Spot): PinNamed => ({ element: placeOf(spot), text: null })
+const named = (spot: Spot | null): PinNamed => ({
+  element: spot === null ? 'the whole reference' : placeOf(spot),
+  text: null,
+})
 
-/** One reference's notes, and the pins being left on it. */
+/** The composer for what is being typed, or an empty one where there is no picture to click. */
+function drafted(draft: Left | undefined, open: Reference | null): Drafted | null {
+  if (draft === undefined) {
+    if (open === null || open.picture !== null) return null
+    return { ...named(null), words: '', aim: '' }
+  }
+  const { spot, words } = draft
+  return {
+    ...(moved(draft, open)
+      ? { element: 'the picture was replaced: click where this belongs now', text: null }
+      : named(spot)),
+    words,
+    aim: spot === null ? '' : `${spot.x},${spot.y}`,
+  }
+}
+
+/** Where to mark an open picture: its written notes, and what is being left on it. */
+const marksOn = (open: Reference | null, notes: readonly Note[], mine: readonly Left[]) => [
+  ...notes.flatMap((note) => {
+    const spot = spotOf(note)
+    return spot === null ? [] : [{ key: `n${note.index}`, spot }]
+  }),
+  ...mine.flatMap((one) =>
+    one.spot === null || moved(one, open) ? [] : [{ key: one.key, spot: one.spot }],
+  ),
+]
+
+/** One reference's notes, and the ones being left on it. */
 export type ReferenceNotes = {
   /** Where each open note and unwritten pin is, to mark on the picture. */
   marks: Array<{ key: string; spot: Spot }>
-  /** The point waiting for its words, or null. */
-  draft: PinNamed | null
-  pending: { key: string; words: string; pin: PinNamed }[]
+  /** What is being typed, or null while nothing is. */
+  draft: Drafted | null
+  pending: { key: string; words: string; pin: PinNamed; lost: string | null }[]
   /** How many are still asking for something. */
   outstanding: number
   busy: boolean
   pin: (spot: Spot) => void
+  type: (words: string) => void
   commit: (words: string) => void
   discard: () => void
   drop: (key: string) => void
@@ -44,13 +117,26 @@ export type ReferenceNotes = {
   write: () => void
 }
 
-/** Appends pins to a reference's notes, throwing the server's reason when it refuses. */
-async function writePins(pins: readonly Waiting[]): Promise<void> {
+// ## Writing them
+
+/**
+ * Appends notes to a reference's own, throwing the server's reason when it refuses.
+ *
+ * A pin goes with the picture it was made on. This page may not have heard yet that the picture
+ * was replaced, and the server refuses a pin on one that is no longer there.
+ */
+async function writeLeft(notes: readonly Left[], open: Reference): Promise<void> {
   const res = await fetch('/__atelier/note', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      lines: pins.map(({ on, words, spot }) => ({ designId: on, text: words, anchor: { spot } })),
+      lines: notes.map((one) => ({
+        designId: one.on,
+        text: one.words,
+        ...(one.spot === null || moved(one, open)
+          ? {}
+          : { anchor: { spot: one.spot }, picture: one.picture }),
+      })),
     }),
   })
   const body: unknown = await res.json()
@@ -64,13 +150,10 @@ const bullet = (words: string, spot: Spot | null): string =>
   spot === null ? `- ${words}` : `- ${words} (${placeOf(spot)})`
 
 /** The outstanding notes as text for an agent, each saying where on the picture it is. */
-function handoff(
-  study: string,
-  { n, name, notes }: Reference,
-  waiting: readonly Waiting[],
-): string {
+function handoff(study: string, open: Reference, pending: readonly Left[]): string {
+  const { n, name, notes } = open
   const items = [
-    ...waiting.map(({ words, spot }) => bullet(words, spot)),
+    ...pending.map((one) => bullet(one.words, moved(one, open) ? null : one.spot)),
     ...notes
       .filter(({ addressed }) => addressed === null)
       .map((one) => bullet(one.text, spotOf(one))),
@@ -84,8 +167,64 @@ function handoff(
   ].join('\n')
 }
 
+// ## The pass
+
 /**
- * The pins being left across a study's references, and the notes of the one that is open.
+ * Whether the reference a note is on has been removed, or null when this page cannot tell.
+ *
+ * A study that lost its last reference has no set to ask for, so the manifest answers for it.
+ */
+function isGone(
+  { on }: Left,
+  study: string | null,
+  references: Reference[] | null,
+  gathered: ReadonlySet<string>,
+): boolean | null {
+  const home = on.replace(/\/inspiration\/\d+$/, '')
+  if (!gathered.has(home)) return true
+  if (home !== study || references === null) return null
+  return !references.some(({ n }) => referenceId(home, n) === on)
+}
+
+/** Marks the notes whose reference went, or came back, leaving the list alone if none did. */
+function settled(all: Left[], goneNow: (one: Left) => boolean | null): Left[] {
+  const next = all.map((one) => {
+    const gone = goneNow(one) ?? one.gone
+    return gone === one.gone ? one : { ...one, gone }
+  })
+  return next.every((one, i) => one === all[i]) ? all : next
+}
+
+/** The list itself: kept for the tab, and told when the person steps on or a reference goes. */
+function useLeft(
+  study: string | null,
+  on: string | null,
+  references: Reference[] | null,
+  gathered: ReadonlySet<string>,
+) {
+  const [left, setLeft] = useState(() => (exported === null ? loadPass<Left>(REFERENCE_PASS) : []))
+
+  useEffect(() => {
+    const kept = left.filter(said)
+    storePass(kept, REFERENCE_PASS)
+    if (kept.length === 0) return undefined
+    const warn = (event: BeforeUnloadEvent): void => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [left])
+
+  // A place clicked and nothing typed is nothing to come back to.
+  useEffect(() => setLeft((all) => all.filter((one) => !one.draft || said(one))), [on])
+
+  useEffect(() => {
+    setLeft((all) => settled(all, (one) => isGone(one, study, references, gathered)))
+  }, [study, references, gathered])
+
+  return [left, setLeft] as const
+}
+
+/**
+ * The notes being left across every study's references, and those of the one that is open.
  *
  * Kept for the tab until they are written, like a design's: the page reloads when the first
  * round of a study is made, and that must not lose anybody's words.
@@ -94,92 +233,105 @@ export function useReferenceNotes(
   study: string | null,
   open: Reference | null,
   { references, reload }: Pick<InspirationSet, 'references' | 'reload'>,
+  /** Every study that has references. */
+  gathered: ReadonlySet<string>,
   say: (words: string, tone?: 'done' | 'error') => void,
-): ReferenceNotes & { counts: (reference: Reference) => number } {
-  const [waiting, setWaiting] = useState(() => loadPass<Waiting>(REFERENCE_PASS))
-  const [draft, setDraft] = useState<{ on: string; spot: Spot } | null>(null)
+): ReferenceNotes & {
+  counts: (reference: Reference) => Counts
+  stranded: Stranded[]
+} {
   const [busy, setBusy] = useState(false)
   const on = study === null || open === null ? null : referenceId(study, open.n)
+  const [left, setLeft] = useLeft(study, on, references, gathered)
 
-  useEffect(() => {
-    storePass(waiting, REFERENCE_PASS)
-    if (waiting.length === 0) return undefined
-    const warn = (event: BeforeUnloadEvent): void => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [waiting])
-
-  // A pin left half way is not carried to the next reference, where it would mark another place.
-  useEffect(() => setDraft(null), [on])
-
-  // The agent may remove a reference while words for it are waiting, and they have nowhere to go.
-  useEffect(() => {
-    if (study === null || references === null) return
-    const here = new Set(references.map(({ n }) => referenceId(study, n)))
-    const lost = waiting.filter((one) => one.on.startsWith(`${study}/`) && !here.has(one.on))
-    if (lost.length === 0) return
-    setWaiting((all) => all.filter((one) => !lost.includes(one)))
-    say(`That reference was removed. Not written: “${lost[0]?.words ?? ''}”`, 'error')
-  }, [study, references, waiting, say])
-
-  const mine = useMemo(() => waiting.filter((one) => one.on === on), [waiting, on])
-  const here = draft !== null && draft.on === on ? draft.spot : null
+  const mine = useMemo(() => left.filter((one) => one.on === on), [left, on])
+  const pending = mine.filter(({ draft }) => !draft)
+  const draft = mine.find((one) => one.draft)
   const notes = open?.notes.filter(({ addressed }) => addressed === null) ?? []
 
   const counts = useCallback(
-    ({ n, notes: all }: Reference): number =>
-      all.filter(({ addressed }) => addressed === null).length +
-      (study === null ? 0 : waiting.filter((one) => one.on === referenceId(study, n)).length),
-    [study, waiting],
+    ({ n, notes: all }: Reference): Counts => ({
+      written: all.filter(({ addressed }) => addressed === null).length,
+      unwritten: left.filter(
+        (one) => study !== null && one.on === referenceId(study, n) && said(one),
+      ).length,
+    }),
+    [study, left],
   )
+
+  /** Changes the note being typed on the open reference, starting it if there is none. */
+  const draw = (change: Partial<Left>): void => {
+    if (on === null || open === null) return
+    const fresh: Left = {
+      key: `${on}:${Date.now()}`,
+      on,
+      name: open.name,
+      spot: null,
+      picture: null,
+      words: '',
+      draft: true,
+      gone: false,
+    }
+    setLeft((all) => {
+      const was = all.find((one) => one.on === on && one.draft)
+      return [...all.filter((one) => one !== was), { ...(was ?? fresh), ...change }]
+    })
+  }
 
   return {
     counts,
-    marks: [
-      ...notes.flatMap((note) => {
-        const spot = spotOf(note)
-        return spot === null ? [] : [{ key: `n${note.index}`, spot }]
-      }),
-      ...mine.map(({ key, spot }) => ({ key, spot })),
-      ...(here === null ? [] : [{ key: 'draft', spot: here }]),
-    ],
-    draft: here === null ? null : named(here),
-    pending: mine.map(({ key, words, spot }) => ({ key, words, pin: named(spot) })),
-    outstanding: notes.length + mine.length,
+    stranded: left
+      .filter((one) => one.gone && said(one))
+      .map(({ key, on: id, name, words }) => ({
+        key,
+        from: `reference ${id.replace(/^.*\//, '')}, ${name}`,
+        words,
+      })),
+    marks: marksOn(open, notes, mine),
+    draft: drafted(draft, open),
+    pending: pending.map((one) => ({
+      key: one.key,
+      words: one.words,
+      pin: named(moved(one, open) ? null : one.spot),
+      lost: moved(one, open)
+        ? 'the picture was replaced, so this has lost its place — pin it again, or write it without one'
+        : null,
+    })),
+    outstanding: notes.length + mine.filter(said).length,
     busy,
-    pin: (spot) => {
-      if (on !== null) setDraft({ on, spot })
-    },
-    commit: (words) => {
-      if (draft === null) return
-      const key = `${draft.on}:${draft.spot.x},${draft.spot.y}:${Date.now()}`
-      setWaiting((all) => [...all, { key, ...draft, words }])
-      setDraft(null)
-    },
-    discard: () => setDraft(null),
-    drop: (key) => setWaiting((all) => all.filter((one) => one.key !== key)),
+    // The words stay when somebody clicks a better place for them.
+    pin: (spot) => draw({ spot, picture: open?.picture?.src ?? null }),
+    type: (words) => draw({ words }),
+    commit: (words) => draw({ words, draft: false }),
+    discard: () => setLeft((all) => all.filter((one) => one !== draft)),
+    drop: (key) => setLeft((all) => all.filter((one) => one.key !== key)),
     toggle: (index, addressed) => {
       if (on !== null) void markAddressed(on, index, addressed).then(reload)
     },
     copy: () => {
       if (study === null || open === null) return
-      navigator.clipboard.writeText(handoff(study, open, mine)).then(
+      navigator.clipboard.writeText(handoff(study, open, pending)).then(
         () => say('Copied the notes on this reference'),
         () => say('Clipboard blocked — nothing was copied', 'error'),
       )
     },
     write: () => {
+      if (open === null) return
+      const written = new Set(pending.map(({ key }) => key))
       setBusy(true)
-      writePins(mine)
+      writeLeft(pending, open)
         .then(() => {
-          setWaiting((all) => all.filter((one) => !mine.includes(one)))
-          reload()
-          say(`Wrote ${mine.length === 1 ? '1 note' : `${mine.length} notes`} to notes.md`)
+          setLeft((all) => all.filter(({ key }) => !written.has(key)))
+          say(`Wrote ${written.size === 1 ? '1 note' : `${written.size} notes`} to notes.md`)
         })
         .catch((err: unknown) =>
           say(err instanceof Error ? err.message : 'the notes were not written', 'error'),
         )
-        .finally(() => setBusy(false))
+        .finally(() => {
+          setBusy(false)
+          // After a refusal too: it is usually that this page is behind.
+          reload()
+        })
     },
   }
 }

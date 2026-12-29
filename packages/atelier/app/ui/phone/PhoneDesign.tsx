@@ -9,6 +9,16 @@ export type Named = { id: string; name: string; claim: string }
 /** More dots than this are a row nobody counts, and soon one wider than the phone. */
 const MOST_DOTS = 12
 
+/** Pinning, as the screen is told of it. */
+type Pinning = {
+  landed: boolean
+  /** The words so far, for a caller that keeps them when the person steps away. */
+  words?: string
+  onType?: (words: string) => void
+  onCommit: (words: string) => void
+  onDiscard: () => void
+}
+
 export type DrawerTab = 'about' | 'tweaks' | 'notes'
 
 /**
@@ -182,17 +192,22 @@ export function PhoneDesign({
   /** The tabs this design has, in order. An absent one is not drawn. */
   tabs: Array<{ id: DrawerTab; label: string; count?: number; body: ReactNode }>
   /** Pinning: the line being written, if a tap has landed, and what to do with it. */
-  pin: {
-    landed: boolean
-    onCommit: (words: string) => void
-    onDiscard: () => void
-  } | null
+  pin: Pinning | null
 }) {
   const [stop, setStop] = useState<Stop>('peek')
   const [tab, setTab] = useState<DrawerTab>('about')
   const [pinning, setPinning] = useState(false)
   const [screenRef, room] = useElementSize<HTMLDivElement>()
   const shown = tabs.find((one) => one.id === tab) ?? tabs[0]
+
+  // Words kept from an earlier visit open the field they were being typed in. Otherwise pinning
+  // ends with the step, since what it was asked for is no longer on screen.
+  const kept = pin?.words
+  const none = pin === null
+  useEffect(() => {
+    if (none || kept !== undefined) setPinning(kept !== undefined && kept !== '')
+    // oxlint-disable-next-line react/exhaustive-deps -- on arriving at one, not on each letter
+  }, [on, none])
 
   const done = (wrote: boolean) => {
     setPinning(false)
@@ -278,14 +293,9 @@ export function PhoneDesign({
  * Pinning on a phone: the drawer is out of the way, the design takes one tap, and a
  * field at the bottom asks for the line. Cancel leaves the mode with nothing added.
  */
-function PinBar({
-  pin,
-  onDone,
-}: {
-  pin: { landed: boolean; onCommit: (words: string) => void; onDiscard: () => void }
-  onDone: (wrote: boolean) => void
-}) {
-  const [words, setWords] = useState('')
+function PinBar({ pin, onDone }: { pin: Pinning; onDone: (wrote: boolean) => void }) {
+  const [typed, setTyped] = useState('')
+  const words = pin.words ?? typed
   const cancel = () => {
     pin.onDiscard()
     onDone(false)
@@ -315,7 +325,10 @@ function PinBar({
             autoFocus
             value={words}
             placeholder="One line about this spot"
-            onChange={(event) => setWords(event.target.value)}
+            onChange={(event) => {
+              setTyped(event.target.value)
+              pin.onType?.(event.target.value)
+            }}
           />
           <button type="button" className="at-phone__quiet" onClick={cancel}>
             Cancel

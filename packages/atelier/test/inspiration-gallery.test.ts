@@ -18,6 +18,8 @@ import {
   type NewReference,
   type Reference,
   referencesOf,
+  removeReference,
+  replacePicture,
   setApproval,
 } from '../src/lib/inspiration.ts'
 import { discover, type Study } from '../src/lib/paths.ts'
@@ -236,6 +238,159 @@ for (const how of ['dev', 'dev --built'] as const) {
       await page().locator('.at-grid .at-design', { hasText: 'ledger' }).waitFor()
       await page().locator('.at-tab', { hasText: 'Inspiration' }).click()
       await cell('one').waitFor()
+    })
+
+    /** Adds a reference nothing has been said about, and opens it. */
+    const openNew = async (name: string): Promise<number> => {
+      const n = addReference({ dir: home }, found(name))
+      await goto(`?p=checkout/inspiration/${n}`)
+      await page().locator('.at-whole__page').waitFor()
+      return n
+    }
+    const field = () => page().locator('.at-notes__field')
+    const pinHere = async (words: string) => {
+      await page().locator('.at-whole').click()
+      await page().keyboard.type(words)
+    }
+
+    it('keeps half-typed words when the person steps away, and says so on the grid', async () => {
+      const n = await openNew('eight')
+      await pinHere('half a thou')
+      await page().getByRole('button', { name: 'Previous reference' }).click()
+      await page().getByRole('button', { name: 'Next reference' }).click()
+      assert.equal(await field().inputValue(), 'half a thou')
+      // Coming back does not take the keyboard, so the keys still step and leave.
+      await page().keyboard.press('Escape')
+      assert.match((await cell('eight').textContent()) ?? '', /1 note not written/)
+      assert.match((await cell('three').textContent()) ?? '', /1 note(?! not)/)
+
+      await page().reload()
+      await cell('eight').click()
+      await field().press('Escape')
+      assert.equal(await field().inputValue(), 'half a thou')
+      await page().getByRole('button', { name: 'Previous reference' }).waitFor()
+
+      await page().setViewportSize({ width: 390, height: 844 })
+      const phone = page().locator('.at-phone__pinForm input')
+      assert.equal(await phone.inputValue(), 'half a thou')
+      await phone.fill('half a thought')
+      await page().getByRole('button', { name: 'Add', exact: true }).click()
+      await page().getByRole('button', { name: 'Write 1' }).click()
+      await page().getByText('Wrote 1 note').waitFor()
+      const [note] = reference(n).notes
+      assert.equal(note?.text, 'half a thought')
+      assert.ok(note.spot)
+      await page().setViewportSize({ width: 1280, height: 900 })
+    })
+
+    it('never points a pin at a picture put in place of the one it was made on', async () => {
+      const n = await openNew('nine')
+      const src = await page().locator('.at-whole__page img').getAttribute('src')
+      await pinHere('calm search bar')
+      await page().keyboard.press('Enter')
+      await pinHere('and this')
+      assert.equal(await page().locator('.at-pin__mark').count(), 2)
+      replacePicture(reference(n), picture(900, 500), { at: null, covered: null })
+      await page().getByText('this has lost its place').waitFor()
+      await page().getByText('click where this belongs now').waitFor()
+      assert.equal(await page().locator('.at-pin__mark').count(), 0)
+      await page().locator('.at-whole__page').click()
+      await page().keyboard.press('Enter')
+
+      // What a page that has not heard yet would send.
+      const stale = await fetch(`${started?.url ?? ''}/__atelier/note`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          lines: [
+            {
+              designId: `${ID}/inspiration/${n}`,
+              text: 'late',
+              anchor: { spot: { x: 0.5, y: 0.5 } },
+              picture: src,
+            },
+          ],
+        }),
+      })
+      assert.equal(stale.ok, false)
+      assert.match(await stale.text(), /was replaced after you pinned it/)
+      assert.deepEqual(reference(n).notes, [])
+
+      await page().getByRole('button', { name: 'Write 2' }).click()
+      await page().getByText('Wrote 2 notes').waitFor()
+      assert.deepEqual(
+        reference(n).notes.map(({ text, spot }) => [text, spot !== null]),
+        [
+          ['calm search bar', false],
+          ['and this', true],
+        ],
+      )
+    })
+
+    it('keeps the words of a reference that is removed until they are thrown away', async () => {
+      const n = await openNew('ten')
+      await pinHere('keep these tiles')
+      await page().keyboard.press('Enter')
+      await pinHere('and half of th')
+      removeReference({ dir: home }, reference(n))
+      const kept = page().getByRole('region', { name: 'Notes never written' })
+      await kept.getByText('keep these tiles').waitFor()
+      await goto('')
+      await kept.getByText('and half of th').waitFor()
+      assert.match((await kept.textContent()) ?? '', new RegExp(`reference ${n}, ten`))
+      await page().setViewportSize({ width: 390, height: 844 })
+      await kept.getByRole('button', { name: 'Throw away: keep these tiles' }).click()
+      await kept.getByRole('button', { name: /^Throw away/ }).click()
+      await kept.waitFor({ state: 'detached' })
+      await page().setViewportSize({ width: 1280, height: 900 })
+    })
+
+    it('keeps the words when a study loses its only reference, and its set with it', async () => {
+      const solo = path.join(root, '.atelier', '2026-12/solo')
+      fs.mkdirSync(solo)
+      addReference({ dir: solo }, found('only'))
+      const only = () =>
+        discover(path.join(root, '.atelier'))
+          .filter(({ id }) => id === '2026-12/solo')
+          .flatMap(referencesOf)
+      const link = page().locator('.at-card', { hasText: '1 reference' })
+      await goto('')
+      await link.click()
+      await page().locator('.at-set article').click()
+      await pinHere('the last word')
+      const [one] = only()
+      assert.ok(one)
+      removeReference({ dir: solo }, one)
+      const kept = page().getByRole('region', { name: 'Notes never written' })
+      await kept.getByText('the last word').waitFor()
+      await goto('')
+      await link.waitFor({ state: 'detached' })
+      await kept.getByRole('button', { name: /^Throw away/ }).click()
+      fs.rmSync(solo, { recursive: true })
+    })
+
+    it('takes a note on a reference that has no picture, at both widths', async () => {
+      await goto(`?p=checkout/inspiration/4`)
+      await field().fill('the rating tiles')
+      await field().press('Enter')
+      await page().getByRole('button', { name: 'Write 1' }).click()
+      await page().getByText('Wrote 1 note').waitFor()
+
+      await page().setViewportSize({ width: 390, height: 844 })
+      await page().locator('.at-phone__name').click()
+      await page().getByRole('tab', { name: 'Notes' }).click()
+      await field().fill('too dense')
+      await field().press('Enter')
+      await page().getByRole('button', { name: 'Write 1' }).click()
+      await page().getByRole('button', { name: 'Write 1' }).waitFor({ state: 'detached' })
+      assert.deepEqual(
+        reference(4).notes.map(({ text, spot }) => [text, spot]),
+        [
+          ['the rating tiles', null],
+          ['too dense', null],
+        ],
+      )
+      await page().setViewportSize({ width: 1280, height: 900 })
     })
 
     it('answers no page but the gallery', async () => {

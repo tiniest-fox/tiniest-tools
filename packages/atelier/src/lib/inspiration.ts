@@ -198,7 +198,8 @@ function notesOn(home: NotesHome): ReferenceNote[] {
 }
 
 // A picture has no elements to anchor to, as a design has, so a pin on one keeps only its point:
-// `{ "spot": { "x": 0.3, "y": 0.62 } }`. A picture never changes, so the point never drifts.
+// `{ "spot": { "x": 0.3, "y": 0.62 } }`. `replacePicture` leaves a
+// picture with a written note alone, so the point never drifts.
 function spotIn(anchor: unknown): Spot | null {
   const spot = isObject(anchor) ? anchor['spot'] : null
   if (!isObject(spot)) return null

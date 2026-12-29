@@ -78,8 +78,8 @@ computes to in a study git ignores, live, built and exported, since a class Tail
 generated fails nowhere else; `test/archive-gallery.test.ts` lists, opens and restores
 archived studies under `dev` and `dev --built`, since a restored study reaches the page by
 reloading it and each server decides when; `test/inspiration-gallery.test.ts` approves, adds and
-pins on a study's references under both, since a change to a set reaches an open page without
-reloading it and an open page must not keep the server from closing. Each guards its one thing, and is not a reason to believe any other
+pins on a study's references under both, and changes a set under somebody still typing, since a
+change to a set reaches an open page without reloading it and an open page must not keep the server from closing. Each guards its one thing, and is not a reason to believe any other
 part of the chrome is covered. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 

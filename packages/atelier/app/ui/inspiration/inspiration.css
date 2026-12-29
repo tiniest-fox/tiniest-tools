@@ -60,6 +60,78 @@
   color: var(--tf-color-muted);
 }
 
+/* The panel's own mark for a note not in the file yet: the dot, and the accent. */
+.at-unwritten {
+  font-family: var(--tf-font-mono);
+  font-size: var(--text-sm);
+  color: var(--tf-color-accent-text);
+}
+
+.at-unwritten::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--space-6);
+  border-radius: 50%;
+  background: var(--tf-color-accent);
+  vertical-align: middle;
+}
+
+/* ## Words left without a reference */
+
+/* Over every screen and clear of the panel's edge, since no one screen owns what is in it. */
+.at-stranded {
+  position: fixed;
+  bottom: var(--space-16);
+  left: calc(var(--spine-w) + var(--space-16));
+  z-index: var(--z-menu);
+  width: 340px;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: var(--space-12) var(--space-16);
+  border: var(--rule) solid var(--tf-color-rule-strong);
+  border-top: 3px solid var(--tf-color-warn-text);
+  background: var(--tf-color-raised);
+  box-shadow: var(--shadow-menu);
+  font-family: var(--tf-font-body);
+  font-size: var(--text-read);
+  line-height: 1.4;
+}
+
+.at-stranded__one {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-12);
+  margin-top: var(--space-10);
+}
+
+.at-stranded__one p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.at-stranded__one span {
+  display: block;
+  font-family: var(--tf-font-mono);
+  font-size: var(--text-sm);
+  color: var(--tf-color-muted);
+}
+
+/* In the column under the screen, where it covers neither the drawer nor Approve. */
+.at-phone .at-stranded {
+  position: static;
+  flex: none;
+  width: auto;
+}
+
+.at-phone .at-stranded .at-btn {
+  min-height: 44px;
+}
+
 a.at-source {
   text-decoration: none;
 }
@@ -291,6 +363,12 @@ a.at-source:hover {
   align-items: center;
   gap: var(--space-12);
   padding-top: var(--space-10);
+}
+
+.at-reftile__foot .at-phone__tileMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
 }
 
 .at-addown[data-phone] {

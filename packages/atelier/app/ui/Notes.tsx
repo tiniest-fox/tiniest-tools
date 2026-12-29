@@ -32,6 +32,7 @@ export function Notes({
   orphans,
   busy,
   round,
+  onType,
   onCommit,
   onDiscard,
   onDrop,
@@ -41,14 +42,22 @@ export function Notes({
 }: {
   notes: Note[]
   /** Committed to the pass, not yet in the file. */
-  pending: { key: string; words: string; pin: PinNamed }[]
+  pending: {
+    key: string
+    words: string
+    pin: PinNamed
+    /** Why it no longer points where it was put, in words. */
+    lost?: string | null
+  }[]
   /** Resolved and waiting for its words. Null when nothing is being written. */
-  draft: PinNamed | null
+  draft: Drafting | null
   /** Note indices whose element the frame could not find. Derived, never set. */
   orphans: number[]
   busy: boolean
   /** The round the notes belong to, or a reference, which keeps notes the same way. */
   round: string | null
+  /** Hears every change to the draft, for a caller that keeps its words. */
+  onType?: (words: string) => void
   onCommit: (words: string) => void
   onDiscard: () => void
   onDrop: (key: string) => void
@@ -104,7 +113,9 @@ export function Notes({
       </header>
 
       <div className="at-notes__list">
-        {draft !== null && <Draft pin={draft} onCommit={onCommit} onDiscard={onDiscard} />}
+        {draft !== null && (
+          <Draft pin={draft} onType={onType} onCommit={onCommit} onDiscard={onDiscard} />
+        )}
 
         {/* The pass: written by you, not yet in the file, and the only rows with an
             × on them. A pending pin is a draft and may be dropped; a written one is
@@ -121,6 +132,7 @@ export function Notes({
                   <span className="at-notes__quote">“{clip(one.pin.text)}”</span>
                 )}
               </p>
+              {one.lost != null && <p className="at-notes__orphan">{one.lost}</p>}
             </div>
             <button
               type="button"
@@ -221,43 +233,74 @@ export function Notes({
 }
 
 /**
+ * What a draft is on. A caller that keeps the words hands them back in with it, and says by
+ * `aim` when it is for another place, or that nothing was clicked to ask for it.
+ */
+type Drafting = PinNamed & { words?: string; aim?: string }
+
+/**
  * The composer, in the panel, focused the moment a point resolves.
  *
  * Its own component because it owns the only text state here, and because a draft is
  * a different kind of thing from every row under it: it is not in the file, it has
  * no tick, and it leaves by being committed or dropped rather than by being dealt
  * with.
+ *
+ * Where the words are kept, nothing typed is lost by leaving: Escape only lets go of the
+ * keyboard, and throwing them away is the × beside them.
  */
 function Draft({
   pin,
+  onType,
   onCommit,
   onDiscard,
 }: {
-  pin: PinNamed
+  pin: Drafting
+  onType: ((words: string) => void) | undefined
   onCommit: (words: string) => void
   onDiscard: () => void
 }) {
-  const [words, setWords] = useState('')
+  const [typed, setTyped] = useState('')
   const field = useRef<HTMLInputElement>(null)
+  const words = pin.words ?? typed
+  const keeps = onType !== undefined && words.trim() !== ''
+  /** Whether it opened on words left here earlier, which nobody has just clicked for. */
+  const returning = useRef(keeps)
 
   // The point of the mode is to type immediately after clicking. Anything else is a
   // click, a reach for the panel, and a second click before the thought arrives.
   useEffect(() => {
-    field.current?.focus()
-  }, [])
+    if (pin.aim !== '' && !returning.current) field.current?.focus()
+    returning.current = false
+  }, [pin.aim])
 
   return (
     <div className="at-notes__draft">
       <p className="at-notes__anchor">
         <code>{pin.element}</code>
         {pin.text !== null && <span className="at-notes__quote">“{clip(pin.text)}”</span>}
+        {keeps && (
+          <button
+            type="button"
+            className="at-notes__icon"
+            onClick={onDiscard}
+            aria-label="Throw this note away"
+            title="Throw this note away"
+          >
+            <Icon name="close" size={10} />
+          </button>
+        )}
       </p>
       <input
         ref={field}
         className="at-notes__field"
         value={words}
         placeholder="What about it?"
-        onChange={(event) => setWords(event.target.value)}
+        enterKeyHint="done"
+        onChange={(event) => {
+          setTyped(event.target.value)
+          onType?.(event.target.value)
+        }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.preventDefault()
@@ -265,7 +308,8 @@ function Draft({
           }
           if (event.key === 'Escape') {
             event.preventDefault()
-            onDiscard()
+            if (onType !== undefined) event.currentTarget.blur()
+            if (!keeps) onDiscard()
           }
         }}
       />

@@ -6,7 +6,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import { lineOf, type InspirationSet, type Reference } from '../../lib/inspiration'
-import type { ReferenceNotes } from '../../lib/referenceNotes'
+import type { Counts, ReferenceNotes, Stranded } from '../../lib/referenceNotes'
 import type { Card } from '../../lib/state'
 import '../grid.css'
 import { StepRail } from '../header/StepRail'
@@ -22,6 +22,20 @@ const eyebrow = ({ n, addedBy }: Reference): string =>
 /** "1 note" or "3 notes". */
 const notesWord = (count: number): string => (count === 1 ? '1 note' : `${count} notes`)
 
+/** How many notes one has, with those only this page knows of said apart. */
+function NoteCounts({ written, unwritten }: Counts) {
+  return (
+    <>
+      {written > 0 && <span>{notesWord(written)}</span>}
+      {unwritten > 0 && (
+        <span className="at-unwritten" title="The agent cannot see these until you write them">
+          {written > 0 ? unwritten : notesWord(unwritten)} not written
+        </span>
+      )}
+    </>
+  )
+}
+
 // ## The set
 
 /** What the two layouts of the set are handed. */
@@ -29,8 +43,8 @@ type GridProps = {
   references: Reference[]
   /** The one last opened, brought back into view on the way out of it. */
   last: number | null
-  /** How many notes on one are still open, unwritten ones with them. */
-  counts: (reference: Reference) => number
+  /** How many notes on one are still open, and how many the agent cannot see yet. */
+  counts: (reference: Reference) => Counts
   onOpen: (n: number) => void
   onApprove: (n: number, approved: boolean) => void
   /** Adds pictures, answering with how many went in. */
@@ -54,7 +68,6 @@ function DeskGrid({ references, last, counts, onOpen, onApprove, onAdd }: GridPr
     <div className="at-grid at-set" ref={home}>
       {references.map((reference) => {
         const { n, name } = reference
-        const notes = counts(reference)
         const approved = reference.approved !== null
         return (
           <article
@@ -80,7 +93,7 @@ function DeskGrid({ references, last, counts, onOpen, onApprove, onAdd }: GridPr
               <p className="at-design__why">{lineOf(reference)}</p>
               <div className="at-design__meta">
                 <Source reference={reference} />
-                {notes > 0 && <span>{notesWord(notes)}</span>}
+                <NoteCounts {...counts(reference)} />
                 <ByAgent reference={reference} />
                 <span className="at-spacer" />
                 <Approve reference={reference} onApprove={onApprove} />
@@ -105,7 +118,6 @@ function PhoneGrid({ references, last, counts, onOpen, onApprove, onAdd }: GridP
     <div className="at-phone__set" ref={home}>
       {references.map((reference) => {
         const { n, name } = reference
-        const notes = counts(reference)
         return (
           <div
             key={n}
@@ -128,7 +140,7 @@ function PhoneGrid({ references, last, counts, onOpen, onApprove, onAdd }: GridP
             <div className="at-reftile__foot">
               <Approve reference={reference} onApprove={onApprove} />
               <span className="at-phone__tileMeta">
-                {notes > 0 && notesWord(notes)} <ByAgent reference={reference} />
+                <NoteCounts {...counts(reference)} /> <ByAgent reference={reference} />
               </span>
             </div>
           </div>
@@ -231,13 +243,16 @@ export function ReferenceRail({
 /** The Notes panel's contents, for a reference. */
 const notesOn = (reference: Reference, notes: ReferenceNotes, home: string, draft: boolean) => (
   <Notes
+    // Its own on each reference, so a draft left here does not take the keyboard from the next.
+    key={home}
     notes={reference.notes}
     pending={notes.pending}
     draft={draft ? notes.draft : null}
-    // A picture never changes, so a pin on one always points at what it did.
+    // A picture with a written note is never replaced, so its pins point at what they did.
     orphans={[]}
     busy={notes.busy}
     round={home}
+    onType={notes.type}
     onCommit={notes.commit}
     onDiscard={notes.discard}
     onDrop={notes.drop}
@@ -294,10 +309,7 @@ export function ReferencePanel({
       active="notes"
       onTab={() => undefined}
       onDock={(dock: { side: Side; mode: Mode }) => onCard(dock)}
-      onClose={() => {
-        notes.discard()
-        onCard({ hidden: true })
-      }}
+      onClose={() => onCard({ hidden: true })}
     >
       <About reference={reference} />
       {notesOn(reference, notes, home, true)}
@@ -329,7 +341,7 @@ export function PhoneReference({
         marks={notes.marks}
         onPin={catching ? notes.pin : null}
       />
-      {!catching && notes.draft === null && (
+      {!catching && (notes.draft === null || reference.picture === null) && (
         <Approve reference={reference} onApprove={onApprove} float />
       )}
     </div>
@@ -351,16 +363,76 @@ export function PhoneReference({
           id: 'notes',
           label: 'Notes',
           count: notes.outstanding,
-          // The line is asked for at the foot of the picture, where the pin landed.
-          body: notesOn(reference, notes, home, false),
+          // With a picture the line is asked for at its foot, where the pin landed.
+          body: notesOn(reference, notes, home, reference.picture === null),
         },
       ]}
       pin={
         reference.picture === null
           ? null
-          : { landed: notes.draft !== null, onCommit: notes.commit, onDiscard: notes.discard }
+          : {
+              landed: notes.draft !== null,
+              words: notes.draft?.words ?? '',
+              onType: notes.type,
+              onCommit: notes.commit,
+              onDiscard: notes.discard,
+            }
       }
     />
+  )
+}
+
+// ## Words left without a reference
+
+/**
+ * Notes that were never written, on references the agent has since removed.
+ *
+ * On every screen until each is copied or thrown away: the reference was the only place that
+ * showed them, and removing a study's last one takes its whole set off the page.
+ */
+export function StrandedNotes({
+  stranded,
+  onDrop,
+  say,
+}: {
+  stranded: Stranded[]
+  onDrop: (key: string) => void
+  say: (words: string, tone?: 'done' | 'error') => void
+}) {
+  if (stranded.length === 0) return null
+  return (
+    <section className="at-stranded" aria-label="Notes never written">
+      <b>Never written, and the reference is gone</b>
+      {stranded.map(({ key, from, words }) => (
+        <div key={key} className="at-stranded__one">
+          <p>
+            {words}
+            <span>{from}</span>
+          </p>
+          <button
+            type="button"
+            className="at-btn at-btn--word"
+            onClick={() =>
+              void navigator.clipboard.writeText(`On ${from}: ${words}`).then(
+                () => say('Copied the note'),
+                () => say('Clipboard blocked — nothing was copied', 'error'),
+              )
+            }
+          >
+            copy
+          </button>
+          <button
+            type="button"
+            className="at-notes__icon"
+            onClick={() => onDrop(key)}
+            aria-label={`Throw away: ${words}`}
+            title="Throw this note away"
+          >
+            <Icon name="close" size={10} />
+          </button>
+        </div>
+      ))}
+    </section>
   )
 }
 

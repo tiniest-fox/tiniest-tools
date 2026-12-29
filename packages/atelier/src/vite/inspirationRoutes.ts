@@ -46,18 +46,37 @@ function referenceAt(study: Study, n: number): Reference {
  * are only ever `v1`, `v2` or `final`.
  */
 export function noteHome(studies: Study[], id: string): NotesHome {
-  const named = new RegExp(`^(.+)/${INSPIRATION}/(\\d+)$`).exec(id)
-  if (named === null) {
-    const found = findDesign(studies, id)
-    if (found === null) throw new Error(`unknown design: ${id}`)
-    return found.round
-  }
-  const [, study, n] = named
-  const found = studies
-    .find((one) => one.id === study)
-    ?.references.find((one) => one.n === Number(n))
-  if (found === undefined) throw new Error(`reference ${n ?? ''} is no longer in the set`)
-  return found
+  const named = referenceNamed(studies, id)
+  if (named !== null) return named.reference
+  const found = findDesign(studies, id)
+  if (found === null) throw new Error(`unknown design: ${id}`)
+  return found.round
+}
+
+/** The reference `id` names and its study, or null when it names a design. */
+function referenceNamed(
+  studies: Study[],
+  id: string,
+): { study: Study; reference: Reference } | null {
+  const [, at, n] = new RegExp(`^(.+)/${INSPIRATION}/(\\d+)$`).exec(id) ?? []
+  if (at === undefined) return null
+  const study = studies.find((one) => one.id === at)
+  if (study === undefined) throw new Error(`no such study: ${at}`)
+  return { study, reference: referenceAt(study, Number(n)) }
+}
+
+/**
+ * Refuses a pin made on a picture that has been replaced since, by the address it was shown at.
+ *
+ * The page hears of a new picture a moment after it lands, and a pin sent in that moment would
+ * point at some other part of some other picture.
+ */
+export function refuseMoved(studies: Study[], id: string, src: string): void {
+  const named = referenceNamed(studies, id)
+  if (named === null || pictureOn(named.study, named.reference)?.src === src) return
+  throw new Error(
+    `The picture of ${named.reference.name} was replaced after you pinned it. Nothing was written`,
+  )
 }
 
 // ## What the page is told
@@ -84,7 +103,10 @@ function told(study: Study): Record<string, unknown>[] {
 }
 
 /** A reference's picture as the page asks for it, or null with none there now. */
-function pictureOn(study: Study, { n, picture }: Reference): Record<string, unknown> | null {
+function pictureOn(
+  study: Study,
+  { n, picture }: Reference,
+): { src: string; width: number; height: number } | null {
   if (picture === null) return null
   const stat = fs.statSync(picture.file, { throwIfNoEntry: false })
   if (stat === undefined) return null

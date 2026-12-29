@@ -52,7 +52,7 @@ import type { OpenStore } from '../archive/shelf.ts'
 import { mountArchiveRoutes } from './archiveRoutes.ts'
 import { mountExportRoutes } from './exportRoutes.ts'
 import { readBody, refuseForeign, sendJson, sendText } from './http.ts'
-import { mountInspirationRoutes, noteHome, setChanged } from './inspirationRoutes.ts'
+import { mountInspirationRoutes, noteHome, refuseMoved, setChanged } from './inspirationRoutes.ts'
 
 /**
  * The catalogue is surveyed once and the result held, not walked per manifest rebuild.
@@ -849,6 +849,7 @@ async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse)
         throw new Error('every line needs a designId and non-empty text')
       }
       const home = noteHome(studies, designId)
+      if (typeof line['picture'] === 'string') refuseMoved(studies, designId, line['picture'])
       /*
        * The anchor rides in the sibling rather than in the sentence.
        *

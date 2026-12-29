@@ -610,6 +610,12 @@
   min-height: 44px;
 }
 
+/* 16px or iOS zooms the page in on focus. */
+.at-phone .at-notes__field {
+  min-height: 44px;
+  font-size: 16px;
+}
+
 .at-phone .at-notes__tick,
 .at-phone .at-notes__icon {
   position: relative;
