@@ -58,8 +58,10 @@ export function sendText(res: ServerResponse, status: number, text: string): voi
  * `Origin` against `Host` is what is left for a browser that sends no
  * `Sec-Fetch-Site`: an old one, or any at a plain-http address other than
  * localhost. There a proxy that rewrites `Host` is still refused, since nothing
- * then tells the gallery from another site. A request carrying neither header —
- * `curl`, a script — is a person at their own machine, and passes.
+ * then tells the gallery from another site. A request carrying neither header
+ * passes, as `curl` or a script. A POST from another site always carries one, but
+ * a GET that such a browser sends carries neither, so there the switcher's link
+ * is open to an image tag on any page that knows a checkout's path.
  *
  * `Sec-Fetch-Site: none` is refused too, and on purpose: it is what the browser
  * sends for an address typed, pasted, bookmarked or restored — a navigation no
