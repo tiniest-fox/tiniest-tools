@@ -17,8 +17,6 @@ over frozen rounds.
   blob they copy out and send back, which an agent re-imports into `notes.md`. The pass is
   already a copyable list, so the transport exists — what is new is many passes, each
   needing to say who left it and against which export.
-- A `refs/` directory inside a round for comps, listed by `atelier brief` — the skill says
-  to ask for comps and there is nowhere to put them.
 - The settled values as **CSS custom properties or a Tailwind fragment**, for a host that
   keeps its design decisions as tokens rather than in a component. `atelier pick` writes
   them as a constants object inside the design, which is the right shape for a `.tsx` and

@@ -16,11 +16,13 @@ import {
 import { readUserConfig, type HostAddress } from '../lib/hostConfig.ts'
 import type { HostServer } from '../lib/hostServer.ts'
 import {
+  addNotes,
+  type NewNote,
   noteLines,
-  notesWithState,
-  oneLine,
+  type NotesHome,
   readNotes,
   stampOf,
+  toldNotes,
   writeNotes,
   type NoteState,
 } from '../lib/notes.ts'
@@ -50,6 +52,7 @@ import type { OpenStore } from '../archive/shelf.ts'
 import { mountArchiveRoutes } from './archiveRoutes.ts'
 import { mountExportRoutes } from './exportRoutes.ts'
 import { readBody, refuseForeign, sendJson, sendText } from './http.ts'
+import { mountInspirationRoutes, noteHome, refuseMoved, setChanged } from './inspirationRoutes.ts'
 
 /**
  * The catalogue is surveyed once and the result held, not walked per manifest rebuild.
@@ -224,6 +227,13 @@ export type ManifestStudy = {
   title: string
   created: number
   rounds: ManifestRound[]
+  /**
+   * It has references to show. Never true in an export, which holds nothing of the set.
+   *
+   * Whether rather than how many: a page of a built gallery reloads when this list changes, and
+   * one more reference is no reason to.
+   */
+  inspiration: boolean
   /**
    * The proof directory rather than a study. Carried as a field rather than left
    * for the chrome to infer from the id, because a magic string in the browser
@@ -456,7 +466,10 @@ export function manifestStudies(
     month: p.month,
     slug: p.slug,
     title: p.title,
-    created: p.created,
+    // Its newest round's day. A reference's counts only where there is no round, so that
+    // gathering one more neither moves a study in the library nor says when in an export.
+    created: rounds.reduce((day, one) => Math.max(day, one.created), 0) || p.created,
+    inspiration: served && p.references.length > 0,
     proof: p.id === PROOF,
     rounds: rounds.map((ver) => ({
       id: ver.id,
@@ -482,14 +495,21 @@ export function manifestStudies(
   }))
 }
 
-/** Every study with the rounds that survive the scope, dropping a study left with none. */
+/**
+ * Every study with the rounds that survive the scope.
+ *
+ * One left with none is dropped, unless it is the whole gallery being listed and the study has
+ * references: gathering those comes before its first round.
+ */
 function scoped(dir: string, only: Round | null): Array<{ study: Study; rounds: Round[] }> {
   return withProof(dir, discover(dir))
     .map((study) => ({
       study,
       rounds: only === null ? study.rounds : study.rounds.filter((ver) => ver.id === only.id),
     }))
-    .filter((entry) => entry.rounds.length > 0)
+    .filter(
+      ({ study, rounds }) => rounds.length > 0 || (only === null && study.references.length > 0),
+    )
 }
 
 /**
@@ -819,10 +839,7 @@ async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse)
     // as deletable, and a route that would append a decision to it is a capability
     // waiting for its next caller.
     const studies = discover(dir)
-    const day = currentDay()
-    const written = new Map<Round, string[]>()
-    /* The machine half of each line, in the order the lines will be appended. */
-    const meta = new Map<Round, NoteState[]>()
+    const written = new Map<NotesHome, NewNote[]>()
 
     for (const line of lines) {
       if (!isObject(line)) throw new Error('every line must be an object')
@@ -831,13 +848,8 @@ async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse)
       if (typeof designId !== 'string' || typeof text !== 'string' || text.trim() === '') {
         throw new Error('every line needs a designId and non-empty text')
       }
-      const found = findDesign(studies, designId)
-      if (found === null) throw new Error(`unknown design: ${designId}`)
-      const bullet = `- ${day}  ${oneLine(text)}`
-      const pending = written.get(found.round) ?? []
-      pending.push(bullet)
-      written.set(found.round, pending)
-
+      const home = noteHome(studies, designId)
+      if (typeof line['picture'] === 'string') refuseMoved(studies, designId, line['picture'])
       /*
        * The anchor rides in the sibling rather than in the sentence.
        *
@@ -846,14 +858,12 @@ async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse)
        * could never be drawn back onto the design, which is most of what anchoring
        * is for. `src/lib/notes.ts` argues the split.
        */
-      const side = meta.get(found.round) ?? []
-      side.push({
-        stamp: stampOf(bullet),
+      const state = {
         ...(line['anchor'] === undefined ? {} : { anchor: line['anchor'] }),
         designId,
         specimen: typeof line['specimen'] === 'string' ? line['specimen'] : null,
-      })
-      meta.set(found.round, side)
+      }
+      written.set(home, [...(written.get(home) ?? []), { text, state }])
     }
 
     /*
@@ -862,21 +872,11 @@ async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse)
      * chrome clears the pass on success, and a partial write would clear the words
      * that never landed.
      */
-    for (const [round, pending] of written) {
-      // The index a line will have is its position in the file *after* the append,
-      // so the count before it is read first and nothing is guessed.
-      const before = noteLines(round).length
-      fs.appendFileSync(notesFile(round), pending.map((one) => `${one}\n`).join(''))
-      const state = readNotes(round)
-      ;(meta.get(round) ?? []).forEach((entry, i) => {
-        state[String(before + i)] = entry
-      })
-      writeNotes(round, state)
-    }
+    for (const [home, notes] of written) addNotes(home, notes)
 
     sendJson(res, 200, {
       ok: true,
-      files: [...written.keys()].map((round) => path.relative(path.dirname(dir), notesFile(round))),
+      files: [...written.keys()].map((home) => path.relative(path.dirname(dir), notesFile(home))),
     })
   } catch (err) {
     sendJson(res, 500, { ok: false, error: messageOf(err) })
@@ -905,35 +905,11 @@ async function notesRoute(dir: string, req: IncomingMessage, res: ServerResponse
     sendJson(res, 200, {
       ok: true,
       round: found.round.id,
-      notes: notesWithState(found.round).map(({ line, index, state }) => {
-        // Split back into the day and the words. `atelier note` writes
-        // `- YYYY-MM-DD  text`, and a line that does not match — an older note, or
-        // something a person typed by hand — keeps its whole self as the text
-        // rather than being dropped for failing to look the way this expects.
-        const { day, text } = splitLine(line)
-        return {
-          index,
-          day,
-          text,
-          addressed: state?.addressed ?? null,
-          anchor: state?.anchor ?? null,
-          pinnedOn: state?.designId ?? null,
-          specimen: state?.specimen ?? null,
-        }
-      }),
+      notes: toldNotes(found.round),
     })
   } catch (err) {
     sendJson(res, 500, { ok: false, error: messageOf(err) })
   }
-}
-
-const LINE = /^-\s+(\d{4}-\d{2}-\d{2})\s+(.*)$/s
-
-function splitLine(line: string): { day: string | null; text: string } {
-  const match = LINE.exec(line.trim())
-  return match === null
-    ? { day: null, text: line.replace(/^-\s+/, '') }
-    : { day: match[1] ?? null, text: match[2] ?? '' }
 }
 
 /**
@@ -959,14 +935,13 @@ async function addressedRoute(
     if (typeof designId !== 'string' || typeof index !== 'number') {
       throw new Error('addressed body needs a designId and an index')
     }
-    const found = findDesign(discover(dir), designId)
-    if (found === null) throw new Error(`unknown design: ${designId}`)
+    const home = noteHome(discover(dir), designId)
 
-    const lines = noteLines(found.round)
+    const lines = noteLines(home)
     const line = lines[index]
     if (line === undefined) throw new Error(`no note at ${index}`)
 
-    const state = readNotes(found.round)
+    const state = readNotes(home)
     const entry: NoteState = { ...state[String(index)], stamp: stampOf(line) }
     if (asked['addressed'] === false) delete entry.addressed
     else {
@@ -976,7 +951,7 @@ async function addressedRoute(
       }
     }
     state[String(index)] = entry
-    writeNotes(found.round, state)
+    writeNotes(home, state)
 
     sendJson(res, 200, { ok: true, addressed: entry.addressed ?? null })
   } catch (err) {
@@ -1125,6 +1100,10 @@ async function whyRoute(
 /**
  * Output folders live alongside designs, so saving a JSON or a PNG must not
  * look like the design set changed.
+ *
+ * Nor may a reference: the set tells open pages about itself (see `inspirationRoutes.ts`), and a
+ * reload would lose the person's place each time the agent finds another. Only a study gaining
+ * its first or losing its last is news here, since that is when the library lists it differently.
  */
 function watchDesigns(dir: string, server: ViteDevServer, invalidate: () => void): void {
   const OUTPUT = new Set(['saved', '.shots', '.cache'])
@@ -1143,12 +1122,27 @@ function watchDesigns(dir: string, server: ViteDevServer, invalidate: () => void
   server.watcher.on('unlink', (file) => {
     if (isDesign(file)) invalidate()
   })
-  server.watcher.on('addDir', (d) => {
-    if (tracked(d)) invalidate()
-  })
-  server.watcher.on('unlinkDir', (d) => {
-    if (tracked(d)) invalidate()
-  })
+
+  const withSets = (): string =>
+    discover(dir)
+      .filter(({ references }) => references.length > 0)
+      .map(({ id }) => id)
+      .toSorted()
+      .join('\n')
+  let listed = withSets()
+  const onFolder = (folder: string): void => {
+    if (!tracked(folder)) return
+    if (setChanged(dir, folder) === null) {
+      invalidate()
+      return
+    }
+    const now = withSets()
+    if (now === listed) return
+    listed = now
+    invalidate()
+  }
+  server.watcher.on('addDir', onFolder)
+  server.watcher.on('unlinkDir', onFolder)
 }
 
 /**
@@ -1549,6 +1543,8 @@ function mountRoutes(
   mountExportRoutes(server, dir, runExport)
   // The studies kept in the archive, for the library — see `archiveRoutes.ts`.
   mountArchiveRoutes(server, dir, openStore)
+  // A study's references, for its inspiration screen — see `inspirationRoutes.ts`.
+  mountInspirationRoutes(server, dir)
 }
 
 /**

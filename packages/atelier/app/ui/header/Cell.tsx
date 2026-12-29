@@ -12,7 +12,7 @@ import { Icon, type IconName } from '@tiniestfox/kit/ui/icons'
  * re-exported by PrimaryRail; declared here so Cell stands alone.
  *
  * Three of these are places inside a study — the collection of them, a round's grid,
- * one design. `catalogue` and `proof` are the two that are not: each is a peer of the
+ * one design. `inspiration` is a fourth: a study's references, or one of them opened. `catalogue` and `proof` are the two that are not: each is a peer of the
  * whole collection rather than a level inside it, which is exactly why both are
  * destinations in the spine and neither has a cell in the strip.
  *
@@ -22,7 +22,7 @@ import { Icon, type IconName } from '@tiniestfox/kit/ui/icons'
  * `widget` rather than by screen, because both have knobs and both are one
  * design — the difference is only what sizes it.
  */
-export type Screen = 'index' | 'grid' | 'focus' | 'catalogue' | 'proof' | 'record'
+export type Screen = 'index' | 'grid' | 'focus' | 'catalogue' | 'proof' | 'record' | 'inspiration'
 
 export type MenuOption<T> = {
   label: string

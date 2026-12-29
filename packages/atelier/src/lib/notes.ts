@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { isObject } from '@tiniestfox/kit/json'
-import { notesFile, type Round } from './paths.ts'
+import { currentDay, notesFile, type Round } from './paths.ts'
 
 /**
  * What is known about a round's notes beyond the words themselves.
@@ -45,9 +45,12 @@ export type NoteState = {
 
 export type Notes = Record<string, NoteState>
 
+/** A folder that keeps notes: a round's, a reference's, or a set of references'. */
+export type NotesHome = { dir: string }
+
 /** The sibling. Named beside the file it describes so the pair is obvious in a listing. */
-export function statePath(round: Round): string {
-  return path.join(round.dir, 'notes.state.json')
+export function statePath(home: NotesHome): string {
+  return path.join(home.dir, 'notes.state.json')
 }
 
 /** How much of a line is kept to notice that it changed. Enough to differ, short enough to store. */
@@ -85,10 +88,10 @@ function parseState(value: unknown): NoteState | null {
   return entry
 }
 
-export function readNotes(round: Round): Notes {
+export function readNotes(home: NotesHome): Notes {
   const notes: Notes = {}
   try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(statePath(round), 'utf8'))
+    const parsed: unknown = JSON.parse(fs.readFileSync(statePath(home), 'utf8'))
     if (!isObject(parsed)) return notes
     for (const [key, value] of Object.entries(parsed)) {
       const entry = parseState(value)
@@ -100,8 +103,8 @@ export function readNotes(round: Round): Notes {
   return notes
 }
 
-export function writeNotes(round: Round, notes: Notes): void {
-  fs.writeFileSync(statePath(round), JSON.stringify(notes, null, 2) + '\n')
+export function writeNotes(home: NotesHome, notes: Notes): void {
+  fs.writeFileSync(statePath(home), JSON.stringify(notes, null, 2) + '\n')
 }
 
 /**
@@ -123,8 +126,8 @@ export function writeNotes(round: Round, notes: Notes): void {
  * Tolerant on the way in, strict on the way out: this reads whatever is there, and
  * `oneLine` stops another one being written.
  */
-export function noteLines(round: Round): string[] {
-  const file = notesFile(round)
+export function noteLines(home: NotesHome): string[] {
+  const file = notesFile(home)
   if (!fs.existsSync(file)) return []
 
   const notes: string[] = []
@@ -164,13 +167,81 @@ export function oneLine(text: string): string {
  * sentence costs them the work itself.
  */
 export function notesWithState(
-  round: Round,
+  home: NotesHome,
 ): { line: string; index: number; state: NoteState | null }[] {
-  const state = readNotes(round)
-  return noteLines(round).map((line, index) => {
+  const state = readNotes(home)
+  return noteLines(home).map((line, index) => {
     const found = state[String(index)]
     const kept = found !== undefined && found.stamp === stampOf(line) ? found : null
     return { line, index, state: kept }
+  })
+}
+
+/** One note to write: its words, and whatever else is known about it. */
+export type NewNote = { text: string; state?: Omit<NoteState, 'stamp'> }
+
+/**
+ * Appends notes, each a dated line, and keeps what is known about each beside them.
+ *
+ * Where a line landed is looked up after it is written, not counted before: `atelier note` may
+ * append from another process in between, and a count would then put a pin against its line.
+ */
+export function addNotes(home: NotesHome, notes: readonly NewNote[]): void {
+  const before = noteLines(home).length
+  const bullets = notes.map(({ text }) => `- ${currentDay()}  ${oneLine(text)}`)
+  fs.appendFileSync(notesFile(home), bullets.map((bullet) => `${bullet}\n`).join(''))
+  if (notes.every(({ state }) => state === undefined)) return
+
+  const lines = noteLines(home)
+  const kept = readNotes(home)
+  let from = before
+  for (const [i, bullet] of bullets.entries()) {
+    const at = lines.indexOf(bullet, from)
+    const state = notes[i]?.state
+    if (at < 0) continue
+    from = at + 1
+    if (state !== undefined) kept[String(at)] = { ...state, stamp: stampOf(bullet) }
+  }
+  writeNotes(home, kept)
+}
+
+/** A note's day and words. One that does not start with a day keeps its whole self as words. */
+export function splitLine(line: string): { day: string | null; text: string } {
+  const match = /^-\s+(\d{4}-\d{2}-\d{2})\s+(.*)$/s.exec(line.trim())
+  return match === null
+    ? { day: null, text: line.replace(/^-\s+/, '') }
+    : { day: match[1] ?? null, text: match[2] ?? '' }
+}
+
+/** One note as the gallery's panel reads it. */
+export type ToldNote = {
+  index: number
+  day: string | null
+  text: string
+  addressed: { by: 'you' | 'agent'; day: string } | null
+  anchor: unknown
+  pinnedOn: string | null
+  specimen: string | null
+}
+
+/**
+ * A folder's notes, with everything known about each, for the gallery.
+ *
+ * `atelier note` writes `- YYYY-MM-DD  text`, and a line that does not match — an older note, or
+ * something typed by hand — keeps its whole self as the text rather than being dropped.
+ */
+export function toldNotes(home: NotesHome): ToldNote[] {
+  return notesWithState(home).map(({ line, index, state }) => {
+    const { day, text } = splitLine(line)
+    return {
+      index,
+      day,
+      text,
+      addressed: state?.addressed ?? null,
+      anchor: state?.anchor ?? null,
+      pinnedOn: state?.designId ?? null,
+      specimen: state?.specimen ?? null,
+    }
   })
 }
 

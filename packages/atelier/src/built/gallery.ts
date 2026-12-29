@@ -431,10 +431,14 @@ class Builds {
   }
 }
 
-/** A study as listed, without what changes on every build: whether a picture is current. */
+/**
+ * A study as listed, without what changes and is no reason to reload: whether a picture is
+ * current, and the day of a study with no round yet, which is its newest reference's.
+ */
 function listed(study: ManifestStudy): unknown {
   return {
     ...study,
+    created: study.rounds.length === 0 ? null : study.created,
     rounds: study.rounds.map((round) => ({
       ...round,
       designs: round.designs.map(({ preview: _preview, ...design }) => design),

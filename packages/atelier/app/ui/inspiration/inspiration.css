@@ -1,0 +1,402 @@
+/* # A study's inspiration
+ *
+ * The set, one reference opened, and both on a phone. The cells and the header are a round's
+ * own; what is here is what a reference has and a design does not. */
+
+/* ## Approving */
+
+.at-approve {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  height: 32px;
+  padding: 0 14px;
+  border: var(--rule) solid var(--tf-color-accent);
+  border-radius: var(--tf-radius-field);
+  background: var(--tf-color-raised);
+  font-family: var(--tf-font-serif);
+  font-size: 14px;
+  font-weight: var(--weight-face-strong);
+  color: var(--tf-color-accent-text);
+}
+
+.at-approve:hover {
+  background: var(--wash);
+}
+
+.at-approve[aria-pressed='true'] {
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+}
+
+.at-phone .at-approve {
+  height: 48px;
+  padding: 0 var(--space-20);
+  font-size: 17px;
+  font-weight: var(--weight-face-strong);
+}
+
+/* Off the drawer and over the picture, so a set can be gone through without lifting it. */
+.at-approve[data-float] {
+  position: absolute;
+  right: var(--space-12);
+  bottom: var(--space-12);
+  z-index: 4;
+  box-shadow: var(--shadow-menu);
+}
+
+.at-byagent {
+  font-family: var(--tf-font-mono);
+  font-size: var(--text-sm);
+  color: var(--tf-color-accent-text);
+}
+
+.at-source {
+  overflow-wrap: anywhere;
+  font-family: var(--tf-font-mono);
+  font-size: var(--text-sm);
+  color: var(--tf-color-muted);
+}
+
+/* The panel's own mark for a note not in the file yet: the dot, and the accent. */
+.at-unwritten {
+  font-family: var(--tf-font-mono);
+  font-size: var(--text-sm);
+  color: var(--tf-color-accent-text);
+}
+
+.at-unwritten::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--space-6);
+  border-radius: 50%;
+  background: var(--tf-color-accent);
+  vertical-align: middle;
+}
+
+/* ## Words left without a reference */
+
+/* Over every screen and clear of the panel's edge, since no one screen owns what is in it. */
+.at-stranded {
+  position: fixed;
+  bottom: var(--space-16);
+  left: calc(var(--spine-w) + var(--space-16));
+  z-index: var(--z-menu);
+  width: 340px;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: var(--space-12) var(--space-16);
+  border: var(--rule) solid var(--tf-color-rule-strong);
+  border-top: 3px solid var(--tf-color-warn-text);
+  background: var(--tf-color-raised);
+  box-shadow: var(--shadow-menu);
+  font-family: var(--tf-font-body);
+  font-size: var(--text-read);
+  line-height: 1.4;
+}
+
+.at-stranded__one {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-12);
+  margin-top: var(--space-10);
+}
+
+.at-stranded__one p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.at-stranded__one span {
+  display: block;
+  font-family: var(--tf-font-mono);
+  font-size: var(--text-sm);
+  color: var(--tf-color-muted);
+}
+
+/* In the column under the screen, where it covers neither the drawer nor Approve. */
+.at-phone .at-stranded {
+  position: static;
+  flex: none;
+  width: auto;
+}
+
+.at-phone .at-stranded .at-btn {
+  min-height: 44px;
+}
+
+a.at-source {
+  text-decoration: none;
+}
+
+a.at-source:hover {
+  color: var(--tf-color-ink);
+  text-decoration: underline;
+}
+
+.at-nopicture a {
+  color: inherit;
+}
+
+/* ## The set */
+
+/* The picture leads: it is why the reference is here, and the words only say where to look. */
+.at-grid.at-set {
+  --split: 62%;
+
+  border-top: 0;
+}
+
+.at-set .at-design {
+  position: relative;
+}
+
+.at-set .at-design__name button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.at-set .at-design__meta {
+  flex-wrap: wrap;
+}
+
+.at-set .at-design__preview {
+  height: 440px;
+  cursor: zoom-in;
+}
+
+.at-set .at-design__preview img,
+.at-reftile__picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.at-set .at-design[data-on] .at-design__eyebrow {
+  color: var(--tf-color-accent-text);
+}
+
+/* Drawn over the cell rather than as its border, so approving one moves nothing. */
+.at-set .at-design[data-on]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--tf-color-accent);
+  pointer-events: none;
+}
+
+.at-nopicture {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-8);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-20);
+  background: var(--tf-color-sunk);
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--tf-color-muted);
+}
+
+.at-addown {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-10);
+  min-height: 160px;
+  border: 0;
+  border-right: var(--rule) solid var(--tf-color-rule);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  background: none;
+  font-family: var(--tf-font-serif);
+  font-size: 20px;
+  color: var(--tf-color-ink);
+}
+
+.at-addown:hover {
+  background: var(--tf-color-raised);
+}
+
+.at-addown span {
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  color: var(--tf-color-muted);
+}
+
+.at-drop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-toast);
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--tf-color-accent);
+  background: color-mix(in srgb, var(--tf-color-ground) 88%, transparent);
+  font-size: 24px;
+  pointer-events: none;
+}
+
+/* ## One reference, opened */
+
+.at-refstage {
+  display: flex;
+  justify-content: center;
+  height: 100%;
+  padding: var(--stage-inset);
+}
+
+/* The page scrolls inside its paper, so the header and the notes stay where they are. */
+.at-refstage__paper {
+  width: 100%;
+  max-width: 1200px;
+  height: 100%;
+  overflow: hidden;
+  border: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-sunk);
+  box-shadow: var(--shadow-card);
+}
+
+.at-whole {
+  height: 100%;
+  overflow: auto;
+}
+
+.at-whole__page {
+  position: relative;
+  margin: 0 auto;
+}
+
+.at-whole__page[data-pinning] {
+  cursor: crosshair;
+}
+
+.at-whole__page img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.at-about {
+  padding: 14px var(--space-16);
+  border-bottom: var(--rule) solid var(--tf-color-rule);
+  font-family: var(--tf-font-body);
+  font-size: var(--text-read);
+  line-height: 1.4;
+}
+
+.at-about b {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-family: var(--tf-font-serif);
+  font-size: var(--text-title);
+  font-weight: var(--weight-face-strong);
+  line-height: 1.2;
+}
+
+.at-about p {
+  margin: 0;
+}
+
+.at-about .at-about__from {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  margin-top: var(--space-6);
+}
+
+/* ## On a phone */
+
+.at-phone__set {
+  display: grid;
+  gap: 28px;
+  padding: var(--space-16);
+}
+
+.at-reftile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.at-reftile__picture {
+  aspect-ratio: 5 / 4;
+  margin-bottom: var(--space-6);
+  overflow: hidden;
+  border: var(--rule) solid var(--tf-color-rule);
+  background: var(--tf-color-sunk);
+}
+
+.at-reftile[data-on] .at-reftile__picture {
+  outline: 3px solid var(--tf-color-accent);
+}
+
+.at-reftile__name {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.at-phone .at-reftile__name {
+  font-size: 20px;
+  font-weight: var(--weight-face-strong);
+}
+
+.at-reftile__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding-top: var(--space-10);
+}
+
+.at-reftile__foot .at-phone__tileMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+}
+
+.at-addown[data-phone] {
+  min-height: 48px;
+  border: var(--rule) solid var(--tf-color-rule-strong);
+  border-radius: var(--tf-radius-field);
+  background: var(--tf-color-raised);
+}
+
+.at-phone__reference {
+  position: relative;
+}
+
+.at-phone .at-about {
+  border-bottom: 0;
+  font-size: 16px;
+}
+
+/* The study's two sides: its references, and its designs. */
+.at-phone .at-phone__sides {
+  flex: none;
+  margin: 0;
+  border-width: 0 0 var(--rule);
+}
+
+/* One to a row there is no hole to fill. */
+@media (max-width: 1100px) {
+  .at-set .at-design--ghost {
+    display: none;
+  }
+}

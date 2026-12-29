@@ -43,6 +43,11 @@ The vocabulary is settled and written down once, in `docs/terms.md` — **study 
 it before naming anything new. A **proof** sits beside that hierarchy rather than in it:
 one throwaway file looking at a component the source tree already has.
 
+**A study's references are working material about other people's sites**, so two things hold for
+any change that shows or sends them. An export carries nothing of the set, neither a tab nor
+its data in the file. And *not approved* is never worded, coloured or handed to an agent as a
+dislike: approving is the only verdict, and there is no reject.
+
 The operative rules live in `templates/skill/`. `docs/controls.md` was the counter-example
 to keeping them anywhere else and is gone; what was worth keeping from it was the *why*,
 which is now the frozen notes in `notes/2026-07/`.
@@ -77,7 +82,9 @@ branch draws is the media query's call; `test/ignored-studies.test.ts` reads wha
 computes to in a study git ignores, live, built and exported, since a class Tailwind never
 generated fails nowhere else; `test/archive-gallery.test.ts` lists, opens and restores
 archived studies under `dev` and `dev --built`, since a restored study reaches the page by
-reloading it and each server decides when. Each guards its one thing, and is not a reason to believe any other
+reloading it and each server decides when; `test/inspiration-gallery.test.ts` approves, adds and
+pins on a study's references under both, and changes a set under somebody still typing, since a
+change to a set reaches an open page without reloading it and an open page must not keep the server from closing. Each guards its one thing, and is not a reason to believe any other
 part of the chrome is covered. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 
@@ -148,7 +155,8 @@ So when using atelier here:
   above: the two answer different questions, and only one of them has an arithmetic
   answer.
 - **Navigate by URL — the chrome is addressable.** A bare URL is the library, `?p=<round>`
-  a round's grid, `?d=<design>` a design in focus, `full` beside it that design
+  a round's grid, `?p=<study>/inspiration` a study's references and `/<n>` after it one of them
+  opened, `?d=<design>` a design in focus, `full` beside it that design
   expanded to the whole window, `?s=` a specific set of knob
   values, and `?r=<record>` an archived record, named as `atelier history` names one. The refs are loose, the same way the CLI's are — `?p=checkout` is that
   study's newest round and `?d=ledger` is a design by name — and all are

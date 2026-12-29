@@ -13,8 +13,8 @@ import {
 } from '../lib/encode.ts'
 import {
   discover,
+  locate,
   requireAtelierDir,
-  resolveRef,
   withProof,
   type Design,
   type Round,
@@ -710,22 +710,10 @@ function subjectsFrom(
   studies: Study[],
   ref: string | undefined,
 ): { subjects: Subject[]; named: boolean } {
-  const newest = studies[0]
-  if (newest === undefined) {
-    throw new Error('no designs found — run `atelier new <study>` first')
-  }
-  if (ref === undefined) return { subjects: subjectsOf(newest, newest.latest), named: false }
-
-  const found = resolveRef(studies, ref)
-  if (found === null) throw new Error(`no study or design matching "${ref}"`)
-  // Name the round, not just the study: a bare ref silently means the latest
-  // one, so "not found" is confusing without saying where it looked.
-  if (found.missing !== null) {
-    throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
-  }
-  return found.design === null
-    ? { subjects: subjectsOf(found.study, found.round), named: false }
-    : { subjects: [{ study: found.study, round: found.round, design: found.design }], named: true }
+  const { study, round, design } = locate(studies, ref)
+  return design === null
+    ? { subjects: subjectsOf(study, round), named: false }
+    : { subjects: [{ study, round, design }], named: true }
 }
 
 /**

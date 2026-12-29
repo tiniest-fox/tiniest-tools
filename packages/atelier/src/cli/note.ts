@@ -1,14 +1,14 @@
-import fs from 'node:fs'
 import { UsageError } from '@tiniestfox/kit/errors'
-import { oneLine } from '../lib/notes.ts'
+import { setHome } from '../lib/inspiration.ts'
+import { addNotes, type NotesHome, oneLine } from '../lib/notes.ts'
 import { parseArgs } from '@tiniestfox/kit/args'
 import {
-  currentDay,
   discover,
-  notesFile,
+  INSPIRATION,
   requireAtelierDir,
   resolveRef,
-  type Round,
+  type Study,
+  studyNamed,
 } from '../lib/paths.ts'
 
 /**
@@ -37,21 +37,46 @@ export function note(argv: string[], cwd: string): void {
   const [first, ...rest] = positional
   if (first === undefined) throw new UsageError('usage: atelier note [ref] "what was decided"')
 
-  let round: Round
-  let text: string
-  const resolved = rest.length > 0 ? resolveRef(studies, first) : null
-
-  if (resolved !== null && resolved.missing === null) {
-    round = resolved.round
-    text = rest.join(' ')
-  } else {
-    round = newest.latest
-    text = [first, ...rest].join(' ')
-  }
-
+  // One word naming a set is a note with its words missing, not a note that says that.
+  const named = rest.length > 0 || SET_REF.test(first) ? homeFor(studies, first) : null
+  const home = named ?? homeOf(newest)
+  const text = (named === null ? [first, ...rest] : rest).join(' ')
   if (text.trim() === '') throw new Error('nothing to note — give the text as one argument')
 
-  const file = notesFile(round)
-  fs.appendFileSync(file, `- ${currentDay()}  ${oneLine(text)}\n`)
-  console.log(`\n  noted on ${round.id}\n    ${oneLine(text)}\n`)
+  addNotes(home, [{ text }])
+  console.log(`\n  noted on ${home.id}\n    ${oneLine(text)}\n`)
+}
+
+/** Somewhere a note can go, by the name it is given back under. */
+type Home = NotesHome & { id: string }
+
+/** A study's own place for notes: the latest round, or its references while it has no round. */
+const homeOf = (study: Study): Home =>
+  study.latest ?? { id: `${study.id}/${INSPIRATION}`, ...setHome(study) }
+
+/** `checkout/inspiration`, `2026-12/checkout/inspiration/3`: a set, or one reference in it. */
+const SET_REF = new RegExp(`^(\\S+?)/${INSPIRATION}(?:/(\\S*))?$`)
+
+/**
+ * What a ref names, or null when it names nothing, which makes it the note's first word.
+ *
+ * `checkout/inspiration` is that study's references and `checkout/inspiration/3` is one of them,
+ * so what the person says about one in chat lands beside what they pinned on it. A ref of that
+ * shape goes there or fails: taken for a note's first word, it would land on a round instead.
+ */
+function homeFor(studies: Study[], ref: string): Home | null {
+  const [, name, number = ''] = SET_REF.exec(ref) ?? []
+  const study = name === undefined ? null : studyNamed(studies, name)
+  if (study === null) {
+    const found = resolveRef(studies, ref)
+    if (found !== null && found.missing === null) return found.round ?? homeOf(found.study)
+    if (name !== undefined) throw new Error(`no study called "${name}"`)
+    return null
+  }
+  if (!study.gathered) throw new Error(`${study.id} has no references, so nothing was noted`)
+  const id = `${study.id}/${INSPIRATION}`
+  if (number === '') return { id, ...setHome(study) }
+  const one = study.references.find(({ n }) => String(n) === number)
+  if (one === undefined) throw new Error(`${study.id} has no reference ${number}`)
+  return { id: `${id}/${number}`, dir: one.dir }
 }

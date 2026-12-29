@@ -189,6 +189,15 @@ span.at-notes__tick {
   background: var(--wash);
 }
 
+.at-notes__draft .at-notes__anchor {
+  flex-wrap: nowrap;
+}
+
+.at-notes__draft .at-notes__icon {
+  flex: none;
+  margin-left: auto;
+}
+
 .at-notes__field {
   width: 100%;
   padding: var(--space-6);

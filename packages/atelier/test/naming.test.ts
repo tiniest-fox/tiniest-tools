@@ -41,6 +41,8 @@ const study: Study = {
   created: 0,
   rounds: [round],
   latest: round,
+  references: [],
+  gathered: false,
 }
 
 describe('publish naming', () => {

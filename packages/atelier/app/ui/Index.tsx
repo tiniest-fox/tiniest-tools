@@ -2,9 +2,12 @@ import { useMemo, type ReactNode } from 'react'
 import type { ManifestStudy } from 'virtual:atelier-manifest'
 import type { Archive, Entry } from '../lib/archive'
 import { roundBuild, useBuilt } from '../lib/built'
+import { useInspiration } from '../lib/inspiration'
 import { KeptMark, StoredCounts, StoredStrip } from './Archive'
 import { CardFoot } from './Built'
+import { SetCounts, SetStrip } from './inspiration/Inspiration'
 import { Thumb } from './Thumb'
+import { useToast } from './Toast'
 import './index.css'
 
 /**
@@ -169,7 +172,7 @@ function LocalCard({
 }) {
   // A card stands for the round you would land in — the newest one.
   const latest = study.rounds.at(-1)
-  if (!latest) return null
+  if (!latest) return <SetCard study={study} mark={mark} onOpen={onOpen} />
   const rounds = study.rounds.length
 
   return (
@@ -207,6 +210,35 @@ function LocalCard({
         {mark}
       </div>
       {built !== null && <CardFoot build={roundBuild(built, latest.id)} />}
+    </button>
+  )
+}
+
+/** A study on this machine with no round yet: it stands for its references, and opens on them. */
+function SetCard({
+  study,
+  mark,
+  onOpen,
+}: {
+  study: ManifestStudy
+  mark: ReactNode
+  onOpen: (studyId: string) => void
+}) {
+  const { references } = useInspiration(study.id, useToast())
+  return (
+    <button type="button" className="at-card" onClick={() => onOpen(study.id)}>
+      <div className="at-card__strip">
+        <SetStrip references={references} most={3} />
+      </div>
+      <div className="at-card__title">
+        <b>{study.title}</b>
+        <span className="at-spacer" />
+        <span className="at-chip">inspiration</span>
+      </div>
+      <div className="at-card__meta">
+        <SetCounts references={references} />
+        {mark}
+      </div>
     </button>
   )
 }

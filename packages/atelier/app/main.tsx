@@ -53,10 +53,19 @@ import {
   CatalogueIndex,
   trailTo,
 } from './ui/Catalogue'
-import { NoRecord, RecordBar, RecordRound, RecordRounds, Records, WithArchive } from './ui/Archive'
+import {
+  NoRecord,
+  RecordBar,
+  RecordReferences,
+  RecordRound,
+  RecordRounds,
+  Records,
+  WithArchive,
+} from './ui/Archive'
 import {
   entriesOf,
   openingRound,
+  REFERENCES,
   resolveRecord,
   roundRef,
   shown,
@@ -70,6 +79,7 @@ import { Header, type Screen } from './ui/header/Header'
 import { StudiesIndex } from './ui/Index'
 import { ProofIndex } from './ui/Proof'
 import { TabRail } from './ui/header/TabRail'
+import { StepRail } from './ui/header/StepRail'
 import { Toasts, useToast } from './ui/Toast'
 import { Tweaks } from './ui/Tweaks'
 import { Panel, type Mode, type Side } from './ui/Panel'
@@ -89,6 +99,25 @@ import { PhoneRound } from './ui/phone/PhoneRound'
 import { PhoneDesign, type DrawerTab } from './ui/phone/PhoneDesign'
 import { look, roundBuild, startBuilt, useBuilt } from './lib/built'
 import { BuildMark, PhoneRoundLine, RoundLine } from './ui/Built'
+import {
+  placeRef,
+  referenceId,
+  resolvePlace,
+  tallyOf,
+  useInspiration,
+  type Place,
+} from './lib/inspiration'
+import { useReferenceNotes } from './lib/referenceNotes'
+import {
+  InspirationGrid,
+  NoReference,
+  PhoneReference,
+  StrandedNotes,
+  ReferencePanel,
+  ReferenceRail,
+  ReferenceStage,
+} from './ui/inspiration/Inspiration'
+import { DropAnywhere } from './ui/inspiration/parts'
 
 /** .at-stage padding (28px) plus the surface border (1px), both sides. */
 const STAGE_INSET = 58
@@ -144,6 +173,8 @@ function useUrlState() {
       full: params.get('full'),
       // A round id contains its study's, so one parameter locates both.
       round,
+      // Ahead of the round: a design's address never names a place in a study's inspiration.
+      place: params.has('d') ? null : resolvePlace(params.get('p'), studies),
       design: resolveDesign(params.get('d'), studies, round),
       seed: seed === null ? null : decodeValues(seed),
     }
@@ -171,8 +202,15 @@ const rounds = new Map(
 const proofRound = studies.find((p) => p.proof)?.rounds.at(-1) ?? null
 const proofDesigns = proofRound?.designs ?? []
 
+/** The tab for a study's references, which no round's id can spell. */
+const INSPIRATION = 'inspiration'
+
 /** Every study that is one — the collection, without the proof wearing its shape. */
 const realStudies = studies.filter((p) => !p.proof)
+/** The studies with references, held once: the page reloads when one gains or loses its set. */
+const GATHERED: ReadonlySet<string> = new Set(
+  studies.filter(({ inspiration }) => inspiration).map(({ id }) => id),
+)
 
 /** A round by id, tolerating the id being absent — which is the usual case here. */
 function roundOf(id: string | null | undefined) {
@@ -278,6 +316,13 @@ function App() {
 
   const [roundId, setRoundId] = useState<string | null>(initialRound?.round.id ?? null)
   const [focusId, setFocusId] = useState<string | null>(url.design)
+  /**
+   * Where in a study's inspiration you are, or null outside one.
+   *
+   * It belongs to the study and to none of its rounds, so while it is set there is no round on
+   * screen, and everything below that is about a round says nothing.
+   */
+  const [place, setPlace] = useState<Place | null>(url.place)
   /*
    * Where in the catalogue you are — null for "not in it at all".
    *
@@ -340,7 +385,7 @@ function App() {
    * thing the file was opened for.
    */
   const [atIndex, setAtIndex] = useState(
-    exported === null && url.round === null && url.design === null,
+    exported === null && url.round === null && url.design === null && url.place === null,
   )
 
   const [prefs] = useState(() =>
@@ -348,6 +393,7 @@ function App() {
       viewport: 0,
       zoom: 0,
       tweaks: { side: 'right', mode: 'detached', hidden: false },
+      beside: { side: 'right', mode: 'attached', hidden: false },
     }),
   )
   const [viewport, setViewport] = useState<number>(
@@ -357,14 +403,16 @@ function App() {
     ZOOMS.some((z) => z.value === prefs.zoom) ? prefs.zoom : 0,
   )
   const [tweaks, setTweaks] = useState(prefs.tweaks)
+  const [beside, setBeside] = useState(prefs.beside)
 
   const [controlsMap, setControlsMap] = useState<Record<string, Controls>>({})
   const [valuesMap, setValuesMap] = useState<Record<string, Values>>({})
   const [metaMap, setMetaMap] = useState<Record<string, Meta>>({})
   const [specimensMap, setSpecimensMap] = useState<Record<string, SpecimenMap | undefined>>({})
 
-  const current = roundId ? (rounds.get(roundId) ?? null) : null
-  const study = current?.study ?? null
+  const current = roundId && place === null ? (rounds.get(roundId) ?? null) : null
+  const study =
+    (place === null ? current?.study : studies.find(({ id }) => id === place.study)) ?? null
   const round = current?.round ?? null
   // Memoised because two effects list it: `round?.designs ?? []` is a new
   // array on every render, and either effect would then re-subscribe on each one.
@@ -372,8 +420,8 @@ function App() {
   const [stageRef, stageSize] = useElementSize<HTMLDivElement>()
 
   useEffect(() => {
-    storePrefs({ viewport, zoom, tweaks })
-  }, [viewport, zoom, tweaks])
+    storePrefs({ viewport, zoom, tweaks, beside })
+  }, [viewport, zoom, tweaks, beside])
 
   /*
    * What each design declares, as the reader finds it out.
@@ -462,7 +510,8 @@ function App() {
     } else {
       // Nothing at the index, so a bare URL is where the tool starts and where it
       // returns to. Writing `p` here would put you back inside a study on reload.
-      if (!atIndex && roundId) params.set('p', roundId)
+      if (!atIndex && place !== null) params.set('p', placeRef(place))
+      else if (!atIndex && roundId) params.set('p', roundId)
       if (!atIndex && focusId) params.set('d', focusId)
     }
     // After both branches, because both can be expanded — and written here at all
@@ -470,7 +519,7 @@ function App() {
     if (full !== null) params.set('full', full)
     const query = params.toString()
     history.replaceState(null, '', query ? `${location.pathname}?${query}` : location.pathname)
-  }, [roundId, focusId, atIndex, cat, recordRef, full])
+  }, [roundId, focusId, place, atIndex, cat, recordRef, full])
 
   const setValues = useCallback((designId: string, values: Values) => {
     setValuesMap((prev) => ({ ...prev, [designId]: values }))
@@ -603,13 +652,36 @@ function App() {
         ? 'record'
         : atIndex
           ? 'index'
-          : focusDesign
-            ? 'focus'
-            : inProof
-              ? 'proof'
-              : round
-                ? 'grid'
-                : 'index'
+          : place !== null
+            ? 'inspiration'
+            : focusDesign
+              ? 'focus'
+              : inProof
+                ? 'proof'
+                : round
+                  ? 'grid'
+                  : 'index'
+
+  /*
+   * The study's references. Asked for on its rounds as well, where the tab counts them, and by
+   * the same request, so stepping onto that tab has them already.
+   */
+  const inStudy = screen === 'grid' || screen === 'focus' || screen === 'inspiration'
+  const inspiration = useInspiration(inStudy && study?.inspiration ? study.id : null, say)
+  const references = screen === 'inspiration' ? inspiration.references : null
+  const reference = references?.find(({ n }) => n === place?.n) ?? null
+  const referenceNotes = useReferenceNotes(
+    inStudy && study?.inspiration ? study.id : null,
+    reference,
+    inspiration,
+    GATHERED,
+    say,
+  )
+  const strandedNotes = (
+    <StrandedNotes stranded={referenceNotes.stranded} onDrop={referenceNotes.drop} say={say} />
+  )
+  /** The reference last opened, so the set comes back to where it was left. */
+  const lastOpen = useRef<number | null>(url.place?.n ?? null)
 
   /*
    * In a built gallery, the round on screen is built before the rest, and says how its
@@ -769,16 +841,35 @@ function App() {
     setFocusId(null)
   }, [])
 
-  // The index deals in studies; opening one means opening its newest round.
-  const openStudy = useCallback((id: string) => {
-    const latest = studies.find((p) => p.id === id)?.rounds.at(-1)
-    if (!latest) return
+  /** To a study's references: the whole set, or one of them opened. */
+  const openPlace = useCallback((to: Place) => {
+    if (to.n !== null) lastOpen.current = to.n
     setCat(null)
     setRecordRef(null)
-    setRoundId(latest.id)
     setFocusId(null)
     setAtIndex(false)
+    setPlace(to)
   }, [])
+
+  // The index deals in studies; opening one means opening its newest round, or its references
+  // while they are all it has.
+  const openStudy = useCallback(
+    (id: string) => {
+      const found = studies.find((p) => p.id === id)
+      const latest = found?.rounds.at(-1)
+      if (!latest) {
+        if (found?.inspiration) openPlace({ study: id, n: null })
+        return
+      }
+      setCat(null)
+      setRecordRef(null)
+      setPlace(null)
+      setRoundId(latest.id)
+      setFocusId(null)
+      setAtIndex(false)
+    },
+    [openPlace],
+  )
 
   /** Into one archived record, its round named or left to open where it was last worked on. */
   const openRecord = useCallback((ref: string) => {
@@ -800,12 +891,14 @@ function App() {
     if (proofRound === null) return
     setCat(null)
     setRecordRef(null)
+    setPlace(null)
     setRoundId(proofRound.id)
     setFocusId(null)
     setAtIndex(false)
   }, [])
 
   const openRound = useCallback((id: string) => {
+    setPlace(null)
     setRoundId(id)
     setFocusId(null)
   }, [])
@@ -829,6 +922,7 @@ function App() {
   const openDesign = useCallback((intoRound: string, designId: string) => {
     setCat(null)
     setRecordRef(null)
+    setPlace(null)
     setRoundId(intoRound)
     setFocusId(designId)
     setAtIndex(false)
@@ -856,6 +950,10 @@ function App() {
           goIndex()
           return
         }
+        if (screen === 'inspiration' && place !== null && place.n !== null) {
+          openPlace({ ...place, n: null })
+          return
+        }
         // The round is as far out as an export goes, so Escape stops there
         // rather than stranding the reader on a library of one.
         //
@@ -870,8 +968,20 @@ function App() {
         } else if (!atIndex && exported === null) goIndex()
         return
       }
+      if (key === 'a' && reference !== null) {
+        inspiration.approve(reference.n, reference.approved === null)
+        return
+      }
       if (key !== 'ArrowLeft' && key !== 'ArrowRight') return
       const by = key === 'ArrowLeft' ? -1 : 1
+      // Stops at either end, unlike a round's designs: a set is gone through once, and coming
+      // round to the start again would not say that it had been.
+      if (screen === 'inspiration') {
+        const at = references?.findIndex((one) => one === reference) ?? -1
+        const next = at < 0 ? undefined : references?.[at + by]
+        if (place !== null && next !== undefined) openPlace({ ...place, n: next.n })
+        return
+      }
       // One specimen alone steps its siblings, not the round's designs: the thing
       // beside a specimen is the next specimen.
       if (aloneCell !== null && aloneCell.specimen !== null) {
@@ -903,6 +1013,11 @@ function App() {
       goGrid,
       goIndex,
       goProof,
+      place,
+      openPlace,
+      references,
+      reference,
+      inspiration,
     ],
   )
 
@@ -910,6 +1025,9 @@ function App() {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      // Select all, the browser's own back, and a key held down are none of them these.
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.repeat && event.key === 'a') return
       navigate(event.key)
     }
     window.addEventListener('keydown', onKey)
@@ -949,7 +1067,9 @@ function App() {
       ? `${realStudies.length} stud${realStudies.length === 1 ? 'y' : 'ies'} · ${totalDesigns} designs`
       : screen === 'grid' && round
         ? `${designs.length} design${designs.length === 1 ? '' : 's'} · ${round.name}`
-        : ''
+        : references !== null && place?.n === null
+          ? tallyOf(references)
+          : ''
 
   /*
    * An export with no `--tweakable` offers no panel at all.
@@ -1161,7 +1281,13 @@ function App() {
    * after a study it is not displaying.
    */
   const crumbs =
-    screen === 'index' ? [] : screen === 'focus' ? [focusName, study?.title] : [study?.title]
+    screen === 'index'
+      ? []
+      : screen === 'focus'
+        ? [focusName, study?.title]
+        : screen === 'inspiration'
+          ? [reference?.name ?? 'Inspiration', study?.title]
+          : [study?.title]
   const title = [...crumbs, 'ATELIER'].filter(Boolean).join(' · ')
   useEffect(() => {
     document.title = title
@@ -1176,7 +1302,7 @@ function App() {
    */
   const where =
     focusName === null
-      ? `${study?.title ?? 'this set'} / ${round?.name ?? ''}`.trim()
+      ? `${study?.title ?? 'this set'} / ${reference?.name ?? round?.name ?? 'Inspiration'}`
       : `${study?.title ?? 'this set'} / ${focusName}`
 
   /*
@@ -1188,23 +1314,63 @@ function App() {
    * looking at, which is why the tabs say so — going up a level by clicking the
    * round you are already in is the one move here that is not reversible by
    * clicking the thing you just left.
+   *
+   * A study's inspiration is a tab ahead of them, since it comes before the first round and
+   * every round draws on it. It is shown with one round or none, as the only way to the set.
    */
   const roundsRail =
-    study && study.rounds.length > 1 ? (
+    study && (study.rounds.length > 1 || study.inspiration) ? (
       <TabRail
         label="Rounds"
-        activeId={roundId}
-        onSelect={openRound}
-        items={study.rounds.map((v) => ({
-          id: v.id,
-          primary: v.name,
-          keyword: v.name === SETTLED,
-          trailing: `${v.designs.length}`,
-          title: 'Open this round',
-          mark: built === null ? undefined : <BuildMark build={roundBuild(built, v.id)} />,
-        }))}
+        activeId={place === null ? roundId : INSPIRATION}
+        onSelect={(id) =>
+          id === INSPIRATION ? openPlace({ study: study.id, n: null }) : openRound(id)
+        }
+        items={[
+          ...(study.inspiration
+            ? [
+                {
+                  id: INSPIRATION,
+                  primary: 'Inspiration',
+                  trailing: inspiration.references?.length.toString() ?? null,
+                  title: 'Open the references',
+                },
+              ]
+            : []),
+          ...study.rounds.map((v) => ({
+            id: v.id,
+            primary: v.name,
+            keyword: v.name === SETTLED,
+            trailing: `${v.designs.length}`,
+            title: 'Open this round',
+            mark: built === null ? undefined : <BuildMark build={roundBuild(built, v.id)} />,
+          })),
+        ]}
       />
     ) : null
+
+  /** The same choice at phone width, which has no rail: the references, or a round's designs. */
+  const sideRound = round ?? study?.rounds.at(-1) ?? null
+  const phoneSides = study?.inspiration && sideRound !== null && (
+    <div className="at-phone__seg at-phone__sides" role="radiogroup" aria-label="Rounds">
+      <button
+        type="button"
+        role="radio"
+        aria-checked={place !== null}
+        onClick={() => openPlace({ study: study.id, n: null })}
+      >
+        Inspiration
+      </button>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={place === null}
+        onClick={() => openRound(sideRound.id)}
+      >
+        {sideRound.name}
+      </button>
+    </div>
+  )
 
   /*
    * The archive, and this repository's studies with it: one list whichever shell draws it.
@@ -1221,7 +1387,9 @@ function App() {
    */
   const opened = recordRef === null ? null : resolveRecord(recordRef, archive.records)
   const record = opened?.record ?? null
-  const recordRound = opened === null ? null : (opened.round ?? openingRound(opened.record))
+  const onReferences = opened !== null && opened.round === null && opened.references
+  const recordRound =
+    opened === null || onReferences ? null : (opened.round ?? openingRound(opened.record))
   const recordSiblings =
     record === null ? [] : archive.records.filter((one) => one.study === record.study)
   const recordHere = record !== null && realStudies.some(({ id }) => id === record.study)
@@ -1229,9 +1397,11 @@ function App() {
   const fullRef =
     opened === null
       ? recordRef
-      : opened.round === null
-        ? opened.record.ref
-        : roundRef(opened.record, opened.round.name)
+      : onReferences
+        ? roundRef(opened.record, REFERENCES)
+        : opened.round === null
+          ? opened.record.ref
+          : roundRef(opened.record, opened.round.name)
   useEffect(() => {
     setRecordRef(fullRef)
   }, [fullRef])
@@ -1254,10 +1424,10 @@ function App() {
         here={recordHere}
         onOpenLocal={() => openStudy(record.study)}
       />
-      {recordRound !== null && (
+      {(onReferences || recordRound !== null) && (
         <RecordRounds
           record={record}
-          on={recordRound.name}
+          on={recordRound?.name ?? REFERENCES}
           phone={phone}
           onOpen={(name) => openRecord(roundRef(record, name))}
         />
@@ -1265,14 +1435,17 @@ function App() {
     </>
   )
   const recordBody =
-    record !== null && recordRound !== null ? (
+    record !== null && onReferences ? (
+      <RecordReferences record={record} />
+    ) : record !== null && recordRound !== null ? (
       <RecordRound record={record} round={recordRound} phone={phone} />
     ) : (
       <NoRecord archive={archive} name={recordRef ?? ''} onRetry={retry} />
     )
 
   /** The way from a study here to its records, over its rounds. */
-  const studyRecords = screen === 'grid' && study !== null && (
+  const atSet = screen === 'inspiration' && place?.n === null
+  const studyRecords = (screen === 'grid' || atSet) && study !== null && (
     <Records
       records={entries.find(({ id }) => id === study.id)?.records ?? []}
       on={null}
@@ -1320,7 +1493,8 @@ function App() {
    * Undated ref: `2026-08/handoff-copy/v1`, never the directory name. Re-dating
    * a round by renaming its directory must not strand a prompt someone saved.
    */
-  const promptTarget = focusName ?? 'Round'
+  const promptTarget =
+    screen === 'inspiration' ? (reference?.name ?? 'Inspiration') : (focusName ?? 'Round')
 
   /*
    * One widget's handoff, off the specimen sheet.
@@ -1661,7 +1835,23 @@ function App() {
         : undefined,
   }))
 
+  const copyLine = (line: string) => {
+    navigator.clipboard.writeText(line).then(
+      () => say(`Copied handoff prompt for ${where}`),
+      () => say('Clipboard blocked — nothing was copied', 'error'),
+    )
+  }
+
   const copyPrompt = () => {
+    if (screen === 'inspiration' && place !== null) {
+      const read = `Run \`atelier inspiration read ${place.study}\` to see it.`
+      copyLine(
+        reference === null
+          ? `Let's work on the inspiration for ${place.study}. ${read}`
+          : `Let's talk about reference ${reference.n} (${reference.name}) in the inspiration for ${place.study}. ${read}`,
+      )
+      return
+    }
     // Named `ref` rather than `round`: the round itself is already in scope, and
     // this is the string a CLI ref would be written as.
     const ref = roundId ?? round?.id ?? null
@@ -1688,11 +1878,7 @@ function App() {
       : focusDesign
         ? `Let's work on ${ref} (${promptTarget}). Run \`atelier brief ${focusDesign.id}\` to get up to speed.`
         : `Let's work on ${ref}. Run \`atelier brief ${ref}\` to get up to speed.`
-
-    navigator.clipboard.writeText(line).then(
-      () => say(`Copied handoff prompt for ${where}`),
-      () => say('Clipboard blocked — nothing was copied', 'error'),
-    )
+    copyLine(line)
   }
 
   /*
@@ -1792,6 +1978,21 @@ function App() {
       {tab === 'notes' ? notesCard : catCard || focusCard}
     </Panel>
   )
+
+  /** What is beside the canvas, and where: a design's panel, or an opened reference's notes. */
+  const card = reference === null ? tweaks : beside
+  const cardShown =
+    reference === null || place === null
+      ? panel
+      : !beside.hidden && (
+          <ReferencePanel
+            reference={reference}
+            notes={referenceNotes}
+            home={referenceId(place.study, reference.n)}
+            card={beside}
+            onCard={(next) => setBeside((prev) => ({ ...prev, ...next }))}
+          />
+        )
 
   /*
    * The design in the phone's room. A page is drawn at the phone's width, or at the
@@ -1968,6 +2169,24 @@ function App() {
     return tabs
   }
 
+  /** A study's set, or that the one of it asked for has gone. */
+  const setBody = (at: Place) =>
+    at.n === null ? (
+      <>
+        <InspirationGrid
+          key={at.study}
+          set={inspiration}
+          phone={phone}
+          last={lastOpen.current}
+          counts={referenceNotes.counts}
+          onOpen={(n) => openPlace({ ...at, n })}
+        />
+        <DropAnywhere onAdd={(files) => void inspiration.add(files)} />
+      </>
+    ) : (
+      <NoReference set={inspiration} n={at.n} onSet={() => openPlace({ ...at, n: null })} />
+    )
+
   /*
    * The phone shell. Drawn from the same state as the desk below it, so this is only
    * a different arrangement of the same screens. What the desk has and this leaves
@@ -2026,6 +2245,7 @@ function App() {
               more={<MenuRow icon="copy" label="Copy prompt" onClick={copyPrompt} />}
             />
             {studyRecords}
+            {phoneSides}
             <PhoneRoundLine build={roundState} name={round.name} />
             <main className="at-phone__main">
               <PhoneRound designs={designs} metaMap={metaMap} notes={notes} onOpen={openFocus} />
@@ -2089,6 +2309,36 @@ function App() {
           </>
         )}
 
+        {screen === 'inspiration' && place !== null && (
+          <>
+            <PhoneHead
+              title={place.n === null ? (study?.title ?? 'Inspiration') : 'Inspiration'}
+              sub={references === null ? '' : tallyOf(references)}
+              onBack={place.n === null ? goIndex : () => openPlace({ ...place, n: null })}
+              back={place.n === null ? 'the library' : 'the references'}
+              more={<MenuRow icon="copy" label="Copy prompt" onClick={copyPrompt} />}
+            />
+            {place.n === null && (
+              <>
+                {studyRecords}
+                {phoneSides}
+              </>
+            )}
+            {reference !== null && references !== null ? (
+              <PhoneReference
+                references={references}
+                reference={reference}
+                notes={referenceNotes}
+                home={referenceId(place.study, reference.n)}
+                onOpen={(n) => openPlace({ ...place, n })}
+                onApprove={inspiration.approve}
+              />
+            ) : (
+              <main className="at-phone__main">{setBody(place)}</main>
+            )}
+          </>
+        )}
+
         {/* What the phone does not draw, reached by an address made at a desk. */}
         {(screen === 'catalogue' || screen === 'proof') && (
           <>
@@ -2107,6 +2357,7 @@ function App() {
           </>
         )}
 
+        {strandedNotes}
         <Reader ids={declaring} />
       </div>
     )
@@ -2114,6 +2365,7 @@ function App() {
 
   return (
     <div className="at-app" data-full={expanded ? '' : undefined}>
+      {!expanded && strandedNotes}
       {/* The whole of the chrome while expanded. Spine, header, rails and panel are
           not hidden under it — they are not rendered, so nothing of them can take a
           click, a key or a row of the grid. */}
@@ -2188,7 +2440,23 @@ function App() {
            viewport and zoom live over a screen that ignores both. */
           widget={focusCells.length > 0}
           // A record's level above is the library: the study it names is not here to go to.
-          onGrid={screen === 'record' ? goIndex : goGrid}
+          onGrid={
+            screen === 'record'
+              ? goIndex
+              : place === null
+                ? goGrid
+                : () => openPlace({ ...place, n: null })
+          }
+          reference={
+            reference === null
+              ? null
+              : {
+                  approved: reference.approved !== null,
+                  onApprove: () => inspiration.approve(reference.n, reference.approved === null),
+                  panelOpen: !beside.hidden,
+                  onPanel: () => setBeside((prev) => ({ ...prev, hidden: !prev.hidden })),
+                }
+          }
           tweaksOpen={!tweaks.hidden}
           tweakless={inProof || blockedEntry !== null}
           onTweaks={() => setTweaks((prev) => ({ ...prev, hidden: !prev.hidden }))}
@@ -2210,7 +2478,13 @@ function App() {
              tabs change what the canvas draws. */
             screen === 'record' ? (
               recordRails
-            ) : screen === 'grid' ? (
+            ) : screen === 'inspiration' && reference !== null && place !== null ? (
+              <ReferenceRail
+                references={references ?? []}
+                on={reference.n}
+                onOpen={(n) => openPlace({ ...place, n })}
+              />
+            ) : screen === 'grid' || screen === 'inspiration' ? (
               <>
                 {studyRecords}
                 {roundsRail}
@@ -2219,8 +2493,10 @@ function App() {
             ) : screen === 'focus' ? (
               <>
                 {roundsRail}
-                <TabRail
+                <StepRail
                   label="Designs"
+                  noun="design"
+                  wraps
                   activeId={focusId}
                   onSelect={openFocus}
                   items={designs.map((v) => {
@@ -2248,9 +2524,9 @@ function App() {
        */}
       <div
         className="at-body"
-        data-panel={showPanel && tweaks.mode === 'attached' ? tweaks.side : undefined}
+        data-panel={cardShown && card.mode === 'attached' ? card.side : undefined}
       >
-        {tweaks.mode === 'attached' && panel}
+        {card.mode === 'attached' && cardShown}
 
         <div className="at-canvas" ref={stageRef}>
           {/*
@@ -2351,6 +2627,18 @@ function App() {
 
           {screen === 'record' && recordBody}
 
+          {screen === 'inspiration' &&
+            place !== null &&
+            (reference === null ? (
+              setBody(place)
+            ) : (
+              <ReferenceStage
+                reference={reference}
+                notes={referenceNotes}
+                pinning={!beside.hidden}
+              />
+            ))}
+
           {/* One card per file, each opening focus. `openDesign` rather than
               `openFocus` because these belong to a round that is not the one
               selected underneath — see its comment. */}
@@ -2447,9 +2735,9 @@ function App() {
           )}
         </div>
 
-        {tweaks.mode === 'detached' && panel && (
-          <div className="at-panel__anchor" data-side={tweaks.side}>
-            {panel}
+        {card.mode === 'detached' && cardShown && (
+          <div className="at-panel__anchor" data-side={card.side}>
+            {cardShown}
           </div>
         )}
       </div>

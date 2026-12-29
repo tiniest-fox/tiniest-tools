@@ -29,6 +29,19 @@ export type StoredRound = {
   designs: StoredDesign[]
 }
 
+/** One reference of a record, in words: its picture is in the source, which restoring opens. */
+export type StoredReference = {
+  n: number
+  name: string
+  url: string | null
+  line: string | null
+  addedBy: 'you' | 'agent'
+  day: string | null
+  /** Who recorded its approval, or null for one that was not approved. */
+  approved: { by: 'you' | 'agent' } | null
+  notes: string[]
+}
+
 /** One dated record of a study. */
 export type StoredRecord = {
   /** `2026-12/checkout@2026-12-27T101500000Z`, which names exactly this one. */
@@ -43,7 +56,10 @@ export type StoredRecord = {
   settled: boolean
   /** The designs it settled on, as `v2/ledger`. */
   chosen: string[]
+  /** Empty for a study archived before it had a design. */
   rounds: StoredRound[]
+  /** Empty for a study with none, and for a record from before there were any. */
+  references: StoredReference[]
 }
 
 /** How the archive stands. `null` is not known yet, for the moment before that is worth saying. */
@@ -116,6 +132,26 @@ function roundFrom(raw: Record<string, unknown>): StoredRound | null {
   }
 }
 
+/** The strings in a list. */
+const texts = (raw: unknown): string[] =>
+  Array.isArray(raw) ? raw.filter((one): one is string => typeof one === 'string') : []
+
+/** One reference, or null for something else. */
+function referenceFrom(raw: Record<string, unknown>): StoredReference | null {
+  const { n, approved } = raw
+  if (typeof n !== 'number') return null
+  return {
+    n,
+    name: textOr(raw['name']) ?? `Reference ${n}`,
+    url: textOr(raw['url']),
+    line: textOr(raw['line']),
+    addedBy: raw['addedBy'] === 'agent' ? 'agent' : 'you',
+    day: textOr(raw['day']),
+    approved: isObject(approved) ? { by: approved['by'] === 'agent' ? 'agent' : 'you' } : null,
+    notes: texts(raw['notes']),
+  }
+}
+
 /** One record, or null for something else. */
 function recordFrom(raw: Record<string, unknown>): StoredRecord | null {
   const ref = textOr(raw['ref'])
@@ -129,10 +165,9 @@ function recordFrom(raw: Record<string, unknown>): StoredRecord | null {
     title: textOr(raw['title']) ?? study,
     by: textOr(raw['by']),
     settled: raw['settled'] === true,
-    chosen: Array.isArray(raw['chosen'])
-      ? raw['chosen'].filter((one): one is string => typeof one === 'string')
-      : [],
+    chosen: texts(raw['chosen']),
     rounds: each(raw['rounds'], roundFrom),
+    references: each(raw['references'], referenceFrom),
   }
 }
 
@@ -265,9 +300,12 @@ export const shown = (entries: Entry[], show: Show): Entry[] =>
       show === 'all' || (show === 'here' ? local !== null : records.length > 0),
   )
 
-/** The day a record's study was made: its newest round's, as a local study is filed. */
-function madeOn({ rounds }: StoredRecord): number {
-  const days = rounds.map(({ day }) => {
+/**
+ * The day a record's study was made, as a local study is filed: its newest round's, or its
+ * newest reference's where it had no round yet.
+ */
+function madeOn({ rounds, references }: StoredRecord): number {
+  const days = (rounds.length > 0 ? rounds : references).map(({ day }) => {
     const [year, month, date] = (day ?? '').split('-').map(Number)
     if (year === undefined || month === undefined || date === undefined) return 0
     const at = new Date(year, month - 1, date).getTime()
@@ -324,12 +362,15 @@ export function faces(record: StoredRecord): Array<{ round: string; design: Stor
 export const roundRef = (record: StoredRecord, round: string): string =>
   record.ref.replace('@', `/${round}@`)
 
-/** The record and round a `?r=` names, as loosely as `atelier history` reads one. */
+/** The name its references go by where a round's would be. No round is called this. */
+export const REFERENCES = 'inspiration'
+
+/** The record a `?r=` names, and its round or references, read as loosely as `atelier history` does. */
 export function resolveRecord(
   ref: string,
   records: StoredRecord[],
-): { record: StoredRecord; round: StoredRound | null } | null {
-  const parsed = /^(?:(\d{4}-\d{2})\/)?([^/@]+)(?:\/(v\d+|final))?(?:@(.+))?$/.exec(ref)
+): { record: StoredRecord; round: StoredRound | null; references: boolean } | null {
+  const parsed = /^(?:(\d{4}-\d{2})\/)?([^/@]+)(?:\/(v\d+|final|inspiration))?(?:@(.+))?$/.exec(ref)
   if (parsed === null) return null
   const [, month, named, name, when = ''] = parsed
   const start = when.replace(/[:.]/g, '')
@@ -342,7 +383,11 @@ export function resolveRecord(
     )
   })
   if (record === undefined) return null
-  return { record, round: record.rounds.find((one) => one.name === name) ?? null }
+  const round = record.rounds.find((one) => one.name === name) ?? null
+  // Named, or all there is, even when every reference had been removed.
+  const references =
+    record.rounds.length === 0 || (name === REFERENCES && record.references.length > 0)
+  return { record, round, references }
 }
 
 /** Where a stored picture is served. */

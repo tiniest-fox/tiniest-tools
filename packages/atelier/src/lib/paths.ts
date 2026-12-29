@@ -82,6 +82,15 @@ export const EXPORTS = '.exports'
  */
 export const PROOF = 'proof'
 
+/**
+ * The folder of a study's references, beside its rounds.
+ *
+ * Its own level rather than a round, because one set serves every round. What is inside a
+ * reference is `src/lib/inspiration.ts`'s to read and write; this file knows only where they are,
+ * since a study can be nothing but its references and `discover` has to see it.
+ */
+export const INSPIRATION = 'inspiration'
+
 /** One design file. `id` is built here and nowhere else — see `findDesign`. */
 export type Design = {
   id: string
@@ -107,6 +116,15 @@ export type Round = {
   designs: Design[]
 }
 
+/** Where one reference is. What it says is read by `src/lib/inspiration.ts`. */
+export type ReferenceDir = {
+  /** Fixed when it was added, and never given to another. */
+  n: number
+  dir: string
+  /** Local midnight of the day it was added. */
+  created: number
+}
+
 export type Study = {
   id: string
   /** The `YYYY-MM` directory it lives in. Storage, not ordering. */
@@ -117,7 +135,15 @@ export type Study = {
   created: number
   /** Oldest round first, so `latest` is the last entry. */
   rounds: Round[]
-  latest: Round
+  /** The round a bare ref means, or null for a study that so far holds only its set of references. */
+  latest: Round | null
+  /** By number, which is the order they were added in. */
+  references: ReferenceDir[]
+  /**
+   * Whether it has a set of references, which one emptied by removing them all still is: its notes
+   * stand, and its numbers are never given out again. Ask this, not how many there are.
+   */
+  gathered: boolean
 }
 
 /** Absolute path to the host repo's .atelier directory. */
@@ -189,7 +215,7 @@ export function currentDay(now: Date = new Date()): string {
 }
 
 /**
- * Where a round's notes live.
+ * Where a round's notes live, and a reference's.
  *
  * Here rather than beside its readers, because it now has three of them — `atelier
  * note` writing one line, `atelier brief` reading them all back, and the chrome's
@@ -198,8 +224,8 @@ export function currentDay(now: Date = new Date()): string {
  * configuration, not a command), so a path shared by both halves belongs with the
  * other paths.
  */
-export function notesFile(round: Round): string {
-  return path.join(round.dir, 'notes.md')
+export function notesFile(home: { dir: string }): string {
+  return path.join(home.dir, 'notes.md')
 }
 
 export function slugify(name: string): string {
@@ -304,6 +330,44 @@ function readRounds(studyDir: string, studyId: string): Round[] {
   return rounds.toSorted((a, b) => Number(a.final) - Number(b.final) || a.n - b.n)
 }
 
+/** `2026-12-29-3`: a reference, and the day it was added, for the reason a round carries one. */
+const REFERENCE_RE = /^(\d{4}-\d{2}-\d{2})-(\d+)$/
+
+/** Every reference under one study directory, by number. */
+function readReferences(studyDir: string): ReferenceDir[] {
+  const home = path.join(studyDir, INSPIRATION)
+  return safeReaddir(home)
+    .flatMap((entry) => {
+      const match = entry.isDirectory() ? REFERENCE_RE.exec(entry.name) : null
+      return match === null
+        ? []
+        : [
+            {
+              n: Number(match[2]),
+              dir: path.join(home, entry.name),
+              created: createdFrom(match[1]),
+            },
+          ]
+    })
+    .toSorted((a, b) => a.n - b.n)
+}
+
+/**
+ * The day a set with no references left was last added to, or null when there is no set.
+ *
+ * It is one for as long as it holds notes or numbers it has given out. A number's file says the
+ * day; one that says none counts from the start of the study's month.
+ */
+function emptiedSet(studyDir: string, month: string): number | null {
+  const home = path.join(studyDir, INSPIRATION)
+  const numbers = path.join(home, 'numbers')
+  const given = safeReaddir(numbers).filter(({ name }) => /^\d+$/.test(name))
+  if (given.length === 0 && !fs.existsSync(notesFile({ dir: home }))) return null
+  return given
+    .map(({ name }) => createdFrom(fs.readFileSync(path.join(numbers, name), 'utf8').trim()))
+    .reduce((day, one) => Math.max(day, one), createdFrom(`${month}-01`))
+}
+
 /**
  * Discover every study, round and design under .atelier.
  *
@@ -312,6 +376,11 @@ function readRounds(studyDir: string, studyId: string): Round[] {
  * The round level is always present, never inferred. A study that could
  * hold loose designs *and* round directories has two answers to "what is in
  * it", and every reader would have to agree on which one wins.
+ *
+ * A study may hold references and no round yet: gathering them comes before the first design. It
+ * stays a study when those are all removed, since what was said about them still stands.
+ * It is listed all the same, with a null `latest`, so a command that needs a round can say what
+ * is missing instead of quietly answering about some other study.
  *
  * Returns studies newest-month-first then alphabetical, rounds oldest-first.
  */
@@ -332,8 +401,11 @@ export function discover(dir: string): Study[] {
       // The last round somebody *worked in*. A settled round is generated from
       // one of the others, so making it `latest` would point every bare ref at a
       // derivative and hide the round that holds the argument.
-      const latest = rounds.findLast((round) => !round.final) ?? rounds.at(-1)
-      if (latest === undefined) continue
+      const latest = rounds.findLast((round) => !round.final) ?? rounds.at(-1) ?? null
+      const references = readReferences(studyDir)
+      const emptied = references.length === 0 ? emptiedSet(studyDir, month) : null
+      const gathered = references.length > 0 || emptied !== null
+      if (latest === null && !gathered) continue
 
       studies.push({
         id: studyId,
@@ -343,10 +415,16 @@ export function discover(dir: string): Study[] {
         dir: studyDir,
         // A study is filed by its newest round, not its first: opening
         // another round is the gesture that says you are working on this again,
-        // so it belongs with today's work rather than with the day it began.
-        created: rounds.reduce((newest, v) => Math.max(newest, v.created), 0),
+        // so it belongs with today's work rather than with the day it began. Adding a
+        // reference says the same thing.
+        created: [...rounds, ...references].reduce(
+          (day, one) => Math.max(day, one.created),
+          emptied ?? 0,
+        ),
         rounds,
         latest,
+        references,
+        gathered,
       })
     }
   }
@@ -400,7 +478,7 @@ export function proofDir(dir: string): string {
  * it. It is here because `Round` requires it and because `currentShot` looks
  * there first for a thumbnail — a miss, always, which costs one `existsSync`.
  */
-export function proofStudy(dir: string): Study | null {
+export function proofStudy(dir: string): (Study & { latest: Round }) | null {
   const roundDir = proofDir(dir)
   const designs = designsIn(roundDir, `${PROOF}/v1`)
   if (designs.length === 0) return null
@@ -428,6 +506,8 @@ export function proofStudy(dir: string): Study | null {
     created: 0,
     rounds: [round],
     latest: round,
+    references: [],
+    gathered: false,
   }
 }
 
@@ -478,6 +558,8 @@ export function findDesign(studies: Study[], id: string): Located | null {
  */
 export type Resolved =
   | { study: Study; round: Round; design: Design | null; missing: null }
+  /** The study is there and has no round yet, so the ref got as far as it can. */
+  | { study: Study; round: null; design: null; missing: null }
   | { study: Study; round: Round | null; design: null; missing: string }
 
 /**
@@ -519,6 +601,7 @@ export function resolveRef(studies: Study[], ref: string): Resolved | null {
     if (found === undefined) return { study, round: null, design: null, missing: named }
     round = found
   }
+  if (round === null) return { study, round, design: null, missing: parts[0] ?? null }
 
   const designName = parts[0]
   if (designName === undefined) return { study, round, design: null, missing: null }
@@ -529,32 +612,42 @@ export function resolveRef(studies: Study[], ref: string): Resolved | null {
   return { study, round, design, missing: null }
 }
 
+/** The study a ref names on its own, `checkout` or `2026-07/checkout`, or null. */
+export function studyNamed(studies: Study[], ref: string): Study | null {
+  return studies.find(({ id, slug }) => ref === slug || ref === id) ?? null
+}
+
+/** A study's latest round, or the reason a command that needs one stops. */
+export function roundOf(study: Study): Round {
+  if (study.latest !== null) return study.latest
+  throw new Error(
+    `${study.id} has no round yet, and this needs one — \`atelier new ${study.slug}\` opens v1`,
+  )
+}
+
 /**
- * What an export ref names — and **the ref is what decides which of the two
- * things an export builds.**
+ * What an optional ref names, for a command that needs a round: the one named, or the newest
+ * study's latest. Anything short of that throws.
  *
- * A ref naming a round means the round, with the gallery around it; a ref naming
- * a design means that design alone. No flag, because the chrome already draws
- * exactly this distinction with `?p=` and `?d=`, and a second grammar for it
- * would be a second thing to remember. The cost is that `export <design>` no
- * longer exports the round holding it — which was never a useful reading of
- * naming a design, only the one that fell out of throwing the name away.
- *
- * Shared by the command and the dev server's publish check, so the two cannot
- * disagree about which file a ref stands for.
+ * **For an export, the ref decides which of two things is built.** One naming a round means the
+ * round, with the gallery around it; one naming a design means that design alone. The chrome
+ * draws the same distinction with `?p=` and `?d=`, so a flag would be a second grammar for it.
+ * The command and the dev server's publish check both ask here, so they agree on the file.
  */
-export function exportTarget(
+export function locate(
   studies: Study[],
   ref: string | undefined,
 ): { study: Study; round: Round; design: Design | null } {
   const newest = studies[0]
   if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
-  if (ref === undefined) return { study: newest, round: newest.latest, design: null }
+  if (ref === undefined) return { study: newest, round: roundOf(newest), design: null }
 
   const found = resolveRef(studies, ref)
   if (found === null) throw new Error(`no study or design matching "${ref}"`)
-  if (found.missing !== null) {
-    throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
+  // Asked first: with no round at all, "v1 is not in checkout" would hide the reason.
+  roundOf(found.study)
+  if (found.missing !== null || found.round === null) {
+    throw new Error(`"${found.missing ?? ref}" is not in ${found.round?.id ?? found.study.id}`)
   }
   return { study: found.study, round: found.round, design: found.design }
 }
@@ -568,7 +661,7 @@ export function nextRound(
   study: Study | undefined,
   now: Date = new Date(),
 ): { name: string; dir: string } {
-  const name = `v${study === undefined ? 1 : study.latest.n + 1}`
+  const name = `v${(study?.latest?.n ?? 0) + 1}`
   return { name, dir: `${currentDay(now)}-${name}` }
 }
 
@@ -584,16 +677,18 @@ export function nextRound(
 export function roundDirFrom(dir: string, studies: Study[], ref: string | undefined): string {
   if (ref !== undefined) {
     const found = resolveRef(studies, ref)
-    if (found !== null && found.missing === null) return found.round.dir
+    if (found !== null && found.missing === null && found.round !== null) return found.round.dir
 
     const onDisk = emptyRoundDir(dir, slugify(ref.split('/')[0] ?? ref))
     if (onDisk !== null) return onDisk
+    if (found !== null) roundOf(found.study)
     throw new Error(`no study or round matching "${ref}"`)
   }
 
   const newest = studies[0]
   if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>` first')
-  return newest.latest.dir
+  if (newest.latest !== null) return newest.latest.dir
+  return emptyRoundDir(dir, newest.slug) ?? roundOf(newest).dir
 }
 
 /** The newest round of a study that `discover` skipped because it holds no designs yet. */

@@ -17,6 +17,7 @@ import type { Render } from '../src/archive/build.ts'
 import type { OpenStore } from '../src/archive/shelf.ts'
 import { archive } from '../src/cli/archive.ts'
 import { launch } from '../src/cli/manifest.ts'
+import { addReference } from '../src/lib/inspiration.ts'
 import { startServer, type Started } from '../src/vite/server.ts'
 import { bareRemote, hostRepo, memoryStore, printed, writeStudy } from './support.ts'
 
@@ -74,6 +75,24 @@ for (const how of ['dev', 'dev --built'] as const) {
         await store(`2026-12/${slug}`)
       }
       writeStudy(root, '2026-12/search', { '2026-12-03-v1/notes.md': '- tighter\n' })
+      const onlyRefs = path.join(root, '.atelier/2026-12/mood')
+      fs.mkdirSync(onlyRefs)
+      addReference(
+        { dir: onlyRefs },
+        {
+          name: 'Ledger site',
+          url: 'https://one.example/',
+          line: 'Totals stay put',
+          addedBy: 'you',
+          at: null,
+          problem: null,
+          words: null,
+          covered: null,
+          picture: PIXEL,
+        },
+      )
+      await store('2026-12/mood')
+      fs.rmSync(onlyRefs, { recursive: true })
 
       const failingOpen: OpenStore = (config) => {
         const real = open(config)
@@ -110,7 +129,7 @@ for (const how of ['dev', 'dev --built'] as const) {
 
     it('lists each study once, by the day it was made, and says where it is', async () => {
       await goto()
-      await page().getByText('2 studies on this machine, 1 only in the archive').waitFor()
+      await page().getByText('2 studies on this machine, 2 only in the archive').waitFor()
       assert.equal(await card('Checkout').count(), 1)
       assert.match((await card('Checkout').textContent()) ?? '', /only in the archive2 records/)
       assert.match((await card('Receipt').textContent()) ?? '', /archived$/)
@@ -183,6 +202,16 @@ for (const how of ['dev', 'dev --built'] as const) {
         /Not restored\..*already here/,
       )
       assert.equal(fs.readFileSync(mine, 'utf8'), '// mine\n')
+    })
+
+    it('opens a study archived as only its references, in words', async () => {
+      await goto()
+      assert.match((await card('Mood').textContent()) ?? '', /1 reference/)
+      await card('Mood').click()
+      await page().getByText('Totals stay put').waitFor()
+      const said = (await page().locator('.at-kept-refs').textContent()) ?? ''
+      assert.match(said, /01 · yours · approved.*Ledger site.*one\.example/)
+      assert.match(page().url(), /mood%2Finspiration%40/)
     })
 
     it('answers no page but the gallery', async () => {

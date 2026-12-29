@@ -432,3 +432,27 @@ Naming the files the round's designs actually import, off the module graph, woul
 one without the other.
 
 **Settles when:** a repository's designs import live from a folder it ignores.
+
+---
+
+## A design's written pins come back without their marks
+
+A pin on a design is written with its words and the design it is on, and nothing about the
+point. So after **Write**, or on another machine, the note is in the panel and nothing is
+marked on the design. A pin on a reference is stored with its point and does come back.
+
+**Trigger:** somebody reopens a round and cannot tell which part of a design a pinned note
+was about. What settles it: `writePass` in `app/main.tsx` sending each pin's anchor, stored
+through the note's `state` as a reference's is, and the design's overlay reading it back.
+
+---
+
+## An export of a design that imports a picture is blank
+
+An exported page is one file, and a picture a design imports is built as a file beside it and
+addressed from `import.meta.url`. That is a `blob:` address in an export, so building the link
+throws and every design of the round goes blank. Nothing is said while exporting. The cause is
+`assetsInlineLimit: 0` in `src/vite/bundle.ts`, whose comment means the opposite of what it does.
+
+**Trigger:** somebody exports a round whose designs import a photograph or a screenshot. What
+settles it: a limit that inlines every asset, and a test that opens such an export.

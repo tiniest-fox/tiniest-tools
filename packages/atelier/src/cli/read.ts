@@ -17,11 +17,12 @@ import { encodeValues, overridesFrom, type Wire } from '../lib/encode.ts'
 import { isObject } from '@tiniestfox/kit/json'
 import {
   discover,
+  locate,
   requireAtelierDir,
-  resolveRef,
   withProof,
   type Design,
   type Round,
+  type Study,
 } from '../lib/paths.ts'
 import { findRunning } from '../lib/running.ts'
 import { startServer } from '../vite/server.ts'
@@ -164,11 +165,9 @@ export async function read(argv: string[], cwd: string): Promise<void> {
   // Appended, so `studies[0]` still means the newest real round and a bare
   // `atelier read` still reads what you are working in.
   const studies = withProof(dir, discover(dir))
-  const newest = studies[0]
-  if (newest === undefined) throw new Error('no designs found — run `atelier new <study>` first')
 
   const ref = positional[0]
-  const targets = targetsOf(studies, ref, newest.latest)
+  const targets = targetsOf(studies, ref)
 
   const scope = asString(flags['scope']) ?? null
   const specimen = asString(flags['specimen']) ?? null
@@ -233,7 +232,7 @@ export async function read(argv: string[], cwd: string): Promise<void> {
   }
   const lines = sections.flatMap((r) => r.lines).slice(1)
   if (found.length > 0) lines.push('', ...diagnostics(found))
-  lines.push('', summary(ref ?? newest.latest.id, found))
+  lines.push('', summary(ref ?? targets[0]?.round.id ?? '', found))
   console.log(formatReport(lines))
 }
 
@@ -274,23 +273,9 @@ type Target = { round: Round; design: Design }
  * positional, so a ref beside it was silently ignored and every round in the repo
  * got swept. A ref says which round you meant and costs one boot.
  */
-function targetsOf(
-  studies: ReturnType<typeof discover>,
-  ref: string | undefined,
-  fallback: Round,
-): Target[] {
-  if (ref === undefined) return fallback.designs.map((design) => ({ round: fallback, design }))
-
-  const found = resolveRef(studies, ref)
-  if (found === null) throw new Error(`no study or design matching "${ref}"`)
-  // Name the round, not just the study: a bare ref silently means the latest one,
-  // so "not found" is confusing without saying where it looked.
-  if (found.missing !== null) {
-    throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
-  }
-  return found.design === null
-    ? found.round.designs.map((design) => ({ round: found.round, design }))
-    : [{ round: found.round, design: found.design }]
+function targetsOf(studies: Study[], ref: string | undefined): Target[] {
+  const { round, design } = locate(studies, ref)
+  return (design === null ? round.designs : [design]).map((one) => ({ round, design: one }))
 }
 
 function checkFrom(raw: string | undefined): Check | null {

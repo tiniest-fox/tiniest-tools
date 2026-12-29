@@ -38,6 +38,8 @@ export function storeValues(designId: string, values: Values): void {
 }
 
 const PASS_KEY = PREFIX + 'pass'
+/** The pins on references, kept apart: a design's pin holds an element, and these a point. */
+export const REFERENCE_PASS = PREFIX + 'reference-pass'
 
 /**
  * The review pass, so that editing a design does not throw away what you typed.
@@ -66,9 +68,9 @@ const PASS_KEY = PREFIX + 'pass'
  * kind of state: losing it on every hot reload is the single most annoying thing
  * this tool can do.
  */
-export function loadPass<T>(): T[] {
+export function loadPass<T>(key: string = PASS_KEY): T[] {
   try {
-    const raw = sessionStorage.getItem(PASS_KEY)
+    const raw = sessionStorage.getItem(key)
     if (raw === null) return []
     const parsed: unknown = JSON.parse(raw)
     return Array.isArray(parsed) ? (parsed as T[]) : []
@@ -78,10 +80,10 @@ export function loadPass<T>(): T[] {
   }
 }
 
-export function storePass(pass: readonly unknown[]): void {
+export function storePass(pass: readonly unknown[], key: string = PASS_KEY): void {
   try {
-    if (pass.length === 0) sessionStorage.removeItem(PASS_KEY)
-    else sessionStorage.setItem(PASS_KEY, JSON.stringify(pass))
+    if (pass.length === 0) sessionStorage.removeItem(key)
+    else sessionStorage.setItem(key, JSON.stringify(pass))
   } catch {
     /* quota, or private browsing — pinning still works, it just will not survive */
   }
@@ -105,7 +107,26 @@ export type Prefs = {
    * and whether you closed it. Not a position: the card snaps to one of two
    * edges rather than being dragged, so there is nothing else to remember.
    */
-  tweaks: { side: 'left' | 'right'; mode: 'attached' | 'detached'; hidden: boolean }
+  tweaks: Card
+  /**
+   * The same for the notes beside an opened reference. Its own, because it starts attached: a
+   * page's capture is as wide as the stage, and a card over it would cover what is being read.
+   */
+  beside: Card
+}
+
+/** Where a panel is and whether it is shut. */
+export type Card = { side: 'left' | 'right'; mode: 'attached' | 'detached'; hidden: boolean }
+
+/** A panel's place out of storage, field by field, with `fallback` for a field that is not there. */
+const cardFrom = (raw: unknown, fallback: Card): Card => {
+  const held = isObject(raw) ? raw : {}
+  const { side, mode, hidden } = held
+  return {
+    side: side === 'left' || side === 'right' ? side : fallback.side,
+    mode: mode === 'attached' || mode === 'detached' ? mode : fallback.mode,
+    hidden: typeof hidden === 'boolean' ? hidden : fallback.hidden,
+  }
 }
 
 const PREFS_KEY = PREFIX + 'prefs'
@@ -121,15 +142,11 @@ export function loadPrefs(fallback: Prefs): Prefs {
     // can edit, and half of these end up as CSS lengths.
     const stored: unknown = JSON.parse(raw)
     if (!isObject(stored)) return fallback
-    const tweaks = isObject(stored['tweaks']) ? stored['tweaks'] : {}
     return {
       viewport: finite(stored['viewport'], fallback.viewport),
       zoom: finite(stored['zoom'], fallback.zoom),
-      tweaks: {
-        side: tweaks['side'] === 'left' ? 'left' : 'right',
-        mode: tweaks['mode'] === 'attached' ? 'attached' : 'detached',
-        hidden: tweaks['hidden'] === true,
-      },
+      tweaks: cardFrom(stored['tweaks'], fallback.tweaks),
+      beside: cardFrom(stored['beside'], fallback.beside),
     }
   } catch {
     return fallback

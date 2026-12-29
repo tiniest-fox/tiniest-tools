@@ -16,11 +16,19 @@ import {
 import type { Browser } from 'playwright'
 import { parseArgs } from '@tiniestfox/kit/args'
 import { isObject } from '@tiniestfox/kit/json'
-import { discover, requireAtelierDir, resolveRef, type Round } from '../lib/paths.ts'
+import {
+  discover,
+  locate,
+  requireAtelierDir,
+  type Round,
+  type Study,
+  studyNamed,
+} from '../lib/paths.ts'
 import { noteLines } from '../lib/notes.ts'
 import { savedValues } from '../lib/saved.ts'
 import { startServer } from '../vite/server.ts'
 import { launch, readManifest, type DesignManifest } from './manifest.ts'
+import { setReport, setSections, type SetReport } from './references.ts'
 
 /**
  * What a round is, in the smallest number of tokens that still lets you carry on.
@@ -45,11 +53,20 @@ export async function brief(argv: string[], cwd: string): Promise<void> {
   const dir = requireAtelierDir(cwd)
   const studies = discover(dir)
 
-  const newest = studies[0]
-  if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
-
   const ref = positional[0]
-  const { round, slug, asked } = roundFrom(studies, ref)
+  const asJson = flags['json'] === true
+  // A study that is so far only its references is briefed as that. A ref that goes past the
+  // study still needs a round, and `locate` says so.
+  const alone = ref === undefined ? studies[0] : studyNamed(studies, ref)
+  if (alone !== undefined && alone !== null && alone.latest === null) {
+    briefSet(alone, asJson, cwd)
+    return
+  }
+  // Naming a design marks it rather than narrowing to it, because the siblings are usually the
+  // point: in a round of thin designs the alternatives *are* the design question, and seven of
+  // them brief in about 1,500 tokens. What naming one should buy is attention, not omission.
+  const { study, round, design: named } = locate(studies, ref)
+  const asked = named?.name ?? null
 
   const { server, url, host } = await startServer({ dir, port: 0 })
   let browser: Browser | undefined
@@ -77,46 +94,21 @@ export async function brief(argv: string[], cwd: string): Promise<void> {
     await server.close()
   }
 
-  if (flags['json'] === true) {
+  const inspiration = !study.gathered ? null : setReport(study, cwd)
+  if (asJson) {
     const report = {
       round: round.id,
       asked,
       notes: notesOf(round),
       designs,
+      inspiration,
       diagnostics: lintOf(designs),
     }
     console.log(json(report))
     return
   }
 
-  printBrief(slug, round, designs, asked)
-}
-
-/**
- * A ref always resolves to a round, and naming a design marks it rather than
- * narrowing to it.
- *
- * Because the siblings are usually the point. In a round of thin designs the
- * alternatives *are* the design question, and they cost almost nothing to carry
- * — seven of them brief in about 1,500 tokens, so dropping six to save 1,300 is
- * trading the comparison for half a screenshot. What naming a design should buy
- * is attention, not omission: `asked` says which one the question was about, and
- * the round is still there when the answer turns out to depend on it.
- */
-function roundFrom(
-  studies: ReturnType<typeof discover>,
-  ref: string | undefined,
-): { round: Round; slug: string; asked: string | null } {
-  const newest = studies[0]
-  if (newest === undefined) throw new Error('no studies yet — run `atelier new <study>`')
-  if (ref === undefined) return { round: newest.latest, slug: newest.slug, asked: null }
-
-  const found = resolveRef(studies, ref)
-  if (found === null) throw new Error(`no study or design matching "${ref}"`)
-  if (found.missing !== null) {
-    throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
-  }
-  return { round: found.round, slug: found.study.slug, asked: found.design?.name ?? null }
+  printBrief(study.slug, round, designs, { asked, inspiration })
 }
 
 /*
@@ -214,7 +206,32 @@ function designSection(design: Design, asked: string | null): string[] {
   )
 }
 
-function printBrief(slug: string, round: Round, designs: Design[], asked: string | null): void {
+/** A study with no round yet: its references are all there is to carry on from. */
+function briefSet(study: Study, asJson: boolean, cwd: string): void {
+  const inspiration = setReport(study, cwd)
+  if (asJson) {
+    console.log(json({ study: study.id, round: null, designs: [], inspiration }))
+    return
+  }
+  const lines = [
+    heading(
+      study.slug,
+      study.references.length === 0
+        ? 'no references left, and no round yet'
+        : 'references only, no round yet',
+    ),
+    ...setSections(inspiration),
+  ]
+  lines.push('', `atelier new ${study.slug} opens v1`)
+  console.log(formatReport(lines))
+}
+
+function printBrief(
+  slug: string,
+  round: Round,
+  designs: Design[],
+  { asked, inspiration }: { asked: string | null; inspiration: SetReport | null },
+): void {
   const count = `${designs.length} design${designs.length === 1 ? '' : 's'}`
   // Said once at the top as well as on its section, because the point of naming a design
   // is to aim the next question at it.
@@ -229,6 +246,7 @@ function printBrief(slug: string, round: Round, designs: Design[], asked: string
 
   const notes = notesOf(round).map((line) => line.replace(/^- /, ''))
   if (notes.length > 0) lines.push(...section('notes', [], list(notes)))
+  if (inspiration !== null) lines.push(...setSections(inspiration))
 
   const found = lintOf(designs)
   if (found.length > 0) lines.push('', ...diagnostics(found))

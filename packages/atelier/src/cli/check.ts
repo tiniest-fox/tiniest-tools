@@ -12,11 +12,11 @@ import { parseArgs } from '@tiniestfox/kit/args'
 import { isObject } from '@tiniestfox/kit/json'
 import {
   discover,
+  locate,
   requireAtelierDir,
-  resolveRef,
   withProof,
   type Design,
-  type Round,
+  type Study,
 } from '../lib/paths.ts'
 import { findRunning } from '../lib/running.ts'
 import { startServer } from '../vite/server.ts'
@@ -64,10 +64,7 @@ export async function check(argv: string[], cwd: string): Promise<void> {
   // Appended, so `studies[0]` still means the newest real round and a bare
   // `atelier check` still checks what you are working in.
   const studies = withProof(dir, discover(dir))
-  const newest = studies[0]
-  if (newest === undefined) throw new Error('no designs found — run `atelier new <study>` first')
-
-  const targets = targetsOf(studies, positional[0], newest.latest)
+  const targets = targetsOf(studies, positional[0])
 
   const running = await findRunning(dir)
   const booted = running === null ? await startServer({ dir, port: 0 }) : null
@@ -106,19 +103,9 @@ export async function check(argv: string[], cwd: string): Promise<void> {
   if (verdicts.some((verdict) => verdict.stage !== 'ok')) process.exitCode = 1
 }
 
-function targetsOf(
-  studies: ReturnType<typeof discover>,
-  ref: string | undefined,
-  fallback: Round,
-): Design[] {
-  if (ref === undefined) return fallback.designs
-
-  const found = resolveRef(studies, ref)
-  if (found === null) throw new Error(`no study or design matching "${ref}"`)
-  if (found.missing !== null) {
-    throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
-  }
-  return found.design === null ? found.round.designs : [found.design]
+function targetsOf(studies: Study[], ref: string | undefined): Design[] {
+  const { round, design } = locate(studies, ref)
+  return design === null ? round.designs : [design]
 }
 
 declare const window: {

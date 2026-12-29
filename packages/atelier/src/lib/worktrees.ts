@@ -18,7 +18,8 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { DIR, discover, hostRoot, proofStudy } from './paths.ts'
+import { referenceFile } from './inspiration.ts'
+import { DIR, discover, hostRoot, INSPIRATION, proofStudy } from './paths.ts'
 import { findRunning } from './running.ts'
 
 /** One checkout that could hold a gallery. */
@@ -210,7 +211,8 @@ function roundMarks(dir: string): Set<string> {
 
   // Flattened rather than nested two deep, because the study a round sits under
   // says nothing here — a round's id already carries it.
-  for (const round of discover(dir).flatMap((study) => study.rounds)) {
+  const studies = discover(dir)
+  for (const round of studies.flatMap((study) => study.rounds)) {
     for (const name of safeReaddir(round.dir)) {
       if (!name.endsWith('.tsx')) continue
       let body: Buffer
@@ -222,6 +224,17 @@ function roundMarks(dir: string): Set<string> {
         continue
       }
       marks.add(`${round.id}/${name}:${createHash('sha1').update(body).digest('base64')}`)
+    }
+  }
+
+  // A reference counts for the same reason: gathering them is often all a checkout has so far.
+  for (const study of studies) {
+    for (const { n, dir: at } of study.references) {
+      const file = referenceFile(at)
+      // Removed since it was listed.
+      if (!fs.existsSync(file)) continue
+      const said = createHash('sha1').update(fs.readFileSync(file)).digest('base64')
+      marks.add(`${study.id}/${INSPIRATION}/${n}:${said}`)
     }
   }
 

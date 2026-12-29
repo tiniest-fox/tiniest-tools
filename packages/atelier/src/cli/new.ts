@@ -9,6 +9,7 @@ import {
   nextRound,
   PROOF,
   slugify,
+  type Study,
   TEMPLATES,
 } from '../lib/paths.ts'
 import { ensureInit } from './init.ts'
@@ -41,6 +42,13 @@ function seedsFrom(names: string[], count: string | undefined): Seed[] {
   return NAMES.slice(0, n)
     .split('')
     .map((letter) => ({ stem: letter, display: titleCase(letter) }))
+}
+
+/** What a study already holds: its rounds by name, and its references counted. */
+function beside({ rounds, references }: Study): string {
+  const held = references.length === 1 ? '1 reference' : `${references.length} references`
+  const all = [...rounds.map(({ name }) => name), ...(references.length === 0 ? [] : [held])]
+  return all.length === 0 ? 'a set with no references left' : all.join(', ')
 }
 
 export function newStudy(argv: string[], cwd: string): void {
@@ -105,7 +113,7 @@ export function newStudy(argv: string[], cwd: string): void {
   const opening =
     existingStudy === undefined
       ? `${slug} ${round.name}`
-      : `round ${round.name} of ${slug}, alongside ${existingStudy.rounds.map((v) => v.name).join(', ')}`
+      : `round ${round.name} of ${slug}, alongside ${beside(existingStudy)}`
 
   console.log(`\n  ${opening}`)
   console.log(`  ${path.relative(path.dirname(dir), roundDir)}\n`)

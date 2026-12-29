@@ -160,6 +160,9 @@ export type PinRead = {
   notices: Notice[]
 }
 
+/** What a row says a pin is on: an element of a design, or a place on a reference's picture. */
+export type PinNamed = Pick<PinRead, 'element' | 'text'>
+
 export type PinContext = {
   designId: string
   meta: Meta
