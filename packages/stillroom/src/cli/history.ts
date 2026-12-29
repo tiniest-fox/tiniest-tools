@@ -47,7 +47,7 @@ export async function history(argv: string[], cwd: string, open?: OpenStore): Pr
 const minute = (archived: string): string => archived.slice(0, 16).replace('T', ' ')
 
 /** How far a stage had got, in words. */
-const STOOD: Record<SegmentTone, string> = {
+export const STOOD: Record<SegmentTone, string> = {
   kept: 'has a kept take',
   running: 'a run had not finished',
   failed: 'its latest run failed',

@@ -11,6 +11,7 @@ import type http from 'node:http'
 import path from 'node:path'
 import { after, describe, it, mock } from 'node:test'
 import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
+import { isObject } from '@tiniestfox/kit/json'
 import { type PrivateStore, StoreError } from '@tiniestfox/kit/publish/private-store'
 import { scratchDir } from '@tiniestfox/kit/scratch'
 import { archive } from '../src/cli/archive.ts'
@@ -21,6 +22,7 @@ import { EXPERIMENTS } from '../src/archive/record.ts'
 import { listRecords, openShelf } from '../src/archive/shelf.ts'
 import { checkExperiment } from '../src/experiment/check.ts'
 import { ensureIgnored } from '../src/experiment/place.ts'
+import { sizeOf } from '../src/page/lookups.ts'
 import { PAGE_DIST } from '../src/lib/paths.ts'
 import { archiveDesk } from '../src/serve/archive.ts'
 import { createIndexServer } from '../src/serve/server.ts'
@@ -173,6 +175,56 @@ describe('an experiment in each place', () => {
 
 // ## Agreement
 
+/**
+ * How the screen says each thing a manifest holds, by where it is there. A field with no entry
+ * fails: say it on the screen, in `alsoSays`, and then here.
+ */
+const SAID: Record<string, (value: unknown) => string> = {
+  format: (v) => `format ${String(v)}, the version of the record’s layout`,
+  'experiment.name': (v) => `${String(v)} · `,
+  'experiment.title': (v) => `title ${String(v)}`,
+  'repository.owner': (v) => `repository ${String(v)}/`,
+  'repository.name': (v) => `/${String(v)} title`,
+  commit: (v) => `commit ${String(v)} — the ID`,
+  archived: () => 'time when it was archived',
+  by: (v) => `archived by ${String(v)} — the git name`,
+  'stages[].id': (v) => `${String(v)}, `,
+  'stages[].title': (v) => `, ${String(v)}: `,
+  'stages[].tone': (v) => (v === 'kept' ? ': has a kept take' : ': not started'),
+  'stages[].current': (v) => (v === true ? ', being worked on' : ''),
+  'files[].path': (v) => `· ${String(v)} `,
+  'files[].hash': () => 'SHA-256 hash',
+  'files[].size': (v) => ` ${sizeOf(Number(v))}`,
+  'files[].executable': () => 'whether it can be run',
+  'leftOut[].path': (v) =>
+    `each name and size is sent · what is in the file stays here · ${String(v)} `,
+  'leftOut[].size': (v) => `stories.csv ${sizeOf(Number(v))}`,
+  fingerprint: () => 'one hash of them all',
+}
+
+/** Every value in some JSON, with where it is; an entry of a list is `[]`, whichever it is. */
+const leaves = (value: unknown, at = ''): [string, unknown][] => {
+  if (Array.isArray(value)) return value.flatMap((one: unknown) => leaves(one, `${at}[]`))
+  if (!isObject(value)) return [[at, value]]
+  return Object.entries(value).flatMap(([key, one]) =>
+    leaves(one, at === '' ? key : `${at}.${key}`),
+  )
+}
+
+/** Holds each screen to all that a stored manifest says. */
+function announced(manifestText: string, screens: readonly string[]): void {
+  const found = leaves(JSON.parse(manifestText))
+  // Each entry is met too, so a list that came out empty cannot pass by saying nothing.
+  assert.deepEqual([...new Set(found.map(([at]) => at))].toSorted(), Object.keys(SAID).toSorted())
+  for (const screen of screens) {
+    const words = screen.replaceAll(/\s+/g, ' ')
+    for (const [at, value] of found) {
+      const expected = SAID[at]?.(value) ?? at
+      assert.ok(words.includes(expected), `${at} is sent and not announced: "${expected}"`)
+    }
+  }
+}
+
 describe('leaving this machine', () => {
   it('waits for a person to agree to that experiment and that remote', async () => {
     const [origin, other] = [bareRemote(), bareRemote('elsewhere')]
@@ -217,6 +269,27 @@ describe('leaving this machine', () => {
     assert.equal(objects.size, 0)
     configure(root, { bucket: 'acme-data' })
     assert.match(await said(() => archive(['mite'], root, open)), /name the bucket's Cloudflare/)
+  })
+
+  it('tells the person everything the manifest will say, in both places', async () => {
+    const { objects, open } = memory()
+    const origin = bareRemote()
+    const root = checkout(origin, REFS, EXPERIMENT)
+    fs.chmodSync(path.join(experiment(root), 'label/take-1/code.py'), 0o755)
+
+    const out = ['--leave-out', 'label/take-1/exhibits/stories.csv']
+    const asked = [await said(() => archive(['mite', ...out], root))]
+    asked.push(await said(() => archive(['mite', '--confirm'], root)))
+    await said(() => archive(['mite'], root))
+    const [ref = ''] = refsOf(origin)
+    announced(git(origin, 'show', `${ref}:manifest.json`), asked)
+
+    configure(root, BUCKET)
+    const again = [await said(() => archive(['mite'], root, open))]
+    again.push(await said(() => archive(['mite', '--confirm'], root, open)))
+    await said(() => archive(['mite'], root, open))
+    const key = [...objects.keys()].find((one) => one.endsWith('manifest.json')) ?? ''
+    announced(objects.get(key)?.toString('utf8') ?? '', again)
   })
 
   it('needs no agreement in this clone, and does not carry one into a restored copy', async () => {

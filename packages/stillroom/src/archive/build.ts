@@ -46,29 +46,17 @@ export const fingerprintHere = (dir: string): string =>
     })),
   )
 
-/** Gathers one experiment's record. */
-export function buildRecord(
+/** What a manifest says beside its files, which whoever agrees to a record is shown first. */
+export type About = Omit<ExperimentRecord, 'files' | 'leftOut' | 'fingerprint'>
+
+/** What a record made now would say of the experiment, and of whoever is archiving it. */
+export function aboutOf(
   root: string,
   { dir, name }: { dir: string; name: string },
   repository: Repository,
-): Built<ExperimentRecord> {
-  const contents = contentsOf(dir)
-  const files: RecordedFile[] = []
-  const parts: Part[] = []
-  for (const one of contents.files) {
-    // Hashed from the bytes that are sent, so the two can never disagree.
-    const body = fs.readFileSync(path.join(dir, one.path))
-    const hash = createHash('sha256').update(body).digest('hex')
-    files.push({ path: one.path, hash, size: body.length, executable: one.executable })
-    parts.push({ at: partFor(one.path), body, type: typeOf(one.path) })
-  }
+): About {
   const { view } = loadExperiment(dir, name)
-  // A run writes its tables one after another, and a record of half of them is kept for good.
-  if (stateOf(contentsOf(dir)) !== stateOf(contents)) {
-    throw new Error(`${name} changed while it was being archived — run it again`)
-  }
-
-  const record: ExperimentRecord = {
+  return {
     format: FORMAT,
     experiment: { name, title: view.title },
     repository,
@@ -81,6 +69,34 @@ export function buildRecord(
       tone,
       current,
     })),
+  }
+}
+
+/** Gathers one experiment's record. */
+export function buildRecord(
+  root: string,
+  subject: { dir: string; name: string },
+  repository: Repository,
+): Built<ExperimentRecord> {
+  const { dir, name } = subject
+  const contents = contentsOf(dir)
+  const files: RecordedFile[] = []
+  const parts: Part[] = []
+  for (const one of contents.files) {
+    // Hashed from the bytes that are sent, so the two can never disagree.
+    const body = fs.readFileSync(path.join(dir, one.path))
+    const hash = createHash('sha256').update(body).digest('hex')
+    files.push({ path: one.path, hash, size: body.length, executable: one.executable })
+    parts.push({ at: partFor(one.path), body, type: typeOf(one.path) })
+  }
+  const about = aboutOf(root, subject, repository)
+  // A run writes its tables one after another, and a record of half of them is kept for good.
+  if (stateOf(contentsOf(dir)) !== stateOf(contents)) {
+    throw new Error(`${name} changed while it was being archived — run it again`)
+  }
+
+  const record: ExperimentRecord = {
+    ...about,
     files,
     leftOut: contents.leftOut,
     fingerprint: fingerprint(files),

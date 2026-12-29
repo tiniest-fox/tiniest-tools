@@ -12,7 +12,7 @@ import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
 import { asBoolean, asList, type Flags, parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { fields, formatReport, heading, list, section, WIDTH, wrap } from '@tiniestfox/kit/report'
-import { buildRecord, notAnExperiment } from '../archive/build.ts'
+import { type About, aboutOf, buildRecord, notAnExperiment } from '../archive/build.ts'
 import { CONFIG_PATH, ignoredConfig } from '../archive/config.ts'
 import {
   type Contents,
@@ -39,6 +39,7 @@ import { columnsOf } from '../exhibit/table.ts'
 import { FILES } from '../experiment/format.ts'
 import { experimentsDir, foldersIn, rootOf } from '../experiment/place.ts'
 import { sizeOf } from '../page/lookups.ts'
+import { STOOD } from './history.ts'
 import { named } from './named.ts'
 
 const USAGE = `usage: stillroom archive <experiment> [--leave-out <path>]… [--put-back <path>]…
@@ -140,11 +141,13 @@ function confirm(
       'an archive kept in this clone sends nothing anywhere, so it needs no agreement',
     )
   }
+  // Gathered first, so nobody has agreed to a screen that could not be drawn.
+  const shown = whatGoes(root, { dir, name }, contents, { place, destination })
   const already = isAgreed(dir, name, destination)
   if (!already) agree(dir, name, destination, author(root))
   console.log(
     formatReport([
-      ...whatGoes(dir, name, contents, place, destination),
+      ...shown,
       '',
       ...wrap(
         already
@@ -167,14 +170,18 @@ const isInput = (one: Found): boolean => one.path.split('/')[2] === FILES.inputs
 const part = (title: string, some: Found[], body: string[]): string[] =>
   some.length === 0 ? [] : section(title, [`${some.length}`, sizeOf(totalOf(some))], body)
 
-/** What a record would hold, for a person to look at before it leaves. */
+/**
+ * Everything a record would hold, for a person to look at before it leaves: its files, and
+ * each thing its manifest says. A test holds this to the manifest, so a new field is said here.
+ */
 function whatGoes(
-  dir: string,
-  name: string,
+  root: string,
+  subject: Subject,
   { files, leftOut }: Contents,
-  place: Place,
-  destination: string,
+  { place, destination }: { place: Place; destination: string },
 ): string[] {
+  const { dir, name } = subject
+  const about = aboutOf(root, subject, openShelf(root).repository)
   const logs = files.filter(isLog)
   const tables = files.filter((one) => !isLog(one) && formatOf(one.path) !== null)
   const inputs = files.filter((one) => isInput(one) && !tables.includes(one))
@@ -186,6 +193,7 @@ function whatGoes(
       ['to', destination],
       ['readers', `${readersOf(place, destination)} What is sent is hard to take back.`],
     ]),
+    ...section('each record also says', [], fields(alsoSays(about), WIDTH - 6)),
     ...part('tables', tables, list(tables.map((one) => tableSays(dir, one)))),
     ...part('inputs', inputs, named(inputs)),
     ...part('runs', logs, [
@@ -193,7 +201,51 @@ function whatGoes(
       ...named(logs),
     ]),
     ...part('words and code', rest, named(rest)),
-    ...(leftOut.length === 0 ? [] : section('left out', ['these stay here'], named(leftOut))),
+    ...(leftOut.length === 0
+      ? []
+      : section(
+          'left out',
+          ['each name and size is sent', 'what is in the file stays here'],
+          named(leftOut),
+        )),
+  ]
+}
+
+/** What the manifest says beyond the files themselves, a field to a line. */
+function alsoSays({
+  format,
+  experiment,
+  repository,
+  commit,
+  by,
+  stages,
+}: About): [string, string][] {
+  const { owner, name } = repository
+  return [
+    ['archived by', `${by} — the git name, or else the login, of whoever archives it`],
+    [
+      'commit',
+      `${commit ?? 'none yet'} — the ID of the one this checkout is on when it is archived`,
+    ],
+    ['repository', owner === null ? name : `${owner}/${name}`],
+    ['title', experiment.title],
+    ['time', 'when it was archived'],
+    [
+      'stages',
+      stages.length === 0
+        ? 'none yet'
+        : stages
+            .map(
+              ({ id, title, tone, current }) =>
+                `${id}, ${title}: ${STOOD[tone]}${current ? ', being worked on' : ''}`,
+            )
+            .join('\n'),
+    ],
+    [
+      'files',
+      'each one’s name, size, SHA-256 hash and whether it can be run, and one hash of them all',
+    ],
+    ['format', `${format}, the version of the record’s layout`],
   ]
 }
 
@@ -216,7 +268,7 @@ async function store(
   const { dir, name } = subject
   const { place, destination, open } = to
   if (destination !== null && !isAgreed(dir, name, destination)) {
-    console.log(formatReport(whatGoes(dir, name, contents, place, destination)))
+    console.log(formatReport(whatGoes(root, subject, contents, { place, destination })))
     console.log()
     throw new Error(unconfirmed(name, destination))
   }

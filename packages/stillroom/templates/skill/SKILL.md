@@ -811,9 +811,10 @@ each place.
   since the last.
 - **Never run `--confirm` yourself, and never edit `.archive.json`.** Nothing goes to a remote or
   a bucket until a person has agreed to that experiment going there. `archive` prints what would
-  go and who could read it, then stops: show the person that, tell them what is sent is hard to
-  take back, and give them the command to run. They are asked again when the experiment is
-  renamed, the destination changes, or a left-out file is put back.
+  go and who could read it, then stops: show the person all of it, including that each record
+  carries their git name, the checkout's commit ID, and the names and sizes of left-out files.
+  Tell them what is sent is hard to take back, and give them the command to run. They are asked
+  again when the experiment is renamed, the destination changes, or a left-out file is put back.
 - **When a record is too large, `archive` names the largest files.** Ask the person which to
   leave out, then pass each with `--leave-out`; later records leave it out too. The words that
   make the page, such as `take.yaml`, always go.
