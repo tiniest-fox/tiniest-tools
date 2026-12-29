@@ -90,7 +90,7 @@ export function addressProblem(url: string): string | null {
   }
   if (/^[^/]*:[^/]*@/.test(url)) return secret
   if (path.isAbsolute(url) || (SHORT_FORM.test(url) && !/^-|::/.test(url))) return null
-  return 'must be a git URL, such as "git@github.com:acme/designs.git" — a remote’s nickname means nothing in another clone'
+  return 'must be a git URL, such as "git@github.com:acme/shop.git" — a remote’s nickname means nothing in another clone'
 }
 
 /** Text with the login taken out of any address in it, for whatever git printed. */

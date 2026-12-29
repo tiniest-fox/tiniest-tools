@@ -25,8 +25,14 @@ folder the agent keeps, `.experiments/<name>/`, and one read-only page over it.
   them.
 
 The page is read-only: every change goes through the agent. The code is the agent's and
-arbitrary; the page draws only what was filed. Nothing under `.experiments/` is committed
-unless the person asks for it.
+arbitrary; the page draws only what was filed. No experiment is committed unless the person
+asks for it.
+
+An experiment outlives its worktree in an archive: hidden git refs in the clone or on a remote,
+or a private bucket, named in `.experiments/stillroom.config.json`. `stillroom archive` stores a
+dated record, `stillroom history` lists them, and `stillroom restore` brings one back; the index
+opens a past one in any clone that can read the archive. Nothing goes to a remote or a bucket
+until a person has agreed to that experiment going there.
 
 ```bash
 stillroom take mite/score/take-1

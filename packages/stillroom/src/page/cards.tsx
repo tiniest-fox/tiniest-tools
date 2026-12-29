@@ -18,7 +18,7 @@ import {
 import { getOverview, getResults } from './api.ts'
 import { Flow } from './flow.tsx'
 import { Inline, Prose } from './marks.tsx'
-import { Coloured, DataGrid, n, num, pct, StageTag } from './parts.tsx'
+import { Coloured, DataGrid, GoldLeftOut, n, num, pct, StageTag } from './parts.tsx'
 import { hrefOf } from './route.ts'
 import { measureText, msText } from './stages.ts'
 
@@ -324,6 +324,7 @@ function TableBody({ t }: { t: TableCard }) {
   })
   return (
     <div className="sr-cardtable">
+      <GoldLeftOut gold={t.gold} />
       <DataGrid
         take={t.take}
         source={{ exhibit: t.exhibit }}

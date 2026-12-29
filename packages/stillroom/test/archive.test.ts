@@ -1,0 +1,515 @@
+// # The archive, for experiments
+//
+// Whole experiments put away and brought back, over real git and a bucket in memory. What is
+// asked is what a person relies on: nothing leaves before they agree, a record holds what they
+// were shown and nothing hidden, and a clone that never had the experiment reads the same page.
+
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import type http from 'node:http'
+import path from 'node:path'
+import { after, describe, it, mock } from 'node:test'
+import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
+import { type PrivateStore, StoreError } from '@tiniestfox/kit/publish/private-store'
+import { scratchDir } from '@tiniestfox/kit/scratch'
+import { archive } from '../src/cli/archive.ts'
+import { history } from '../src/cli/history.ts'
+import { restore } from '../src/cli/restore.ts'
+import { ignoredConfig } from '../src/archive/config.ts'
+import { EXPERIMENTS } from '../src/archive/record.ts'
+import { listRecords, openShelf } from '../src/archive/shelf.ts'
+import { checkExperiment } from '../src/experiment/check.ts'
+import { ensureIgnored } from '../src/experiment/place.ts'
+import { PAGE_DIST } from '../src/lib/paths.ts'
+import { archiveDesk } from '../src/serve/archive.ts'
+import { createIndexServer } from '../src/serve/server.ts'
+import { EXPERIMENT, GOLD, repoWith, snapshot } from './support.ts'
+
+// ## A repository, a remote and a bucket
+
+/** Runs git in a repository, throwing what it said when it fails. */
+const git = (at: string, ...args: string[]): string =>
+  execFileSync('git', ['-C', at, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+
+/** Every ref of a repository but its branches. */
+const refsOf = (at: string): string[] =>
+  git(at, 'for-each-ref', '--format=%(refname)')
+    .split('\n')
+    .filter((ref) => ref.startsWith('refs/stillroom/'))
+
+/** An empty repository to push to, at an address ending in `acme/<name>.git`. */
+function bareRemote(name = 'shop'): string {
+  const at = path.join(scratchDir('stillroom-remote'), 'acme', `${name}.git`)
+  execFileSync('git', ['init', '-q', '--bare', at])
+  return at
+}
+
+/** A checkout whose `origin` is that remote, with an archive setting and some experiments. */
+function checkout(origin: string, setting: unknown, files: Record<string, string> = {}): string {
+  const root = repoWith(files)
+  git(root, 'remote', 'add', 'origin', origin)
+  git(root, 'config', 'user.name', 'Ada')
+  configure(root, setting)
+  return root
+}
+
+/** Writes the archive setting. */
+function configure(root: string, setting: unknown): void {
+  ensureIgnored(root)
+  fs.writeFileSync(
+    path.join(root, '.experiments/stillroom.config.json'),
+    JSON.stringify({ archive: setting }),
+  )
+}
+
+/** A bucket in memory. */
+function memory(): { objects: Map<string, Buffer>; open: OpenStore } {
+  const objects = new Map<string, Buffer>()
+  const store: PrivateStore = {
+    prepare: () => Promise.resolve(),
+    list: (prefix) => Promise.resolve([...objects.keys()].filter((key) => key.startsWith(prefix))),
+    get: (key) => Promise.resolve(objects.get(key) ?? null),
+    put: (key, body) => {
+      objects.set(key, body)
+      return Promise.resolve()
+    },
+  }
+  return { objects, open: () => store }
+}
+
+/** What a command printed, or what it was refused with, after what it had printed. */
+async function said(work: () => Promise<void>): Promise<string> {
+  const lines: string[] = []
+  const log = mock.method(console, 'log', (line = '') => void lines.push(line))
+  try {
+    await work()
+  } catch (err) {
+    lines.push(`refused: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    log.mock.restore()
+  }
+  return lines.join('\n')
+}
+
+/** An experiment's folder in a checkout. */
+const experiment = (root: string, name = 'mite'): string => path.join(root, '.experiments', name)
+
+/** An experiment's files without times, and without what is never in a record. */
+const recorded = (dir: string): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(snapshot(dir))
+      .filter(([file]) => !file.split('/').some((p) => p.startsWith('.') || p === '__pycache__'))
+      .map(([file, text]) => [file, text.slice(text.indexOf(':') + 1)]),
+  )
+
+const HIDDEN = {
+  'mite/.responses/ab.json': '{"secret":"cached"}',
+  'mite/label/take-1/.env': 'KEY=hunter2',
+  'mite/label/take-1/__pycache__/code.pyc': 'compiled',
+}
+const REFS = { in: 'refs' }
+const BUCKET = { bucket: 'acme-data', account: 'acc-1' }
+
+// ## Every place
+
+describe('an experiment in each place', () => {
+  for (const [kind, setting] of [
+    ['this clone', { in: 'local' }],
+    ['pushed refs', REFS],
+    ['a bucket', BUCKET],
+  ] as const) {
+    it(`is stored, listed and restored from ${kind}, and never written over`, async () => {
+      const { open } = memory()
+      const root = checkout(bareRemote(), setting, { ...EXPERIMENT, ...HIDDEN })
+      fs.chmodSync(path.join(experiment(root), 'label/take-1/code.py'), 0o755)
+      const was = recorded(experiment(root))
+      if (kind !== 'this clone') await said(() => archive(['mite', '--confirm'], root, open))
+      const inHand = [git(root, 'status', '--porcelain'), git(root, 'ls-files', '-s')]
+      const before = snapshot(experiment(root))
+      assert.match(await said(() => archive(['mite'], root, open)), /archived {2}mite@\d{4}-/)
+      assert.deepEqual([git(root, 'status', '--porcelain'), git(root, 'ls-files', '-s')], inHand)
+      assert.deepEqual(snapshot(experiment(root)), before)
+
+      const [record] = (await listRecords(openShelf(root, { open }))).records
+      assert.ok(record !== undefined)
+      assert.deepEqual(record.files.map((f) => f.path).toSorted(), Object.keys(was).toSorted())
+      assert.deepEqual(
+        record.stages.map(({ id, tone }) => [id, tone]),
+        [
+          ['label', 'kept'],
+          ['score', 'unrun'],
+        ],
+      )
+      assert.match(await said(() => history([], root, open)), /mite@\S+ .*Ada +1 of 2 +Reader/)
+
+      assert.match(await said(() => restore(['mite'], root, open)), /never writes over/)
+      assert.deepEqual(snapshot(experiment(root)), before)
+      fs.rmSync(experiment(root), { recursive: true })
+      await said(() => restore(['mite'], root, open))
+      assert.deepEqual(recorded(experiment(root)), was)
+      const mode = fs.statSync(path.join(experiment(root), 'label/take-1/code.py')).mode
+      assert.equal(mode & 0o111, 0o111)
+      assert.deepEqual(fs.readdirSync(path.join(root, '.experiments/.cache')), [])
+    })
+  }
+
+  it('stores an unchanged table once, however often it is archived to refs', async () => {
+    const origin = bareRemote()
+    const root = checkout(origin, REFS, EXPERIMENT)
+    await said(() => archive(['mite', '--confirm'], root))
+    await said(() => archive(['mite'], root))
+    const take = path.join(experiment(root), 'label/take-1/take.yaml')
+    fs.writeFileSync(take, fs.readFileSync(take, 'utf8').replace('labelled 3', 'labelled all 3'))
+    await said(() => archive(['mite'], root))
+    const [one, two] = refsOf(origin)
+      .filter((ref) => /^refs\/stillroom\/records\/.*\/shop\/mite\//.test(ref))
+      .map((ref) => git(origin, 'ls-tree', '-r', ref).trim().split('\n'))
+    assert.ok(one !== undefined && two !== undefined)
+    const changed = two.filter((line) => !one.includes(line)).map((line) => line.split('\t')[1])
+    assert.deepEqual(changed, ['files/label/take-1/take.yaml', 'manifest.json'])
+  })
+})
+
+// ## Agreement
+
+describe('leaving this machine', () => {
+  it('waits for a person to agree to that experiment and that remote', async () => {
+    const [origin, other] = [bareRemote(), bareRemote('elsewhere')]
+    const root = checkout(origin, REFS, {
+      ...EXPERIMENT,
+      ...Object.fromEntries(
+        Object.entries(EXPERIMENT).map(([file, text]) => [file.replace('mite', 'moth'), text]),
+      ),
+    })
+    const asked = await said(() => archive(['mite'], root))
+    assert.match(asked, /stories\.csv {2}\d+ B {2}— {2}story, readers, note/)
+    assert.match(asked, /inputs\/prompt\.json/)
+    assert.match(asked, /stdout\.log/)
+    assert.match(asked, /refused: nothing was sent, because nobody has agreed to mite going to/)
+    assert.deepEqual(refsOf(origin), [])
+
+    assert.match(await said(() => archive(['mite', '--confirm'], root)), /Agreed: every record/)
+    assert.deepEqual(refsOf(origin), [])
+    await said(() => archive(['mite'], root))
+    assert.equal(refsOf(origin).length, 2)
+
+    // Another experiment, this one renamed, and this one going elsewhere.
+    assert.match(await said(() => archive(['moth'], root)), /nobody has agreed to moth/)
+    fs.cpSync(experiment(root), experiment(root, 'mote'), { recursive: true })
+    assert.match(await said(() => archive(['mote'], root)), /nobody has agreed to mote/)
+    git(root, 'remote', 'set-url', 'origin', other)
+    assert.match(await said(() => archive(['mite'], root)), /nobody has agreed to mite/)
+    assert.equal(refsOf(origin).length, 2)
+    assert.deepEqual(refsOf(other), [])
+  })
+
+  it('waits for a bucket too, and asks again for another account', async () => {
+    const { objects, open } = memory()
+    const root = checkout(bareRemote(), BUCKET, EXPERIMENT)
+    assert.match(await said(() => archive(['mite'], root, open)), /nobody has agreed/)
+    const shelf = openShelf(root, { open, storing: { dir: experiment(root), name: 'mite' } })
+    await assert.rejects(shelf.store.prepare(), /nobody has agreed/)
+    assert.equal(objects.size, 0)
+    await said(() => archive(['mite', '--confirm'], root, open))
+    configure(root, { ...BUCKET, account: 'acc-2' })
+    assert.match(await said(() => archive(['mite'], root, open)), /nobody has agreed/)
+    assert.equal(objects.size, 0)
+    configure(root, { bucket: 'acme-data' })
+    assert.match(await said(() => archive(['mite'], root, open)), /name the bucket's Cloudflare/)
+  })
+
+  it('needs no agreement in this clone, and does not carry one into a restored copy', async () => {
+    const root = checkout(bareRemote(), REFS, EXPERIMENT)
+    await said(() => archive(['mite', '--confirm'], root))
+    await said(() => archive(['mite'], root))
+    fs.rmSync(experiment(root), { recursive: true })
+    await said(() => restore(['mite'], root))
+    assert.match(await said(() => archive(['mite'], root)), /nobody has agreed/)
+    configure(root, { in: 'local' })
+    assert.match(await said(() => archive(['mite'], root)), /archived {2}mite@/)
+    assert.match(await said(() => archive(['mite', '--confirm'], root)), /needs no agreement/)
+  })
+
+  it('refuses a link, which could lead to a file nobody was shown', async () => {
+    const root = checkout(bareRemote(), { in: 'local' }, EXPERIMENT)
+    fs.symlinkSync('/etc/hostname', path.join(experiment(root), 'label/take-1/inputs/host.txt'))
+    assert.match(await said(() => archive(['mite'], root)), /inputs\/host\.txt is a link/)
+  })
+})
+
+// ## Too large
+
+const BIG = 'label/take-1/exhibits/stories.csv'
+
+/** A checkout with a limit the gold experiment is over until `stories.csv` is left out. */
+function overLimit(setting: object = { in: 'local' }): string {
+  const rows = Array.from({ length: 3000 }, (_, i) => `story-${i},${i},yes`).join('\n')
+  return checkout(
+    bareRemote(),
+    { ...setting, limitMB: 0.02 },
+    {
+      ...GOLD,
+      'mite/label/take-1/exhibits/stories.csv': `story,readers,verdict\n${rows}\n`,
+      'mite/label/take-1/overview.yaml':
+        'cards:\n  - {kind: table, title: Stories, of: stories.csv}\n',
+      'mite/results.yaml':
+        'cards:\n  - {kind: bar, title: Verdicts, of: label/kept/stories.csv, by: verdict}\n',
+    },
+  )
+}
+
+describe('a record over the limit', () => {
+  it('is refused with its largest named, and goes once some are left out', async () => {
+    const root = overLimit()
+    const refused = await said(() => archive(['mite'], root))
+    assert.match(refused, /the limit is 0\.0 MB|the limit is/)
+    assert.match(refused, new RegExp(`KB {2}${BIG.replaceAll('.', '\\.')}`))
+    assert.doesNotMatch(refused, /take\.yaml/)
+    assert.match(
+      await said(() => archive(['mite', '--leave-out', 'label/take-1/take.yaml'], root)),
+      /cannot be left out/,
+    )
+    assert.match(await said(() => archive(['mite', '--leave-out', BIG], root)), /left out {2}label/)
+    // Remembered, so the next one does not ask.
+    assert.match(await said(() => archive(['mite'], root)), /archived {2}mite@/)
+    assert.match(await said(() => history(['mite'], root)), /left out {2}· {2}not in the archive/)
+  })
+
+  it('asks a person again when a file they were told stays here is put back', async () => {
+    const root = overLimit(REFS)
+    await said(() => archive(['mite', '--leave-out', BIG], root))
+    await said(() => archive(['mite', '--confirm'], root))
+    configure(root, REFS)
+    assert.match(await said(() => archive(['mite', '--put-back', BIG], root)), /nobody has agreed/)
+  })
+
+  it('says what is absent wherever a copy would draw it, and in that copy’s own record', async () => {
+    const root = overLimit()
+    await said(() => archive(['mite', '--leave-out', BIG], root))
+    fs.rmSync(experiment(root), { recursive: true })
+    await said(() => restore(['mite'], root))
+    const { get, close } = await indexOf(root)
+    after(close)
+    const told = /was left out of the record this copy came from/
+    for (const route of ['api/overview?take=label/take-1', 'api/results']) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time reads clearer
+      assert.match((await get(`mite/${route}`)).text, told)
+    }
+    const rows = await get('mite/api/rows?take=label/take-1&exhibit=stories.csv')
+    assert.equal(rows.status, 410)
+    assert.match(rows.text, told)
+    assert.equal((await get('mite/api/counts?take=label/take-1')).text, '{}')
+    assert.match(
+      (await get('mite/api/experiment')).text,
+      /"name":"stories.csv",[^}]*"leftOut":true/,
+    )
+    const { problems } = checkExperiment(experiment(root), 'mite')
+    assert.deepEqual(
+      problems.filter(({ level }) => level === 'error'),
+      [],
+    )
+
+    await said(() => archive(['mite'], root))
+    const { records } = await listRecords(openShelf(root))
+    assert.deepEqual(
+      records.map((one) => one.leftOut.map((file) => file.path)),
+      [[BIG], [BIG]],
+    )
+  })
+
+  it('compares no left-out input with another take’s, and draws a gold set’s absence', async () => {
+    const root = checkout(bareRemote(), { in: 'local' }, GOLD)
+    await said(() =>
+      archive(
+        [
+          'mite',
+          '--leave-out',
+          'label/take-1/inputs/labels.csv',
+          '--leave-out',
+          'label/gold-1/exhibits/gold.csv',
+          '--leave-out',
+          'label/take-1/runs/1/stdout.log',
+        ],
+        root,
+      ),
+    )
+    fs.rmSync(experiment(root), { recursive: true })
+    await said(() => restore(['mite'], root))
+    const { get, close } = await indexOf(root)
+    after(close)
+    assert.match(
+      (await get('mite/api/changes?take=label/take-1')).text,
+      /"inputs\/labels\.csv":\{"status":"left out"/,
+    )
+    assert.match(
+      (await get('mite/api/log?take=label/take-1&run=1')).text,
+      /"leftOut":\["stdout.log"\]/,
+    )
+    const rows = await get('mite/api/rows?take=label/take-1&exhibit=stories.csv')
+    assert.match(rows.text, /"gold":null/)
+    assert.match((await get('mite/api/experiment')).text, /"answer":"verdict","leftOut":true/)
+  })
+})
+
+// ## From a clone that never had it
+
+/** The index `open` serves over a checkout, asked by path. */
+async function indexOf(root: string, open?: OpenStore) {
+  const server: http.Server = createIndexServer({
+    dir: path.join(root, '.experiments'),
+    pageDir: PAGE_DIST,
+    archive: archiveDesk(root, open),
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const at = server.address()
+  const base = `http://127.0.0.1:${typeof at === 'object' && at !== null ? at.port : 0}/`
+  return {
+    get: async (route: string) => {
+      const res = await fetch(base + route)
+      return { status: res.status, text: await res.text() }
+    },
+    close: () => void server.close(),
+  }
+}
+
+describe('a clone that never had the experiment', () => {
+  it('lists it on the index and reads the same page, adding nothing to its own', async () => {
+    const origin = bareRemote()
+    const root = checkout(origin, REFS, GOLD)
+    await said(() => archive(['mite', '--confirm'], root))
+    await said(() => archive(['mite'], root))
+
+    const clone = path.join(scratchDir('stillroom-clone'), 'clone')
+    execFileSync('git', ['clone', '-q', origin, clone], { stdio: 'ignore' })
+    configure(clone, REFS)
+    const [mine, theirs] = [await indexOf(root), await indexOf(clone)]
+    after(mine.close)
+    after(theirs.close)
+
+    const here: unknown = JSON.parse((await mine.get('api/archive')).text)
+    assert.ok(typeof here === 'object' && here !== null && 'kept' in here)
+    assert.deepEqual(here.kept, { mite: true })
+    const seen = (await theirs.get('api/archive')).text
+    const [, href = ''] = /"href":"([^"]+)"/.exec(seen) ?? []
+    assert.match(href, /^~archive\/mite\/\d{4}-\d{2}-\d{2}T\d{9}Z\/$/)
+    // The list brought the manifest and nothing else.
+    assert.equal(fs.existsSync(path.join(clone, '.experiments/.cache')), false)
+
+    assert.match((await theirs.get(href)).text, /data-indexed="true"/)
+    const routes = [
+      'api/rows?take=label/take-1&exhibit=stories.csv&lens=big',
+      'api/counts?take=label/take-1',
+      'api/profile?take=label/take-1&exhibit=stories.csv',
+      'api/file?take=label/take-1&file=code.py',
+      'api/log?take=label/take-1&run=1',
+      'api/changes?take=label/take-1',
+    ]
+    const answers = await Promise.all(
+      routes.map(async (route) => [
+        await mine.get(`mite/${route}`),
+        await theirs.get(href + route),
+      ]),
+    )
+    for (const [one, other] of answers) {
+      assert.equal(one?.status, 200)
+      assert.deepEqual(other, one)
+    }
+    assert.match(
+      (await theirs.get(`${href}api/experiment`)).text,
+      /"past":\{"ref":"mite@.*"by":"Ada"/,
+    )
+    assert.equal((await theirs.get('api/experiments')).text, '[]')
+    assert.deepEqual(fs.readdirSync(path.join(clone, '.experiments')).toSorted(), [
+      '.cache',
+      '.gitignore',
+      'stillroom.config.json',
+    ])
+    assert.equal(
+      (await theirs.get('~archive/mite/2020-01-01T000000000Z/api/experiment')).status,
+      404,
+    )
+    assert.equal((await theirs.get('~archive/../mite/')).status, 404)
+  })
+
+  it('says why there is nothing to list, and lists what is here all the same', async () => {
+    const root = checkout(bareRemote(), REFS, EXPERIMENT)
+    const state = async (open?: OpenStore): Promise<string> => {
+      const { get, close } = await indexOf(root, open)
+      try {
+        assert.match((await get('api/experiments')).text, /"name":"mite"/)
+        const [, found = ''] = /"state":"([^"]+)"/.exec((await get('api/archive')).text) ?? []
+        return found
+      } finally {
+        close()
+      }
+    }
+    assert.equal(await state(), 'ready')
+    configure(root, { in: 'refs', remote: 'http://127.0.0.1:1/acme/data.git' })
+    assert.equal(await state(), 'offline')
+    configure(root, BUCKET)
+    const out: OpenStore = () => ({
+      ...memory().open({ in: 'r2', bucket: 'b', account: null }),
+      list: () => Promise.reject(new StoreError('logged-out', 'log in')),
+    })
+    assert.equal(await state(out), 'logged-out')
+    configure(root, { in: 'nowhere' })
+    assert.equal(await state(), 'refused')
+    fs.rmSync(path.join(root, '.experiments/stillroom.config.json'))
+    assert.equal(await state(), 'not-set-up')
+  })
+})
+
+// ## Reading a manifest, and the config
+
+/** A record's manifest, holding one file. */
+const manifest = (file: string): string =>
+  JSON.stringify({
+    format: 1,
+    experiment: { name: 'mite', title: 'Mite' },
+    repository: { owner: 'acme', name: 'shop' },
+    archived: '2026-12-01T09:00:00.000Z',
+    by: 'Ada',
+    stages: [],
+    files: [{ path: file, hash: 'x', size: 1 }],
+    leftOut: [],
+    fingerprint: 'x',
+  })
+
+describe('what other people write', () => {
+  it('names no file outside the experiment, and none stillroom keeps for itself', () => {
+    assert.equal(EXPERIMENTS.parse(manifest('label/stage.yaml')).files.length, 1)
+    for (const file of ['../x', '/etc/x', 'a/../../x', '.archive.json', 'a/.git/config', 'a\\b']) {
+      assert.throws(() => EXPERIMENTS.parse(manifest(file)), /"path" cannot be/)
+    }
+  })
+
+  it('is not kept when a file is not the one the manifest names', async () => {
+    const { objects, open } = memory()
+    const root = checkout(bareRemote(), BUCKET, EXPERIMENT)
+    await said(() => archive(['mite', '--confirm'], root, open))
+    await said(() => archive(['mite'], root, open))
+    for (const key of objects.keys()) {
+      if (key.endsWith('stories.csv')) objects.set(key, Buffer.from('story\nswapped\n'))
+    }
+    fs.rmSync(experiment(root), { recursive: true })
+    assert.match(await said(() => restore(['mite'], root, open)), /does not match the record/)
+    assert.equal(fs.existsSync(experiment(root)), false)
+  })
+})
+
+describe('the config file', () => {
+  it('is carried by git from a new folder, and an old one is told the line to add', () => {
+    const root = checkout(bareRemote(), REFS)
+    assert.equal(ignoredConfig(root), null)
+    fs.writeFileSync(path.join(root, '.experiments/.gitignore'), '*\n')
+    assert.match(ignoredConfig(root) ?? '', /add to \.experiments\/\.gitignore: {2}!stillroom/)
+    fs.writeFileSync(path.join(root, '.gitignore'), '/.experiments/\n')
+    assert.match(ignoredConfig(root) ?? '', /in \.gitignore, replace "\/\.experiments\/"/)
+  })
+
+  it('refuses a setting it does not know, by name', async () => {
+    const root = checkout(bareRemote(), { in: 'local', limit: 5 }, EXPERIMENT)
+    assert.match(await said(() => archive(['mite'], root)), /no setting "archive\.limit"/)
+  })
+})

@@ -8,6 +8,8 @@ import { MEASURE_KINDS, OPS, RUN_KINDS, type RunKind } from './model.ts'
  */
 
 export const EXPERIMENTS_DIR = '.experiments'
+/** The one file of `.experiments/` meant to be committed: where this repository archives. */
+export const CONFIG = 'stillroom.config.json'
 export const FILES = {
   experiment: 'experiment.yaml',
   aim: 'aim.md',

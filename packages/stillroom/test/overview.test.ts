@@ -281,7 +281,11 @@ describe('cards', () => {
     const table = c.at(4)
     assert.ok(table?.kind === 'table')
     assert.equal(table.table?.rows, 2)
-    assert.deepEqual(table.table.gold, { from: 'label/gold-1', answer: 'verdict' })
+    assert.deepEqual(table.table.gold, {
+      from: 'label/gold-1',
+      answer: 'verdict',
+      leftOut: false,
+    })
   })
 
   it('draws a Results card citing a stage with no kept take empty, saying so, and only notes it', () => {

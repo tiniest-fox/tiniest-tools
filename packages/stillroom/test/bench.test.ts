@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { ExperimentView, Measure, Run, StageView, TakeView } from '../src/experiment/model.ts'
-import { recentFirst } from '../src/page/lookups.ts'
+import type {
+  ExperimentView,
+  Measure,
+  Run,
+  StageView,
+  StoredRecord,
+  TakeView,
+} from '../src/experiment/model.ts'
+import { indexRows } from '../src/page/lookups.ts'
+import { NO_ARCHIVE } from '../src/serve/archive.ts'
 import { hrefOf, parseRoute } from '../src/page/route.ts'
 import {
   bandOf,
@@ -47,6 +55,7 @@ function take(
     files: [],
     gold: null,
     joins: {},
+    leftOut: [],
     overview: false,
   }
 }
@@ -298,7 +307,18 @@ describe('stripOf', () => {
   })
 })
 
-describe('recentFirst', () => {
+/** A record in the archive. */
+const stored = (name: string, archived: string): StoredRecord => ({
+  ref: `${name}@${archived}`,
+  name,
+  title: `${name}, ${archived}`,
+  by: 'Ada',
+  archived,
+  stages: [],
+  href: `~archive/${name}/${archived}/`,
+})
+
+describe('the index’s rows', () => {
   const named = (name: string, stages: StageView[]): ExperimentView => ({
     ...experiment(stages),
     name,
@@ -335,8 +355,28 @@ describe('recentFirst', () => {
     ])
     const empty = named('empty', [])
     assert.deepEqual(
-      recentFirst([empty, old, noted, ranLate]).map((x) => x.name),
+      indexRows([empty, old, noted, ranLate], null, () => []).map((x) => x.name),
       ['ran-late', 'noted', 'old', 'empty'],
+    )
+  })
+
+  it('makes one row of a name both here and archived, and places the rest by when stored', () => {
+    const old = named('old', [
+      stageOf('a', [take('a', 'take-1', '2026-10-01T10:00:00Z', null)], null),
+    ])
+    const records = [
+      stored('gone', '2026-10-04T10:00:00.000Z'),
+      stored('old', '2026-10-03T10:00:00.000Z'),
+      stored('gone', '2026-10-02T10:00:00.000Z'),
+    ]
+    const archive = { ...NO_ARCHIVE, state: 'ready' as const, records, kept: { old: true } }
+    const rows = indexRows([old], archive, () => [])
+    assert.deepEqual(
+      rows.map((r) => [r.name, r.local, r.kept, r.records.length, r.href]),
+      [
+        ['gone', false, false, 2, '~archive/gone/2026-10-04T10:00:00.000Z/'],
+        ['old', true, true, 1, 'old/'],
+      ],
     )
   })
 })

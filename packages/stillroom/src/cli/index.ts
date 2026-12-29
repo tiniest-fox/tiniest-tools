@@ -1,8 +1,11 @@
 import type { Tool } from '@tiniestfox/kit/cli'
+import { archive } from './archive.ts'
 import { check } from './check.ts'
+import { history } from './history.ts'
 import { init, refreshSkill } from './init.ts'
 import { note } from './note.ts'
 import { open } from './open.ts'
+import { restore } from './restore.ts'
 import { run } from './run.ts'
 import { take } from './take.ts'
 
@@ -65,7 +68,47 @@ export const STILLROOM: Tool = {
         {
           usage: 'open [--port <n>]',
           says: [
-            "serve every experiment from one port instead: an index at / that lists them, and each experiment's page under /<name>/. Reads the folders on every request, so an experiment created since shows on a reload",
+            "serve every experiment from one port instead: an index at / that lists them, and each experiment's page under /<name>/. Reads the folders on every request, so an experiment created since shows on a reload. Lists the repository's archived experiments beside them, and opens a past copy of any without adding it to yours",
+          ],
+        },
+      ],
+    },
+    archive: {
+      run: archive,
+      forms: [
+        {
+          usage: 'archive <experiment> [--leave-out <path>]… [--put-back <path>]…',
+          says: [
+            'store the whole experiment, as it stands, as a dated record that never changes, in the place .experiments/stillroom.config.json names: hidden refs on a git remote, hidden refs in this clone, or a private R2 bucket. Hidden files, the response cache and __pycache__ are never in one. Going to a remote or a bucket, it stops until a person has agreed to this experiment going there, and lists what would go',
+            '--leave-out keeps a file, named by its path in the experiment, out of this record and every later one; the page says so wherever it would be drawn. --put-back undoes that, and has to be agreed to again',
+          ],
+        },
+        {
+          usage: 'archive <experiment> --confirm',
+          says: [
+            'for a person to run, never an agent: agree to this experiment going to the place the config names. Lists what would go and who could read it, and sends nothing itself. Lapses when the experiment is renamed or the place changes',
+          ],
+        },
+      ],
+    },
+    history: {
+      run: history,
+      forms: [
+        {
+          usage: 'history [<experiment>[@<date>]] [--json]',
+          says: [
+            "what the archive holds for this repository, whether or not the experiment was ever in this checkout: every record, or one record's stages, files and what it went without",
+          ],
+        },
+      ],
+    },
+    restore: {
+      run: restore,
+      forms: [
+        {
+          usage: 'restore <experiment>[@<date>]',
+          says: [
+            'bring an archived experiment back among these, whole, to go on with: its newest record, or the one from that date. Never writes over an experiment that is already here',
           ],
         },
       ],

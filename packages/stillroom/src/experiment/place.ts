@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { git } from '@tiniestfox/kit/git'
-import { EXPERIMENTS_DIR, NAME } from './format.ts'
+import { CONFIG, EXPERIMENTS_DIR, NAME } from './format.ts'
 import { hashText } from './hash.ts'
 
 /*
@@ -53,6 +53,7 @@ export function foldersIn(dir: string): string[] {
 /**
  * Nothing under `.experiments/` is committed by default: the folder ignores itself, so a
  * repository that never mentions stillroom in its own `.gitignore` still commits none of it.
+ * The one exception is the config file, which is how a teammate's checkout finds the archive.
  * Written once and never rewritten, so a person who chose to commit some of it keeps that.
  */
 export function ensureIgnored(root: string): void {
@@ -62,7 +63,7 @@ export function ensureIgnored(root: string): void {
   if (!fs.existsSync(file)) {
     fs.writeFileSync(
       file,
-      '# Written by stillroom: nothing under .experiments/ is committed by default.\n*\n',
+      `# Written by stillroom: nothing under .experiments/ is committed by default but its config.\n*\n!${CONFIG}\n`,
     )
   }
 }

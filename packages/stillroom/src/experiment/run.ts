@@ -16,6 +16,7 @@ import {
   type TakeAddress,
 } from './format.ts'
 import { codeHash, hashFile, hashText } from './hash.ts'
+import { isAbsent, leftOutSays, readArchiveState } from './leftout.ts'
 import type { Format, RunKind } from './model.ts'
 import { runCall } from './call.ts'
 import { cutOf, type Cut } from './cut.ts'
@@ -194,6 +195,14 @@ function inputTables(
             `${source.take}/${FILES.exhibits}/${source.exhibit}`,
           )
     if (full === null || !fs.existsSync(full)) {
+      const written =
+        source.kind === 'local'
+          ? `${at.stage}/${at.take}/${FILES.inputs}/${source.file}`
+          : `${source.take}/${FILES.exhibits}/${source.exhibit}`
+      const home = path.join(experimentsDir(root), at.experiment)
+      const gone = readArchiveState(home).leftOut.find((one) => one.path === written)
+      if (gone !== undefined && isAbsent(home, gone))
+        throw new UsageError(`inputs.${input.name}: ${leftOutSays(input.written)}`)
       throw new UsageError(
         source.kind === 'local'
           ? `inputs.${input.name}: no ${input.written} in this take`

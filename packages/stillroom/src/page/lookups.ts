@@ -1,5 +1,14 @@
 import type { Terms } from '@tiniestfox/kit/glossary'
-import type { ExhibitFile, ExperimentView, StageView, Run, TakeView } from '../experiment/model.ts'
+import type {
+  ArchiveView,
+  ExhibitFile,
+  ExperimentView,
+  RecordedStage,
+  Run,
+  StageView,
+  StoredRecord,
+  TakeView,
+} from '../experiment/model.ts'
 
 /* What the screens ask of an experiment, answered once for all three. */
 
@@ -106,10 +115,67 @@ export function activityOf(x: ExperimentView): number | null {
   return latest
 }
 
-/** The index's order: most recent activity first, and an experiment with none last. */
-export function recentFirst(all: readonly ExperimentView[]): ExperimentView[] {
+/** `29 Dec 2026, 10:15`, in the reader's own time: when a record was archived. */
+export function dayAndTime(iso: string): string {
+  const d = new Date(iso)
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return `${day}, ${two(d.getHours())}:${two(d.getMinutes())}`
+}
+
+/** Which rows of the index are listed. */
+export type Shown = 'all' | 'here' | 'archived'
+
+/** One experiment on the index: here, only in the archive, or both. */
+export interface IndexRow {
+  readonly name: string
+  readonly title: string
+  readonly local: boolean
+  readonly href: string
+  readonly stages: readonly RecordedStage[]
+  /** Newest first. */
+  readonly records: readonly StoredRecord[]
+  /** Whether a record holds the experiment here as it is now. */
+  readonly kept: boolean
+}
+
+/**
+ * The index's rows, most recent activity first and an experiment with none last. A name both
+ * here and archived is one row, the experiment here; one only archived opens its newest record
+ * and is placed by when that was stored.
+ */
+export function indexRows(
+  all: readonly ExperimentView[],
+  archive: ArchiveView | null,
+  stagesOf: (x: ExperimentView) => readonly RecordedStage[],
+): IndexRow[] {
+  const records = archive?.records ?? []
+  const of = (name: string): StoredRecord[] => records.filter((r) => r.name === name)
   // Zero for none sorts it last, since every real time is after 1970; -Infinity would make
   // two experiments with none compare as NaN.
-  const at = new Map(all.map((x) => [x, activityOf(x) ?? 0]))
-  return all.toSorted((a, b) => (at.get(b) ?? 0) - (at.get(a) ?? 0))
+  const here = all.map((x): [number, IndexRow] => [
+    activityOf(x) ?? 0,
+    {
+      name: x.name,
+      title: x.title,
+      local: true,
+      href: `${encodeURIComponent(x.name)}/`,
+      stages: stagesOf(x),
+      records: of(x.name),
+      kept: entryOf(archive?.kept ?? {}, x.name) === true,
+    },
+  ])
+  const names = new Set(records.map((r) => r.name).filter((n) => !all.some((x) => x.name === n)))
+  const away = [...names].flatMap((name): [number, IndexRow][] => {
+    const stored = of(name)
+    const newest = stored.at(0)
+    if (newest === undefined) return []
+    const { title, href, stages, archived } = newest
+    return [
+      [
+        Date.parse(archived),
+        { name, title, local: false, href, stages, records: stored, kept: false },
+      ],
+    ]
+  })
+  return [...here, ...away].toSorted(([a], [b]) => b - a).map(([, row]) => row)
 }

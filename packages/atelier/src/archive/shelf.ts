@@ -63,7 +63,9 @@ export function openPlace(
   const agreed = config.in === 'refs' ? config.confirmed : null
   return openAny(hostRoot(dir), config, {
     tool: ATELIER,
-    refusal: (repository) => (agreed === repository ? null : unconfirmed(repository)),
+    // A bucket is private and named by whoever owns it, so naming one is agreement enough.
+    refusal: (to) =>
+      to.in === 'r2' || agreed === to.repository ? null : unconfirmed(to.repository),
     open,
     setting,
   })

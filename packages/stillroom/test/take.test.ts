@@ -59,9 +59,13 @@ describe('take', () => {
     const root = repoWith({})
     const made = scaffoldTake(root, at('first', 'new'), {})
     assert.equal(made.from, null)
-    assert.equal(
-      fs.readFileSync(path.join(root, '.experiments/.gitignore'), 'utf8').trim().split('\n').at(-1),
-      '*',
+    assert.deepEqual(
+      fs
+        .readFileSync(path.join(root, '.experiments/.gitignore'), 'utf8')
+        .trim()
+        .split('\n')
+        .slice(1),
+      ['*', '!stillroom.config.json'],
     )
     assert.throws(() => scaffoldTake(root, at('first', 'new'), {}), /already exists/)
     assert.throws(() => scaffoldTake(root, at('second', 'new'), { from: 'nope' }), /no take/)

@@ -1,5 +1,6 @@
 import { isObject } from '@tiniestfox/kit/json'
 import type {
+  ArchiveView,
   CardView,
   Changes,
   Counts,
@@ -113,6 +114,16 @@ const isExperiments = (v: unknown): v is ExperimentView[] =>
 /** Every experiment, for the index; served only when `open` was given no name. */
 export const getExperiments = (): Promise<ExperimentView[]> =>
   getShaped('api/experiments', 'a list of experiments', isExperiments)
+
+const isArchive = (v: unknown): v is ArchiveView =>
+  isObject(v) &&
+  typeof v['state'] === 'string' &&
+  Array.isArray(v['records']) &&
+  isObject(v['kept'])
+
+/** What the archive holds, asked apart from the experiments here, which never wait on it. */
+export const getArchive = (): Promise<ArchiveView> =>
+  getShaped('api/archive', 'an archive', isArchive)
 
 export const getProfiles = (take: string, source: Source): Promise<Profiles> =>
   getShaped(`api/profile?${query({ take, ...source })}`, 'profiles', isProfiles)

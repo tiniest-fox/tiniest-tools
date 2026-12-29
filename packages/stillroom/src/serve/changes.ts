@@ -29,6 +29,8 @@ const CONTEXT = 3
 interface Side {
   /** The file, or `null` when the take does not have it. */
   readonly full: string | null
+  /** The take has it, and the record this copy came from went without it. */
+  readonly leftOut: boolean
 }
 
 function textOf(side: Side): string | null {
@@ -38,6 +40,7 @@ function textOf(side: Side): string | null {
 
 /** One file's change from `old` to `now`, and its hunks when they are asked for. */
 function diffOf(old: Side, now: Side, hunks: boolean): FileChange & { hunks: DiffLine[][] } {
+  if (old.leftOut || now.leftOut) return { status: 'left out', added: 0, removed: 0, hunks: [] }
   if (old.full === null && now.full === null) {
     return { status: 'same', added: 0, removed: 0, hunks: [] }
   }
@@ -81,8 +84,9 @@ function diffOf(old: Side, now: Side, hunks: boolean): FileChange & { hunks: Dif
 const takeDir = (dir: string, take: TakeView): string => path.join(dir, take.stage, take.id)
 
 function sideOf(dir: string, take: TakeView, file: string): Side {
-  const has = take.files.some((f) => f.path === file)
-  return { full: has ? path.join(takeDir(dir, take), file) : null }
+  const has = take.files.find((f) => f.path === file)
+  if (has === undefined || has.leftOut) return { full: null, leftOut: has !== undefined }
+  return { full: path.join(takeDir(dir, take), file), leftOut: false }
 }
 
 function sinceOf(dir: string, take: TakeView, other: TakeView): Since {

@@ -20,7 +20,14 @@ import {
   takenAt,
 } from '../src/archive/record.ts'
 import { remoteOf } from '../src/archive/remote.ts'
-import { listRecords, openPlace, readPart, type Shelf, storeRecord } from '../src/archive/shelf.ts'
+import {
+  type Destined,
+  listRecords,
+  openPlace,
+  readPart,
+  type Shelf,
+  storeRecord,
+} from '../src/archive/shelf.ts'
 import type { PrivateStore } from '../src/publish/private-store.ts'
 import { scratchDir } from '../src/scratch.ts'
 
@@ -143,7 +150,7 @@ describe('an archive', () => {
 
   it('pushes nothing while the tool gives a reason, asked with where a push would go', async () => {
     const { root, remote } = repository()
-    const asked: string[] = []
+    const asked: Destined[] = []
     const shelf = openPlace(
       root,
       { in: 'refs', remote },
@@ -156,8 +163,38 @@ describe('an archive', () => {
       },
     )
     await assert.rejects(storeRecord(shelf, JOTTINGS, jotted('tea', EARLY)), /nobody agreed/)
-    assert.deepEqual(asked, [remote])
+    assert.deepEqual(asked, [{ in: 'refs', repository: remote }])
     assert.deepEqual(refs(remote), [])
+  })
+
+  it('sends a bucket nothing while the tool gives a reason, and reads it all the same', async () => {
+    const { root } = repository()
+    const held = bucket()
+    let prepared = 0
+    const store: PrivateStore = {
+      ...held,
+      prepare: () => {
+        prepared++
+        return held.prepare()
+      },
+    }
+    const place: Place = { in: 'r2', bucket: 'acme-records', account: 'acc-1' }
+    const asked: Destined[] = []
+    const shelf = openPlace(root, place, {
+      tool: jotter,
+      refusal: (to) => {
+        asked.push(to)
+        return 'nobody agreed'
+      },
+      open: () => store,
+    })
+    await assert.rejects(shelf.store.prepare(), /nobody agreed/)
+    await assert.rejects(storeRecord(shelf, JOTTINGS, jotted('tea', EARLY)), /nobody agreed/)
+    assert.deepEqual(asked, [{ in: 'r2', bucket: 'acme-records', account: 'acc-1' }])
+    assert.deepEqual(await held.list(''), [])
+    // The real one makes a missing bucket when it is prepared.
+    assert.equal(prepared, 0)
+    assert.deepEqual((await listRecords(shelf, JOTTINGS)).records, [])
   })
 
   it('names the tool’s own config file when there is no remote to push to', () => {

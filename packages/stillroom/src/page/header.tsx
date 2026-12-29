@@ -22,6 +22,7 @@ export function Header({
   bench,
   go,
   indexed,
+  past,
 }: {
   x: ExperimentView
   route: Route
@@ -30,6 +31,8 @@ export function Header({
   go: (r: Route) => void
   /** Served under the index of every experiment: the brand cell goes back to it. */
   indexed: boolean
+  /** A record from the archive, whose address is deeper under the index. */
+  past: boolean
 }) {
   const current = route.screen
   const to = (screen: (typeof TABS)[number]['screen']): Route =>
@@ -37,7 +40,7 @@ export function Header({
   return (
     <header className="sr-head">
       {indexed ? (
-        <a className="sr-cell sr-brand" href="../" title="Every experiment">
+        <a className="sr-cell sr-brand" href={past ? '../../../' : '../'} title="Every experiment">
           <span className="sr-over">stillroom</span>
           <b className="sr-cellname">{x.name}</b>
         </a>

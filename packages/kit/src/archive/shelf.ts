@@ -40,14 +40,19 @@ const cloudflare =
   ({ bucket, account }) =>
     privateStore(bucket, () => wranglerLogin(account, setting))
 
+/** Where records would leave this machine for: the repository a push really reaches, or a bucket. */
+export type Destined =
+  | { in: 'refs'; repository: string }
+  | { in: 'r2'; bucket: string; account: string | null }
+
 /** What opening a place takes beyond the place. */
 export type Opening = {
   tool: ArchivingTool
   /**
-   * Why nothing may be pushed to this repository, or null once somebody has agreed to it.
-   * Asked with the repository a push would really reach.
+   * Why nothing may be sent there, or null once somebody has agreed to it. Asked of every
+   * place that leaves this machine, so a tool that lets one through says so itself.
    */
-  refusal: (repository: string) => string | null
+  refusal: (to: Destined) => string | null
   /** Stands in for Cloudflare, in a test. */
   open?: OpenStore | undefined
   /** Where a person names a Cloudflare account, when that is not the tool's config file. */
@@ -84,11 +89,12 @@ export function openPlace(root: string, config: Place, opening: Opening): Shelf 
   if (config.in === 'r2') {
     const open =
       opening.open ?? cloudflare(opening.setting ?? `"archive.account" in ${tool.config}`)
-    const store = bucketStore(open(config))
+    const { bucket, account } = config
+    const store = bucketStore(open(config), refusal({ in: 'r2', bucket, account }))
     return { store, place: config.bucket, prefix, repository }
   }
   const remote = remoteOf(root, config.remote, tool.config)
-  const why = remote.astray ?? refusal(remote.repository)
+  const why = remote.astray ?? refusal({ in: 'refs', repository: remote.repository })
   const place = `refs on ${remote.repository}`
   return { store: remoteStore(root, remote, why, tool), place, prefix, repository }
 }

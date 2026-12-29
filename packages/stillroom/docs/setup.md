@@ -17,6 +17,8 @@ a read-only page over it for the person following the work.
 - **Whatever the experiment's own steps run.** A step is a shell command run from the
   repository root, so the interpreter and packages it calls are the repository's to
   provide, not stillroom's.
+- **For an archive in a Cloudflare bucket**, a wrangler login that can read the bucket. An
+  archive on a git remote uses git's own access.
 - **The secrets a `call` step's request file names**, in the environment of `stillroom run`.
 
 ## Installing
@@ -32,7 +34,7 @@ checkout it was installed from, so moving that checkout means installing again.
 
 | command | for | how |
 |---|---|---|
-| `stillroom run`, `take`, `note`, `check` | the agent keeping the experiment | one-shot commands |
+| `stillroom run`, `take`, `note`, `check`, `archive`, `history`, `restore` | the agent keeping the experiment | one-shot commands |
 | `stillroom open <experiment>` | a person reading one experiment | a foreground server, on a port that experiment keeps from one open to the next |
 | `stillroom open` | a person reading every experiment | one foreground server, with an index of them |
 
