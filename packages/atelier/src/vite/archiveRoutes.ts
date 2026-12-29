@@ -5,25 +5,24 @@
 // the archive until a gallery is open in a browser, or ever where no archive is named.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { fingerprintOf } from '@tiniestfox/kit/archive/contents'
+import { author, MANIFEST } from '@tiniestfox/kit/archive/record'
+import type { Listing, OpenStore, Shelf } from '@tiniestfox/kit/archive/shelf'
+import type { RecordStore } from '@tiniestfox/kit/archive/store'
 import type { Connect, ViteDevServer } from 'vite'
 import { messageOf } from '@tiniestfox/kit/errors'
 import { git } from '@tiniestfox/kit/git'
 import { StoreError } from '@tiniestfox/kit/publish/private-store'
-import { author } from '../archive/build.ts'
-import { fingerprintOf, hashFiles } from '../archive/contents.ts'
-import { MANIFEST, type StudyRecord } from '../archive/record.ts'
+import { hashFiles } from '../archive/contents.ts'
+import type { StudyRecord } from '../archive/record.ts'
 import {
-  type Listing,
   listRecords,
   openShelf,
-  type OpenStore,
   readPart,
   recordRef,
   restoreRecord,
-  type Shelf,
   studyRef,
 } from '../archive/shelf.ts'
-import type { RecordStore } from '../archive/store.ts'
 import { readUserConfig } from '../lib/hostConfig.ts'
 import { discover, hostRoot } from '../lib/paths.ts'
 import { readBody, refuseForeign, sendJson } from './http.ts'
@@ -31,7 +30,7 @@ import { readBody, refuseForeign, sendJson } from './http.ts'
 // ## The archive, kept open
 
 /** What the archive held when it was last asked, and the way back in. */
-type Seen = { shelf: Shelf; listing: Listing }
+type Seen = { shelf: Shelf; listing: Listing<StudyRecord> }
 
 /** One gallery's view of the archive. */
 type Desk = {

@@ -19,7 +19,7 @@ import type {
 import { getChanges, getDiff, getFile } from './api.ts'
 import { entryOf, sizeOf } from './lookups.ts'
 import { Fences, Prose } from './marks.tsx'
-import { DataGrid, NoteBar } from './parts.tsx'
+import { DataGrid, LeftOut, NoteBar } from './parts.tsx'
 import { hasPseudo, PseudoView } from './pseudo.tsx'
 import { hrefOf } from './route.ts'
 
@@ -116,7 +116,8 @@ const nameOf = (take: TakeView, other: string): string =>
 /** A file's tab: its format, its path, and a dot when it changed since the take's baseline. */
 function fileTabOf(take: TakeView, f: TakeFile, baseline: Since | undefined): TabItem {
   const tab: TabItem = { id: f.path, label: f.path, mono: true, badge: badgeOf(f.path) }
-  const changed = baseline !== undefined && entryOf(baseline.files, f.path)?.status !== 'same'
+  const status = baseline === undefined ? 'same' : entryOf(baseline.files, f.path)?.status
+  const changed = baseline !== undefined && status !== 'same' && status !== 'left out'
   return {
     ...tab,
     ...(changed ? { dot: `changed since ${nameOf(take, baseline.take)}` } : {}),
@@ -134,7 +135,9 @@ function sinceChipOf(take: TakeView, s: Since, path: string, baseline: string | 
     label: `Since ${nameOf(take, s.take)}`,
     title: s.take === baseline ? `${s.take}: the take this one came from` : s.take,
   }
-  return c === undefined ? chip : { ...chip, count: <Delta add={c.added} del={c.removed} /> }
+  return c === undefined || c.status === 'left out'
+    ? chip
+    : { ...chip, count: <Delta add={c.added} del={c.removed} /> }
 }
 
 export function MethodTab({
@@ -271,6 +274,16 @@ function FileNote({
   )
 }
 
+/** Said in place of a file with no lines to draw. */
+function Undrawn({ file }: { file: TakeFile }) {
+  if (file.leftOut) return <LeftOut name={file.path} size={file.size} />
+  return (
+    <div className="sr-filenote">
+      {file.path} is not text ({sizeOf(file.size)}), so it is not drawn.
+    </div>
+  )
+}
+
 function FileBody({
   take,
   kept,
@@ -294,11 +307,7 @@ function FileBody({
   const text = loaded === null ? null : `${loaded.lines.join('\n')}\n`
   let body: ReactNode
   if (!file.text) {
-    body = (
-      <div className="sr-filenote">
-        {file.path} is not text ({sizeOf(file.size)}), so it is not drawn.
-      </div>
-    )
+    body = <Undrawn file={file} />
   } else if (error !== null) {
     body = (
       <div className="sr-filenote sr-bad">
@@ -424,6 +433,15 @@ function inputMarks(
   return marks
 }
 
+/** What a comparison with no lines to show comes to, or `null` when it has some. */
+function undiffedSays({ status, hunks }: FileDiff, other: string): string | null {
+  if (status === 'same') return `= Unchanged since ${other}.`
+  if (status === 'left out') return `Left out of ${other} in this record, so nothing to compare.`
+  if (status === 'added') return `Not in ${other}: new in this take.`
+  if (hunks.length > 0) return null
+  return `Changed since ${other}; it is not text, so there are no lines to show.`
+}
+
 /** A unified diff, removed lines before added, with the unchanged runs between hunks folded. */
 function SinceView({
   take,
@@ -457,15 +475,8 @@ function SinceView({
       </div>
     )
   if (diff === null) return <div className="sr-filenote sr-muted">…</div>
-  if (diff.status === 'same') return <div className="sr-filenote">= Unchanged since {other}.</div>
-  if (diff.status === 'added')
-    return <div className="sr-filenote">Not in {other}: new in this take.</div>
-  if (diff.hunks.length === 0)
-    return (
-      <div className="sr-filenote">
-        Changed since {other}; it is not text, so there are no lines to show.
-      </div>
-    )
+  const undiffed = undiffedSays(diff, other)
+  if (undiffed !== null) return <div className="sr-filenote">{undiffed}</div>
   const syntax = loaded?.syntax
   const lines = loaded?.lines ?? []
   const rows: ReactNode[] = []

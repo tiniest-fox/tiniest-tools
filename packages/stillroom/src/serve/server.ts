@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { messageOf } from '@tiniestfox/kit/errors'
+import { StoreError } from '@tiniestfox/kit/publish/private-store'
 import { faviconLink } from '@tiniestfox/kit/ui/favicon'
 import { pathIn } from '../exhibit/files.ts'
 import { countsOf } from '../exhibit/counts.ts'
@@ -10,6 +11,7 @@ import { rowsOf, type Join } from '../exhibit/lens.ts'
 import { profilesOf } from '../exhibit/profile.ts'
 import { tableOf } from '../exhibit/table.ts'
 import { FILES, NAME } from '../experiment/format.ts'
+import { leftOutSays } from '../experiment/leftout.ts'
 import { loadExperiment } from '../experiment/load.ts'
 import { foldersIn } from '../experiment/place.ts'
 import {
@@ -19,10 +21,12 @@ import {
   type ExperimentPage,
   type ExperimentView,
   type GoldFilter,
+  type PastCopy,
   type TakeFile,
   type TakeView,
 } from '../experiment/model.ts'
 import { FAVICON } from '../page/config.ts'
+import { isStamp, NO_ARCHIVE, PAST, type ArchiveDesk } from './archive.ts'
 import { resolveCards } from './cards.ts'
 import { changesOf, fileDiffOf } from './changes.ts'
 import { fencesOf } from './fences.ts'
@@ -51,6 +55,10 @@ import { runLogOf, tailOf } from './log.ts'
  * at `/`, and each experiment's page and routes under `/<name>/`, answered exactly as a
  * server of that experiment alone answers them. The page reads its routes by relative
  * address, so one bundle works at either depth.
+ *
+ * Under the index, `/api/archive` says what the archive holds, apart from the experiments here
+ * so that listing them never waits on a network, and `/~archive/<name>/<time>/` is one record's page:
+ * the same routes over a copy fetched into a hidden cache. No experiment's name starts with `~`.
  */
 
 export interface ServeOptions {
@@ -59,6 +67,8 @@ export interface ServeOptions {
   readonly name: string
   /** Where the bundled `page.js` and `page.css` are. */
   readonly pageDir: string
+  /** Set when the folder is a record's copy; not given for an experiment here. */
+  readonly past?: PastCopy
 }
 
 /** What the index server serves: every experiment in one folder. */
@@ -66,6 +76,8 @@ export interface IndexOptions {
   /** The folder holding the experiments, `.experiments/`. */
   readonly dir: string
   readonly pageDir: string
+  /** The repository's archive; not given, the index says there is none. */
+  readonly archive?: ArchiveDesk
 }
 
 /** Which screen the shell boots, and whether an index stands above it to go back to. */
@@ -131,6 +143,7 @@ function ownFile(
   const file = take.files.find((f) => f.path === rel)
   const full = pathIn(takeDir(options, take), rel)
   if (file === undefined || full === null) throw new Refused(404, `no file ${rel} in the take`)
+  if (file.leftOut) throw new Refused(410, leftOutSays(rel))
   return { file, full }
 }
 
@@ -154,6 +167,7 @@ function tableFile(
   const file = take.exhibits.find((e) => e.name === name)
   const full = pathIn(path.join(takeDir(options, take), FILES.exhibits), name)
   if (file === undefined || full === null) throw new Refused(404, `no exhibit ${name}`)
+  if (file.leftOut) throw new Refused(410, leftOutSays(name))
   if (file.format === null) throw new Refused(400, `${name} is not CSV or JSONL`)
   return { name, full, format: file.format }
 }
@@ -175,7 +189,7 @@ function joinOf(
   if (gold?.gold === null || gold === undefined) return null
   const file = gold.exhibits.find((e) => e.name === gold.gold?.files)
   const full = pathIn(path.join(takeDir(options, gold), FILES.exhibits), gold.gold.files)
-  if (file === undefined || file.format === null || full === null) return null
+  if (file === undefined || file.leftOut || file.format === null || full === null) return null
   const set = goldSetOf(full, file.format, gold.gold.key)
   return { labels: set.labels, key: gold.gold.key, answer: own ? null : (declared?.answer ?? null) }
 }
@@ -245,7 +259,7 @@ function counts(options: ServeOptions, q: URLSearchParams): Counts {
   return Object.fromEntries(
     take.exhibits.flatMap((e) => {
       const full = pathIn(dir, e.name)
-      if (e.format === null || full === null) return []
+      if (e.leftOut || e.format === null || full === null) return []
       return [[e.name, countsOf(full, e.format, take.lenses[e.name] ?? [])]]
     }),
   )
@@ -290,7 +304,7 @@ function runOf(take: TakeView, q: URLSearchParams): number {
 
 function log(options: ServeOptions, q: URLSearchParams): unknown {
   const { take } = takeOf(options, q.get('take'))
-  return runLogOf(takeDir(options, take), runOf(take, q))
+  return runLogOf(takeDir(options, take), runOf(take, q), take.leftOut)
 }
 
 /** The start of a file, and a line saying how much of it is left out. */
@@ -319,6 +333,8 @@ function output(options: ServeOptions, q: URLSearchParams): string {
   const { take } = takeOf(options, q.get('take'))
   const n = runOf(take, q)
   const stream = q.get('stream') === 'stderr' ? FILES.stderr : FILES.stdout
+  if (take.leftOut.includes(`${FILES.runs}/${n}/${stream}`))
+    throw new Refused(410, leftOutSays(stream))
   const { text, cut } = tailOf(path.join(takeDir(options, take), FILES.runs, String(n), stream))
   return cut === null
     ? text
@@ -355,7 +371,11 @@ function results(options: ServeOptions): unknown {
 function experiment(options: ServeOptions): ExperimentPage {
   if (!fs.existsSync(options.dir)) throw new Refused(404, `no experiment ${options.name}`)
   const { view, cards } = loadExperiment(options.dir, options.name)
-  return { ...view, fences: fencesOf(view, [...cards.overviews.values()], cards.results) }
+  return {
+    ...view,
+    fences: fencesOf(view, [...cards.overviews.values()], cards.results),
+    past: options.past ?? null,
+  }
 }
 
 function asset(options: { readonly pageDir: string }, file: string): string {
@@ -424,7 +444,7 @@ function answer(options: ServeOptions, url: URL, indexed = false): Answer {
 const experimentsIn = (dir: string): ExperimentView[] =>
   foldersIn(dir).map((n) => loadExperiment(path.join(dir, n), n).view)
 
-function answerIndex(options: IndexOptions, url: URL): Answer {
+async function answerIndex(options: IndexOptions, url: URL): Promise<Answer> {
   switch (url.pathname) {
     case '/':
       return { type: 'text/html; charset=utf-8', body: shell('experiments', { view: 'index' }) }
@@ -434,13 +454,34 @@ function answerIndex(options: IndexOptions, url: URL): Answer {
       return { type: 'text/css; charset=utf-8', body: asset(options, 'page.css') }
     case '/api/experiments':
       return { type: JSON_TYPE, body: JSON.stringify(experimentsIn(options.dir)) }
+    case '/api/archive':
+      return {
+        type: JSON_TYPE,
+        body: JSON.stringify((await options.archive?.view()) ?? NO_ARCHIVE),
+      }
   }
   const [, name = '', ...rest] = url.pathname.split('/')
+  if (name === PAST) return answerPast(options, rest, url)
   if (!foldersIn(options.dir).includes(name)) throw new Refused(404, `no experiment ${name}`)
   // Without the slash the page's relative reads would resolve beside the experiment, at `/`.
   if (rest.length === 0) return { type: JSON_TYPE, body: '{}', location: `/${name}/${url.search}` }
   const inner = new URL(`/${rest.join('/')}${url.search}`, url)
   return answer({ dir: path.join(options.dir, name), name, pageDir: options.pageDir }, inner, true)
+}
+
+/** One record's page and routes. The page itself is sent before anything is fetched for it. */
+async function answerPast(options: IndexOptions, at: string[], url: URL): Promise<Answer> {
+  const [name = '', stamp = '', ...rest] = at
+  if (options.archive === undefined || !NAME.test(name) || !isStamp(stamp))
+    throw new Refused(404, `nothing at ${url.pathname}`)
+  if (rest.length === 0)
+    return { type: JSON_TYPE, body: '{}', location: `/${PAST}/${name}/${stamp}/${url.search}` }
+  const { pageDir } = options
+  const inner = new URL(`/${rest.join('/')}${url.search}`, url)
+  if (inner.pathname === '/') return answer({ dir: '', name, pageDir }, inner, true)
+  const found = await options.archive.past(name, stamp)
+  if (found === null) throw new Refused(404, `${name}@${stamp} is not in this repository’s archive`)
+  return answer({ dir: found.dir, name, pageDir, past: found.past }, inner, true)
 }
 
 /** Serves one experiment: its page at `/` and its routes under `/api/`. */
@@ -451,8 +492,8 @@ export const createServer = (options: ServeOptions): http.Server =>
 export const createIndexServer = (options: IndexOptions): http.Server =>
   serving((url) => answerIndex(options, url))
 
-function serving(answering: (url: URL) => Answer): http.Server {
-  return http.createServer((req, res) => {
+function serving(answering: (url: URL) => Answer | Promise<Answer>): http.Server {
+  const respond = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { allow: 'GET, HEAD', 'content-type': JSON_TYPE })
       res.end(
@@ -461,7 +502,7 @@ function serving(answering: (url: URL) => Answer): http.Server {
       return
     }
     try {
-      const { type, body, location } = answering(new URL(req.url ?? '/', 'http://localhost'))
+      const { type, body, location } = await answering(new URL(req.url ?? '/', 'http://localhost'))
       // Read fresh on every request, so nothing may be kept between them.
       const headers = { 'content-type': type, 'cache-control': 'no-store' }
       res.writeHead(
@@ -470,9 +511,10 @@ function serving(answering: (url: URL) => Answer): http.Server {
       )
       res.end(req.method === 'HEAD' ? undefined : body)
     } catch (err) {
-      const status = err instanceof Refused ? err.status : 500
+      const status = err instanceof Refused ? err.status : err instanceof StoreError ? 502 : 500
       res.writeHead(status, { 'content-type': JSON_TYPE })
       res.end(JSON.stringify({ error: messageOf(err) }))
     }
-  })
+  }
+  return http.createServer((req, res) => void respond(req, res))
 }

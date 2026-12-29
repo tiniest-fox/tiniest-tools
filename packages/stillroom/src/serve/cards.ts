@@ -21,6 +21,7 @@ import type {
 } from '../experiment/cards.ts'
 import { FILES, KEPT } from '../experiment/format.ts'
 import { rangeHash } from '../experiment/hash.ts'
+import { leftOutSays } from '../experiment/leftout.ts'
 import type { Loaded } from '../experiment/load.ts'
 import { linesOf } from '../experiment/method.ts'
 import type {
@@ -130,6 +131,7 @@ class Resolver {
     const full = pathIn(path.join(this.dir, take.stage, take.id, FILES.exhibits), ref.name)
     if (file === undefined || full === null)
       throw new Unresolved(`${take.path} filed no exhibit ${ref.name}`)
+    if (file.leftOut) throw new Unresolved(leftOutSays(`${take.path}'s ${ref.name}`), 'note')
     const { format } = file
     if (format === null) throw new Unresolved(`${ref.name} is not CSV or JSONL`)
     const table = (): Table => {
@@ -226,6 +228,7 @@ class Resolver {
     const full = pathIn(path.join(this.dir, gold.stage, gold.id, FILES.exhibits), set.files)
     if (goldFile?.format === null || goldFile === undefined || full === null)
       throw new Unresolved(`${join.gold} has not filed ${set.files}`)
+    if (goldFile.leftOut) throw new Unresolved(leftOutSays(`${join.gold}'s ${set.files}`), 'note')
     this.column(e, set.key)
     const { labels, unsplit } = goldSetOf(full, goldFile.format, set.key)
     const label = s.label ?? answer
@@ -467,10 +470,10 @@ function tableOf(
   const join = e.take.joins[e.file.name]
   const gold =
     e.take.gold?.files === e.file.name
-      ? { from: e.take.path, answer: null }
+      ? { from: e.take.path, answer: null, leftOut: false }
       : join === undefined
         ? null
-        : { from: join.gold, answer: join.answer }
+        : { from: join.gold, answer: join.answer, leftOut: join.leftOut }
   return {
     table: {
       take: e.take.path,
@@ -510,6 +513,8 @@ function codeOf(
     const { at: ref, from, to } = c.file
     const { take, source } = r.found(ref)
     const file = take.files.find((f) => f.path === ref.name)
+    if (file?.leftOut === true)
+      throw new Unresolved(leftOutSays(`${take.path}'s ${ref.name}`), 'note')
     const full = pathIn(path.join(r.dir, take.stage, take.id), ref.name)
     if (file === undefined || full === null || !file.text)
       throw new Unresolved(`${take.path} has no text file ${ref.name}`)

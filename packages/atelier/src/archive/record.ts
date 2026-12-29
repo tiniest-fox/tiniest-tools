@@ -5,6 +5,21 @@
 // everything here is a format somebody will read years later — add a field, never change one.
 
 import { isObject } from '@tiniestfox/kit/json'
+import {
+  filesFrom,
+  isInside,
+  isName,
+  isTime,
+  matching,
+  maybe,
+  objectAt,
+  objects,
+  openManifest,
+  partAt,
+  textAt,
+  texts,
+} from '@tiniestfox/kit/archive/manifest'
+import { type Repository, stampOf } from '@tiniestfox/kit/archive/record'
 
 /** What this atelier writes. A record with a higher number was written by a newer one. */
 export const FORMAT = 1
@@ -64,7 +79,7 @@ export type StudyRecord = {
   format: number
   study: { month: string; slug: string; title: string }
   /** What the repository was called then. The owner is null for one that had no remote. */
-  repository: { owner: string | null; name: string }
+  repository: Repository
   /** The commit the checkout was at, or null outside one. */
   commit: string | null
   /** When it was archived, as an ISO time. */
@@ -93,7 +108,7 @@ export type StudyRecord = {
 // never write to the same address. What comes before the month is the place's to say, never
 // the manifest's: a record copied after the repository was renamed still names the old one.
 
-export const MANIFEST = 'manifest.json'
+/** The compressed copy of the study's files, which is what restoring one needs. */
 export const SOURCE = 'source.tar.gz'
 
 /** Where a round's page is, inside its record. */
@@ -101,15 +116,6 @@ export const pageFor = (round: string): string => `rounds/${round}.html`
 /** Where a design's picture is, inside its record. */
 export const pictureFor = (round: string, design: string): string =>
   `pictures/${round}/${design}.png`
-
-/** The time as an address writes it: ISO, without the punctuation. */
-export const stampOf = (archived: string): string => archived.replace(/[:.]/g, '')
-
-/** The repository a record belongs to, as slugs. */
-export type Repository = StudyRecord['repository']
-
-/** What every one of a repository's records starts with, in a place it shares. */
-export const repositoryPrefix = (owner: string, name: string): string => `${owner}/${name}/`
 
 /** What every record of one study starts with. */
 export const studyPrefix = (
@@ -131,28 +137,14 @@ export const recordPrefix = (
 
 const MONTH = /^\d{4}-\d{2}$/
 const ROUND = /^(?:v\d+|final)$/
-const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
-
-/** A single name in a path: not empty, not hidden, and no way out of its folder. */
-const isName = (text: string): boolean => isInside(text) && !/^\.|\//.test(text)
-
-/** A path that stays inside the folder it is relative to. */
-const isInside = (text: string): boolean =>
-  text !== '' &&
-  !text.includes('\\') &&
-  !text.includes('\0') &&
-  text.split('/').every((part) => part !== '' && part !== '.' && part !== '..')
 
 /** A manifest, or an error saying what is wrong with it. */
 export function parseRecord(manifest: string): StudyRecord {
-  const raw: unknown = JSON.parse(manifest)
-  if (!isObject(raw) || typeof raw['format'] !== 'number') throw new Error('not a manifest')
-  if (raw['format'] > FORMAT) throw new Error('written by a newer atelier — update to read it')
-
+  const { raw, format } = openManifest(manifest, { tool: 'atelier', format: FORMAT })
   const study = objectAt(raw, 'study')
   const repository = objectAt(raw, 'repository')
   return {
-    format: raw['format'],
+    format,
     study: {
       month: matching(study, 'month', (held) => MONTH.test(held)),
       slug: matching(study, 'slug', isName),
@@ -160,7 +152,7 @@ export function parseRecord(manifest: string): StudyRecord {
     },
     repository: { owner: maybe(repository, 'owner'), name: textAt(repository, 'name') },
     commit: maybe(raw, 'commit'),
-    archived: matching(raw, 'archived', (held) => TIME.test(held)),
+    archived: matching(raw, 'archived', isTime),
     by: textAt(raw, 'by'),
     settled: raw['settled'] === true,
     chosen: texts(raw['chosen']),
@@ -215,56 +207,3 @@ function inspirationFrom(raw: Record<string, unknown>): RecordedInspiration {
   })
   return { references, notes: texts(raw['notes']) }
 }
-
-/** The source's files, each path checked before anything compares or unpacks it. */
-function filesFrom(raw: Record<string, unknown>): Record<string, string> {
-  const files: Record<string, string> = {}
-  for (const [file, hash] of Object.entries(raw)) {
-    if (!isInside(file) || typeof hash !== 'string') throw new Error(`bad file entry "${file}"`)
-    files[file] = hash
-  }
-  return files
-}
-
-/** A field that has to be an object. */
-function objectAt(raw: Record<string, unknown>, key: string): Record<string, unknown> {
-  const held = raw[key]
-  if (!isObject(held)) throw new Error(`"${key}" is missing`)
-  return held
-}
-
-/** A field that has to be a string. */
-function textAt(raw: Record<string, unknown>, key: string): string {
-  const held = raw[key]
-  if (typeof held !== 'string') throw new Error(`"${key}" is missing`)
-  return held
-}
-
-/** A field that has to be a string of a certain shape. */
-function matching(
-  raw: Record<string, unknown>,
-  key: string,
-  fits: (text: string) => boolean,
-): string {
-  const held = textAt(raw, key)
-  if (!fits(held)) throw new Error(`"${key}" cannot be ${JSON.stringify(held)}`)
-  return held
-}
-
-/** A path inside the record, which is about to be asked for by name. */
-const partAt = (raw: Record<string, unknown>, key: string): string | null =>
-  maybe(raw, key) === null ? null : matching(raw, key, isInside)
-
-/** A string, or null when the field holds anything else. */
-const maybe = (raw: Record<string, unknown>, key: string): string | null => {
-  const held = raw[key]
-  return typeof held === 'string' ? held : null
-}
-
-/** The strings in a list. */
-const texts = (raw: unknown): string[] =>
-  Array.isArray(raw) ? raw.filter((entry): entry is string => typeof entry === 'string') : []
-
-/** The objects in a list. */
-const objects = (raw: unknown): Record<string, unknown>[] =>
-  Array.isArray(raw) ? raw.filter(isObject) : []

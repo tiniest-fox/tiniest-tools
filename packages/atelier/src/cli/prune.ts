@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
 import { parseArgs } from '@tiniestfox/kit/args'
 import { onlyHere } from '../archive/kept.ts'
-import type { OpenStore } from '../archive/shelf.ts'
 import {
   type Design,
   DIR,

@@ -1,7 +1,9 @@
 import { parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
+import path from 'node:path'
+import { rememberLeftOut } from '../archive/contents.ts'
 import { parseAddress } from '../experiment/format.ts'
-import { rootOf, takeUrl } from '../experiment/place.ts'
+import { experimentsDir, rootOf, takeUrl } from '../experiment/place.ts'
 import { runTake } from '../experiment/run.ts'
 import { hrefOf } from '../page/route.ts'
 
@@ -26,13 +28,10 @@ export async function run(argv: string[], cwd: string): Promise<void> {
     flags['trial'] !== undefined ? 'trial' : flags['labelled'] !== undefined ? 'labelled' : 'full'
   const at = parseAddress(address)
   if (at === null) throw new UsageError(`not <experiment>/<stage>/<take>: ${address}`)
-  const result = await runTake({
-    root: rootOf(cwd),
-    at,
-    kind,
-    stdout: process.stdout,
-    stderr: process.stderr,
-  })
+  const root = rootOf(cwd)
+  const result = await rememberingLeftOut(path.join(experimentsDir(root), at.experiment), () =>
+    runTake({ root, at, kind, stdout: process.stdout, stderr: process.stderr }),
+  )
   const { exit, signal } = result.record
   console.error(
     `\n  stillroom: ${kind} run ${result.n} of ${address} ${signal === null || signal === undefined ? (exit === 0 ? 'done' : 'failed') : `ended by ${signal}`}`,
@@ -41,4 +40,17 @@ export async function run(argv: string[], cwd: string): Promise<void> {
     `  ${takeUrl(at.experiment, hrefOf({ screen: 'bench', take: `${at.stage}/${at.take}`, stage: null }))}  once \`stillroom open ${at.experiment}\` serves it`,
   )
   process.exitCode = exit ?? 1
+}
+
+/**
+ * Notes what is left out of the archive on both sides of a run, even one that throws: a step may
+ * change or move such a file, and a run writes its tables again.
+ */
+async function rememberingLeftOut<T>(dir: string, work: () => Promise<T>): Promise<T> {
+  rememberLeftOut(dir)
+  try {
+    return await work()
+  } finally {
+    rememberLeftOut(dir)
+  }
 }

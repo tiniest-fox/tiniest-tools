@@ -1,12 +1,12 @@
 // # Running git for the archive
 //
 // Git with bytes in and out, never waiting for a password, and its failures read as the
-// reasons the commands and the gallery already know how to show.
+// reasons a tool's commands and pages already know how to show.
 
 import { execFile } from 'node:child_process'
-import { git } from '@tiniestfox/kit/git'
-import { StoreError } from '@tiniestfox/kit/publish/private-store'
-import { withoutLogins } from '../lib/gitAddress.ts'
+import { git } from '../git.ts'
+import { StoreError } from '../publish/private-store.ts'
+import { withoutLogins } from './git-address.ts'
 
 /** What git answered. `err` has had any login taken out of it. */
 export type Said = { ok: boolean; out: Buffer; err: string; late: boolean }
@@ -57,8 +57,8 @@ export async function localGit(cwd: string, args: string[], input?: Buffer | str
 
 // ## Asking nobody for a password
 //
-// These commands are often an agent's, and the gallery's have no terminal at all, so a prompt
-// is a hang. A login git already holds still works.
+// These commands are often an agent's, and a page's have no terminal at all, so a prompt is a
+// hang. A login git already holds still works.
 
 /** The environment in which git fails where it would have asked. */
 export function unasking(cwd: string): Record<string, string> {
@@ -87,13 +87,13 @@ const UNREACHED =
 const NO_LOGIN =
   /authentication failed|could not read (username|password)|terminal prompts disabled|permission denied \(|invalid username or (password|token)|too many authentication failures/i
 
-/** Git's complaint about a remote, as something to branch on. */
-export function remoteFailure({ err, late }: Said, repository: string): StoreError {
+/** Git's complaint about a remote, as something to branch on. `tool` is who was asking. */
+export function remoteFailure({ err, late }: Said, repository: string, tool: string): StoreError {
   if (late) return new StoreError('offline', `${repository} took too long to answer git`)
   if (NO_LOGIN.test(err)) {
     return new StoreError(
       'logged-out',
-      `git could not log in to ${repository}, and atelier never asks for a password. Log in to it with git first — ${gist(err)}`,
+      `git could not log in to ${repository}, and ${tool} never asks for a password. Log in to it with git first — ${gist(err)}`,
     )
   }
   if (UNREACHED.test(err)) {

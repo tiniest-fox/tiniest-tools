@@ -53,14 +53,19 @@ Use these words, with these meanings, when you talk to the person and in what yo
 | results | the experiment's `results.yaml`: the answer, the final list, the scores and the method, as cards on the Board, then each stage's findings and unknowns |
 | findings | what a stage learned, a line each, in its `stage.yaml`, rewritten like a verdict whenever its kept take changes; also a card kind for a take's own |
 | unknowns | what a stage has not settled, a line each, in its `stage.yaml` beside its findings, drawn under them on Results |
+| archive | where this repository keeps experiments for longer than a worktree: refs in this clone, refs on a git remote, or a bucket. Named in `.experiments/stillroom.config.json` |
+| record | one experiment as it stood when it was archived, dated and never changed. It holds the words, code, inputs, tables, and every run's details and logs, but no hidden file, response cache or `__pycache__`. It also says who archived it and when, the repository and commit, how far each stage had got, and the name and size of each file left out |
+| left out | a file a record goes without, because someone chose to keep it here, or because it holds the same bytes as one they chose. The page says so wherever it would have drawn it |
 | as-of | what a piece of your text was written against, `static/take-2 run 2`, copied from `stillroom check`. Text a later run or a change of kept take overtook is marked outdated on the page until you confirm or rewrite it |
 
 ## The folder
 
 ```
 .experiments/
-  .gitignore              # `*`, written by stillroom once: nothing here is committed unless you except it
+  .gitignore              # written by stillroom once: nothing here is committed but the config, unless you except it
+  stillroom.config.json   # where experiments are archived, committed
   <experiment>/
+    .archive.json         # written by `archive`: what a person agreed to, and what records leave out
     experiment.yaml       # title, asked, stages
     aim.md                # what the experiment is for
     results.yaml          # the experiment's answer, as cards
@@ -749,8 +754,16 @@ checkout, which puts one `stillroom` command on the machine for every repository
   never edited: a correction is a later note.
 - `stillroom check <experiment>` — what is wrong with the files. Run it after every change
   you make by hand, and fix every error.
+- `stillroom history [<experiment>[@<date>]]` — what the archive holds, whether or not the
+  experiment was ever in this checkout.
+- `stillroom archive <experiment> [--leave-out <path>]… [--put-back <path>]…` — store the
+  experiment as it stands. `stillroom archive <experiment> --confirm` is the person's to run;
+  see Archiving.
+- `stillroom restore <experiment>[@<date>]` — bring one back among this checkout's own, to go on
+  with. It never writes over an experiment that is here.
 - `stillroom open [<experiment>]` — the person's page, served until stopped; with no name,
-  every experiment from one port, each under `/<name>/` beneath an index of them. Tell the
+  every experiment from one port, each under `/<name>/` beneath an index of them, which also
+  lists the archived ones and opens a past copy of any without restoring it. Tell the
   person to run it; do not run it yourself in the background. Each experiment has a port of
   its own, the same on every `open <experiment>`, so the link `run` prints stays good. When
   another experiment holds that port, `open` takes the next free one: give the person the
@@ -771,6 +784,60 @@ steps:
 For code that needs the host application, keep the script in the take and run it through
 the application's own runner (`bin/rails runner <script>`), rather than writing a task
 elsewhere: the code that matters then stays in the take and is copied forward with it.
+
+## Archiving
+
+`.experiments/` is not in git, so removing a worktree removes its experiments. The archive
+keeps them, for you in a later session and for anyone who can read the place it is in.
+
+```json
+{ "archive": { "in": "refs" } }
+```
+
+| `archive` holds | records go to |
+|---|---|
+| `"in": "local"` | git refs in this clone and its worktrees, and nowhere else |
+| `"in": "refs"`, optionally `"remote"` | hidden refs on a git remote, `origin` by default; everyone who can read that repository can read them |
+| `"bucket"` with `"account"` | a private Cloudflare R2 bucket, by its account's ID |
+
+`limitMB` is the most one record may hold before compression, 100 by default. Where there is no
+config, ask the person where experiments should go before you write one, saying who could read
+each place. Records in this clone are lost with it, so say so in a sandbox or a clone that will
+be thrown away. Only the place named now is read: after a change, older records stay in the old
+one, and stillroom does not copy them across.
+
+- **Look in `stillroom history` before you start an experiment.** One on the same question may
+  be there from a worktree that is gone. `stillroom history <experiment>` tells its stages and
+  files. To read it all or go on with it, restore it; to show the person, have them run
+  `stillroom open` and pick it from the index. A restored experiment has no response cache, so a
+  `call` step that runs again sends its requests again.
+- **Archive when results are written or change, when you stop work on the experiment, and before
+  its worktree is removed.** Each time stores another record, so skip it when nothing changed
+  since the last.
+- **Never run `--confirm` yourself, and never edit `.archive.json`.** Nothing goes to a remote or
+  a bucket until a person has agreed to that experiment going there. `archive` prints what would
+  go and who could read it, then stops: show the person all of it, including that each record
+  carries their git name, the checkout's commit ID, and the names and sizes of left-out files.
+  Tell them what is sent is hard to take back, and give them the command to run. They are asked
+  again when the experiment is renamed, the destination changes or a left-out file is put back, and
+  for a copy restored from the archive.
+- **When a record is too large, `archive` names the largest files.** Ask the person which to
+  leave out, then pass each with `--leave-out`. Do the same for a file they want kept here for
+  what it holds. It counts for this record and every later one, never for one already stored.
+  The words that make the page, such as `take.yaml`, a take's code and a run's details always go.
+- **A left-out file is followed by its path and by its bytes.** Whatever is at that path later
+  stays here, and so does any file with the same bytes, such as the copy `take` makes or one you
+  renamed. Each `take`, `run` and `archive` notes such a file by its own path, and from then on
+  it stays here even once edited.
+- **Leave out by name what that does not follow**: a copy or a renamed file you edit before the
+  next `take`, `run` or `archive`, and anything a run's own code writes from a left-out file. Each
+  is a new file and would be sent. A restored copy knows the left-out paths but not their bytes, so
+  data you bring back there under another name is new too.
+- **When `archive` refuses because a file it needs holds left-out bytes, take the data out of that
+  file.** Any other edit stops the match, and the data would be sent. `--put-back` lets the
+  contents go, from every file holding them, so ask the person first.
+- **An experiment keeps its name.** Two records of one name are one experiment at two times, so
+  a different question gets a different name.
 
 ## Working with the person
 
@@ -840,8 +907,9 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
 - **Define every word the person might misread** in `glossary.yaml`. Marked terms on the
   page lead to their entries, and each entry lists the takes whose intent, verdict or notes
   use it.
-- **Nothing under `.experiments/` is committed unless the person asks for it**, and nothing
-  is exported or published. To commit one experiment, add an exception to
+- **No experiment is committed unless the person asks for it**, and none leaves this machine
+  except to the archive, once they have agreed to it. The config file is committed, so every
+  clone finds the same archive. To commit one experiment, add an exception to
   `.experiments/.gitignore`, which stillroom writes only when it is missing, and keep the
   response cache out:
 
@@ -850,6 +918,7 @@ elsewhere: the code that matters then stays in the take and is copied forward wi
   !<experiment>/
   !<experiment>/**
   <experiment>/.responses/
+  <experiment>/.archive.json
   ```
 
   `run` keeps the repository root out of `stderr.log`, so a committed log names no one's

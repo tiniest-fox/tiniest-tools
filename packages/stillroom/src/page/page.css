@@ -376,6 +376,135 @@ a.sr-brand {
   font-size: 13px;
   font-style: italic;
 }
+/* The line over the index about the archive: one height, so the list does not move on an answer. */
+.sr-archiveline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--tf-color-rule);
+  background: var(--tf-color-raised);
+}
+.sr-archivesay {
+  flex: 1 1 300px;
+  font-size: 13px;
+  color: var(--tf-color-muted);
+  overflow-wrap: anywhere;
+}
+.sr-archivesay b {
+  font-weight: 600;
+  color: var(--tf-color-ink);
+}
+.sr-archivewhy {
+  display: block;
+  font-size: 12px;
+}
+/* A command to copy, which is all the page offers where atelier's has a button that acts. */
+.sr-command,
+.sr-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--tf-color-rule-strong);
+  background: var(--tf-color-ground);
+  color: var(--tf-color-muted);
+  font-size: 12px;
+}
+.sr-command code {
+  overflow: hidden;
+  font-family: var(--tf-font-mono);
+  color: var(--tf-color-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sr-retry {
+  color: var(--tf-color-ink);
+}
+.sr-command:hover,
+.sr-retry:hover {
+  border-color: var(--tf-color-accent);
+}
+/* An experiment that is only in the archive: grey ground, as atelier's library has it. */
+.sr-rows > li[data-away] {
+  background: var(--tf-color-sunk);
+}
+/* A row's records, under it and inside its rule. */
+.sr-rows > li:has(> .sr-records) {
+  border-bottom: 1px solid var(--tf-color-rule);
+}
+.sr-rows > li:has(> .sr-records) > .sr-row {
+  border-bottom: 0;
+  padding-bottom: 8px;
+}
+.sr-records {
+  padding: 0 8px 12px;
+  font-size: 12px;
+  color: var(--tf-color-muted);
+}
+.sr-records > summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.sr-records > summary svg {
+  display: inline-block;
+  margin: 0 2px;
+  vertical-align: -1px;
+}
+.sr-records > ol {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 0 0 16px;
+  display: grid;
+  gap: 4px;
+}
+.sr-records > ol > li {
+  display: flex;
+  gap: 12px;
+}
+/* The line over a past copy, above the header and gone when scrolled past, as it is said once. */
+.sr-past {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--tf-color-rule);
+  background: var(--tf-color-sunk);
+  font-size: 13px;
+}
+.sr-pastsay {
+  flex: 1 1 300px;
+  color: var(--tf-color-muted);
+}
+.sr-pastsay b {
+  font-weight: 600;
+  color: var(--tf-color-ink);
+}
+.sr[data-past] {
+  grid-template-rows: auto auto 1fr;
+}
+/* Where a file would be drawn, when the record went without it. */
+.sr-leftout {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 24px;
+  font-size: 13px;
+  color: var(--tf-color-muted);
+}
+.sr-leftout svg {
+  flex: none;
+  position: relative;
+  top: 2px;
+}
+.sr-leftout b {
+  color: var(--tf-color-ink);
+}
 /* Stages share the width equally, so a strip reads as a fraction done whatever the names. */
 .sr-strip {
   display: flex;
@@ -505,6 +634,9 @@ a.sr-brand {
   min-height: 0;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
+}
+.sr[data-screen='bench'][data-past] {
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 /*
  * The rail and the take cards run the full width; the take's tabs and Details start under

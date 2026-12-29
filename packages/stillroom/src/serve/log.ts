@@ -172,7 +172,11 @@ function recordOf(file: string): RunFile | null {
   }
 }
 
-function segmentOf(takeDir: string, n: number, s: StepRecord, lines: LogLine[]): Segment {
+function segmentOf(
+  { takeDir, n, absent }: { takeDir: string; n: number; absent: readonly string[] },
+  s: StepRecord,
+  lines: LogLine[],
+): Segment {
   const calls = callsOf(takeDir, n, s)
   return {
     step: s.writes,
@@ -187,11 +191,16 @@ function segmentOf(takeDir: string, n: number, s: StepRecord, lines: LogLine[]):
     error: s.error ?? null,
     lines: s.kind === 'call' || calls !== null ? [] : lines,
     calls,
+    leftOut:
+      calls === null &&
+      (s.kind === 'call' || s.recorded === true) &&
+      s.made === n &&
+      absent.includes(`${FILES.exhibits}/${exhibitOf(s.writes)}`),
   }
 }
 
-/** A run of a take, `takeDir`, as segments. */
-export function runLogOf(takeDir: string, n: number): RunLog {
+/** A run of a take, `takeDir`, as segments. `absent` is the take's `leftOut`. */
+export function runLogOf(takeDir: string, n: number, absent: readonly string[] = []): RunLog {
   const runDir = path.join(takeDir, FILES.runs, String(n))
   const steps = recordOf(path.join(runDir, FILES.run))?.steps ?? []
   const names = steps.map((s) => s.writes)
@@ -199,7 +208,9 @@ export function runLogOf(takeDir: string, n: number): RunLog {
   const out = tailOf(path.join(runDir, FILES.stdout))
   const by = byStep(linesOf(err.text, err.cut !== null), linesOf(out.text, out.cut !== null), names)
   const none = by.get(null) ?? []
-  const segments: Segment[] = steps.map((s) => segmentOf(takeDir, n, s, by.get(s.writes) ?? []))
+  const segments: Segment[] = steps.map((s) =>
+    segmentOf({ takeDir, n, absent }, s, by.get(s.writes) ?? []),
+  )
   const unowned: Segment = {
     step: null,
     kind: null,
@@ -213,10 +224,12 @@ export function runLogOf(takeDir: string, n: number): RunLog {
     error: null,
     lines: none,
     calls: null,
+    leftOut: false,
   }
   return {
     run: n,
     segments: none.length > 0 ? [unowned, ...segments] : segments,
     cut: { stderr: err.cut, stdout: out.cut },
+    leftOut: [FILES.stderr, FILES.stdout].filter((f) => absent.includes(`${FILES.runs}/${n}/${f}`)),
   }
 }

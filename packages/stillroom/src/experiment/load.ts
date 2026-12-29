@@ -1,9 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { messageOf } from '@tiniestfox/kit/errors'
 import { wordsOf } from '@tiniestfox/kit/glossary'
 import type { Diagnostic } from '@tiniestfox/kit/report'
 import type { z } from 'zod'
-import { filesIn, pathIn, type Listed } from '../exhibit/files.ts'
+import { filesIn, formatOf, pathIn, type Listed } from '../exhibit/files.ts'
 import {
   experimentFile,
   FILES,
@@ -22,6 +23,7 @@ import {
 import { asOfText, markOf, type RunRecord, type Stamp } from './asof.ts'
 import { cardsFile, cardsOf, emptyBands, stampsOf, type CardSpec, type CardsOf } from './cards.ts'
 import { hashFile } from './hash.ts'
+import { isAbsent, leftOutSays, readArchiveState } from './leftout.ts'
 import { readMethod } from './method.ts'
 import type {
   ExhibitFile,
@@ -83,12 +85,34 @@ class Reader {
   readonly runs = new Map<string, RunRecord[]>()
   /** Each take's `overview.yaml` as read, by `<stage>/<take>`, until every take is known. */
   readonly overviews = new Map<string, CardEntries>()
+  /** Files the record this copy came from went without, by path in the experiment. */
+  readonly absent: readonly Listed[]
   readonly dir: string
   readonly name: string
 
   constructor(dir: string, name: string) {
     this.dir = dir
     this.name = name
+    this.absent = this.leftOut()
+  }
+
+  leftOut(): Listed[] {
+    try {
+      return readArchiveState(this.dir)
+        .leftOut.filter((one) => isAbsent(this.dir, one))
+        .map(({ path: name, size }) => ({ name, size, format: formatOf(name) }))
+    } catch (err) {
+      this.say('error', this.where(), messageOf(err))
+      return []
+    }
+  }
+
+  /** The absent files under a folder, by their paths there. */
+  absentUnder(...rel: string[]): Listed[] {
+    const under = `${rel.join('/')}/`
+    return this.absent.flatMap((f) =>
+      f.name.startsWith(under) ? [{ ...f, name: f.name.slice(under.length) }] : [],
+    )
   }
 
   /** Where a file is, as a diagnostic names it: from `.experiments/`. */
@@ -160,8 +184,7 @@ export function loadExperiment(dir: string, name: string): Loaded {
   )
   const glossary = glossaryOf(r)
   checkReads(r, stages)
-  const placed = checkFrom(r, stages)
-  checkJoins(r, placed)
+  const placed = checkJoins(r, checkFrom(r, stages))
   checkMeasures(r, placed)
   const overviews = new Map(
     [...r.overviews].map(([take, entries]): [string, CardSpec[]] => {
@@ -428,9 +451,10 @@ function takeOf(r: Reader, stage: string, id: string): TakeView {
     joins: Object.fromEntries(
       Object.entries(gold?.joins ?? {}).map(([exhibit, j]): [string, GoldJoin] => [
         exhibit,
-        { gold: j.gold, answer: j.answer ?? null },
+        { gold: j.gold, answer: j.answer ?? null, leftOut: false },
       ]),
     ),
+    leftOut: r.absentUnder(...rel).map((f) => f.name),
     overview: r.text(...rel, FILES.overview) !== null,
   }
 }
@@ -476,13 +500,14 @@ function describedOf(
   lensed: readonly string[],
   ran: boolean,
 ): { exhibits: ExhibitFile[]; files: TakeFile[] } {
-  const listed = ordered(filesIn(path.join(r.dir, ...rel, FILES.exhibits)), lensed)
+  const absent = r.absentUnder(...rel, FILES.exhibits)
+  const listed = ordered([...filesIn(path.join(r.dir, ...rel, FILES.exhibits)), ...absent], lensed)
   const method = readMethod(
     path.join(r.dir, ...rel),
     pipeline,
     r.read(filesFile, [...rel, FILES.files]) ?? {},
     listed.map((e) => e.name),
-    ran,
+    { ran, absent: r.absentUnder(...rel) },
   )
   for (const p of method.problems) {
     r.say(p.level, r.where(...rel, FILES.files), `${p.key}: ${p.message}`)
@@ -493,6 +518,7 @@ function describedOf(
       name: e.name,
       size: e.size,
       format: e.format,
+      leftOut: absent.includes(e),
       step: steps.includes(e.name) ? steps.indexOf(e.name) + 1 : null,
       note: method.exhibits[e.name]?.note ?? null,
       columns: method.exhibits[e.name]?.columns ?? {},
@@ -679,7 +705,13 @@ function staleOf(
         ? pathIn(path.join(r.dir, take.stage, take.id, FILES.inputs), source.file)
         : pathIn(r.dir, `${source.take}/${FILES.exhibits}/${source.exhibit}`)
     if (full === null || !fs.existsSync(full)) {
-      if (source.kind === 'local' || fs.existsSync(path.join(r.dir, source.take))) {
+      const at =
+        source.kind === 'local'
+          ? `${take.path}/${FILES.inputs}/${source.file}`
+          : `${source.take}/${FILES.exhibits}/${source.exhibit}`
+      if (r.absent.some((f) => f.name === at)) {
+        r.say('note', where, `inputs.${input.name}: ${leftOutSays(input.written)}`)
+      } else if (source.kind === 'local' || fs.existsSync(path.join(r.dir, source.take))) {
         r.say('warning', where, `inputs.${input.name}: there is no ${input.written}`)
       }
       continue
@@ -806,8 +838,8 @@ function checkFrom(r: Reader, stages: readonly StageView[]): StageView[] {
   }))
 }
 
-/** Every join names a take that files a gold set. */
-function checkJoins(r: Reader, stages: readonly StageView[]): void {
+/** Every join names a take that files a gold set, and says when that set was left out. */
+function checkJoins(r: Reader, stages: readonly StageView[]): StageView[] {
   const takes = stages.flatMap((p) => p.takes)
   for (const take of takes) {
     for (const [exhibit, join] of Object.entries(take.joins)) {
@@ -823,6 +855,22 @@ function checkJoins(r: Reader, stages: readonly StageView[]): void {
       }
     }
   }
+  const isLeftOut = (join: GoldJoin): boolean => {
+    const gold = takes.find((t) => t.path === join.gold)
+    return gold?.exhibits.some((e) => e.leftOut && e.name === gold.gold?.files) ?? false
+  }
+  return stages.map((p) => ({
+    ...p,
+    takes: p.takes.map((t) => ({
+      ...t,
+      joins: Object.fromEntries(
+        Object.entries(t.joins).map(([exhibit, join]) => [
+          exhibit,
+          { ...join, leftOut: isLeftOut(join) },
+        ]),
+      ),
+    })),
+  }))
 }
 
 /**

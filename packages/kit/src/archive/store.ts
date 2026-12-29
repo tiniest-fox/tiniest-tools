@@ -3,8 +3,8 @@
 // What any place has to do for the archive, and the R2 bucket's way of doing it. A place
 // takes a record whole, because git stores one at a stroke and a bucket cannot.
 
-import type { PrivateStore } from '@tiniestfox/kit/publish/private-store'
-import type { Built } from './build.ts'
+import { type PrivateStore, StoreError } from '../publish/private-store.ts'
+import type { Built } from './record.ts'
 
 /** Records by address. An address ends in a slash, and a part is a path inside the record. */
 export type RecordStore = {
@@ -12,7 +12,7 @@ export type RecordStore = {
   prepare: () => Promise<void>
   /**
    * Address and part, joined, of what is stored under a prefix. A record's manifest and
-   * source are always among them when they are there; whether the rest is depends on the place.
+   * core part are always among them when they are there; whether the rest is depends on the place.
    */
   list: (prefix: string) => Promise<string[]>
   /** A part's bytes, or null when it is not there. */
@@ -37,17 +37,26 @@ export class TakenError extends Error {
  * Records in a bucket, an object to each part.
  *
  * The manifest goes last. Nothing lists a record without one, so an upload that stops partway
- * leaves objects nobody is shown rather than a record with a hole in it.
+ * leaves objects nobody is shown rather than a record with a hole in it. `refusal` is why
+ * nothing may be sent there yet, or null; reading asks nobody.
  */
-export const bucketStore = (store: PrivateStore): RecordStore => ({
-  prepare: store.prepare,
-  list: store.list,
-  get: (at, part) => store.get(`${at}${part}`),
-  async add(at, { parts, manifest }) {
-    await eachOf(parts, (part) => store.put(`${at}${part.at}`, part.body, part.type))
-    await store.put(`${at}${manifest.at}`, manifest.body, manifest.type)
-  },
-})
+export function bucketStore(store: PrivateStore, refusal: string | null): RecordStore {
+  const prepare = async (): Promise<void> => {
+    // Before the bucket is asked for anything, since asking can create it.
+    if (refusal !== null) throw new StoreError('refused', refusal)
+    await store.prepare()
+  }
+  return {
+    prepare,
+    list: store.list,
+    get: (at, part) => store.get(`${at}${part}`),
+    async add(at, { parts, manifest }) {
+      await prepare()
+      await eachOf(parts, (part) => store.put(`${at}${part.at}`, part.body, part.type))
+      await store.put(`${at}${manifest.at}`, manifest.body, manifest.type)
+    },
+  }
+}
 
 /** How many requests run at once: enough that a list is quick, few enough to be polite. */
 const AT_ONCE = 8

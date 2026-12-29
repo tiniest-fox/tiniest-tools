@@ -5,7 +5,16 @@ import { useEffect, useState } from 'react'
 import type { Counts, ExhibitFile, Lens, TakeView } from '../experiment/model.ts'
 import { getCounts } from './api.ts'
 import { byStep, entryOf, sizeOf } from './lookups.ts'
-import { DataGrid, n, NoteBar, RowStack, type GoldSource, type OpenedRow } from './parts.tsx'
+import {
+  DataGrid,
+  GoldLeftOut,
+  LeftOut,
+  n,
+  NoteBar,
+  RowStack,
+  type GoldSource,
+  type OpenedRow,
+} from './parts.tsx'
 import type { ExhibitAt } from './route.ts'
 
 /*
@@ -25,13 +34,18 @@ export interface ExhibitRow {
 
 /** Where an exhibit's gold labels come from: its own, when it is the gold set, or the join's. */
 export function goldOf(take: TakeView, exhibit: string): GoldSource | null {
-  if (take.gold?.files === exhibit) return { from: take.path, answer: null }
+  if (take.gold?.files === exhibit) return { from: take.path, answer: null, leftOut: false }
   const join = entryOf(take.joins, exhibit)
-  return join === undefined ? null : { from: join.gold, answer: join.answer }
+  return join === undefined ? null : { from: join.gold, answer: join.answer, leftOut: join.leftOut }
 }
 
-/** What the tab opens on: the exhibit with gold, else one with a lens, else the last. */
-function firstOf(take: TakeView, tables: readonly ExhibitFile[]): ExhibitFile | undefined {
+/**
+ * What the tab opens on: the exhibit with gold, else one with a lens, else the last; one that
+ * was left out of this copy only when every one was.
+ */
+function firstOf(take: TakeView, all: readonly ExhibitFile[]): ExhibitFile | undefined {
+  const here = all.filter((e) => !e.leftOut)
+  const tables = here.length === 0 ? all : here
   return (
     tables.find((e) => goldOf(take, e.name) !== null) ??
     tables.find((e) => (entryOf(take.lenses, e.name) ?? []).length > 0) ??
@@ -94,7 +108,14 @@ function NoTable({ take, others }: { take: TakeView; others: readonly ExhibitFil
         ? 'This take has not run, so it has filed nothing yet.'
         : 'This take filed no table. What it found is in its verdict, its notes and its log.'}
       {others.length > 0 ? (
-        <span>Other files: {others.map((e) => `${e.name} (${sizeOf(e.size)})`).join(' · ')}</span>
+        <span>
+          Other files:{' '}
+          {others
+            .map(
+              (e) => `${e.name} (${e.leftOut ? 'left out of this record, ' : ''}${sizeOf(e.size)})`,
+            )
+            .join(' · ')}
+        </span>
       ) : null}
     </div>
   )
@@ -123,6 +144,7 @@ export function ExhibitsTab({
   const lens = lenses.find((l) => l.id === lensId) ?? null
   const counted = counts === null ? undefined : entryOf(counts, exhibit.name)
   const all: ChipItem = { id: '', label: 'All rows' }
+  const gold = goldOf(take, exhibit.name)
   return (
     <div className="sr-tabcol">
       <TabStrip
@@ -150,7 +172,8 @@ export function ExhibitsTab({
         end={
           others.length === 0 ? undefined : (
             <span className="sr-muted sr-small" title="Files that are not tables">
-              also filed: {others.map((e) => e.name).join(', ')}
+              also filed:{' '}
+              {others.map((e) => (e.leftOut ? `${e.name} (left out)` : e.name)).join(', ')}
             </span>
           )
         }
@@ -159,16 +182,23 @@ export function ExhibitsTab({
       <div className="sr-sheetbody">
         <div className="sr-tabcol">
           {exhibit.note === null ? null : <NoteBar note={exhibit.note} />}
-          <DataGrid
-            key={`${take.path}/${exhibit.name}/${lens?.id ?? ''}`}
-            take={take.path}
-            source={{ exhibit: exhibit.name }}
-            lens={lens}
-            describe={exhibit.columns}
-            gold={goldOf(take, exhibit.name)}
-            opened={opened?.exhibit === exhibit.name ? opened.row.line : null}
-            onOpen={(row) => onOpen(row === null ? null : { exhibit: exhibit.name, row })}
-          />
+          {exhibit.leftOut ? (
+            <LeftOut name={exhibit.name} size={exhibit.size} />
+          ) : (
+            <>
+              <GoldLeftOut gold={gold} />
+              <DataGrid
+                key={`${take.path}/${exhibit.name}/${lens?.id ?? ''}`}
+                take={take.path}
+                source={{ exhibit: exhibit.name }}
+                lens={lens}
+                describe={exhibit.columns}
+                gold={gold}
+                opened={opened?.exhibit === exhibit.name ? opened.row.line : null}
+                onOpen={(row) => onOpen(row === null ? null : { exhibit: exhibit.name, row })}
+              />
+            </>
+          )}
         </div>
         {opened?.exhibit === exhibit.name ? (
           <OpenedRowSide take={take} opened={opened} onClose={() => onOpen(null)} />

@@ -80,6 +80,7 @@ describe('files.yaml', () => {
       size: CODE.length,
       format: null,
       text: true,
+      leftOut: false,
       note: 'Reads every story, then writes them.',
       readBy: [],
       ranges: [

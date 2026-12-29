@@ -7,29 +7,31 @@
 // Everything is written straight to git's object store: the branch, the index and the
 // working files are never involved.
 
-import { StoreError } from '@tiniestfox/kit/publish/private-store'
-import type { Built } from './build.ts'
-import { MANIFEST, SOURCE } from './record.ts'
-import { gist, localGit, remoteFailure, runGit, unasking } from './runGit.ts'
+import { StoreError } from '../publish/private-store.ts'
+import { type ArchivingTool, type Built, MANIFEST } from './record.ts'
+import { gist, localGit, remoteFailure, runGit, unasking } from './run-git.ts'
 import { eachOf, type RecordStore, TakenError } from './store.ts'
 
 // ## Names
 //
-// On a remote, `refs/atelier/records/<address>` and `refs/atelier/manifests/<address>`. In a
-// clone, its own records are the same two under `refs/atelier/local/`, and a remote's are
-// `refs/atelier/fetched/<commit>`. So neither is ever taken for the other, and a copy named
-// by its commit cannot be out of date.
+// On a remote, `refs/<tool>/records/<address>` and `refs/<tool>/manifests/<address>`. In a
+// clone, its own records are the same two under `refs/<tool>/local/`, and a remote's are
+// `refs/<tool>/fetched/<commit>`. So neither is ever taken for the other, and a copy named by
+// its commit cannot be out of date. These names are as permanent as the records on them.
 
-const SHARED = 'refs/atelier/'
-const LOCAL = 'refs/atelier/local/'
-const FETCHED = 'refs/atelier/fetched/'
+/** What a tool's refs on a remote start with. */
+const sharedRoot = ({ name }: ArchivingTool): string => `refs/${name}/`
+/** What a clone's own records start with. */
+const localRoot = ({ name }: ArchivingTool): string => `refs/${name}/local/`
+/** What a clone's copies of a remote's records start with. */
+const fetchedRoot = ({ name }: ArchivingTool): string => `refs/${name}/fetched/`
 
 /** The two refs of a record: all of it, and its manifest alone. */
 const KINDS = ['records', 'manifests'] as const
 /** Which of the two a ref is. */
 type Kind = (typeof KINDS)[number]
 
-/** An address as part of a ref's name. A study's name can hold what git forbids there. */
+/** An address as part of a ref's name. A record's name can hold what git forbids there. */
 const encoded = (at: string): string =>
   at
     .split('/')
@@ -42,7 +44,7 @@ const encoded = (at: string): string =>
     )
     .join('/')
 
-/** The address in a ref's name, or the name itself when atelier did not write it. */
+/** The address in a ref's name, or the name itself when nothing here wrote it. */
 function decoded(name: string): string {
   try {
     return decodeURIComponent(name)
@@ -86,7 +88,7 @@ type Side = {
 }
 
 /** Records on one side's refs. */
-function refStore(cwd: string, side: Side): RecordStore {
+function refStore(cwd: string, tool: ArchivingTool, side: Side): RecordStore {
   const seen = new Map<string, Pair>()
 
   const look = async (prefix: string): Promise<[string, Pair][]> => {
@@ -113,8 +115,8 @@ function refStore(cwd: string, side: Side): RecordStore {
       await side.bring(found.flatMap(([, { manifests }]) => manifests ?? []))
       const keys = found.flatMap(([at, { records, manifests }]) => {
         const manifest = manifests === undefined ? [] : [`${at}${MANIFEST}`]
-        // The ref was created with everything on it, so its source stands for the rest.
-        return records === undefined ? manifest : manifest.concat(`${at}${SOURCE}`)
+        // The ref was created with everything on it, so one part stands for the rest.
+        return records === undefined ? manifest : manifest.concat(`${at}${tool.core}`)
       })
       return keys.toSorted()
     },
@@ -127,14 +129,14 @@ function refStore(cwd: string, side: Side): RecordStore {
       await side.bring([ref])
       const said = await runGit(cwd, ['cat-file', 'blob', `${ref.commit}:${part}`])
       if (said.ok) return said.out
-      // A ref with no manifest on it is not atelier's. Empty, it is reported as unreadable
+      // A ref with no manifest on it is not the tool's. Empty, it is reported as unreadable
       // beside the others; null would say it had been removed.
       return part === MANIFEST ? Buffer.alloc(0) : null
     },
 
     async add(at, built) {
       await side.prepare()
-      const commits = await commitsOf(cwd, at, built)
+      const commits = await commitsOf(cwd, tool, at, built)
       const name = encoded(at.replace(/\/$/, ''))
       await side.create(
         KINDS.map((kind) => ({ name: `${side.root}${kind}/${name}`, commit: commits[kind] })),
@@ -149,11 +151,12 @@ function refStore(cwd: string, side: Side): RecordStore {
 /**
  * A record's two commits: all of it, and its manifest.
  *
- * Signed as atelier, at the time the record says. The same record is then the same commit
+ * Signed as the tool, at the time the record says. The same record is then the same commit
  * whoever copies it, and nobody's email goes to a remote; who archived it is in the manifest.
  */
 async function commitsOf(
   cwd: string,
+  tool: ArchivingTool,
   at: string,
   { record, parts, manifest }: Built,
 ): Promise<Record<Kind, string>> {
@@ -161,7 +164,7 @@ async function commitsOf(
   await eachOf([...parts, manifest], async (part) => {
     files.set(part.at, idIn(await localGit(cwd, ['hash-object', '-w', '--stdin'], part.body)))
   })
-  const who = { NAME: 'atelier', EMAIL: 'atelier@localhost' }
+  const who = { NAME: tool.name, EMAIL: `${tool.name}@localhost` }
   const when = `@${Math.floor(Date.parse(record.archived) / 1000)} +0000`
   const env = {
     GIT_AUTHOR_NAME: who.NAME,
@@ -173,7 +176,7 @@ async function commitsOf(
   }
   const commit = async (held: Map<string, string>): Promise<string> => {
     const tree = await treeOf(cwd, held)
-    const input = `atelier: ${at.replace(/\/$/, '')}\n`
+    const input = `${tool.name}: ${at.replace(/\/$/, '')}\n`
     const said = await runGit(cwd, ['commit-tree', '--no-gpg-sign', tree], { input, env })
     if (!said.ok) throw new StoreError('refused', `git commit-tree failed — ${gist(said.err)}`)
     return idIn(said.out)
@@ -210,9 +213,9 @@ const refsHere = async (cwd: string, under: string[]): Promise<Ref[]> =>
   refsIn(await localGit(cwd, ['for-each-ref', '--format=%(objectname) %(refname)', ...under]))
 
 /** Records kept in this clone and sent nowhere. Its worktrees share them. */
-export const localStore = (cwd: string): RecordStore =>
-  refStore(cwd, {
-    root: LOCAL,
+export const localStore = (cwd: string, tool: ArchivingTool): RecordStore =>
+  refStore(cwd, tool, {
+    root: localRoot(tool),
     prepare: () => Promise.resolve(),
     look: (under) => refsHere(cwd, under),
     bring: () => Promise.resolve(),
@@ -245,7 +248,12 @@ const ASKING = 60_000
 const MOVING = 600_000
 
 /** Records on a remote's refs. `refusal` is why nothing may be pushed there yet, or null. */
-export function remoteStore(cwd: string, remote: Remote, refusal: string | null): RecordStore {
+export function remoteStore(
+  cwd: string,
+  remote: Remote,
+  refusal: string | null,
+  tool: ArchivingTool,
+): RecordStore {
   const env = unasking(cwd)
   const { repository } = remote
 
@@ -254,7 +262,7 @@ export function remoteStore(cwd: string, remote: Remote, refusal: string | null)
       env,
       patience: ASKING,
     })
-    if (!said.ok) throw remoteFailure(said, repository)
+    if (!said.ok) throw remoteFailure(said, repository, tool.name)
     return refsIn(said.out)
   }
 
@@ -262,11 +270,11 @@ export function remoteStore(cwd: string, remote: Remote, refusal: string | null)
   const check = async (): Promise<void> => {
     if (refusal !== null) throw new StoreError('refused', refusal)
     // Matches nothing: the answer wanted is whether it answers.
-    await ask([`${SHARED}none`])
+    await ask([`${sharedRoot(tool)}none`])
   }
 
-  return refStore(cwd, {
-    root: SHARED,
+  return refStore(cwd, tool, {
+    root: sharedRoot(tool),
     prepare: () => (ready ??= check()),
 
     async look(under) {
@@ -275,7 +283,7 @@ export function remoteStore(cwd: string, remote: Remote, refusal: string | null)
       return found.filter(({ name }) => under.some((at) => `${name}/`.startsWith(`${at}/`)))
     },
 
-    bring: bringer(cwd, remote, env),
+    bring: bringer(cwd, remote, env, tool),
 
     async create(refs) {
       // The hook `--no-verify` skips is there to test code, and there is none in this.
@@ -294,7 +302,7 @@ export function remoteStore(cwd: string, remote: Remote, refusal: string | null)
       const reasons = [...answer.matchAll(/\[remote rejected\] \((.+)\)/g)].map(([, why]) => why)
       const why = reasons.find((one) => one !== undefined && !/atomic/.test(one)) ?? reasons[0]
       throw why === undefined
-        ? remoteFailure(said, repository)
+        ? remoteFailure(said, repository, tool.name)
         : new StoreError('refused', `${repository} refused the record — ${why}`)
     },
   })
@@ -304,18 +312,20 @@ export function remoteStore(cwd: string, remote: Remote, refusal: string | null)
  * Fetches commits a remote has into this clone, each one once.
  *
  * Asked for together where they are needed together, and shared between callers, since a
- * gallery asks for every picture of a record at the same moment.
+ * page asks for every picture of a record at the same moment.
  */
 function bringer(
   cwd: string,
   remote: Remote,
   env: Record<string, string>,
+  tool: ArchivingTool,
 ): (refs: Ref[]) => Promise<void> {
+  const fetched = fetchedRoot(tool)
   const coming = new Map<string, Promise<void>>()
 
   const missing = async (refs: Ref[]): Promise<Ref[]> => {
-    const here = new Map((await refsHere(cwd, [FETCHED])).map((ref) => [ref.name, ref.commit]))
-    return refs.filter(({ commit }) => here.get(`${FETCHED}${commit}`) !== commit)
+    const here = new Map((await refsHere(cwd, [fetched])).map((ref) => [ref.name, ref.commit]))
+    return refs.filter(({ commit }) => here.get(`${fetched}${commit}`) !== commit)
   }
 
   const fetchAll = async (refs: Ref[]): Promise<void> => {
@@ -325,16 +335,16 @@ function bringer(
     const quiet = '-c gc.auto=0 -c maintenance.auto=false fetch --quiet --stdin'
     const only = '--no-tags --no-prune --no-write-fetch-head --no-recurse-submodules'
     const said = await runGit(cwd, [...quiet.split(' '), ...only.split(' '), '--', remote.fetch], {
-      input: wanted.map(({ name, commit }) => `${name}:${FETCHED}${commit}\n`).join(''),
+      input: wanted.map(({ name, commit }) => `${name}:${fetched}${commit}\n`).join(''),
       env,
       patience: MOVING,
     })
-    // Asked again rather than believed: another gallery may have fetched the same ones first,
+    // Asked again rather than believed: another process may have fetched the same ones first,
     // which git reports as a failure, and a ref replaced since the listing as a success.
     if ((await missing(wanted)).length === 0) return
     throw said.ok
       ? new StoreError('refused', `${remote.repository} changed while it was being read`)
-      : remoteFailure(said, remote.repository)
+      : remoteFailure(said, remote.repository, tool.name)
   }
 
   return async (refs) => {

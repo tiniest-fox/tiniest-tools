@@ -31,7 +31,7 @@ const HOSTED = new Set(['github.com', 'gitlab.com', 'bitbucket.org'])
  * It holds no password, so it can be printed and committed. A folder on this machine is its
  * whole path; `cwd` is what a relative one is relative to. Wherever two spellings could be two
  * repositories they get two names, case included: the worst of that is being asked twice, and
- * the worst of the other is studies sent where nobody agreed to.
+ * the worst of the other is records sent where nobody agreed to.
  */
 export function repositoryAt(url: string, cwd: string): string {
   const [, scheme = '', user = '', host = '', port, at = ''] = URL_FORM.exec(url) ?? []
@@ -90,7 +90,7 @@ export function addressProblem(url: string): string | null {
   }
   if (/^[^/]*:[^/]*@/.test(url)) return secret
   if (path.isAbsolute(url) || (SHORT_FORM.test(url) && !/^-|::/.test(url))) return null
-  return 'must be a git URL, such as "git@github.com:acme/designs.git" — a remote’s nickname means nothing in another clone'
+  return 'must be a git URL, such as "git@github.com:acme/shop.git" — a remote’s nickname means nothing in another clone'
 }
 
 /** Text with the login taken out of any address in it, for whatever git printed. */

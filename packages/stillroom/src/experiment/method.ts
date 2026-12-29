@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { formatOf, isText, pathIn } from '../exhibit/files.ts'
+import { formatOf, isText, pathIn, type Listed } from '../exhibit/files.ts'
 import { FILES, TAKE_OWN, type FilesEntry, type RangeEntry } from './format.ts'
 import { rangeHash } from './hash.ts'
 import type { Range, TakeFile } from './model.ts'
@@ -77,12 +77,20 @@ function ownFiles(takeDir: string): Own[] {
           size: fs.statSync(full).size,
           format: formatOf(name),
           text: isText(full),
+          leftOut: false,
         })
       }
     }
   }
   if (fs.existsSync(takeDir)) walk('')
   return out
+}
+
+/** A file of the take's own that is not here to read, as Method lists it. */
+function absentFile({ name, size, format }: Listed): Own[] {
+  if (NOT_OWN.has(name.split('/')[0] ?? '')) return []
+  const kind = name.startsWith(`${FILES.inputs}/`) ? 'input' : 'code'
+  return [{ path: name, kind, size, format, text: false, leftOut: true }]
 }
 
 /**
@@ -314,6 +322,7 @@ class Describer {
       say('error', `ranges: only the take's code and inputs have ranges drawn`)
       return []
     }
+    if (drawn.leftOut) return []
     if (!drawn.text) {
       say('error', `ranges: ${file} is not text`)
       return []
@@ -325,16 +334,17 @@ class Describer {
 /**
  * The take's files with what `files.yaml` says about each, the notes and column sentences on
  * its exhibits, and every problem with `files.yaml`. `entries` is `files.yaml` as parsed, or
- * empty when there is none.
+ * empty when there is none. `ran` is whether the take has run, and `absent` what the record this
+ * copy came from went without, by path in the take.
  */
 export function readMethod(
   takeDir: string,
   pipeline: Pipeline | null,
   entries: Readonly<Record<string, FilesEntry>>,
   exhibits: readonly string[],
-  ran: boolean,
+  { ran, absent }: { ran: boolean; absent: readonly Listed[] },
 ): Method {
-  const own = ownFiles(takeDir)
+  const own = [...ownFiles(takeDir), ...absent.flatMap(absentFile)]
   const perStep = pipeline === null ? [] : stepFiles(pipeline)
   const steps = pipeline?.steps ?? []
   const callLogs = new Set(steps.flatMap((s) => (s.kind === 'call' ? [exhibitOf(s.writes)] : [])))
@@ -366,6 +376,7 @@ export function readMethod(
       size: f.size,
       format: f.format,
       text: f.text,
+      leftOut: f.leftOut,
       note: words?.note ?? null,
       readBy: by.filter((p) => place(p) !== -1).toSorted((a, b) => place(a) - place(b)),
       ranges: words?.ranges ?? [],

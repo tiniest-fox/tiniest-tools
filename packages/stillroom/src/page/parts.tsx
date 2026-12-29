@@ -1,4 +1,5 @@
 import { messageOf } from '@tiniestfox/kit/errors'
+import { Icon } from '@tiniestfox/kit/ui/icons'
 import { Field, Pill, Tag } from '@tiniestfox/kit/ui/marks'
 import { useTooltip, type TipContent } from '@tiniestfox/kit/ui/tooltip'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -20,7 +21,7 @@ import {
 } from '../experiment/model.ts'
 import { getProfiles, getRows, getSnippet, type Source } from './api.ts'
 import { jsonLines } from './json.ts'
-import { entriesByKey, entryOf } from './lookups.ts'
+import { entriesByKey, entryOf, sizeOf } from './lookups.ts'
 import { Prose } from './marks.tsx'
 
 /*
@@ -304,6 +305,35 @@ export interface GoldSource {
   readonly from: string
   /** The column the labels are checked against; `null` for the gold set's own table. */
   readonly answer: string | null
+  /** The labels were left out of the record this copy came from, so no gold is drawn. */
+  readonly leftOut: boolean
+}
+
+/** Stands where a file would be drawn, when the record this copy came from went without it. */
+export function LeftOut({ name, size }: { name: string; size: number }) {
+  return (
+    <p className="sr-leftout">
+      <Icon name="archive" size={13} />
+      <span>
+        <b className="sr-mono">{name}</b> was left out of this record when it was archived (
+        {sizeOf(size)}). Nothing is broken: only whoever archived it has the file.
+      </span>
+    </p>
+  )
+}
+
+/** Over a joined table whose labels were left out: why it has no gold column. */
+export function GoldLeftOut({ gold }: { gold: GoldSource | null }) {
+  if (gold === null || !gold.leftOut) return null
+  return (
+    <p className="sr-leftout">
+      <Icon name="archive" size={13} />
+      <span>
+        The gold set in <b className="sr-mono">{gold.from}</b> was left out of this record, so no
+        row is marked against it.
+      </span>
+    </p>
+  )
 }
 
 /** A row the person opened: its values under their columns, and its gold label. */
@@ -1048,10 +1078,11 @@ function Margin({ s, no, experiment }: { s: Segment; no: number; experiment: str
  * script's lines the same way, which are drawn on a run that has no blocks.
  */
 export function LogSegment({ s, no, experiment }: { s: Segment; no: number; experiment: string }) {
-  const call = s.kind === 'call' || s.calls !== null
+  const call = s.kind === 'call' || s.calls !== null || s.leftOut
   const lines = s.lines.filter((l) => l.kind !== 'blank')
   let body: ReactNode
-  if (call) body = s.calls === null ? null : <CallBlocks c={s.calls} recorded={s.recorded} />
+  if (s.leftOut) body = <p className="sr-lognone">The call log was left out of this record.</p>
+  else if (call) body = s.calls === null ? null : <CallBlocks c={s.calls} recorded={s.recorded} />
   else if (lines.length === 0) {
     body = (
       <div className="sr-lognone">

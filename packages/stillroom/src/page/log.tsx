@@ -126,7 +126,12 @@ function Segments({ experiment, take, run }: { experiment: string; take: TakeVie
       {cut.length === 0 ? null : (
         <div className="sr-filenote sr-muted">Not shown: {cut.join(' and ')}.</div>
       )}
-      {log.segments.length === 0 ? (
+      {log.leftOut.length === 0 ? null : (
+        <div className="sr-filenote sr-muted">
+          Left out of this record when it was archived: {log.leftOut.join(' and ')}.
+        </div>
+      )}
+      {log.segments.length === 0 && log.leftOut.length === 0 ? (
         <div className="sr-filenote sr-muted">This run wrote nothing.</div>
       ) : null}
       {log.segments.map((s) => {

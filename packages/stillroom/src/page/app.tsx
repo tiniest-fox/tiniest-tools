@@ -1,13 +1,14 @@
 import { messageOf } from '@tiniestfox/kit/errors'
 import { termsOf } from '@tiniestfox/kit/glossary'
 import { useEffect, useMemo, useState } from 'react'
-import type { ExperimentPage, ExperimentView } from '../experiment/model.ts'
+import type { ExperimentPage } from '../experiment/model.ts'
 import { getExperiment } from './api.ts'
 import { Bench } from './bench.tsx'
 import { Board } from './board.tsx'
 import { Glossary } from './glossary.tsx'
 import { Header } from './header.tsx'
 import { Fences, MarkContext, type Marking } from './marks.tsx'
+import { PastBar } from './past.tsx'
 import { hrefOf, parseRoute, type Route } from './route.ts'
 import { benchOf } from './stages.ts'
 
@@ -33,7 +34,7 @@ function Screens({
   go,
   indexed,
 }: {
-  x: ExperimentView
+  x: ExperimentPage
   route: Route
   go: (r: Route) => void
   indexed: boolean
@@ -54,8 +55,16 @@ function Screens({
   const open = (path: string): void => go({ screen: 'bench', take: path, stage: null })
   return (
     <MarkContext value={m}>
-      <div className="sr" data-screen={route.screen}>
-        <Header x={x} route={route} bench={bench} go={go} indexed={indexed} />
+      <div className="sr" data-screen={route.screen} data-past={x.past === null ? undefined : ''}>
+        {x.past === null ? null : <PastBar past={x.past} />}
+        <Header
+          x={x}
+          route={route}
+          bench={bench}
+          go={go}
+          indexed={indexed}
+          past={x.past !== null}
+        />
         {route.screen === 'glossary' ? (
           <Glossary
             x={x}

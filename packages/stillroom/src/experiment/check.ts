@@ -36,7 +36,7 @@ export function checkExperiment(dir: string, name: string): Loaded {
     for (const [exhibit, lenses] of Object.entries(take.lenses)) {
       const file = take.exhibits.find((e) => e.name === exhibit)
       const full = pathIn(exhibitsDir, exhibit)
-      if (file === undefined || full === null) continue
+      if (file === undefined || full === null || file.leftOut) continue
       if (file.format === null) {
         more.push({
           level: 'warning',
@@ -70,7 +70,7 @@ function tableAt(
 ): { file: ExhibitFile; full: string } | null {
   const file = take.exhibits.find((e) => e.name === exhibit)
   const full = pathIn(path.join(dir, take.stage, take.id, FILES.exhibits), exhibit)
-  return file === undefined || full === null ? null : { file, full }
+  return file === undefined || full === null || file.leftOut ? null : { file, full }
 }
 
 /** A gold set missing its fixed columns, labelled twice or split oddly; a join missing its columns. */
@@ -195,7 +195,7 @@ function staleNotes(dir: string, name: string, take: TakeView): Diagnostic[] {
   if (!fs.existsSync(filed)) return []
   const written = fs.statSync(filed).mtimeMs
   return take.files.flatMap((f): Diagnostic[] => {
-    if (f.note === null && f.ranges.length === 0) return []
+    if (f.leftOut || (f.note === null && f.ranges.length === 0)) return []
     const full = path.join(takeDir, f.path)
     if (fs.statSync(full).mtimeMs <= written) return []
     return [
@@ -215,7 +215,7 @@ function describedColumns(dir: string, name: string, take: TakeView): Diagnostic
   return take.exhibits.flatMap((file): Diagnostic[] => {
     const full = pathIn(exhibitsDir, file.name)
     const described = Object.keys(file.columns)
-    if (file.format === null || full === null || described.length === 0) return []
+    if (file.leftOut || file.format === null || full === null || described.length === 0) return []
     const columns = new Set(columnsOf(full, file.format))
     // stillroom's own sentences on a call log cover columns a log may not have, such as tokens.
     const theirs = described.filter((c) => !columns.has(c) && !(c in CALL_LOG_COLUMNS))

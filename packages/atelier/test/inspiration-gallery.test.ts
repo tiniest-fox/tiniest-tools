@@ -132,10 +132,17 @@ for (const how of ['dev', 'dev --built'] as const) {
     })
 
     after(async () => {
-      // The page first left open, whose stream would otherwise hold the server for good.
-      await goto(`?p=checkout/inspiration`)
-      await cell('one').waitFor()
-      await started?.server.close()
+      try {
+        // The page first left open, whose stream would otherwise hold the server for good.
+        await goto(`?p=checkout/inspiration`)
+        await cell('one').waitFor()
+        await started?.server.close()
+      } catch (err) {
+        // A server left open would keep this file running with nothing said.
+        await browser?.close()
+        await started?.server.close()
+        throw err
+      }
       await browser?.close()
     })
 
@@ -153,7 +160,17 @@ for (const how of ['dev', 'dev --built'] as const) {
       if (held === undefined) throw new Error('the gallery never opened')
       return held
     }
-    const goto = (query: string) => page().goto(`${started?.url ?? ''}/${query}`)
+    /** Opens an address, again when a reload the last change set off cancelled the first try. */
+    const goto = async (query: string): Promise<void> => {
+      const to = `${started?.url ?? ''}/${query}`
+      try {
+        await page().goto(to)
+      } catch (err) {
+        if (!(err instanceof Error) || !err.message.includes('net::ERR_ABORTED')) throw err
+        await page().waitForLoadState()
+        await page().goto(to)
+      }
+    }
     const cell = (name: string) => page().locator('.at-set article', { hasText: `Look at ${name}` })
     const steps = () => page().locator('.at-steprail__steps span')
     /** Leaves a mark on the page that a reload would take away. */
@@ -210,7 +227,7 @@ for (const how of ['dev', 'dev --built'] as const) {
       await page().getByRole('button', { name: 'Next reference' }).click()
       assert.equal(await steps().textContent(), '2 / 4')
       await page().keyboard.press('ArrowRight')
-      assert.equal(new URL(page().url()).searchParams.get('p'), `${ID}/inspiration/3`)
+      await page().waitForURL((url) => url.searchParams.get('p') === `${ID}/inspiration/3`)
       await page().keyboard.press('a')
       await page()
         .getByRole('button', { name: /Reference\s*Approved/ })
@@ -421,7 +438,8 @@ for (const how of ['dev', 'dev --built'] as const) {
       await goto('')
       await link.waitFor({ state: 'detached' })
       await kept.getByRole('button', { name: /^Throw away/ }).click()
-      fs.rmSync(solo, { recursive: true })
+      // The empty study is left: `dev` reloads for a folder going, more than once, which would
+      // take the next test's page back to this one.
     })
 
     it('takes a note on a reference that has no picture, at both widths', async () => {

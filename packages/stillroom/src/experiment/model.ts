@@ -64,6 +64,8 @@ export interface ExhibitFile {
   readonly name: string
   readonly size: number
   readonly format: Format | null
+  /** Not here, because the record this copy came from went without it; `size` is what it was. */
+  readonly leftOut: boolean
   /** The place from 1 of the pipeline step that writes it; `null` when no step does. */
   readonly step: number | null
   /** The agent's note on it, from `files.yaml`. */
@@ -99,6 +101,8 @@ export interface TakeFile {
   readonly format: Format | null
   /** Whether it reads as text; a file that does not is listed by name and size only. */
   readonly text: boolean
+  /** Not here, as an exhibit's `leftOut`; never `text`, since there is nothing to read. */
+  readonly leftOut: boolean
   /** The agent's note on it, markdown, from `files.yaml`. */
   readonly note: string | null
   /**
@@ -116,6 +120,8 @@ export interface GoldJoin {
   readonly gold: string
   /** The column holding this take's own answer, compared with the label. */
   readonly answer: string | null
+  /** The gold set's table was left out of the record this copy came from, so nothing joins. */
+  readonly leftOut: boolean
 }
 
 /**
@@ -223,6 +229,8 @@ export interface TakeView {
   } | null
   /** By exhibit name. */
   readonly joins: Readonly<Record<string, GoldJoin>>
+  /** Paths in the take, exhibits and logs included, that the record this copy came from went without. */
+  readonly leftOut: readonly string[]
   /** Whether it has an `overview.yaml`, which gives it an Overview tab, first. */
   readonly overview: boolean
 }
@@ -283,6 +291,56 @@ export interface ExperimentView {
 /** What the page is sent of the experiment: the view, and the colour of its prose's fences. */
 export interface ExperimentPage extends ExperimentView {
   readonly fences: FenceRuns
+  /** Set when this is a record opened from the archive; `null` for an experiment here. */
+  readonly past: PastCopy | null
+}
+
+/** Which record a past copy is, for the line over it. */
+export interface PastCopy {
+  /** `mite@2026-12-29T101500000Z`, as `stillroom restore` takes it. */
+  readonly ref: string
+  readonly archived: string
+  readonly by: string
+}
+
+/** How far a stage has got, as the index's strip draws it. */
+export const SEGMENT_TONES = ['kept', 'running', 'failed', 'takes', 'unrun'] as const
+export type SegmentTone = (typeof SEGMENT_TONES)[number]
+
+/** One stage of an archived experiment, as its manifest says it. */
+export interface RecordedStage {
+  readonly id: string
+  readonly title: string
+  readonly tone: SegmentTone
+  /** The stage being worked, at most one. */
+  readonly current: boolean
+}
+
+/** One record as the index lists it. */
+export interface StoredRecord extends PastCopy {
+  readonly name: string
+  readonly title: string
+  readonly stages: readonly RecordedStage[]
+  /** Its page, from the index's address. */
+  readonly href: string
+}
+
+/** How the archive stands; every state but `ready` is a line on the index. */
+export type ArchiveStanding = 'ready' | 'not-set-up' | 'offline' | 'logged-out' | 'refused'
+
+/** The archive as the index asks for it, apart from the experiments here. */
+export interface ArchiveView {
+  readonly state: ArchiveStanding
+  /** Reached through git rather than Cloudflare, which logs in another way. */
+  readonly onGit: boolean
+  /** What went wrong, or `null`. */
+  readonly why: string | null
+  /** Newest first. */
+  readonly records: readonly StoredRecord[]
+  /** How many more there are that could not be read. */
+  readonly unreadable: number
+  /** For each experiment here with records, whether one holds it as it is now. */
+  readonly kept: Readonly<Record<string, boolean>>
 }
 
 /** The fixed columns of a gold set's exhibit, beside the key column its `gold.yaml` names. */
@@ -436,8 +494,11 @@ export interface HighlightedFile {
 
 /** How one file differs from the same path in another take. */
 export interface FileChange {
-  /** `added`: only this take has it; `removed`: only the other does. */
-  readonly status: 'same' | 'changed' | 'added' | 'removed'
+  /**
+   * `added`: only this take has it; `removed`: only the other does. `left out`: one of the two
+   * was left out of the record this copy came from, so nothing can say.
+   */
+  readonly status: 'same' | 'changed' | 'added' | 'removed' | 'left out'
   /** Lines this take has that the other does not. */
   readonly added: number
   readonly removed: number
@@ -545,6 +606,8 @@ export interface Segment {
    * holds now; `null` otherwise.
    */
   readonly calls: CallSummary | null
+  /** That call log was left out of the record this copy came from, so no summary can be drawn. */
+  readonly leftOut: boolean
 }
 
 /** How many rows each table exhibit holds, and how many each of its lenses lets through. */
@@ -557,6 +620,8 @@ export interface RunLog {
   readonly segments: readonly Segment[]
   /** Bytes left off the start of each stream too large to send whole. */
   readonly cut: { readonly stderr: number | null; readonly stdout: number | null }
+  /** The streams left out of the record this copy came from. */
+  readonly leftOut: readonly string[]
 }
 
 /*
@@ -703,7 +768,11 @@ export interface TableCard {
   /** Rows the lens lets through, over every row. */
   readonly rows: number
   readonly describe: Readonly<Record<string, string>>
-  readonly gold: { readonly from: string; readonly answer: string | null } | null
+  readonly gold: {
+    readonly from: string
+    readonly answer: string | null
+    readonly leftOut: boolean
+  } | null
   /** The columns the card shows, the key column first; `null` shows the lens's or every column. */
   readonly columns: readonly string[] | null
 }

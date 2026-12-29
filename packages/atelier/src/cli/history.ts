@@ -6,6 +6,8 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { stampOf } from '@tiniestfox/kit/archive/record'
+import type { Listing, OpenStore, Shelf } from '@tiniestfox/kit/archive/shelf'
 import { parseArgs } from '@tiniestfox/kit/args'
 import {
   diagnostics,
@@ -25,17 +27,7 @@ import type {
   RecordedRound,
   StudyRecord,
 } from '../archive/record.ts'
-import { stampOf } from '../archive/record.ts'
-import {
-  findRecord,
-  listRecords,
-  openShelf,
-  readPart,
-  recordRef,
-  type Listing,
-  type OpenStore,
-  type Shelf,
-} from '../archive/shelf.ts'
+import { findRecord, listRecords, openShelf, readPart, recordRef } from '../archive/shelf.ts'
 import { requireAtelierDir } from '../lib/paths.ts'
 import { openInBrowser } from './open.ts'
 
@@ -76,7 +68,10 @@ const outcome = ({ settled, chosen, rounds }: StudyRecord): string => {
 }
 
 /** Every record, a row each, then any that could not be read. */
-function listed({ place, repository }: Shelf, { records, unreadable }: Listing): string[] {
+function listed(
+  { place, repository }: Shelf,
+  { records, unreadable }: Listing<StudyRecord>,
+): string[] {
   const lines = [
     heading(
       repository.owner === null ? repository.name : `${repository.owner}/${repository.name}`,

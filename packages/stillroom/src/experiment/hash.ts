@@ -30,9 +30,26 @@ export function hashFile(file: string): string {
   const key = `${stat.mtimeMs}\0${stat.size}`
   const kept = hashes.get(file)
   if (kept?.key === key) return kept.hash
-  const hash = createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+  const hash = hashOf(file)
   hashes.set(file, { key, hash })
   return hash
+}
+
+/** Read a piece at a time: Node refuses to hold a file past 2 GB, and a left-out one may be. */
+function hashOf(file: string): string {
+  const h = createHash('sha256')
+  const piece = Buffer.allocUnsafe(1 << 20)
+  const from = fs.openSync(file, 'r')
+  try {
+    let read = fs.readSync(from, piece)
+    while (read > 0) {
+      h.update(piece.subarray(0, read))
+      read = fs.readSync(from, piece)
+    }
+  } finally {
+    fs.closeSync(from)
+  }
+  return h.digest('hex')
 }
 
 /**

@@ -30,12 +30,14 @@ and the gallery's library read one listing, `listRecords`, so neither shows a re
 does not.
 
 **An archive is in one of three places** — refs in the clone, refs on a remote, an R2 bucket —
-and `src/archive/shelf.ts` chooses between them. Storing, listing and reading are the same to
-every command and to the gallery, so a difference between places belongs in its `RecordStore`
-(`src/archive/store.ts`), not in a branch where one is used. On git, the names of the refs are as
+and the kit's `archive/shelf` chooses between them. The kit holds everything about an archive
+that does not know what a study is; `src/archive/shelf.ts` tells it, and is what every command
+and the gallery go through. Storing, listing and reading are the same to all of them, so a
+difference between places belongs in its `RecordStore` (the kit's `archive/store`), not in a
+branch where one is used. On git, the names of the refs are as
 permanent as the records: a ref is only ever created, never moved or forced, and a clone's own
 records stay apart from fetched ones. What `--confirm` agrees to is the repository git would
-push to, so any new way to send a record goes through `remoteOf` (`src/archive/remote.ts`), and
+push to, so any new way to send a record goes through `remoteOf` (the kit's `archive/remote`), and
 two addresses that could be different repositories get different names.
 
 The vocabulary is settled and written down once, in `docs/terms.md` — **study → round

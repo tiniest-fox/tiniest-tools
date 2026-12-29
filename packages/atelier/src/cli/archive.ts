@@ -4,22 +4,24 @@
 // changed. `atelier pick` does the same through `archiveStudy`. Two flags act on the archive
 // as a whole instead: one agrees to a remote, and one brings records from another place.
 
+import { type Copied, copyRecords, interrupted } from '@tiniestfox/kit/archive/copy'
+import { addressProblem } from '@tiniestfox/kit/archive/git-address'
+import { isBucketName } from '@tiniestfox/kit/archive/place'
+import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
 import { asBoolean, asString, type Flags, parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
 import { git } from '@tiniestfox/kit/git'
 import { buildRecord, type Render } from '../archive/build.ts'
-import { type Copied, copyRecords, interrupted } from '../archive/copy.ts'
 import type { StudyRecord } from '../archive/record.ts'
-import { remoteOf } from '../archive/remote.ts'
-import { openPlace, openShelf, recordRef, storeRecord, type OpenStore } from '../archive/shelf.ts'
-import { addressProblem } from '../lib/gitAddress.ts'
 import {
-  type ArchiveConfig,
-  CONFIG,
-  isBucketName,
-  readUserConfig,
-  rememberConfirmed,
-} from '../lib/hostConfig.ts'
+  openPlace,
+  openShelf,
+  recordRef,
+  storeRecord,
+  remoteOf,
+  STUDIES,
+} from '../archive/shelf.ts'
+import { type ArchiveConfig, CONFIG, readUserConfig, rememberConfirmed } from '../lib/hostConfig.ts'
 import { DIR, discover, hostRoot, requireAtelierDir, resolveRef, type Study } from '../lib/paths.ts'
 import { renderStudy } from './render.ts'
 
@@ -116,7 +118,7 @@ async function copyFrom(dir: string, source: ArchiveConfig, { open }: Outside): 
   await to.store.prepare()
   let done: Copied
   try {
-    done = await copyRecords(from, to, say)
+    done = await copyRecords(from, to, STUDIES, say)
   } catch (err) {
     throw interrupted(err)
   }

@@ -2,6 +2,7 @@ import {
   statusOf,
   type ExperimentView,
   type Measure,
+  type SegmentTone,
   type StageView,
   type TakeView,
 } from '../experiment/model.ts'
@@ -247,13 +248,6 @@ export function benchOf(
   return first === undefined ? null : { stage: first, take: null }
 }
 
-/**
- * How the index draws a stage as one segment of its strip. Kept wins over everything newer,
- * because the strip says how far the experiment has got, not what is running in it; a run
- * still going comes before a failed one, because it may yet be what the stage keeps.
- */
-export type SegmentTone = 'kept' | 'running' | 'failed' | 'takes' | 'unrun'
-
 export interface Segment {
   readonly p: StageView
   readonly tone: SegmentTone
@@ -261,6 +255,11 @@ export interface Segment {
   readonly current: boolean
 }
 
+/**
+ * How the index draws a stage as one segment of its strip. Kept wins over everything newer,
+ * because the strip says how far the experiment has got, not what is running in it; a run
+ * still going comes before a failed one, because it may yet be what the stage keeps.
+ */
 function segmentTone(p: StageView): SegmentTone {
   if (p.kept !== null) return 'kept'
   if (p.takes.some((t) => t.runs.some((r) => r.finished === null))) return 'running'
