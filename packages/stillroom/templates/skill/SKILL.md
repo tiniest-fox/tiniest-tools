@@ -816,7 +816,11 @@ each place.
   Tell them what is sent is hard to take back, and give them the command to run. They are asked
   again when the experiment is renamed, the destination changes, or a left-out file is put back.
 - **When a record is too large, `archive` names the largest files.** Ask the person which to
-  leave out, then pass each with `--leave-out`; later records leave it out too. The words that
+  leave out, then pass each with `--leave-out`; later records leave it out too, and so is any
+  copy with the same bytes, whether `take` made it or you renamed the file. A copy you change by
+  hand before stillroom has seen it is a different file: leave it out as well. When `archive`
+  refuses because a file it needs holds the same, take the data out of that file; `--put-back`
+  lets the contents go, so ask the person first. The words that
   make the page, such as `take.yaml`, always go.
 - **An experiment keeps its name.** Two records of one name are one experiment at two times, so
   a different question gets a different name.

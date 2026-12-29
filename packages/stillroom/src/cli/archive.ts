@@ -20,6 +20,7 @@ import {
   type Found,
   leaveOut,
   putBack,
+  rememberLeftOut,
   tooMuch,
   totalOf,
 } from '../archive/contents.ts'
@@ -65,11 +66,18 @@ export async function archive(argv: string[], cwd: string, open?: OpenStore): Pr
   const subject = subjectOf(root, name)
   const { place, limit } = placeOf(root)
   const { dir } = subject
+  // Before anything can refuse, so what a left-out file holds is known even if it moves next.
+  rememberLeftOut(dir)
   if (back.length > 0) putBack(dir, back.map(inside(name)))
   if (out.length > 0) leaveOut(dir, out.map(inside(name)))
 
   // Before agreeing, since what is left out is part of what somebody agrees to.
   const contents = contentsOf(dir)
+  // A copy is left out by its own path from here on, so editing it does not send it.
+  rememberLeftOut(
+    dir,
+    contents.leftOut.map((one) => one.path),
+  )
   const much = tooMuch(dir, contents, { place, limit })
   if (much !== null) throw new Error(tooMuchSays(name, much))
 

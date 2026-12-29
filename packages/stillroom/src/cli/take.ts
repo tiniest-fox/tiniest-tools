@@ -1,8 +1,10 @@
 import { asString, parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
 import path from 'node:path'
+import { rememberLeftOut } from '../archive/contents.ts'
 import { parseAddress } from '../experiment/format.ts'
-import { rootOf } from '../experiment/place.ts'
+import { readArchiveState } from '../experiment/leftout.ts'
+import { experimentsDir, rootOf } from '../experiment/place.ts'
 import { scaffoldTake } from '../experiment/take.ts'
 
 export function take(argv: string[], cwd: string): void {
@@ -18,6 +20,15 @@ export function take(argv: string[], cwd: string): void {
   }
   const root = rootOf(cwd)
   const made = scaffoldTake(root, at, { from: asString(flags['from']) })
+  const home = path.join(experimentsDir(root), at.experiment)
+  const { leftOut } = readArchiveState(home)
+  // By path as well as by contents, since the agent's next move is to edit the copy.
+  rememberLeftOut(
+    home,
+    made.copied
+      .filter((file) => leftOut.some((one) => one.path === `${made.from ?? ''}/${file}`))
+      .map((file) => `${at.stage}/${at.take}/${file}`),
+  )
   const rel = path.relative(cwd, made.dir) || '.'
   console.log(
     `${rel}  created${made.from === null ? '' : ` from ${made.from}, ${made.copied.length} files copied`}`,

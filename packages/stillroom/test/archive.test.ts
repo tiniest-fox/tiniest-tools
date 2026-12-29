@@ -17,10 +17,13 @@ import { scratchDir } from '@tiniestfox/kit/scratch'
 import { archive } from '../src/cli/archive.ts'
 import { history } from '../src/cli/history.ts'
 import { restore } from '../src/cli/restore.ts'
+import { run as runCommand } from '../src/cli/run.ts'
+import { take } from '../src/cli/take.ts'
 import { ignoredConfig } from '../src/archive/config.ts'
 import { EXPERIMENTS } from '../src/archive/record.ts'
 import { listRecords, openShelf } from '../src/archive/shelf.ts'
 import { checkExperiment } from '../src/experiment/check.ts'
+import { readArchiveState } from '../src/experiment/leftout.ts'
 import { ensureIgnored } from '../src/experiment/place.ts'
 import { sizeOf } from '../src/page/lookups.ts'
 import { PAGE_DIST } from '../src/lib/paths.ts'
@@ -161,8 +164,8 @@ describe('an experiment in each place', () => {
     const root = checkout(origin, REFS, EXPERIMENT)
     await said(() => archive(['mite', '--confirm'], root))
     await said(() => archive(['mite'], root))
-    const take = path.join(experiment(root), 'label/take-1/take.yaml')
-    fs.writeFileSync(take, fs.readFileSync(take, 'utf8').replace('labelled 3', 'labelled all 3'))
+    const file = path.join(experiment(root), 'label/take-1/take.yaml')
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('labelled 3', 'labelled all 3'))
     await said(() => archive(['mite'], root))
     const [one, two] = refsOf(origin)
       .filter((ref) => /^refs\/stillroom\/records\/.*\/shop\/mite\//.test(ref))
@@ -308,6 +311,175 @@ describe('leaving this machine', () => {
     const root = checkout(bareRemote(), { in: 'local' }, EXPERIMENT)
     fs.symlinkSync('/etc/hostname', path.join(experiment(root), 'label/take-1/inputs/host.txt'))
     assert.match(await said(() => archive(['mite'], root)), /inputs\/host\.txt is a link/)
+  })
+})
+
+// ## What was left out, wherever it goes
+
+const CUSTOMERS = 'label/take-1/inputs/customers.csv'
+const ROWS = 'name,mail\nSECRETROW,x@y\n'
+
+describe('contents a person was told stay here', () => {
+  const places = [
+    ['a pushed ref', REFS],
+    ['a bucket', BUCKET],
+  ] as const
+  /** An experiment agreed to with its customers left out, and everything its destination holds. */
+  const agreedWithout = async (setting: object) => {
+    const { objects, open } = memory()
+    const origin = bareRemote()
+    const root = checkout(origin, setting, { ...EXPERIMENT, [`mite/${CUSTOMERS}`]: ROWS })
+    const run = (...args: string[]): Promise<string> =>
+      said(() => archive(['mite', ...args], root, open))
+    await run('--leave-out', CUSTOMERS)
+    await run('--confirm')
+    // Every object, reachable or not, unpacked.
+    const sent = (): string =>
+      setting === REFS
+        ? git(origin, 'cat-file', '--batch-all-objects', '--batch', '--unordered')
+        : [...objects].map(([key, body]) => `${key}\n${body.toString('utf8')}`).join('\n')
+    const move = (to: string): void =>
+      fs.renameSync(path.join(experiment(root), CUSTOMERS), path.join(experiment(root), to))
+    const newest = async () => (await listRecords(openShelf(root, { open }))).records.at(0)
+    return { root, open, run, sent, move, newest }
+  }
+  const copyForward = (root: string): Promise<string> =>
+    said(() => {
+      take(['mite/label/take-2'], root)
+      return Promise.resolve()
+    })
+  const COPY = 'label/take-2/inputs/customers.csv'
+  const MOVED = 'label/take-1/inputs/people.csv'
+
+  for (const [place, setting] of places) {
+    for (const archivedFirst of [false, true]) {
+      const when = archivedFirst ? 'after a first archive' : 'before any archive'
+      it(`stay when take copies the file, ${when}, going to ${place}`, async () => {
+        const { root, open, run, sent, newest } = await agreedWithout(setting)
+        if (archivedFirst) assert.match(await run(), /archived {2}mite@/)
+        await copyForward(root)
+        const told = await run()
+        assert.match(told, /archived {2}mite@/)
+        assert.match(told, /left out {2}label\/take-2\/inputs\/customers\.csv/)
+        assert.match(await run('--confirm'), /Agreed already/)
+        assert.match(await run('--confirm'), /stays here\s+· .*\s+· label\/take-2\/inputs/)
+        assert.deepEqual(
+          (await newest())?.leftOut.map((one) => one.path),
+          [CUSTOMERS, COPY],
+        )
+        assert.match(sent(), /labelled 3 stories/)
+        assert.doesNotMatch(sent(), /SECRETROW/)
+
+        fs.rmSync(experiment(root), { recursive: true })
+        assert.match(await said(() => restore(['mite'], root, open)), /archived {2}label\/take-2/)
+        const { view } = checkExperiment(experiment(root), 'mite')
+        const copy = view.stages.at(0)?.takes.find((one) => one.id === 'take-2')
+        assert.deepEqual(copy?.leftOut, ['inputs/customers.csv'])
+      })
+
+      it(`stay when the file is renamed, ${when}, going to ${place}`, async () => {
+        const { run, sent, move, newest } = await agreedWithout(setting)
+        if (archivedFirst) assert.match(await run(), /archived {2}mite@/)
+        move(MOVED)
+        assert.match(await run(), /left out {2}label\/take-1\/inputs\/people\.csv/)
+        assert.deepEqual(
+          (await newest())?.leftOut.map((one) => one.path),
+          [MOVED],
+        )
+        assert.match(sent(), /labelled 3 stories/)
+        assert.doesNotMatch(sent(), /SECRETROW/)
+      })
+    }
+
+    it(`go to ${place} only once put back and agreed to again`, async () => {
+      const { root, run, sent, move } = await agreedWithout(setting)
+      await copyForward(root)
+      move(MOVED)
+      assert.match(await run('--put-back', MOVED), /nobody has agreed/)
+      assert.match(await run(), /nobody has agreed/)
+      assert.doesNotMatch(sent(), /SECRETROW/)
+      await run('--confirm')
+      assert.doesNotMatch(await run(), /left out/)
+      assert.match(sent(), /SECRETROW/)
+    })
+
+    it(`are not sent to ${place} in a file that has to be there`, async () => {
+      const { root, run, sent } = await agreedWithout(setting)
+      fs.writeFileSync(path.join(experiment(root), 'label/take-1/seed.txt'), ROWS)
+      const refused = await run()
+      assert.match(
+        refused,
+        /label\/take-1\/seed\.txt, which cannot be left out: it is the take’s code/,
+      )
+      assert.doesNotMatch(refused, /archived {2}mite@/)
+      assert.doesNotMatch(sent(), /SECRETROW/)
+      assert.match(await run('--put-back', 'label/take-1/seed.txt'), /nobody has agreed/)
+    })
+  }
+
+  it('are every version stillroom saw, and a copy take made stays once it is edited', async () => {
+    const { root, run, sent, move } = await agreedWithout(REFS)
+    const at = (file: string): string => path.join(experiment(root), file)
+    fs.writeFileSync(at(CUSTOMERS), `${ROWS}SECRETROW2,z@y\n`)
+    await copyForward(root)
+    fs.appendFileSync(at(COPY), 'SECRETROW3,z@y\n')
+    move(MOVED)
+    fs.writeFileSync(at('label/take-1/inputs/old.csv'), ROWS)
+    assert.match(await run(), /archived {2}mite@/)
+    assert.doesNotMatch(sent(), /SECRETROW/)
+  })
+
+  it('are what a run last wrote, when its table is left out and then moved', async () => {
+    const { root, run, sent } = await agreedWithout(REFS)
+    const at = (file: string): string => path.join(experiment(root), 'label/take-1', file)
+    const make = async (row: string): Promise<void> => {
+      fs.writeFileSync(
+        at('pipeline.yaml'),
+        `steps:\n  - script: "echo '{\\"i\\": \\"${row}\\"}'"\n    writes: made\n`,
+      )
+      const quiet = mock.method(console, 'error', () => undefined)
+      await runCommand(['mite/label/take-1'], root)
+      quiet.mock.restore()
+    }
+    await make('first')
+    await run('--leave-out', 'label/take-1/exhibits/made.jsonl')
+    // The words a step runs are code, and code is sent; only what it wrote is looked for.
+    await make('second')
+    const written = fs.readFileSync(at('exhibits/made.jsonl'), 'utf8')
+    assert.match(written, /second/)
+    fs.renameSync(at('exhibits/made.jsonl'), at('exhibits/moved.jsonl'))
+    assert.match(await run(), /left out {2}label\/take-1\/exhibits\/moved\.jsonl/)
+    assert.ok(!sent().includes(written))
+  })
+
+  it('match no empty file, which holds nothing', async () => {
+    const { root, run, newest } = await agreedWithout(REFS)
+    for (const file of ['inputs/none.csv', 'empty.py']) {
+      fs.writeFileSync(path.join(experiment(root), 'label/take-1', file), '')
+    }
+    assert.match(await run('--leave-out', 'label/take-1/inputs/none.csv'), /archived {2}mite@/)
+    assert.ok((await newest())?.files.some((one) => one.path === 'label/take-1/empty.py') === true)
+  })
+
+  it('are learnt from a file remembered before hashes, or asked about once it is gone', async () => {
+    for (const isGone of [false, true]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time reads clearer
+      const { root, run, sent, move } = await agreedWithout(REFS)
+      const state = path.join(experiment(root), '.archive.json')
+      const { agreed } = readArchiveState(experiment(root))
+      const old = { agreed, leftOut: [{ path: CUSTOMERS, size: ROWS.length }] }
+      fs.writeFileSync(state, JSON.stringify(old))
+      if (isGone) move(MOVED)
+      else
+        fs.copyFileSync(path.join(experiment(root), CUSTOMERS), path.join(experiment(root), MOVED))
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time reads clearer
+      const told = await run()
+      assert.match(told, isGone ? /nothing says what it held/ : /left out {2}.*people\.csv/)
+      assert.doesNotMatch(sent(), /SECRETROW/)
+      if (!isGone) continue
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one at a time reads clearer
+      assert.match(await run('--put-back', CUSTOMERS), /people\.csv[^]*nobody has agreed/)
+    }
   })
 })
 

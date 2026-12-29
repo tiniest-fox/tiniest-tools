@@ -80,7 +80,7 @@ export const STILLROOM: Tool = {
           usage: 'archive <experiment> [--leave-out <path>]… [--put-back <path>]…',
           says: [
             'store the whole experiment, as it stands, as a dated record that never changes, in the place .experiments/stillroom.config.json names: hidden refs on a git remote, hidden refs in this clone, or a private R2 bucket. Hidden files, the response cache and __pycache__ are never in one. Going to a remote or a bucket, it stops until a person has agreed to this experiment going there, and lists what would go',
-            '--leave-out keeps a file, named by its path in the experiment, out of this record and every later one; the page says so wherever it would be drawn. --put-back undoes that, and has to be agreed to again',
+            '--leave-out keeps a file, named by its path in the experiment, out of this record and every later one, and with it any copy holding the same contents, wherever it is; the page says so wherever it would be drawn. --put-back lets those contents go again, from every file holding them, and has to be agreed to again',
           ],
         },
         {

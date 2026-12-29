@@ -16,6 +16,8 @@ const leftOut = z.strictObject({
   /** Its path in the experiment: `label/take-1/exhibits/stories.jsonl`. */
   path: z.string().min(1),
   size: z.number().int().nonnegative(),
+  /** The SHA-256 of what was last seen there; not given where this copy never had the file. */
+  hash: z.string().optional(),
   /**
    * Set when this copy came from a record without the file, with the take's latest run then.
    * A later run files its own tables, so what an older one filed is no longer missed.
@@ -34,6 +36,13 @@ const state = z.strictObject({
     })
     .nullable(),
   leftOut: z.array(leftOut),
+  /**
+   * Every contents a left-out file has been seen to hold, kept after the file changes, moves or
+   * goes. A person was told these stay here, so no other file takes them along either.
+   */
+  held: z
+    .array(z.strictObject({ hash: z.string(), size: z.number().int().positive() }))
+    .default([]),
 })
 
 /** One file a record leaves out. */
@@ -45,7 +54,7 @@ export type ArchiveState = z.infer<typeof state>
 /** The experiment's `.archive.json`, empty when it has none. One that does not read throws. */
 export function readArchiveState(dir: string): ArchiveState {
   const file = path.join(dir, STATE)
-  if (!fs.existsSync(file)) return { agreed: null, leftOut: [] }
+  if (!fs.existsSync(file)) return { agreed: null, leftOut: [], held: [] }
   try {
     return state.parse(JSON.parse(fs.readFileSync(file, 'utf8')))
   } catch (err) {

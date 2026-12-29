@@ -5,9 +5,11 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { isInside } from '@tiniestfox/kit/archive/manifest'
 import type { Place } from '@tiniestfox/kit/archive/place'
 import { formatOf, isText } from '../exhibit/files.ts'
 import { FILES } from '../experiment/format.ts'
+import { hashFile } from '../experiment/hash.ts'
 import {
   type ArchiveState,
   isAbsent,
@@ -56,19 +58,48 @@ export function survey(dir: string, under = ''): Found[] {
 /** What a record made now would hold, and what it would go without. */
 export type Contents = { files: Found[]; leftOut: { path: string; size: number }[] }
 
-/** The experiment's files, parted by what somebody chose to leave out. */
+/**
+ * The experiment's files, parted by what somebody chose to leave out: the files they named, and
+ * any other holding the same contents, since a take is copied forward and files are renamed.
+ */
 export function contentsOf(dir: string): Contents {
   const found = survey(dir)
-  const { leftOut } = readArchiveState(dir)
+  const { leftOut, held } = readArchiveState(dir)
   const named = new Set(leftOut.map((one) => one.path))
+  const lost = leftOut.find(
+    (one) =>
+      one.hash === undefined &&
+      one.absent === undefined &&
+      !found.some((file) => file.path === one.path),
+  )
+  if (lost !== undefined) {
+    throw new Error(
+      `${lost.path} was left out and is gone, and nothing says what it held, so another file could be sent holding the same — put it back where it was, or drop it with --put-back ${lost.path}`,
+    )
+  }
+  // As they are now, too: a file may have changed since anything was remembered.
+  const now = found.filter((one) => named.has(one.path)).map((one) => contentsAt(dir, one.path))
+  const same = found.filter((one) => !named.has(one.path) && isHeld(dir, one, [...held, ...now]))
+  const stuck = same.flatMap((one) => {
+    const needed = neededBecause(dir, one.path)
+    return needed === null ? [] : [`${one.path}, which cannot be left out: ${needed}`]
+  })
+  if (stuck.length > 0) {
+    throw new Error(
+      `nothing was archived, because what was left out is also in:\n    ${stuck.join('\n    ')}\n  Take it out of there, or let those contents go with --put-back <path>`,
+    )
+  }
   return {
-    files: found.filter((one) => !named.has(one.path)),
-    leftOut: leftOut.flatMap((one) => {
-      const here = found.find((file) => file.path === one.path)
-      if (here !== undefined) return [{ path: one.path, size: here.size }]
-      // Still said of a copy that came without it, or its next record would read as broken.
-      return isAbsent(dir, one) ? [{ path: one.path, size: one.size }] : []
-    }),
+    files: found.filter((one) => !named.has(one.path) && !same.includes(one)),
+    leftOut: [
+      ...leftOut.flatMap((one) => {
+        const here = found.find((file) => file.path === one.path)
+        if (here !== undefined) return [{ path: one.path, size: here.size }]
+        // Still said of a copy that came without it, or its next record would read as broken.
+        return isAbsent(dir, one) ? [{ path: one.path, size: one.size }] : []
+      }),
+      ...same.map(({ path: file, size }) => ({ path: file, size })),
+    ],
   }
 }
 
@@ -108,34 +139,88 @@ export function neededBecause(dir: string, file: string): string | null {
   return formatOf(file) === null && isText(path.join(dir, file)) ? 'it is the take’s code' : null
 }
 
+/** What a file holds, or null when there is no file of its own there. */
+function contentsAt(dir: string, file: string): { hash: string; size: number } | null {
+  const full = path.join(dir, file)
+  const stat = fs.lstatSync(full, { throwIfNoEntry: false })
+  return stat?.isFile() === true ? { hash: hashFile(full), size: stat.size } : null
+}
+
+/**
+ * Whether a file holds one of these contents. Only one of the same size is read. An empty file
+ * never does: every empty log would match it, and there is nothing in one to keep here.
+ */
+function isHeld(
+  dir: string,
+  { path: file, size }: { path: string; size: number },
+  held: readonly ({ hash: string; size: number } | null)[],
+): boolean {
+  const alike = held.filter((one) => one?.size === size && size > 0)
+  if (alike.length === 0) return false
+  const here = contentsAt(dir, file)
+  return alike.some((one) => one?.hash === here?.hash)
+}
+
+/**
+ * Remembers what each left-out file holds now, and `also` as left out beside them.
+ *
+ * Asked wherever stillroom may have changed or copied one, not only on archiving: contents
+ * nobody noted before a file was changed or moved cannot be told from any others.
+ */
+export function rememberLeftOut(dir: string, also: readonly string[] = []): void {
+  const state = readArchiveState(dir)
+  const added = also.filter((file) => !state.leftOut.some((one) => one.path === file))
+  if (state.leftOut.length + added.length === 0) return
+  const held = [...state.held]
+  const leftOut = [...state.leftOut, ...added.map((file) => ({ path: file, size: 0 }))].map(
+    (one) => {
+      const here = contentsAt(dir, one.path)
+      if (here === null) return one
+      if (here.size > 0 && !held.some(({ hash }) => hash === here.hash)) held.push(here)
+      return Object.assign({}, one, here)
+    },
+  )
+  const now: ArchiveState = { ...state, leftOut, held }
+  if (JSON.stringify(now) !== JSON.stringify(state)) writeArchiveState(dir, now)
+}
+
 /** Remembers files to leave out of every record from now on. */
 export function leaveOut(dir: string, files: readonly string[]): void {
-  const found = new Map(survey(dir).map((one) => [one.path, one]))
-  const state = readArchiveState(dir)
-  const leftOut = [...state.leftOut]
+  const found = new Set(survey(dir).map((one) => one.path))
+  const { leftOut } = readArchiveState(dir)
   for (const file of files) {
     if (leftOut.some((one) => one.path === file)) continue
-    const here = found.get(file)
-    if (here === undefined) {
+    if (!found.has(file)) {
       throw new Error(`there is no ${file} to leave out — name it from the experiment's folder`)
     }
     const needed = neededBecause(dir, file)
     if (needed !== null) throw new Error(`${file} cannot be left out: ${needed}`)
-    leftOut.push({ path: file, size: here.size })
   }
-  writeArchiveState(dir, { ...state, leftOut })
+  rememberLeftOut(dir, files)
 }
 
 /**
- * Stops leaving files out. Whoever agreed was told these stay here, so their agreement lapses.
+ * Stops leaving files out, and every other file holding the same: one left behind would hold
+ * those contents here still. Whoever agreed was told they stay, so their agreement lapses.
  */
 export function putBack(dir: string, files: readonly string[]): void {
-  const state: ArchiveState = readArchiveState(dir)
-  const stray = files.find((file) => !state.leftOut.some((one) => one.path === file))
-  if (stray !== undefined) throw new Error(`${stray} is not left out`)
+  rememberLeftOut(dir)
+  const { leftOut, held } = readArchiveState(dir)
+  const freed = new Set<string>()
+  for (const file of files) {
+    const known = leftOut.find((one) => one.path === file)
+    // A file that is gone is let go by what it last held, which may be somewhere else now.
+    const hash = (isInside(file) ? contentsAt(dir, file)?.hash : undefined) ?? known?.hash
+    const isOne = held.some((one) => one.hash === hash)
+    if (known === undefined && !isOne) throw new Error(`${file} is not left out`)
+    if (hash !== undefined && isOne) freed.add(hash)
+  }
   writeArchiveState(dir, {
     agreed: null,
-    leftOut: state.leftOut.filter((one) => !files.includes(one.path)),
+    leftOut: leftOut.filter(
+      (one) => !files.includes(one.path) && (one.hash === undefined || !freed.has(one.hash)),
+    ),
+    held: held.filter((one) => !freed.has(one.hash)),
   })
 }
 

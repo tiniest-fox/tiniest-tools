@@ -201,6 +201,7 @@ async function fill(shelf: Shelf, record: ExperimentRecord, into: string): Promi
   if (record.leftOut.length === 0) return
   writeArchiveState(into, {
     agreed: null,
+    held: [],
     leftOut: record.leftOut.map((one) => {
       const [stage = '', take = ''] = one.path.split('/')
       return { ...one, absent: { run: latestRun(path.join(into, stage, take)) } }
