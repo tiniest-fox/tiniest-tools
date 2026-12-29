@@ -64,20 +64,17 @@ export async function archive(argv: string[], cwd: string, open?: OpenStore): Pr
 
   const root = rootOf(cwd)
   const subject = subjectOf(root, name)
-  const { place, limit } = placeOf(root)
   const { dir } = subject
-  // Before anything can refuse, so what a left-out file holds is known even if it moves next.
+  // Before anything can refuse, so a copy is known by its path even if it is edited next.
   rememberLeftOut(dir)
+  const why = notAnExperiment(dir)
+  if (why !== null) throw new Error(`${name} cannot be archived: ${why}`)
+  const { place, limit } = placeOf(root)
   if (back.length > 0) putBack(dir, back.map(inside(name)))
   if (out.length > 0) leaveOut(dir, out.map(inside(name)))
 
   // Before agreeing, since what is left out is part of what somebody agrees to.
   const contents = contentsOf(dir)
-  // A copy is left out by its own path from here on, so editing it does not send it.
-  rememberLeftOut(
-    dir,
-    contents.leftOut.map((one) => one.path),
-  )
   const much = tooMuch(dir, contents, { place, limit })
   if (much !== null) throw new Error(tooMuchSays(name, much))
 
@@ -93,8 +90,6 @@ function subjectOf(root: string, name: string): Subject {
   if (!foldersIn(under).includes(name)) {
     throw new UsageError(`no experiment ${name} in ${path.relative(root, under)}/`)
   }
-  const why = notAnExperiment(dir)
-  if (why !== null) throw new Error(`${name} cannot be archived: ${why}`)
   return { dir, name }
 }
 
@@ -214,10 +209,14 @@ function whatGoes(
       : section(
           'left out',
           ['each name and size is sent', 'what is in the file stays here'],
-          named(leftOut),
+          [...named(leftOut), ...wrap(NEW_FILE, WIDTH - 4)],
         )),
   ]
 }
+
+/** What leaving a file out cannot hold back, for the person to know before they agree. */
+const NEW_FILE =
+  'A copy made and edited outside stillroom’s commands, before the next take, run or archive, counts as a new file and would be sent. So does a file named here, once it is renamed and edited that way.'
 
 /** What the manifest says beyond the files themselves, a field to a line. */
 function alsoSays({

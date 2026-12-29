@@ -19,8 +19,10 @@ export function take(argv: string[], cwd: string): void {
     throw new UsageError('--trial is chosen each time a take runs: `stillroom run <take> --trial`')
   }
   const root = rootOf(cwd)
-  const made = scaffoldTake(root, at, { from: asString(flags['from']) })
   const home = path.join(experimentsDir(root), at.experiment)
+  // First, so a source that was itself renamed or copied is known by the path it is copied from.
+  rememberLeftOut(home)
+  const made = scaffoldTake(root, at, { from: asString(flags['from']) })
   const { leftOut } = readArchiveState(home)
   // By path as well as by contents, since the agent's next move is to edit the copy.
   rememberLeftOut(

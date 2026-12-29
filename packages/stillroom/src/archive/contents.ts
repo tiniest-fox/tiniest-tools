@@ -29,31 +29,37 @@ export type Found = {
   executable: boolean
 }
 
-/**
- * Every file a record could hold, by path.
- *
- * A link is refused rather than followed or skipped: following one could send a file from
- * outside the experiment that nobody was shown, and skipping one would lose it without a word.
- */
-export function survey(dir: string, under = ''): Found[] {
+/** Every file and link that is not skipped, by path. */
+function entriesIn(dir: string, under = ''): { at: string; isLink: boolean }[] {
   const entries = fs.readdirSync(path.join(dir, under), { withFileTypes: true })
   return entries
     .filter((entry) => !isSkipped(entry.name))
     .toSorted((a, b) => (a.name < b.name ? -1 : 1))
     .flatMap((entry) => {
       const at = under === '' ? entry.name : `${under}/${entry.name}`
-      if (entry.isSymbolicLink()) {
-        throw new Error(
-          `${at} is a link, which a record cannot hold — copy the file in, or remove it`,
-        )
-      }
-      if (entry.isDirectory()) return survey(dir, at)
-      if (!entry.isFile()) return []
-      if (!isRecordable(at)) throw new Error(`${at} has a name a record cannot hold — rename it`)
-      const { size, mtimeMs, mode } = fs.statSync(path.join(dir, at))
-      return [{ path: at, size, modified: mtimeMs, executable: (mode & 0o100) !== 0 }]
+      if (entry.isDirectory()) return entriesIn(dir, at)
+      const isLink = entry.isSymbolicLink()
+      return isLink || entry.isFile() ? [{ at, isLink }] : []
     })
 }
+
+/**
+ * Every file a record could hold, by path.
+ *
+ * A link is refused rather than followed or skipped: following one could send a file from
+ * outside the experiment that nobody was shown, and skipping one would lose it without a word.
+ */
+export const survey = (dir: string): Found[] =>
+  entriesIn(dir).map(({ at, isLink }) => {
+    if (isLink) {
+      throw new Error(
+        `${at} is a link, which a record cannot hold — copy the file in, or remove it`,
+      )
+    }
+    if (!isRecordable(at)) throw new Error(`${at} has a name a record cannot hold — rename it`)
+    const { size, mtimeMs, mode } = fs.statSync(path.join(dir, at))
+    return { path: at, size, modified: mtimeMs, executable: (mode & 0o100) !== 0 }
+  })
 
 /** What a record made now would hold, and what it would go without. */
 export type Contents = { files: Found[]; leftOut: { path: string; size: number }[] }
@@ -162,25 +168,32 @@ function isHeld(
 }
 
 /**
- * Remembers what each left-out file holds now, and `also` as left out beside them.
+ * Remembers what each left-out file holds now, `also` as left out beside them, and by its own
+ * path every other file holding the same that can be left out.
  *
- * Asked wherever stillroom may have changed or copied one, not only on archiving: contents
- * nobody noted before a file was changed or moved cannot be told from any others.
+ * Asked before and after stillroom changes or copies anything, and before archiving can refuse:
+ * a file is known by its contents only until it is edited, and by its path from here on. So it
+ * throws over nothing it finds; a link or a file that has to be sent is archiving's to refuse.
  */
 export function rememberLeftOut(dir: string, also: readonly string[] = []): void {
   const state = readArchiveState(dir)
-  const added = also.filter((file) => !state.leftOut.some((one) => one.path === file))
-  if (state.leftOut.length + added.length === 0) return
+  const known = new Map(state.leftOut.map((one) => [one.path, one]))
+  for (const file of also) if (!known.has(file)) known.set(file, { path: file, size: 0 })
+  if (known.size + state.held.length === 0) return
   const held = [...state.held]
-  const leftOut = [...state.leftOut, ...added.map((file) => ({ path: file, size: 0 }))].map(
-    (one) => {
-      const here = contentsAt(dir, one.path)
-      if (here === null) return one
-      if (here.size > 0 && !held.some(({ hash }) => hash === here.hash)) held.push(here)
-      return Object.assign({}, one, here)
-    },
-  )
-  const now: ArchiveState = { ...state, leftOut, held }
+  for (const [file, one] of known) {
+    const here = contentsAt(dir, file)
+    if (here === null) continue
+    if (here.size > 0 && !held.some(({ hash }) => hash === here.hash)) held.push(here)
+    known.set(file, Object.assign({}, one, here))
+  }
+  for (const { at, isLink } of entriesIn(dir)) {
+    if (isLink || known.has(at)) continue
+    const { size } = fs.statSync(path.join(dir, at))
+    if (!isHeld(dir, { path: at, size }, held) || neededBecause(dir, at) !== null) continue
+    known.set(at, { path: at, size, hash: hashFile(path.join(dir, at)) })
+  }
+  const now: ArchiveState = { ...state, leftOut: [...known.values()], held }
   if (JSON.stringify(now) !== JSON.stringify(state)) writeArchiveState(dir, now)
 }
 

@@ -817,8 +817,9 @@ each place.
   again when the experiment is renamed, the destination changes, or a left-out file is put back.
 - **When a record is too large, `archive` names the largest files.** Ask the person which to
   leave out, then pass each with `--leave-out`; later records leave it out too, and so is any
-  copy with the same bytes, whether `take` made it or you renamed the file. A copy you change by
-  hand before stillroom has seen it is a different file: leave it out as well. When `archive`
+  copy with the same bytes, whether `take` made it or you renamed the file. A copy you make
+  or rename by hand and then edit, before the next `take`, `run` or `archive`, is a new file and
+  would be sent: leave it out as well. When `archive`
   refuses because a file it needs holds the same, take the data out of that file; `--put-back`
   lets the contents go, so ask the person first. The words that
   make the page, such as `take.yaml`, always go.

@@ -20,7 +20,7 @@ import { restore } from '../src/cli/restore.ts'
 import { run as runCommand } from '../src/cli/run.ts'
 import { take } from '../src/cli/take.ts'
 import { ignoredConfig } from '../src/archive/config.ts'
-import { EXPERIMENTS } from '../src/archive/record.ts'
+import { type ExperimentRecord, EXPERIMENTS } from '../src/archive/record.ts'
 import { listRecords, openShelf } from '../src/archive/shelf.ts'
 import { checkExperiment } from '../src/experiment/check.ts'
 import { readArchiveState } from '../src/experiment/leftout.ts'
@@ -319,6 +319,21 @@ describe('leaving this machine', () => {
 const CUSTOMERS = 'label/take-1/inputs/customers.csv'
 const ROWS = 'name,mail\nSECRETROW,x@y\n'
 
+/** What a test asks of one agreed experiment and the place it goes. */
+type Destination = {
+  run: (...args: string[]) => Promise<string>
+  sent: () => string
+  newest: () => Promise<ExperimentRecord | undefined>
+}
+
+/** Archives, and finds the edited file named, and its rows nowhere at the destination. */
+const holds = async ({ run, sent, newest }: Destination, file: string): Promise<void> => {
+  assert.match(await run(), /archived {2}mite@/)
+  assert.ok((await newest())?.leftOut.some((one) => one.path === file) === true)
+  assert.match(sent(), /labelled 3 stories/)
+  assert.doesNotMatch(sent(), /SECRETROW/)
+}
+
 describe('contents a person was told stay here', () => {
   const places = [
     ['a pushed ref', REFS],
@@ -348,6 +363,8 @@ describe('contents a person was told stay here', () => {
       take(['mite/label/take-2'], root)
       return Promise.resolve()
     })
+  const edit = (root: string, file: string): void =>
+    fs.appendFileSync(path.join(experiment(root), file), 'SECRETROW2,z@y\n')
   const COPY = 'label/take-2/inputs/customers.csv'
   const MOVED = 'label/take-1/inputs/people.csv'
 
@@ -362,6 +379,10 @@ describe('contents a person was told stay here', () => {
         assert.match(told, /archived {2}mite@/)
         assert.match(told, /left out {2}label\/take-2\/inputs\/customers\.csv/)
         assert.match(await run('--confirm'), /Agreed already/)
+        assert.match(
+          (await run('--confirm')).replaceAll(/\s+/g, ' '),
+          /A copy made and edited outside stillroom’s commands, .* counts as a new file and would be sent/,
+        )
         assert.match(await run('--confirm'), /stays here\s+· .*\s+· label\/take-2\/inputs/)
         assert.deepEqual(
           (await newest())?.leftOut.map((one) => one.path),
@@ -390,6 +411,86 @@ describe('contents a person was told stay here', () => {
         assert.doesNotMatch(sent(), /SECRETROW/)
       })
     }
+
+    describe(`stay once a file holding them is edited, going to ${place}`, () => {
+      it('a renamed file, copied by take', async () => {
+        const made = await agreedWithout(setting)
+        made.move(MOVED)
+        await copyForward(made.root)
+        edit(made.root, 'label/take-2/inputs/people.csv')
+        edit(made.root, MOVED)
+        await holds(made, 'label/take-2/inputs/people.csv')
+        // Its contents are let go; what the edited copies hold now was never agreed to.
+        await made.run('--put-back', CUSTOMERS)
+        await made.run('--confirm')
+        await holds(made, MOVED)
+      })
+
+      it('a renamed file, seen by a run', async () => {
+        const made = await agreedWithout(setting)
+        made.move(MOVED)
+        const step = `steps:\n  - script: "echo '{}'"\n    writes: made\n`
+        fs.writeFileSync(path.join(experiment(made.root), 'label/take-1/pipeline.yaml'), step)
+        const quiet = mock.method(console, 'error', () => undefined)
+        await runCommand(['mite/label/take-1'], made.root)
+        quiet.mock.restore()
+        process.exitCode = 0
+        edit(made.root, MOVED)
+        await holds(made, MOVED)
+      })
+
+      it('a file a run moved before it failed', async () => {
+        const made = await agreedWithout(setting)
+        const moving = `mv $STILLROOM_TAKE/inputs/customers.csv $STILLROOM_TAKE/inputs/people.csv; exit 1`
+        const step = `steps:\n  - script: "${moving}"\n    writes: made\n`
+        fs.writeFileSync(path.join(experiment(made.root), 'label/take-1/pipeline.yaml'), step)
+        const quiet = mock.method(console, 'error', () => undefined)
+        await runCommand(['mite/label/take-1'], made.root)
+        quiet.mock.restore()
+        process.exitCode = 0
+        edit(made.root, MOVED)
+        await holds(made, MOVED)
+      })
+
+      // Each refusal comes from a different place, and the copy is known before any of them.
+      const refusals: [string, (root: string) => () => void][] = [
+        [
+          'a file that has to be sent holding the same',
+          (root) => {
+            const seed = path.join(experiment(root), 'label/take-1/seed.txt')
+            fs.writeFileSync(seed, ROWS)
+            return () => fs.rmSync(seed)
+          },
+        ],
+        [
+          'a link',
+          (root) => {
+            const link = path.join(experiment(root), 'aaa')
+            fs.symlinkSync('/etc/hostname', link)
+            return () => fs.rmSync(link)
+          },
+        ],
+        [
+          'a config that does not read',
+          (root) => {
+            configure(root, { in: 'nowhere' })
+            return () => configure(root, setting)
+          },
+        ],
+      ]
+      for (const [why, spoil] of refusals) {
+        it(`a copy, seen by an archive refused over ${why}`, async () => {
+          const made = await agreedWithout(setting)
+          const at = (file: string): string => path.join(experiment(made.root), file)
+          fs.copyFileSync(at(CUSTOMERS), at(MOVED))
+          const mend = spoil(made.root)
+          assert.match(await made.run(), /refused: /)
+          mend()
+          edit(made.root, MOVED)
+          await holds(made, MOVED)
+        })
+      }
+    })
 
     it(`go to ${place} only once put back and agreed to again`, async () => {
       const { root, run, sent, move } = await agreedWithout(setting)
