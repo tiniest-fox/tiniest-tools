@@ -43,6 +43,11 @@ The vocabulary is settled and written down once, in `docs/terms.md` — **study 
 it before naming anything new. A **proof** sits beside that hierarchy rather than in it:
 one throwaway file looking at a component the source tree already has.
 
+**A study's references are working material about other people's sites**, so two things hold for
+any change that shows or sends them. An export carries nothing of the set, neither a tab nor
+its data in the file. And *not approved* is never worded, coloured or handed to an agent as a
+dislike: approving is the only verdict, and there is no reject.
+
 The operative rules live in `templates/skill/`. `docs/controls.md` was the counter-example
 to keeping them anywhere else and is gone; what was worth keeping from it was the *why*,
 which is now the frozen notes in `notes/2026-07/`.

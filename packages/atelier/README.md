@@ -63,6 +63,7 @@ orkestra/
       user-card.tsx                   throwaway — deleted when done
     2026-07/
       checkout-flow/
+        inspiration/                  the study's references, shared by its rounds
         2026-07-31-v1/                a round: everything a pass produced
           quiet-ledger.tsx  ...       the designs
           shared.tsx                  fixtures the round has in common
@@ -186,6 +187,10 @@ plus its own.
 
 - **Gallery** — every design in a round side by side, each under its name and the claim it
   makes. Click to focus.
+- **Inspiration** — the websites and pictures a study draws on, which can come before any
+  design. An agent captures them with `atelier inspiration add`; you approve the ones to design
+  from, pin notes on them and add pictures of your own. They are archived with the study and
+  never exported.
 - **Focus**, which is two screens wearing one name. A **page** goes to the stage at a
   chosen viewport and zoom. A **widget** goes to the specimen sheet: its specimens at true
   size on one canvas under one panel, each with its name, claim and argument beside it, so

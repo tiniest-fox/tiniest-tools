@@ -1,6 +1,6 @@
 # Terms
 
-**Updated 2026-08-24.** One word per thing, so the code, the chrome and
+**Updated 2026-12-29.** One word per thing, so the code, the chrome and
 `templates/skill/` read as one vocabulary. Anything in `.atelier/` older than this date
 may use different words, and may not render against today's harness.
 
@@ -125,23 +125,45 @@ the collection holds decisions, the catalogue holds what exists. One of its entr
 It sits beside the hierarchy the way a proof does, and for the same reason: no study above
 and no specimen below. `templates/skill/references/catalogue.md` is the operative account.
 
+## Reference and set
+
+A **reference** is a website or picture a study draws on: its link, a picture of it, the
+agent's **line** saying what to look at, and what the person made of it. A study's references
+are its **set**, called *Inspiration* on screen and `inspiration` in commands and addresses.
+
+**The set belongs to the study and sits beside its rounds.** Every round draws on the same one,
+and it can exist before the first. A reference is known by its number, which never changes and
+is never given to another.
+
+**Approved** is the only verdict, and it can be taken back. A reference without it is **not
+approved**, which says nothing about whether the person liked it, so there is no *rejected* or
+*disliked*. An approval is the person's even where the agent wrote it down, and is marked when
+it did.
+
+A reference is **covered** when a dialog or another layer is probably over the page in its
+picture.
+
+Not **ref**, which is a study's address in the commands and a git ref in the archive.
+`templates/skill/references/inspiration.md` is the operative account.
+
 ## Pin and pass
 
-A **pin** is one point on a design with one line of the user's words on it. A **pass** is
-the pins dropped before they are sent — the unit you write or abandon, never a thing the
-design keeps.
+A **pin** is one point on a design, or on a reference's picture, with one line of the user's
+words on it. A **pass** is the pins dropped before they are sent — the unit you write or
+abandon, never a thing the design keeps.
 
 The distinction is what stops this becoming an annotation layer. A pass is ephemeral by
 construction: it holds words that have not landed anywhere yet, and it leaves by being
-appended to the round's `notes.md` or by being dropped. Nothing about a design changes
-because someone pinned it, and no file records a pin except the one that already records
-everything else said about the round.
+appended to the `notes.md` of the round or reference, or by being dropped. Nothing about a
+design changes because someone pinned it, and no file records a pin except the one that
+already records everything else said about the round.
 
-What a pin carries is **the point, what the point resolved to, and what is true about it** —
-the element and its own text, so the line can be traced back to the source; its box and its
+What a pin on a design carries is **the point, what the point resolved to, and what is true
+about it** — the element and its own text, so the line can be traced back to the source; its box and its
 colours, so *too small* has a number. Those are three jobs and none substitutes for another:
 the coordinate reaches what has no name, the identity finds the `.tsx`, the measurements
 make the complaint checkable. `notes/2026-08/pointing-at-a-design.md` is the argument.
+A reference's picture has no elements, so a pin on one carries the point alone.
 
 Not **annotation** or **comment**, which every other tool in this space uses and which both
 suggest something that stays attached.
@@ -226,6 +248,7 @@ screen and answer different questions about them.
 |---|---|---|---|
 | **collection** | `index` | a bare URL | every study there is, on this machine or in the archive. Where the tool starts and returns to |
 | **grid** | `grid` | `?p=<round>` | the round's designs — name, claim, argument, thumbnail. The *reading* surface |
+| **inspiration** | `inspiration` | `?p=<study>/inspiration` | a study's references, to approve and write on; `/<n>` after it opens one |
 | **focus · stage** | `focus` | `?d=<design>` | one page at a chosen viewport and zoom |
 | **focus · sheet** | `focus` | `?d=<design>` | a design's specimens at true size under one panel. The *examining* surface |
 | **record** | `record` | `?r=<record>` | one archived copy of a study, dated and never changed: its rounds as stored pictures, to read or restore |
