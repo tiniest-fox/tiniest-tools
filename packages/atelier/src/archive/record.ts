@@ -76,7 +76,7 @@ export type StudyRecord = {
   chosen: string[]
   /** Empty for a study archived before it had a design. */
   rounds: RecordedRound[]
-  /** Null for a study with no references, and for a record from before there were any. */
+  /** Null for a study that never had a set of references, and for a record from before there were any. */
   inspiration: RecordedInspiration | null
   /** The source's path inside the record. */
   source: string
