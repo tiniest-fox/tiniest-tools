@@ -9,17 +9,16 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it } from 'node:test'
+import { addressProblem } from '@tiniestfox/kit/archive/git-address'
 import type { Render } from '../src/archive/build.ts'
 import { hashFiles } from '../src/archive/contents.ts'
-import { remoteOf } from '../src/archive/remote.ts'
-import { listRecords, openShelf, readPart, storeRecord } from '../src/archive/shelf.ts'
+import { listRecords, openShelf, readPart, remoteOf, storeRecord } from '../src/archive/shelf.ts'
 import { archive } from '../src/cli/archive.ts'
 import { history } from '../src/cli/history.ts'
 import { ensureInit } from '../src/cli/init.ts'
 import { pick } from '../src/cli/pick.ts'
 import { prune } from '../src/cli/prune.ts'
 import { restore } from '../src/cli/restore.ts'
-import { addressProblem, repositoryAt } from '../src/lib/gitAddress.ts'
 import { readUserConfig } from '../src/lib/hostConfig.ts'
 import { bareRemote, hostRepo, printed, refsOf, tmpDir, writeStudy } from './support.ts'
 
@@ -409,41 +408,6 @@ describe('pruning', () => {
 })
 
 describe('the address of a remote', () => {
-  it('is one name however it is spelled, and never holds a login', () => {
-    for (const url of [
-      'git@github.com:acme/shop.git',
-      'git@github.com:/acme/shop',
-      'https://github.com/acme/shop',
-      'https://x-access-token:s3cret@GitHub.com/acme/shop.git/',
-      'ssh://git@github.com:22/acme/shop.git',
-    ]) {
-      assert.equal(repositoryAt(url, '/'), 'github.com/acme/shop')
-    }
-    assert.notEqual(repositoryAt('ssh://git@host:2222/a/b', '/'), repositoryAt('git@host:a/b', '/'))
-    assert.equal(repositoryAt('../acme/shop.git', '/srv/here'), '/srv/acme/shop.git')
-  })
-
-  it('keeps ssh paths that can be different repositories apart', () => {
-    const names = [
-      'git@host:srv/a.git',
-      'git@host:/srv/a.git',
-      'ada@host:srv/a.git',
-      'git@host:srv/a',
-      'ssh://git@host:2222/srv/a.git',
-      'https://host/srv/a.git',
-    ].map((url) => repositoryAt(url, '/'))
-    assert.equal(new Set(names).size, names.length, names.join(' '))
-
-    for (const [one, other] of [
-      ['ssh://git@host/srv/a.git', 'git@host:/srv/a.git'],
-      ['ssh://git@host/~/srv/a.git', 'git@host:srv/a.git'],
-      ['ssh://ada@host/~git/srv/a.git', 'git@HOST:~/srv/a.git/'],
-    ] as const) {
-      assert.equal(repositoryAt(one, '/'), repositoryAt(other, '/'))
-    }
-    assert.ok(!repositoryAt('ssh://git:s3cret@host/~/a.git', '/').includes('s3cret'))
-  })
-
   it('is refused in the config when it holds a password or a token, without repeating it', () => {
     for (const url of [
       'https://ada:s3cret@github.com/acme/shop.git',

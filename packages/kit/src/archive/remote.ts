@@ -4,10 +4,8 @@
 // is given: `url.<base>.insteadOf` rewrites every address, and `pushInsteadOf` only where it
 // pushes. So what is confirmed, and what is pushed to, is the address after those rules.
 
-import { git } from '@tiniestfox/kit/git'
-import { repositoryAt } from '../lib/gitAddress.ts'
-import { CONFIG } from '../lib/hostConfig.ts'
-import { DIR } from '../lib/paths.ts'
+import { git } from '../git.ts'
+import { repositoryAt } from './git-address.ts'
 import type { Remote } from './refs.ts'
 
 /** A remote, and why nothing may be sent to it whoever agrees, or null. */
@@ -18,13 +16,14 @@ export type Destination = Remote & { astray: string | null }
  *
  * `origin` can push over another address than it fetches from, and that one is used when it
  * leads to the same repository. Otherwise the fetch address is pushed to as well, and where a
- * rule would send even that to another repository, nothing may be sent.
+ * rule would send even that to another repository, nothing may be sent. `config` is the file
+ * where a person can name one, for the messages to say.
  */
-export function remoteOf(root: string, named: string | null): Destination {
+export function remoteOf(root: string, named: string | null, config: string): Destination {
   const fetch = named ?? git(root, ['remote', 'get-url', 'origin']) ?? ''
   if (fetch === '') {
     throw new Error(
-      `this repository has no git remote called origin to push refs to — name one with "archive.remote" in ${DIR}/${CONFIG}`,
+      `this repository has no git remote called origin to push refs to — name one with "archive.remote" in ${config}`,
     )
   }
   const own = named === null ? git(root, ['remote', 'get-url', '--push', 'origin']) : null

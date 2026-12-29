@@ -331,7 +331,7 @@ bin/atelier.ts        entry point
 src/cli/              one file per command, plus the dispatcher
 src/lib/              paths and ids, argv, the values wire format — no I/O policy
 src/vite/             config, the dev server, and the plugin that bridges to .atelier
-src/archive/          what an archived record is, the places one is kept, and finding, restoring and copying one
+src/archive/          what an archived study's record is, and making, naming and restoring one; the kit stores and copies it
 src/built/            `dev --built`: the shared build, each round's build, the rebuild queue
 app/                  the viewer (chrome is plain CSS; designs get Tailwind)
 templates/            atelier.ts, the seeded design, skill/ (SKILL.md + references)

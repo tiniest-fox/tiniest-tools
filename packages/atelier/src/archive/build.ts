@@ -7,21 +7,28 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fingerprintOf } from '@tiniestfox/kit/archive/contents'
+import { pack } from '@tiniestfox/kit/archive/pack'
+import {
+  author,
+  type Built,
+  MANIFEST,
+  type Part,
+  type Repository,
+} from '@tiniestfox/kit/archive/record'
 import { git } from '@tiniestfox/kit/git'
 import { referencesOf, setHome } from '../lib/inspiration.ts'
 import { noteLines, type NotesHome, pickedFrom } from '../lib/notes.ts'
 import { currentDay, hostRoot, type Round, type Study } from '../lib/paths.ts'
 import { savedValues } from '../lib/saved.ts'
-import { fingerprintOf, hashFiles, pack } from './contents.ts'
+import { hashFiles } from './contents.ts'
 import {
   FORMAT,
-  MANIFEST,
   pageFor,
   pictureFor,
   SOURCE,
   type RecordedInspiration,
   type RecordedRound,
-  type Repository,
   type StudyRecord,
 } from './record.ts'
 
@@ -44,12 +51,6 @@ export type RenderedRound = {
 /** Draws every round of a study, answering for one that does not render. */
 export type Render = (study: Study) => Promise<RenderedRound[]>
 
-/** One object to store, by its path inside the record. */
-export type Part = { at: string; body: Buffer; type: string }
-
-/** A record ready to send: its manifest, and what the manifest names. */
-export type Built = { record: StudyRecord; parts: Part[]; manifest: Part }
-
 const HTML = 'text/html; charset=utf-8'
 
 /** Gathers one study's record. The study's own files are only read. */
@@ -58,7 +59,7 @@ export async function buildRecord(
   study: Study,
   repository: Repository,
   render: Render,
-): Promise<Built> {
+): Promise<Built<StudyRecord>> {
   const files = hashFiles(study.dir)
   const inspiration = recordedSet(study)
   const source = await sourceOf(study, Object.keys(files))
@@ -159,10 +160,4 @@ function recordedSet(study: Study): RecordedInspiration | null {
     problem: one.problem,
   }))
   return { references, notes: notesIn(setHome(study)) }
-}
-
-/** Who is archiving, as they sign their commits, or as they log in to this machine. */
-export function author(root: string): string {
-  const name = git(root, ['config', 'user.name'])
-  return name === null || name === '' ? os.userInfo().username : name
 }

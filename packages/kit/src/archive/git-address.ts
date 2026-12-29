@@ -31,7 +31,7 @@ const HOSTED = new Set(['github.com', 'gitlab.com', 'bitbucket.org'])
  * It holds no password, so it can be printed and committed. A folder on this machine is its
  * whole path; `cwd` is what a relative one is relative to. Wherever two spellings could be two
  * repositories they get two names, case included: the worst of that is being asked twice, and
- * the worst of the other is studies sent where nobody agreed to.
+ * the worst of the other is records sent where nobody agreed to.
  */
 export function repositoryAt(url: string, cwd: string): string {
   const [, scheme = '', user = '', host = '', port, at = ''] = URL_FORM.exec(url) ?? []

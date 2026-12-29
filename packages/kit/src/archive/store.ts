@@ -3,8 +3,8 @@
 // What any place has to do for the archive, and the R2 bucket's way of doing it. A place
 // takes a record whole, because git stores one at a stroke and a bucket cannot.
 
-import type { PrivateStore } from '@tiniestfox/kit/publish/private-store'
-import type { Built } from './build.ts'
+import type { PrivateStore } from '../publish/private-store.ts'
+import type { Built } from './record.ts'
 
 /** Records by address. An address ends in a slash, and a part is a path inside the record. */
 export type RecordStore = {
@@ -12,7 +12,7 @@ export type RecordStore = {
   prepare: () => Promise<void>
   /**
    * Address and part, joined, of what is stored under a prefix. A record's manifest and
-   * source are always among them when they are there; whether the rest is depends on the place.
+   * core part are always among them when they are there; whether the rest is depends on the place.
    */
   list: (prefix: string) => Promise<string[]>
   /** A part's bytes, or null when it is not there. */

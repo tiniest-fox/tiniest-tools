@@ -7,13 +7,14 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
 import { messageOf } from '@tiniestfox/kit/errors'
 import { git } from '@tiniestfox/kit/git'
 import { readUserConfig } from '../lib/hostConfig.ts'
 import { hostRoot, type Study, TEMPLATES } from '../lib/paths.ts'
-import { LEFT_OUT } from './contents.ts'
+import { isLeftOut } from './contents.ts'
 import { recordPrefix, type StudyRecord } from './record.ts'
-import { listRecords, openShelf, type OpenStore } from './shelf.ts'
+import { listRecords, openShelf } from './shelf.ts'
 
 /** Files that exist only here, and what the archive said about them. */
 export type OnlyHere = {
@@ -74,10 +75,7 @@ function filesUnder(target: string): string[] {
 
 /** Whether a file is somebody's work, and not a picture that can be taken again. */
 const isWork = (study: Study, file: string): boolean =>
-  !path
-    .relative(study.dir, file)
-    .split(path.sep)
-    .some((part) => LEFT_OUT.has(part))
+  !path.relative(study.dir, file).split(path.sep).some(isLeftOut)
 
 /** A path as git and a record write one, on every platform. */
 const slashed = (file: string): string => file.split(path.sep).join('/')

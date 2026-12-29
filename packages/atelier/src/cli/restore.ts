@@ -4,6 +4,7 @@
 // any other. It stops when that study is already here.
 
 import path from 'node:path'
+import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
 import { parseArgs } from '@tiniestfox/kit/args'
 import { UsageError } from '@tiniestfox/kit/errors'
 import {
@@ -13,7 +14,6 @@ import {
   recordRef,
   restoreRecord,
   studyRef,
-  type OpenStore,
 } from '../archive/shelf.ts'
 import { requireAtelierDir } from '../lib/paths.ts'
 import { missingFrom } from './archive.ts'

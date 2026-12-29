@@ -1,9 +1,9 @@
+import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
 import type { ViteDevServer } from 'vite'
 import { hostServer, type HostServer } from '../lib/hostServer.ts'
 import { builtGallery } from '../built/gallery.ts'
 import { builtConfig } from '../built/serve.ts'
 import { createViteConfig } from './config.ts'
-import type { OpenStore } from '../archive/shelf.ts'
 import type { OnExport } from '../lib/exporter.ts'
 import type { OnSaved, OpenWorktree } from './plugin.ts'
 

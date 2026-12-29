@@ -1,57 +1,46 @@
-// # The archive, as one repository sees it
+// # The archive, for studies
 //
-// Storing a record, finding the ones there are, and putting one back. Every caller goes
-// through this: the commands, `pick`, and whatever the gallery shows.
+// The kit's archive, told what a study's record is. Every caller goes through this: the
+// commands, `pick`, and whatever the gallery shows.
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { messageOf } from '@tiniestfox/kit/errors'
-import { git } from '@tiniestfox/kit/git'
+import type { CopiedKind } from '@tiniestfox/kit/archive/copy'
+import { type ArchivingTool, type Built, stampOf, takenAt } from '@tiniestfox/kit/archive/record'
+import { type Destination, remoteOf as kitRemoteOf } from '@tiniestfox/kit/archive/remote'
 import {
-  privateStore,
-  wranglerLogin,
-  type PrivateStore,
-} from '@tiniestfox/kit/publish/private-store'
-import { type ArchiveConfig, type BucketConfig, CONFIG, readUserConfig } from '../lib/hostConfig.ts'
+  listRecords as listAny,
+  type Listing,
+  openPlace as openAny,
+  type OpenStore,
+  readPart as readAny,
+  type Shelf,
+  storeRecord as storeAny,
+} from '@tiniestfox/kit/archive/shelf'
+import { type ArchiveConfig, CONFIG, readUserConfig } from '../lib/hostConfig.ts'
 import { DIR, hostRoot } from '../lib/paths.ts'
-import { ownerName, repoName } from '../publish/naming.ts'
-import type { Built } from './build.ts'
 import { unpack } from './contents.ts'
-import {
-  MANIFEST,
-  parseRecord,
-  recordPrefix,
-  repositoryPrefix,
-  stampOf,
-  studyPrefix,
-  type Repository,
-  type StudyRecord,
-} from './record.ts'
-import { localStore, remoteStore } from './refs.ts'
-import { remoteOf } from './remote.ts'
-import { bucketStore, eachOf, type RecordStore } from './store.ts'
+import { parseRecord, recordPrefix, SOURCE, studyPrefix, type StudyRecord } from './record.ts'
 
-/** One place records are kept, and which of the records there are this repository's. */
-export type Shelf = {
-  store: RecordStore
-  /** The place, as a person would say it. */
-  place: string
-  /** What this repository's addresses start with there. */
-  prefix: string
-  repository: Repository
+/** What atelier's archive is called. The name is in every ref it has written. */
+const ATELIER: ArchivingTool = { name: 'atelier', config: `${DIR}/${CONFIG}`, core: SOURCE }
+
+/** A study's record, as the kit files, lists and copies one. */
+export const STUDIES: CopiedKind<StudyRecord> = {
+  parse: parseRecord,
+  addressOf: (record) => recordPrefix('', record),
+  refOf: (record) => recordRef(record),
+  coreOf: ({ source }) => ({ at: source, type: 'application/gzip' }),
+  othersOf: ({ rounds }) =>
+    rounds.flatMap(({ html, designs }) => [
+      ...(html === null ? [] : [{ at: html, type: 'text/html; charset=utf-8' }]),
+      ...designs.flatMap(({ picture }) =>
+        picture === null ? [] : [{ at: picture, type: 'image/png' }],
+      ),
+    ]),
 }
 
-/**
- * Makes the store for an R2 bucket. A test hands in its own. `setting` is where a person says
- * which Cloudflare account it is in.
- */
-export type OpenStore = (config: BucketConfig, setting?: string) => PrivateStore
-
-/** The real store: the bucket, through the person's own login. */
-const cloudflare: OpenStore = (
-  { bucket, account },
-  setting = `"archive.account" in ${DIR}/${CONFIG}`,
-) => privateStore(bucket, () => wranglerLogin(account, setting))
+// ## Opening it
 
 /** The archive for this checkout. Contacts nothing; the store does that when it is used. */
 export function openShelf(dir: string, open?: OpenStore): Shelf {
@@ -64,46 +53,20 @@ export function openShelf(dir: string, open?: OpenStore): Shelf {
   return openPlace(dir, config, open)
 }
 
-/**
- * Any one place, as this repository sees it.
- *
- * Where several repositories share a place, one with no remote is refused rather than filed
- * under its folder's name. That name differs between two people's clones, and it stops being
- * the address the day a remote is added, so its records would drop out of every list without
- * a word. A clone's own records are only ever its own, so they need no such name.
- */
+/** Any one place, as this repository sees it. `setting` is where a person names an account. */
 export function openPlace(
   dir: string,
   config: ArchiveConfig,
-  open: OpenStore = cloudflare,
+  open?: OpenStore,
   setting?: string,
 ): Shelf {
-  const root = hostRoot(dir)
-  const repository = { owner: ownerName(root), name: repoName(root) }
-  if (config.in === 'local') {
-    if (git(root, ['rev-parse', '--git-dir']) === null) {
-      throw new Error(
-        'a local archive is kept in the git repository, and this folder is not in one',
-      )
-    }
-    return { store: localStore(root), place: 'this clone', prefix: '', repository }
-  }
-
-  if (repository.owner === null) {
-    throw new Error(
-      'records are filed under the repository’s owner and name, and this one has no git remote called origin to read them from',
-    )
-  }
-  const prefix = repositoryPrefix(repository.owner, repository.name)
-  if (config.in === 'r2') {
-    const store = bucketStore(open(config, setting))
-    return { store, place: config.bucket, prefix, repository }
-  }
-  const remote = remoteOf(root, config.remote)
-  const agreed = config.confirmed === remote.repository
-  const refusal = remote.astray ?? (agreed ? null : unconfirmed(remote.repository))
-  const place = `refs on ${remote.repository}`
-  return { store: remoteStore(root, remote, refusal), place, prefix, repository }
+  const agreed = config.in === 'refs' ? config.confirmed : null
+  return openAny(hostRoot(dir), config, {
+    tool: ATELIER,
+    refusal: (repository) => (agreed === repository ? null : unconfirmed(repository)),
+    open,
+    setting,
+  })
 }
 
 /** What archiving to a remote nobody has agreed to is refused with. */
@@ -112,65 +75,26 @@ const unconfirmed = (repository: string): string =>
   'Anyone who can read that repository could read every study archived there. ' +
   'If that is wanted, run:  atelier archive --confirm'
 
+/** The remote that studies are pushed to: the one named, else the repository's own `origin`. */
+export const remoteOf = (root: string, named: string | null): Destination =>
+  kitRemoteOf(root, named, ATELIER.config)
+
+// ## Storing and finding
+
 /** Stores a record, whole or not at all as far as any list can tell. */
-export async function storeRecord({ store, prefix }: Shelf, built: Built): Promise<void> {
-  const at = recordPrefix(prefix, built.record)
-  if ((await store.list(at)).length > 0) {
-    throw new Error(`${at} is already in the archive, and a record is never written over`)
-  }
-  await store.add(at, built)
-}
+export const storeRecord = (shelf: Shelf, built: Built<StudyRecord>): Promise<void> =>
+  storeAny(shelf, STUDIES, built)
 
-/** What the archive holds for this repository: its records, and any that cannot be read. */
-export type Listing = {
-  records: StudyRecord[]
-  unreadable: { at: string; why: string }[]
-  /** Every object that was listed, so a caller can tell whether a record is still whole. */
-  keys: string[]
-}
-
-/**
- * Every record of this repository, or of one study in it, newest first.
- *
- * One bad manifest is reported beside the rest rather than hiding them. Being unable to
- * reach the archive at all still throws, because a short list would read as a true one.
- */
-export async function listRecords(
-  { store, prefix }: Shelf,
+/** Every record of this repository, or of one study in it, newest first. */
+export const listRecords = (
+  shelf: Shelf,
   study?: { month: string; slug: string },
-): Promise<Listing> {
-  const keys = await store.list(study === undefined ? prefix : studyPrefix(prefix, study))
-  const listing: Listing = { records: [], unreadable: [], keys }
-  await eachOf(
-    keys.filter((key) => key.endsWith(`/${MANIFEST}`)),
-    async (key) => {
-      const body = await store.get(key.slice(0, -MANIFEST.length), MANIFEST)
-      // Removed by hand since the listing was made.
-      if (body === null) return
-      try {
-        const record = parseRecord(body.toString('utf8'))
-        if (`${recordPrefix(prefix, record)}${MANIFEST}` !== key)
-          throw new Error('filed under another name')
-        listing.records.push(record)
-      } catch (err) {
-        listing.unreadable.push({ at: key, why: messageOf(err) })
-      }
-    },
-  )
-  listing.records.sort((a, b) => b.archived.localeCompare(a.archived))
-  return listing
-}
+): Promise<Listing<StudyRecord>> =>
+  listAny(shelf, STUDIES, study === undefined ? '' : studyPrefix('', study))
 
 /** One of a record's own files. */
-export async function readPart(
-  { store, prefix }: Shelf,
-  record: StudyRecord,
-  at: string,
-): Promise<Buffer> {
-  const body = await store.get(recordPrefix(prefix, record), at)
-  if (body === null) throw new Error(`${at} is no longer in the archive`)
-  return body
-}
+export const readPart = (shelf: Shelf, record: StudyRecord, at: string): Promise<Buffer> =>
+  readAny(shelf, STUDIES, record, at)
 
 // ## Naming a record
 //
@@ -217,12 +141,6 @@ export function findRecord(
   }
   const others = named.filter((one) => one !== record && one.study.month === record.study.month)
   return { record, round: round ?? null, others }
-}
-
-/** The records whose time starts as `when` does, however it is punctuated. */
-function takenAt(records: StudyRecord[], when: string): StudyRecord[] {
-  const start = when.replace(/[:.]/g, '')
-  return records.filter(({ archived }) => stampOf(archived).startsWith(start))
 }
 
 // ## Putting one back

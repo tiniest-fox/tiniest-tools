@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { mock } from 'node:test'
+import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
 import { type PrivateStore, StoreError } from '@tiniestfox/kit/publish/private-store'
 import { scratchDir } from '@tiniestfox/kit/scratch'
-import type { OpenStore } from '../src/archive/shelf.ts'
 import { ensureInit } from '../src/cli/init.ts'
 
 /**
