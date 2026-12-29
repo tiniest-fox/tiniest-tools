@@ -30,7 +30,7 @@ import {
 } from '../lib/paths.ts'
 import { ensureInit } from './init.ts'
 import { launch } from './manifest.ts'
-import { setReport, setSections } from './references.ts'
+import { retakeOf, setReport, setSections } from './references.ts'
 import { type Captured, captureWebsite } from './website.ts'
 
 const USAGE = `usage: atelier inspiration add <study> <url> --line "<what to look at>" [--name <name>] [--at "<words on the page>"|<n>%] [--image <file>]
@@ -146,10 +146,11 @@ async function add(ref: string, rest: string[], flags: Flags, outside: Outside):
     at: place.at ?? (taken.picture === null ? null : taken.at),
     picture: taken.picture,
     problem: taken.problem,
+    covered: taken.picture === null ? null : taken.covered,
   })
 
   console.log(`\n  ${study.id}  reference ${n}`)
-  sayTaken(taken, place, `atelier inspiration picture ${study.slug} ${n} <file>`)
+  sayTaken(taken, place, retakeOf(study, n))
   console.log()
 }
 
@@ -170,7 +171,7 @@ function websiteAt(address: string): URL {
 function supply(file: string, cwd: string): Captured {
   const at = path.resolve(cwd, file)
   if (!fs.existsSync(at)) throw new Error(`no such file: ${file}`)
-  return { picture: fs.readFileSync(at), problem: null, at: null, cut: false }
+  return { picture: fs.readFileSync(at), problem: null, at: null, cut: false, covered: null }
 }
 
 /** Where on the page the line is about: some words to find, a share of the way down, or neither. */
@@ -187,11 +188,16 @@ function placeFrom(flags: Flags): Place {
 }
 
 /** What came of taking a picture, where an agent would do something about it. */
-function sayTaken(taken: Captured, place: Place, instead: string): void {
+function sayTaken(taken: Captured, place: Place, retake: string): void {
   if (taken.picture === null) {
     console.log(`  ! no picture — ${taken.problem}`)
-    console.log(`    The reference is kept with its link. To give it one:  ${instead}`)
+    console.log(`    The reference is kept with its link. To give it one:  ${retake} <file>`)
     return
+  }
+  if (taken.covered !== null) {
+    console.log(`  ! the page is probably covered — ${taken.covered}`)
+    console.log(`    Look at the picture. To take it again:  ${retake}`)
+    console.log(`    To use a picture of your own:  ${retake} <file>`)
   }
   if (taken.cut) console.log('  the page is longer than the picture, which stops partway down')
   if (place.words !== null && taken.at === null) {
@@ -217,9 +223,12 @@ async function picture(ref: string, rest: string[], flags: Flags, outside: Outsi
 
   console.log(`\n  ${study.id}  reference ${number}`)
   if (taken.picture !== null) {
-    replacePicture(reference, taken.picture, place.at ?? taken.at)
+    replacePicture(reference, taken.picture, {
+      at: place.at ?? taken.at,
+      covered: taken.covered,
+    })
   }
-  sayTaken(taken, place, `atelier inspiration picture ${study.slug} ${number} <file>`)
+  sayTaken(taken, place, retakeOf(study, reference.n))
   console.log()
 }
 

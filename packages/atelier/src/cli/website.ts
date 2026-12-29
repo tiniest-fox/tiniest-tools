@@ -2,13 +2,17 @@
 //
 // One capture of a page from top to bottom, at one desktop width, for a study's references. A
 // site that refuses is an answer rather than a failure: the reference is kept without a picture.
+// A picture with a dialog still over it is kept too, and says so.
 
 import type { Browser, Page } from 'playwright'
 import { messageOf } from '@tiniestfox/kit/errors'
+import { clearDialogs, sentElsewhere } from './dialogs.ts'
 
 // The page's own globals, which this package's types leave out.
 declare const document: { documentElement: { scrollHeight: number } }
-declare const window: { scrollTo: (x: number, y: number) => void }
+declare const window: {
+  scrollTo: ((x: number, y: number) => void) & ((to: { top: number; behavior: 'instant' }) => void)
+}
 
 /** The one width a site is captured at, and the window it is laid out for. */
 const VIEWPORT = { width: 1440, height: 900 }
@@ -31,8 +35,13 @@ export type Captured =
       at: number | null
       /** Whether the page went on past the bottom of the picture. */
       cut: boolean
+      /** What is probably over the page in the picture, or null when nothing seems to be. */
+      covered: string | null
     }
   | { picture: null; problem: string }
+
+/** A picture before anybody has asked what is over it. */
+type Photograph = Omit<Extract<Captured, { problem: null }>, 'covered'>
 
 /** Captures one page. `words` is some text on it that the reference is about. */
 export async function captureWebsite(
@@ -51,27 +60,48 @@ export async function captureWebsite(
       return { picture: null, problem: `the site answered ${answer.status()}` }
     }
     await settle(page)
-    const height = await page.evaluate(() => document.documentElement.scrollHeight)
-    const shown = Math.min(Math.max(height, VIEWPORT.height), TALLEST)
-    const at = words === null ? null : await heightOf(page, words)
-    const picture = await page.screenshot({
-      // A page is mostly photographs, and every capture is archived for good.
-      type: 'jpeg',
-      quality: 80,
-      fullPage: true,
-      animations: 'disabled',
-      clip: { x: 0, y: 0, width: VIEWPORT.width, height: shown },
-    })
-    return {
-      picture,
-      problem: null,
-      at: at === null || at >= shown ? null : at / shown,
-      cut: height > shown,
+    // A page held still behind a dialog has loaded only its first screen.
+    if ((await clearDialogs(page)).cleared) await settle(page)
+    await clearDialogs(page)
+    let taken = await photograph(page, words)
+    // Some dialogs wait a while, or for a scroll, and may have come in time for the picture.
+    let after = await clearDialogs(page)
+    if (after.cleared) {
+      taken = await photograph(page, words)
+      after = await clearDialogs(page)
     }
+    const late = after.cleared ? 'a dialog that keeps coming back' : null
+    return { ...taken, covered: sentElsewhere(url, page.url()) ?? after.left ?? late }
   } catch (err) {
     return { picture: null, problem: reasonIn(messageOf(err)) }
   } finally {
     await page.close()
+  }
+}
+
+/** Takes the picture of a page as it stands, down to the tallest one allowed. */
+async function photograph(page: Page, words: string | null): Promise<Photograph> {
+  // A page may move itself once it has settled, and its picture starts from where it stands.
+  await page.evaluate(async () => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    await new Promise((wake) => setTimeout(wake, 300))
+  })
+  const height = await page.evaluate(() => document.documentElement.scrollHeight)
+  const shown = Math.min(Math.max(height, VIEWPORT.height), TALLEST)
+  const at = words === null ? null : await heightOf(page, words)
+  const picture = await page.screenshot({
+    // A page is mostly photographs, and every capture is archived for good.
+    type: 'jpeg',
+    quality: 80,
+    fullPage: true,
+    animations: 'disabled',
+    clip: { x: 0, y: 0, width: VIEWPORT.width, height: shown },
+  })
+  return {
+    picture,
+    problem: null,
+    at: at === null || at >= shown ? null : at / shown,
+    cut: height > shown,
   }
 }
 

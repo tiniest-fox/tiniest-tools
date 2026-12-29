@@ -53,7 +53,13 @@ const capture: Capture = (url, words) =>
   Promise.resolve(
     url.includes('refuses')
       ? { picture: null, problem: 'the site answered 403' }
-      : { picture: png(1440, 9000), problem: null, at: words === null ? null : 0.4, cut: false },
+      : {
+          picture: png(1440, 9000),
+          problem: null,
+          at: words === null ? null : 0.4,
+          cut: false,
+          covered: url.includes('covers') ? 'a login dialog' : null,
+        },
   )
 
 /** Runs `atelier inspiration` with that stand-in, answering with what it printed. */
@@ -95,6 +101,7 @@ const personAdds = (root: string): number =>
     at: null,
     picture: png(800, 600),
     problem: null,
+    covered: null,
   })
 
 describe('gathering', () => {
@@ -127,6 +134,43 @@ describe('gathering', () => {
     await run(root, 'approve', 'checkout', '3')
     await assert.rejects(run(root, 'picture', 'checkout', '3', 'new.png'), /it is approved/)
     assert.equal(one(root, 3).picture?.height, 9000)
+  })
+
+  it('says a picture is probably covered, and how to take it again, until it is', async () => {
+    const root = hostRepo('covered', {})
+    const url = 'https://covers.example/'
+    const retake = 'atelier inspiration picture checkout 1'
+    const added = await run(root, 'add', 'checkout', url, '--line', 'x')
+    assert.match(added, /probably covered — a login dialog/)
+    assert.ok(added.includes(`To take it again:  ${retake}\n`))
+
+    assert.match(await run(root, 'picture', 'checkout', '1'), /probably covered/)
+    const told = (await run(root, 'read', 'checkout')).replaceAll(/\s+/g, ' ')
+    assert.ok(told.includes(`probably — a login dialog; look at it, then take it again: ${retake}`))
+    const data = await run(root, 'read', 'checkout', '--json')
+    assert.match(data, /"covered": "a login dialog"/)
+    assert.ok(data.includes(`"retake": "${retake}"`))
+
+    // An approved one keeps its picture, so it is not told to be taken again.
+    await run(root, 'approve', 'checkout', '1')
+    const kept = await run(root, 'read', 'checkout')
+    assert.match(kept, /probably — a login dialog/)
+    assert.doesNotMatch(kept, /inspiration picture/)
+    await run(root, 'approve', 'checkout', '1', '--undo')
+
+    fs.writeFileSync(path.join(root, 'mine.png'), png(300, 200))
+    await run(root, 'picture', 'checkout', '1', 'mine.png')
+    assert.doesNotMatch(await run(root, 'read', 'checkout'), /covered/)
+  })
+
+  it('reads a reference written before pictures could be called covered', async () => {
+    const root = await gathered()
+    const file = path.join(one(root, 1).dir, 'reference.json')
+    const text = fs.readFileSync(file, 'utf8')
+    const older = text.replace(/,\s*"covered": null/, '')
+    assert.notEqual(older, text)
+    fs.writeFileSync(file, older)
+    assert.equal(one(root, 1).covered, null)
   })
 
   it('refuses a file address, a missing line and a round', async () => {

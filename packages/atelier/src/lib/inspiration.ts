@@ -58,6 +58,8 @@ export type Reference = {
   picture: { file: string; width: number; height: number } | null
   /** Why there is no picture, or null when there is one. */
   problem: string | null
+  /** What is probably over the page in the picture, such as a login dialog, or null. */
+  covered: string | null
   /** Null while nobody has said either way. */
   approval: Approval | null
   notes: ReferenceNote[]
@@ -66,7 +68,7 @@ export type Reference = {
 /** What a new reference is made of. */
 export type NewReference = Pick<
   Reference,
-  'name' | 'url' | 'line' | 'addedBy' | 'at' | 'problem'
+  'name' | 'url' | 'line' | 'addedBy' | 'at' | 'problem' | 'covered'
 > & {
   picture: Buffer | null
 }
@@ -139,6 +141,7 @@ function readReference({ n, dir, created }: ReferenceDir): Reference | null {
     at: fraction(said['at']),
     picture,
     problem: picture === null ? problem : null,
+    covered: picture === null ? null : textAt(said, 'covered'),
     approval: readApproval(dir),
     notes: notesOn({ dir }),
   }
@@ -269,7 +272,11 @@ function writePicture(dir: string, bytes: Buffer): string {
  * One that has been reacted to keeps the picture it was reacted to, or an approval and a pin
  * would come to mean something the person never saw.
  */
-export function replacePicture(reference: Reference, bytes: Buffer, at: number | null): void {
+export function replacePicture(
+  reference: Reference,
+  bytes: Buffer,
+  { at, covered }: Pick<Reference, 'at' | 'covered'>,
+): void {
   const { dir, n, name, url, line, addedBy } = reference
   if (reference.picture !== null) {
     // Asked of the disk again, since taking a new picture is slow enough to be approved meanwhile.
@@ -279,7 +286,7 @@ export function replacePicture(reference: Reference, bytes: Buffer, at: number |
   const file = writePicture(dir, bytes)
   const old = reference.picture?.file
   if (old !== undefined && old !== file) fs.rmSync(old, { force: true })
-  writeJson(referenceFile(dir), { name, url, line, addedBy, at, problem: null })
+  writeJson(referenceFile(dir), { name, url, line, addedBy, at, problem: null, covered })
 }
 
 // ## Approving
@@ -312,7 +319,7 @@ function writeApproval(dir: string, said: Omit<Approval, 'day'>): void {
 // ## Removing
 
 /** What the person has said about a reference, in words, or null when nothing has been. */
-function reactionTo(reference: Reference): string | null {
+export function reactionTo(reference: Reference): string | null {
   if (isApproved(reference)) return 'it is approved'
   return fs.existsSync(notesFile(reference)) ? 'it has a note' : null
 }

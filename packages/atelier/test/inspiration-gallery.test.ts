@@ -61,6 +61,7 @@ const found = (name: string, more: Partial<NewReference> = {}): NewReference => 
   addedBy: 'agent',
   at: null,
   problem: null,
+  covered: null,
   picture: picture(TALL.width, TALL.height),
   ...more,
 })

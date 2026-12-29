@@ -169,6 +169,7 @@ async function add(dir: string, req: IncomingMessage): Promise<Study> {
     addedBy: 'you',
     at: null,
     problem: null,
+    covered: null,
     picture,
   })
   // Read again: the study was listed before this one was in it.

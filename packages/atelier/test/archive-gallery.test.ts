@@ -86,6 +86,7 @@ for (const how of ['dev', 'dev --built'] as const) {
           addedBy: 'you',
           at: null,
           problem: null,
+          covered: null,
           picture: PIXEL,
         },
       )

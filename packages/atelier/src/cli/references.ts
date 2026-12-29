@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fields, heading, indent, list, section, WIDTH } from '@tiniestfox/kit/report'
 import {
   isApproved,
+  reactionTo,
   type Reference,
   type ReferenceNote,
   referencesOf,
@@ -25,7 +26,18 @@ export type SetReport = {
 }
 
 /** One reference as `--json` gives it. */
-type ToldReference = Omit<Reference, 'dir' | 'notes'> & { notes: ToldNote[] }
+type ToldReference = Omit<Reference, 'dir' | 'notes'> & {
+  notes: ToldNote[]
+  /**
+   * The command that takes a covered picture again. Null for one that is not covered, and for one
+   * the person has reacted to, which keeps its picture.
+   */
+  retake: string | null
+}
+
+/** The command that takes a reference's picture again, or puts a file named after it in its place. */
+export const retakeOf = (study: Pick<Study, 'slug'>, n: number): string =>
+  `atelier inspiration picture ${study.slug} ${n}`
 
 /** A note with its pin in the picture's own pixels as well, which is what crops a picture. */
 type ToldNote = ReferenceNote & { pixel: { x: number; y: number } | null }
@@ -33,7 +45,13 @@ type ToldNote = ReferenceNote & { pixel: { x: number; y: number } | null }
 /** Reads a study's set as it stands. */
 export function setReport(study: Study, cwd: string): SetReport {
   const all = referencesOf(study)
-  const tell = (reference: Reference): ToldReference => told(reference, cwd)
+  const tell = (reference: Reference): ToldReference => ({
+    ...told(reference, cwd),
+    retake:
+      reference.covered === null || reactionTo(reference) !== null
+        ? null
+        : retakeOf(study, reference.n),
+  })
   return {
     approved: all.filter(isApproved).map(tell),
     notApproved: all.filter((one) => !isApproved(one)).map(tell),
@@ -42,7 +60,10 @@ export function setReport(study: Study, cwd: string): SetReport {
 }
 
 /** One reference with its folder left out and its paths made relative. */
-function told({ dir: _, picture, notes, ...rest }: Reference, cwd: string): ToldReference {
+function told(
+  { dir: _, picture, notes, ...rest }: Reference,
+  cwd: string,
+): Omit<ToldReference, 'retake'> {
   return {
     ...rest,
     picture: picture === null ? null : { ...picture, file: path.relative(cwd, picture.file) },
@@ -84,7 +105,7 @@ function group(title: string, says: string, references: ToldReference[]): string
 
 /** One reference: what it is, where it came from and the picture to open. */
 function referenceLines(one: ToldReference): string[] {
-  const { n, name, addedBy, approval, picture, problem, url, line, at } = one
+  const { n, name, addedBy, approval, picture, problem, covered, retake, url, line, at } = one
   const about = [addedBy === 'you' ? 'added by the person' : null, approvalLine(approval)]
   const rows: [string, string][] = []
   if (line !== null) rows.push(['look at', line])
@@ -93,6 +114,10 @@ function referenceLines(one: ToldReference): string[] {
   else {
     const start = at === null ? '' : `, the line is about ${percent(at)} down`
     rows.push(['picture', `${picture.file}  ${picture.width}×${picture.height}${start}`])
+  }
+  if (covered !== null) {
+    const next = retake === null ? '' : `; look at it, then take it again: ${retake} [<file>]`
+    rows.push(['covered', `probably — ${covered}${next}`])
   }
   return [heading(`${n}  ${name}`, ...about), ...indent(fields(rows, WIDTH - 8), 3)]
 }
