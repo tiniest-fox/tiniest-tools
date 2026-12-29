@@ -6,7 +6,7 @@ import { asList, asString, parseArgs } from '@tiniestfox/kit/args'
 import { overridesFrom, type ScalarValue, type Wire } from '../lib/encode.ts'
 import { isObject } from '@tiniestfox/kit/json'
 import { GENERATED } from '../lib/notes.ts'
-import { currentDay, requireAtelierDir, resolveRef, discover } from '../lib/paths.ts'
+import { currentDay, discover, locate, requireAtelierDir } from '../lib/paths.ts'
 import { readUserConfig } from '../lib/hostConfig.ts'
 import { archiveStudy, type Outside } from './archive.ts'
 import { startServer } from '../vite/server.ts'
@@ -47,13 +47,7 @@ export async function pick(argv: string[], cwd: string, outside: Outside = {}): 
       'usage: atelier pick <design> [--specimen <name>] [--add] [--values <file>] [--set k=v]',
     )
 
-  const found = resolveRef(studies, ref)
-  if (found === null) throw new Error(`no study or design matching "${ref}"`)
-  if (found.missing !== null) {
-    throw new Error(`"${found.missing}" is not in ${found.round?.id ?? found.study.id}`)
-  }
-
-  const { study, round, design } = found
+  const { study, round, design } = locate(studies, ref)
   if (design === null) {
     const names = round.designs.map((entry) => entry.name).join(', ')
     throw new Error(`"${ref}" is a round — picking is per design: ${names}`)

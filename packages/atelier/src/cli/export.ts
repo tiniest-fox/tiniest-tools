@@ -6,7 +6,7 @@ import { encodeValues, parseValues, type Values } from '../lib/encode.ts'
 import {
   discover,
   EXPORTS,
-  exportTarget,
+  locate,
   requireAtelierDir,
   type Design,
   type Round,
@@ -77,7 +77,7 @@ export async function exportRound(argv: string[], cwd: string): Promise<void> {
   const studies = discover(dir)
 
   const ref = positional[0]
-  const { study, round, design } = exportTarget(studies, ref)
+  const { study, round, design } = locate(studies, ref)
 
   const tweakable = flags['tweakable'] === true
   const password = passwordFrom(flags['password'])

@@ -63,6 +63,11 @@ export function list(_argv: string[], cwd: string): void {
       console.log(`  ${key}${key === today ? '  today' : ''}`)
     }
     console.log(`    ${study.slug}`)
+    if (study.references.length > 0) {
+      console.log(
+        `      inspiration  ${study.references.length} — atelier inspiration read ${study.slug}`,
+      )
+    }
     for (const round of study.rounds) {
       // The round you would get from a bare ref, called out so the default is
       // visible rather than something you have to know.

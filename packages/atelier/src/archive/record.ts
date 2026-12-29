@@ -37,6 +37,28 @@ export type RecordedRound = {
   designs: RecordedDesign[]
 }
 
+/** One reference as the record tells it. */
+export type RecordedReference = {
+  n: number
+  name: string
+  /** The page it came from, or null for a picture with no link. */
+  url: string | null
+  line: string | null
+  /** `agent`, or `you` for one the person added themselves. */
+  addedBy: string
+  day: string
+  /** Null while nobody had said either way. */
+  approval: { approved: boolean; by: string; day: string } | null
+  notes: string[]
+  /** Its picture's path inside the source, or null when it had none. */
+  picture: string | null
+  /** Why it had none. */
+  problem: string | null
+}
+
+/** A study's references as the record tells them, with the notes about the whole set. */
+export type RecordedInspiration = { references: RecordedReference[]; notes: string[] }
+
 /** The manifest, readable without rendering anything. */
 export type StudyRecord = {
   format: number
@@ -52,7 +74,10 @@ export type StudyRecord = {
   settled: boolean
   /** The designs the final was picked from, as `v2/ledger`. */
   chosen: string[]
+  /** Empty for a study archived before it had a design. */
   rounds: RecordedRound[]
+  /** Null for a study with no references, and for a record from before there were any. */
+  inspiration: RecordedInspiration | null
   /** The source's path inside the record. */
   source: string
   /** Every file in the source, by its path in the study, as a SHA-256 of its contents. */
@@ -140,6 +165,7 @@ export function parseRecord(manifest: string): StudyRecord {
     settled: raw['settled'] === true,
     chosen: texts(raw['chosen']),
     rounds: objects(raw['rounds']).map(roundFrom),
+    inspiration: isObject(raw['inspiration']) ? inspirationFrom(raw['inspiration']) : null,
     source: matching(raw, 'source', isInside),
     files: filesFrom(objectAt(raw, 'files')),
     fingerprint: textAt(raw, 'fingerprint'),
@@ -164,6 +190,30 @@ function roundFrom(raw: Record<string, unknown>): RecordedRound {
       problem: maybe(design, 'problem'),
     })),
   }
+}
+
+/** The references, checked. */
+function inspirationFrom(raw: Record<string, unknown>): RecordedInspiration {
+  const references = objects(raw['references']).map((one): RecordedReference => {
+    const n = one['n']
+    if (typeof n !== 'number') throw new Error('"n" is missing')
+    const said = one['approval']
+    return {
+      n,
+      name: textAt(one, 'name'),
+      url: maybe(one, 'url'),
+      line: maybe(one, 'line'),
+      addedBy: textAt(one, 'addedBy'),
+      day: textAt(one, 'day'),
+      approval: isObject(said)
+        ? { approved: said['approved'] === true, by: textAt(said, 'by'), day: textAt(said, 'day') }
+        : null,
+      notes: texts(one['notes']),
+      picture: partAt(one, 'picture'),
+      problem: maybe(one, 'problem'),
+    }
+  })
+  return { references, notes: texts(raw['notes']) }
 }
 
 /** The source's files, each path checked before anything compares or unpacks it. */

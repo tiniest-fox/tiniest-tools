@@ -16,10 +16,12 @@ import {
 import { readUserConfig, type HostAddress } from '../lib/hostConfig.ts'
 import type { HostServer } from '../lib/hostServer.ts'
 import {
+  addNotes,
+  type NewNote,
   noteLines,
   notesWithState,
-  oneLine,
   readNotes,
+  splitLine,
   stampOf,
   writeNotes,
   type NoteState,
@@ -819,10 +821,7 @@ async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse)
     // as deletable, and a route that would append a decision to it is a capability
     // waiting for its next caller.
     const studies = discover(dir)
-    const day = currentDay()
-    const written = new Map<Round, string[]>()
-    /* The machine half of each line, in the order the lines will be appended. */
-    const meta = new Map<Round, NoteState[]>()
+    const written = new Map<Round, NewNote[]>()
 
     for (const line of lines) {
       if (!isObject(line)) throw new Error('every line must be an object')
@@ -833,11 +832,6 @@ async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse)
       }
       const found = findDesign(studies, designId)
       if (found === null) throw new Error(`unknown design: ${designId}`)
-      const bullet = `- ${day}  ${oneLine(text)}`
-      const pending = written.get(found.round) ?? []
-      pending.push(bullet)
-      written.set(found.round, pending)
-
       /*
        * The anchor rides in the sibling rather than in the sentence.
        *
@@ -846,14 +840,12 @@ async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse)
        * could never be drawn back onto the design, which is most of what anchoring
        * is for. `src/lib/notes.ts` argues the split.
        */
-      const side = meta.get(found.round) ?? []
-      side.push({
-        stamp: stampOf(bullet),
+      const state = {
         ...(line['anchor'] === undefined ? {} : { anchor: line['anchor'] }),
         designId,
         specimen: typeof line['specimen'] === 'string' ? line['specimen'] : null,
-      })
-      meta.set(found.round, side)
+      }
+      written.set(found.round, [...(written.get(found.round) ?? []), { text, state }])
     }
 
     /*
@@ -862,17 +854,7 @@ async function noteRoute(dir: string, req: IncomingMessage, res: ServerResponse)
      * chrome clears the pass on success, and a partial write would clear the words
      * that never landed.
      */
-    for (const [round, pending] of written) {
-      // The index a line will have is its position in the file *after* the append,
-      // so the count before it is read first and nothing is guessed.
-      const before = noteLines(round).length
-      fs.appendFileSync(notesFile(round), pending.map((one) => `${one}\n`).join(''))
-      const state = readNotes(round)
-      ;(meta.get(round) ?? []).forEach((entry, i) => {
-        state[String(before + i)] = entry
-      })
-      writeNotes(round, state)
-    }
+    for (const [round, notes] of written) addNotes(round, notes)
 
     sendJson(res, 200, {
       ok: true,
@@ -925,15 +907,6 @@ async function notesRoute(dir: string, req: IncomingMessage, res: ServerResponse
   } catch (err) {
     sendJson(res, 500, { ok: false, error: messageOf(err) })
   }
-}
-
-const LINE = /^-\s+(\d{4}-\d{2}-\d{2})\s+(.*)$/s
-
-function splitLine(line: string): { day: string | null; text: string } {
-  const match = LINE.exec(line.trim())
-  return match === null
-    ? { day: null, text: line.replace(/^-\s+/, '') }
-    : { day: match[1] ?? null, text: match[2] ?? '' }
 }
 
 /**

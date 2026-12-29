@@ -212,7 +212,8 @@ export function findRecord(
   }
   if (round !== undefined && !record.rounds.some(({ name }) => name === round)) {
     const names = record.rounds.map(({ name }) => name).join(', ')
-    throw new Error(`${recordRef(record)} has no ${round} — it has ${names}`)
+    const has = names === '' ? 'only references' : names
+    throw new Error(`${recordRef(record)} has no ${round} — it has ${has}`)
   }
   const others = named.filter((one) => one !== record && one.study.month === record.study.month)
   return { record, round: round ?? null, others }

@@ -36,6 +36,8 @@ export async function renderStudy(
   study: Study,
   say: (line: string) => void,
 ): Promise<RenderedRound[]> {
+  // Only references so far, whose pictures are files already.
+  if (study.rounds.length === 0) return []
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'atelier-render-'))
   const { server, url, host } = await startServer({ dir, port: 0 })
   let browser: Browser | undefined

@@ -21,14 +21,7 @@ import { parseValues, type Values } from '../lib/encode.ts'
 import { messageOf } from '@tiniestfox/kit/errors'
 import type { ExportRequest } from '../lib/exporter.ts'
 import { isObject } from '@tiniestfox/kit/json'
-import {
-  discover,
-  EXPORTS,
-  exportTarget,
-  findDesign,
-  hostRoot,
-  type Located,
-} from '../lib/paths.ts'
+import { discover, EXPORTS, locate, findDesign, hostRoot, type Located } from '../lib/paths.ts'
 import { savedValues } from '../lib/saved.ts'
 import { keyFor, repoName } from '../publish/naming.ts'
 import { r2 } from '@tiniestfox/kit/publish/r2'
@@ -163,7 +156,7 @@ async function publishRoute(dir: string, req: IncomingMessage, res: ServerRespon
   try {
     const ref = (await readBody(req, 'publish'))['ref']
     if (typeof ref !== 'string' || ref === '') throw new Error('publish body needs a ref')
-    const { study, round, design } = exportTarget(discover(dir), ref)
+    const { study, round, design } = locate(discover(dir), ref)
 
     const root = hostRoot(dir)
     const key = keyFor(repoName(root), study, round, design?.name)

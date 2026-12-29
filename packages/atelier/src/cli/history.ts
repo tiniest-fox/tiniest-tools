@@ -19,7 +19,12 @@ import {
   WIDTH,
   wrap,
 } from '@tiniestfox/kit/report'
-import type { RecordedDesign, RecordedRound, StudyRecord } from '../archive/record.ts'
+import type {
+  RecordedDesign,
+  RecordedInspiration,
+  RecordedRound,
+  StudyRecord,
+} from '../archive/record.ts'
 import { stampOf } from '../archive/record.ts'
 import {
   findRecord,
@@ -65,8 +70,10 @@ export async function history(argv: string[], cwd: string, open?: OpenStore): Pr
 const day = (archived: string): string => archived.slice(0, 16).replace('T', ' ')
 
 /** Whether a record settled anything, and on what. */
-const outcome = ({ settled, chosen }: StudyRecord): string =>
-  settled ? `settled${chosen.length === 0 ? '' : ` on ${chosen.join(', ')}`}` : 'not settled'
+const outcome = ({ settled, chosen, rounds }: StudyRecord): string => {
+  if (rounds.length === 0) return 'references only'
+  return settled ? `settled${chosen.length === 0 ? '' : ` on ${chosen.join(', ')}`}` : 'not settled'
+}
 
 /** Every record, a row each, then any that could not be read. */
 function listed({ place, repository }: Shelf, { records, unreadable }: Listing): string[] {
@@ -107,7 +114,7 @@ function listed({ place, repository }: Shelf, { records, unreadable }: Listing):
 
 /** A record as text: what was tried, what was said about it and what was chosen. */
 function told(record: StudyRecord, only: string | null, others: StudyRecord[]): string[] {
-  const { study, commit, archived, by, rounds } = record
+  const { study, commit, archived, by, rounds, inspiration } = record
   const ref = recordRef(record)
   const lines = [
     heading(study.title, ref),
@@ -118,6 +125,7 @@ function told(record: StudyRecord, only: string | null, others: StudyRecord[]): 
       ['commit', commit ?? 'none'],
     ]),
   ]
+  if (only === null && inspiration !== null) lines.push(...inspirationSection(inspiration))
   for (const round of rounds) {
     if (only === null || round.name === only) lines.push(...roundSection(round))
   }
@@ -127,6 +135,29 @@ function told(record: StudyRecord, only: string | null, others: StudyRecord[]): 
   }
   lines.push('', `atelier history ${ref} --open  ·  atelier restore ${ref}`)
   return lines
+}
+
+/** The references: what each was, what was said about it, and whether it was approved. */
+function inspirationSection({ references, notes }: RecordedInspiration): string[] {
+  const body = references.flatMap((one) => {
+    const by = one.approval?.by === 'agent' ? ', recorded by the agent' : ''
+    const rows: [string, string][] = []
+    if (one.line !== null) rows.push(['look at', one.line])
+    if (one.url !== null) rows.push(['link', one.url])
+    if (one.problem !== null) rows.push(['picture', `none — ${one.problem}`])
+    for (const note of one.notes) rows.push(['note', note])
+    return [
+      '',
+      heading(
+        `${one.n}  ${one.name}`,
+        one.approval?.approved === true ? `approved${by}` : `not approved${by}`,
+        one.addedBy === 'you' ? 'added by the person' : null,
+      ),
+      ...fields(rows, WIDTH - 8).map((line) => `  ${line}`),
+    ]
+  })
+  if (notes.length > 0) body.push('', 'notes', ...list(notes, WIDTH - 6))
+  return section('inspiration', ['its pictures are in the source'], body)
 }
 
 /** One round: its designs, then its notes. */
@@ -168,6 +199,12 @@ async function fetchPage(
     name === null
       ? record.rounds.findLast(({ html }) => html !== null)
       : record.rounds.find((one) => one.name === name)
+  if (record.rounds.length === 0) {
+    const ref = recordRef(record)
+    throw new Error(
+      `${ref} has only references, so it has no page — read them with atelier history ${ref}, or see their pictures with atelier restore ${ref}`,
+    )
+  }
   if (round === undefined || round.html === null) {
     throw new Error(
       `${recordRef(record)} has no page${name === null ? '' : ` for ${name}`} — ` +

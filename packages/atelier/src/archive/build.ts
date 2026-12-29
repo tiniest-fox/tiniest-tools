@@ -8,7 +8,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { git } from '@tiniestfox/kit/git'
-import { noteLines, pickedFrom } from '../lib/notes.ts'
+import { referencesOf, setHome } from '../lib/inspiration.ts'
+import { noteLines, type NotesHome, pickedFrom } from '../lib/notes.ts'
 import { currentDay, hostRoot, type Round, type Study } from '../lib/paths.ts'
 import { savedValues } from '../lib/saved.ts'
 import { fingerprintOf, hashFiles, pack } from './contents.ts'
@@ -18,6 +19,7 @@ import {
   pageFor,
   pictureFor,
   SOURCE,
+  type RecordedInspiration,
   type RecordedRound,
   type Repository,
   type StudyRecord,
@@ -58,6 +60,7 @@ export async function buildRecord(
   render: Render,
 ): Promise<Built> {
   const files = hashFiles(study.dir)
+  const inspiration = recordedSet(study)
   const source = await sourceOf(study, Object.keys(files))
   const drawn = await render(study)
   // Drawing takes long enough for somebody to save a design meanwhile, and a record whose
@@ -79,6 +82,7 @@ export async function buildRecord(
     settled: settled !== undefined,
     chosen: settled === undefined ? [] : pickedFrom(settled),
     rounds,
+    inspiration,
     source: SOURCE,
     files,
     fingerprint: fingerprintOf(files),
@@ -111,7 +115,7 @@ function recorded(round: Round, drawn: RenderedRound | undefined, parts: Part[])
   return {
     name: round.name,
     day: round.created === 0 ? null : currentDay(new Date(round.created)),
-    notes: noteLines(round).map((line) => line.replace(/^- /, '')),
+    notes: notesIn(round),
     html: html === null ? null : pageFor(round.name),
     missing: html === null ? (drawn?.missing ?? 'it was not rendered') : null,
     designs: round.designs.map((design, i) => {
@@ -130,6 +134,31 @@ function recorded(round: Round, drawn: RenderedRound | undefined, parts: Part[])
       }
     }),
   }
+}
+
+/** The notes a folder keeps, without their bullets. */
+const notesIn = (home: NotesHome): string[] =>
+  noteLines(home).map((line) => line.replace(/^- /, ''))
+
+/** The study's references, for a manifest that can be read without unpacking the pictures. */
+function recordedSet(study: Study): RecordedInspiration | null {
+  if (study.references.length === 0) return null
+  const references = referencesOf(study).map((one) => ({
+    n: one.n,
+    name: one.name,
+    url: one.url,
+    line: one.line,
+    addedBy: one.addedBy,
+    day: one.day,
+    approval: one.approval,
+    notes: notesIn(one),
+    picture:
+      one.picture === null
+        ? null
+        : path.relative(study.dir, one.picture.file).split(path.sep).join('/'),
+    problem: one.problem,
+  }))
+  return { references, notes: notesIn(setHome(study)) }
 }
 
 /** Who is archiving, as they sign their commits, or as they log in to this machine. */

@@ -6,6 +6,7 @@ import { findAtelierDir } from '../lib/paths.ts'
 import { archive } from './archive.ts'
 import { adopt } from './adopt.ts'
 import { inject } from './inject.ts'
+import { inspiration } from './inspiration.ts'
 import { brief } from './brief.ts'
 import { catalogue } from './catalogue.ts'
 import { check } from './check.ts'
@@ -239,9 +240,55 @@ const COMMANDS: Record<string, Command> = {
     run: note,
     forms: [
       { usage: 'note [ref] "<text>"', says: ['write down what was decided, for that brief'] },
+      {
+        usage: 'note <study>/inspiration[/<n>] "<text>"',
+        says: ['the same about a study’s references, or about one of them'],
+      },
     ],
   },
   list: { run: list, forms: [{ usage: 'list', says: ['what exists'] }] },
+  inspiration: {
+    run: (argv, cwd) => inspiration(argv, cwd),
+    forms: [
+      {
+        usage: 'inspiration add <study> <url> --line "<what to look at>"',
+        says: [
+          'capture a website as a reference for a study, which it starts if there is none',
+          '— a site that refuses is kept without a picture',
+        ],
+      },
+      {
+        usage: 'inspiration add <study> --image <file> --line "<what to look at>"',
+        says: ['add a picture you already have'],
+      },
+      {
+        usage: 'inspiration picture <study> <n> [<file>]',
+        says: ['take a poor or missing picture again, or supply one'],
+      },
+      {
+        usage: 'inspiration approve <study> <n>... [--undo]',
+        says: [
+          'record an approval the person stated in chat, or that they took one back',
+          '— never the agent’s own judgment; it is marked as recorded by the agent',
+        ],
+      },
+      {
+        usage: 'inspiration remove <study> <n>...',
+        says: [
+          'clear out references nobody reacted to',
+          '— refuses one that is approved, was added by the person or has a note',
+        ],
+      },
+      {
+        usage: 'inspiration read <study> [--json]',
+        says: ['what is approved, what is not, and every note — `brief` prints this too'],
+      },
+    ],
+    detail: `
+  options   --name "<name>"      what to call it; its site’s name otherwise
+            --at "<words>"       some text on the page the line is about, or 35% for that far down
+            --image <file>       a PNG, JPEG, WebP or GIF, instead of capturing the link`,
+  },
   prune: {
     run: (argv, cwd) => prune(argv, cwd),
     forms: [

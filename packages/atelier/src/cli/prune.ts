@@ -163,7 +163,7 @@ function designPaths(round: Round, design: Design): string[] {
   ].filter((file) => fs.existsSync(file))
 }
 
-type Row = { id: string; bytes: number; rounds: number }
+type Row = { id: string; bytes: number; rounds: number; references: number }
 
 /**
  * Least recently worked on first.
@@ -184,6 +184,7 @@ function studyRows(studies: Study[]): Row[] {
       bytes: bytesUnder(study.dir) - shotDirs(study.dir).reduce((n, d) => n + bytesUnder(d), 0),
       created: study.created,
       rounds: study.rounds.length,
+      references: study.references.length,
     }))
     .toSorted((a, b) => a.created - b.created)
 }
@@ -220,7 +221,11 @@ function report(dir: string, studies: Study[]): void {
   console.log('\n  the record — least recently worked on first, and only you remove these')
   for (const r of rows) {
     const rounds = `${r.rounds} round${r.rounds === 1 ? '' : 's'}`
-    console.log(`    ${r.id.padEnd(wide)}  ${human(r.bytes).padStart(8)}   ${rounds}`)
+    const references = r.references === 1 ? '1 reference' : `${r.references} references`
+    // References are often most of a study's size, so a row says it has them.
+    const holds =
+      r.references === 0 ? rounds : r.rounds === 0 ? references : `${rounds}, ${references}`
+    console.log(`    ${r.id.padEnd(wide)}  ${human(r.bytes).padStart(8)}   ${holds}`)
   }
   console.log(`\n    atelier prune <study>  ·  <study>/<round>  ·  <study>/<round>/<design>\n`)
 }
@@ -299,9 +304,11 @@ export async function prune(argv: string[], cwd: string, open?: OpenStore): Prom
    * the newest of something is the obvious default; deleting the newest of
    * something and leaving the rest is a thing almost nobody means. Naming the
    * round explicitly is how you say you meant it.
+   *
+   * The study takes its references with it; a round leaves them, since they belong to no round.
    */
   const named = /\/(?:v\d+|final)/.test(ref)
-  const target = named ? found.round.dir : found.study.dir
+  const target = named && found.round !== null ? found.round.dir : found.study.dir
   const label = path.relative(root, target)
 
   if (!force) await refuseOnlyCopies(dir, found.study, [target], label, open)
