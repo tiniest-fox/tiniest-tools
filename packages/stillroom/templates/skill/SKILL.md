@@ -819,8 +819,8 @@ each place.
   leave out, then pass each with `--leave-out`; later records leave it out too, and so is any
   copy with the same bytes, whether `take` made it or you renamed the file. A copy you make
   or rename by hand and then edit, before the next `take`, `run` or `archive`, is a new file and
-  would be sent: leave it out as well. When `archive`
-  refuses because a file it needs holds the same, take the data out of that file; `--put-back`
+  would be sent, and so would anything a run's own code writes from one: leave it out as well.
+  When `archive` refuses because a file it needs holds the same, take the data out of that file; `--put-back`
   lets the contents go, so ask the person first. The words that
   make the page, such as `take.yaml`, always go.
 - **An experiment keeps its name.** Two records of one name are one experiment at two times, so

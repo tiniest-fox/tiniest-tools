@@ -216,7 +216,7 @@ function whatGoes(
 
 /** What leaving a file out cannot hold back, for the person to know before they agree. */
 const NEW_FILE =
-  'A copy made and edited outside stillroom’s commands, before the next take, run or archive, counts as a new file and would be sent. So does a file named here, once it is renamed and edited that way.'
+  'A copy made and edited outside stillroom’s commands, before the next take, run or archive, counts as a new file and would be sent. So does a file named here, once it is renamed and edited that way, and anything a run’s own code writes from one.'
 
 /** What the manifest says beyond the files themselves, a field to a line. */
 function alsoSays({

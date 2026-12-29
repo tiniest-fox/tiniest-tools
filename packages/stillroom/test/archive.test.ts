@@ -381,7 +381,7 @@ describe('contents a person was told stay here', () => {
         assert.match(await run('--confirm'), /Agreed already/)
         assert.match(
           (await run('--confirm')).replaceAll(/\s+/g, ' '),
-          /A copy made and edited outside stillroom’s commands, .* counts as a new file and would be sent/,
+          /A copy made and edited outside stillroom’s commands, .* counts as a new file and would be sent.* anything a run’s own code writes from one/,
         )
         assert.match(await run('--confirm'), /stays here\s+· .*\s+· label\/take-2\/inputs/)
         assert.deepEqual(
