@@ -7,6 +7,8 @@
 
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
 import zlib from 'node:zlib'
@@ -70,6 +72,39 @@ const found = (name: string, more: Partial<NewReference> = {}): NewReference => 
 })
 
 const ID = '2026-12/checkout'
+
+/**
+ * A proxy in front of the gallery, as a hosted sandbox has: its own address, and `Host`
+ * rewritten to the server's.
+ */
+async function proxyTo(url: string): Promise<{ url: string; close: () => void }> {
+  const { host } = new URL(url)
+  const server = http.createServer((req, res) => {
+    const onward = http.request(
+      new URL(req.url ?? '/', url),
+      { method: req.method, headers: { ...req.headers, host } },
+      (answer) => {
+        res.writeHead(answer.statusCode ?? 502, answer.headers)
+        answer.pipe(res)
+      },
+    )
+    onward.on('error', () => res.destroy())
+    res.on('close', () => onward.destroy())
+    req.pipe(onward)
+  })
+  await new Promise<void>((ready) => {
+    server.listen(0, 'localhost', ready)
+  })
+  const at: AddressInfo | string | null = server.address()
+  assert.ok(typeof at === 'object' && at !== null)
+  return {
+    url: `http://localhost:${at.port}`,
+    close: () => {
+      server.close()
+      server.closeAllConnections()
+    },
+  }
+}
 
 for (const how of ['dev', 'dev --built'] as const) {
   describe(`inspiration under \`atelier ${how}\``, () => {
@@ -145,6 +180,25 @@ for (const how of ['dev', 'dev --built'] as const) {
         [reference(1).approval?.by, reference(2).approval?.by, reference(3).approval],
         ['you', 'you', null],
       )
+    })
+
+    it('saves an approval made through a proxy that rewrites the host', async () => {
+      const proxy = await proxyTo(started?.url ?? '')
+      try {
+        await page().goto(`${proxy.url}/?p=checkout/inspiration`)
+        const saved = page().waitForResponse((answer) => answer.url().endsWith('/approve'))
+        await cell('one').getByRole('button', { name: 'Approved: one' }).click()
+        assert.equal((await saved).status(), 200)
+        assert.equal(isApproved(reference(1)), false)
+        const again = page().waitForResponse((answer) => answer.url().endsWith('/approve'))
+        await cell('one').getByRole('button', { name: 'Approve: one' }).click()
+        assert.equal((await again).status(), 200)
+        assert.equal(isApproved(reference(1)), true)
+      } finally {
+        await goto(`?p=checkout/inspiration`)
+        await cell('one').waitFor()
+        proxy.close()
+      }
     })
 
     it('steps through them by the rail and the keys, stopping at either end', async () => {

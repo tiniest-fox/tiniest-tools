@@ -45,11 +45,23 @@ export function sendText(res: ServerResponse, status: number, text: string): voi
  * so a route that starts a build, or publishes a round, cannot take the body on
  * trust. A GET that starts a process — the checkout switcher's link — has the
  * same exposure by a different door: an image tag or a pasted address reaches
- * it as easily as a fetch does. The browser says where a request came from in two headers it will not
- * let a page forge: `Origin` on every cross-origin POST, and `Sec-Fetch-Site` on
- * everything. Either one naming somewhere other than this server is a refusal.
- * A request carrying neither — `curl`, a script — is a person at their own
- * machine, and passes.
+ * it as easily as a fetch does. The browser says where a request came from in a
+ * header it will not let a page forge: `Sec-Fetch-Site`, on everything it sends
+ * to an https or localhost address.
+ *
+ * **That header settles it when it is there, and `Origin` is not compared with
+ * `Host` as well.** The browser compares the address the person opened with the
+ * one it is asking, and that is the question. Behind a proxy `Host` is whatever
+ * the proxy wrote, usually `localhost`, so comparing it refuses the gallery its
+ * own requests.
+ *
+ * `Origin` against `Host` is what is left for a browser that sends no
+ * `Sec-Fetch-Site`: an old one, or any at a plain-http address other than
+ * localhost. There a proxy that rewrites `Host` is still refused, since nothing
+ * then tells the gallery from another site. A request carrying neither header
+ * passes, as `curl` or a script. A POST from another site always carries one, but
+ * a GET that such a browser sends carries neither, so there the switcher's link
+ * is open to an image tag on any page that knows a checkout's path.
  *
  * `Sec-Fetch-Site: none` is refused too, and on purpose: it is what the browser
  * sends for an address typed, pasted, bookmarked or restored — a navigation no
@@ -58,7 +70,8 @@ export function sendText(res: ServerResponse, status: number, text: string): voi
  */
 export function foreign(req: IncomingMessage): string | null {
   const site = req.headers['sec-fetch-site']
-  if (site !== undefined && site !== 'same-origin') return `sec-fetch-site is ${site}`
+  if (site === 'same-origin') return null
+  if (site !== undefined) return `sec-fetch-site is ${site}`
 
   const origin = req.headers['origin']
   if (origin === undefined) return null
