@@ -224,7 +224,7 @@ function report(dir: string, studies: Study[]): void {
     const references = r.references === 1 ? '1 reference' : `${r.references} references`
     // References are often most of a study's size, so a row says it has them.
     const holds =
-      r.references === 0 ? rounds : r.rounds === 0 ? references : `${rounds}, ${references}`
+      r.rounds === 0 ? references : r.references === 0 ? rounds : `${rounds}, ${references}`
     console.log(`    ${r.id.padEnd(wide)}  ${human(r.bytes).padStart(8)}   ${holds}`)
   }
   console.log(`\n    atelier prune <study>  ·  <study>/<round>  ·  <study>/<round>/<design>\n`)

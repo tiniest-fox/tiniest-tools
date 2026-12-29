@@ -47,7 +47,8 @@ function seedsFrom(names: string[], count: string | undefined): Seed[] {
 /** What a study already holds: its rounds by name, and its references counted. */
 function beside({ rounds, references }: Study): string {
   const held = references.length === 1 ? '1 reference' : `${references.length} references`
-  return [...rounds.map(({ name }) => name), ...(references.length === 0 ? [] : [held])].join(', ')
+  const all = [...rounds.map(({ name }) => name), ...(references.length === 0 ? [] : [held])]
+  return all.length === 0 ? 'a set with no references left' : all.join(', ')
 }
 
 export function newStudy(argv: string[], cwd: string): void {

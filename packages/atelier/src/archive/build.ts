@@ -142,7 +142,7 @@ const notesIn = (home: NotesHome): string[] =>
 
 /** The study's references, for a manifest that can be read without unpacking the pictures. */
 function recordedSet(study: Study): RecordedInspiration | null {
-  if (study.references.length === 0) return null
+  if (!study.gathered) return null
   const references = referencesOf(study).map((one) => ({
     n: one.n,
     name: one.name,

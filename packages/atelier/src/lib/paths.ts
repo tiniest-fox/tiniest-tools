@@ -135,10 +135,15 @@ export type Study = {
   created: number
   /** Oldest round first, so `latest` is the last entry. */
   rounds: Round[]
-  /** The round a bare ref means, or null for a study that so far holds only references. */
+  /** The round a bare ref means, or null for a study that so far holds only its set of references. */
   latest: Round | null
   /** By number, which is the order they were added in. */
   references: ReferenceDir[]
+  /**
+   * Whether it has a set of references, which one emptied by removing them all still is: its notes
+   * stand, and its numbers are never given out again. Ask this, not how many there are.
+   */
+  gathered: boolean
 }
 
 /** Absolute path to the host repo's .atelier directory. */
@@ -348,6 +353,22 @@ function readReferences(studyDir: string): ReferenceDir[] {
 }
 
 /**
+ * The day a set with no references left was last added to, or null when there is no set.
+ *
+ * It is one for as long as it holds notes or numbers it has given out. A number's file says the
+ * day; one that says none counts from the start of the study's month.
+ */
+function emptiedSet(studyDir: string, month: string): number | null {
+  const home = path.join(studyDir, INSPIRATION)
+  const numbers = path.join(home, 'numbers')
+  const given = safeReaddir(numbers).filter(({ name }) => /^\d+$/.test(name))
+  if (given.length === 0 && !fs.existsSync(notesFile({ dir: home }))) return null
+  return given
+    .map(({ name }) => createdFrom(fs.readFileSync(path.join(numbers, name), 'utf8').trim()))
+    .reduce((day, one) => Math.max(day, one), createdFrom(`${month}-01`))
+}
+
+/**
  * Discover every study, round and design under .atelier.
  *
  * Shape: .atelier/<YYYY-MM>/<study>/<vN>/<design>.tsx
@@ -356,7 +377,8 @@ function readReferences(studyDir: string): ReferenceDir[] {
  * hold loose designs *and* round directories has two answers to "what is in
  * it", and every reader would have to agree on which one wins.
  *
- * A study may hold references and no round yet: gathering them comes before the first design.
+ * A study may hold references and no round yet: gathering them comes before the first design. It
+ * stays a study when those are all removed, since what was said about them still stands.
  * It is listed all the same, with a null `latest`, so a command that needs a round can say what
  * is missing instead of quietly answering about some other study.
  *
@@ -381,7 +403,9 @@ export function discover(dir: string): Study[] {
       // derivative and hide the round that holds the argument.
       const latest = rounds.findLast((round) => !round.final) ?? rounds.at(-1) ?? null
       const references = readReferences(studyDir)
-      if (latest === null && references.length === 0) continue
+      const emptied = references.length === 0 ? emptiedSet(studyDir, month) : null
+      const gathered = references.length > 0 || emptied !== null
+      if (latest === null && !gathered) continue
 
       studies.push({
         id: studyId,
@@ -393,10 +417,14 @@ export function discover(dir: string): Study[] {
         // another round is the gesture that says you are working on this again,
         // so it belongs with today's work rather than with the day it began. Adding a
         // reference says the same thing.
-        created: [...rounds, ...references].reduce((day, one) => Math.max(day, one.created), 0),
+        created: [...rounds, ...references].reduce(
+          (day, one) => Math.max(day, one.created),
+          emptied ?? 0,
+        ),
         rounds,
         latest,
         references,
+        gathered,
       })
     }
   }
@@ -479,6 +507,7 @@ export function proofStudy(dir: string): (Study & { latest: Round }) | null {
     rounds: [round],
     latest: round,
     references: [],
+    gathered: false,
   }
 }
 
@@ -529,7 +558,7 @@ export function findDesign(studies: Study[], id: string): Located | null {
  */
 export type Resolved =
   | { study: Study; round: Round; design: Design | null; missing: null }
-  /** The study is there and has only references, so the ref got as far as it can. */
+  /** The study is there and has no round yet, so the ref got as far as it can. */
   | { study: Study; round: null; design: null; missing: null }
   | { study: Study; round: Round | null; design: null; missing: string }
 
@@ -592,7 +621,7 @@ export function studyNamed(studies: Study[], ref: string): Study | null {
 export function roundOf(study: Study): Round {
   if (study.latest !== null) return study.latest
   throw new Error(
-    `${study.id} has only references so far, and this needs a round — \`atelier new ${study.slug}\` opens v1`,
+    `${study.id} has no round yet, and this needs one — \`atelier new ${study.slug}\` opens v1`,
   )
 }
 

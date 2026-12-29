@@ -384,9 +384,9 @@ export function resolveRecord(
   })
   if (record === undefined) return null
   const round = record.rounds.find((one) => one.name === name) ?? null
-  // Named, or all there is.
+  // Named, or all there is, even when every reference had been removed.
   const references =
-    record.references.length > 0 && (name === REFERENCES || record.rounds.length === 0)
+    record.rounds.length === 0 || (name === REFERENCES && record.references.length > 0)
   return { record, round, references }
 }
 

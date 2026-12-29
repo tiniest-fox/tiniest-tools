@@ -11,7 +11,7 @@
 // - `2026-12-29-3/approval.json` is whether it is approved, and who said so.
 // - `2026-12-29-3/notes.md` and its state are its notes, kept as a round's are.
 // - `notes.md` beside those folders holds notes about the set as a whole.
-// - `numbers/3` says that 3 has been given out.
+// - `numbers/3` says that 3 has been given out, and on what day.
 //
 // **Each fact has a file of its own, so nothing has to be locked.** The person approves in the
 // gallery while an agent adds and removes from other processes, and none of them ever rewrites
@@ -55,6 +55,8 @@ export type Reference = {
   addedBy: By
   /** How far down the picture the line is about, as a fraction, or null for the top. */
   at: number | null
+  /** The words on the page that `at` was found by, so a new capture can look for them again. */
+  words: string | null
   picture: { file: string; width: number; height: number } | null
   /** Why there is no picture, or null when there is one. */
   problem: string | null
@@ -68,7 +70,7 @@ export type Reference = {
 /** What a new reference is made of. */
 export type NewReference = Pick<
   Reference,
-  'name' | 'url' | 'line' | 'addedBy' | 'at' | 'problem' | 'covered'
+  'name' | 'url' | 'line' | 'addedBy' | 'at' | 'words' | 'problem' | 'covered'
 > & {
   picture: Buffer | null
 }
@@ -139,6 +141,7 @@ function readReference({ n, dir, created }: ReferenceDir): Reference | null {
     line: textAt(said, 'line'),
     addedBy: said['addedBy'] === 'agent' ? 'agent' : 'you',
     at: fraction(said['at']),
+    words: textAt(said, 'words'),
     picture,
     problem: picture === null ? problem : null,
     covered: picture === null ? null : textAt(said, 'covered'),
@@ -237,7 +240,8 @@ export function addReference(study: { dir: string }, made: NewReference): number
  * Gives out the next number, once.
  *
  * "I like 2 and 5" has to mean the same two later, so a number is claimed by a file that outlives
- * its reference. Creating that file fails when another process got there first.
+ * its reference. Creating that file fails when another process got there first. It says the day, which
+ * is all that dates a set whose references have gone.
  */
 function claimNumber(study: { dir: string }): number {
   const home = setHome(study).dir
@@ -249,7 +253,7 @@ function claimNumber(study: { dir: string }): number {
       .map((name) => Number(/(?:^|-)(\d+)$/.exec(name)?.[1] ?? 0))
       .reduce((most, n) => Math.max(most, n), 0)
     try {
-      fs.closeSync(fs.openSync(path.join(numbers, String(given + 1)), 'wx'))
+      fs.writeFileSync(path.join(numbers, String(given + 1)), `${currentDay()}\n`, { flag: 'wx' })
       return given + 1
     } catch (err) {
       if (!(err instanceof Error && 'code' in err && err.code === 'EEXIST')) throw err
@@ -276,7 +280,7 @@ function writePicture(dir: string, bytes: Buffer): string {
 export function replacePicture(
   reference: Reference,
   bytes: Buffer,
-  { at, covered }: Pick<Reference, 'at' | 'covered'>,
+  { at, words, covered }: Pick<Reference, 'at' | 'words' | 'covered'>,
 ): void {
   const { dir, n, name, url, line, addedBy } = reference
   if (reference.picture !== null) {
@@ -287,7 +291,7 @@ export function replacePicture(
   const file = writePicture(dir, bytes)
   const old = reference.picture?.file
   if (old !== undefined && old !== file) fs.rmSync(old, { force: true })
-  writeJson(referenceFile(dir), { name, url, line, addedBy, at, problem: null, covered })
+  writeJson(referenceFile(dir), { name, url, line, addedBy, at, words, problem: null, covered })
 }
 
 // ## Approving

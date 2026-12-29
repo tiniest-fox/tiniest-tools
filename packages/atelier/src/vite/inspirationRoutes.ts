@@ -190,6 +190,7 @@ async function add(dir: string, req: IncomingMessage): Promise<Study> {
     line: null,
     addedBy: 'you',
     at: null,
+    words: null,
     problem: null,
     covered: null,
     picture,

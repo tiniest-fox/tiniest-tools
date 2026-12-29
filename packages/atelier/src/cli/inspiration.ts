@@ -145,6 +145,7 @@ async function add(ref: string, rest: string[], flags: Flags, outside: Outside):
     addedBy: 'agent',
     at: place.at ?? (taken.picture === null ? null : taken.at),
     picture: taken.picture,
+    words: place.words,
     problem: taken.problem,
     covered: taken.picture === null ? null : taken.covered,
   })
@@ -200,10 +201,22 @@ function sayTaken(taken: Captured, place: Place, retake: string): void {
     console.log(`    To use a picture of your own:  ${retake} <file>`)
   }
   if (taken.cut) console.log('  the page is longer than the picture, which stops partway down')
-  if (place.words !== null && taken.at === null) {
+  if (place.words !== null && place.at === null && taken.at === null) {
     console.log(`  ! "${place.words}" was not found on it, so it opens at the top`)
   }
 }
+
+/**
+ * Where the line points in a reference's next picture, when nobody says.
+ *
+ * The page is captured again to be rid of something over it, not because the line changed. So the
+ * words it was found by are looked for again. A supplied picture cannot be searched, and keeps the
+ * share of the way down.
+ */
+const placeAgain = ({ at, words }: Reference, searched: boolean): Place => ({
+  words,
+  at: searched && words !== null ? null : at,
+})
 
 /** Takes a reference's picture again, or puts a supplied one in its place. */
 async function picture(ref: string, rest: string[], flags: Flags, outside: Outside): Promise<void> {
@@ -212,7 +225,8 @@ async function picture(ref: string, rest: string[], flags: Flags, outside: Outsi
   const study = studyFor(ref, outside.cwd)
   const [reference] = numbered(study, [number])
   if (reference === undefined) return
-  const place = placeFrom(flags)
+  const again = flags['at'] === undefined
+  const place = again ? placeAgain(reference, file === undefined) : placeFrom(flags)
 
   let taken: Captured
   if (file !== undefined) {
@@ -222,13 +236,14 @@ async function picture(ref: string, rest: string[], flags: Flags, outside: Outsi
   } else throw new Error(`${number} has no link to capture, so name a file`)
 
   console.log(`\n  ${study.id}  reference ${number}`)
+  const at = place.at ?? (taken.picture === null ? null : taken.at)
   if (taken.picture !== null) {
-    replacePicture(reference, taken.picture, {
-      at: place.at ?? taken.at,
-      covered: taken.covered,
-    })
+    replacePicture(reference, taken.picture, { at, words: place.words, covered: taken.covered })
   }
   sayTaken(taken, place, retakeOf(study, reference.n))
+  if (taken.picture !== null && again && at !== null) {
+    console.log(`  the line is still about ${Math.round(at * 100)}% down; --at moves it`)
+  }
   console.log()
 }
 

@@ -37,7 +37,8 @@ export function note(argv: string[], cwd: string): void {
   const [first, ...rest] = positional
   if (first === undefined) throw new UsageError('usage: atelier note [ref] "what was decided"')
 
-  const named = rest.length > 0 ? homeFor(studies, first) : null
+  // One word naming a set is a note with its words missing, not a note that says that.
+  const named = rest.length > 0 || SET_REF.test(first) ? homeFor(studies, first) : null
   const home = named ?? homeOf(newest)
   const text = (named === null ? [first, ...rest] : rest).join(' ')
   if (text.trim() === '') throw new Error('nothing to note — give the text as one argument')
@@ -53,22 +54,29 @@ type Home = NotesHome & { id: string }
 const homeOf = (study: Study): Home =>
   study.latest ?? { id: `${study.id}/${INSPIRATION}`, ...setHome(study) }
 
+/** `checkout/inspiration`, `2026-12/checkout/inspiration/3`: a set, or one reference in it. */
+const SET_REF = new RegExp(`^(\\S+?)/${INSPIRATION}(?:/(\\S*))?$`)
+
 /**
  * What a ref names, or null when it names nothing, which makes it the note's first word.
  *
  * `checkout/inspiration` is that study's references and `checkout/inspiration/3` is one of them,
- * so what the person says about one in chat lands beside what they pinned on it.
+ * so what the person says about one in chat lands beside what they pinned on it. A ref of that
+ * shape goes there or fails: taken for a note's first word, it would land on a round instead.
  */
 function homeFor(studies: Study[], ref: string): Home | null {
-  const found = resolveRef(studies, ref)
-  if (found !== null && found.missing === null) return found.round ?? homeOf(found.study)
-
-  const [, name, number] = new RegExp(`^(.+)/${INSPIRATION}(?:/(\\d+))?$`).exec(ref) ?? []
+  const [, name, number = ''] = SET_REF.exec(ref) ?? []
   const study = name === undefined ? null : studyNamed(studies, name)
-  if (study === null || study.references.length === 0) return null
+  if (study === null) {
+    const found = resolveRef(studies, ref)
+    if (found !== null && found.missing === null) return found.round ?? homeOf(found.study)
+    if (name !== undefined) throw new Error(`no study called "${name}"`)
+    return null
+  }
+  if (!study.gathered) throw new Error(`${study.id} has no references, so nothing was noted`)
   const id = `${study.id}/${INSPIRATION}`
-  if (number === undefined) return { id, ...setHome(study) }
-  const one = study.references.find(({ n }) => n === Number(number))
+  if (number === '') return { id, ...setHome(study) }
+  const one = study.references.find(({ n }) => String(n) === number)
   if (one === undefined) throw new Error(`${study.id} has no reference ${number}`)
   return { id: `${id}/${number}`, dir: one.dir }
 }

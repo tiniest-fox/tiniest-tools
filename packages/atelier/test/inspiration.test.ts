@@ -56,7 +56,7 @@ const capture: Capture = (url, words) =>
       : {
           picture: png(1440, 9000),
           problem: null,
-          at: words === null ? null : 0.4,
+          at: words === null || url.includes('hides') ? null : 0.4,
           cut: false,
           covered: url.includes('covers') ? 'a login dialog' : null,
         },
@@ -99,6 +99,7 @@ const personAdds = (root: string): number =>
     line: null,
     addedBy: 'you',
     at: null,
+    words: null,
     picture: png(800, 600),
     problem: null,
     covered: null,
@@ -161,6 +162,61 @@ describe('gathering', () => {
     fs.writeFileSync(path.join(root, 'mine.png'), png(300, 200))
     await run(root, 'picture', 'checkout', '1', 'mine.png')
     assert.doesNotMatch(await run(root, 'read', 'checkout'), /covered/)
+  })
+
+  it('keeps where the line points when its picture is taken again', async () => {
+    const root = hostRepo('again', {})
+    const url = 'https://covers.example/'
+    await run(root, 'add', 'checkout', url, '--line', 'x', '--at', '30%')
+    await run(root, 'add', 'checkout', url, '--line', 'x', '--at', 'Grid')
+    // Words a dialog may have hidden the first time are looked for again too.
+    await run(root, 'add', 'checkout', 'https://hides.example/', '--line', 'x', '--at', 'Late')
+    assert.deepEqual(
+      [1, 2, 3].map((n) => one(root, n).at),
+      [0.3, 0.4, null],
+    )
+
+    // The command as `read` prints it, which says nothing of where.
+    assert.match(await run(root, 'picture', 'checkout', '1'), /still about 30% down; --at moves it/)
+    assert.equal(one(root, 1).at, 0.3)
+    const asked: (string | null)[] = []
+    const later: Capture = (_, words) => {
+      asked.push(words)
+      return Promise.resolve({
+        picture: png(1440, 900),
+        problem: null,
+        at: 0.7,
+        cut: false,
+        covered: null,
+      })
+    }
+    for (const n of ['2', '3']) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- each is its own case
+      await printed(() => inspiration(['picture', 'checkout', n], root, later))
+    }
+    assert.deepEqual(asked, ['Grid', 'Late'])
+    assert.deepEqual([one(root, 2).at, one(root, 3).at], [0.7, 0.7])
+
+    // A supplied picture cannot be searched, so it keeps the share of the way down.
+    fs.writeFileSync(path.join(root, 'mine.png'), png(300, 200))
+    assert.match(await run(root, 'picture', 'checkout', '2', 'mine.png'), /still about 70% down/)
+    assert.equal(one(root, 2).at, 0.7)
+    await run(root, 'picture', 'checkout', '2', 'mine.png', '--at', '10%')
+    assert.deepEqual([one(root, 2).at, one(root, 2).words], [0.1, null])
+  })
+
+  it('says so when the words are not on the page the second time', async () => {
+    const root = await gathered()
+    const gone: Capture = () =>
+      Promise.resolve({
+        picture: png(1440, 900),
+        problem: null,
+        at: null,
+        cut: false,
+        covered: null,
+      })
+    const said = await printed(() => inspiration(['picture', 'checkout', '3'], root, gone))
+    assert.match(said, /"Grid" was not found on it, so it opens at the top/)
   })
 
   it('reads a reference written before pictures could be called covered', async () => {
@@ -304,7 +360,7 @@ describe('a study with no round', () => {
   it('is said to be one by every command that needs a round, never another study', async () => {
     const root = await gathered()
     writeStudy(root, '2026-01/older', { '2026-01-02-v1/a.tsx': 'export default () => null\n' })
-    const only = /checkout has only references so far.*atelier new checkout/
+    const only = /checkout has no round yet.*atelier new checkout/
     const commands: ((ref: string[]) => void | Promise<void>)[] = [
       (ref) => read(ref, root),
       (ref) => check(ref, root),
@@ -334,6 +390,109 @@ describe('a study with no round', () => {
     assert.equal(study.references.length, 3)
     await printed(() => Promise.resolve(note(['on the round'], root)))
     assert.equal(noteLines(study.latest).length, 1)
+  })
+})
+
+/** Every note on a round here, which is where a misfiled one would be. The examples ship some. */
+const onRounds = (root: string): string[] =>
+  discover(path.join(root, '.atelier'))
+    .filter(({ slug }) => !slug.startsWith('example-'))
+    .flatMap(({ rounds }) => rounds.flatMap(noteLines))
+
+describe('a set with every reference removed', () => {
+  const ROUND = { '2026-12-01-v1/a.tsx': 'export default () => null\n' }
+
+  /** A set given a note and then emptied, beside an older study with a round of its own. */
+  async function emptied(withRound: boolean): Promise<string> {
+    const root = await gathered({ archive: { bucket: 'acme-archive' } })
+    writeStudy(root, '2026-01/older', { '2026-01-02-v1/a.tsx': 'export default () => null\n' })
+    if (withRound) writeStudy(root, studyIn(root).id, ROUND)
+    await printed(() => Promise.resolve(note(['checkout/inspiration', 'none of these'], root)))
+    await run(root, 'remove', 'checkout', '1', '2', '3')
+    return root
+  }
+
+  for (const withRound of [false, true]) {
+    const how = withRound ? 'with a round' : 'with no round'
+
+    it(`is still found, with its notes, ${how}`, async () => {
+      const root = await emptied(withRound)
+      assert.match(await run(root, 'read', 'checkout'), /0 references[^]*none of these/)
+      assert.match(await printed(() => brief(['checkout'], root)), /the whole set: .*none of these/)
+      assert.match(await printed(() => Promise.resolve(list([], root))), /inspiration {2}0/)
+      assert.match(await printed(() => prune([], root)), withRound ? /1 round\n/ : /0 references/)
+      await assert.rejects(prune(['checkout'], root), /only copy:[^]*inspiration/)
+    })
+
+    it(`takes a note on itself or refuses it, ${how}`, async () => {
+      const root = await emptied(withRound)
+      const say = (...argv: string[]) => printed(() => Promise.resolve(note(argv, root)))
+      assert.match(
+        await say('checkout/inspiration', 'darker'),
+        /noted on \S+checkout\/inspiration\n/,
+      )
+      assert.equal(noteLines({ dir: path.join(studyIn(root).dir, 'inspiration') }).length, 2)
+      for (const [argv, why] of [
+        [['checkout/inspiration/2', 'x'], /no reference 2/],
+        [['checkout/inspiration/two', 'x'], /no reference two/],
+        [['checkout/inspiration'], /nothing to note/],
+        [['older/inspiration', 'x'], /older has no references/],
+        [['nowhere/inspiration', 'x'], /no study called "nowhere"/],
+      ] as const) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- each is its own case
+        await assert.rejects(async () => say(...argv), why)
+      }
+      assert.deepEqual(onRounds(root), [])
+    })
+
+    it(`is archived with its notes, and restored, ${how}`, async () => {
+      const root = await emptied(withRound)
+      const { open } = memoryStore()
+      const drawn = { html: null, missing: 'not drawn here', designs: [] }
+      const render = () => Promise.resolve(withRound ? [drawn] : [])
+      await printed(() => archive([studyIn(root).id], root, { open, render }))
+      const other = hostRepo('clone', { archive: { bucket: 'acme-archive' } })
+      const said: unknown = JSON.parse(
+        await printed(() => history(['checkout', '--json'], other, open)),
+      )
+      assert.ok(isObject(said) && isObject(said['inspiration']))
+      assert.deepEqual(said['inspiration']['references'], [])
+      assert.match(String(said['inspiration']['notes']), /none of these/)
+      await printed(() => restore(['checkout'], other, open))
+      assert.match(await run(other, 'read', 'checkout'), /none of these/)
+    })
+  }
+
+  it('is what a bare note means while it is the newest work and has no round', async () => {
+    const root = await emptied(false)
+    await printed(() => Promise.resolve(note(['start over'], root)))
+    assert.deepEqual(onRounds(root), [])
+    assert.match(await run(root, 'read', 'checkout'), /start over/)
+    const opened = await printed(() => Promise.resolve(newStudy(['checkout'], root)))
+    assert.match(opened, /v1 of checkout, alongside a set with no references left/)
+  })
+
+  it('is added to again in a later month, from the number after its last', async () => {
+    const root = await emptied(false)
+    const [month] = studyIn(root).id.split('/')
+    const old = path.join(root, '.atelier', '2025-03')
+    fs.mkdirSync(old)
+    fs.renameSync(path.join(root, '.atelier', month ?? '', 'checkout'), path.join(old, 'checkout'))
+    await run(root, 'add', 'checkout', 'https://four.example/', '--line', 'x')
+    assert.equal(studyIn(root).id, '2025-03/checkout')
+    assert.deepEqual(numbers(root), [4])
+  })
+
+  it('is one while only its numbers are left, and none once its folder is empty', async () => {
+    const root = await gathered()
+    await run(root, 'remove', 'checkout', '1', '2', '3')
+    const { dir } = studyIn(root)
+    assert.equal(noteLines({ dir: path.join(dir, 'inspiration') }).length, 0)
+    // Written by hand, or before a number's file said its day.
+    for (const n of ['1', '2', '3']) fs.writeFileSync(path.join(dir, 'inspiration/numbers', n), '')
+    assert.ok(studyIn(root).created > 0)
+    fs.rmSync(path.join(dir, 'inspiration/numbers'), { recursive: true })
+    assert.ok(!discover(path.join(root, '.atelier')).some(({ slug }) => slug === 'checkout'))
   })
 })
 
@@ -371,7 +530,7 @@ describe('keeping', () => {
 
   it('will not prune references that are only here', async () => {
     const root = await gathered()
-    await assert.rejects(prune(['checkout'], root), /only copy:\n.*inspiration/)
+    await assert.rejects(prune(['checkout'], root), /only copy:[^]*inspiration/)
     assert.match(await printed(() => prune([], root)), /checkout .* 3 references/)
     await printed(() => prune(['--derived'], root))
     assert.deepEqual(numbers(root), [1, 2, 3])

@@ -94,7 +94,7 @@ export async function brief(argv: string[], cwd: string): Promise<void> {
     await server.close()
   }
 
-  const inspiration = study.references.length === 0 ? null : setReport(study, cwd)
+  const inspiration = !study.gathered ? null : setReport(study, cwd)
   if (asJson) {
     const report = {
       round: round.id,
@@ -213,7 +213,15 @@ function briefSet(study: Study, asJson: boolean, cwd: string): void {
     console.log(json({ study: study.id, round: null, designs: [], inspiration }))
     return
   }
-  const lines = [heading(study.slug, 'references only, no round yet'), ...setSections(inspiration)]
+  const lines = [
+    heading(
+      study.slug,
+      study.references.length === 0
+        ? 'no references left, and no round yet'
+        : 'references only, no round yet',
+    ),
+    ...setSections(inspiration),
+  ]
   lines.push('', `atelier new ${study.slug} opens v1`)
   console.log(formatReport(lines))
 }

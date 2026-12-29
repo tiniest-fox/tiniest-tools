@@ -533,6 +533,16 @@ export function RecordRound({
 
 /** A record's references in words, which is all of them a record holds outside its source. */
 export function RecordReferences({ record }: { record: StoredRecord }) {
+  if (record.references.length === 0) {
+    return (
+      <Notice title="No references left">
+        <p>
+          They had all been removed when it was archived. Notes about the set are kept, and
+          restoring brings them back.
+        </p>
+      </Notice>
+    )
+  }
   return (
     <div className="at-kept-refs">
       <p>The pictures are kept with the source. Restoring the study brings them back.</p>

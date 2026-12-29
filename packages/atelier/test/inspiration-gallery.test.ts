@@ -63,6 +63,7 @@ const found = (name: string, more: Partial<NewReference> = {}): NewReference => 
   addedBy: 'agent',
   at: null,
   problem: null,
+  words: null,
   covered: null,
   picture: picture(TALL.width, TALL.height),
   ...more,
@@ -290,7 +291,7 @@ for (const how of ['dev', 'dev --built'] as const) {
       await page().keyboard.press('Enter')
       await pinHere('and this')
       assert.equal(await page().locator('.at-pin__mark').count(), 2)
-      replacePicture(reference(n), picture(900, 500), { at: null, covered: null })
+      replacePicture(reference(n), picture(900, 500), { at: null, words: null, covered: null })
       await page().getByText('this has lost its place').waitFor()
       await page().getByText('click where this belongs now').waitFor()
       assert.equal(await page().locator('.at-pin__mark').count(), 0)

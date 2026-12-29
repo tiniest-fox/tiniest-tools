@@ -63,7 +63,7 @@ export function list(_argv: string[], cwd: string): void {
       console.log(`  ${key}${key === today ? '  today' : ''}`)
     }
     console.log(`    ${study.slug}`)
-    if (study.references.length > 0) {
+    if (study.gathered) {
       console.log(
         `      inspiration  ${study.references.length} — atelier inspiration read ${study.slug}`,
       )
