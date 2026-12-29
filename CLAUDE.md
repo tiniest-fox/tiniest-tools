@@ -138,8 +138,8 @@ ignore rule means you are overriding an exclusion put there on purpose — say w
 
 **A trak run by Orkestra is the exception, and it is not one you opt into.** Orkestra cuts
 a branch and a worktree per trak, so work it drives cannot happen on `main`; a finished trak
-is merged by a person with `ork merge`. That is the whole of the exception — a hand edit is
-still a commit straight to `main`. What Orkestra runs against is `.orkestra/`: the agents,
+ends by opening a pull request, which a person merges. That is the whole of the exception —
+a hand edit is still a commit straight to `main`. What Orkestra runs against is `.orkestra/`: the agents,
 the checks each step is held to, and `.orkestra/ORKESTRA.md`, which restates these rules as
 the policy every step is handed.
 
