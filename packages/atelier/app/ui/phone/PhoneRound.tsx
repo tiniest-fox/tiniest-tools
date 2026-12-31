@@ -15,7 +15,7 @@ import { Thumb } from '../Thumb'
  * nobody touched opens on its saved file and has nothing unsaved to say. An export has
  * no server to ask, and nothing in it can be saved, so it asks nothing.
  */
-function useUnsaved(designs: ManifestDesign[]): string[] {
+function useUnsaved(designs: ManifestDesign[], saves: number): string[] {
   const [differ, setDiffer] = useState<string[]>([])
   useEffect(() => {
     if (exported !== null) return undefined
@@ -37,7 +37,8 @@ function useUnsaved(designs: ManifestDesign[]): string[] {
     return () => {
       live = false
     }
-  }, [designs])
+    // oxlint-disable-next-line react/exhaustive-deps -- a save changes the answer, not the question
+  }, [designs, saves])
   return differ
 }
 
@@ -54,15 +55,18 @@ export function PhoneRound({
   designs,
   metaMap,
   notes,
+  saves,
   onOpen,
 }: {
   designs: ManifestDesign[]
   metaMap: Record<string, Meta>
   /** The round's notes; a tile counts the outstanding ones pinned on its design. */
   notes: Note[]
+  /** Counts the saves made from this screen, so a tile stops saying unsaved after one. */
+  saves: number
   onOpen: (designId: string) => void
 }) {
-  const unsaved = useUnsaved(designs)
+  const unsaved = useUnsaved(designs, saves)
   return (
     <div className="at-phone__grid">
       {designs.map((design, i) => {

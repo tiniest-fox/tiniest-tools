@@ -8,6 +8,8 @@ import './expanded.css'
  * about it, in the design round that chose Bare Until Asked.
  */
 const LINGER = 1800
+/** On a phone it is a target to reach for rather than one already under the pointer. */
+const LINGER_TOUCH = 2600
 
 /**
  * All that is left of the studio while a design is expanded: its name and a close.
@@ -22,15 +24,21 @@ const LINGER = 1800
  * ground it is in this one, and over a design it is in that design's frame, which
  * relays it as `atelier:stir`. Read here without a source check — any frame on an
  * expanded sheet stirring means the same thing.
+ *
+ * On a phone there is no pointer to move, so it is shown on every arrival, a cold one
+ * included, and a tap brings it back: nothing else would say there is a way out.
  */
 export function ExpandedBar({
   name,
   nudge,
+  touch = false,
   onClose,
 }: {
   name: string
   /** Counts the times the chrome itself moved — entering, stepping. Zero is a cold open. */
   nudge: number
+  /** Drawn in the phone shell. */
+  touch?: boolean
   onClose: () => void
 }) {
   const [awake, setAwake] = useState(false)
@@ -39,23 +47,30 @@ export function ExpandedBar({
   const wake = useCallback(() => {
     setAwake(true)
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setAwake(false), LINGER)
-  }, [])
+    timer.current = window.setTimeout(() => setAwake(false), touch ? LINGER_TOUCH : LINGER)
+  }, [touch])
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   useEffect(() => {
-    if (nudge > 0) wake()
-  }, [nudge, wake])
+    if (nudge > 0 || touch) wake()
+  }, [nudge, touch, wake])
 
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (parseMessage(event.data)?.type === 'atelier:stir') wake()
     }
+    // The sheet's own ground, outside any frame. See the frame's relay for why a mouse
+    // needs no such listener.
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') wake()
+    }
     window.addEventListener('pointermove', wake)
+    window.addEventListener('pointerdown', onDown)
     window.addEventListener('message', onMessage)
     return () => {
       window.removeEventListener('pointermove', wake)
+      window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('message', onMessage)
     }
   }, [wake])
@@ -70,7 +85,7 @@ export function ExpandedBar({
         aria-label="Close the expanded view"
         onClick={onClose}
       >
-        <Icon name="close" size={12} />
+        <Icon name="close" size={touch ? 18 : 12} />
       </button>
     </div>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import { useElementSize } from '../../lib/useElementSize'
+import { Chips } from './Chips'
 import { Drawer, PEEK, type Stop } from './Drawer'
 
 /** One design of the round, as the chips and the drawer's head name it. */
@@ -20,50 +21,6 @@ type Pinning = {
 }
 
 export type DrawerTab = 'about' | 'tweaks' | 'notes'
-
-/**
- * A row of chips under the header: one per design of the round, and under it one per
- * specimen when the design has them.
- *
- * The pressed one is scrolled into the row by hand rather than with `scrollIntoView`,
- * which would carry the scroll on up through every ancestor that can take it.
- */
-function Chips({
-  label,
-  chips,
-  on,
-  onPick,
-}: {
-  label: string
-  chips: ReadonlyArray<{ id: string; name: string }>
-  on: string
-  onPick: (id: string) => void
-}) {
-  const row = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const el = row.current
-    const chip = el?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (!el || !chip) return
-    const left = chip.offsetLeft - el.offsetLeft
-    if (left < el.scrollLeft) el.scrollLeft = left - 12
-    else if (left + chip.offsetWidth > el.scrollLeft + el.clientWidth)
-      el.scrollLeft = left + chip.offsetWidth - el.clientWidth + 12
-  }, [on])
-  return (
-    <nav className="at-phone__chips" aria-label={label} ref={row}>
-      {chips.map((one) => (
-        <button
-          type="button"
-          key={one.id}
-          aria-pressed={one.id === on}
-          onClick={() => onPick(one.id)}
-        >
-          {one.name}
-        </button>
-      ))}
-    </nav>
-  )
-}
 
 /**
  * The drawer's head: the design's name and claim, where it sits in the round, and a
@@ -166,7 +123,12 @@ function Head({
  * should drop a pin. The drawer's tabs are handed in whole — they are the desk panel's
  * own contents, and only where they sit is the phone's.
  *
- * A reference of a study's inspiration opens here too, and `noun` is what one of these is.
+ * A reference of a study's inspiration opens here too, and so do a proof and a component,
+ * and `noun` is what one of these is. A folder of components or the proof directory has no
+ * end anyone chose, so those two are stepped by the drawer's head and get no chip row.
+ *
+ * `bare` is the expanded view: everything but the design goes, and the design's frame is
+ * the same one, so opening and closing it reloads nothing and leaves the drawer as it was.
  */
 export function PhoneDesign({
   designs,
@@ -177,6 +139,8 @@ export function PhoneDesign({
   tabs,
   pin,
   specimens = null,
+  chips = true,
+  bare = false,
 }: {
   designs: Named[]
   noun?: string
@@ -193,11 +157,16 @@ export function PhoneDesign({
   tabs: Array<{ id: DrawerTab; label: string; count?: number; body: ReactNode }>
   /** Pinning: the line being written, if a tap has landed, and what to do with it. */
   pin: Pinning | null
+  /** Whether the siblings get a row of chips. */
+  chips?: boolean
+  bare?: boolean
 }) {
   const [stop, setStop] = useState<Stop>('peek')
   const [tab, setTab] = useState<DrawerTab>('about')
   const [pinning, setPinning] = useState(false)
   const [screenRef, room] = useElementSize<HTMLDivElement>()
+  /** The design has the whole room: the drawer is out of its way. */
+  const whole = pinning || bare
   const shown = tabs.find((one) => one.id === tab) ?? tabs[0]
 
   // Words kept from an earlier visit open the field they were being typed in. Otherwise pinning
@@ -220,23 +189,25 @@ export function PhoneDesign({
 
   return (
     <>
-      <Chips
-        label={`${noun.charAt(0).toUpperCase()}${noun.slice(1)}s`}
-        chips={designs}
-        on={on}
-        onPick={onPick}
-      />
-      {specimens !== null && <Chips label="Specimens" {...specimens} />}
+      {chips && !bare && (
+        <Chips
+          label={`${noun.charAt(0).toUpperCase()}${noun.slice(1)}s`}
+          chips={designs}
+          on={on}
+          onPick={onPick}
+        />
+      )}
+      {specimens !== null && !bare && <Chips label="Specimens" {...specimens} />}
       <div className="at-phone__screen" ref={screenRef}>
-        <div className="at-phone__stage" style={{ bottom: pinning ? 0 : PEEK }}>
+        <div className="at-phone__stage" style={{ bottom: whole ? 0 : PEEK }}>
           {room.width > 0 &&
             stage(
-              { width: room.width, height: pinning ? room.height : room.height - PEEK },
-              pinning && pin !== null && !pin.landed,
+              { width: room.width, height: whole ? room.height : room.height - PEEK },
+              pinning && !bare && pin !== null && !pin.landed,
             )}
         </div>
-        {pinning && pin !== null && <PinBar pin={pin} onDone={done} />}
-        {!pinning && room.height > 0 && (
+        {pinning && !bare && pin !== null && <PinBar pin={pin} onDone={done} />}
+        {!whole && room.height > 0 && (
           <Drawer
             stop={stop}
             onStop={setStop}

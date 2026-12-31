@@ -456,3 +456,16 @@ throws and every design of the round goes blank. Nothing is said while exporting
 
 **Trigger:** somebody exports a round whose designs import a photograph or a screenshot. What
 settles it: a limit that inlines every asset, and a test that opens such an export.
+
+---
+
+## The phone's filled buttons have dark words
+
+`.at-phone button` in `app/ui/phone/phone.css` puts every button back to its parent's colour,
+and it outranks the one class a filled button takes its own colour from. So **Save** in the
+drawer and **Add** under a pin draw ink on plum. The export sheet and the archive's buttons
+each put theirs back by hand.
+
+**Trigger:** somebody finds either hard to read, or a third filled button is added to the
+phone. What settles it: the reset written as `:where(.at-phone) button`, the hand-written
+corrections deleted, and every phone screen looked at again, since other buttons lean on it.

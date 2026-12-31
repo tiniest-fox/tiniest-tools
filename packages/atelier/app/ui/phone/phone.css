@@ -151,14 +151,123 @@
 .at-phone__row {
   display: flex;
   align-items: center;
+  flex: none;
   gap: var(--space-12);
-  min-height: 48px;
+  min-height: 52px;
   padding: 0 var(--space-16);
   border: 0;
   border-top: var(--rule) solid var(--tf-color-rule);
   background: none;
+  /* A row can be a link, which brings its own colour and line. */
+  color: var(--tf-color-ink);
   font-size: 16px;
   text-align: left;
+  text-decoration: none;
+}
+
+.at-phone__row[aria-current] {
+  background: var(--wash);
+  color: var(--tf-color-accent-text);
+}
+
+/* A branch name is long and has no spaces, so it wraps rather than run off or be cut. */
+.at-phone__rowName {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-6) 0;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.at-phone__rowNote {
+  flex: none;
+  max-width: 42%;
+  font-family: var(--tf-font-body);
+  font-size: 13px;
+  text-align: right;
+  color: var(--tf-color-muted);
+}
+
+/* ---------- a sheet ---------- */
+
+/* The More menu's box, for something that can be taller than the screen. */
+.at-phone__sheet {
+  max-height: calc(100% - 72px);
+  padding: 0;
+  overflow: auto;
+  outline: 0;
+}
+
+.at-phone__sheet > .at-phone__row:first-child {
+  border-top: 0;
+}
+
+/* ---------- the bar ---------- */
+
+/* The safe area is nothing in Safari, which keeps the page above the home indicator
+   itself, and something wherever the page is given the whole screen. */
+.at-phone__bar {
+  flex: none;
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: var(--rule) solid var(--tf-color-rule-strong);
+  background: var(--tf-color-raised);
+}
+
+.at-phone__bar button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  font-size: 14px;
+  color: var(--tf-color-muted);
+}
+
+.at-phone__bar button[aria-current] {
+  font-weight: var(--weight-face-strong);
+  color: var(--tf-color-accent-text);
+}
+
+.at-phone__bar button[aria-current]::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--rule));
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--tf-color-accent);
+}
+
+.at-phone__glyph {
+  position: relative;
+  display: block;
+}
+
+.at-phone__glyph svg {
+  display: block;
+}
+
+.at-phone__badge {
+  position: absolute;
+  top: -7px;
+  left: 14px;
+  min-width: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  background: var(--tf-color-accent);
+  color: var(--tf-color-on-accent);
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
 }
 
 .at-phone__empty {
@@ -213,6 +322,11 @@
   line-height: 1.2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+/* A file or a component is named without spaces, so it needs telling where it may break. */
+.at-phone__file {
+  overflow-wrap: anywhere;
 }
 
 .at-phone__studyMeta {
@@ -315,6 +429,22 @@
   color: var(--tf-color-on-accent);
 }
 
+/* The rounds: a way between screens, so each is a finger's full size. */
+.at-phone__chips[data-tall] button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 52px;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.at-phone__chips small {
+  font-family: var(--tf-font-mono);
+  font-size: 11px;
+  opacity: 0.75;
+}
+
 .at-phone__screen {
   position: relative;
   flex: 1;
@@ -338,7 +468,7 @@
   box-sizing: border-box;
 }
 
-/* The second row, a specimen's, sits on the sunk ground so the two rows read as a
+/* A second row, a specimen's or a round's under its study's records, sits on the sunk ground so the two rows read as a
    design and then a part of it rather than as one long list. */
 .at-phone__chips + .at-phone__chips {
   background: var(--tf-color-sunk);
@@ -706,6 +836,122 @@
   color: var(--tf-color-muted);
 }
 
+/* ---------- expanded ---------- */
+
+/* At the foot, where a thumb is, and the whole width: the name is worth reading here. */
+.at-phone .at-full__bar {
+  z-index: 20;
+  top: auto;
+  bottom: calc(var(--space-8) + env(safe-area-inset-bottom));
+  left: var(--space-8);
+  right: var(--space-8);
+  justify-content: space-between;
+  max-width: none;
+  height: 52px;
+  padding-left: var(--space-16);
+}
+
+.at-phone .at-full__close {
+  width: 52px;
+}
+
+/* A finger leaves its hover where it last tapped, which on arrival is under this bar, and
+   the desk's exception for a resting pointer would keep it up for good. */
+@media (hover: none) {
+  .at-phone .at-full__bar[data-asleep]:hover:not(:focus-within) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* ---------- export ---------- */
+
+/*
+ * The desk cell's menu at a finger's size. The shell resets every button to its parent's
+ * face and colour, so the two that sit on the accent get theirs back here.
+ */
+.at-phone__sheet .at-export__line,
+.at-phone__sheet .at-export__tick-note,
+.at-phone__sheet .at-export__note {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.at-phone__sheet .at-export__head b,
+.at-phone__sheet .at-export__tick-name {
+  font-size: 17px;
+}
+
+.at-phone__sheet .at-export__head small,
+.at-phone__sheet .at-export__facts dd,
+.at-phone__sheet .at-export__error {
+  font-size: 12px;
+}
+
+.at-phone__sheet .at-export__seg button {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.at-phone__sheet .at-export__seg button[data-on] {
+  color: var(--tf-color-on-accent);
+}
+
+.at-phone__sheet .at-export__tick {
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-content: center;
+  column-gap: var(--space-12);
+  min-height: 52px;
+}
+
+.at-phone__sheet .at-export__box {
+  width: 22px;
+  height: 22px;
+}
+
+/* Wraps, since a finished export has three verbs and a long word among them. */
+.at-phone__sheet .at-export__row,
+.at-phone__sheet .at-export__words {
+  flex-wrap: wrap;
+}
+
+.at-phone__sheet .at-export__secret-verbs,
+.at-phone__sheet .at-export__words {
+  gap: 0;
+}
+
+.at-phone__sheet .at-export__actions .at-btn--primary {
+  min-height: 48px;
+  color: var(--tf-color-on-accent);
+  font-family: var(--tf-font-mono);
+  font-size: 13px;
+}
+
+.at-phone__sheet .at-btn--word {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-10);
+  color: var(--tf-color-muted);
+  font-family: var(--tf-font-mono);
+  font-size: 12px;
+}
+
+/* ---------- a component that cannot be drawn ---------- */
+
+.at-phone .at-blocked {
+  padding: var(--space-24) var(--space-16);
+}
+
+.at-phone .at-blocked__file {
+  padding-block: 0;
+  min-height: 44px;
+}
+
+.at-phone .at-blocked__file button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 /* ---------- knobs at touch size ---------- */
 
 /*
@@ -849,6 +1095,21 @@
 .at-tweaks--touch .at-options .at-token[data-on] {
   outline: 2px solid var(--tf-color-ink);
   outline-offset: 2px;
+}
+
+/* A prop that may be left out: its control, then the button that unsends it. On one row,
+   under the label like any other, and a finger's size. */
+.at-tweaks--touch .at-tweaks__knobs > .at-field[data-optional]:not([data-kind='toggle']) {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+
+.at-tweaks--touch .at-field[data-optional]:not([data-kind='toggle']) > .at-field__head {
+  grid-column: 1 / -1;
+}
+
+.at-tweaks--touch .at-void {
+  width: 44px;
+  height: 44px;
 }
 
 /* 16px or iOS zooms the page in on focus. */

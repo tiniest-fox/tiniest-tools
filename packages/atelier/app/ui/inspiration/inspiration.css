@@ -387,13 +387,6 @@ a.at-source:hover {
   font-size: 16px;
 }
 
-/* The study's two sides: its references, and its designs. */
-.at-phone .at-phone__sides {
-  flex: none;
-  margin: 0;
-  border-width: 0 0 var(--rule);
-}
-
 /* One to a row there is no hole to fill. */
 @media (max-width: 1100px) {
   .at-set .at-design--ghost {

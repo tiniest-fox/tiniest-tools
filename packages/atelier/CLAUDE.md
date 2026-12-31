@@ -79,8 +79,9 @@ a live thumbnail scrolls inside itself, since whether a frame's scroll reaches t
 is the browser's call; `test/frame-load.test.ts` counts what a crowded view costs to open
 and which frames it keeps as it scrolls, since that is what a browser asked for and
 nothing else can say; `test/phone.test.ts` drives the phone shell below 640px —
-which shell renders, where the drawer stops, the 44px targets, the swipe, a specimen sheet one specimen at a time — since which
-branch draws is the media query's call; `test/ignored-studies.test.ts` reads what a class
+which shell renders, where the drawer stops, the 44px targets, the swipe, a specimen sheet one specimen at a time,
+the bar and the lists it goes to, a design expanded — since which
+branch draws is the media query's call, and a tap inside a frame reaches the chrome only in a browser; `test/ignored-studies.test.ts` reads what a class
 computes to in a study git ignores, live, built and exported, since a class Tailwind never
 generated fails nowhere else; `test/archive-gallery.test.ts` lists, opens and restores
 archived studies under `dev` and `dev --built`, since a restored study reaches the page by
@@ -159,7 +160,8 @@ So when using atelier here:
 - **Navigate by URL — the chrome is addressable.** A bare URL is the library, `?p=<round>`
   a round's grid, `?p=<study>/inspiration` a study's references and `/<n>` after it one of them
   opened, `?d=<design>` a design in focus, `full` beside it that design
-  expanded to the whole window, `?s=` a specific set of knob
+  expanded to the whole window (on a phone `full` may only name the specimen shown, and `bare`
+  beside it is what expands it), `?s=` a specific set of knob
   values, and `?r=<record>` an archived record, named as `atelier history` names one. The refs are loose, the same way the CLI's are — `?p=checkout` is that
   study's newest round and `?d=ledger` is a design by name — and all are
   rewritten to their full ids once the page loads, so what you copy out of the bar is

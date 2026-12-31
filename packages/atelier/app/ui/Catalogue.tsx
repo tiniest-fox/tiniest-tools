@@ -34,7 +34,7 @@ export type Node = {
 }
 
 /** `client/src/components/Chip` → `client/src/components`. */
-function dirOf(id: string): string {
+export function dirOf(id: string): string {
   return id.slice(0, id.lastIndexOf('/'))
 }
 
@@ -111,7 +111,7 @@ export function nodeAt(path: string, nodes: Node[] = tree()): Node | null {
 }
 
 /** Every entry under a node, however deep. What a directory card counts. */
-function under(node: Node): CatalogueEntry[] {
+export function under(node: Node): CatalogueEntry[] {
   return [...node.entries, ...node.dirs.flatMap(under)]
 }
 
