@@ -27,6 +27,7 @@ import {
 } from '../lib/archive'
 import { hostOf } from '../lib/inspiration'
 import { SETTLED } from '../lib/refs'
+import { Chips } from './phone/Chips'
 import { TabRail } from './header/TabRail'
 import { useToast } from './Toast'
 import './archive.css'
@@ -352,15 +353,18 @@ export function RecordRounds({
     })),
   ]
   if (tabs.length < 2) return null
+  // Newest first and the references last, as a study's own rounds are at that width.
   if (phone) {
     return (
-      <nav className="at-phone__chips" aria-label="Rounds">
-        {tabs.map(({ id, primary }) => (
-          <button type="button" key={id} aria-pressed={id === on} onClick={() => onOpen(id)}>
-            {primary}
-          </button>
-        ))}
-      </nav>
+      <Chips
+        label="Rounds"
+        tall
+        chips={tabs
+          .toReversed()
+          .map(({ id, primary, trailing }) => ({ id, name: primary, count: trailing }))}
+        on={on}
+        onPick={onOpen}
+      />
     )
   }
   return <TabRail label="Rounds" activeId={on} onSelect={onOpen} items={tabs} />

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 // The one file under `app/` these tests reach: it imports nothing, so Node can load
 // it. The rest of `app/` resolves its imports the bundler's way, without extensions.
-import { isRelayedKey, settleFull, stepKey } from '../app/lib/full.ts'
+import { isExpanded, isRelayedKey, settleFull, stepKey } from '../app/lib/full.ts'
 
 describe('?full', () => {
   it('is left alone when absent, when it names the whole, and while specimens are unknown', () => {
@@ -52,5 +52,25 @@ describe('what an expanded frame relays', () => {
     assert.ok(!isRelayedKey('a'))
     assert.ok(!isRelayedKey('Enter'))
     assert.ok(!isRelayedKey(undefined))
+  })
+})
+
+describe('whether it is expanded', () => {
+  it('is, at a desk, whatever the key names', () => {
+    for (const sheet of [true, false]) {
+      assert.equal(isExpanded('', { phone: false, bare: false, sheet }), true)
+      assert.equal(isExpanded('error', { phone: false, bare: false, sheet }), true)
+    }
+  })
+
+  it('on a phone only says which specimen of a sheet, until it is asked for bare', () => {
+    assert.equal(isExpanded('error', { phone: true, bare: false, sheet: true }), false)
+    assert.equal(isExpanded('error', { phone: true, bare: true, sheet: true }), true)
+    // A page has no specimen to name, so a link expanded at a desk opens expanded.
+    assert.equal(isExpanded('', { phone: true, bare: false, sheet: false }), true)
+  })
+
+  it('is not with no key, whatever else is said', () => {
+    assert.equal(isExpanded(null, { phone: true, bare: true, sheet: false }), false)
   })
 })

@@ -5,9 +5,9 @@ import { Icon, type IconName } from '@tiniestfox/kit/ui/icons'
 /**
  * The phone's one header line: back, what you are on, and a More menu.
  *
- * There is no spine and no tab bar on a phone. Back steps up a level — design to
- * round to library — and that is the whole of navigation between screens; what the
- * desk lays out as header cells sits behind More.
+ * Back steps up a level — design to round to library — and the places beside the library
+ * are `PhoneBar`'s, on the screens that list something. What the desk lays out as header
+ * cells sits behind More.
  */
 export function PhoneHead({
   title,
@@ -76,16 +76,20 @@ export function PhoneHead({
 export function MenuRow({
   icon,
   label,
+  note,
   onClick,
 }: {
   icon: IconName
   label: string
+  /** How the thing it opens stands, against the right edge. */
+  note?: string | undefined
   onClick: () => void
 }) {
   return (
     <button type="button" role="menuitem" className="at-phone__row" onClick={onClick}>
       <Icon name={icon} size={18} />
-      {label}
+      <span className="at-phone__rowName">{label}</span>
+      {note !== undefined && <span className="at-phone__rowNote">{note}</span>}
     </button>
   )
 }

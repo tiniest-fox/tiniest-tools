@@ -12,7 +12,7 @@ import { Icon } from '@tiniestfox/kit/ui/icons'
 
 /**
  * What the export control says in each of its states, and nothing about how it
- * gets between them — that is `Export.tsx`. One component per state, so each
+ * gets between them — that is `useExport.ts`. One component per state, so each
  * reads top to bottom as the thing on screen.
  *
  * The words are the ones the rounds settled: the choosing states, seen in all
@@ -334,7 +334,15 @@ function Publishing({
  * about. Done and failed offer `new export` beside `dismiss`; waiting offers
  * neither, and says why.
  */
-function Waiting({ target, elsewhere }: { target: HeldTarget; elsewhere: boolean }) {
+function Waiting({
+  target,
+  elsewhere,
+  leave,
+}: {
+  target: HeldTarget
+  elsewhere: boolean
+  leave: (() => void) | undefined
+}) {
   return (
     <>
       <Head kicker="Exporting" title={target.title} sub={target.sub} />
@@ -346,7 +354,7 @@ function Waiting({ target, elsewhere }: { target: HeldTarget; elsewhere: boolean
         </p>
       </div>
       <Actions
-        words={[]}
+        words={leave === undefined ? [] : [['close', leave]]}
         note="Nothing else can export until this finishes, and it cannot be dismissed until it does."
       />
     </>
@@ -442,15 +450,7 @@ function Failed({
   )
 }
 
-export function ExportMenu({
-  target,
-  held,
-  phase,
-  choice,
-  check,
-  differ,
-  verbs,
-}: {
+export type ExportMenuProps = {
   /** What this screen would export. */
   target: ExportTarget
   /** The most recent export, until it is dismissed. Leads whenever there is one. */
@@ -461,11 +461,29 @@ export function ExportMenu({
   /** What the choosing state warns about, asked when the menu opened. */
   differ: ExportDesign[]
   verbs: Verbs
-}): ReactNode {
+  /**
+   * Shuts the menu over a build that carries on, for one that covers the screen. The
+   * desk's hangs beside the page and is left by clicking anywhere else, so it says none.
+   */
+  leave?: () => void
+}
+
+export function ExportMenu({
+  target,
+  held,
+  phase,
+  choice,
+  check,
+  differ,
+  verbs,
+  leave,
+}: ExportMenuProps): ReactNode {
   if (held !== null) {
     switch (held.at) {
       case 'waiting':
-        return <Waiting target={held.target} elsewhere={held.target.ref !== target.ref} />
+        return (
+          <Waiting target={held.target} elsewhere={held.target.ref !== target.ref} leave={leave} />
+        )
       case 'done':
         return <Done target={held.target} answer={held.answer} verbs={verbs} />
       case 'failed':

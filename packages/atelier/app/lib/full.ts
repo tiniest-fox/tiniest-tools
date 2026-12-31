@@ -6,6 +6,11 @@
  * alone. The same trick `?cat=` plays, and for the same reason: expanded is a mode of
  * the screens that exist rather than a screen, so it needs no second flag saying which.
  *
+ * **A phone reads the key differently**, because it shows a specimen sheet one specimen at
+ * a time whether or not it is expanded: there the key is only which one. So expanding on a
+ * phone adds `?bare`, and `isExpanded` says what the two together mean at each width. A
+ * link expanded at a desk still opens a sheet on the specimen it names.
+ *
  * Kept free of the DOM and the manifest so the rules can be tested without a browser.
  */
 
@@ -29,6 +34,18 @@ export function isRelayedKey(key: unknown): key is RelayedKey {
 export function settleFull(full: string | null, keys: readonly string[] | null): string | null {
   if (full === null || full === '' || keys === null) return full
   return keys.includes(full) ? full : ''
+}
+
+/**
+ * Whether what is on screen has the window to itself.
+ *
+ * `sheet` is whether it is a specimen sheet, or could yet turn out to be one.
+ */
+export function isExpanded(
+  full: string | null,
+  { phone, bare, sheet }: { phone: boolean; bare: boolean; sheet: boolean },
+): boolean {
+  return full !== null && (!phone || bare || !sheet)
 }
 
 /** The sibling `by` places along from `at`, wrapping at both ends the way designs do. */

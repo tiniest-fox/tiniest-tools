@@ -297,3 +297,161 @@ describe('the shell at phone width', () => {
     assert.match((await search()) ?? '', /ledger$/)
   })
 })
+
+/*
+ * Getting about on a phone: the bar under every list, the screens it goes to, and a design
+ * given the whole window. Its own gallery, because the one above has only studies, which is
+ * the case where there is nowhere to go and so no bar.
+ */
+describe('places at phone width', () => {
+  let started: Started | undefined
+  let browser: Browser | undefined
+  let page: Page | undefined
+
+  before(async () => {
+    const root = tmpDir('phone-places')
+    ensureInit(root)
+    const write = (file: string, text: string): void => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+      fs.writeFileSync(path.join(root, file), text)
+    }
+    const study = '.atelier/2026-10/checkout'
+    write(`${study}/2026-10-27-v1/ledger.tsx`, design('Ledger'))
+    write(`${study}/2026-10-28-v2/ledger.tsx`, design('Ledger'))
+    write(`${study}/2026-10-28-v2/rail.tsx`, design('Rail'))
+    write('.atelier/2026-10/swatches/2026-10-28-v1/swatches.tsx', SHEET)
+    write('.atelier/proof/toast.tsx', 'export default () => <p>toast</p>\n')
+    write('.atelier/proof/menu.tsx', 'export default () => <p>menu</p>\n')
+    write('.atelier/atelier.config.json', '{ "catalogue": { "include": ["src/ui"] } }\n')
+    write('tsconfig.json', '{ "compilerOptions": { "jsx": "react-jsx", "strict": true } }\n')
+    write(
+      'src/ui/Badge.tsx',
+      'export function Badge({ on = false }: { on?: boolean }) {\n  return <b>{on ? 1 : 0}</b>\n}\n',
+    )
+    write(
+      'src/ui/Clock.tsx',
+      'export function Clock({ now }: { now: { at(): Date } }) {\n  return <b>{String(now.at())}</b>\n}\n',
+    )
+    // What a component is is read off the type it returns, so the host needs React's types.
+    for (const name of ['react', '@types/react']) {
+      const link = path.join(root, 'node_modules', name)
+      fs.mkdirSync(path.dirname(link), { recursive: true })
+      fs.symlinkSync(fs.realpathSync(path.join('node_modules', name)), link)
+    }
+
+    started = await startServer({ dir: path.join(root, '.atelier'), port: 0 })
+    browser = await launch()
+    page = await browser.newPage({ viewport: PHONE, hasTouch: true, isMobile: true })
+  })
+
+  after(async () => {
+    await browser?.close()
+    await started?.server.close()
+  })
+
+  const shown = (): Page => {
+    if (page === undefined || started === undefined) throw new Error('the gallery never opened')
+    return page
+  }
+  const go = (query: string) => shown().goto(`${started?.url ?? ''}/${query}`)
+  const param = (name: string) =>
+    shown().evaluate((key) => new URLSearchParams(location.search).get(key), name)
+  const bar = () => shown().locator('.at-phone__bar button')
+  const button = (name: string | RegExp) => shown().getByRole('button', { name })
+
+  const LISTS = [
+    ['the library', '', 'Studies'],
+    ['a round', '?p=checkout', 'Studies'],
+    ['the proofs', '?p=proof/v1', 'Proofs'],
+    ['the components', '?cat=', 'Components'],
+    ['a folder of them', '?cat=src/ui', 'Components'],
+  ] as const
+  for (const [what, query, place] of LISTS) {
+    it(`has the bar on ${what}, with ${place} marked and nothing under 44px`, async () => {
+      await go(query)
+      await bar().first().waitFor()
+      // The proofs' count is in its text. One checkout, so no Checkout.
+      assert.deepEqual(await bar().allTextContents(), ['Studies', '2Proofs', 'Components'])
+      const on = await shown().locator('.at-phone__bar [aria-current]').textContent()
+      assert.match(on ?? '', new RegExp(`${place}$`))
+      const small = await shown().evaluate(() =>
+        [...document.querySelectorAll('.at-phone button')]
+          .map((el) => ({ what: el.textContent ?? '', box: el.getBoundingClientRect() }))
+          .filter(({ box }) => box.height < 44 || box.width < 44)
+          .map((el) => el.what),
+      )
+      assert.deepEqual(small, [], 'under 44px')
+    })
+  }
+
+  it('opens a proof and a component without it, and Back goes to their list', async () => {
+    await go('')
+    await button(/^Proofs/).tap()
+    await button('toast').tap()
+    await shown().locator('.at-phone__drawer').waitFor()
+    assert.equal(await bar().count(), 0)
+    await button('Back to the proofs').tap()
+    await button('menu').waitFor()
+
+    await button('Components').tap()
+    await button(/^Ui/).tap()
+    await button(/^Badge/).tap()
+    await shown().locator('.at-phone__widget iframe').waitFor()
+    assert.equal(await bar().count(), 0)
+    // The next in its folder is waiting on a value, and says which.
+    await button('Next component').tap()
+    await shown().locator('.at-blocked', { hasText: 'now' }).waitFor()
+    await button('Back to Ui').tap()
+    await button(/^Badge/).waitFor()
+  })
+
+  it('reaches an older round, newest first', async () => {
+    await go('?p=checkout')
+    const rounds = shown().locator('nav[aria-label="Rounds"] button')
+    await rounds.first().waitFor()
+    assert.deepEqual(await rounds.allTextContents(), ['v22', 'v11'])
+    await rounds.last().tap()
+    await shown().waitForFunction(() => document.querySelector('.at-phone__tile + *') === null)
+    assert.match((await param('p')) ?? '', /v1$/)
+  })
+
+  const asleep = '.at-full__bar[data-asleep]'
+
+  it('expands a design to the window, and a tap inside it brings the close back', async () => {
+    await go('?d=checkout/v2/rail')
+    const inside = shown().frameLocator('.at-phone__stage iframe').locator('main')
+    await inside.waitFor()
+    await button('More').tap()
+    await shown()
+      .getByRole('menuitem', { name: /Expand/ })
+      .tap()
+    await shown().locator('.at-full__bar:not([data-asleep])').waitFor()
+    const stage = await shown().locator('.at-phone__stage').boundingBox()
+    assert.deepEqual(stage && [stage.width, stage.height], [PHONE.width, PHONE.height])
+
+    await shown().locator(asleep).waitFor({ state: 'attached' })
+    await inside.tap()
+    await shown().locator('.at-full__bar:not([data-asleep])').waitFor()
+    await button('Close the expanded view').tap()
+    await shown().locator('.at-phone__drawer').waitFor()
+    assert.equal(await param('full'), null)
+  })
+
+  it('expands one specimen, comes back to it, and picking another only shows it', async () => {
+    await go('?d=swatches')
+    const chip = (name: string) =>
+      shown().locator('nav[aria-label="Specimens"] button', { hasText: name })
+    await chip('Wide').tap()
+    await button('More').tap()
+    await shown()
+      .getByRole('menuitem', { name: /Expand/ })
+      .tap()
+    assert.equal(await shown().locator('.at-full__name').textContent(), 'Wide')
+    await shown().reload()
+    await button('Close the expanded view').tap()
+    assert.equal(await chip('Wide').getAttribute('aria-pressed'), 'true')
+    await chip('Third').tap()
+    assert.equal(await shown().locator('.at-phone__caption b').textContent(), 'Third')
+    assert.equal(await shown().locator('.at-full__bar').count(), 0)
+  })
+})

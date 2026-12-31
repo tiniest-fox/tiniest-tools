@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createRoot } from 'react-dom/client'
-import { catalogue, studies } from 'virtual:atelier-manifest'
+import { catalogue, studies, type CatalogueEntry } from 'virtual:atelier-manifest'
 import {
   controlAt,
   defaults,
@@ -43,6 +43,7 @@ import { parseMessage } from './lib/messages'
 import { useElementSize } from './lib/useElementSize'
 import { exported } from './lib/exported'
 import type { ExportTarget } from './lib/exporting'
+import { useHeld } from './lib/held'
 import { fetchWorktrees, openHref, type Worktree } from './lib/worktrees'
 import { CATALOGUE } from './lib/frameUrl'
 import { entryMarks, entryValues, hasWrapper } from './lib/catalogue'
@@ -51,6 +52,7 @@ import {
   CatalogueBroken,
   CatalogueDir,
   CatalogueIndex,
+  titled,
   trailTo,
 } from './ui/Catalogue'
 import {
@@ -85,7 +87,7 @@ import { Tweaks } from './ui/Tweaks'
 import { Panel, type Mode, type Side } from './ui/Panel'
 import { Alone, Specimens, cellHandoff, type SheetCell } from './ui/Specimens'
 import { ExpandedBar } from './ui/Expanded'
-import { settleFull, stepKey } from './lib/full'
+import { isExpanded, settleFull, stepKey } from './lib/full'
 import { DesignFrame } from './ui/DesignFrame'
 import { Notes } from './ui/Notes'
 import { Spine } from './ui/Spine'
@@ -93,8 +95,13 @@ import { pinLine, type Anchor, type Pinned, type PinRead } from './lib/pin'
 import { fetchNotes, markAddressed, type Note } from './lib/notes'
 import { isObject } from '@tiniestfox/kit/json'
 import { usePhone } from './lib/usePhone'
+import { Chips } from './ui/phone/Chips'
+import { PhoneBar, type Place as BarPlace } from './ui/phone/PhoneBar'
+import { aboveOf, catalogueLine, PhoneCatalogue, siblingsOf } from './ui/phone/PhoneCatalogue'
+import { PhoneExport } from './ui/phone/PhoneExport'
 import { PhoneHead, MenuRow, ViewportRow } from './ui/phone/PhoneHead'
 import { PhoneLibrary } from './ui/phone/PhoneLibrary'
+import { PhoneProofs } from './ui/phone/PhoneProofs'
 import { PhoneRound } from './ui/phone/PhoneRound'
 import { PhoneDesign, type DrawerTab } from './ui/phone/PhoneDesign'
 import { look, roundBuild, startBuilt, useBuilt } from './lib/built'
@@ -171,6 +178,7 @@ function useUrlState() {
       record: params.get('r'),
       // The same three states, for the same reason — see `app/lib/full.ts`.
       full: params.get('full'),
+      bare: params.has('bare'),
       // A round id contains its study's, so one parameter locates both.
       round,
       // Ahead of the round: a design's address never names a place in a study's inspiration.
@@ -302,6 +310,11 @@ function App() {
    * desk-sized on a phone must not leave the desk at that preset next time.
    */
   const [deskFit, setDeskFit] = useState(false)
+  /** What the phone's export sheet is open on, by ref, and the saves made from it. */
+  const [exportFor, setExportFor] = useState<string | null>(null)
+  const closeExport = useCallback(() => setExportFor(null), [])
+  const [saves, setSaves] = useState(0)
+  const heldExport = useHeld()
 
   // Which study a bare visit would land in if you opened one. Not where the tool
   // starts — that is the index — only the round that is already selected when a
@@ -352,6 +365,11 @@ function App() {
    * studio every time you save is one nobody would leave open while working.
    */
   const [full, setFull] = useState<string | null>(url.full)
+  /**
+   * Whether a phone is showing it expanded, where `full` alone may only be naming the
+   * specimen under its chip. Nothing to a desk — see `app/lib/full.ts`.
+   */
+  const [bare, setBare] = useState(url.bare)
   /** How many times the chrome itself moved while expanded. See `ExpandedBar`. */
   const [nudge, setNudge] = useState(0)
   /**
@@ -517,9 +535,10 @@ function App() {
     // After both branches, because both can be expanded — and written here at all
     // for the reason above: what this effect does not write, it erases.
     if (full !== null) params.set('full', full)
+    if (full !== null && bare) params.set('bare', '')
     const query = params.toString()
     history.replaceState(null, '', query ? `${location.pathname}?${query}` : location.pathname)
-  }, [roundId, focusId, place, atIndex, cat, recordRef, full])
+  }, [roundId, focusId, place, atIndex, cat, recordRef, full, bare])
 
   const setValues = useCallback((designId: string, values: Values) => {
     setValuesMap((prev) => ({ ...prev, [designId]: values }))
@@ -614,6 +633,7 @@ function App() {
       setCat(params.get('cat'))
       setRecordRef(params.get('r'))
       setFull(params.get('full'))
+      setBare(params.has('bare'))
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -762,21 +782,11 @@ function App() {
    */
   const expandable =
     screen === 'focus' || (catEntry !== null && blockedEntry === null && catBroke === null)
-  // Never on a phone, which has no expanded view. `full` stays in the address, so a
-  // window widened back past the line comes back expanded as it was left.
-  const expanded = full !== null && expandable && !phone
-
   /** The specimens focus is showing that can be addressed alone, in sheet order. */
   const specimenKeys = useMemo(
     () => focusCells.flatMap((cell) => (cell.specimen === null ? [] : [cell.specimen])),
     [focusCells],
   )
-  /** The one specimen that has the window, when one does. */
-  const aloneCell =
-    expanded && screen === 'focus'
-      ? (focusCells.find((cell) => cell.specimen !== null && cell.specimen === full) ?? null)
-      : null
-
   /*
    * The one specimen a phone shows, for a design that has them: the one `full` names,
    * or else the first. The same address as the desk's specimen alone, so widening the
@@ -791,6 +801,21 @@ function App() {
       : null
   const phoneKey = phoneCell?.specimen ?? null
 
+  /** What is on screen has the window, at either width. */
+  const expanded =
+    expandable &&
+    isExpanded(full, {
+      phone,
+      bare,
+      // Undeclared, it may yet be a sheet, so it waits rather than flash the wrong view.
+      sheet: phoneKey !== null || (screen === 'focus' && focusPending),
+    })
+  /** The one specimen that has the window, when one does. */
+  const aloneCell =
+    expanded && screen === 'focus'
+      ? (focusCells.find((cell) => cell.specimen !== null && cell.specimen === full) ?? null)
+      : null
+
   /*
    * Keep `full` true of the screen, in the two ways it can stop being.
    *
@@ -804,7 +829,11 @@ function App() {
    * catalogue entry have none, so any key on either settles to the whole at once.
    */
   useEffect(() => {
-    if (full === null) return
+    if (full === null) {
+      // Or it would expand the next specimen somebody only picked a chip for.
+      setBare(false)
+      return
+    }
     if (!expandable) {
       setFull(null)
       return
@@ -815,10 +844,19 @@ function App() {
   }, [full, expandable, screen, focusPending, specimenKeys])
 
   /** Into the expanded view. Counts as movement, so the bar shows the way back out. */
-  const expand = useCallback((key: string) => {
-    setFull(key)
-    setNudge((n) => n + 1)
-  }, [])
+  const expand = useCallback(
+    (key: string) => {
+      setFull(key)
+      setBare(phone)
+      setNudge((n) => n + 1)
+    },
+    [phone],
+  )
+  /** And out of it. A phone's sheet stays on the specimen it was showing. */
+  const unexpand = useCallback(() => {
+    if (phoneKey === null) setFull(null)
+    setBare(false)
+  }, [phoneKey])
 
   /*
    * Every way into the collection is also a way *out of the catalogue*, and each of these
@@ -943,7 +981,7 @@ function App() {
         // out to the screen it was entered from — one level, whether it was the
         // whole sheet or one specimen of it.
         if (expanded) {
-          setFull(null)
+          unexpand()
           return
         }
         if (recordRef !== null && cat === null) {
@@ -995,11 +1033,14 @@ function App() {
       const index = designs.findIndex((v) => v.id === focusDesign.id)
       const wrapped = designs[(index + by + designs.length) % designs.length]
       if (wrapped) setFocusId(wrapped.id)
+      // On a phone it may be naming the specimen just left, and the next is not expanded.
+      if (!expanded) setFull(null)
       // The name in the bar just changed, and nothing else on screen says so.
       if (expanded) setNudge((n) => n + 1)
     },
     [
       expanded,
+      unexpand,
       aloneCell,
       specimenKeys,
       screen,
@@ -1349,27 +1390,37 @@ function App() {
       />
     ) : null
 
-  /** The same choice at phone width, which has no rail: the references, or a round's designs. */
-  const sideRound = round ?? study?.rounds.at(-1) ?? null
-  const phoneSides = study?.inspiration && sideRound !== null && (
-    <div className="at-phone__seg at-phone__sides" role="radiogroup" aria-label="Rounds">
-      <button
-        type="button"
-        role="radio"
-        aria-checked={place !== null}
-        onClick={() => openPlace({ study: study.id, n: null })}
-      >
-        Inspiration
-      </button>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={place === null}
-        onClick={() => openRound(sideRound.id)}
-      >
-        {sideRound.name}
-      </button>
-    </div>
+  /*
+   * The same choice at phone width. Newest first there, where the row runs off the edge and
+   * the round you want is nearly always the newest; the desk shows them all and keeps the
+   * order they were made in. The references go last, being what is asked for least.
+   */
+  const phoneRounds = study && (study.rounds.length > 1 || study.inspiration) && (
+    <Chips
+      label="Rounds"
+      tall
+      chips={[
+        ...study.rounds.toReversed().map((v) => ({
+          id: v.id,
+          name: v.name,
+          count: String(v.designs.length),
+          mark: built === null ? undefined : <BuildMark build={roundBuild(built, v.id)} />,
+        })),
+        ...(study.inspiration
+          ? [
+              {
+                id: INSPIRATION,
+                name: 'Inspiration',
+                count: inspiration.references?.length.toString() ?? null,
+              },
+            ]
+          : []),
+      ]}
+      on={place === null ? roundId : INSPIRATION}
+      onPick={(id) =>
+        id === INSPIRATION ? openPlace({ study: study.id, n: null }) : openRound(id)
+      }
+    />
   )
 
   /*
@@ -2013,8 +2064,8 @@ function App() {
       return (
         <div className="at-phone__specimen">
           {/* The desk caption's name and json, and its claim. A proof has no caption
-              there either; see `Specimens`. */}
-          {!inProof && (
+              there either; see `Specimens`. Nor has a specimen expanded. */}
+          {!inProof && !expanded && (
             <div className="at-phone__caption">
               <div className="at-phone__ident">
                 <b>{cell.name}</b>
@@ -2048,12 +2099,13 @@ function App() {
                 designId={cell.designId}
                 specimen={cell.specimen}
                 values={values}
+                expanded={expanded}
                 width={cell.frame.width}
                 height={1}
                 grows
                 label={cell.name}
                 pinning={catching}
-                pins={pinsFor(cell.designId, cell.specimen)}
+                pins={expanded ? undefined : pinsFor(cell.designId, cell.specimen)}
                 onOrphans={noteOrphans}
                 onPin={(pin) => onPin(cell.designId, focusName ?? design.name, cell.specimen, pin)}
               />
@@ -2073,13 +2125,14 @@ function App() {
           <DesignFrame
             designId={design.id}
             values={values}
+            expanded={expanded}
             width={widget.frame.width}
             height={1}
             scale={Math.min(1, (room.width - margin * 2) / widget.frame.width)}
             grows
             label={widget.name}
             pinning={catching}
-            pins={pinsFor(design.id, null)}
+            pins={expanded ? undefined : pinsFor(design.id, null)}
             onOrphans={noteOrphans}
             onPin={pinned}
           />
@@ -2092,13 +2145,14 @@ function App() {
       <DesignFrame
         designId={design.id}
         values={values}
+        expanded={expanded}
         width={wide}
         height={Math.floor(room.height / shrink)}
         scale={shrink}
         grows={focusFits || focusPending}
         fits={focusFits || focusPending}
         pinning={catching}
-        pins={pinsFor(design.id, null)}
+        pins={expanded ? undefined : pinsFor(design.id, null)}
         onOrphans={noteOrphans}
         onPin={pinned}
       />
@@ -2118,7 +2172,12 @@ function App() {
         label: 'About',
         body: (
           <div className="at-phone__about">
-            <p>{about.why ?? 'No reasoning yet.'}</p>
+            <p>
+              {about.why ??
+                (inProof
+                  ? 'A throwaway look at a component the source tree already has.'
+                  : 'No reasoning yet.')}
+            </p>
             <code>{design.basename}</code>
           </div>
         ),
@@ -2188,18 +2247,173 @@ function App() {
     )
 
   /*
+   * A component in the phone's room: at its own size, centred, as a widget is. Waiting on a
+   * value, or having thrown, it is the desk's explanation instead, with the frame of one
+   * that threw kept under it so a changed prop can bring it back.
+   */
+  const phoneComponent = (id: string, room: { width: number; height: number }) => (
+    <>
+      {blockedEntry !== null && <CatalogueBlocked entry={blockedEntry} />}
+      {openEntry !== null && blockedEntry === null && catBroke !== null && (
+        <CatalogueBroken
+          entry={openEntry}
+          message={catBroke.message}
+          wrapped={hasWrapper}
+          {...(catBroke.stack === undefined ? {} : { stack: catBroke.stack })}
+        />
+      )}
+      {blockedEntry === null && (
+        <div
+          className="at-phone__widget"
+          style={catBroke === null ? undefined : { display: 'none' }}
+        >
+          <DesignFrame
+            designId={CATALOGUE + id}
+            values={valuesMap[CATALOGUE + id] ?? {}}
+            expanded={expanded}
+            // The widget's own margin, both sides.
+            width={room.width - 32}
+            height={room.height}
+            grows
+            fits
+            label={id}
+            onError={(message, fatal, stack) =>
+              setCatBroke(fatal ? { message, ...(stack === undefined ? {} : { stack }) } : null)
+            }
+          />
+        </div>
+      )}
+    </>
+  )
+
+  /** A component's drawer: what it is, and its props while there are any to turn. */
+  const componentTabs = (entry: CatalogueEntry) => {
+    const id = CATALOGUE + entry.id
+    const tabs: Array<{ id: DrawerTab; label: string; body: ReactNode }> = [
+      {
+        id: 'about',
+        label: 'About',
+        body: (
+          <div className="at-phone__about">
+            <p>Drawn from the source, with its props read from their types.</p>
+            <code>{entry.file}</code>
+          </div>
+        ),
+      },
+    ]
+    if (entry.blockedBy === null) {
+      tabs.push({
+        id: 'tweaks',
+        label: 'Props',
+        body: (
+          <Tweaks
+            key={id}
+            designId={id}
+            title={entry.name}
+            subject="its props"
+            opening={entryValues(controlsMap[id] ?? {})}
+            marks={marks}
+            where={where}
+            controls={controlsMap[id] ?? {}}
+            values={valuesMap[id] ?? {}}
+            onChange={(values) => setValues(id, values)}
+            touch
+          />
+        ),
+      })
+    }
+    return tabs
+  }
+
+  /*
+   * Where the phone's bar goes, and so which screens have it: the ones that list something.
+   * An archived study is one, being a level below the library with nothing opened. Null on
+   * anything open, and in an export, which holds one round and has nowhere else.
+   */
+  const barAt: BarPlace['id'] | null =
+    exported !== null ||
+    screen === 'focus' ||
+    catEntry !== null ||
+    (place !== null && place.n !== null && screen === 'inspiration')
+      ? null
+      : screen === 'catalogue'
+        ? 'components'
+        : screen === 'proof'
+          ? 'proofs'
+          : 'studies'
+  const barPlaces: BarPlace[] = [
+    { id: 'studies', name: 'Studies', icon: 'home', onGo: goIndex },
+    ...(proofDesigns.length > 0
+      ? [
+          {
+            id: 'proofs' as const,
+            name: 'Proofs',
+            icon: 'file' as const,
+            count: proofDesigns.length,
+            onGo: goProof,
+          },
+        ]
+      : []),
+    ...(catalogue.length > 0
+      ? [
+          {
+            id: 'components' as const,
+            name: 'Components',
+            icon: 'blocks' as const,
+            onGo: () => openCat(''),
+          },
+        ]
+      : []),
+  ]
+
+  /** Another design under the same drawer, which opens on its own first specimen. */
+  const phonePick = (id: string) => {
+    setFull(null)
+    openFocus(id)
+  }
+
+  const expandRow = expandable && (
+    <MenuRow
+      icon="expand"
+      label="Expand"
+      note="fills the screen"
+      onClick={() => expand(phoneKey ?? '')}
+    />
+  )
+  const exportRow = exporting !== null && (
+    <MenuRow
+      icon="outside"
+      label="Export"
+      note={
+        heldExport === null
+          ? undefined
+          : { waiting: 'exporting…', done: 'ready', failed: 'failed' }[heldExport.at]
+      }
+      onClick={() => setExportFor(exporting.ref)}
+    />
+  )
+
+  /*
    * The phone shell. Drawn from the same state as the desk below it, so this is only
    * a different arrangement of the same screens. What the desk has and this leaves
-   * out is left out on purpose: the spine and so the catalogue, proofs and checkouts; Export, Expand and
-   * zoom; and a specimen sheet laid out whole, which shows one specimen at a time
-   * here. Reviewing, noting and light tweaking are what a phone is for here.
+   * out is left out on purpose: zoom, and a specimen sheet laid out whole, which shows
+   * one specimen at a time here. The spine is the bar along the bottom.
    */
   if (phone) {
     return (
       <div className="at-phone">
         {screen === 'index' && (
           <>
-            <PhoneHead title="atelier" sub={summary} onBack={null} more={null} />
+            <PhoneHead
+              title="Studies"
+              // Which checkout this is, once there is another to mistake it for.
+              sub={[
+                `${realStudies.length} stud${realStudies.length === 1 ? 'y' : 'ies'}`,
+                ...(worktrees.length > 1 && here !== undefined ? [here.branch] : []),
+              ].join(' · ')}
+              onBack={null}
+              more={null}
+            />
             <main className="at-phone__main">
               <WithArchive
                 archive={archive}
@@ -2242,43 +2456,61 @@ function App() {
               // An export opens on its round and has no library above it.
               onBack={exported === null ? goIndex : null}
               back="the library"
-              more={<MenuRow icon="copy" label="Copy prompt" onClick={copyPrompt} />}
+              more={
+                <>
+                  {exportRow}
+                  <MenuRow icon="copy" label="Copy prompt" onClick={copyPrompt} />
+                </>
+              }
             />
             {studyRecords}
-            {phoneSides}
+            {phoneRounds}
             <PhoneRoundLine build={roundState} name={round.name} />
             <main className="at-phone__main">
-              <PhoneRound designs={designs} metaMap={metaMap} notes={notes} onOpen={openFocus} />
+              <PhoneRound
+                designs={designs}
+                metaMap={metaMap}
+                notes={notes}
+                saves={saves}
+                onOpen={openFocus}
+              />
             </main>
           </>
         )}
 
         {screen === 'focus' && focusDesign && (
           <>
-            <PhoneHead
-              title={focusName ?? focusDesign.name}
-              sub={[study?.title, round?.name].filter(Boolean).join(' · ')}
-              // A proof's list is off the phone, so the level above a proof is the library.
-              onBack={inProof ? goIndex : goGrid}
-              back={inProof ? 'the library' : 'the round'}
-              more={
-                <>
-                  {/* Only a page has a viewport; a widget is drawn at the width it declared. */}
-                  {focusCells.length === 0 && !focusFits && (
-                    <ViewportRow desk={deskFit} onDesk={setDeskFit} />
-                  )}
-                  <MenuRow icon="copy" label="Copy prompt" onClick={copyPrompt} />
-                </>
-              }
-            />
-            {round && <PhoneRoundLine build={roundState} name={round.name} />}
+            {!expanded && (
+              <PhoneHead
+                title={focusName ?? focusDesign.name}
+                sub={inProof ? 'Proof' : [study?.title, round?.name].filter(Boolean).join(' · ')}
+                onBack={inProof ? goProof : goGrid}
+                back={inProof ? 'the proofs' : 'the round'}
+                more={
+                  <>
+                    {/* Only a page has a viewport; a widget is drawn at the width it declared. */}
+                    {focusCells.length === 0 && !focusFits && (
+                      <ViewportRow desk={deskFit} onDesk={setDeskFit} />
+                    )}
+                    {expandRow}
+                    {exportRow}
+                    <MenuRow icon="copy" label="Copy prompt" onClick={copyPrompt} />
+                  </>
+                }
+              />
+            )}
+            {round && !expanded && <PhoneRoundLine build={roundState} name={round.name} />}
             <PhoneDesign
               designs={designs.map((v) => {
                 const about = describe(v.name, metaMap[v.id])
-                return { id: v.id, name: about.name, claim: about.claim ?? '' }
+                const claim = inProof ? `proof/${v.name}` : (about.claim ?? '')
+                return { id: v.id, name: about.name, claim }
               })}
+              noun={inProof ? 'proof' : 'design'}
+              chips={!inProof}
+              bare={expanded}
               on={focusDesign.id}
-              onPick={openFocus}
+              onPick={phonePick}
               stage={(room, catching) => phoneStage(focusDesign, room, catching)}
               tabs={phoneTabs(focusDesign)}
               specimens={
@@ -2321,7 +2553,7 @@ function App() {
             {place.n === null && (
               <>
                 {studyRecords}
-                {phoneSides}
+                {phoneRounds}
               </>
             )}
             {reference !== null && references !== null ? (
@@ -2339,25 +2571,100 @@ function App() {
           </>
         )}
 
-        {/* What the phone does not draw, reached by an address made at a desk. */}
-        {(screen === 'catalogue' || screen === 'proof') && (
+        {screen === 'proof' && proofRound !== null && (
           <>
             <PhoneHead
-              title={screen === 'catalogue' ? 'Catalogue' : 'Proofs'}
-              onBack={goIndex}
-              back="the library"
+              title="Proofs"
+              sub={`${proofDesigns.length} file${proofDesigns.length === 1 ? '' : 's'}`}
+              onBack={null}
               more={null}
             />
             <main className="at-phone__main">
-              <p className="at-phone__empty">
-                The {screen === 'catalogue' ? 'catalogue' : 'proofs'} are not drawn at phone width.
-                Open this address in a window wider than 640px.
-              </p>
+              <PhoneProofs
+                designs={proofDesigns}
+                onOpen={(designId) => openDesign(proofRound.id, designId)}
+              />
             </main>
           </>
         )}
 
-        {strandedNotes}
+        {screen === 'catalogue' && cat !== null && openEntry === null && (
+          <>
+            <PhoneHead
+              title={cat === '' ? 'Components' : titled(cat)}
+              sub={cat === '' ? catalogueLine() : cat}
+              // An empty catalogue has no place in the bar, and there may be no bar.
+              onBack={
+                catalogue.length === 0
+                  ? goIndex
+                  : cat === ''
+                    ? null
+                    : () => openCat(aboveOf(cat).path)
+              }
+              back={catalogue.length === 0 ? 'the library' : aboveOf(cat).name}
+              more={null}
+            />
+            {/* Keyed, so a folder opens at its top and not where the last list was. */}
+            <main className="at-phone__main" key={cat}>
+              <PhoneCatalogue path={cat} onOpen={openCat} />
+            </main>
+          </>
+        )}
+
+        {screen === 'catalogue' && openEntry !== null && (
+          <>
+            {!expanded && (
+              <PhoneHead
+                title={openEntry.name}
+                sub={aboveOf(openEntry.id).name}
+                onBack={() => openCat(aboveOf(openEntry.id).path)}
+                back={aboveOf(openEntry.id).name}
+                // One that cannot be drawn has nothing to expand.
+                more={expandRow || null}
+              />
+            )}
+            <PhoneDesign
+              noun="component"
+              chips={false}
+              bare={expanded}
+              designs={siblingsOf(openEntry).map(({ id, name, file }) => ({
+                id,
+                name,
+                claim: file,
+              }))}
+              on={openEntry.id}
+              // Not `openCat`: stepping along a folder is not somewhere to come back from.
+              onPick={setCat}
+              stage={(room) => phoneComponent(openEntry.id, room)}
+              tabs={componentTabs(openEntry)}
+              pin={null}
+            />
+          </>
+        )}
+
+        {barAt !== null && <PhoneBar places={barPlaces} on={barAt} worktrees={worktrees} />}
+
+        {expanded && (
+          <ExpandedBar
+            name={phoneCell?.name ?? openEntry?.name ?? focusName ?? ''}
+            nudge={nudge}
+            touch
+            onClose={unexpand}
+          />
+        )}
+
+        {/* Keyed as the desk's cell is, so a choice part-made is never carried to another. */}
+        {exporting !== null && (
+          <PhoneExport
+            key={exporting.ref}
+            target={exporting}
+            open={exportFor === exporting.ref}
+            onClose={closeExport}
+            onSaved={() => setSaves((n) => n + 1)}
+          />
+        )}
+
+        {!expanded && strandedNotes}
         <Reader ids={declaring} />
       </div>
     )
@@ -2375,7 +2682,7 @@ function App() {
             aloneCell?.name ?? (catEntry === null ? focusName : catEntry.split('/').pop()) ?? ''
           }
           nudge={nudge}
-          onClose={() => setFull(null)}
+          onClose={unexpand}
         />
       )}
       {/* Beside the header, not under it — the spine is the outermost thing on the

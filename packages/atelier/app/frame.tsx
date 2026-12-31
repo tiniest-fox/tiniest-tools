@@ -499,10 +499,18 @@ function useExpandedRelay(on: boolean): void {
       parent.postMessage({ type: 'atelier:key', designId, key: event.key }, '*')
     }
 
+    // A finger moves nothing before it lands, so its tap is the only word it sends. A
+    // mouse has always moved to where it clicks, and says nothing more by clicking.
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') onMove()
+    }
+
     window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('pointerdown', onDown, { passive: true })
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerdown', onDown)
       window.removeEventListener('keydown', onKey)
     }
   }, [on])
