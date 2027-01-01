@@ -2,18 +2,12 @@ import fs from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
-import type { Connect, Plugin, ViteDevServer } from 'vite'
+import type { Connect, Plugin, ViteDevServer, WebSocketClient } from 'vite'
 import { messageOf } from '@tiniestfox/kit/errors'
 import { parseValues, type Values } from '../lib/encode.ts'
 import type { ExportReport, ExportRequest } from '../lib/exporter.ts'
 import { isObject } from '@tiniestfox/kit/json'
-import {
-  componentFiles,
-  nearestTsconfig,
-  survey,
-  type Entry,
-  type Survey,
-} from '../lib/catalogue.ts'
+import { nearestTsconfig, type Entry, type Survey } from '../lib/catalogue.ts'
 import { readUserConfig, type HostAddress } from '../lib/hostConfig.ts'
 import type { HostServer } from '../lib/hostServer.ts'
 import {
@@ -47,34 +41,13 @@ import {
   type Round,
   type Study,
 } from '../lib/paths.ts'
+import type { Surveys } from '../lib/surveys.ts'
 import { THEME_CSS } from '../lib/theme.ts'
 import { listWorktrees, liveWorktrees } from '../lib/worktrees.ts'
 import { mountArchiveRoutes } from './archiveRoutes.ts'
 import { mountExportRoutes } from './exportRoutes.ts'
 import { readBody, refuseForeign, sendJson, sendText } from './http.ts'
 import { mountInspirationRoutes, noteHome, refuseMoved, setChanged } from './inspirationRoutes.ts'
-
-/**
- * The catalogue is surveyed once and the result held, not walked per manifest rebuild.
- *
- * The walk costs a few hundred milliseconds against a real client — nothing per boot, and
- * unacceptable on every keystroke, because the manifest is rebuilt whenever a design file
- * changes. So it is a promise created on first use and reused.
- *
- * **What clears it is `watchCatalogue`**, on a change under the host's own source. Held
- * without that, everything the walk decided was frozen for the life of the process while a
- * fixture's *value* went on reloading — so editing a fixture's text worked, adding an
- * export to the same file did nothing, and a page reload did not tell them apart.
- */
-export function surveyOnce(dir: string): Promise<Survey | null> {
-  const config = readUserConfig(dir)
-  if (config.catalogue === null) return Promise.resolve(null)
-  const root = hostRoot(dir)
-  const tsconfig = nearestTsconfig(root, config.catalogue.include)
-  if (tsconfig === null) return Promise.resolve(null)
-  const files = componentFiles(root, config.catalogue.include, config.catalogue.exclude)
-  return survey(root, tsconfig, files).catch(() => null)
-}
 
 const VIRTUAL_ID = 'virtual:atelier-manifest'
 const RESOLVED_ID = '\0' + VIRTUAL_ID
@@ -205,6 +178,16 @@ export type AtelierPluginOptions = {
    * the round would hold a registry and a tweak context nothing reads — see `src/built/`.
    */
   sharedRuntime?: boolean
+  /**
+   * The server's catalogue. Absent in a build, which has none: an export bundles one round,
+   * and a catalogue is a live read of a source tree that an exported file has nothing behind.
+   */
+  surveys?: Surveys | undefined
+  /**
+   * Whether an edit to the host's source resurveys from here. Not under a built gallery,
+   * which asks for its own once a burst of edits settles, and would survey each edit twice.
+   */
+  resurveys?: boolean
   /** Makes the archive's store. Absent, the real one; a test hands in its own. */
   openStore?: OpenStore | undefined
 }
@@ -540,7 +523,7 @@ async function buildManifest(
   { only, onlyDesign, captured }: Scope,
   host: Host,
   served: boolean,
-  found: Survey | null,
+  surveys: Surveys | undefined,
 ): Promise<string> {
   const meta = manifestStudies(dir, { only, onlyDesign }, served)
 
@@ -552,7 +535,9 @@ async function buildManifest(
   return [
     `export const studies = ${JSON.stringify(meta, null, 2)}`,
     `export const loaders = {\n${entries}\n}`,
-    ...catalogueSource(dir, found, true),
+    // Read together, so a page told the catalogue is coming is one that was sent none.
+    `export const surveying = ${surveys?.pending() ?? false}`,
+    ...catalogueSource(dir, surveys?.found() ?? null, true),
     wrapperSource(dir, served),
     await remoteSource(host, captured),
   ].join('\n\n')
@@ -1146,10 +1131,67 @@ function watchDesigns(dir: string, server: ViteDevServer, invalidate: () => void
 }
 
 /**
+ * The catalogue, reaching pages as its surveys finish.
+ *
+ * A page opened during the first survey is served without one, and its manifest says so. Its
+ * chrome then asks here, over Vite's socket, to be told when there is a catalogue to load
+ * again for. **Asked for rather than announced**, because a page may have read its manifest
+ * and not yet be listening when the survey finishes, and would keep the empty one. Only the
+ * chrome asks, so a frame some command has opened alone is never reloaded under it.
+ *
+ * A document whose own address is in the catalogue waits for the first survey instead: it
+ * has nothing to draw without one, and a frame drawn early reports an entry that does not
+ * exist.
+ */
+function serveCatalogue(
+  dir: string,
+  server: ViteDevServer,
+  surveys: Surveys,
+  { invalidate, rebuild }: { invalidate: () => void; rebuild: () => void },
+): void {
+  const source = (): string => catalogueSource(dir, surveys.found(), true).join('\n')
+  let first = surveys.pending()
+  let served = source()
+  surveys.onFinished(() => {
+    const now = source()
+    // A survey can land seconds after the edit that asked for it, by when a page is in use
+    // again: one that changed nothing the catalogue says is no reason to reload it.
+    if (now !== served) (first ? invalidate : rebuild)()
+    first = false
+    served = now
+  })
+
+  const tell = async (client: WebSocketClient): Promise<void> => {
+    await surveys.first
+    if (surveys.found() === null) return
+    // Again, for a manifest still being written when the survey finished.
+    invalidate()
+    client.send('atelier:surveyed')
+  }
+  server.ws.on('atelier:surveying', (_data: unknown, client: WebSocketClient) => {
+    void tell(client)
+  })
+
+  const hold = async (next: () => void): Promise<void> => {
+    await surveys.first
+    next()
+  }
+  server.middlewares.use((req, _res, next) => {
+    const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost')
+    const page = pathname === '/' || pathname.endsWith('.html')
+    if (!surveys.pending() || !page || !searchParams.has('cat')) {
+      next()
+      return
+    }
+    void hold(next)
+  })
+}
+
+/**
  * The host's own source, watched so the catalogue stops going stale under you.
  *
- * **Everything the survey decided is frozen for the life of the process** — the entries,
- * their knobs, which fixture values a prop can reach — because the walk is memoised. Only
+ * **Everything the survey decided is frozen until the next one** — the entries, their
+ * knobs, which fixture values a prop can reach — because its result is held. Only
  * a fixture's *value* escapes that, since the chrome imports the real module and Vite
  * serves the new one. So editing a fixture's text updates the render, and adding an export
  * to the same file does nothing at all, including after a full page reload.
@@ -1157,15 +1199,15 @@ function watchDesigns(dir: string, server: ViteDevServer, invalidate: () => void
  * That asymmetry is what makes it worth watching: the failure reads as the tool ignoring
  * you rather than as a cache, and there is nothing on screen to suggest a restart.
  *
- * Two things have to happen together and each is useless alone — clearing the memo, so the
- * next build walks again, and invalidating the manifest, so there *is* a next build.
- *
  * Debounced because one save is several events and an editor may touch a directory at
- * once, and because the walk costs a few hundred milliseconds against a real client. That
- * cost is also why this is not the design watcher: a design changes on every keystroke and
- * must stay cheap, where host source does not.
+ * once, and because a walk of a large client takes seconds. That cost is also why this is
+ * not the design watcher: a design changes on every keystroke and must stay cheap, where
+ * host source does not.
+ *
+ * With no `resurvey`, the source is watched and nothing more, for a built gallery, which
+ * hears each edit off this same watcher and asks for its own.
  */
-function watchCatalogue(dir: string, server: ViteDevServer, resurvey: () => void): void {
+function watchCatalogue(dir: string, server: ViteDevServer, resurvey: (() => void) | null): void {
   const config = readUserConfig(dir)
   if (config.catalogue === null) return
   const root = hostRoot(dir)
@@ -1182,6 +1224,7 @@ function watchCatalogue(dir: string, server: ViteDevServer, resurvey: () => void
       ? path.resolve(root, config.catalogue.include[0] ?? '.')
       : path.dirname(tsconfig)
   server.watcher.add(watched)
+  if (resurvey === null) return
 
   const matters = (file: string): boolean => {
     if (!file.startsWith(watched + path.sep)) return false
@@ -1563,14 +1606,14 @@ export function atelierPlugin({
   only = null,
   onlyDesign = null,
   sharedRuntime = false,
+  surveys,
+  resurveys = true,
   openStore,
 }: AtelierPluginOptions): Plugin {
   // Which of the two import forms the manifest may use. Read off the resolved
   // config rather than inferred from `only`, because they answer different
   // questions and nothing guarantees they stay in step.
   let served = true
-  /** One survey per server. See `surveyOnce`. */
-  let catalogued: Promise<Survey | null> | null = null
 
   return {
     name: 'atelier',
@@ -1578,9 +1621,6 @@ export function atelierPlugin({
 
     configResolved(config) {
       served = config.command === 'serve'
-      // Kicked off here rather than on first request so the walk overlaps with the rest
-      // of start-up instead of delaying the first page.
-      if (served) catalogued ??= surveyOnce(dir)
     },
 
     resolveId(id, importer, options) {
@@ -1634,30 +1674,27 @@ export function atelierPlugin({
 
     async load(id) {
       if (id !== RESOLVED_ID) return undefined
-      // An export has no catalogue: it bundles one round, and a catalogue is a live read
-      // of a source tree that an exported file has nothing behind.
-      const found = served ? ((await (catalogued ??= surveyOnce(dir))) ?? null) : null
-      return buildManifest(dir, { only, onlyDesign, captured }, host, served, found)
+      return buildManifest(dir, { only, onlyDesign, captured }, host, served, surveys)
     },
 
     configureServer(server) {
       server.watcher.add(dir)
 
-      const rebuild = (): void => {
+      const invalidate = (): void => {
         const mod = server.moduleGraph.getModuleById(RESOLVED_ID)
         if (mod !== undefined) server.moduleGraph.invalidateModule(mod)
+      }
+      const rebuild = (): void => {
+        invalidate()
         server.ws.send({ type: 'full-reload' })
       }
 
       watchDesigns(dir, server, rebuild)
 
-      // The memo is cleared *before* the manifest is invalidated, and not after: `load`
-      // reads `catalogued` and would otherwise be free to run against the old promise and
-      // put the stale survey straight back.
-      watchCatalogue(dir, server, () => {
-        catalogued = null
-        rebuild()
-      })
+      if (surveys !== undefined) {
+        serveCatalogue(dir, server, surveys, { invalidate, rebuild })
+        watchCatalogue(dir, server, resurveys ? surveys.resurvey : null)
+      }
 
       mountRoutes(server, dir, { onSaved, openWorktree, runExport, host, openStore })
     },

@@ -20,6 +20,8 @@ if (!isBuiltState(state)) throw new Error('a built chrome was served without its
 
 export const studies: ManifestStudy[] = state.studies
 export const catalogue: CatalogueEntry[] = state.catalogue
+/** Never: the gallery's stream sends a page its catalogue, and reloads it — see `startBuilt`. */
+export const surveying = false
 export const remote: typeof Remote = state.remote
 export const captured: typeof Captured = null
 

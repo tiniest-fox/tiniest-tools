@@ -87,7 +87,9 @@ generated fails nowhere else; `test/archive-gallery.test.ts` lists, opens and re
 archived studies under `dev` and `dev --built`, since a restored study reaches the page by
 reloading it and each server decides when; `test/inspiration-gallery.test.ts` approves, adds and
 pins on a study's references under both, and changes a set under somebody still typing, since a
-change to a set reaches an open page without reloading it and an open page must not keep the server from closing. Each guards its one thing, and is not a reason to believe any other
+change to a set reaches an open page without reloading it and an open page must not keep the server from closing;
+`test/survey-start.test.ts` holds the catalogue's survey and opens a page under both, since a server that
+starts before its catalogue owes it to a page already open. Each guards its one thing, and is not a reason to believe any other
 part of the chrome is covered. A running `atelier dev` picks up an `app/` change on reload but
 not a new route under `src/vite/`, so restart it before believing a route is missing.
 
@@ -106,6 +108,11 @@ the catalogue, `RemoteComponent`'s forward, opening a worktree, the archive — 
 under `--built` too, and a frame there has no Vite socket to lean on. The chrome and frame
 are built once as the server starts, so an `app/` change under `--built` needs a restart.
 `test/built-rebuild.test.ts` boots one and holds a failed round to rebuilding once fixed.
+
+**The catalogue is surveyed in a child process, once per server** (`src/lib/surveys.ts`). The
+checker's API is synchronous, so a survey run in the server's own process stops it answering
+for as long as the walk takes, whenever it is started. Anything that wants the catalogue on a
+server reads that one result, and nothing waits for it before the port opens.
 
 **The chrome's colours, faces and radius come from the kit.** `src/lib/theme.ts` is
 atelier's config — paper, plum and Zilla Slab — and the Vite plugin appends what the kit

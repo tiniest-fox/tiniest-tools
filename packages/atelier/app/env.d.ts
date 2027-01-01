@@ -111,6 +111,11 @@ declare module 'virtual:atelier-manifest' {
     preview: boolean
   }
 
+  /**
+   * The catalogue's first survey is still running, so an empty `catalogue` is not yet an
+   * answer. Only the live dev server says so; a built gallery's stream brings its catalogue.
+   */
+  export const surveying: boolean
   export const catalogue: CatalogueEntry[]
   export const entryLoaders: Record<string, () => Promise<Record<string, unknown>>>
   export const previewLoaders: Record<string, () => Promise<Record<string, unknown>>>

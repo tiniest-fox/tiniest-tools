@@ -15,6 +15,7 @@
         "app/lib/remote.tsx",
         "app/built/chrome.ts",
         "app/built/frame.ts",
+        "src/lib/surveyChild.ts",
         "test/**/*.test.ts"
       ],
       "project": [
