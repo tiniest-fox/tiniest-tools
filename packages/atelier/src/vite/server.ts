@@ -1,6 +1,7 @@
 import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
 import type { ViteDevServer } from 'vite'
 import { hostServer, type HostServer } from '../lib/hostServer.ts'
+import { surveys } from '../lib/surveys.ts'
 import { builtGallery } from '../built/gallery.ts'
 import { builtConfig } from '../built/serve.ts'
 import { createViteConfig } from './config.ts'
@@ -71,6 +72,8 @@ export async function startServer({
 
   // Before Vite, so the host's boot overlaps with ours rather than following it.
   const host = hostServer(dir)
+  // Beside everything else, and never waited for: it lands in the pages when it finishes.
+  const catalogue = surveys(dir)
 
   const config = createViteConfig({
     dir,
@@ -79,6 +82,8 @@ export async function startServer({
     openWorktree: (root) => hooks.onOpenWorktree?.(root) ?? null,
     runExport: (request) => hooks.onExport?.(request) ?? null,
     host,
+    surveys: catalogue,
+    resurveys: built === null,
     openStore,
   })
 
@@ -90,7 +95,9 @@ export async function startServer({
   const gallery =
     built === null
       ? null
-      : builtGallery(dir, host, built.log, (files) => watching?.watcher.add([...files]))
+      : builtGallery(dir, { host, surveys: catalogue }, built.log, (files) =>
+          watching?.watcher.add([...files]),
+        )
 
   let server: ViteDevServer
   try {
@@ -101,6 +108,7 @@ export async function startServer({
     await server.listen()
   } catch (err) {
     gallery?.close()
+    catalogue.close()
     host.stop()
     throw err
   }
@@ -119,6 +127,8 @@ export async function startServer({
     // The event streams first: an open one holds the socket's `close` until the browser
     // hangs up, and every built page holds one.
     gallery?.close()
+    // Before the socket, which holds open any page still waiting on the first survey.
+    catalogue.close()
     await close()
   }
 

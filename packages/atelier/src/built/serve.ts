@@ -96,10 +96,14 @@ function sendBroken(res: ServerResponse, err: unknown): void {
   )
 }
 
-/** The chrome's document, once the shared code it loads is built. */
-async function sendChrome(gallery: Gallery, res: ServerResponse): Promise<void> {
+/**
+ * The chrome's document, once the shared code it loads is built, and for an address in the
+ * catalogue once that has been surveyed: there is nothing there to draw before.
+ */
+async function sendChrome(gallery: Gallery, search: string, res: ServerResponse): Promise<void> {
   try {
     await gallery.ready
+    if (new URLSearchParams(search).has('cat')) await gallery.catalogued()
     const state = gallery.state()
     const shared = gallery.shared()
     if (state === null || shared === null) throw new Error('nothing was built')
@@ -232,7 +236,7 @@ function builtPlugin(dir: string, gallery: Gallery): Plugin {
       server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const url = (req.url ?? '/').split('?')[0] ?? '/'
         if (req.method === 'GET' && (url === '/' || url === '/index.html')) {
-          void sendChrome(gallery, res)
+          void sendChrome(gallery, (req.url ?? '').slice(url.length), res)
           return
         }
         if (req.method === 'GET' && url === '/frame.html') {

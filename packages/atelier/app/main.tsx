@@ -46,6 +46,7 @@ import type { ExportTarget } from './lib/exporting'
 import { useHeld } from './lib/held'
 import { fetchWorktrees, openHref, type Worktree } from './lib/worktrees'
 import { CATALOGUE } from './lib/frameUrl'
+import { awaitCatalogue } from './lib/surveying'
 import { entryMarks, entryValues, hasWrapper } from './lib/catalogue'
 import {
   CatalogueBlocked,
@@ -3058,6 +3059,7 @@ function App() {
 
 // Nothing, unless the server wrote a built gallery's state into the page.
 startBuilt()
+awaitCatalogue()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html has no #root to render into')

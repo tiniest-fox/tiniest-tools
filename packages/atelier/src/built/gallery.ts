@@ -11,15 +11,15 @@
 import path from 'node:path'
 import { channel, type Channel } from '@tiniestfox/kit/live'
 import { messageOf } from '@tiniestfox/kit/errors'
-import { nearestTsconfig, type Survey } from '../lib/catalogue.ts'
+import { nearestTsconfig } from '../lib/catalogue.ts'
 import { readUserConfig } from '../lib/hostConfig.ts'
 import { discover, hostRoot, withProof, type Round } from '../lib/paths.ts'
+import type { Surveys } from '../lib/surveys.ts'
 import type { HostLink } from '../vite/config.ts'
 import {
   catalogueEntries,
   manifestStudies,
   remoteValue,
-  surveyOnce,
   type ManifestStudy,
   type Remote,
 } from '../vite/plugin.ts'
@@ -85,6 +85,8 @@ export type Gallery = {
   readonly state: () => BuiltState | null
   /** The stream every open page listens on. */
   readonly events: Channel<BuiltState>
+  /** Resolves once the catalogue's first survey has finished, whatever it found. */
+  readonly catalogued: () => Promise<void>
   /** The shared build, once `ready`. */
   readonly shared: () => Shared | null
   /** The units a page is showing, to build before the rest. */
@@ -139,6 +141,9 @@ function surveyed(dir: string, touched: ReadonlySet<string>): boolean {
   )
 }
 
+/** What a built gallery shares with the server it is served by. */
+type Sources = { host: HostLink; surveys: Surveys }
+
 /**
  * Start a built gallery over `dir`: build the shared code, then every unit, newest rounds
  * first, publishing each change. `watch` is handed the files each build read, so an edit to
@@ -146,15 +151,16 @@ function surveyed(dir: string, touched: ReadonlySet<string>): boolean {
  */
 export function builtGallery(
   dir: string,
-  host: HostLink,
+  from: Sources,
   log: (line: string) => void,
   watch: (files: readonly string[]) => void,
 ): Gallery {
-  const gallery = new Builds(dir, host, log, watch)
+  const gallery = new Builds(dir, from, log, watch)
   return {
     ready: gallery.ready,
     state: () => gallery.state(),
     events: gallery.events,
+    catalogued: () => from.surveys.first,
     shared: () => gallery.shared,
     look: (keys) => gallery.look(keys),
     settled: (keys) => gallery.settled(keys),
@@ -180,7 +186,6 @@ class Builds {
   private readonly previous = new Map<string, Pick<Built, 'files' | 'css'>>()
   private rounds: Map<string, Round>
   private sets: Map<string, string>
-  private survey: Survey | null = null
   private remote: Remote = null
   private queue: string[] = []
   private running = false
@@ -189,17 +194,19 @@ class Builds {
   private readonly waiting = new Set<() => void>()
   private readonly dir: string
   private readonly host: HostLink
+  private readonly surveys: Surveys
   private readonly log: (line: string) => void
   private readonly watch: (files: readonly string[]) => void
 
   constructor(
     dir: string,
-    host: HostLink,
+    { host, surveys }: Sources,
     log: (line: string) => void,
     watch: (files: readonly string[]) => void,
   ) {
     this.dir = dir
     this.host = host
+    this.surveys = surveys
     this.log = log
     this.watch = watch
     this.rounds = roundsOf(dir)
@@ -216,13 +223,15 @@ class Builds {
       .map((round) => round.id)
     for (const id of order) this.units.set(id, blank())
     this.enqueue(order, false)
-    void this.resurvey()
+    // A survey that finished before the shared code is taken here, behind the rounds.
+    this.surveys.onFinished(() => this.surveyed())
+    if (!this.surveys.pending()) this.surveyed()
   }
 
   state(): BuiltState | null {
     if (this.shared === null) return null
     const studies = manifestStudies(this.dir, { only: null, onlyDesign: null }, true)
-    const catalogue = catalogueEntries(this.dir, this.survey)
+    const catalogue = catalogueEntries(this.dir, this.surveys.found())
     const designs: BuiltState['designs'] = {}
     for (const [id, round] of this.rounds) {
       const built = this.builds.get(id)
@@ -269,11 +278,13 @@ class Builds {
 
   /**
    * Wait for each unit's first answer: a good build or a failure, with nothing running or
-   * due. A unit the gallery does not know is already as settled as it will be.
+   * due. A unit the gallery does not know is already as settled as it will be, except the
+   * catalogue while its first survey runs, which is what makes it known.
    */
   settled(keys: readonly string[]): Promise<void> {
     const done = (key: string): boolean => {
       const unit = this.units.get(key)
+      if (key === CATALOGUE_UNIT && this.surveys.pending()) return false
       return (
         unit === undefined ||
         (!unit.queued && unit.started === null && (unit.good !== null || unit.failure !== null))
@@ -293,9 +304,8 @@ class Builds {
 
   private unitOf(key: string): Unit | null {
     if (key === CATALOGUE_UNIT) {
-      return this.survey === null
-        ? null
-        : { key: CATALOGUE_UNIT, kind: 'catalogue', found: this.survey }
+      const found = this.surveys.found()
+      return found === null ? null : { key: CATALOGUE_UNIT, kind: 'catalogue', found }
     }
     const round = this.rounds.get(key)
     return round === undefined ? null : { key, kind: 'round', round }
@@ -364,10 +374,9 @@ class Builds {
     )
   }
 
-  /** Resurvey the catalogue, and rebuild it when there is one. */
-  private async resurvey(): Promise<void> {
-    this.survey = await surveyOnce(this.dir)
-    if (this.survey === null) {
+  /** A survey finished: build the catalogue it found, or drop the one that is gone. */
+  private surveyed(): void {
+    if (this.surveys.found() === null) {
       this.units.delete(CATALOGUE_UNIT)
       this.publish()
       return
@@ -409,7 +418,7 @@ class Builds {
     if (config) for (const key of this.units.keys()) stale.add(key)
 
     this.enqueue([...stale], false)
-    if (config || surveyed(this.dir, touched)) void this.resurvey()
+    if (config || surveyed(this.dir, touched)) this.surveys.resurvey()
   }
 
   /**

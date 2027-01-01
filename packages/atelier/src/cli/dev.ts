@@ -52,6 +52,9 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   })
   const dir = requireAtelierDir(cwd)
 
+  // Before anything that can take a while, so whoever started this can tell it from a hang.
+  console.log(`\n  atelier  starting for ${path.relative(cwd, dir) || dir}`)
+
   /*
    * Running already? Say where, and stop.
    *

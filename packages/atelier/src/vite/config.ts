@@ -6,6 +6,7 @@ import type { Alias, InlineConfig } from 'vite'
 import { readUserConfig, type UserConfig } from '../lib/hostConfig.ts'
 import type { HostServer } from '../lib/hostServer.ts'
 import { componentFiles } from '../lib/catalogue.ts'
+import type { Surveys } from '../lib/surveys.ts'
 import {
   APP_ROOT,
   discover,
@@ -112,6 +113,10 @@ export type ViteConfigOptions = {
   onlyDesign?: string | null
   /** A built gallery's round build, which leaves the runtime to the frame — see `AtelierPluginOptions`. */
   sharedRuntime?: boolean
+  /** The server's catalogue — see `AtelierPluginOptions`. A build has none. */
+  surveys?: Surveys
+  /** See `AtelierPluginOptions`. */
+  resurveys?: boolean
   /** See `AtelierPluginOptions`. */
   openStore?: OpenStore | undefined
 }
@@ -127,6 +132,8 @@ export function createViteConfig({
   only = null,
   onlyDesign = null,
   sharedRuntime = false,
+  surveys,
+  resurveys = true,
   openStore,
 }: ViteConfigOptions): InlineConfig {
   const userConfig = readUserConfig(dir)
@@ -167,6 +174,8 @@ export function createViteConfig({
         only,
         onlyDesign,
         sharedRuntime,
+        surveys,
+        resurveys,
         openStore,
       }),
       // The chrome and the frame as one module each, on a dev server — see `runtime.ts`.

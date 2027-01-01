@@ -109,4 +109,7 @@ up somewhere surprising.
 
 Changes to the host's own source — a new fixture, a new component, a changed props type —
 are picked up while the server runs, so the catalogue does not need restarting to notice
-them.
+them. Reading a large source tree takes seconds, and the gallery does not wait for it: it
+opens first, and a page already open gains its components once they have been read, just
+after a start as after an edit. A gallery that has only just started and lists no
+components may still be reading them; `atelier catalogue list` waits and says.
