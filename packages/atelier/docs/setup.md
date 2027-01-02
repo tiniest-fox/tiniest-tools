@@ -54,7 +54,7 @@ moving that checkout means installing again.
 | command | where | what it trades |
 |---|---|---|
 | `atelier dev` | the gallery on the same machine as the browser | every edit live, and plenty of requests, each a round trip behind a proxy |
-| `atelier dev --built` | a gallery reached through a slow proxy, such as a remote sandbox | each round built ahead and rebuilt once edits settle, so an edit shows a moment later rather than at once |
+| `atelier dev --built` | a gallery reached through a slow proxy, such as a remote sandbox | recent studies built ahead, older ones when opened, and each rebuilt once edits settle, so an edit shows a moment later rather than at once |
 | `atelier export` | a reader with no checkout and no server | one HTML file, opened anywhere; with `--r2`, published to a link |
 
 `dev` serves on loopback only, on a port derived from the checkout and moved to the next

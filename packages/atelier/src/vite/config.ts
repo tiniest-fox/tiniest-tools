@@ -5,7 +5,9 @@ import react from '@vitejs/plugin-react'
 import type { Alias, InlineConfig } from 'vite'
 import { readUserConfig, type UserConfig } from '../lib/hostConfig.ts'
 import type { HostServer } from '../lib/hostServer.ts'
+import { likelyRounds } from '../lib/activity.ts'
 import { componentFiles } from '../lib/catalogue.ts'
+import { isPreview } from '../lib/previews.ts'
 import type { Surveys } from '../lib/surveys.ts'
 import {
   APP_ROOT,
@@ -20,6 +22,7 @@ import { entryCssPlugin, tailwindPlugins, writeEntryCss } from './entryCss.ts'
 import {
   atelierPlugin,
   hostModulesPlugin,
+  type OnOpened,
   type OnSaved,
   type OpenWorktree,
   type RunExport,
@@ -50,8 +53,8 @@ function reactAlias(): Alias[] {
 }
 
 /**
- * Every file the dev server transforms before anyone asks: the chrome's two pages, every
- * design, and the catalogue's components and wrapper.
+ * Every file the dev server transforms before anyone asks: the chrome's two pages, the
+ * designs somebody is likely to open, and the catalogue's components and wrapper.
  *
  * This is how a cold start loads each frame once. A frame imports its design through
  * `virtual:atelier-manifest`, so nothing a design imports is known from the chrome's pages
@@ -59,6 +62,13 @@ function reactAlias(): Alias[] {
  * A changed optimizer reloads every open page, so a cold gallery loaded each frame three
  * or four times over. Warming these files finds their libraries while the optimizer is
  * still holding its first result for the crawl to end, so it bundles them all at once.
+ *
+ * **Only the likely designs, though warming them all would find every library.** Warming
+ * competes with the page it is for: over a few dozen studies it kept the first screen waiting
+ * seconds, and made no round any quicker to open. What that gives up is the older study that
+ * imports a package nothing else has loaded yet, which reloads the open pages once when it is
+ * first drawn. A command that opens one design and leaves has no first screen to protect, and
+ * that reload would land on the page it is reading, so it warms every design.
  *
  * **Warm-up, not `optimizeDeps.entries`, though entries look like the direct answer.**
  * Entries feed one esbuild scan, and Vite drops that whole scan when any file in it fails
@@ -74,10 +84,12 @@ function reactAlias(): Alias[] {
  * Read once, when the config is made. A design added while the server runs is found when
  * a frame first asks for it, at one reload per new library rather than one per frame.
  */
-function warmupFiles(dir: string, userConfig: UserConfig): string[] {
-  const designs = withProof(dir, discover(dir)).flatMap((study) =>
-    study.rounds.flatMap((round) => round.designs.map((design) => design.file)),
-  )
+function warmupFiles(dir: string, userConfig: UserConfig, warm: Warm): string[] {
+  const rounds =
+    warm === 'likely'
+      ? likelyRounds(dir)
+      : withProof(dir, discover(dir)).flatMap((study) => study.rounds)
+  const designs = rounds.flatMap((round) => round.designs.map((design) => design.file))
   const catalogue = userConfig.catalogue
   const components =
     catalogue === null
@@ -93,6 +105,12 @@ function warmupFiles(dir: string, userConfig: UserConfig): string[] {
     ...components,
   ]
 }
+
+/**
+ * Which designs a live server transforms ahead: the likely ones for a gallery, every one for a
+ * command that opens designs by name — see `warmupFiles`.
+ */
+export type Warm = 'likely' | 'every'
 
 /** What a server hands the plugin, or what a build stands in for one with. */
 export type HostLink = Pick<HostServer, 'address' | 'up'>
@@ -119,6 +137,10 @@ export type ViteConfigOptions = {
   resurveys?: boolean
   /** See `AtelierPluginOptions`. */
   openStore?: OpenStore | undefined
+  /** See `AtelierPluginOptions`. */
+  onOpened?: OnOpened
+  /** See `Warm`. */
+  warm?: Warm
 }
 
 export function createViteConfig({
@@ -135,6 +157,8 @@ export function createViteConfig({
   surveys,
   resurveys = true,
   openStore,
+  onOpened,
+  warm = 'likely',
 }: ViteConfigOptions): InlineConfig {
   const userConfig = readUserConfig(dir)
   const entryCss = writeEntryCss(dir, userConfig)
@@ -177,6 +201,7 @@ export function createViteConfig({
         surveys,
         resurveys,
         openStore,
+        onOpened,
       }),
       // The chrome and the frame as one module each, on a dev server — see `runtime.ts`.
       runtimePlugin(),
@@ -222,7 +247,13 @@ export function createViteConfig({
        * error to the terminal, which is where the person who can fix it is.
        */
       hmr: { overlay: false },
-      warmup: { clientFiles: warmupFiles(dir, userConfig) },
+      /*
+       * The pictures taken in the background are output, and not seeing them land matters:
+       * while any design has an import that does not resolve, Vite takes each new file for
+       * the one it was missing, and reloads every open page.
+       */
+      watch: { ignored: [(file: string) => isPreview(dir, file)] },
+      warmup: { clientFiles: warmupFiles(dir, userConfig, warm) },
       fs: {
         // Designs, the harness, and the package's node_modules all sit outside root.
         allow: [APP_ROOT, PKG_ROOT, KIT_ROOT, dir, hostRoot(dir)],

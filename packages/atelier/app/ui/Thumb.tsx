@@ -5,6 +5,7 @@ import type { Gate } from '../lib/gate'
 import { loadValues } from '../lib/state'
 import { useElementSize } from '../lib/useElementSize'
 import { unbuilt, useDesignBuild } from '../lib/built'
+import { pictureUrl, usePicture } from '../lib/pictures'
 import { Placeholder, Stamp } from './Built'
 import { DesignFrame } from './DesignFrame'
 
@@ -13,11 +14,11 @@ const RENDER_WIDTH = 1280
 const RENDER_HEIGHT = 800
 
 /**
- * One card thumbnail: the saved PNG if there is a current one, a live frame if not.
+ * One card thumbnail: the design's picture if there is a current one, a live frame if not.
  *
- * The manifest already says which, so the common case costs no request and prints
- * no 404. The error handler stays as the second line of defence, for a shot deleted
- * after the manifest was built.
+ * The manifest says which as the page loads and the server from then on, so the common case
+ * costs no request and prints no 404. The error handler stays as the second line of defence,
+ * for a picture deleted since.
  *
  * `loading="lazy"` then defers the fetch until the card is near the viewport. A live
  * frame gets the same from the gate, which also takes frames a few at a time.
@@ -26,6 +27,7 @@ export function Thumb({
   design,
   frame,
   gate,
+  opened = false,
 }: {
   design: ManifestDesign
   /** The design's declared widget frame, or null for a page. */
@@ -35,11 +37,16 @@ export function Thumb({
    * round's stay. Either way it loads only near the screen — see `app/lib/gate.ts`.
    */
   gate: Gate
+  /**
+   * On its round's own screen rather than a card. The gallery's pictures are for cards: here
+   * the design is drawn live, and a picture only stands in while its round builds.
+   */
+  opened?: boolean
 }) {
-  const [failed, setFailed] = useState(false)
+  /** The picture that would not load, so that one taken since is tried afresh. */
+  const [failed, setFailed] = useState<string | null>(null)
   const [ref, size] = useElementSize<HTMLDivElement>()
 
-  const live = failed || !design.preview
   // Same rule as a grid cell: a page is a thumbnail of a viewport, a
   // widget is itself, shrunk only if the strip is narrower than it is.
   const width = frame ? frame.width : RENDER_WIDTH
@@ -50,6 +57,10 @@ export function Thumb({
   const values = useMemo(() => loadValues(design.id), [design.id])
   // A saved picture is a picture of some build: in a built gallery it is marked as one.
   const build = useDesignBuild(design.id)
+  const waiting = build !== null && unbuilt(build.state)
+  const current = usePicture(design.id)
+  const picture = current?.version === failed ? null : current
+  const still = opened && (waiting || picture?.page === true) ? null : picture
 
   return (
     <div
@@ -58,7 +69,7 @@ export function Thumb({
       data-widget={frame ? '' : undefined}
       style={frame?.ground ? { background: frame.ground } : undefined}
     >
-      {live ? (
+      {still === null ? (
         scale > 0 && (
           <DesignFrame
             designId={design.id}
@@ -72,18 +83,18 @@ export function Thumb({
             label={design.name}
           />
         )
-      ) : build !== null && unbuilt(build.state) ? (
+      ) : build?.state === 'firstFailed' ? (
         <Placeholder build={build} name={design.name} where="card" />
       ) : (
         <>
-          {build !== null && <Stamp build={build} where="card" />}
+          {build !== null && !waiting && <Stamp build={build} where="card" />}
           <img
-            src={`/__atelier/preview?d=${encodeURIComponent(design.id)}`}
+            src={pictureUrl(design.id, still)}
             alt=""
             loading="lazy"
             decoding="async"
-            onError={() => setFailed(true)}
-            style={build === null ? undefined : { opacity: 0.5 }}
+            onError={() => setFailed(still.version)}
+            style={build === null || waiting ? undefined : { opacity: 0.5 }}
           />
         </>
       )}

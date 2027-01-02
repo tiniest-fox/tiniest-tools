@@ -41,6 +41,7 @@ import {
   type Round,
   type Study,
 } from '../lib/paths.ts'
+import { picturesOf, type Picture, type Shot } from '../lib/previews.ts'
 import type { Surveys } from '../lib/surveys.ts'
 import { THEME_CSS } from '../lib/theme.ts'
 import { listWorktrees, liveWorktrees } from '../lib/worktrees.ts'
@@ -110,6 +111,9 @@ export type RemoteCaptured = {
   css: string
   address: HostAddress | null
 }
+
+/** A round came on screen, named by its id: what the next start prepares follows from it. */
+export type OnOpened = (roundId: string) => void
 
 export type AtelierPluginOptions = {
   dir: string
@@ -190,6 +194,8 @@ export type AtelierPluginOptions = {
   resurveys?: boolean
   /** Makes the archive's store. Absent, the real one; a test hands in its own. */
   openStore?: OpenStore | undefined
+  /** Somebody opened a round in the gallery. Absent in a build, which nobody opens. */
+  onOpened?: OnOpened | undefined
 }
 
 /**
@@ -201,7 +207,7 @@ export type AtelierPluginOptions = {
  * bundled for a browser and one is not. If you change a field here, change it
  * there; the frame's own lint pass will not catch a rename.
  */
-type ManifestDesign = { id: string; name: string; basename: string; preview: boolean }
+type ManifestDesign = { id: string; name: string; basename: string; preview: Picture | null }
 type ManifestRound = { id: string; name: string; created: number; designs: ManifestDesign[] }
 export type ManifestStudy = {
   id: string
@@ -382,36 +388,6 @@ function shouldShim(importer: string | undefined, options: unknown): boolean {
 }
 
 /**
- * The newest PNG that still depicts the design, or null.
- *
- * An image older than the design it depicts is a lie, and a quiet one — so an
- * outdated shot counts as no shot, and the caller falls back to a live frame.
- * Both the manifest and the preview route ask this, so they cannot disagree.
- */
-function currentShot(round: Round, design: Design): { file: string; size: number } | null {
-  let drawn = 0
-  try {
-    drawn = fs.statSync(design.file).mtimeMs
-  } catch {
-    /* the design vanished; treat every image as current */
-  }
-
-  // The user's own saved state first, the agent's review shot second.
-  for (const file of [
-    path.join(round.savedDir, `${design.name}.png`),
-    path.join(round.shotsDir, `${design.name}.png`),
-  ]) {
-    try {
-      const stat = fs.statSync(file)
-      if (stat.mtimeMs >= drawn) return { file, size: stat.size }
-    } catch {
-      /* not there */
-    }
-  }
-  return null
-}
-
-/**
  * The manifest module, for a dev server over the whole repo or a build over one
  * round.
  *
@@ -454,28 +430,95 @@ export function manifestStudies(
     created: rounds.reduce((day, one) => Math.max(day, one.created), 0) || p.created,
     inspiration: served && p.references.length > 0,
     proof: p.id === PROOF,
-    rounds: rounds.map((ver) => ({
-      id: ver.id,
-      name: ver.name,
-      created: ver.created,
-      designs: designsIn(ver, onlyDesign).map((v) => ({
-        id: v.id,
-        name: v.name,
-        basename: v.basename,
-        // Answered here so the index never has to probe and take a 404 to find
-        // out. A stale `false` costs a live frame, which is always correct; a
-        // stale `true` is caught by the image's own error handler.
-        //
-        // Always false for a build. The PNG behind it is served by a dev-server
-        // route that an exported file has nothing behind, and `Thumb` answers a
-        // false by rendering the design live instead — which is what an export
-        // wants anyway. A picture of the defaults, taken whenever someone last
-        // ran `atelier shot`, is exactly the stale artifact this command exists
-        // to stop shipping.
-        preview: served && currentShot(ver, v) !== null,
-      })),
-    })),
+    rounds: rounds.map((ver) => {
+      // Answered here so the index never has to probe and take a 404 to find
+      // out. A stale null costs a live frame, which is always correct; a
+      // stale picture is caught by the image's own error handler.
+      //
+      // Always null for a build. The PNG behind it is served by a dev-server
+      // route that an exported file has nothing behind, and `Thumb` answers a
+      // null by rendering the design live instead — which is what an export
+      // wants anyway. A picture of the defaults, taken whenever someone last
+      // ran `atelier shot`, is exactly the stale artifact this command exists
+      // to stop shipping.
+      const pictures = served ? picturesOf(dir, ver) : null
+      return {
+        id: ver.id,
+        name: ver.name,
+        created: ver.created,
+        designs: designsIn(ver, onlyDesign).map((v) => ({
+          id: v.id,
+          name: v.name,
+          basename: v.basename,
+          preview: pictureTold(pictures?.get(v.id)),
+        })),
+      }
+    }),
   }))
+}
+
+/** A picture as a page is told of it, without where its file is. */
+function pictureTold(shot: Shot | undefined): Picture | null {
+  return shot === undefined ? null : { version: shot.version, page: shot.page }
+}
+
+// ## Pictures, reaching open pages
+
+/** What open pages are told of pictures: each design's, or null for one that has lost it. */
+type PicturesTold = Record<string, Picture | null>
+
+/** The message they are told by, over Vite's socket, and ask to be told by. */
+const PICTURES = 'atelier:pictures'
+
+/** Every design's picture in these rounds. */
+function picturesIn(dir: string, rounds: readonly Round[]): PicturesTold {
+  return Object.fromEntries(
+    rounds.flatMap((round) => {
+      const pictures = picturesOf(dir, round)
+      return round.designs.map(({ id }) => [id, pictureTold(pictures.get(id))])
+    }),
+  )
+}
+
+/**
+ * Tell a live gallery's open pages which pictures a round has now, without reloading them.
+ *
+ * A built gallery's pages hear the same from its stream, which carries the whole list.
+ */
+export function tellPictures(server: ViteDevServer, dir: string, round: Round): void {
+  // For a page loaded after this, whose manifest was written before it.
+  const manifest = server.moduleGraph.getModuleById(RESOLVED_ID)
+  if (manifest !== undefined) server.moduleGraph.invalidateModule(manifest)
+  server.ws.send(PICTURES, picturesIn(dir, [round]))
+}
+
+/** Answer a page that asks, which may have read its manifest just before a picture landed. */
+function answerPictures(dir: string, server: ViteDevServer): void {
+  server.ws.on(PICTURES, (_data: unknown, client: WebSocketClient) => {
+    client.send(
+      PICTURES,
+      picturesIn(
+        dir,
+        withProof(dir, discover(dir)).flatMap(({ rounds }) => rounds),
+      ),
+    )
+  })
+}
+
+/** A round came on screen. */
+async function openedRoute(
+  onOpened: OnOpened,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    const { round } = await readBody(req, 'opened')
+    if (typeof round !== 'string') throw new Error('opened body needs a round')
+    onOpened(round)
+    sendJson(res, 200, { ok: true })
+  } catch (err) {
+    sendJson(res, 400, { ok: false, error: messageOf(err) })
+  }
 }
 
 /**
@@ -728,22 +771,23 @@ function previewRoute(dir: string): Connect.NextHandleFunction {
       return
     }
 
-    const shot = currentShot(found.round, found.design)
-    if (shot === null) {
+    const shot = picturesOf(dir, found.round).get(id)
+    let picture: Buffer
+    try {
+      if (shot === undefined) throw new Error('no picture')
+      // Read whole, since the background may replace the file while it is being sent.
+      picture = fs.readFileSync(shot.file)
+    } catch {
       sendMissing(res)
       return
     }
 
     res.statusCode = 200
     res.setHeader('content-type', 'image/png')
-    res.setHeader('content-length', shot.size)
-    // The file is rewritten in place on every save, and the URL never changes.
+    res.setHeader('content-length', picture.length)
+    // Whatever version was asked for, this is the picture as it stands.
     res.setHeader('cache-control', 'no-cache')
-    if (req.method === 'HEAD') {
-      res.end()
-      return
-    }
-    fs.createReadStream(shot.file).pipe(res)
+    res.end(req.method === 'HEAD' ? undefined : picture)
   }
 }
 
@@ -1443,7 +1487,11 @@ function mountRoutes(
     runExport,
     host,
     openStore,
-  }: Pick<AtelierPluginOptions, 'onSaved' | 'openWorktree' | 'runExport' | 'host' | 'openStore'>,
+    onOpened,
+  }: Pick<
+    AtelierPluginOptions,
+    'onSaved' | 'openWorktree' | 'runExport' | 'host' | 'openStore' | 'onOpened'
+  >,
 ): void {
   /*
    * Which `.atelier` this server is serving, for anything deciding whether to
@@ -1539,6 +1587,15 @@ function mountRoutes(
     void addressedRoute(dir, req, res)
   })
   server.middlewares.use('/__atelier/preview', previewRoute(dir))
+  // What the person looks at, so the next start has it ready — see `src/lib/activity.ts`.
+  server.middlewares.use('/__atelier/opened', (req, res, next) => {
+    if (req.method !== 'POST' || onOpened === undefined) {
+      next()
+      return
+    }
+    if (refuseForeign(req, res)) return
+    void openedRoute(onOpened, req, res)
+  })
   /*
    * A component rendered by the host's own server, for `RemoteComponent`.
    *
@@ -1609,6 +1666,7 @@ export function atelierPlugin({
   surveys,
   resurveys = true,
   openStore,
+  onOpened,
 }: AtelierPluginOptions): Plugin {
   // Which of the two import forms the manifest may use. Read off the resolved
   // config rather than inferred from `only`, because they answer different
@@ -1690,13 +1748,14 @@ export function atelierPlugin({
       }
 
       watchDesigns(dir, server, rebuild)
+      answerPictures(dir, server)
 
       if (surveys !== undefined) {
         serveCatalogue(dir, server, surveys, { invalidate, rebuild })
         watchCatalogue(dir, server, resurveys ? surveys.resurvey : null)
       }
 
-      mountRoutes(server, dir, { onSaved, openWorktree, runExport, host, openStore })
+      mountRoutes(server, dir, { onSaved, openWorktree, runExport, host, openStore, onOpened })
     },
   }
 }

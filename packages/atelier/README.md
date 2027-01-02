@@ -216,9 +216,16 @@ Tweaks persist to `localStorage` as you go. **Save** writes
 read-only or tweakable, optionally sealed behind a password or published to a link. It is
 `atelier export` from the header, and it offers to save anything moved on screen first.
 
+**A large library starts like a small one.** Only the studies most recently edited or opened,
+and the proofs, are prepared as the gallery starts; an older one is prepared when somebody
+opens it. The library shows a picture of a design where it has a current one. Pictures are
+taken in the background once the likely studies are ready, kept between runs in
+`.atelier/.cache/`, and taken again when the files of their round change. `--no-shot` leaves
+them out.
+
 **`atelier dev --built`** is for a gallery served from a remote sandbox through a proxy,
-where each request costs a round trip. Each round is built ahead rather than served live,
-and rebuilt in the background once edits settle; only a design whose build changed
+where each request costs a round trip. Rounds are served as builds rather than live: the
+likely studies' built ahead, an older one's when it is opened, and each rebuilt in the background once edits settle; only a design whose build changed
 reloads. A build that fails leaves the round's last good build on screen under a note
 naming the failing file, until the next good build clears it. Locally, plain `atelier dev`
 is the faster loop.
@@ -332,7 +339,7 @@ src/cli/              one file per command, plus the dispatcher
 src/lib/              paths and ids, argv, the values wire format — no I/O policy
 src/vite/             config, the dev server, and the plugin that bridges to .atelier
 src/archive/          what an archived study's record is, and making, naming and restoring one; the kit stores and copies it
-src/built/            `dev --built`: the shared build, each round's build, the rebuild queue
+src/built/            `dev --built`: the shared build, each round's build, which are built ahead
 app/                  the viewer (chrome is plain CSS; designs get Tailwind)
 templates/            atelier.ts, the seeded design, skill/ (SKILL.md + references)
 docs/terms.md         the settled vocabulary

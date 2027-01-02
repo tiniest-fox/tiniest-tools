@@ -149,6 +149,51 @@ export type Capture = { out: string | null; errors: string[]; blocked: string[];
 /** A rectangle in CSS pixels, as `page.screenshot({ clip })` wants it. */
 type Box = { x: number; y: number; width: number; height: number }
 
+/** How long a painted page is left before it is photographed: fonts and transitions land late. */
+const SETTLE = 150
+
+/** The page a library card shows a design as, which `app/ui/Thumb.tsx` draws one live at. */
+const CARD = { width: 1280, height: 800 }
+
+/**
+ * The picture a library card shows, or null when the design does not render.
+ *
+ * Always the whole page, whatever frame the design declares: a card draws a widget as a page
+ * too, and this stands in for that. A design that only complains, of a missing key or a rule
+ * that matched nothing, is still drawn live on its card, so it is still pictured. Throws when
+ * the browser has gone, since then there is no picture to be had of anything.
+ */
+export async function captureCard(
+  browser: Browser,
+  baseUrl: string,
+  designId: string,
+): Promise<Buffer | null> {
+  const page = await browser.newPage({ viewport: CARD, deviceScaleFactor: 1 })
+  try {
+    const query = new URLSearchParams({ d: designId, preview: '' })
+    await page.goto(`${baseUrl}/frame.html?${query.toString()}`, { waitUntil: 'load' })
+    // A design that fails never says it is ready, so its error ends the wait as well: the next
+    // picture is queued behind this one.
+    const drawn = page.waitForSelector('html[data-atelier-ready]', { timeout: 15_000 })
+    const broke = page.waitForFunction(() => (window.__atelierErrors ?? []).length > 0, null, {
+      timeout: 15_000,
+    })
+    await Promise.any([drawn, broke]).catch(() => null)
+    // Whichever is left gives up when the page closes, which is no news.
+    for (const wait of [drawn, broke]) wait.catch(() => {})
+    await page.waitForTimeout(SETTLE)
+    const errors = await page.evaluate(() => window.__atelierErrors ?? [])
+    const ready = await page.locator('html[data-atelier-ready]').count()
+    return ready > 0 && errors.length === 0 ? await page.screenshot() : null
+  } catch (err) {
+    // A page that reloaded under this, or a server on its way down, is one picture lost.
+    if (browser.isConnected()) return null
+    throw err
+  } finally {
+    await page.close().catch(() => {})
+  }
+}
+
 /**
  * Renders one design headlessly. Waits on the flag the frame sets once the
  * component has painted with real control values, so screenshots never catch a
@@ -187,7 +232,7 @@ export async function captureDesign(
     .waitForSelector('html[data-atelier-ready]', { timeout: 15_000 })
     .then(() => true)
     .catch(() => false)
-  await page.waitForTimeout(150) // let fonts and transitions settle
+  await page.waitForTimeout(SETTLE)
 
   /*
    * Everything the page says is wrong with itself, ordered and collapsed by
@@ -858,7 +903,7 @@ export async function shot(argv: string[], cwd: string): Promise<void> {
    * `read` is exempt from that argument because it asks what the DOM says now,
    * rather than producing a picture to be trusted later.
    */
-  const { server, url, host } = await startServer({ dir, port: 0 })
+  const { server, url, host } = await startServer({ dir, port: 0, warm: 'every' })
   let browser: Browser | undefined
   const results: Capture[] = []
 

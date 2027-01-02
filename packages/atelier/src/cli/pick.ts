@@ -57,7 +57,7 @@ export async function pick(argv: string[], cwd: string, outside: Outside = {}): 
   const source = fs.readFileSync(design.file, 'utf8').split('\n')
   refuseUnsupported(source, design.basename)
 
-  const { server, url, host } = await startServer({ dir, port: 0 })
+  const { server, url, host } = await startServer({ dir, port: 0, warm: 'every' })
   let browser: Browser | undefined
   let manifest
   let resolved: Record<string, unknown>
@@ -251,7 +251,7 @@ async function compare(
   values: Record<string, unknown>,
   only: string | null,
 ): Promise<string[]> {
-  const { server, url, host } = await startServer({ dir, port: 0 })
+  const { server, url, host } = await startServer({ dir, port: 0, warm: 'every' })
   let browser: Browser | undefined
   try {
     // Not this command's failure when it rejects — see `check`: a design that

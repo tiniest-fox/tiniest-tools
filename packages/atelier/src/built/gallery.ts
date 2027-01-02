@@ -3,6 +3,10 @@
 // Which rounds are built, which are waiting, and which failed: the state a built gallery's
 // chrome draws, kept here and sent to every open page whole, each time it changes.
 //
+// A start builds only the rounds somebody is likely to open, and any other when it is opened,
+// so a start costs the same however large the library is. An edit holds to that too: a round
+// nobody has asked for is never rebuilt, it goes back to waiting to be opened.
+//
 // The work runs one build at a time, rounds the person is looking at first. A burst of
 // edits is let settle before anything is rebuilt, since an agent writes a round as many
 // files over minutes, and a round's last good build keeps being served while a newer one
@@ -13,7 +17,9 @@ import { channel, type Channel } from '@tiniestfox/kit/live'
 import { messageOf } from '@tiniestfox/kit/errors'
 import { nearestTsconfig } from '../lib/catalogue.ts'
 import { readUserConfig } from '../lib/hostConfig.ts'
+import { likelyRounds } from '../lib/activity.ts'
 import { discover, hostRoot, withProof, type Round } from '../lib/paths.ts'
+import { fingerprint, type Prepared } from '../lib/previews.ts'
 import type { Surveys } from '../lib/surveys.ts'
 import type { HostLink } from '../vite/config.ts'
 import {
@@ -41,7 +47,11 @@ import {
 // Declared again, as `BuiltState`, in `app/built/state.ts`: the two sides cannot import
 // each other. A field changed here changes there.
 
-/** One unit's builds: the last good one, the last failure since it, and whether one is due. */
+/**
+ * One unit's builds: the last good one, the last failure since it, and whether one is due.
+ *
+ * With none of them it is at rest: not built, and not about to be until somebody opens it.
+ */
 type UnitState = {
   /** The last build that finished. Kept, and served, while a newer one fails. */
   good: { entry: string; css: string | null; at: number } | null
@@ -89,10 +99,16 @@ export type Gallery = {
   readonly catalogued: () => Promise<void>
   /** The shared build, once `ready`. */
   readonly shared: () => Shared | null
-  /** The units a page is showing, to build before the rest. */
+  /** The units a page is showing, to build before the rest, and to keep current from here on. */
   readonly look: (units: readonly string[]) => void
   /** Resolves once each unit has a first build or a failure, building them first. */
   readonly settled: (units: readonly string[]) => Promise<void>
+  /** Resolves once nothing is building or due. */
+  readonly rested: () => Promise<void>
+  /** Build a round behind everything else, for its picture, without keeping it current after. */
+  readonly prepare: (round: string) => Promise<Prepared>
+  /** Send the state again, for a change that is not a build's: a picture taken, or retired. */
+  readonly refresh: () => void
   /** Files that changed, absolute, from the server's watcher. */
   readonly changed: (files: readonly string[]) => void
   readonly close: () => void
@@ -121,10 +137,17 @@ function catalogueRoot(dir: string): string | null {
   return tsconfig === null ? path.resolve(root, config.include[0] ?? '.') : path.dirname(tsconfig)
 }
 
-/** A unit with nothing built, nothing failed and nothing due. */
+/** A unit at rest: nothing built, nothing failed and nothing due. */
 function blank(): UnitState {
   return { good: null, failure: null, started: null, queued: false }
 }
+
+/** Whether a unit is being built, or is waiting to be. */
+const busy = (unit: UnitState): boolean => unit.queued || unit.started !== null
+
+/** Whether a unit has never been built, nor is about to be. */
+const resting = (unit: UnitState): boolean =>
+  unit.good === null && unit.failure === null && !busy(unit)
 
 /** The changed files that sit under the catalogue's survey, which a resurvey has to read. */
 function surveyed(dir: string, touched: ReadonlySet<string>): boolean {
@@ -145,8 +168,8 @@ function surveyed(dir: string, touched: ReadonlySet<string>): boolean {
 type Sources = { host: HostLink; surveys: Surveys }
 
 /**
- * Start a built gallery over `dir`: build the shared code, then every unit, newest rounds
- * first, publishing each change. `watch` is handed the files each build read, so an edit to
+ * Start a built gallery over `dir`: build the shared code, then the rounds likeliest to be
+ * opened, publishing each change. `watch` is handed the files each build read, so an edit to
  * any of them reaches `changed`.
  */
 export function builtGallery(
@@ -164,6 +187,9 @@ export function builtGallery(
     shared: () => gallery.shared,
     look: (keys) => gallery.look(keys),
     settled: (keys) => gallery.settled(keys),
+    rested: () => gallery.rested(),
+    prepare: (round) => gallery.prepare(round),
+    refresh: () => gallery.publish(),
     changed: (files) => gallery.changed(files),
     close: () => gallery.close(),
   }
@@ -182,6 +208,13 @@ class Builds {
    * last good build's inputs cannot say, since the file at fault may be one it never read.
    */
   private readonly failedOn = new Map<string, Set<string>>()
+  /**
+   * The units somebody is likely to open, or has: what an edit rebuilds. A round built only
+   * for its picture is not among them.
+   */
+  private readonly wanted = new Set<string>()
+  /** What each round's folder held as its newest build began. */
+  private readonly madeFrom = new Map<string, string>()
   /** The build before the last, whose files are kept for a frame still on it. */
   private readonly previous = new Map<string, Pick<Built, 'files' | 'css'>>()
   private rounds: Map<string, Round>
@@ -190,7 +223,7 @@ class Builds {
   private queue: string[] = []
   private running = false
   private closed = false
-  /** Each caller waiting on `settled`, asked again whenever the state moves. */
+  /** Each caller waiting on the builds, asked again whenever the state moves. */
   private readonly waiting = new Set<() => void>()
   private readonly dir: string
   private readonly host: HostLink
@@ -214,15 +247,14 @@ class Builds {
     this.ready = this.start()
   }
 
-  /** The shared code, then every round queued, newest first: the library leads with those. */
+  /** The shared code, then the likely rounds queued, the rest left to be opened. */
   private async start(): Promise<void> {
     this.remote = await remoteValue(this.host)
     this.shared = await buildShared(this.dir)
-    const order = [...this.rounds.values()]
-      .toSorted((a, b) => b.created - a.created)
-      .map((round) => round.id)
-    for (const id of order) this.units.set(id, blank())
-    this.enqueue(order, false)
+    for (const id of this.rounds.keys()) this.units.set(id, blank())
+    const likely = likelyRounds(this.dir).map((round) => round.id)
+    for (const id of likely) this.wanted.add(id)
+    this.enqueue(likely, false)
     // A survey that finished before the shared code is taken here, behind the rounds.
     this.surveys.onFinished(() => this.surveyed())
     if (!this.surveys.pending()) this.surveyed()
@@ -251,10 +283,27 @@ class Builds {
     }
   }
 
-  private publish(): void {
+  publish(): void {
     const now = this.state()
     if (now !== null) this.events.publish(now)
+    this.wake()
+  }
+
+  private wake(): void {
     for (const check of this.waiting) check()
+  }
+
+  /** Resolves once `holds` does, asked again whenever the state moves, or on closing. */
+  private until(holds: () => boolean): Promise<void> {
+    return new Promise((resolve) => {
+      const check = (): void => {
+        if (!this.closed && !holds()) return
+        this.waiting.delete(check)
+        resolve()
+      }
+      this.waiting.add(check)
+      check()
+    })
   }
 
   /** Put units in the queue, at its head when someone is looking at them. */
@@ -270,36 +319,49 @@ class Builds {
     void this.drain()
   }
 
-  /** Only a unit still waiting moves: one built or building is left where it is. */
+  /** One waiting moves to the head, one at rest joins there; one built or building is left. */
   look(keys: readonly string[]): void {
-    const waiting = keys.filter((key) => this.units.get(key)?.queued === true)
-    if (waiting.length > 0) this.enqueue(waiting, true)
+    const due = keys.filter((key) => {
+      const unit = this.units.get(key)
+      if (unit === undefined) return false
+      this.wanted.add(key)
+      return unit.queued || resting(unit)
+    })
+    if (due.length > 0) this.enqueue(due, true)
   }
 
   /**
    * Wait for each unit's first answer: a good build or a failure, with nothing running or
    * due. A unit the gallery does not know is already as settled as it will be, except the
    * catalogue while its first survey runs, which is what makes it known.
+   *
+   * One already built is not thereby wanted: the frame a picture is taken from asks here too.
    */
   settled(keys: readonly string[]): Promise<void> {
-    const done = (key: string): boolean => {
-      const unit = this.units.get(key)
-      if (key === CATALOGUE_UNIT && this.surveys.pending()) return false
-      return (
-        unit === undefined ||
-        (!unit.queued && unit.started === null && (unit.good !== null || unit.failure !== null))
-      )
-    }
-    this.look(keys)
-    return new Promise((resolve) => {
-      const check = (): void => {
-        if (!this.closed && !keys.every(done)) return
-        this.waiting.delete(check)
-        resolve()
-      }
-      this.waiting.add(check)
-      check()
-    })
+    this.look(keys.filter((key) => this.units.get(key)?.good === null))
+    return this.until(() => keys.every((key) => this.answered(key)))
+  }
+
+  /** Whether a unit has its first answer, with nothing under way that would change it. */
+  private answered(key: string): boolean {
+    if (key === CATALOGUE_UNIT && this.surveys.pending()) return false
+    const unit = this.units.get(key)
+    return unit === undefined || !(busy(unit) || resting(unit))
+  }
+
+  rested(): Promise<void> {
+    return this.until(() => this.shared !== null && !this.running && this.queue.length === 0)
+  }
+
+  async prepare(key: string): Promise<Prepared> {
+    const before = this.units.get(key)
+    if (before !== undefined && resting(before)) this.enqueue([key], false)
+    await this.until(() => this.answered(key))
+    const unit = this.units.get(key)
+    const round = this.rounds.get(key)
+    if (this.closed || unit === undefined || round === undefined) return 'moved'
+    if (this.madeFrom.get(key) !== fingerprint(round)) return 'moved'
+    return unit.failure === null ? 'ready' : 'failed'
   }
 
   private unitOf(key: string): Unit | null {
@@ -334,11 +396,13 @@ class Builds {
       }
     } finally {
       this.running = false
+      this.wake()
     }
   }
 
   private async buildOne(key: string, unit: Unit, status: UnitState, shared: Shared) {
     const began = Date.now()
+    if (unit.kind === 'round') this.madeFrom.set(key, fingerprint(unit.round))
     try {
       const done = await buildUnit(this.dir, unit, shared, this.host)
       const before = this.builds.get(key)
@@ -381,6 +445,7 @@ class Builds {
       this.publish()
       return
     }
+    this.wanted.add(CATALOGUE_UNIT)
     if (!this.units.has(CATALOGUE_UNIT)) this.units.set(CATALOGUE_UNIT, blank())
     this.enqueue([CATALOGUE_UNIT], false)
   }
@@ -390,6 +455,9 @@ class Builds {
    * moved or that are new, every unit that read a file that changed — `atelier.ts` is
    * read by every round — and every failed unit the burst may have fixed. A round that is
    * gone is forgotten, its files with it.
+   *
+   * Only the stale units somebody is likely to open, or has, are built again. The study just
+   * edited is one of the likely, so its newest round is built whether or not it ever was.
    */
   changed(files: readonly string[]): void {
     const now = roundsOf(this.dir)
@@ -404,6 +472,8 @@ class Builds {
       this.builds.delete(id)
       this.previous.delete(id)
       this.failedOn.delete(id)
+      this.madeFrom.delete(id)
+      this.wanted.delete(id)
       forget(this.dir, id)
     }
     this.rounds = now
@@ -417,8 +487,31 @@ class Builds {
     const config = touched.has(path.join(this.dir, 'atelier.config.json'))
     if (config) for (const key of this.units.keys()) stale.add(key)
 
-    this.enqueue([...stale], false)
+    for (const { id } of likelyRounds(this.dir)) {
+      this.wanted.add(id)
+      const unit = this.units.get(id)
+      if (unit !== undefined && resting(unit)) stale.add(id)
+    }
+    this.enqueue(
+      [...stale].filter((key) => !this.rest(key)),
+      false,
+    )
     if (config || surveyed(this.dir, touched)) this.surveys.resurvey()
+  }
+
+  /**
+   * Put a stale unit nobody wants back to rest, and say whether it was. One building or due
+   * is not: its build is about to be of the new files, or has to be done again.
+   */
+  private rest(key: string): boolean {
+    const unit = this.units.get(key)
+    if (this.wanted.has(key) || unit === undefined || busy(unit)) return false
+    this.units.set(key, blank())
+    this.builds.delete(key)
+    this.previous.delete(key)
+    this.failedOn.delete(key)
+    this.madeFrom.delete(key)
+    return true
   }
 
   /**
@@ -435,7 +528,7 @@ class Builds {
 
   close(): void {
     this.closed = true
-    for (const check of this.waiting) check()
+    this.wake()
     this.events.close()
   }
 }

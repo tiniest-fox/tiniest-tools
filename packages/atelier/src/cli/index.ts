@@ -43,8 +43,10 @@ const COMMANDS: Record<string, Command> = {
       },
     ],
     detail: `
-  options   --built   serve each round built ahead of time rather than live — for a
-                      gallery reached through a slow proxy; rounds rebuild once edits settle`,
+  options   --built     serve rounds as builds rather than live — for a gallery reached
+                        through a slow proxy. Recent studies build ahead, an older one
+                        when it is opened, and each rebuilds once edits settle
+            --no-shot   take no pictures: none for the library's cards, none beside a save`,
   },
   read: {
     run: read,

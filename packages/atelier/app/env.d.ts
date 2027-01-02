@@ -5,8 +5,15 @@ declare module 'virtual:atelier-manifest' {
     id: string
     name: string
     basename: string
-    /** A PNG exists and is newer than the design, so the index can show it. */
-    preview: boolean
+    /** The picture that still depicts it, or null. Kept current by `app/lib/pictures.ts`. */
+    preview: Picture | null
+  }
+  /** A design's picture. Declared first in `src/lib/previews.ts`. */
+  export type Picture = {
+    /** Changes whenever the picture does. */
+    version: string
+    /** The gallery's own, of the whole page a card shows, rather than one saved or shot. */
+    page: boolean
   }
   /** One round of a study. Self-contained: its own designs, saves and shots. */
   export type ManifestRound = {

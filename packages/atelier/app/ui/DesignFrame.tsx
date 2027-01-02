@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { Picture } from 'virtual:atelier-manifest'
 import type { Values } from '../lib/controls'
 import { frameUrl } from '../lib/frameUrl'
 import { useGate, type Gate } from '../lib/gate'
@@ -6,7 +7,8 @@ import { parseMessage } from '../lib/messages'
 import type { Anchor, Placed, PinRead } from '../lib/pin'
 import { Icon } from '@tiniestfox/kit/ui/icons'
 import { unbuilt, useDesignBuild, type RoundBuild } from '../lib/built'
-import { Placeholder, Stamp, whereOf } from './Built'
+import { usePicture } from '../lib/pictures'
+import { Placeholder, Stamp, StandIn, whereOf } from './Built'
 
 type Props = {
   designId: string
@@ -95,6 +97,8 @@ type Props = {
    * layout is the same before and after.
    */
   gate?: Gate
+  /** A picture that has been standing where this is now drawn, to stay until it has drawn. */
+  standIn?: Picture | null
   /** What to call the design if it has to be reported as down. */
   label?: string
   /** `stack` is present when the frame's boundary caught it — see `atelier:error`. */
@@ -106,19 +110,30 @@ type Props = {
  * presets meaningful — the design gets an actual viewport rather than a div that
  * merely looks narrow.
  *
- * In a built gallery whose round has no build to draw from, the design's name stands in
- * its place, and no frame is loaded: it could only report a design the gallery does not
- * hold yet. It mounts once the round's first build lands.
+ * In a built gallery whose round has no build to draw from, the design's picture or its
+ * name stands in its place, and no frame is loaded: it could only report a design the gallery
+ * does not hold yet. It mounts once the round's first build lands, and the picture stays over
+ * it until it has drawn.
  */
 export function DesignFrame(props: Props) {
   const build = useDesignBuild(props.designId)
-  if (build === null || !unbuilt(build.state)) return <LiveFrame {...props} build={build} />
-  const { designId, label, width, height, scale = 1, interactive = true } = props
+  const picture = usePicture(props.designId)
+  /** The picture that stood in, which goes on standing though a newer one may be taken. */
+  const stood = useRef(props.standIn ? { designId: props.designId, of: props.standIn } : null)
+  if (build === null || !unbuilt(build.state)) {
+    // Focus hands one frame each design in turn, and a picture stands only for its own.
+    const standIn = stood.current?.designId === props.designId ? stood.current.of : null
+    return <LiveFrame {...props} build={build} standIn={standIn} />
+  }
+  const { designId, specimen = null, label, width, height, scale = 1, interactive = true } = props
+  // A picture is of the whole design, so it cannot stand for one of its specimens.
+  stood.current = specimen === null && picture !== null ? { designId, of: picture } : null
   return (
     <Placeholder
       build={build}
       name={label ?? designId.slice(designId.lastIndexOf('/') + 1)}
       where={whereOf(interactive, width * scale)}
+      picture={stood.current}
       // A widget's height is a floor of a pixel until it reports; a placeholder needs room.
       style={{ width: width * scale, height: Math.max(height, 160) * scale }}
     />
@@ -128,6 +143,7 @@ export function DesignFrame(props: Props) {
 /** The frame itself, stamped when its round's newest build is not what it draws. */
 function LiveFrame({
   build,
+  standIn,
   designId,
   specimen = null,
   values,
@@ -145,7 +161,7 @@ function LiveFrame({
   gate,
   label,
   onError,
-}: Props & { build: RoundBuild | null }) {
+}: Props & { build: RoundBuild | null; standIn: Picture | null }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [holder, setHolder] = useState<HTMLDivElement | null>(null)
   const { open, loaded } = useGate(gate, holder)
@@ -328,6 +344,8 @@ function LiveFrame({
   }
 
   const src = frameUrl(designId, specimen, !interactive)
+  // One that broke has a reason to show, which the picture would cover.
+  const standing = ready || down ? null : standIn
 
   return (
     <div
@@ -340,7 +358,8 @@ function LiveFrame({
         // Only when there is something to place. A stacking context around every
         // frame on the grid would be paid for by nine cards to serve a mode none
         // of them is in.
-        position: pinning || pins?.length || build !== null ? 'relative' : undefined,
+        position:
+          pinning || pins?.length || build !== null || standing !== null ? 'relative' : undefined,
       }}
     >
       {build !== null && (
@@ -390,6 +409,8 @@ function LiveFrame({
           onLoad={loaded}
         />
       )}
+
+      <StandIn designId={designId} of={standing} where={whereOf(interactive, shown * scale)} />
 
       {open && pins && <Markers pins={pins} placed={placed} scrolled={scrolled} scale={scale} />}
     </div>

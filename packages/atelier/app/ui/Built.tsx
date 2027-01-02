@@ -11,6 +11,7 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from '@tiniestfox/kit/ui/icons'
+import { pictureUrl, type Picture } from '../lib/pictures'
 import { clock, forAgent, type BuildState, type RoundBuild } from '../lib/built'
 import './built.css'
 
@@ -32,7 +33,7 @@ export function Cross() {
 
 /** What a round's tab carries: a cross after a failure, a spinner while it builds. */
 export function BuildMark({ build }: { build: RoundBuild | null }): ReactNode {
-  if (build === null) return null
+  if (build === null || build.state === 'resting') return null
   return failed(build.state) ? <Cross /> : <Spin />
 }
 
@@ -81,30 +82,67 @@ export function Stamp({ build, where }: { build: RoundBuild; where: Where }) {
 }
 
 /**
- * A design with no build to draw: its name stands in, so the round is not a grid of blanks.
+ * A design with no build to draw: its picture stands in, faded and marked as building, or its
+ * name where it has none, so the round is not a grid of blanks.
  *
- * Every placeholder of a round waits together, since the round is what is built.
+ * Every placeholder of a round waits together, since the round is what is built. One of a
+ * round at rest is its name alone: nothing is being built, so nothing says it is.
  */
 export function Placeholder({
   build,
   name,
   where,
+  picture = null,
   style,
 }: {
   build: RoundBuild
   name: string | undefined
   where: Where
+  picture?: { designId: string; of: Picture } | null
   style?: CSSProperties
 }) {
   const bad = build.state === 'firstFailed'
+  if (picture !== null && !bad) {
+    return (
+      <div className="at-built-standing" style={style}>
+        <StandIn {...picture} where={where} />
+      </div>
+    )
+  }
+  // On a card only while it builds: a library of waiting studies is not a library of spinners.
+  const spins = where === 'card' ? build.unit.started !== null : build.state !== 'resting'
   return (
     <div className="at-built-hole" data-where={where} data-bad={bad || undefined} style={style}>
-      {where !== 'card' && name !== undefined && <b>{name}</b>}
-      <span>
-        {bad ? <Cross /> : <Spin />}
-        {where !== 'card' && (bad ? 'not built — the round failed' : 'waiting for first build')}
-      </span>
+      {name !== undefined && <b>{name}</b>}
+      {(bad || spins) && (
+        <span>
+          {bad ? <Cross /> : <Spin />}
+          {where !== 'card' && (bad ? 'not built — the round failed' : 'waiting for first build')}
+        </span>
+      )}
     </div>
+  )
+}
+
+/** A design's picture over the box its live frame will fill, until that frame has drawn. */
+export function StandIn({
+  designId,
+  of,
+  where,
+}: {
+  designId: string
+  of: Picture | null
+  where: Where
+}) {
+  if (of === null) return null
+  return (
+    <>
+      <img className="at-built-standin" src={pictureUrl(designId, of)} alt="" />
+      <span className="at-built-stamp" data-where={where}>
+        <Spin />
+        <span>building</span>
+      </span>
+    </>
   )
 }
 
@@ -207,7 +245,8 @@ export function RoundLine({
   const since = useSince(build?.unit.started ?? null)
   if (build === null) return null
 
-  if (build.state === 'pending') {
+  // At rest only for the moment before this page's asking for it is heard.
+  if (build.state === 'pending' || build.state === 'resting') {
     return (
       <div className="at-built-line">
         <Spin />
@@ -255,9 +294,15 @@ export function RoundLine({
   )
 }
 
-/** The library card's foot, for a study whose latest round is not current. */
+/**
+ * The library card's foot, for a study whose latest round is not current.
+ *
+ * Nothing for one not built, until its first build is under way: that is how most of a library
+ * is, and opening one is all it takes.
+ */
 export function CardFoot({ build }: { build: RoundBuild | null }) {
-  if (build === null) return null
+  if (build === null || build.state === 'resting') return null
+  if (build.state === 'pending' && build.unit.started === null) return null
   const good = build.unit.good
   const bad = failed(build.state)
   const words = bad
@@ -291,7 +336,7 @@ export function PhoneRoundLine({ build, name }: { build: RoundBuild | null; name
         <div className="at-built-phone__row">
           <Spin />
           <span>
-            {build.state === 'pending'
+            {build.state === 'pending' || build.state === 'resting'
               ? `Building ${name} for the first time`
               : `Rebuilding ${name}`}
           </span>
