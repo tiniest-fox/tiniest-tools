@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import path from 'node:path'
 import { after, describe, it } from 'node:test'
-import { design, edit, library, type Library, post, roundId, until } from './library.ts'
+import { design, edit, library, linked, type Library, post, roundId, until } from './library.ts'
 import { count, pause, photographed, pictured } from './photographed.ts'
 import { tmpDir } from './support.ts'
 
@@ -87,6 +87,39 @@ describe('pictures that wait, and come back', { concurrency: 2 }, () => {
         }
       })
 
+      for (const [cause, breaks] of [
+        ['a linked package', linked],
+        ['atelier.ts', ({ dir }: Library) => path.join(dir, 'atelier.ts')],
+      ] as const) {
+        it(`come back once ${cause} is mended, having marked nothing`, async () => {
+          const at = library(`causes-outside-${mode}`, { studies: 1 })
+          const from = cause === 'atelier.ts' ? '' : `import { word } from '@acme/ui'`
+          const drawn = from === '' ? '' : '{word}'
+          at.write('2026-02/study-1/2026-02-01-v1/a.tsx', design('Study 1', from, drawn), 5)
+          const file = breaks(at)
+          const whole = fs.readFileSync(file, 'utf8')
+          edit(file, 'export const = broken')
+
+          const running = await gallery(at.dir, mode)
+          const tries = (): number =>
+            mode === 'live'
+              ? running.taken.length
+              : running.built.filter((line) => line.includes('failed')).length
+          const once = mode === 'live' ? 2 : 1
+          await until('it was tried', () => tries() === once)
+          await pause(7000)
+          assert.equal(tries(), once, 'tried over and over')
+          assert.deepEqual(marks(at), [])
+
+          const before = running.taken.length
+          edit(file, whole)
+          await until('it was pictured', () => count(at.dir) === 1)
+          await pause(4000)
+          assert.equal(running.taken.length, before + 1, 'taken more than once')
+          assert.deepEqual(marks(at), [])
+        })
+      }
+
       it('wait for a host that is slow to come up', async () => {
         const port = await free()
         const go = path.join(tmpDir(`causes-go-${mode}`), 'go')
@@ -159,4 +192,18 @@ describe('pictures that wait, and come back', { concurrency: 2 }, () => {
       })
     })
   }
+
+  it('do not blame a design for what its neighbour in a build read', async () => {
+    const at = library('causes-neighbour', { studies: 1 })
+    edit(at.app, 'export const label = ')
+    const from = `import { label } from '../../../../src/label'`
+    at.write('2026-02/study-1/2026-02-01-v1/b.tsx', design('Beside', from, '{label}'), 5)
+    const running = await gallery(at.dir, 'built')
+    await until('the build failed', () => running.built.some((line) => line.includes('failed')))
+    await pause(6000)
+    assert.deepEqual(marks(at), [])
+    edit(at.app, `export const label = 'Mended'\n`)
+    const both = [`${roundId(1)}/a`, `${roundId(1)}/b`]
+    await until('both were pictured', () => both.every((id) => running.taken.includes(id)))
+  })
 })

@@ -169,8 +169,10 @@ export type Prepared = 'ready' | 'failed' | 'moved'
 export type Served = {
   /** Resolves once nothing somebody is likelier to want is still being prepared. */
   rested: () => Promise<void>
-  /** Make a round drawable, behind anything a person asked for; `afresh`, even one that failed. */
+  /** Make a round drawable, behind anything a person asked for; `afresh`, whatever it has. */
   prepare: (roundId: string, afresh: boolean) => Promise<Prepared>
+  /** The source files it has read for a round so far, absolute, the one at fault included. */
+  reads: (round: Round) => readonly string[]
   /** A round's pictures are not what they were: tell the open pages. */
   told: (round: Round) => void
   /** The host's own server, which a design may draw components of. */
@@ -218,14 +220,16 @@ type Cause = {
   up: boolean | null
 }
 
-/** Each path's time and size, as one string that moves when any of them does. */
+/**
+ * When a path last changed in any way, or null for nothing there. Not when it was written, which
+ * a file moved into place, or copied with its dates, brings with it from before.
+ */
+const changedAt = (file: string): number | null =>
+  fs.statSync(file, { throwIfNoEntry: false })?.ctimeMs ?? null
+
+/** When each path last changed, as one string that moves when any of them does. */
 const lookOf = (paths: readonly string[]): string =>
-  paths
-    .map((file) => {
-      const stat = fs.statSync(file, { throwIfNoEntry: false })
-      return stat === undefined ? '-' : `${stat.mtimeMs}:${stat.size}`
-    })
-    .join(' ')
+  paths.map((file) => changedAt(file) ?? '-').join(' ')
 
 /** How long after a page's last request was answered the next picture waits. */
 const QUIET = 2000
@@ -263,7 +267,7 @@ class Queue implements Previews {
   private again: string[] = []
   /** Designs passed over for now, and what each waits for. */
   private readonly held = new Map<string, Hold>()
-  /** Designs whose cause has changed since they failed, so a failed build is no answer. */
+  /** Designs whose cause has changed since they failed, so the last build is no answer. */
   private readonly afresh = new Set<string>()
   /** The host has answered, or given up. */
   private hosted = false
@@ -439,7 +443,7 @@ class Queue implements Previews {
 
     // Only asked while the host boots: after that, one that is down is a failure like any other.
     const booting = (): boolean => !this.hosted
-    if (booting() && (await readsOf(this.dir, round, design)).host && booting()) {
+    if (booting() && (await readsOf(this.dir, round, [design])).host && booting()) {
       this.held.set(design.id, { on: 'host', print })
       return
     }
@@ -463,23 +467,25 @@ class Queue implements Previews {
       return
     }
 
-    const reads = await readsOf(this.dir, round, design)
+    // A build is of the whole round, so any of its designs can be why it failed.
+    const suspects = prepared === 'failed' ? round.designs : [design]
+    const reads = await readsOf(this.dir, round, suspects, this.served.reads(round))
     if (!still()) return
+    // One that changed while the picture was being taken has changed since it failed, perhaps.
+    // Not one dated ahead of the clock, which would never stop looking new.
+    const since = reads.paths.some((file) => {
+      const at = changedAt(file) ?? 0
+      return at >= began && at <= Date.now()
+    })
     // Broken by its folder only if nothing else could have done it. The folder a picture was
     // once taken of has not, whatever is wrong with it now.
     const drawn = fs.existsSync(ownFile(this.dir, round, design, print, 'png'))
-    if (picture === 'broken' && !reads.outside && !reads.host && !drawn) {
+    if (picture === 'broken' && !reads.outside && !reads.host && !drawn && !since) {
       this.held.delete(design.id)
       keep(this.dir, job, print, null)
       this.served.told(round)
       return
     }
-    // One that changed while the picture was being taken has changed since it failed, perhaps.
-    // Not one dated ahead of the clock, which would never stop looking new.
-    const since = reads.paths.some((file) => {
-      const written = fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0
-      return written >= began && written <= Date.now()
-    })
     this.held.set(design.id, {
       on: 'cause',
       print,
@@ -508,11 +514,11 @@ class Queue implements Previews {
 
   /** Take the designs held for one reason again, ahead of what is only missing. */
   private release(ready: (hold: Hold) => boolean): void {
-    const ids = [...this.held].filter(([, hold]) => ready(hold)).map(([id]) => id)
-    if (ids.length === 0) return
-    for (const id of ids) {
+    const freed = [...this.held].filter(([, hold]) => ready(hold))
+    if (freed.length === 0) return
+    for (const [id, hold] of freed) {
       this.held.delete(id)
-      this.afresh.add(id)
+      if (hold.on === 'cause') this.afresh.add(id)
       if (!this.again.includes(id)) this.again.push(id)
     }
     // Whoever is putting it right may not have finished.

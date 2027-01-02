@@ -7,9 +7,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { it } from 'node:test'
-import { discover } from '../src/lib/paths.ts'
+import { discover, INJECT_RUNTIME } from '../src/lib/paths.ts'
 import { readsOf, type Reads } from '../src/lib/reads.ts'
-import { design, library } from './library.ts'
+import { design, library, linked, type Library } from './library.ts'
 
 const ROUND = '2026-02/study-1/2026-02-01-v1'
 
@@ -18,15 +18,17 @@ async function reads(
   imports: string,
   more: Record<string, string> = {},
   config: unknown = {},
+  prepare: (at: Library) => void = () => {},
 ): Promise<Reads & { root: string }> {
   const at = library('reads', { studies: 1 })
+  prepare(at)
   fs.writeFileSync(path.join(at.dir, 'atelier.config.json'), JSON.stringify(config))
   at.write(`${ROUND}/a.tsx`, design('Study 1', imports, '<Parts />'), 0)
   for (const [file, text] of Object.entries(more)) at.write(`${ROUND}/${file}`, text, 0)
   const round = discover(at.dir)[0]?.rounds[0]
   const first = round?.designs.find(({ name }) => name === 'a')
   assert.ok(round !== undefined && first !== undefined)
-  return { ...(await readsOf(at.dir, round, first)), root: path.dirname(at.dir) }
+  return { ...(await readsOf(at.dir, round, [first])), root: path.dirname(at.dir) }
 }
 
 it('keeps to the folder when everything read is in it, missing or not', async () => {
@@ -54,6 +56,43 @@ it('sees past the folder, through an alias, a neighbour or a package', async () 
   const packaged = await reads(`import { Parts } from '@acme/parts/all'`)
   assert.equal(packaged.outside, true)
   assert.ok(packaged.paths.includes(path.join(packaged.root, 'node_modules/@acme/parts')))
+})
+
+it('follows a linked package to its source, and says where one that is broken would be mended', async () => {
+  const from = `import { word as Parts } from '@acme/ui'`
+  const whole = await reads(from, {}, {}, linked)
+  assert.equal(whole.outside, true)
+  for (const file of ['package.json', 'src/index.ts', 'src/word.ts']) {
+    assert.ok(whole.paths.includes(path.join(whole.root, 'packages/ui', file)), file)
+  }
+  // Its entry is gone, so where it will come back is the folder it was in.
+  const gutted = await reads(from, {}, {}, (at) => {
+    fs.rmSync(path.join(path.dirname(linked(at)), 'index.ts'))
+  })
+  assert.ok(gutted.paths.includes(path.join(gutted.root, 'packages/ui/src')))
+})
+
+it('trusts `atelier.ts` only as it ships', async () => {
+  const shipped = await reads('')
+  assert.equal(shipped.outside, false)
+  const file = path.join(shipped.root, '.atelier/atelier.ts')
+  assert.ok(shipped.paths.includes(file))
+  const edited = await reads('', {}, {}, ({ dir }) => {
+    fs.appendFileSync(path.join(dir, 'atelier.ts'), 'export const = broken')
+  })
+  assert.equal(edited.outside, true)
+  assert.equal(edited.host, false)
+})
+
+it('adds what the server read, leaving out what is no file and what is atelier’s own', async () => {
+  const at = library('reads-also', { studies: 1 })
+  const round = discover(at.dir)[0]?.rounds[0]
+  assert.ok(round !== undefined)
+  const own = ['\0virtual/api.js', path.join(at.dir, '.cache/entry.css'), INJECT_RUNTIME]
+  assert.equal((await readsOf(at.dir, round, round.designs, own)).outside, false)
+  const more = await readsOf(at.dir, round, round.designs, [...own, at.app])
+  assert.equal(more.outside, true)
+  assert.ok(more.paths.includes(at.app))
 })
 
 it('counts a stylesheet the config puts in every page', async () => {

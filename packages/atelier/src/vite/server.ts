@@ -3,6 +3,7 @@ import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
 import type { ViteDevServer } from 'vite'
 import { answers, hostServer, type HostServer } from '../lib/hostServer.ts'
 import { likelyRounds } from '../lib/activity.ts'
+import type { Round } from '../lib/paths.ts'
 import { previews, type HostWatch, type Previews } from '../lib/previews.ts'
 import { surveys } from '../lib/surveys.ts'
 import { builtGallery, type Gallery } from '../built/gallery.ts'
@@ -80,6 +81,18 @@ function hostWatch(host: HostServer): HostWatch {
   }
 }
 
+/** Every file a live server has read for a round's designs, through its graph of modules. */
+function served(server: ViteDevServer, round: Round): string[] {
+  const { moduleGraph } = server.environments.client
+  const files = round.designs.map(({ file }) => file)
+  const seen = new Set(
+    files.flatMap((file) => Array.from(moduleGraph.getModulesByFile(file) ?? [])),
+  )
+  // A set yields what is added to it while it is read, so this reaches every module once.
+  for (const module of seen) for (const one of module.importedModules) seen.add(one)
+  return [...seen].flatMap(({ file }) => file ?? [])
+}
+
 /**
  * The preview pictures of a server's gallery, live or built, and what the server tells them.
  *
@@ -109,12 +122,14 @@ function picturesFor(
             await warmed
           },
           prepare: () => Promise.resolve('ready'),
+          reads: (round) => served(server, round),
           told: (round) => tellPictures(server, dir, round),
           host: hostWatch(host),
         }
       : {
           rested: gallery.rested,
           prepare: gallery.prepare,
+          reads: (round) => gallery.reads(round.id),
           told: gallery.refresh,
           host: hostWatch(host),
         },

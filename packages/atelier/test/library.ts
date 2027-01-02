@@ -72,6 +72,24 @@ export function library(
   return { dir, app, write }
 }
 
+/**
+ * A workspace package `@acme/ui` linked into the library's `node_modules`, as pnpm links one,
+ * which exports `word` from a file behind its entry. Answers that file.
+ */
+export function linked({ dir }: Library): string {
+  const root = path.dirname(dir)
+  const home = path.join(root, 'packages', 'ui')
+  fs.mkdirSync(path.join(home, 'src'), { recursive: true })
+  const named = { name: '@acme/ui', type: 'module', exports: { '.': './src/index.ts' } }
+  fs.writeFileSync(path.join(home, 'package.json'), JSON.stringify(named))
+  fs.writeFileSync(path.join(home, 'src', 'index.ts'), `export { word } from './word'\n`)
+  const word = path.join(home, 'src', 'word.ts')
+  fs.writeFileSync(word, `export const word = 'Linked'\n`)
+  fs.mkdirSync(path.join(root, 'node_modules', '@acme'), { recursive: true })
+  fs.symlinkSync(home, path.join(root, 'node_modules', '@acme', 'ui'), 'dir')
+  return word
+}
+
 /** Write a file now, as an editor would. */
 export const edit = (file: string, text: string): void => fs.writeFileSync(file, text)
 

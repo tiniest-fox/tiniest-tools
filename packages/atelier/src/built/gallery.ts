@@ -107,9 +107,11 @@ export type Gallery = {
   readonly rested: () => Promise<void>
   /**
    * Build a round behind everything else, for its picture, without keeping it current after.
-   * `afresh` builds one that failed again, for a cause put right that no build had read.
+   * `afresh` builds it again whatever it has, for a cause put right that no build had read.
    */
   readonly prepare: (round: string, afresh: boolean) => Promise<Prepared>
+  /** Every source file a round's builds have read, the newest failed one's among them. */
+  readonly reads: (round: string) => string[]
   /** Send the state again, for a change that is not a build's: a picture taken, or retired. */
   readonly refresh: () => void
   /** Files that changed, absolute, from the server's watcher. */
@@ -192,6 +194,7 @@ export function builtGallery(
     settled: (keys) => gallery.settled(keys),
     rested: () => gallery.rested(),
     prepare: (round, afresh) => gallery.prepare(round, afresh),
+    reads: (round) => gallery.reads(round),
     refresh: () => gallery.publish(),
     changed: (files) => gallery.changed(files),
     close: () => gallery.close(),
@@ -365,9 +368,13 @@ class Builds {
     }
     const unit = this.units.get(key)
     if (unit !== undefined && !busy(unit)) {
-      if (!this.stands(key) || (afresh && unit.failure !== null)) this.enqueue([key], false)
+      if (afresh || !this.stands(key)) this.enqueue([key], false)
     }
     return this.prepared(key)
+  }
+
+  reads(key: string): string[] {
+    return [...(this.builds.get(key)?.inputs ?? []), ...(this.failedOn.get(key) ?? [])]
   }
 
   /** Whether a round's newest build began from what its folder holds now. */
