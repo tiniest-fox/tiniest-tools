@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { OpenStore } from '@tiniestfox/kit/archive/shelf'
 import type { ViteDevServer } from 'vite'
-import { hostServer, type HostServer } from '../lib/hostServer.ts'
+import { answers, hostServer, type HostServer } from '../lib/hostServer.ts'
 import { likelyRounds } from '../lib/activity.ts'
-import { previews, type Previews } from '../lib/previews.ts'
+import { previews, type HostWatch, type Previews } from '../lib/previews.ts'
 import { surveys } from '../lib/surveys.ts'
 import { builtGallery, type Gallery } from '../built/gallery.ts'
 import { builtConfig } from '../built/serve.ts'
@@ -68,6 +68,18 @@ export type Started = {
   pictures: Previews
 }
 
+/** What the pictures ask of the host server: when its boot is over, and if it answers now. */
+function hostWatch(host: HostServer): HostWatch {
+  return {
+    settled: Promise.allSettled([host.up]).then(() => undefined),
+    answers: async () => {
+      // A lookup that failed is no address either, and only a restart makes another.
+      const address = await host.address.catch(() => null)
+      return address === null ? null : answers(address.url)
+    },
+  }
+}
+
 /**
  * The preview pictures of a server's gallery, live or built, and what the server tells them.
  *
@@ -75,7 +87,12 @@ export type Started = {
  * picture drawn beside it takes the machine from it. The gallery's own routes are left out,
  * which an open page asks for by itself, except the built files, which are what a page is.
  */
-function picturesFor(dir: string, server: ViteDevServer, gallery: Gallery | null): Previews {
+function picturesFor(
+  dir: string,
+  server: ViteDevServer,
+  gallery: Gallery | null,
+  host: HostServer,
+): Previews {
   let warmed: Promise<unknown> | null = null
   const pictures = previews(
     dir,
@@ -93,8 +110,14 @@ function picturesFor(dir: string, server: ViteDevServer, gallery: Gallery | null
           },
           prepare: () => Promise.resolve('ready'),
           told: (round) => tellPictures(server, dir, round),
+          host: hostWatch(host),
         }
-      : { rested: gallery.rested, prepare: gallery.prepare, told: gallery.refresh },
+      : {
+          rested: gallery.rested,
+          prepare: gallery.prepare,
+          told: gallery.refresh,
+          host: hostWatch(host),
+        },
   )
   server.httpServer?.on('request', (req: IncomingMessage, res: ServerResponse) => {
     const url = req.url ?? '/'
@@ -156,7 +179,7 @@ export async function startServer({
     watching = server
     // The library is served once the shared code is built; the rounds follow behind it.
     await gallery?.ready
-    pictures = picturesFor(dir, server, gallery)
+    pictures = picturesFor(dir, server, gallery, host)
     await server.listen()
   } catch (err) {
     gallery?.close()

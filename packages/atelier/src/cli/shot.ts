@@ -156,7 +156,8 @@ const SETTLE = 150
 const CARD = { width: 1280, height: 800 }
 
 /**
- * The picture a library card shows, or null when the design does not render.
+ * The picture a library card shows: `broken` when the design said it failed, and null when it
+ * only never drew.
  *
  * Always the whole page, whatever frame the design declares: a card draws a widget as a page
  * too, and this stands in for that. A design that only complains, of a missing key or a rule
@@ -167,7 +168,7 @@ export async function captureCard(
   browser: Browser,
   baseUrl: string,
   designId: string,
-): Promise<Buffer | null> {
+): Promise<Buffer | 'broken' | null> {
   const page = await browser.newPage({ viewport: CARD, deviceScaleFactor: 1 })
   try {
     const query = new URLSearchParams({ d: designId, preview: '' })
@@ -184,7 +185,8 @@ export async function captureCard(
     await page.waitForTimeout(SETTLE)
     const errors = await page.evaluate(() => window.__atelierErrors ?? [])
     const ready = await page.locator('html[data-atelier-ready]').count()
-    return ready > 0 && errors.length === 0 ? await page.screenshot() : null
+    if (errors.length > 0) return 'broken'
+    return ready > 0 ? await page.screenshot() : null
   } catch (err) {
     // A page that reloaded under this, or a server on its way down, is one picture lost.
     if (browser.isConnected()) return null

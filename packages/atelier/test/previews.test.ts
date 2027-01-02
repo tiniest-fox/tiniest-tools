@@ -7,69 +7,12 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { after, before, describe, it } from 'node:test'
-import type { Browser } from 'playwright'
-import { launch } from '../src/cli/manifest.ts'
-import { captureCard } from '../src/cli/shot.ts'
-import { discover } from '../src/lib/paths.ts'
-import { picturesOf } from '../src/lib/previews.ts'
-import { startServer, type Started } from '../src/vite/server.ts'
+import { describe, it } from 'node:test'
+import { startServer } from '../src/vite/server.ts'
 import { builtState, design, edit, library, post, roundId, until } from './library.ts'
+import { count, pause, photographed, pictured } from './photographed.ts'
 
-let browser: Browser | undefined
-const open: Started[] = []
-
-before(async () => {
-  browser = await launch()
-})
-after(async () => {
-  await Promise.all(open.map((one) => one.server.close()))
-  await browser?.close()
-})
-
-/** The one browser every gallery here shares. */
-const chromium = (): Browser => {
-  if (browser === undefined) throw new Error('never launched')
-  return browser
-}
-
-/** A running gallery, with the designs it took pictures of and the rounds it built, in turn. */
-type Running = Started & { taken: string[]; said: string[]; built: string[] }
-
-/** Start a gallery that takes pictures as `atelier dev` does. */
-async function gallery(dir: string, mode: 'live' | 'built'): Promise<Running> {
-  const built: string[] = []
-  const log = (line: string): void => void built.push(/built (\S+)/.exec(line)?.[1] ?? line)
-  const started = await startServer({ dir, port: 0, built: mode === 'built' ? { log } : null })
-  open.push(started)
-  const taken: string[] = []
-  const said: string[] = []
-  started.pictures.start(
-    async (id) => {
-      const picture = await captureCard(chromium(), started.url, id)
-      taken.push(id)
-      return picture
-    },
-    (line) => said.push(line),
-  )
-  return { ...started, taken, said, built }
-}
-
-/** Every study's picture's version, by study, for those that have one. */
-function pictured(dir: string): Record<string, string> {
-  return Object.fromEntries(
-    discover(dir).flatMap((study) =>
-      study.rounds.flatMap((round) =>
-        [...picturesOf(dir, round).values()].map(({ version }) => [study.slug, version]),
-      ),
-    ),
-  )
-}
-
-/** How many studies have a picture. */
-const count = (dir: string): number => Object.keys(pictured(dir)).length
-/** Long enough for something to have happened that should not. */
-const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+const { chromium, gallery, shut, opened: open } = photographed()
 
 for (const mode of ['live', 'built'] as const) {
   describe(`a ${mode} gallery's pictures`, { concurrency: false }, () => {
@@ -97,6 +40,8 @@ for (const mode of ['live', 'built'] as const) {
       if (mode === 'built') assert.ok(!first.built.includes('2026-02/study-8/v0'))
 
       const kept = pictured(at.dir)
+      await page.close()
+      await shut(first)
       const second = await gallery(at.dir, mode)
       await pause(3500)
       assert.deepEqual(second.taken, [], 'a current picture was taken again')
@@ -127,7 +72,6 @@ for (const mode of ['live', 'built'] as const) {
       })
       assert.deepEqual([...new Set(second.taken)], [`${roundId(8)}/a`])
       if (mode === 'built') assert.ok(!second.built.includes('2026-02/study-8/v0'))
-      await page.close()
       await cards.close()
     })
 
@@ -142,6 +86,7 @@ for (const mode of ['live', 'built'] as const) {
       assert.ok(tries <= 2, `tried ${tries} times`)
       await pause(2500)
       assert.equal(first.taken.filter((id) => id.includes('study-1')).length, tries)
+      await shut(first)
       const second = await gallery(at.dir, mode)
       await pause(3500)
       assert.deepEqual(second.taken, [], 'a restart tried it again')
@@ -201,6 +146,7 @@ describe('opening an unbuilt study in a built gallery', () => {
       }
       assert.ok(first.built.includes(roundId(8)))
 
+      await shut(first)
       // No pictures taken here, so what is unbuilt stays so until it is opened.
       const started = await startServer({ dir: at.dir, port: 0, built: { log: () => {} } })
       open.push(started)

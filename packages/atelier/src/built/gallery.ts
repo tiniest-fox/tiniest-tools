@@ -105,8 +105,11 @@ export type Gallery = {
   readonly settled: (units: readonly string[]) => Promise<void>
   /** Resolves once nothing is building or due. */
   readonly rested: () => Promise<void>
-  /** Build a round behind everything else, for its picture, without keeping it current after. */
-  readonly prepare: (round: string) => Promise<Prepared>
+  /**
+   * Build a round behind everything else, for its picture, without keeping it current after.
+   * `afresh` builds one that failed again, for a cause put right that no build had read.
+   */
+  readonly prepare: (round: string, afresh: boolean) => Promise<Prepared>
   /** Send the state again, for a change that is not a build's: a picture taken, or retired. */
   readonly refresh: () => void
   /** Files that changed, absolute, from the server's watcher. */
@@ -188,7 +191,7 @@ export function builtGallery(
     look: (keys) => gallery.look(keys),
     settled: (keys) => gallery.settled(keys),
     rested: () => gallery.rested(),
-    prepare: (round) => gallery.prepare(round),
+    prepare: (round, afresh) => gallery.prepare(round, afresh),
     refresh: () => gallery.publish(),
     changed: (files) => gallery.changed(files),
     close: () => gallery.close(),
@@ -353,14 +356,31 @@ class Builds {
     return this.until(() => this.shared !== null && !this.running && this.queue.length === 0)
   }
 
-  async prepare(key: string): Promise<Prepared> {
+  async prepare(key: string, afresh: boolean): Promise<Prepared> {
     const before = this.units.get(key)
-    if (before !== undefined && resting(before)) this.enqueue([key], false)
+    // A build of what the folder held before. A file the build never read, one imported for
+    // its types or not at all, makes nothing stale, and yet the picture is of the folder.
+    if (before !== undefined && !resting(before) && !busy(before) && !this.stands(key)) {
+      this.changed([])
+    }
+    const unit = this.units.get(key)
+    if (unit !== undefined && !busy(unit)) {
+      if (!this.stands(key) || (afresh && unit.failure !== null)) this.enqueue([key], false)
+    }
+    return this.prepared(key)
+  }
+
+  /** Whether a round's newest build began from what its folder holds now. */
+  private stands(key: string): boolean {
+    const round = this.rounds.get(key)
+    return round !== undefined && this.madeFrom.get(key) === fingerprint(round)
+  }
+
+  /** What came of a round's build, once it has one. */
+  private async prepared(key: string): Promise<Prepared> {
     await this.until(() => this.answered(key))
     const unit = this.units.get(key)
-    const round = this.rounds.get(key)
-    if (this.closed || unit === undefined || round === undefined) return 'moved'
-    if (this.madeFrom.get(key) !== fingerprint(round)) return 'moved'
+    if (this.closed || unit === undefined || !this.stands(key)) return 'moved'
     return unit.failure === null ? 'ready' : 'failed'
   }
 

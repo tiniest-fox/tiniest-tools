@@ -1292,6 +1292,18 @@ function watchCatalogue(dir: string, server: ViteDevServer, resurvey: (() => voi
 }
 
 /**
+ * Wait for the host's boot, and say why it failed if it did, else null.
+ *
+ * Only for the message: the host is asked either way, since one that was slow, or that
+ * somebody started by hand, answers after its boot was given up on.
+ */
+const cameUp = (host: Host): Promise<string | null> => host.up.then(() => null, messageOf)
+
+/** What a host that did not come up, and still does not answer, is reported as. */
+const notUp = (url: string, why: string): string =>
+  `the remote component server at ${url} did not come up — ${why}`
+
+/**
  * One `RemoteComponent` render: `{ component, props }` in, an HTML fragment out.
  *
  * The body is checked and re-serialised rather than piped through, so what reaches
@@ -1343,12 +1355,7 @@ async function remoteRoute(host: Host, req: IncomingMessage, res: ServerResponse
     return
   }
 
-  try {
-    await host.up
-  } catch (err) {
-    fail(502, `the remote component server at ${remote.url} did not come up — ${messageOf(err)}`)
-    return
-  }
+  const down = await cameUp(host)
 
   // The body read is inside the `try` with the fetch: the timeout covers both,
   // and a host restarted mid-answer resets the connection during the read.
@@ -1365,7 +1372,8 @@ async function remoteRoute(host: Host, req: IncomingMessage, res: ServerResponse
     })
     html = await answer.text()
   } catch (err) {
-    fail(502, `could not reach the remote component server at ${remote.url} — ${messageOf(err)}`)
+    const why = `could not reach the remote component server at ${remote.url} — ${messageOf(err)}`
+    fail(502, down === null ? why : notUp(remote.url, down))
     return
   }
 
@@ -1428,12 +1436,7 @@ async function remoteAssetRoute(
     fail(404, `not on the remote component server: ${req.url ?? '/'}`)
     return
   }
-  try {
-    await host.up
-  } catch (err) {
-    fail(502, `the remote component server at ${remote.url} did not come up — ${messageOf(err)}`)
-    return
-  }
+  const down = await cameUp(host)
 
   // The body read sits inside the `try` with the fetch, as in `remoteRoute`.
   let answer: Response
@@ -1442,7 +1445,8 @@ async function remoteAssetRoute(
     answer = await fetch(target, { signal: AbortSignal.timeout(15_000) })
     body = req.method === 'HEAD' ? Buffer.alloc(0) : Buffer.from(await answer.arrayBuffer())
   } catch (err) {
-    fail(502, `could not fetch ${target.href} from the remote component server — ${messageOf(err)}`)
+    const why = `could not fetch ${target.href} from the remote component server — ${messageOf(err)}`
+    fail(502, down === null ? why : notUp(remote.url, down))
     return
   }
   const type = answer.headers.get('content-type') ?? 'application/octet-stream'

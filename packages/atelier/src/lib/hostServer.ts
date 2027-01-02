@@ -232,7 +232,7 @@ async function bring(
  * is "nothing there". Redirects are not followed, so an app that bounces
  * unauthenticated requests to a login page still counts as up.
  */
-async function answers(url: string): Promise<boolean> {
+export async function answers(url: string): Promise<boolean> {
   try {
     const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(PROBE_MS) })
     await res.body?.cancel()

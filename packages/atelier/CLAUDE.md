@@ -87,7 +87,8 @@ generated fails nowhere else; `test/archive-gallery.test.ts` lists, opens and re
 archived studies under `dev` and `dev --built`, since a restored study reaches the page by
 reloading it and each server decides when; `test/previews.test.ts` fills a library with pictures,
 retires them, and opens an unbuilt study at both sizes, since a picture is a browser's and so is what
-stands in for a design until it draws; `test/inspiration-gallery.test.ts` approves, adds and
+stands in for a design until it draws; `test/previews-causes.test.ts` breaks what a picture is of from outside its
+round, the app's code and a host that is late, and mends it, since whether a design draws is the browser's to say; `test/inspiration-gallery.test.ts` approves, adds and
 pins on a study's references under both, and changes a set under somebody still typing, since a
 change to a set reaches an open page without reloading it and an open page must not keep the server from closing;
 `test/survey-start.test.ts` holds the catalogue's survey and opens a page under both, since a server that
@@ -121,7 +122,10 @@ A command that is about to draw a design still prepares them all.
 **The library's pictures are a cache of what a round's folder holds** (`src/lib/previews.ts`),
 keyed by its content, never by time, and kept in `.atelier/.cache/`. Taking them is work
 nobody is waiting for: it gives way to any page that is loading, and a picture that cannot be
-taken costs the gallery nothing but the picture.
+taken costs the gallery nothing but the picture. **Only a fault in the folder itself is marked on
+disk**, since only the folder's change clears the mark: `src/lib/reads.ts` says whether anything
+outside it could be at fault, and then the design waits for that to change instead. A new way for a
+design to reach outside its round has to be one that file can see.
 
 **The catalogue is surveyed in a child process, once per server** (`src/lib/surveys.ts`). The
 checker's API is synchronous, so a survey run in the server's own process stops it answering

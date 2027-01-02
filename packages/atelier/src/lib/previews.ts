@@ -9,6 +9,11 @@
 // round's folder, and by nothing outside it: work on the app leaves old studies alone, at the
 // price that a card may show a component's old look until its study is opened, which takes the
 // picture again.
+//
+// The same line divides failures. A design its own folder breaks is marked in the cache, and
+// left alone until the folder changes. One that anything else may have broken, the app's code,
+// a package, the host server, is marked nowhere and keeps the picture it had: it is taken again
+// when what it reads changes, and by the next start.
 
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
@@ -16,6 +21,7 @@ import path from 'node:path'
 import { messageOf } from '@tiniestfox/kit/errors'
 import { byActivity, cardRound, drawnFrom, drawsRound, noteOpened } from './activity.ts'
 import { discover, type Design, type Round } from './paths.ts'
+import { readsOf } from './reads.ts'
 
 // ## Which picture is current
 
@@ -150,10 +156,11 @@ function sweep(dir: string): void {
 // ## Taking them in the background
 
 /**
- * Takes a design's picture as a library card shows it, or null when it does not render.
+ * Takes a design's picture as a library card shows it. `broken` when the design's page said it
+ * failed, and null when nothing came of it and nothing said why, which is no word on the design.
  * Throws only when no picture can be taken at all: there is no browser.
  */
-export type TakePicture = (designId: string) => Promise<Buffer | null>
+export type TakePicture = (designId: string) => Promise<Buffer | 'broken' | null>
 
 /** What came of readying a round: `moved` when what is served is not what is on disk yet. */
 export type Prepared = 'ready' | 'failed' | 'moved'
@@ -162,10 +169,20 @@ export type Prepared = 'ready' | 'failed' | 'moved'
 export type Served = {
   /** Resolves once nothing somebody is likelier to want is still being prepared. */
   rested: () => Promise<void>
-  /** Make a round drawable, behind anything a person asked for. */
-  prepare: (roundId: string) => Promise<Prepared>
+  /** Make a round drawable, behind anything a person asked for; `afresh`, even one that failed. */
+  prepare: (roundId: string, afresh: boolean) => Promise<Prepared>
   /** A round's pictures are not what they were: tell the open pages. */
   told: (round: Round) => void
+  /** The host's own server, which a design may draw components of. */
+  host: HostWatch
+}
+
+/** What the queue asks of the host server. */
+export type HostWatch = {
+  /** Resolves once it has answered, or nothing is left to wait for. Never rejects. */
+  settled: Promise<void>
+  /** Whether it answers now, or null where the config names none. */
+  answers: () => Promise<boolean | null>
 }
 
 /** The gallery's pictures, and what keeps them current. */
@@ -182,7 +199,33 @@ export type Previews = {
 }
 
 /** One picture to take. */
-type Job = { round: Round; design: Design }
+type Job = { round: Round; design: Design; afresh: boolean }
+
+/**
+ * Why a design is passed over, and the fingerprint its folder had: any other is a new design.
+ *
+ * - `report`: its folder moved and the watcher has yet to say so, which is what ends it.
+ * - `host`: it draws the host's components, and the host has neither answered nor given up.
+ * - `cause`: it failed for something outside its folder, and waits for that to change.
+ */
+type Hold = { print: string } & ({ on: 'report' | 'host' } | ({ on: 'cause' } & Cause))
+
+/** What a failed design read, as it was when the design failed. */
+type Cause = {
+  paths: string[]
+  look: string
+  /** Whether the host answered, or null for a design that asks nothing of it. */
+  up: boolean | null
+}
+
+/** Each path's time and size, as one string that moves when any of them does. */
+const lookOf = (paths: readonly string[]): string =>
+  paths
+    .map((file) => {
+      const stat = fs.statSync(file, { throwIfNoEntry: false })
+      return stat === undefined ? '-' : `${stat.mtimeMs}:${stat.size}`
+    })
+    .join(' ')
 
 /** How long after a page's last request was answered the next picture waits. */
 const QUIET = 2000
@@ -190,6 +233,8 @@ const QUIET = 2000
 const SETTLED = 3000
 /** How long a burst of edits is gathered before pages are told which pictures it retired. */
 const GATHER = 150
+/** How often what a failed design read is looked at again. */
+const WATCH = 3000
 
 /** The background pictures of one gallery. */
 export function previews(dir: string, served: Served): Previews {
@@ -216,8 +261,13 @@ class Queue implements Previews {
   private unanswered = 0
   /** Designs to take again though they have a picture, next first. */
   private again: string[] = []
-  /** Designs passed over until their folder's change is noticed, at the fingerprint they had. */
-  private readonly passed = new Map<string, string>()
+  /** Designs passed over for now, and what each waits for. */
+  private readonly held = new Map<string, Hold>()
+  /** Designs whose cause has changed since they failed, so a failed build is no answer. */
+  private readonly afresh = new Set<string>()
+  /** The host has answered, or given up. */
+  private hosted = false
+  private watching: NodeJS.Timeout | undefined
   /** The round being pictured, and whether it changed while it was. */
   private current: { round: Round; moved: boolean } | null = null
   /** A picture is being taken, so the requests arriving are its own. */
@@ -237,7 +287,15 @@ class Queue implements Previews {
     this.log = log
     this.holdOff(QUIET)
     sweep(this.dir)
+    void this.hostSettles()
     void this.drain()
+  }
+
+  /** What waited for the host's boot is taken once that is over, however it went. */
+  private async hostSettles(): Promise<void> {
+    await this.served.host.settled
+    this.hosted = true
+    this.release((hold) => hold.on === 'host')
   }
 
   readonly opened = (roundId: string): void => {
@@ -276,6 +334,7 @@ class Queue implements Previews {
   close(): void {
     this.closed = true
     clearTimeout(this.gathering)
+    clearTimeout(this.watching)
   }
 
   private holdOff(ms: number): void {
@@ -289,7 +348,7 @@ class Queue implements Previews {
     for (const study of discover(this.dir)) {
       const round = cardRound(study)
       if (round === null || !files.some((file) => drawsRound(round, file))) continue
-      for (const { id } of round.designs) this.passed.delete(id)
+      for (const { id } of round.designs) this.held.delete(id)
       this.served.told(round)
     }
     void this.drain()
@@ -352,7 +411,7 @@ class Queue implements Previews {
         const design = designs.find((one) => one.id === id)
         // One the person saved stands, whatever the app has done since.
         if (design !== undefined && picturesOf(this.dir, round).get(id)?.page !== false) {
-          return { round, design }
+          return { round, design, afresh: this.afresh.delete(id) }
         }
       }
     }
@@ -363,10 +422,10 @@ class Queue implements Previews {
       const design = designs.find(
         (one) =>
           !pictures.has(one.id) &&
-          this.passed.get(one.id) !== print &&
+          this.held.get(one.id)?.print !== print &&
           !fs.existsSync(ownFile(this.dir, round, one, print, 'failed')),
       )
-      if (design !== undefined) return { round, design }
+      if (design !== undefined) return { round, design, afresh: false }
     }
     return null
   }
@@ -378,22 +437,117 @@ class Queue implements Previews {
     const current = { round, moved: false }
     this.current = current
 
-    const prepared = await this.served.prepare(round.id)
-    if (prepared === 'moved') {
-      // Served from before an edit nobody has reported yet. The report is what brings it back.
-      if (!current.moved) this.passed.set(design.id, print)
+    // Only asked while the host boots: after that, one that is down is a failure like any other.
+    const booting = (): boolean => !this.hosted
+    if (booting() && (await readsOf(this.dir, round, design)).host && booting()) {
+      this.held.set(design.id, { on: 'host', print })
       return
     }
-    let picture: Buffer | null = null
-    if (prepared === 'ready' && !this.closed) {
-      this.taking = true
+    const began = Date.now()
+    // From before the picture, so a host that comes up during it counts as a change.
+    const up = this.hosted ? await this.served.host.answers() : null
+
+    const prepared = await this.served.prepare(round.id, job.afresh)
+    if (prepared === 'moved') {
+      // Served from before an edit nobody has reported yet. The report is what brings it back.
+      if (!current.moved) this.held.set(design.id, { on: 'report', print })
+      return
+    }
+    const picture = prepared === 'failed' ? 'broken' : await this.taken(design, take)
+    const still = (): boolean => !this.closed && !current.moved && fingerprint(round) === print
+    if (!still()) return
+    if (picture instanceof Buffer) {
+      this.held.delete(design.id)
+      keep(this.dir, job, print, picture)
+      this.served.told(round)
+      return
+    }
+
+    const reads = await readsOf(this.dir, round, design)
+    if (!still()) return
+    // Broken by its folder only if nothing else could have done it. The folder a picture was
+    // once taken of has not, whatever is wrong with it now.
+    const drawn = fs.existsSync(ownFile(this.dir, round, design, print, 'png'))
+    if (picture === 'broken' && !reads.outside && !reads.host && !drawn) {
+      this.held.delete(design.id)
+      keep(this.dir, job, print, null)
+      this.served.told(round)
+      return
+    }
+    // One that changed while the picture was being taken has changed since it failed, perhaps.
+    // Not one dated ahead of the clock, which would never stop looking new.
+    const since = reads.paths.some((file) => {
+      const written = fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0
+      return written >= began && written <= Date.now()
+    })
+    this.held.set(design.id, {
+      on: 'cause',
+      print,
+      paths: reads.paths,
+      look: since ? '' : lookOf(reads.paths),
+      up: reads.host ? up : null,
+    })
+    this.watch()
+  }
+
+  /** The browser's answer for one design, its requests told apart from a person's. */
+  private async taken(design: Design, take: TakePicture): Promise<Buffer | 'broken' | null> {
+    if (this.closed) return null
+    this.taking = true
+    try {
       // Once more before it counts as broken: a design that brings in a package nothing had
       // loaded makes a live gallery reload every page, this one included.
-      picture = (await take(design.id)) ?? (await take(design.id))
+      const first = await take(design.id)
+      return first instanceof Buffer ? first : await take(design.id)
+    } finally {
       this.taking = false
     }
-    if (this.closed || current.moved || fingerprint(round) !== print) return
-    keep(this.dir, job, print, picture)
-    this.served.told(round)
+  }
+
+  // ### Coming back to what failed
+
+  /** Take the designs held for one reason again, ahead of what is only missing. */
+  private release(ready: (hold: Hold) => boolean): void {
+    const ids = [...this.held].filter(([, hold]) => ready(hold)).map(([id]) => id)
+    if (ids.length === 0) return
+    for (const id of ids) {
+      this.held.delete(id)
+      this.afresh.add(id)
+      if (!this.again.includes(id)) this.again.push(id)
+    }
+    // Whoever is putting it right may not have finished.
+    this.holdOff(QUIET)
+    void this.drain()
+  }
+
+  /**
+   * Look again at what each failed design read, for as long as any is held for it.
+   *
+   * Looked at rather than left to the server's watcher, which follows only the files a module
+   * was made from: never a file that is missing, nor whether the host answers.
+   */
+  private watch(): void {
+    if (this.watching !== undefined || this.closed) return
+    this.watching = setTimeout(() => {
+      void this.lookAgain().finally(() => {
+        this.watching = undefined
+        if ([...this.held.values()].some((hold) => hold.on === 'cause')) this.watch()
+      })
+    }, WATCH)
+    // Never what keeps a process alive.
+    this.watching.unref()
+  }
+
+  private async lookAgain(): Promise<void> {
+    const holds = [...this.held.values()].filter((hold) => hold.on === 'cause')
+    const up = holds.some((hold) => hold.up !== null) ? await this.served.host.answers() : null
+    if (this.closed) return
+    const moved = new Set<Hold>()
+    for (const hold of holds) {
+      if (lookOf(hold.paths) !== hold.look || (hold.up === false && up === true)) moved.add(hold)
+      // Going down puts nothing right, and is what coming back is told by.
+      else if (hold.up !== null) hold.up = up
+    }
+    this.release((hold) => moved.has(hold))
   }
 }
