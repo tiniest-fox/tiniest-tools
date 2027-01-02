@@ -68,7 +68,7 @@ export async function brief(argv: string[], cwd: string): Promise<void> {
   const { study, round, design: named } = locate(studies, ref)
   const asked = named?.name ?? null
 
-  const { server, url, host } = await startServer({ dir, port: 0 })
+  const { server, url, host } = await startServer({ dir, port: 0, warm: 'every' })
   let browser: Browser | undefined
   const designs: Design[] = []
 

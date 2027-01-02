@@ -85,7 +85,10 @@ branch draws is the media query's call, and a tap inside a frame reaches the chr
 computes to in a study git ignores, live, built and exported, since a class Tailwind never
 generated fails nowhere else; `test/archive-gallery.test.ts` lists, opens and restores
 archived studies under `dev` and `dev --built`, since a restored study reaches the page by
-reloading it and each server decides when; `test/inspiration-gallery.test.ts` approves, adds and
+reloading it and each server decides when; `test/previews.test.ts` fills a library with pictures,
+retires them, and opens an unbuilt study at both sizes, since a picture is a browser's and so is what
+stands in for a design until it draws; `test/previews-causes.test.ts` breaks what a picture is of from outside its
+round, the app's code, a linked package, `atelier.ts` and a host that is late, and mends it, since whether a design draws is the browser's to say; `test/inspiration-gallery.test.ts` approves, adds and
 pins on a study's references under both, and changes a set under somebody still typing, since a
 change to a set reaches an open page without reloading it and an open page must not keep the server from closing;
 `test/survey-start.test.ts` holds the catalogue's survey and opens a page under both, since a server that
@@ -101,13 +104,29 @@ React's warnings about the chrome are off; a frame keeps the development React t
 share. An export is still a Rollup build over the source, and never sees the bundles.
 
 **`atelier dev --built` is a second way to serve the same gallery** (`src/built/`, with the
-chrome's side in `app/built/`): every round built ahead, for a gallery behind a slow proxy,
-while plain `dev` stays live and unchanged. It is still a Vite dev server, so every
+chrome's side in `app/built/`): rounds served as builds, for a gallery behind a slow proxy,
+while plain `dev` stays live. It is still a Vite dev server, so every
 `/__atelier/*` route serves both; a change to a dev-server feature — save, notes, read,
 the catalogue, `RemoteComponent`'s forward, opening a worktree, the archive — is not done until it works
 under `--built` too, and a frame there has no Vite socket to lean on. The chrome and frame
 are built once as the server starts, so an `app/` change under `--built` needs a restart.
 `test/built-rebuild.test.ts` boots one and holds a failed round to rebuilding once fixed.
+
+**Only what is likely to be opened is prepared as a gallery starts**, live or built
+(`src/lib/activity.ts`): the newest round of the studies last edited or opened, and the proofs.
+Nothing else may be built or transformed until somebody opens it, which is what keeps a large
+library starting like a small one, so anything new that wants every round at start-up breaks that.
+A command that is about to draw a design still prepares them all.
+`test/likely.test.ts` holds both.
+
+**The library's pictures are a cache of what a round's folder holds** (`src/lib/previews.ts`),
+keyed by its content, never by time, and kept in `.atelier/.cache/`. Taking them is work
+nobody is waiting for: it gives way to any page that is loading, and a picture that cannot be
+taken costs the gallery nothing but the picture. **Only a fault in the folder itself is marked on
+disk**, since only the folder's change clears the mark: `src/lib/reads.ts` says whether anything
+outside it could be at fault, and then the design waits for that to change instead. The rule has
+no list of causes: every file outside the folder counts, bar atelier's own just as they ship. A new way for a
+design to reach outside its round has to be one that file can see.
 
 **The catalogue is surveyed in a child process, once per server** (`src/lib/surveys.ts`). The
 checker's API is synchronous, so a survey run in the server's own process stops it answering

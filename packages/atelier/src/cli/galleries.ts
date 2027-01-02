@@ -25,6 +25,7 @@
  */
 import path from 'node:path'
 import { exporter } from '../lib/exporter.ts'
+import type { TakePicture } from '../lib/previews.ts'
 import type { OnSaved } from '../vite/plugin.ts'
 import type { Hooks } from '../vite/server.ts'
 import { startServer, type StartServerOptions } from '../vite/server.ts'
@@ -43,15 +44,22 @@ export type Galleries = {
 }
 
 /**
- * `saved` is a factory rather than a hook because the hook has to know which
- * gallery it belongs to: saving drives a browser at that gallery's URL to put a
- * PNG beside the JSON, and the URL is not known until its server is listening.
- * `dev` owns the browser, so it hands the recipe down and this calls it once per
- * server — the same shape, and the same reason, as the mutable `Hooks` object.
+ * How a gallery's pictures are taken: the one beside a save, and the library's.
+ *
+ * Factories rather than hooks because each has to know which gallery it belongs to:
+ * it drives a browser at that gallery's URL, which is not known until its server is
+ * listening. `dev` owns the browser, so it hands the recipes down and this calls them
+ * once per server — the same shape, and the same reason, as the mutable `Hooks` object.
  */
+export type Cameras = {
+  saved: (baseUrl: string) => OnSaved | null
+  card: (baseUrl: string) => TakePicture | null
+}
+
+/** The galleries for the other checkouts, each with the cameras this one's has. */
 export function galleries(
   log: (line: string) => void,
-  saved: (baseUrl: string) => OnSaved | null,
+  cameras: Cameras,
   built: StartServerOptions['built'] = null,
 ): Galleries {
   /** Only what we opened — the thing we are allowed to close. */
@@ -75,13 +83,15 @@ export function galleries(
 
     // The checkout's own pinned port, so a gallery lands in the same place
     // whether this opened it or the user ran `dev` there — see `portFor`.
-    const { server, port, url } = await startServer({
+    const { server, port, url, pictures } = await startServer({
       dir,
       port: portFor(dir),
       hooks,
       built,
     })
-    hooks.onSaved = saved(url)
+    hooks.onSaved = cameras.saved(url)
+    const card = cameras.card(url)
+    if (card !== null) pictures.start(card, log)
 
     /*
      * The record is what makes this reachable from outside, and it is not

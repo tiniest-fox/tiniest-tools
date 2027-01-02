@@ -1,4 +1,5 @@
-import type { ManifestDesign } from 'virtual:atelier-manifest'
+import { useRef } from 'react'
+import type { ManifestDesign, Picture } from 'virtual:atelier-manifest'
 import {
   describe,
   widgetFrameOf,
@@ -11,7 +12,10 @@ import {
   type SpecimenDeclarations,
   type Values,
 } from '../lib/controls'
+import { unbuilt, useDesignBuild } from '../lib/built'
+import { usePicture } from '../lib/pictures'
 import { useElementSize } from '../lib/useElementSize'
+import { Placeholder, StandIn } from './Built'
 import { DesignFrame } from './DesignFrame'
 import './grid.css'
 
@@ -24,10 +28,13 @@ function Preview({
   label,
   values,
   frame,
+  standIn,
 }: {
   designId: string
   label: string
   values: Values
+  /** The picture the cell has been showing, to stay until the frame has drawn. */
+  standIn: Picture | null
   /** The design's declared widget frame, or null for a page. */
   frame: ResolvedFrame | null
 }) {
@@ -64,6 +71,7 @@ function Preview({
           interactive={false}
           gate="keep"
           label={label}
+          standIn={standIn}
         />
       )}
     </div>
@@ -178,6 +186,74 @@ function SpecimenPreview({
   )
 }
 
+/**
+ * A cell's drawing: the design once it has said what it is, and what stands in until then.
+ *
+ * How many frames a cell holds is read off the specimen set, so drawing before the
+ * declaration lands means guessing one — and the guess is a single frame, which is wrong for
+ * every design that produces four. It would mount, be replaced a beat later, and a
+ * specimens-only design would render its own "no default export" in the meantime. The text
+ * beside this needs none of it, so the cell is never blank while it waits.
+ *
+ * In a built gallery that wait is a build, so the design's picture is shown through it, or its
+ * name.
+ */
+function CellPreview({
+  design,
+  label,
+  values,
+  meta,
+  set,
+}: {
+  design: ManifestDesign
+  label: string
+  values: Values
+  meta: Meta | undefined
+  set: SpecimenCell[] | null
+}) {
+  const build = useDesignBuild(design.id)
+  const picture = usePicture(design.id)
+  const stood = useRef<Picture | null>(null)
+  const waiting = build !== null && unbuilt(build.state)
+  if (waiting) stood.current = picture
+
+  if (meta !== undefined) {
+    if (set) return <SpecimenPreview designId={design.id} values={values} cells={set} />
+    return (
+      <Preview
+        designId={design.id}
+        label={label}
+        values={values}
+        frame={widgetFrameOf(meta)}
+        standIn={stood.current}
+      />
+    )
+  }
+  const standing = stood.current === null ? null : { designId: design.id, of: stood.current }
+  const style = { aspectRatio: `${RENDER_WIDTH} / ${RENDER_HEIGHT}` }
+  if (waiting) {
+    return (
+      <div className="at-design__preview">
+        <Placeholder build={build} name={label} where="grid" picture={standing} style={style} />
+      </div>
+    )
+  }
+  // Built, and being read: what stood in stays until there is a frame to take its place.
+  if (standing === null) return null
+  return (
+    <div className="at-design__preview">
+      <div className="at-built-standing" style={style}>
+        <StandIn {...standing} where="grid" />
+      </div>
+    </div>
+  )
+}
+
+/** What a design has not said of itself, once it has been read: before that, nobody knows. */
+function Missing({ read, className, says }: { read: boolean; className: string; says: string }) {
+  return read ? <p className={`${className} at-design__missing`}>{says}</p> : null
+}
+
 export function Grid({
   designs,
   metaMap,
@@ -206,14 +282,15 @@ export function Grid({
   return (
     <div className="at-grid" style={{ ['--columns' as string]: columns }}>
       {designs.map((design, i) => {
-        const about = describe(design.name, metaMap[design.id])
+        const meta = metaMap[design.id]
+        const about = describe(design.name, meta)
         // Scopes are not knobs — a manifest of three scopes holding four each
         // is twelve things to turn, and saying "3" would undersell it.
         const knobs = sectionsOf(controlsMap[design.id] ?? {}).reduce(
           (n, section) => n + section.entries.length,
           0,
         )
-        const set = specimensOf(metaMap[design.id], specimensMap[design.id])
+        const set = specimensOf(meta, specimensMap[design.id])
 
         return (
           <article
@@ -231,17 +308,21 @@ export function Grid({
               {about.claim ? (
                 <p className="at-design__claim">{about.claim}</p>
               ) : (
-                <p className="at-design__claim at-design__missing">
-                  no claim — add meta.claim to {design.basename}
-                </p>
+                <Missing
+                  read={meta !== undefined}
+                  className="at-design__claim"
+                  says={`no claim — add meta.claim to ${design.basename}`}
+                />
               )}
 
               {about.why ? (
                 <p className="at-design__why">{about.why}</p>
               ) : (
-                <p className="at-design__why at-design__missing">
-                  no reasoning — add meta.why to {design.basename}
-                </p>
+                <Missing
+                  read={meta !== undefined}
+                  className="at-design__why"
+                  says={`no reasoning — add meta.why to ${design.basename}`}
+                />
               )}
 
               <div className="at-design__meta">
@@ -257,35 +338,17 @@ export function Grid({
                     {set.length} specimen{set.length === 1 ? '' : 's'}
                   </span>
                 )}
-                <span>{knobs} knobs</span>
+                {meta !== undefined && <span>{knobs} knobs</span>}
               </div>
             </div>
 
-            {/*
-             * Nothing is opened until the design has said what it is.
-             *
-             * How many frames a cell holds is read off the specimen set, so drawing
-             * before the declaration lands means guessing one — and the guess is a
-             * single frame, which is wrong for every design that produces four. It
-             * would mount, be replaced a beat later, and a specimens-only design
-             * would render its own "no default export" in the meantime. The text
-             * above needs none of this: name, claim and basename are in the
-             * manifest already, so the cell is never blank while it waits.
-             */}
-            {metaMap[design.id] === undefined ? null : set ? (
-              <SpecimenPreview
-                designId={design.id}
-                values={valuesMap[design.id] ?? {}}
-                cells={set}
-              />
-            ) : (
-              <Preview
-                designId={design.id}
-                label={about.name}
-                values={valuesMap[design.id] ?? {}}
-                frame={widgetFrameOf(metaMap[design.id])}
-              />
-            )}
+            <CellPreview
+              design={design}
+              label={about.name}
+              values={valuesMap[design.id] ?? {}}
+              meta={meta}
+              set={set}
+            />
           </article>
         )
       })}

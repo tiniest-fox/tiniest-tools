@@ -57,7 +57,7 @@ export async function captureRemote(
 
   const targets = design === null ? round.designs : [design]
   const running = await findRunning(dir)
-  const booted = running === null ? await startServer({ dir, port: 0 }) : null
+  const booted = running === null ? await startServer({ dir, port: 0, warm: 'every' }) : null
   const baseUrl = running ?? booted?.url ?? ''
   // A gallery already running looked the port up in its own process; the fetches
   // below need the same answer here, and running the command again in the same

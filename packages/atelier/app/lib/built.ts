@@ -8,6 +8,7 @@
 // Inert on the dev server and in an export, where the server writes no state into the page.
 
 import { useSyncExternalStore } from 'react'
+import { heardPictures, picturesIn } from './pictures'
 import {
   BUILT_GLOBAL,
   EVENTS,
@@ -47,6 +48,7 @@ export function startBuilt(): void {
     // oxlint-disable-next-line unicorn/require-post-message-target-origin
     frames.postMessage(next)
     for (const listener of listeners) listener()
+    heardPictures(picturesIn(next.studies))
   })
 }
 
@@ -64,7 +66,8 @@ export function useBuilt(): BuiltState | null {
 /**
  * Ask for these units to be built before the rest, because they are on screen.
  *
- * Only a unit still waiting moves; one already built or building is left alone.
+ * One waiting goes to the front and one at rest joins it there; one already built or building
+ * is left alone.
  */
 export function look(units: readonly string[]): void {
   if (state === null || units.length === 0) return
@@ -77,10 +80,13 @@ export function look(units: readonly string[]): void {
 
 // ## What a round reads as
 //
-// The four states the chrome draws a round in, and nothing for one that is current.
+// The states the chrome draws a round in, and nothing for one that is current.
 
-/** How a round reads while it is not simply current. */
-export type BuildState = 'pending' | 'rebuilding' | 'staleFailed' | 'firstFailed'
+/**
+ * How a round reads while it is not simply current. `resting` is one nobody has opened, so it
+ * is not built nor about to be, and nothing says it is building.
+ */
+export type BuildState = 'resting' | 'pending' | 'rebuilding' | 'staleFailed' | 'firstFailed'
 
 /** One round's state, with what the chrome says about it. */
 export type RoundBuild = {
@@ -110,7 +116,7 @@ export function roundBuild(built: BuiltState, key: string): RoundBuild | null {
   }
   if (unit.failure !== null)
     return { state: unit.good === null ? 'firstFailed' : 'staleFailed', ...where }
-  if (unit.good === null) return { state: 'pending', ...where }
+  if (unit.good === null) return { state: busy ? 'pending' : 'resting', ...where }
   if (busy) return { state: 'rebuilding', ...where }
   return null
 }
@@ -125,7 +131,7 @@ export function useDesignBuild(id: string): RoundBuild | null {
 
 /** Whether a state means there is no good build to draw. */
 export function unbuilt(which: BuildState): boolean {
-  return which === 'pending' || which === 'firstFailed'
+  return which === 'resting' || which === 'pending' || which === 'firstFailed'
 }
 
 /** A moment as the chrome prints it: the hour and minute, in the reader's own clock. */

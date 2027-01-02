@@ -67,7 +67,7 @@ export async function check(argv: string[], cwd: string): Promise<void> {
   const targets = targetsOf(studies, positional[0])
 
   const running = await findRunning(dir)
-  const booted = running === null ? await startServer({ dir, port: 0 }) : null
+  const booted = running === null ? await startServer({ dir, port: 0, warm: 'every' }) : null
   const baseUrl = running ?? booted?.url ?? ''
 
   let browser: Browser | undefined

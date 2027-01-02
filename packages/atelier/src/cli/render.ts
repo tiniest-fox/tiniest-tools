@@ -39,7 +39,7 @@ export async function renderStudy(
   // Only references so far, whose pictures are files already.
   if (study.rounds.length === 0) return []
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'atelier-render-'))
-  const { server, url, host } = await startServer({ dir, port: 0 })
+  const { server, url, host } = await startServer({ dir, port: 0, warm: 'every' })
   let browser: Browser | undefined
   const drawn: RenderedDesign[][] = []
   try {

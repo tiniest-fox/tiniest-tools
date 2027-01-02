@@ -271,6 +271,7 @@ function builtPlugin(dir: string, gallery: Gallery): Plugin {
  * no page asks Vite for a module; and the builds' own output left unwatched.
  */
 export function builtConfig(config: InlineConfig, dir: string, gallery: Gallery): InlineConfig {
+  const unwatched = config.server?.watch?.ignored ?? []
   return {
     ...config,
     plugins: [builtPlugin(dir, gallery), ...(config.plugins ?? [])],
@@ -279,7 +280,7 @@ export function builtConfig(config: InlineConfig, dir: string, gallery: Gallery)
       ws: false,
       warmup: {},
       // What the builds write is output, never something to rebuild from.
-      watch: { ignored: [`${builtDir(dir)}/**`] },
+      watch: { ignored: [unwatched, `${builtDir(dir)}/**`].flat() },
     },
     optimizeDeps: { noDiscovery: true, include: [] },
   }

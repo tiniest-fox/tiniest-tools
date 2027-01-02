@@ -105,6 +105,7 @@ import { PhoneLibrary } from './ui/phone/PhoneLibrary'
 import { PhoneProofs } from './ui/phone/PhoneProofs'
 import { PhoneRound } from './ui/phone/PhoneRound'
 import { PhoneDesign, type DrawerTab } from './ui/phone/PhoneDesign'
+import { startPictures, tellOpened } from './lib/pictures'
 import { look, roundBuild, startBuilt, useBuilt } from './lib/built'
 import { BuildMark, PhoneRoundLine, RoundLine } from './ui/Built'
 import {
@@ -711,9 +712,17 @@ function App() {
   const built = useBuilt()
   const shownUnit =
     screen === 'catalogue' ? 'catalogue' : screen === 'grid' || screen === 'focus' ? roundId : null
+  // Asked again if it is found at rest: a server restarted under an open page knows nothing
+  // of what the page had asked for.
+  const atRest =
+    shownUnit !== null && built !== null && roundBuild(built, shownUnit)?.state === 'resting'
   useEffect(() => {
     if (shownUnit !== null) look([shownUnit])
-  }, [shownUnit])
+  }, [shownUnit, atRest])
+  const openedRound = screen === 'grid' || screen === 'focus' ? roundId : null
+  useEffect(() => {
+    if (openedRound !== null) tellOpened(openedRound)
+  }, [openedRound])
   const roundState = built === null || round === null ? null : roundBuild(built, round.id)
   const roundLine = round && (
     <RoundLine build={roundState} name={round.name} focus={screen === 'focus'} />
@@ -3059,6 +3068,7 @@ function App() {
 
 // Nothing, unless the server wrote a built gallery's state into the page.
 startBuilt()
+startPictures()
 awaitCatalogue()
 
 const root = document.getElementById('root')

@@ -12,10 +12,11 @@ import { discover, requireAtelierDir } from '../lib/paths.ts'
 import { portFor } from '../lib/port.ts'
 import { clearRunning, findRunning, noteRunning } from '../lib/running.ts'
 import { switchable } from '../lib/worktrees.ts'
+import type { TakePicture } from '../lib/previews.ts'
 import type { OnSaved } from '../vite/plugin.ts'
 import type { Hooks } from '../vite/server.ts'
 import { startServer } from '../vite/server.ts'
-import { captureDesign } from './shot.ts'
+import { captureCard, captureDesign } from './shot.ts'
 
 /** What became of the host server, once known. Silent when nothing is configured. */
 function hostLine(dir: string, address: HostAddress | null, status: HostStatus): string {
@@ -30,7 +31,7 @@ function hostLine(dir: string, address: HostAddress | null, status: HostStatus):
   return said[status] === '' ? '' : `  host server  ${said[status]}\n`
 }
 
-/** One browser for the whole session; started on the first Save, not before. */
+/** One browser for the whole session; started for the first picture, not before. */
 function lazyBrowser(): { get: () => Promise<Browser>; close: () => Promise<void> } {
   let pending: Promise<Browser> | null = null
   return {
@@ -127,6 +128,12 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
           return out
         }
 
+  /** The library's pictures, taken of whichever gallery they are for, as a save's is. */
+  const cardHook = (baseUrl: string): TakePicture | null =>
+    flags['no-shot'] === true
+      ? null
+      : async (designId) => captureCard(await browser.get(), baseUrl, designId)
+
   /*
    * The Worktree cell's other half.
    *
@@ -144,7 +151,11 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
    */
   const built = flags['built'] === true ? { log: (line: string) => console.log(line) } : null
 
-  const sisters = galleries((line) => console.log(line), savedHook, built)
+  const sisters = galleries(
+    (line) => console.log(line),
+    { saved: savedHook, card: cardHook },
+    built,
+  )
 
   const hooks: Hooks = { onOpenWorktree: (root) => sisters.open(root), onExport: exporter(dir) }
 
@@ -153,9 +164,16 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   // else on the machine wants the port it picked.
   const wanted = Number(asString(flags['port']) ?? portFor(dir))
 
-  const { server, url, port, host } = await startServer({ dir, port: wanted, hooks, built })
+  const { server, url, port, host, pictures } = await startServer({
+    dir,
+    port: wanted,
+    hooks,
+    built,
+  })
 
   hooks.onSaved = savedHook(url)
+  const card = cardHook(url)
+  if (card !== null) pictures.start(card, (line) => console.log(line))
 
   // Not awaited: the gallery is usable while a Rails app boots behind it, and a
   // banner that waited a minute to print its URL would read as a hang. The line
@@ -179,7 +197,9 @@ export async function dev(argv: string[], cwd: string): Promise<void> {
   console.log(`\n  atelier  ${url}`)
   console.log(`  watching ${path.relative(cwd, dir) || dir}`)
   if (built !== null) {
-    console.log(`  built — each round builds in the background and again once edits settle`)
+    console.log(
+      `  built — recent rounds build in the background, others when opened, and again once edits settle`,
+    )
   }
   // Worth a line now that the port is meant to be the same every time: a bump
   // means something else took this checkout's port, and the next `dev` here will
